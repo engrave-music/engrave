@@ -134,6 +134,8 @@ Public headers live under `engrave/include/engrave/`:
 - `engrave/query.h`: Score inspection, element handles, and property queries.
 - `engrave/music.h`: Structured musical window (notes, markings, spanners) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Phrase`, `PhraseLane`).
 - `engrave/handle.h`: Document-scoped `ElementId` values, score/layout addresses (`ScoreSel`, `SegmentAddress`, `PageAddress`, `SystemAddress`, `SpannerSegmentAddress`), and edit references (`OpRef`, `MeasureIndex`, `StaffIndex`, `RelativePosition`, `Ref`, `EditAddress`, `EntryAddress`).
+- `engrave/fn.h`: Non-owning callable reference (`FnRef<Sig>`) used for synchronous callback parameters (e.g., `ByteSink`, cancellation hooks).
+- `engrave/fs.h`: Pure-UTF-8, zero-exception filesystem and streaming file utilities (`engrave::fs::*`, `File`).
 - `engrave/value.h`: Typed property and style values (`Value`, `ValueKind`, `Unit`, `Fraction`, `Point`, `Size`, `Color`, `Enum`, `Transposition`).
 - `engrave/describe.h`: Element type, property, and style catalogue descriptors (`PropInfo`, `TypeInfo`, `StyleInfo`).
 - `engrave/export_warning.h`: Structured warnings emitted by compatibility exporters.

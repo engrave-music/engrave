@@ -43,6 +43,13 @@ Ret read_only_failure(io::Err code, const char *operation, const io::PathT &path
 
 char ascii_lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
+std::string_view strip_trailing_slash(std::string_view path) noexcept {
+    if (!path.empty() && path.back() == '/') {
+        return efs::parent_path(path);
+    }
+    return path;
+}
+
 bool is_strict_path_prefix(std::string_view prefix, std::string_view path) {
     return efs::is_path_prefix(prefix, path) && !efs::path_equal(prefix, path);
 }
@@ -437,7 +444,7 @@ bool NativeFileSystem::is_protected_path(std::string_view path) const {
     }
 
     // weakly_canonical cannot resolve a dangling final symlink, so follow it explicitly.
-    std::string current(path);
+    std::string current(strip_trailing_slash(path));
     for (int depth = 0; depth < 16; ++depth) {
         auto st = efs::symlink_status(current);
         if (!st || !st->is_symlink()) {
@@ -494,9 +501,10 @@ Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
         return read_only_failure(io::Err::FS_REMOVE_ERROR, "Cannot remove", path);
     }
 
-    auto st = efs::symlink_status(target.path);
+    const std::string_view target_path = strip_trailing_slash(target.path);
+    auto st = efs::symlink_status(target_path);
     if (!st) {
-        return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to stat", target.path, st.error());
+        return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to stat", target_path, st.error());
     }
     if (!st->exists()) {
         return make_ok();
@@ -505,23 +513,23 @@ Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
     efs::Result<void> res;
     if (st->is_directory()) {
         if (only_if_empty) {
-            auto empty = efs::is_empty_directory(target.path);
+            auto empty = efs::is_empty_directory(target_path);
             if (!empty) {
-                return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to inspect directory", target.path, empty.error());
+                return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to inspect directory", target_path, empty.error());
             }
             if (!*empty) {
                 return make_ret(io::Err::FS_DIR_NOT_EMPTY_ERROR);
             }
-            res = remove_once_with_retry(target.path);
+            res = remove_once_with_retry(target_path);
         } else {
-            res = remove_tree(target.path);
+            res = remove_tree(target_path);
         }
     } else {
-        res = remove_once_with_retry(target.path);
+        res = remove_once_with_retry(target_path);
     }
 
     if (!res) {
-        return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to remove", target.path, res.error());
+        return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to remove", target_path, res.error());
     }
     return make_ok();
 }
@@ -535,23 +543,24 @@ Ret NativeFileSystem::clear(const io::PathT &path) {
         return read_only_failure(io::Err::FS_CLEAR_ERROR, "Cannot clear", path);
     }
 
-    auto st = efs::symlink_status(target.path);
+    const std::string_view target_path = strip_trailing_slash(target.path);
+    auto st = efs::symlink_status(target_path);
     if (!st) {
-        return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to stat", target.path, st.error());
+        return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to stat", target_path, st.error());
     }
     if (!st->exists()) {
         return make_ok();
     }
     if (st->is_symlink()) {
-        return failure(io::Err::FS_CLEAR_ERROR, "Refusing to clear a symlinked directory: " + target.path);
+        return failure(io::Err::FS_CLEAR_ERROR, "Refusing to clear a symlinked directory: " + std::string(target_path));
     }
     if (!st->is_directory()) {
-        return failure(io::Err::FS_CLEAR_ERROR, "Not a directory: " + target.path);
+        return failure(io::Err::FS_CLEAR_ERROR, "Not a directory: " + std::string(target_path));
     }
 
-    auto entries = efs::list_directory(target.path);
+    auto entries = efs::list_directory(target_path);
     if (!entries) {
-        return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to list directory", target.path, entries.error());
+        return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to list directory", target_path, entries.error());
     }
 
     for (const auto &entry : *entries) {

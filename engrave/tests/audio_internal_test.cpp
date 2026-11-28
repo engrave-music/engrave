@@ -3103,3 +3103,20 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
                             rest_bytes.begin() + static_cast<std::ptrdiff_t>(rest_data->first + rest_data->second),
                             [](char b) { return b == 0; }));
 }
+
+TEST(AudioInternal, EmptyByteSinkFailsBeforeRender) {
+    auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
+    ASSERT_TRUE(opened) << opened.error().message;
+    auto &document = **opened;
+    bool polled = false;
+    const auto check_cancel = [&] {
+        polled = true;
+        return false;
+    };
+    engrave::AudioOptions options;
+    options.cancelled = engrave::FnRef<bool()>(check_cancel);
+    const auto result = document.render_audio(options, {});
+    ASSERT_FALSE(result);
+    EXPECT_EQ(result.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_FALSE(polled);
+}

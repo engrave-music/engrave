@@ -46,24 +46,18 @@ constexpr unsigned char u16_be_bom[] = {254, 255};
 
 // Helpers
 
-static long int to_int_helper(std::string_view sv, bool *ok, int base) {
+static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, unsigned long long &mag) {
     if (!sv.data()) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0;
+        return false;
     }
     while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
         sv.remove_prefix(1);
     }
     if (sv.empty()) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0;
+        return false;
     }
 
-    bool negative = false;
+    negative = false;
     if (sv.front() == '-') {
         negative = true;
         sv.remove_prefix(1);
@@ -87,22 +81,51 @@ static long int to_int_helper(std::string_view sv, bool *ok, int base) {
     }
 
     if (sv.empty() || base < 2 || base > 36) {
+        return false;
+    }
+
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), mag, base);
+    return (ec == std::errc{}) && (ptr == sv.data() + sv.size());
+}
+
+static int to_int_helper(std::string_view sv, bool *ok, int base) {
+    bool negative = false;
+    unsigned long long mag = 0;
+    constexpr unsigned long long max_pos = static_cast<unsigned long long>(std::numeric_limits<int>::max());
+    constexpr unsigned long long max_neg = max_pos + 1ULL;
+    if (!parse_int_magnitude(sv, base, negative, mag) || mag > (negative ? max_neg : max_pos)) {
         if (ok) {
             *ok = false;
         }
         return 0;
     }
 
+    if (ok) {
+        *ok = true;
+    }
+    if (negative) {
+        if (mag == max_neg) {
+            return std::numeric_limits<int>::min();
+        }
+        return -static_cast<int>(mag);
+    }
+    return static_cast<int>(mag);
+}
+
+static unsigned int to_uint_helper(std::string_view sv, bool *ok, int base) {
+    bool negative = false;
     unsigned long long mag = 0;
-    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), mag, base);
-    const bool my_ok = (ec == std::errc{}) && (ptr == sv.data() + sv.size());
-    const unsigned long long signed_val = negative ? (0ULL - mag) : mag;
-    const long int v = my_ok ? static_cast<int>(static_cast<unsigned int>(signed_val)) : 0;
+    if (!parse_int_magnitude(sv, base, negative, mag) || negative || mag > std::numeric_limits<unsigned int>::max()) {
+        if (ok) {
+            *ok = false;
+        }
+        return 0;
+    }
 
     if (ok) {
-        *ok = my_ok;
+        *ok = true;
     }
-    return v;
+    return static_cast<unsigned int>(mag);
 }
 
 static double to_double_helper(std::string_view sv, bool *ok) {
@@ -121,23 +144,39 @@ static double to_double_helper(std::string_view sv, bool *ok) {
         }
         return 0.0;
     }
-    if (sv.front() == '+') {
+
+    bool negative = false;
+    if (sv.front() == '-') {
+        negative = true;
         sv.remove_prefix(1);
-        if (sv.empty() || sv.front() == '+' || sv.front() == '-') {
-            if (ok) {
-                *ok = false;
-            }
-            return 0.0;
+    } else if (sv.front() == '+') {
+        sv.remove_prefix(1);
+    }
+    if (sv.empty() || sv.front() == '+' || sv.front() == '-') {
+        if (ok) {
+            *ok = false;
         }
+        return 0.0;
+    }
+
+    std::chars_format fmt = std::chars_format::general;
+    if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') &&
+        (std::isxdigit(static_cast<unsigned char>(sv[2])) ||
+         (sv[2] == '.' && sv.size() >= 4 && std::isxdigit(static_cast<unsigned char>(sv[3]))))) {
+        fmt = std::chars_format::hex;
+        sv.remove_prefix(2);
     }
 
     double v = 0.0;
-    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v);
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v, fmt);
     const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
     if (ok) {
         *ok = my_ok;
     }
-    return my_ok ? v : 0.0;
+    if (!my_ok) {
+        return 0.0;
+    }
+    return negative ? -v : v;
 }
 
 static void ltrim_helper(std::u16string &s) {
@@ -1010,15 +1049,16 @@ String String::to_upper() const {
 
 int String::to_int(bool *ok, int base) const {
     ByteArray ba = to_utf8();
-    return static_cast<int>(to_int_helper(std::string_view(ba.const_char(), ba.size()), ok, base));
+    return to_int_helper(std::string_view(ba.const_char(), ba.size()), ok, base);
 }
 
 unsigned int String::to_u_int(bool *ok, int base) const {
     ByteArray ba = to_utf8();
-    return static_cast<unsigned int>(to_int_helper(std::string_view(ba.const_char(), ba.size()), ok, base));
+    return to_uint_helper(std::string_view(ba.const_char(), ba.size()), ok, base);
 }
 
 String String::number(int n, int base) {
+    IF_ASSERT_FAILED(base >= 2 && base <= 36) { base = 10; }
     std::array<char, 34> buf{};
     std::to_chars_result res{};
     if (base == 16) {

@@ -165,13 +165,13 @@ Cancellation is cooperative and non-preemptive via `AudioOptions::cancelled`:
 ```cpp
 struct AudioOptions {
     // ...
-    std::function<bool()> cancelled;
+    FnRef<bool()> cancelled;
 };
 ```
 
 ### Calling Contract and Invariants
 
-- **One thread, no re-entrancy**: `AudioOptions::cancelled` runs exclusively on the
+- **Non-owning lifetime, one thread, no re-entrancy**: `AudioOptions::cancelled` is a non-owning `engrave::FnRef<bool()>` — bind it to a named callable that outlives the synchronous call (never a temporary that expires before `prepare_audio` / `render_audio` runs). It runs exclusively on the
   engine owner thread (`prepare_audio` polls it during setup only); the predicate
   passed to `PreparedAudio::run` runs only on the thread calling `run()`. Neither
   may call back into the engine or mutate open documents.

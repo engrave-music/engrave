@@ -50,7 +50,8 @@ ENGINE_COPTS = [
     "//conditions:default": [],
 }) + select({
     # Under MSVC ABI, empty secondary base std::codecvt_base sits at the end of
-    # libc++'s std::codecvt with zero tail bytes, tripping UBSan object-size in fs::u8path.
+    # libc++'s std::codecvt with zero tail bytes, tripping UBSan object-size in
+    # test binaries that still invoke std::filesystem::u8path / std::codecvt.
     "//bazel:ubsan_msvc": ["-fno-sanitize=object-size"],
     "//conditions:default": [],
 }) + select({

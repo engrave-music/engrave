@@ -92,6 +92,10 @@ bool is_valid_utf8(std::string_view text) noexcept;
 // Strict UTF-8 <-> UTF-16 conversions rejecting embedded NUL and unpaired surrogates.
 Result<std::wstring> to_wide(std::string_view utf8);
 Result<std::string> from_wide(std::wstring_view wide);
+// Converts UTF-8 to a Win32-ready wide path ('\' separators, normalizing and applying the
+// '\\?\' / '\\?\UNC\' extended-length prefix for paths >= 248 UTF-16 code units, while
+// preserving explicitly supplied '\\?\' and '\\.\' device paths).
+Result<std::wstring> to_native_wide(std::string_view utf8);
 #endif
 
 // Pure lexical UTF-8 path operations (outputs use '/' generic separators).
@@ -103,13 +107,13 @@ bool has_root_directory(std::string_view path) noexcept;
 std::string join(std::string_view base, std::string_view child);
 std::string join(std::string_view a, std::string_view b, std::string_view c);
 
-// Zero-allocation lexical slices matching std::filesystem::path semantics
-// (root fixpoint on parent_path; empty filename on trailing separator).
+// Zero-allocation lexical slices (root fixpoint on parent_path; empty filename on trailing separator).
 std::string_view parent_path(std::string_view path) noexcept;
 std::string_view filename(std::string_view path) noexcept;
 std::string_view extension(std::string_view path) noexcept;
 std::string_view stem(std::string_view path) noexcept;
 
+// Collapses '.' / '..' / duplicate separators and strips trailing '/' except root.
 std::string lexically_normal(std::string_view path);
 std::string lexically_relative(std::string_view path, std::string_view base);
 
@@ -125,8 +129,9 @@ Result<std::string> canonical(std::string_view path);
 Result<std::string> weakly_canonical(std::string_view path);
 Result<std::string> relative(std::string_view path, std::string_view base);
 
-// Metadata queries. Missing paths return FileStatus{FileType::NOT_FOUND, 0};
-// non-directory path components return Error with std::errc::not_a_directory.
+// Metadata queries. Missing paths return FileStatus{FileType::NOT_FOUND, 0}.
+// On POSIX, traversing a non-directory component returns Error with std::errc::not_a_directory;
+// on Windows, Win32 reports ERROR_PATH_NOT_FOUND so such paths return FileType::NOT_FOUND.
 Result<FileStatus> status(std::string_view path);
 Result<FileStatus> symlink_status(std::string_view path);
 
@@ -148,8 +153,10 @@ Result<bool> create_directory(std::string_view path);
 Result<bool> create_directories(std::string_view path);
 Result<void> create_symlink(std::string_view target, std::string_view link_path, bool target_is_directory = false);
 // remove returns false (not an error) if path did not exist.
+// On Windows, read-only attributes are not cleared automatically (call set_read_only(path, false) first if needed).
 Result<bool> remove(std::string_view path);
-// remove_all never follows symlinks; returns removed entry count (0 if missing).
+// remove_all never follows symlinks (even with a trailing separator); returns removed entry count (0 if missing).
+// On Windows, read-only attributes are not cleared automatically.
 Result<std::uint64_t> remove_all(std::string_view path);
 Result<void> rename(std::string_view from, std::string_view to);
 Result<void> copy_file(std::string_view from, std::string_view to, bool overwrite = false);

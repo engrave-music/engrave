@@ -28,7 +28,12 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/tempotimeline.h"
 #include "engraving/playback/flatplaybackscore.h"
+#include "global/btree.h"
+#include "global/hashmap.h"
 #include "global/io/buffer.h"
+#include "importexport/midi/internal/midiimport/importmidi_chord.h"
+#include "importexport/midi/internal/midiimport/importmidi_inner.h"
+#include "importexport/midi/internal/midiimport/importmidi_tuplet_voice.h"
 #include "importexport/midi/internal/midishared/midifile.h"
 #include <engrave/engrave.h>
 
@@ -674,6 +679,81 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
     }
     EXPECT_FALSE(port0_has_ch2_setup) << "port 1 channel setup must not leak onto port 0 track";
     EXPECT_TRUE(port1_has_pizz_program);
+}
+
+} // namespace
+
+namespace mu::iex::midi::MidiTuplet {
+void set_voices_from_prev_bars(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
+                               muse::BTreeSet<int> &pending_tuplets,
+                               const muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets,
+                               muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
+                               muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
+                               const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
+} // namespace mu::iex::midi::MidiTuplet
+
+namespace {
+
+TEST(MidiTupletVoice, SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminates) {
+    const ReducedFraction bar_start(1, 1);
+    const ReducedFraction basic_quant(1, 4);
+
+    MidiTimeline<MidiChord> chords;
+
+    MidiChord prev_chord;
+    prev_chord.voice = 1;
+    prev_chord.bar_index = 0;
+    prev_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 60, .velo = 80, .off_time = ReducedFraction(5, 4)});
+    auto prev_it = chords.insert({ReducedFraction(3, 4), prev_chord});
+
+    MidiChord t1_chord;
+    t1_chord.voice = 0;
+    t1_chord.bar_index = 1;
+    t1_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 64, .velo = 80, .off_time = ReducedFraction(3, 2)});
+    auto t1_it = chords.insert({ReducedFraction(1, 1), t1_chord});
+
+    MidiChord t2_chord;
+    t2_chord.voice = 0;
+    t2_chord.bar_index = 1;
+    t2_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 67, .velo = 80, .off_time = ReducedFraction(2, 1)});
+    auto t2_it = chords.insert({ReducedFraction(3, 2), t2_chord});
+
+    MidiTuplet::TupletInfo tuplet1;
+    tuplet1.id = 1;
+    tuplet1.on_time = ReducedFraction(1, 1);
+    tuplet1.len = ReducedFraction(1, 2);
+    tuplet1.tuplet_number = 3;
+    tuplet1.chords.insert({t1_it->first, t1_it});
+
+    MidiTuplet::TupletInfo tuplet2;
+    tuplet2.id = 2;
+    tuplet2.on_time = ReducedFraction(3, 2);
+    tuplet2.len = ReducedFraction(1, 2);
+    tuplet2.tuplet_number = 3;
+    tuplet2.chords.insert({t2_it->first, t2_it});
+
+    std::vector<MidiTuplet::TupletInfo> tuplets = {tuplet1, tuplet2};
+    muse::BTreeSet<int> pending_tuplets = {1, 2};
+    muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> pending_non_tuplets;
+    muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
+    muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
+
+    // Place the unresolved connected entry (tuplet 2, tied to tuplet 1's chord) BEFORE
+    // tuplet 1 (voice 1 from previous bar) so a second pass is required to propagate voice 1.
+    std::vector<MidiTuplet::TiedTuplet> back_tied_tuplets = {
+        {.tuplet_id = 2, .voice = -1, .chord = &*t1_it, .tied_note_indexes = {0}},
+        {.tuplet_id = 1, .voice = 1, .chord = &*prev_it, .tied_note_indexes = {0}},
+    };
+
+    MidiTuplet::set_voices_from_prev_bars(back_tied_tuplets, tuplets, pending_tuplets, pending_non_tuplets, tuplet_intervals,
+                                          back_tuplet_intervals, chords, basic_quant, bar_start);
+
+    ASSERT_EQ(back_tied_tuplets.size(), 2u);
+    EXPECT_EQ(back_tied_tuplets[0].voice, 1);
+    EXPECT_EQ(back_tied_tuplets[1].voice, 1);
+    EXPECT_EQ(t1_it->second.voice, 1);
+    EXPECT_EQ(t2_it->second.voice, 1);
+    EXPECT_TRUE(pending_tuplets.empty());
 }
 
 } // namespace

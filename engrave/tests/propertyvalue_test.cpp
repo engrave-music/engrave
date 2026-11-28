@@ -228,3 +228,56 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
     EXPECT_FALSE(block.fragments()[1].format.underline());
     EXPECT_EQ(block.columns(), 9u);
 }
+
+TEST(StringValue, NumberParsingAndFormattingBounds) {
+    bool ok = false;
+    EXPECT_EQ(String(u"2147483647").to_int(&ok), std::numeric_limits<int>::max());
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(String(u"-2147483648").to_int(&ok), std::numeric_limits<int>::min());
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(String(u"2147483648").to_int(&ok), 0);
+    EXPECT_FALSE(ok);
+    EXPECT_EQ(String(u"-2147483649").to_int(&ok), 0);
+    EXPECT_FALSE(ok);
+    EXPECT_EQ(String(u"4294967296").to_int(&ok), 0);
+    EXPECT_FALSE(ok);
+
+    EXPECT_EQ(muse::AsciiStringView("2147483647").to_int(&ok), std::numeric_limits<int>::max());
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(muse::AsciiStringView("-2147483648").to_int(&ok), std::numeric_limits<int>::min());
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(muse::AsciiStringView("2147483648").to_int(&ok), 0);
+    EXPECT_FALSE(ok);
+    EXPECT_EQ(muse::AsciiStringView("-2147483649").to_int(&ok), 0);
+    EXPECT_FALSE(ok);
+
+    EXPECT_EQ(String(u"0").to_u_int(&ok), 0u);
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(String(u"4294967295").to_u_int(&ok), std::numeric_limits<unsigned int>::max());
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(String(u"-1").to_u_int(&ok), 0u);
+    EXPECT_FALSE(ok);
+    EXPECT_EQ(String(u"4294967296").to_u_int(&ok), 0u);
+    EXPECT_FALSE(ok);
+
+    EXPECT_DOUBLE_EQ(String(u"0x1p2").to_double(&ok), 4.0);
+    EXPECT_TRUE(ok);
+    EXPECT_DOUBLE_EQ(String(u"-0x1.8p1").to_double(&ok), -3.0);
+    EXPECT_TRUE(ok);
+    EXPECT_DOUBLE_EQ(muse::AsciiStringView("0x1p2").to_double(&ok), 4.0);
+    EXPECT_TRUE(ok);
+    EXPECT_DOUBLE_EQ(String(u"1e999").to_double(&ok), 0.0);
+    EXPECT_FALSE(ok);
+    EXPECT_DOUBLE_EQ(String(u"bad").to_double(&ok), 0.0);
+    EXPECT_FALSE(ok);
+
+    EXPECT_EQ(String::number(42), u"42");
+    EXPECT_EQ(String::number(255, 16), u"ff");
+    EXPECT_EQ(String::number(-1, 16), u"ffffffff");
+    EXPECT_EQ(String::number(5, 2), u"101");
+    EXPECT_EQ(String::number(35, 36), u"z");
+#ifdef NDEBUG
+    EXPECT_EQ(String::number(42, 1), u"42");
+    EXPECT_EQ(String::number(42, 99), u"42");
+#endif
+}

@@ -438,15 +438,16 @@ void set_voices_from_prev_bars(std::vector<TiedTuplet> &back_tied_tuplets, std::
                                const ReducedFraction &bar_start) {
     bool loop_again = false;
     do {
+        loop_again = false;
         for (size_t idx = 0; idx < back_tied_tuplets.size();) {
             const TiedTuplet &tied_tuplet = back_tied_tuplets[idx];
-            TupletInfo &tuplet = tuplet_from_id(tied_tuplet.tuplet_id, tuplets);
-            const auto back_interval = std::make_pair(tuplet.on_time, tuplet.on_time + tuplet.len);
-
-            if (tied_tuplet.voice == -1) {
+            if (tied_tuplet.voice == -1 || !pending_tuplets.contains(tied_tuplet.tuplet_id)) {
                 ++idx;
                 continue;
             }
+            TupletInfo &tuplet = tuplet_from_id(tied_tuplet.tuplet_id, tuplets);
+            const auto back_interval = std::make_pair(tuplet.on_time, tuplet.on_time + tuplet.len);
+
             if (have_intersection(back_interval, back_tuplet_intervals[tied_tuplet.voice])) {
                 back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(idx));
                 continue;

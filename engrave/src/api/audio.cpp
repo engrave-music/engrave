@@ -335,6 +335,8 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
 
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
     EngineState &engine = *impl_->engine;
+    engine.check_thread();
+    if (!sink) return fail(ErrorCode::INVALID_ARGUMENT, "audio byte sink must not be empty");
     std::optional<TempFile> file;
     Result<AudioRenderResult> rendered;
     {

@@ -12,6 +12,10 @@
 #include <system_error>
 #include <vector>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include <gtest/gtest.h>
 
 namespace {
@@ -68,6 +72,9 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     // Embedded NUL and invalid UTF-8 rejected.
     EXPECT_FALSE(efs::to_wide(std::string_view("a\0b", 3)));
     EXPECT_FALSE(efs::to_wide("\xFF\xFE"));
+    auto nul_wide = efs::from_wide(std::wstring_view(L"a\0b", 3));
+    ASSERT_FALSE(nul_wide);
+    EXPECT_EQ(nul_wide.error().code, std::errc::invalid_argument);
 
     // Unpaired UTF-16 surrogates rejected with illegal_byte_sequence.
     const std::wstring bad_high = {L'a', static_cast<wchar_t>(0xD800), L'b'};
@@ -78,6 +85,28 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     auto r2 = efs::from_wide(bad_low);
     ASSERT_FALSE(r2);
     EXPECT_EQ(r2.error().code, std::errc::illegal_byte_sequence);
+
+    // to_native_wide normalizes long paths before adding \\?\ and preserves explicit device paths.
+    const std::string long_seg(130, 'a');
+    const std::string long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
+    auto native_drive = efs::to_native_wide(long_drive);
+    ASSERT_TRUE(native_drive) << native_drive.error().message;
+    EXPECT_TRUE(native_drive->starts_with(L"\\\\?\\C:\\"));
+    EXPECT_EQ(native_drive->find(L".."), std::wstring::npos);
+    EXPECT_EQ(native_drive->find(L"skip"), std::wstring::npos);
+    EXPECT_EQ(native_drive->find(L'/'), std::wstring::npos);
+
+    const std::string long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
+    auto native_unc = efs::to_native_wide(long_unc);
+    ASSERT_TRUE(native_unc) << native_unc.error().message;
+    EXPECT_TRUE(native_unc->starts_with(L"\\\\?\\UNC\\server\\share\\"));
+    EXPECT_EQ(native_unc->find(L".."), std::wstring::npos);
+    EXPECT_EQ(native_unc->find(L"skip"), std::wstring::npos);
+
+    const std::string verbatim = R"(\\?\C:\keep\..\verbatim)";
+    auto native_verbatim = efs::to_native_wide(verbatim);
+    ASSERT_TRUE(native_verbatim) << native_verbatim.error().message;
+    EXPECT_EQ(*native_verbatim, L"\\\\?\\C:\\keep\\..\\verbatim");
 }
 #endif
 
@@ -124,7 +153,9 @@ TEST(EngraveFs, LexicalSlicesAndNormalization) {
 #ifdef _WIN32
     EXPECT_TRUE(efs::is_absolute("C:/foo"));
     EXPECT_TRUE(efs::is_absolute("C:\\foo"));
+    EXPECT_TRUE(efs::is_absolute("//server/share"));
     EXPECT_TRUE(efs::is_absolute("//server/share/file"));
+    EXPECT_FALSE(efs::is_absolute("//server"));
     EXPECT_FALSE(efs::is_absolute("/foo"));
     EXPECT_FALSE(efs::is_absolute("C:foo"));
 
@@ -132,17 +163,27 @@ TEST(EngraveFs, LexicalSlicesAndNormalization) {
     EXPECT_EQ(efs::parent_path("C:/"), "C:/");
     EXPECT_EQ(efs::parent_path("C:a"), "C:");
     EXPECT_EQ(efs::parent_path("C:"), "C:");
+    EXPECT_EQ(efs::parent_path("//server/share/a"), "//server/share/");
+    EXPECT_EQ(efs::parent_path("//server/share/"), "//server/share/");
+    EXPECT_EQ(efs::parent_path("//server/share"), "//server/share");
     EXPECT_EQ(efs::filename("C:/"), "");
     EXPECT_EQ(efs::filename("C:\\foo\\bar\\"), "");
+    EXPECT_EQ(efs::filename("//server/share"), "");
+    EXPECT_EQ(efs::filename("//server/share/"), "");
 
     EXPECT_EQ(efs::lexically_normal("C:\\a\\b\\..\\c\\"), "C:/a/c");
     EXPECT_EQ(efs::lexically_normal("C:\\..\\.."), "C:/");
     EXPECT_EQ(efs::lexically_normal("\\\\server\\share\\a\\..\\b"), "//server/share/b");
     EXPECT_EQ(efs::lexically_normal("\\\\server\\share\\..\\.."), "//server/share");
+    EXPECT_EQ(efs::lexically_relative("//server/share/a/b", "//server/share"), "a/b");
+    EXPECT_EQ(efs::lexically_relative("//server/share1/a", "//server/share2/a"), "");
 
     EXPECT_TRUE(efs::path_equal("C:/Foo/Bar", "c:\\foo\\bar"));
+    EXPECT_TRUE(efs::path_equal("//SERVER/SHARE", "//server/share/"));
     EXPECT_TRUE(efs::is_path_prefix("C:/Foo", "c:/foo/bar/baz"));
     EXPECT_FALSE(efs::is_path_prefix("C:/Foo", "c:/foobar"));
+    EXPECT_TRUE(efs::is_path_prefix("//server/share", "//server/share/a/b"));
+    EXPECT_FALSE(efs::is_path_prefix("//server/share", "//server/share2/a"));
 #else
     EXPECT_TRUE(efs::is_absolute("/foo"));
     EXPECT_FALSE(efs::is_absolute("foo"));
@@ -340,11 +381,83 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     ASSERT_TRUE(target_read) << target_read.error().message;
     EXPECT_FALSE(target_read->empty());
 
-    // remove_all on link_parent must remove the symlink itself without deleting target_dir contents!
+    // Trailing separator on directory symlink must still be recognized as a symlink and never descend into target_dir.
+    const std::string link_with_slash = link_path + "/";
+    EXPECT_TRUE(efs::is_symlink(link_with_slash));
+    auto lst_slash = efs::symlink_status(link_with_slash);
+    ASSERT_TRUE(lst_slash) << lst_slash.error().message;
+    EXPECT_EQ(lst_slash->type, efs::FileType::SYMLINK);
+    auto target_read_slash = efs::read_symlink(link_with_slash);
+    ASSERT_TRUE(target_read_slash) << target_read_slash.error().message;
+
+    auto removed_slash = efs::remove_all(link_with_slash);
+    ASSERT_TRUE(removed_slash) << removed_slash.error().message;
+    EXPECT_EQ(*removed_slash, 1u);
+    EXPECT_FALSE(efs::exists(link_path));
+    EXPECT_TRUE(efs::is_regular_file(sentinel));
+    EXPECT_EQ(efs::read_file_string(sentinel).value_or(""), "precious");
+
+    // Same invariant for direct remove(".../dir_link/") and remove_all on parent directory.
+    ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
+    auto removed_single = efs::remove(link_with_slash);
+    ASSERT_TRUE(removed_single) << removed_single.error().message;
+    EXPECT_TRUE(*removed_single);
+    EXPECT_FALSE(efs::exists(link_path));
+    EXPECT_TRUE(efs::is_regular_file(sentinel));
+
+    ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
     auto removed = efs::remove_all(link_parent);
     ASSERT_TRUE(removed) << removed.error().message;
     EXPECT_FALSE(efs::exists(link_parent));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
+}
+
+TEST(EngraveFs, WeaklyCanonicalResolvesSymlinkBeforeDotDot) {
+    TempDir root;
+    const std::string real_dir = efs::join(root.path, "real");
+    const std::string real_sub = efs::join(real_dir, "sub");
+    ASSERT_TRUE(efs::create_directories(real_sub));
+    const std::string sibling = efs::join(real_dir, "sibling.txt");
+    ASSERT_TRUE(efs::write_file_string(sibling, "ok"));
+
+    const std::string link_path = efs::join(root.path, "link");
+    auto linked = efs::create_symlink(real_sub, link_path, true);
+    if (!linked) {
+        GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message;
+    }
+
+    auto canon_real = efs::canonical(real_dir);
+    ASSERT_TRUE(canon_real) << canon_real.error().message;
+
+    auto missing = efs::weakly_canonical(efs::join(root.path, "link/../missing.txt"));
+    ASSERT_TRUE(missing) << missing.error().message;
+    EXPECT_EQ(*missing, efs::join(*canon_real, "missing.txt"));
+
+    auto existing = efs::weakly_canonical(efs::join(root.path, "link/../sibling.txt"));
+    ASSERT_TRUE(existing) << existing.error().message;
+    EXPECT_EQ(*existing, efs::join(*canon_real, "sibling.txt"));
+}
+
+TEST(EngraveFs, CopyFileRejectsSelfCopyWithoutTruncating) {
+    TempDir root;
+    const std::string file = efs::join(root.path, "original.txt");
+    ASSERT_TRUE(efs::write_file_string(file, "keep-intact"));
+
+    auto self_copy = efs::copy_file(file, file, true);
+    EXPECT_FALSE(self_copy);
+    auto content = efs::read_file_string(file);
+    ASSERT_TRUE(content) << content.error().message;
+    EXPECT_EQ(*content, "keep-intact");
+
+#ifndef _WIN32
+    const std::string hardlink = efs::join(root.path, "hardlink.txt");
+    ASSERT_EQ(::link(file.c_str(), hardlink.c_str()), 0);
+    auto hardlink_copy = efs::copy_file(file, hardlink, true);
+    EXPECT_FALSE(hardlink_copy);
+    auto after_hardlink = efs::read_file_string(file);
+    ASSERT_TRUE(after_hardlink) << after_hardlink.error().message;
+    EXPECT_EQ(*after_hardlink, "keep-intact");
+#endif
 }
 
 } // namespace
