@@ -1,7 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
 #define MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
 
-#include <list>
+#include <vector>
 
 #include "global/hashmap.h"
 #include "types/string.h"
@@ -32,7 +32,7 @@ private:
 
     void add_drum(const GPDrum &drum);
 
-    muse::HashMap<muse::String, std::list<GPDrum>> drum_value;
+    muse::HashMap<muse::String, std::vector<GPDrum>> drum_value;
 };
 } // namespace mu::iex::guitarpro
 #endif // MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H

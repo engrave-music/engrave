@@ -41,7 +41,6 @@ struct TextLayout {
 private:
     static void text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata);
     static void justify_line(const TextBase *item, TextBlock *text_block, double max_block_width);
-    static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f,
-                                                const std::list<TextFragment>::iterator fi);
+    static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, size_t idx);
 };
 } // namespace mu::engraving::rendering::score

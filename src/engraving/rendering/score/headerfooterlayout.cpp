@@ -247,7 +247,7 @@ void HeaderFooterLayout::remove_footer_text(Page *page, int area) {
 //---------------------------------------------------------
 
 TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page *page, const TextBlock &tb) {
-    std::list<TextFragment> new_fragments;
+    TextFragments new_fragments;
     for (const TextFragment &tf : tb.fragments()) {
         const CharFormat default_format = tf.format;
         const String &s = tf.text;
@@ -375,7 +375,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
     }
 
     TextBlock new_block;
-    new_block.fragments() = new_fragments;
+    new_block.fragments() = std::move(new_fragments);
     return new_block;
 }
 
@@ -393,7 +393,7 @@ CharFormat HeaderFooterLayout::format_for_macro(const LayoutContext &ctx, const 
     return format;
 }
 
-void HeaderFooterLayout::append_formatted_string(std::list<TextFragment> &fragments, const String &string, const CharFormat &default_format,
+void HeaderFooterLayout::append_formatted_string(TextFragments &fragments, const String &string, const CharFormat &default_format,
                                                  const CharFormat &new_format) {
     // If the default format equals the format for this macro, we don't need to create a new fragment...
     if (default_format == new_format) {
@@ -402,7 +402,7 @@ void HeaderFooterLayout::append_formatted_string(std::list<TextFragment> &fragme
     }
     TextFragment new_fragment(string);
     new_fragment.format = new_format;
-    fragments.emplace_back(new_fragment);
+    fragments.emplace_back(std::move(new_fragment));
     fragments.emplace_back(TextFragment());   // Start next fragment
     fragments.back().format = default_format; // reset to default for next fragment
 }

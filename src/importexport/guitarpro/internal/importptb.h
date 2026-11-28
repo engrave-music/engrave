@@ -22,6 +22,9 @@
 #ifndef MU_IMPORTEXPORT_IMPORTPTB_H
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
+#include <deque>
+#include <vector>
+
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/clef.h"
 #include "engraving/dom/drumset.h"
@@ -243,7 +246,7 @@ private:
         int notes_count{0};
     };
 
-    typedef std::list<PtBeat> tBeatList;
+    typedef std::deque<PtBeat> tBeatList;
 
     struct PtTrack;
 
@@ -259,11 +262,11 @@ private:
 
         int tempo{0};
 
-        std::list<StRhytmSlash> rhythm;
+        std::vector<StRhytmSlash> rhythm;
 
         muse::BTreeMap<int, PtChordText> chord_text_map;
         std::vector<tBeatList> beats;
-        std::list<std::shared_ptr<PtBar>> bars;
+        std::deque<std::shared_ptr<PtBar>> bars;
         bool readed{false};
 
         void copy_tracks(PtTrack *);
@@ -305,7 +308,7 @@ private:
         PtSection &get_section(int ind);
         muse::BTreeMap<ChordData, PtChord> diagram_map;
 
-        std::list<PtGuitarIn> guitar_ins;
+        std::deque<PtGuitarIn> guitar_ins;
     };
 
     struct PtSong {

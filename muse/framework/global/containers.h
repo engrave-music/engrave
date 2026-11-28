@@ -25,7 +25,6 @@
 #include <array>
 #include <functional>
 #include <iterator>
-#include <list>
 #include <ranges>
 #include <vector>
 
@@ -151,51 +150,6 @@ std::vector<T> mid(const std::vector<T> &c, size_t pos, int alength = -1) {
 template <typename T>
 inline void join(std::vector<T> &l1, const std::vector<T> &l2) {
     l1.insert(l1.end(), l2.begin(), l2.end());
-}
-
-// list
-template <typename T>
-inline bool contains(const std::list<T> &l, const T &v) {
-    return std::find(l.cbegin(), l.cend(), v) != l.cend();
-}
-
-template <typename T>
-inline void join(std::list<T> &l1, const std::list<T> &l2) {
-    l1.insert(l1.end(), l2.begin(), l2.end());
-}
-
-template <typename T>
-inline bool remove(std::list<T> &l, const T &v) {
-    if (!contains(l, v)) {
-        return false;
-    }
-    l.remove(v);
-    return true;
-}
-
-template <typename T>
-inline T take_first(std::list<T> &l) {
-    T v = l.front();
-    l.pop_front();
-    return v;
-}
-
-template <typename T>
-inline T take_last(std::list<T> &l) {
-    T v = l.back();
-    l.pop_back();
-    return v;
-}
-
-template <typename T>
-inline std::pair<bool, T> take(std::list<T> &l, const T &v) {
-    auto it = std::find(l.begin(), l.end(), v);
-    if (it == l.end()) {
-        return std::make_pair(false, T());
-    }
-    std::pair<bool, T> ret = std::make_pair(true, *it);
-    l.erase(it);
-    return ret;
 }
 
 template <typename T, size_t size>

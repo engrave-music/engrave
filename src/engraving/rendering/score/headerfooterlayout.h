@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "dom/textbase.h"
 #include "layoutcontext.h"
 
 namespace mu::engraving {
@@ -59,7 +60,7 @@ private:
 
     static TextBlock replace_text_macros(LayoutContext &ctx, const Page *page, const TextBlock &tb);
     static CharFormat format_for_macro(const LayoutContext &ctx, const String &macro);
-    static void append_formatted_string(std::list<TextFragment> &fragments, const String &s, const CharFormat &default_format,
+    static void append_formatted_string(TextFragments &fragments, const String &s, const CharFormat &default_format,
                                         const CharFormat &macro_format);
 
     static bool contains_timestamp_macros(const String &text);

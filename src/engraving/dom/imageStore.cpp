@@ -51,7 +51,7 @@ ImageStoreItem::ImageStoreItem(const std::string &type) : type_(type) {}
 //    decrement usage count of image in score
 //---------------------------------------------------------
 
-void ImageStoreItem::dereference(Image *image) { references_.remove(image); }
+void ImageStoreItem::dereference(Image *image) { std::erase(references_, image); }
 
 //---------------------------------------------------------
 //   reference

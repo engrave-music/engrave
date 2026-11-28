@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <amc/smallvector.hpp>
+
 #include "dom/mmrest.h"
 #include "dom/rest.h"
 #include "layoutcontext.h"
@@ -33,7 +35,7 @@ struct MMRest;
 namespace mu::engraving::rendering::score {
 using RestGroup = std::vector<Rest *>;
 using RestGroups = std::vector<RestGroup>;
-using InterruptionPoints = std::array<std::list<Fraction>, ::mu::engraving::voices>;
+using InterruptionPoints = std::array<amc::SmallVector<Fraction, 8>, ::mu::engraving::voices>;
 
 struct RestLayout {
     static void layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx);

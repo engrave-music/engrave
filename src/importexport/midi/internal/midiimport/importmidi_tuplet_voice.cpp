@@ -151,7 +151,7 @@ int find_pitch_dist(const std::vector<MidiNote> &notes, const std::vector<Tuplet
     return pitch_dist;
 }
 
-void set_non_tuplet_voices(const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+void set_non_tuplet_voices(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
                            muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets,
                            const muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
                            const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
@@ -196,7 +196,7 @@ void set_non_tuplet_voices(const std::list<MidiTimeline<MidiChord>::iterator> &n
 
 #ifndef NDEBUG
 
-bool are_all_elements_unique(const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
+bool are_all_elements_unique(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
     muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> chords;
     for (const auto &chord : non_tuplets) {
         if (chords.find(&*chord) == chords.end()) {
@@ -233,8 +233,8 @@ bool do_tuplet_chords_have_same_voice(const std::vector<TupletInfo> &tuplets) {
 
 // back tied tuplets are not checked here
 
-bool have_overlapping_voices(const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets, const std::vector<TupletInfo> &tuplets,
-                             const std::list<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
+bool have_overlapping_voices(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets, const std::vector<TupletInfo> &tuplets,
+                             const std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                              const ReducedFraction &basic_quant, const ReducedFraction &bar_start) {
     // <voice, intervals>
     muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> intervals;
@@ -270,7 +270,7 @@ bool have_overlapping_voices(const std::list<MidiTimeline<MidiChord>::iterator> 
     return false;
 }
 
-size_t chord_count(const std::vector<TupletInfo> &tuplets, const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
+size_t chord_count(const std::vector<TupletInfo> &tuplets, const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
     size_t sum = non_tuplets.size();
     for (const auto &tuplet : tuplets) {
         sum += tuplet.chords.size();
@@ -278,7 +278,7 @@ size_t chord_count(const std::vector<TupletInfo> &tuplets, const std::list<MidiT
     return sum;
 }
 
-bool voice_dont_exceed_limit(const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets, const std::vector<TupletInfo> &tuplets) {
+bool voice_dont_exceed_limit(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets, const std::vector<TupletInfo> &tuplets) {
     for (const auto &tuplet : tuplets) {
         const int voice = tuplet.chords.begin()->second->second.voice;
         if (voice >= MidiVoice::voice_limit()) {
@@ -298,7 +298,7 @@ bool voice_dont_exceed_limit(const std::list<MidiTimeline<MidiChord>::iterator> 
 
 #endif
 
-void erase_back_tied_tuplet(int tuplet_id, std::list<TiedTuplet> &back_tied_tuplets) {
+void erase_back_tied_tuplet(int tuplet_id, std::vector<TiedTuplet> &back_tied_tuplets) {
     for (auto it = back_tied_tuplets.begin(); it != back_tied_tuplets.end(); ++it) {
         if (it->tuplet_id == tuplet_id) {
             back_tied_tuplets.erase(it);
@@ -309,28 +309,23 @@ void erase_back_tied_tuplet(int tuplet_id, std::list<TiedTuplet> &back_tied_tupl
 
 // for the case when voice limit = 1
 
-bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
-                                 std::list<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
+bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+                                 std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                                  const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index) {
     size_t sz = tuplets.size();
     if (sz == 0) {
         return false;
     }
 
-    std::list<MidiTimeline<MidiChord>::iterator> new_non_tuplets;
-    size_t added_count = non_tuplets.size();
-    while (added_count > 0) {
-        non_tuplets.splice(non_tuplets.begin(), new_non_tuplets);
-        // remove tuplets that are overlapped with non-tuplets
+    size_t check_begin = 0;
+    size_t check_end = non_tuplets.size();
+    while (check_begin < check_end) {
+        // remove tuplets that are overlapped with non-tuplets added in the previous wave
         for (size_t i = 0; i < sz;) {
             const auto interval = tuplet_interval(tuplets[i], basic_quant);
             bool shift = false;
-            size_t counter = 0;
-            for (const auto &non_tuplet : non_tuplets) {
-                ++counter;
-                if (counter > added_count) {
-                    break;
-                }
+            for (size_t k = check_begin; k < check_end; ++k) {
+                const auto non_tuplet = non_tuplets[k];
                 if (have_intersection(interval, chord_interval(*non_tuplet, chords, basic_quant, bar_start))) {
                     bool is_tied = false;
                     for (const TiedTuplet &tied_tuplet : back_tied_tuplets) {
@@ -342,7 +337,7 @@ bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::list<Mid
                     if (!is_tied) {
                         for (const auto &chord : tuplets[i].chords) {
                             if (chord.second->second.bar_index == bar_index) {
-                                new_non_tuplets.push_back(chord.second);
+                                non_tuplets.push_back(chord.second);
                             }
                         }
                         erase_back_tied_tuplet(tuplets[i].id, back_tied_tuplets);
@@ -360,7 +355,8 @@ bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::list<Mid
             }
             ++i;
         }
-        added_count = new_non_tuplets.size();
+        check_begin = check_end;
+        check_end = non_tuplets.size();
     }
 #ifndef NDEBUG
     assert(are_all_elements_unique(non_tuplets));
@@ -371,8 +367,8 @@ bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::list<Mid
     return excluded;
 }
 
-void remove_unused_tuplets(std::vector<TupletInfo> &tuplets, std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
-                           muse::BTreeSet<int> &pending_tuplets, std::list<TiedTuplet> &back_tied_tuplets,
+void remove_unused_tuplets(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+                           muse::BTreeSet<int> &pending_tuplets, std::vector<TiedTuplet> &back_tied_tuplets,
                            muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets, int bar_index) {
     if (pending_tuplets.empty()) {
         return;
@@ -405,7 +401,7 @@ muse::BTreeSet<int> find_pending_tuplets(const std::vector<TupletInfo> &tuplets)
 }
 
 muse::HashSet<std::pair<const ReducedFraction, MidiChord> *>
-find_pending_non_tuplets(const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
+find_pending_non_tuplets(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
     muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> pending_non_tuplets;
     for (const auto &c : non_tuplets) {
         pending_non_tuplets.insert(&*c);
@@ -413,21 +409,27 @@ find_pending_non_tuplets(const std::list<MidiTimeline<MidiChord>::iterator> &non
     return pending_non_tuplets;
 }
 
-std::list<TiedTuplet>::iterator erase_back_tied_tuplet(const std::list<TiedTuplet>::iterator &it, std::list<TiedTuplet> &back_tied_tuplets,
-                                                       const TupletInfo &tuplet) {
+size_t erase_back_tied_tuplet(size_t idx, std::vector<TiedTuplet> &back_tied_tuplets, const TupletInfo &tuplet) {
     for (const auto &chord : tuplet.chords) {
-        for (auto it2 = back_tied_tuplets.begin(); it2 != back_tied_tuplets.end(); ++it2) {
-            if (&(chord.second->second) == &(it2->chord->second)) {
-                back_tied_tuplets.erase(it2);
+        for (size_t j = 0; j < back_tied_tuplets.size(); ++j) {
+            if (&(chord.second->second) == &(back_tied_tuplets[j].chord->second)) {
+                if (j == idx) {
+                    break;
+                }
+                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(j));
+                if (j < idx) {
+                    --idx;
+                }
                 break;
             }
         }
     }
 
-    return back_tied_tuplets.erase(it);
+    back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(idx));
+    return idx;
 }
 
-void set_voices_from_prev_bars(std::list<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
+void set_voices_from_prev_bars(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
                                muse::BTreeSet<int> &pending_tuplets,
                                [[maybe_unused]] const muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets,
                                muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
@@ -436,27 +438,27 @@ void set_voices_from_prev_bars(std::list<TiedTuplet> &back_tied_tuplets, std::ve
                                const ReducedFraction &bar_start) {
     bool loop_again = false;
     do {
-        for (auto it = back_tied_tuplets.begin(); it != back_tied_tuplets.end();) {
-            const TiedTuplet &tied_tuplet = *it;
+        for (size_t idx = 0; idx < back_tied_tuplets.size();) {
+            const TiedTuplet &tied_tuplet = back_tied_tuplets[idx];
             TupletInfo &tuplet = tuplet_from_id(tied_tuplet.tuplet_id, tuplets);
             const auto back_interval = std::make_pair(tuplet.on_time, tuplet.on_time + tuplet.len);
 
             if (tied_tuplet.voice == -1) {
-                ++it;
+                ++idx;
                 continue;
             }
             if (have_intersection(back_interval, back_tuplet_intervals[tied_tuplet.voice])) {
-                it = back_tied_tuplets.erase(it);
+                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(idx));
                 continue;
             }
 
             for (const auto &chord : tuplet.chords) {
-                for (auto it2 = back_tied_tuplets.begin(); it2 != back_tied_tuplets.end(); ++it2) {
-                    if (it2 == it) {
+                for (size_t j = 0; j < back_tied_tuplets.size(); ++j) {
+                    if (j == idx) {
                         continue;
                     }
-                    if (&(chord.second->second) == &(it2->chord->second) && it2->voice == -1) {
-                        it2->voice = tied_tuplet.voice;
+                    if (&(chord.second->second) == &(back_tied_tuplets[j].chord->second) && back_tied_tuplets[j].voice == -1) {
+                        back_tied_tuplets[j].voice = tied_tuplet.voice;
                         loop_again = true;
                         break;
                     }
@@ -472,18 +474,19 @@ void set_voices_from_prev_bars(std::list<TiedTuplet> &back_tied_tuplets, std::ve
 
             assert(pending_non_tuplets.find(tied_tuplet.chord) == pending_non_tuplets.end());
 
-            ++it;
+            ++idx;
         }
     } while (loop_again);
 }
 
-void set_tied_chord_voice(std::list<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets, muse::BTreeSet<int> &pending_tuplets,
+void set_tied_chord_voice(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
+                          muse::BTreeSet<int> &pending_tuplets,
                           muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets,
                           muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
                           muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
-                          const MidiTimeline<MidiChord> &chords, const std::list<TiedTuplet>::iterator &back_tied_it,
-                          bool is_non_tuplet_back_chord, const ReducedFraction &basic_quant, const ReducedFraction &bar_start) {
-    const TiedTuplet &tied_tuplet = *back_tied_it;
+                          const MidiTimeline<MidiChord> &chords, size_t back_tied_idx, bool is_non_tuplet_back_chord,
+                          const ReducedFraction &basic_quant, const ReducedFraction &bar_start) {
+    const TiedTuplet &tied_tuplet = back_tied_tuplets[back_tied_idx];
 
     if (is_non_tuplet_back_chord) {
         // non-tuplet chord tied
@@ -500,15 +503,15 @@ void set_tied_chord_voice(std::list<TiedTuplet> &back_tied_tuplets, std::vector<
 
         assert(i != -1);
 
-        auto it2 = std::next(back_tied_it);
-        for (; it2 != back_tied_tuplets.end(); ++it2) {
-            if (it2->tuplet_id == tuplets[i].id) {
+        size_t j = back_tied_idx + 1;
+        for (; j < back_tied_tuplets.size(); ++j) {
+            if (back_tied_tuplets[j].tuplet_id == tuplets[i].id) {
                 break;
             }
         }
-        if (it2 != back_tied_tuplets.end()) {
-            if (it2->voice == -1) {
-                it2->voice = tied_tuplet.voice;
+        if (j < back_tied_tuplets.size()) {
+            if (back_tied_tuplets[j].voice == -1) {
+                back_tied_tuplets[j].voice = tied_tuplet.voice;
             }
         } else {
             // set voice of not back-tied tuplet that have tied chord
@@ -521,16 +524,15 @@ void set_tied_chord_voice(std::list<TiedTuplet> &back_tied_tuplets, std::vector<
     }
 }
 
-void set_voice_of_connected_back_tied(std::list<TiedTuplet> &back_tied_tuplets, int tied_tuplet_voice,
-                                      const muse::BTreeSet<int> &pending_tuplets, const TupletInfo &tuplet,
-                                      const std::list<TiedTuplet>::iterator &back_tied_it) {
+void set_voice_of_connected_back_tied(std::vector<TiedTuplet> &back_tied_tuplets, int tied_tuplet_voice,
+                                      const muse::BTreeSet<int> &pending_tuplets, const TupletInfo &tuplet, size_t back_tied_idx) {
     for (const auto &chord : tuplet.chords) {
-        for (auto it2 = std::next(back_tied_it); it2 != back_tied_tuplets.end(); ++it2) {
-            if (pending_tuplets.find(it2->tuplet_id) == pending_tuplets.end()) {
+        for (size_t j = back_tied_idx + 1; j < back_tied_tuplets.size(); ++j) {
+            if (pending_tuplets.find(back_tied_tuplets[j].tuplet_id) == pending_tuplets.end()) {
                 continue;
             }
-            if (&(chord.second->second) == &(it2->chord->second) && it2->voice == -1) {
-                it2->voice = tied_tuplet_voice;
+            if (&(chord.second->second) == &(back_tied_tuplets[j].chord->second) && back_tied_tuplets[j].voice == -1) {
+                back_tied_tuplets[j].voice = tied_tuplet_voice;
                 break;
             }
         }
@@ -556,7 +558,7 @@ int find_voice_for_back_tied(const std::pair<const ReducedFraction, MidiChord> &
 }
 
 muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>>
-find_back_tuplet_intervals(const std::list<TiedTuplet> &back_tied_tuplets, const std::vector<TupletInfo> &tuplets) {
+find_back_tuplet_intervals(const std::vector<TiedTuplet> &back_tied_tuplets, const std::vector<TupletInfo> &tuplets) {
     muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
     for (const auto &t : back_tied_tuplets) {
         const auto &tuplet = tuplet_from_id(t.tuplet_id, tuplets);
@@ -566,7 +568,8 @@ find_back_tuplet_intervals(const std::list<TiedTuplet> &back_tied_tuplets, const
     return back_tuplet_intervals;
 }
 
-void set_back_tied_voices(std::list<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets, muse::BTreeSet<int> &pending_tuplets,
+void set_back_tied_voices(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
+                          muse::BTreeSet<int> &pending_tuplets,
                           muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> &pending_non_tuplets,
                           muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
                           const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start) {
@@ -579,10 +582,10 @@ void set_back_tied_voices(std::list<TiedTuplet> &back_tied_tuplets, std::vector<
     // set yet unset back tied voices
     const int limit = tuplet_voice_limit();
 
-    for (auto it = back_tied_tuplets.begin(); it != back_tied_tuplets.end();) {
-        TiedTuplet &tied_tuplet = *it;
+    for (size_t idx = 0; idx < back_tied_tuplets.size();) {
+        TiedTuplet &tied_tuplet = back_tied_tuplets[idx];
         if (pending_tuplets.find(tied_tuplet.tuplet_id) == pending_tuplets.end()) {
-            ++it;
+            ++idx;
             continue;
         }
 
@@ -596,19 +599,19 @@ void set_back_tied_voices(std::list<TiedTuplet> &back_tied_tuplets, std::vector<
             if (voice < limit) {
                 tied_tuplet.voice = voice;
             } else { // no available voices
-                it = erase_back_tied_tuplet(it, back_tied_tuplets, tuplet);
+                idx = erase_back_tied_tuplet(idx, back_tied_tuplets, tuplet);
                 continue;
             }
         } else {
             if (have_intersection(back_interval, back_tuplet_intervals[tied_tuplet.voice]) ||
                 (is_non_tuplet_back_chord && have_intersection(chord_interval(*tied_tuplet.chord, chords, basic_quant, bar_start),
                                                                back_tuplet_intervals[tied_tuplet.voice]))) {
-                it = erase_back_tied_tuplet(it, back_tied_tuplets, tuplet);
+                idx = erase_back_tied_tuplet(idx, back_tied_tuplets, tuplet);
                 continue;
             }
         }
 
-        set_voice_of_connected_back_tied(back_tied_tuplets, tied_tuplet.voice, pending_tuplets, tuplet, it);
+        set_voice_of_connected_back_tied(back_tied_tuplets, tied_tuplet.voice, pending_tuplets, tuplet, idx);
 
         // set voices of tied tuplet chords
         set_tuplet_voice(tuplet.chords, tied_tuplet.voice);
@@ -617,8 +620,8 @@ void set_back_tied_voices(std::list<TiedTuplet> &back_tied_tuplets, std::vector<
         pending_tuplets.erase(tied_tuplet.tuplet_id);
 
         set_tied_chord_voice(back_tied_tuplets, tuplets, pending_tuplets, pending_non_tuplets, tuplet_intervals, back_tuplet_intervals,
-                             chords, it, is_non_tuplet_back_chord, basic_quant, bar_start);
-        ++it;
+                             chords, idx, is_non_tuplet_back_chord, basic_quant, bar_start);
+        ++idx;
     }
 }
 
@@ -692,10 +695,10 @@ std::vector<int> find_tied_notes(const TupletInfo &tuplet, const MidiTimeline<Mi
 // tied tuplets with voice != -1 don't intersect each other
 // tuplets can be tied only to one chord or tuplet (no 'branches')
 
-std::list<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chords, const std::vector<TupletInfo> &tuplets,
-                                             const ReducedFraction &prev_bar_start, const ReducedFraction &start_bar_tick,
-                                             const ReducedFraction &basic_quant, int current_bar_index) {
-    std::list<TiedTuplet> tied_tuplets;
+std::vector<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chords, const std::vector<TupletInfo> &tuplets,
+                                               const ReducedFraction &prev_bar_start, const ReducedFraction &start_bar_tick,
+                                               const ReducedFraction &basic_quant, int current_bar_index) {
+    std::vector<TiedTuplet> tied_tuplets;
     // <voice, intervals>
     muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
     muse::HashSet<int> used_tuplets;
@@ -752,8 +755,8 @@ std::list<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chor
 // chord notes should not be rearranged here
 // because note indexes are stored in tied tuplets
 
-void assign_voices(std::vector<TupletInfo> &tuplets, std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
-                   std::list<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
+void assign_voices(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+                   std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
                    const ReducedFraction &bar_start, int bar_index) {
 #ifndef NDEBUG
     assert(!have_tuplets_empty_chords(tuplets));

@@ -183,8 +183,8 @@ public:
 
     std::vector<Bracket *> &brackets() { return brackets_; }
 
-    const std::list<SpannerSegment *> &spanner_segments() const {
-        static const std::list<SpannerSegment *> empty;
+    const std::vector<SpannerSegment *> &spanner_segments() const {
+        static const std::vector<SpannerSegment *> empty;
         return is_layout_data_current() ? spanner_segments_ : empty;
     }
 
@@ -317,7 +317,7 @@ private:
     std::vector<MeasureBase *> ml_;
     std::vector<SysStaff *> staves_;
     std::vector<Bracket *> brackets_;
-    std::list<SpannerSegment *> spanner_segments_;
+    std::vector<SpannerSegment *> spanner_segments_;
     std::vector<SystemLockIndicator *> system_lock_indicators_;
     PageLockIndicator *page_lock_indicator_ = nullptr;
 

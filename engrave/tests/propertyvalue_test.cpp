@@ -3,9 +3,11 @@
 
 #include <cstdio>
 #include <limits>
+#include <type_traits>
 
 #include <gtest/gtest.h>
 
+#include "engraving/dom/textbase.h"
 #include "engraving/types/fraction.h"
 
 using namespace mu::engraving;
@@ -175,4 +177,54 @@ TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
     mutated.set(min_int, -1);
     EXPECT_EQ(mutated.numerator64(), abs_min);
     EXPECT_EQ(mutated.denominator64(), 1);
+}
+
+TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
+    static_assert(std::is_nothrow_move_constructible_v<CharFormat>);
+    static_assert(std::is_nothrow_move_assignable_v<CharFormat>);
+    static_assert(std::is_nothrow_move_constructible_v<TextFragment>);
+    static_assert(std::is_nothrow_move_assignable_v<TextFragment>);
+    static_assert(std::is_same_v<TextFragments, amc::SmallVector<TextFragment, 1>>);
+
+    TextBlock block;
+    TextCursor cursor(nullptr);
+    cursor.format()->set_font_family(u"Edwin");
+    cursor.format()->set_font_size(12.0);
+    cursor.format()->set_bold(false);
+
+    // Single-fragment inline state
+    block.append(&cursor, u"Allegro");
+    ASSERT_EQ(block.fragments().size(), 1u);
+    EXPECT_EQ(block.columns(), 7u);
+
+    // Mid-fragment split with a different format forces SmallVector spill (1 -> 3 fragments)
+    cursor.set_column(3);
+    cursor.format()->set_bold(true);
+    block.insert(&cursor, u"XX");
+    ASSERT_EQ(block.fragments().size(), 3u);
+    EXPECT_EQ(block.fragments()[0].text, u"All");
+    EXPECT_FALSE(block.fragments()[0].format.bold());
+    EXPECT_EQ(block.fragments()[1].text, u"XX");
+    EXPECT_TRUE(block.fragments()[1].format.bold());
+    EXPECT_EQ(block.fragments()[2].text, u"egro");
+    EXPECT_FALSE(block.fragments()[2].format.bold());
+
+    // Middle change_format splits fragment 2 ("egro") into 3 fragments ("e", "gr", "o")
+    block.change_format(FormatId::ITALIC, true, 6, 2);
+    ASSERT_EQ(block.fragments().size(), 5u);
+    EXPECT_EQ(block.fragments()[2].text, u"e");
+    EXPECT_FALSE(block.fragments()[2].format.italic());
+    EXPECT_EQ(block.fragments()[3].text, u"gr");
+    EXPECT_TRUE(block.fragments()[3].format.italic());
+    EXPECT_EQ(block.fragments()[4].text, u"o");
+    EXPECT_FALSE(block.fragments()[4].format.italic());
+
+    // Left split on fragment 0 ("All" -> "A" bold + "ll" plain)
+    block.change_format(FormatId::UNDERLINE, true, 0, 1);
+    ASSERT_EQ(block.fragments().size(), 6u);
+    EXPECT_EQ(block.fragments()[0].text, u"A");
+    EXPECT_TRUE(block.fragments()[0].format.underline());
+    EXPECT_EQ(block.fragments()[1].text, u"ll");
+    EXPECT_FALSE(block.fragments()[1].format.underline());
+    EXPECT_EQ(block.columns(), 9u);
 }

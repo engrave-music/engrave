@@ -23,6 +23,9 @@
 #pragma once
 
 #include <variant>
+#include <vector>
+
+#include <amc/smallvector.hpp>
 
 #include "../types/types.h"
 #include "draw/fontmetrics.h"
@@ -48,15 +51,15 @@ enum class FormatId : char { BOLD, ITALIC, UNDERLINE, STRIKE, VALIGN, FONT_SIZE,
 using FormatValue = std::variant<std::monostate, bool, int, double, String>;
 
 struct CharFormat {
-    CharFormat() {}
-
-    CharFormat(const CharFormat &cf) { *this = cf; }
+    CharFormat() = default;
+    CharFormat(const CharFormat &) = default;
+    CharFormat &operator=(const CharFormat &) = default;
+    CharFormat(CharFormat &&) noexcept = default;
+    CharFormat &operator=(CharFormat &&) noexcept = default;
 
     bool operator==(const CharFormat &cf) const;
 
     bool operator!=(const CharFormat &cf) const { return !(*this == cf); }
-
-    CharFormat &operator=(const CharFormat &cf);
 
     FontStyle style() const { return style_; }
 
@@ -162,9 +165,10 @@ public:
     TextFragment() = default;
     TextFragment(const String &s);
     TextFragment(TextCursor *, const String &);
-    TextFragment(const TextFragment &f);
-
-    TextFragment &operator=(const TextFragment &f);
+    TextFragment(const TextFragment &) = default;
+    TextFragment &operator=(const TextFragment &) = default;
+    TextFragment(TextFragment &&) noexcept = default;
+    TextFragment &operator=(TextFragment &&) noexcept = default;
 
     bool operator==(const TextFragment &f) const;
 
@@ -178,6 +182,8 @@ private:
     void resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const;
 };
 
+using TextFragments = amc::SmallVector<TextFragment, 1>;
+
 //    represents a block of formatted text
 
 struct TextBlock {
@@ -187,11 +193,9 @@ struct TextBlock {
 
     bool operator!=(const TextBlock &x) const { return fragments_ != x.fragments_; }
 
-    const std::list<TextFragment> &fragments() const { return fragments_; }
+    const TextFragments &fragments() const { return fragments_; }
 
-    std::list<TextFragment> &fragments() { return fragments_; }
-
-    std::list<TextFragment> fragments_without_empty();
+    TextFragments &fragments() { return fragments_; }
 
     const Shape &shape() const { return shape_; }
 
@@ -209,7 +213,7 @@ struct TextBlock {
     double xpos(size_t col, const TextBase *) const;
     const CharFormat *format_at(int) const;
     const TextFragment *fragment(int col) const;
-    std::list<TextFragment>::iterator fragment(int column, int *rcol, int *ridx);
+    TextFragments::iterator fragment(int column, int *rcol, int *ridx);
 
     double y() const { return y_; }
 
@@ -228,9 +232,7 @@ struct TextBlock {
     void change_format(FormatId, const FormatValue &val, int start, int n);
 
 private:
-    void simplify();
-
-    std::list<TextFragment> fragments_;
+    TextFragments fragments_;
     double y_ = 0.0;
     double line_spacing_ = 0.0;
     Shape shape_;
@@ -313,7 +315,7 @@ public:
     int subtype() const override;
     TranslatableString subtype_user_name() const override;
 
-    std::list<TextFragment> fragment_list() const; // for MusicXML formatted export
+    std::vector<TextFragment> fragment_list() const; // for MusicXML formatted export
 
     static bool validate_text(String &s);
 

@@ -77,7 +77,7 @@ String MScoreTextToMusicXml::to_plain_text(const String &text) {
 //    convert to plain text plus <sym>[name]</sym> encoded symbols
 //---------------------------------------------------------
 
-String MScoreTextToMusicXml::to_plain_text_plus_symbols(const std::list<TextFragment> &list) {
+String MScoreTextToMusicXml::to_plain_text_plus_symbols(const std::vector<TextFragment> &list) {
     String res;
     for (const TextFragment &f : list) {
         res += f.text;
@@ -95,7 +95,7 @@ static int plain_text_plus_symbols_fragment_size(const TextFragment &f) { return
 //   plainTextPlusSymbolsSize
 //---------------------------------------------------------
 
-static int plain_text_plus_symbols_list_size(const std::list<TextFragment> &list) {
+static int plain_text_plus_symbols_list_size(const std::vector<TextFragment> &list) {
     int res = 0;
     for (const TextFragment &f : list) {
         res += plain_text_plus_symbols_fragment_size(f);
@@ -114,8 +114,8 @@ static int plain_text_plus_symbols_list_size(const std::list<TextFragment> &list
  Return true if OK, false on error.
  */
 
-bool MScoreTextToMusicXml::split(const std::list<TextFragment> &in, const int pos, const int len, std::list<TextFragment> &left,
-                                 std::list<TextFragment> &mid, std::list<TextFragment> &right) {
+bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int pos, const int len, std::vector<TextFragment> &left,
+                                 std::vector<TextFragment> &mid, std::vector<TextFragment> &right) {
     //LOGD("MScoreTextToMXML::split in size %d pos %d len %d", plainTextPlusSymbolsListSize(in), pos, len);
     //LOGD("-> in");
     //dumpText(in);
@@ -130,12 +130,12 @@ bool MScoreTextToMusicXml::split(const std::list<TextFragment> &in, const int po
     right.clear();
 
     // set pos to begin of first fragment
-    std::list<TextFragment>::const_iterator fragment_nr = in.begin();
+    std::vector<TextFragment>::const_iterator fragment_nr = in.begin();
     TextFragment fragment;
     if (fragment_nr != in.end()) {
         fragment = *fragment_nr;
     }
-    std::list<TextFragment> *current_dest = &left;
+    std::vector<TextFragment> *current_dest = &left;
     int current_max_size = pos;
 
     // while text left
@@ -186,7 +186,7 @@ bool MScoreTextToMusicXml::split(const std::list<TextFragment> &in, const int po
 //   writeTextFragments
 //---------------------------------------------------------
 
-void MScoreTextToMusicXml::write_text_fragments(const std::list<TextFragment> &fr, XmlWriter &xml) {
+void MScoreTextToMusicXml::write_text_fragments(const std::vector<TextFragment> &fr, XmlWriter &xml) {
     //dumpText(fr);
     bool first_time = true; // write additional attributes only the first time characters are written
     for (const TextFragment &f : fr) {

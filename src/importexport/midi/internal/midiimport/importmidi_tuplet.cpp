@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <list>
 #include <vector>
 
 #include "engraving/dom/sig.h"
@@ -321,11 +320,11 @@ muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> find_tuplet_chords(
     return tuplet_chords;
 }
 
-std::list<MidiTimeline<MidiChord>::iterator> find_non_tuplet_chords(const std::vector<TupletInfo> &tuplets,
-                                                                    const MidiTimeline<MidiChord>::iterator &start_bar_chord_it,
-                                                                    const MidiTimeline<MidiChord>::iterator &end_bar_chord_it) {
+std::vector<MidiTimeline<MidiChord>::iterator> find_non_tuplet_chords(const std::vector<TupletInfo> &tuplets,
+                                                                      const MidiTimeline<MidiChord>::iterator &start_bar_chord_it,
+                                                                      const MidiTimeline<MidiChord>::iterator &end_bar_chord_it) {
     const auto tuplet_chords = find_tuplet_chords(tuplets);
-    std::list<MidiTimeline<MidiChord>::iterator> non_tuplets;
+    std::vector<MidiTimeline<MidiChord>::iterator> non_tuplets;
     for (auto it = start_bar_chord_it; it != end_bar_chord_it; ++it) {
         if (tuplet_chords.find(&*it) == tuplet_chords.end()) {
             non_tuplets.push_back(it);
@@ -381,7 +380,7 @@ void split_first_tuplet_chords(std::vector<TupletInfo> &tuplets, MidiTimeline<Mi
 //             we should leave at least one note in the first chord
 
 void minimize_off_time_error(std::vector<TupletInfo> &tuplets, MidiTimeline<MidiChord> &chords,
-                             std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets, const ReducedFraction &start_bar_tick,
+                             std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets, const ReducedFraction &start_bar_tick,
                              const ReducedFraction &basic_quant) {
     for (auto it = tuplets.begin(); it != tuplets.end();) {
         TupletInfo &tuplet_info = *it;
@@ -449,7 +448,7 @@ void minimize_off_time_error(std::vector<TupletInfo> &tuplets, MidiTimeline<Midi
     }
 }
 
-void add_chords_between_tuplet_notes(std::vector<TupletInfo> &tuplets, std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+void add_chords_between_tuplet_notes(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
                                      const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_bar_tick,
                                      const ReducedFraction &basic_quant) {
     for (TupletInfo &tuplet : tuplets) {
@@ -653,7 +652,7 @@ bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords) {
 }
 
 bool are_tuplet_non_tuplet_chords_distinct(const std::vector<TupletInfo> &tuplets,
-                                           const std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
+                                           const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
     muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> chords;
     for (const TupletInfo &tuplet : tuplets) {
         for (const auto &chord : tuplet.chords) {
@@ -739,7 +738,7 @@ bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets) {
 #endif
 
 void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, const std::vector<TupletInfo> &tuplets,
-                       const std::list<TiedTuplet> &back_tied_tuplets) {
+                       const std::vector<TiedTuplet> &back_tied_tuplets) {
     for (size_t i = 0; i != tuplets.size(); ++i) {
         const auto &tuplet_info = tuplets[i];
         TupletData tuplet_data = {
@@ -805,7 +804,7 @@ void mark_staccato_tuplet_notes(std::vector<TupletInfo> &tuplets) {
 
 // if notes with staccato were in tuplets previously - remove staccato
 
-void clean_staccato_of_non_tuplets(std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
+void clean_staccato_of_non_tuplets(std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets) {
     for (auto &non_tuplet : non_tuplets) {
         for (auto &note : non_tuplet->second.notes) {
             if (note.staccato) {
@@ -900,7 +899,7 @@ ReducedFraction find_prev_bar_start(const ReducedFraction &bar_start, const Redu
     return prev_bar_start;
 }
 
-void set_bar_indexes_of_next_bar_chords(std::vector<TupletInfo> &tuplets, std::list<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+void set_bar_indexes_of_next_bar_chords(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
                                         int bar_index) {
     for (auto &tuplet : tuplets) {
         for (auto &chord : tuplet.chords) {

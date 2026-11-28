@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <list>
 #include <string>
+#include <vector>
 
 #include "io/path.h"
 #include "types/bytearray.h"
@@ -65,7 +65,7 @@ struct ImageStoreItem {
 
 private:
 
-    std::list<Image *> references_;
+    std::vector<Image *> references_;
     std::string type_; // image type (file extension)
     muse::ByteArray buffer_;
     muse::ByteArray hash_; // 16 byte content key of buffer_

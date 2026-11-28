@@ -57,7 +57,7 @@ void SynthesizerState::write(XmlWriter &xml, bool force /* = false */) const {
 //---------------------------------------------------------
 
 void SynthesizerState::read(XmlReader &e) {
-    std::list<SynthesizerGroup> temp_groups;
+    std::vector<SynthesizerGroup> temp_groups;
     while (e.read_next_start_element()) {
         SynthesizerGroup group;
         group.set_name(String::from_ascii(e.name().ascii()));
@@ -70,7 +70,7 @@ void SynthesizerState::read(XmlReader &e) {
                 e.unknown();
             }
         }
-        temp_groups.push_back(group);
+        temp_groups.push_back(std::move(group));
     }
 
     if (!temp_groups.empty()) {

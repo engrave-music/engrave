@@ -1413,7 +1413,7 @@ static CharFormat format_for_words(const MStyle &s) {
 //---------------------------------------------------------
 
 static void credit_words(XmlWriter &xml, const MStyle &s, const page_idx_t page_nr, const double x, const double y, const String &just,
-                         const String &val, const std::list<TextFragment> &words, const String &credit_type) {
+                         const String &val, const std::vector<TextFragment> &words, const String &credit_type) {
     // prevent incorrect MusicXML for empty text
     if (words.empty()) {
         return;
@@ -1562,8 +1562,8 @@ void ExportMusicXml::credits(XmlWriter &xml) {
         TextFragment f(XmlWriter::xml_string(rights));
         f.change_format(FormatId::FONT_FAMILY, style.style_st(Sid::FOOTER_FONT_FACE));
         f.change_format(FormatId::FONT_SIZE, style.style_d(Sid::FOOTER_FONT_SIZE));
-        std::list<TextFragment> list;
-        list.push_back(f);
+        std::vector<TextFragment> list;
+        list.push_back(std::move(f));
         for (page_idx_t page_idx = 0; page_idx < score_->npages(); ++page_idx) {
             credit_words(xml, style, page_idx + 1, w / 2, bm, u"center", u"bottom", list, u"rights");
         }
@@ -4362,12 +4362,12 @@ static size_t metronome_number_length(std::u16string_view text) {
     return length;
 }
 
-static bool find_metronome(const std::list<TextFragment> &list,
-                           std::list<TextFragment> &words_left, // words left of metronome
-                           bool &has_paren,                     // parenthesis
-                           String &metro_left,                  // left part of metronome
-                           String &metro_right,                 // right part of metronome
-                           std::list<TextFragment> &words_right // words right of metronome
+static bool find_metronome(const std::vector<TextFragment> &list,
+                           std::vector<TextFragment> &words_left, // words left of metronome
+                           bool &has_paren,                       // parenthesis
+                           String &metro_left,                    // left part of metronome
+                           String &metro_right,                   // right part of metronome
+                           std::vector<TextFragment> &words_right // words right of metronome
 ) {
     String words = MScoreTextToMusicXml::to_plain_text_plus_symbols(list);
     //LOGD("findMetronome('%s')", muPrintable(words));
@@ -4424,7 +4424,7 @@ static bool find_metronome(const std::list<TextFragment> &list,
     }
     metro_pos = corr_pos;
 
-    std::list<TextFragment> mid; // not used
+    std::vector<TextFragment> mid; // not used
     MScoreTextToMusicXml::split(list, metro_pos, metro_len, words_left, mid, words_right);
     return true;
 }
@@ -4447,12 +4447,12 @@ static void beat_unit(XmlWriter &xml, const TDuration dur) {
 //---------------------------------------------------------
 
 static void words_metronome(XmlWriter &xml, const MStyle &s, TextBase const *const text, const int offset) {
-    const std::list<TextFragment> list = text->fragment_list();
-    std::list<TextFragment> words_left;  // words left of metronome
-    bool has_paren;                      // parenthesis
-    String metro_left;                   // left part of metronome
-    String metro_right;                  // right part of metronome
-    std::list<TextFragment> words_right; // words right of metronome
+    const std::vector<TextFragment> list = text->fragment_list();
+    std::vector<TextFragment> words_left;  // words left of metronome
+    bool has_paren;                        // parenthesis
+    String metro_left;                     // left part of metronome
+    String metro_right;                    // right part of metronome
+    std::vector<TextFragment> words_right; // words right of metronome
 
     // set the default words format
     const String mtf = s.style_st(Sid::MUSICAL_TEXT_FONT);

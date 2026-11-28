@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <list>
+#include <cstddef>
 #include <utility>
 #include <vector>
 
@@ -165,28 +165,19 @@ ReducedFraction max_note_len(const std::pair<const ReducedFraction, MidiChord> &
 }
 
 void remove_overlapping_notes(std::vector<MidiNote> &notes) {
-    std::list<MidiNote> temp_notes;
-    for (const auto &note : notes) {
-        temp_notes.push_back(note);
-    }
-
-    for (auto note_it1 = temp_notes.begin(); note_it1 != temp_notes.end(); ++note_it1) {
-        for (auto note_it2 = std::next(note_it1); note_it2 != temp_notes.end();) {
-            if (note_it2->pitch == note_it1->pitch) {
+    for (size_t i = 0; i < notes.size(); ++i) {
+        for (size_t j = i + 1; j < notes.size();) {
+            if (notes[j].pitch == notes[i].pitch) {
                 // overlapping notes found
-                if (note_it2->off_time > note_it1->off_time) { // set max len before erase
-                    note_it1->off_time = note_it2->off_time;
+                if (notes[j].off_time > notes[i].off_time) { // set max len before erase
+                    notes[i].off_time = notes[j].off_time;
                 }
-                note_it2 = temp_notes.erase(note_it2);
+                notes.erase(notes.begin() + static_cast<std::ptrdiff_t>(j));
                 LOGD() << "MIDI import: removeOverlappingNotes: note was removed";
                 continue;
             }
-            ++note_it2;
+            ++j;
         }
-    }
-    notes.clear();
-    for (const auto &note : temp_notes) {
-        notes.push_back(note);
     }
 }
 

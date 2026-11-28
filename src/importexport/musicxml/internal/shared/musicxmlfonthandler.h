@@ -33,10 +33,11 @@ namespace mu::iex::musicxml {
 struct MScoreTextToMusicXml {
     MScoreTextToMusicXml(const muse::String &tag, const muse::String &attr, const engraving::CharFormat &def_fmt, const muse::String &mtf);
     static muse::String to_plain_text(const muse::String &text);
-    static muse::String to_plain_text_plus_symbols(const std::list<engraving::TextFragment> &list);
-    static bool split(const std::list<engraving::TextFragment> &in, const int pos, const int len, std::list<engraving::TextFragment> &left,
-                      std::list<engraving::TextFragment> &mid, std::list<engraving::TextFragment> &right);
-    void write_text_fragments(const std::list<engraving::TextFragment> &fr, engraving::XmlWriter &xml);
+    static muse::String to_plain_text_plus_symbols(const std::vector<engraving::TextFragment> &list);
+    static bool split(const std::vector<engraving::TextFragment> &in, const int pos, const int len,
+                      std::vector<engraving::TextFragment> &left, std::vector<engraving::TextFragment> &mid,
+                      std::vector<engraving::TextFragment> &right);
+    void write_text_fragments(const std::vector<engraving::TextFragment> &fr, engraving::XmlWriter &xml);
 
 private:
     muse::String update_format();

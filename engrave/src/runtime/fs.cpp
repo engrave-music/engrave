@@ -310,27 +310,27 @@ std::wstring strip_win32_device_prefix(std::wstring_view path) {
 
 // Mirrors the documented Windows REPARSE_DATA_BUFFER layout without requiring DDK headers.
 struct ReparseDataBuffer {
-    ULONG ReparseTag;
-    USHORT ReparseDataLength;
-    USHORT Reserved;
+    ULONG reparse_tag;
+    USHORT reparse_data_length;
+    USHORT reserved;
 
     union {
         struct {
-            USHORT SubstituteNameOffset;
-            USHORT SubstituteNameLength;
-            USHORT PrintNameOffset;
-            USHORT PrintNameLength;
-            ULONG Flags;
-            WCHAR PathBuffer[1];
-        } SymbolicLinkReparseBuffer;
+            USHORT substitute_name_offset;
+            USHORT substitute_name_length;
+            USHORT print_name_offset;
+            USHORT print_name_length;
+            ULONG flags;
+            WCHAR path_buffer[1];
+        } symbolic_link_reparse_buffer;
 
         struct {
-            USHORT SubstituteNameOffset;
-            USHORT SubstituteNameLength;
-            USHORT PrintNameOffset;
-            USHORT PrintNameLength;
-            WCHAR PathBuffer[1];
-        } MountPointReparseBuffer;
+            USHORT substitute_name_offset;
+            USHORT substitute_name_length;
+            USHORT print_name_offset;
+            USHORT print_name_length;
+            WCHAR path_buffer[1];
+        } mount_point_reparse_buffer;
     };
 };
 
@@ -1002,21 +1002,21 @@ Result<std::string> read_symlink(std::string_view path) {
     }
     const auto *rdb = reinterpret_cast<const ReparseDataBuffer *>(raw.data());
     std::wstring_view target_wide;
-    if (rdb->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
-        const auto &sym = rdb->SymbolicLinkReparseBuffer;
-        if (sym.PrintNameLength > 0) {
-            target_wide = std::wstring_view(sym.PathBuffer + sym.PrintNameOffset / sizeof(WCHAR), sym.PrintNameLength / sizeof(WCHAR));
+    if (rdb->reparse_tag == IO_REPARSE_TAG_SYMLINK) {
+        const auto &sym = rdb->symbolic_link_reparse_buffer;
+        if (sym.print_name_length > 0) {
+            target_wide = std::wstring_view(sym.path_buffer + sym.print_name_offset / sizeof(WCHAR), sym.print_name_length / sizeof(WCHAR));
         } else {
             target_wide =
-                std::wstring_view(sym.PathBuffer + sym.SubstituteNameOffset / sizeof(WCHAR), sym.SubstituteNameLength / sizeof(WCHAR));
+                std::wstring_view(sym.path_buffer + sym.substitute_name_offset / sizeof(WCHAR), sym.substitute_name_length / sizeof(WCHAR));
         }
-    } else if (rdb->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
-        const auto &mp = rdb->MountPointReparseBuffer;
-        if (mp.PrintNameLength > 0) {
-            target_wide = std::wstring_view(mp.PathBuffer + mp.PrintNameOffset / sizeof(WCHAR), mp.PrintNameLength / sizeof(WCHAR));
+    } else if (rdb->reparse_tag == IO_REPARSE_TAG_MOUNT_POINT) {
+        const auto &mp = rdb->mount_point_reparse_buffer;
+        if (mp.print_name_length > 0) {
+            target_wide = std::wstring_view(mp.path_buffer + mp.print_name_offset / sizeof(WCHAR), mp.print_name_length / sizeof(WCHAR));
         } else {
             target_wide =
-                std::wstring_view(mp.PathBuffer + mp.SubstituteNameOffset / sizeof(WCHAR), mp.SubstituteNameLength / sizeof(WCHAR));
+                std::wstring_view(mp.path_buffer + mp.substitute_name_offset / sizeof(WCHAR), mp.substitute_name_length / sizeof(WCHAR));
         }
     } else {
         return make_errc(std::errc::invalid_argument, "not a symbolic link");

@@ -155,12 +155,12 @@ private:
     std::unique_ptr<GPDomModel> gp_dom_value;
 
     enum class SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
-    std::list<std::pair<Note *, SlideHammerOn>> slide_hammer_on_map;
+    std::vector<std::pair<Note *, SlideHammerOn>> slide_hammer_on_map;
 
     GPMasterBar::TimeSig last_time_sig;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
     muse::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
-    std::list<std::pair<Measure *, GPMasterBar::Fermata>> fermatas;
+    std::vector<std::pair<Measure *, GPMasterBar::Fermata>> fermatas;
     muse::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
     muse::HashMap<track_idx_t, GPBar::Clef> clefs;
     muse::HashMap<track_idx_t, GPBeat::DynamicType> dynamics;

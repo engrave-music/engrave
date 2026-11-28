@@ -1125,7 +1125,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
 
             if (e->is_chord()) {
                 Chord *c = to_chord(e);
-                std::list<Note *> remove_notes;
+                std::vector<Note *> remove_notes;
                 for (Note *note : c->notes()) {
                     if (note->pitch() >= split_point) {
                         continue;
@@ -2563,9 +2563,10 @@ BeatsPerSecond Score::multiplied_tempo_at_utick(int utick) const {
 //    return a list of scores containing the root score
 //    and all part scores (if there are any)
 
-std::list<Score *> Score::score_list() {
-    std::list<Score *> scores;
+std::vector<Score *> Score::score_list() {
+    std::vector<Score *> scores;
     MasterScore *root = master_score();
+    scores.reserve(1 + root->excerpts().size());
     scores.push_back(root);
     for (const Excerpt *ex : root->excerpts()) {
         if (ex->excerpt_score()) {

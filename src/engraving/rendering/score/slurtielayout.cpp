@@ -21,6 +21,8 @@
  */
 #include "slurtielayout.h"
 
+#include <amc/smallvector.hpp>
+
 #include "chordlayout.h"
 #include "dom/chord.h"
 #include "dom/clef.h"
@@ -1834,7 +1836,7 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
     }
 }
 
-void SlurTieLayout::adjust_overlapping_slurs(const std::list<SpannerSegment *> &spanner_segments, const LayoutContext *ctx) {
+void SlurTieLayout::adjust_overlapping_slurs(const std::vector<SpannerSegment *> &spanner_segments, const LayoutContext *ctx) {
     std::vector<SlurSegment *> segments;
     for (SpannerSegment *seg : spanner_segments) {
         if (seg->is_slur_segment()) {
@@ -2504,11 +2506,11 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const std::vector<TieSegment
         return;
     }
 
-    std::list<TieSegment *> downward_ties;
-    std::list<TieSegment *> upward_ties;
+    amc::SmallVector<TieSegment *, 8> downward_ties;
+    amc::SmallVector<TieSegment *, 8> upward_ties;
     for (TieSegment *tie_segment : stacked_ties) {
         if (!tie_segment->tie()->up()) {
-            downward_ties.push_front(tie_segment);
+            downward_ties.push_back(tie_segment);
         } else {
             upward_ties.push_back(tie_segment);
         }
@@ -2561,18 +2563,15 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const std::vector<TieSegment
     };
 
     if (upward_ties.size() >= 2) {
-        for (auto it = upward_ties.begin(); std::next(it, 1) != upward_ties.end(); ++it) {
-            TieSegment *this_tie = *it;
-            TieSegment *next_tie = *(std::next(it, 1));
-            fix_tie_collision(this_tie, next_tie);
+        for (size_t i = 0; i + 1 < upward_ties.size(); ++i) {
+            fix_tie_collision(upward_ties[i], upward_ties[i + 1]);
         }
     }
 
     if (downward_ties.size() >= 2) {
-        for (auto it = downward_ties.begin(); std::next(it, 1) != downward_ties.end(); ++it) {
-            TieSegment *this_tie = *it;
-            TieSegment *next_tie = *(std::next(it, 1));
-            fix_tie_collision(this_tie, next_tie);
+        // Walk from bottom to top, reversing stacked_ties order for downward ties.
+        for (size_t i = downward_ties.size() - 1; i > 0; --i) {
+            fix_tie_collision(downward_ties[i], downward_ties[i - 1]);
         }
     }
 }

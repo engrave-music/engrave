@@ -93,17 +93,6 @@ bool CharFormat::operator==(const CharFormat &cf) const {
     return cf.style() == style() && cf.valign() == valign() && cf.font_size() == font_size() && cf.font_family() == font_family();
 }
 
-//   operator=
-
-CharFormat &CharFormat::operator=(const CharFormat &cf) {
-    set_style(cf.style());
-    set_valign(cf.valign());
-    set_font_size(cf.font_size());
-    set_font_family(cf.font_family());
-
-    return *this;
-}
-
 void TextCursor::init() {
     PropertyValue family = text_->property_default(Pid::FONT_FACE);
     format_.set_font_family(family.value<String>());
@@ -295,19 +284,6 @@ TextFragment::TextFragment(const String &s) { text = s; }
 
 TextFragment::TextFragment(TextCursor *cursor, const String &s) : TextFragment(s) { format = *cursor->format(); }
 
-TextFragment::TextFragment(const TextFragment &f) {
-    text = f.text;
-    format = f.format;
-    pos = f.pos;
-}
-
-TextFragment &TextFragment::operator=(const TextFragment &f) {
-    text = f.text;
-    format = f.format;
-    pos = f.pos;
-    return *this;
-}
-
 TextFragment TextFragment::split(int column) {
     size_t idx = 0;
     int col = 0;
@@ -464,17 +440,6 @@ void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse
     }
 }
 
-std::list<TextFragment> TextBlock::fragments_without_empty() {
-    std::list<TextFragment> list;
-    for (const auto &x : fragments_) {
-        if (!x.text.is_empty()) {
-            list.push_back(x);
-        }
-    }
-
-    return list;
-}
-
 double TextBlock::xpos(size_t column, const TextBase *t) const {
     size_t col = 0;
     for (const TextFragment &f : fragments_) {
@@ -558,7 +523,7 @@ void TextBlock::insert(TextCursor *cursor, const String &s) {
             } else {
                 TextFragment f2 = i->split(rcol);
                 i = fragments_.insert(std::next(i), TextFragment(cursor, s));
-                fragments_.insert(std::next(i), f2);
+                fragments_.insert(std::next(i), std::move(f2));
             }
         } else {
             i->text.insert(ridx, s);
@@ -600,7 +565,7 @@ void TextBlock::remove_empty_fragment() {
 //      ridx is the UTF-16 code unit offset from the start of that TextFragment.
 //
 
-std::list<TextFragment>::iterator TextBlock::fragment(int column, int *rcol, int *ridx) {
+TextFragments::iterator TextBlock::fragment(int column, int *rcol, int *ridx) {
     int col = 0;
     for (auto it = fragments_.begin(); it != fragments_.end(); ++it) {
         *rcol = 0;
@@ -618,25 +583,6 @@ std::list<TextFragment>::iterator TextBlock::fragment(int column, int *rcol, int
         }
     }
     return fragments_.end();
-}
-
-void TextBlock::simplify() {
-    if (fragments_.size() < 2) {
-        return;
-    }
-    auto i = fragments_.begin();
-    TextFragment *f = &*i;
-    ++i;
-    for (; i != fragments_.end(); ++i) {
-        while (i != fragments_.end() && (i->format == f->format)) {
-            f->text.append(i->text);
-            i = fragments_.erase(i);
-        }
-        if (i == fragments_.end()) {
-            break;
-        }
-        f = &*i;
-    }
 }
 
 void TextBlock::change_format(FormatId id, const FormatValue &data, int start, int n) {
@@ -661,19 +607,19 @@ void TextBlock::change_format(FormatId id, const FormatValue &data, int start, i
             // left
             TextFragment f = i->split(start + n - col);
             i->change_format(id, data);
-            i = fragments_.insert(std::next(i), f);
+            i = fragments_.insert(std::next(i), std::move(f));
         } else if (start > col && ((start + n) < end_col)) {
             // middle
             TextFragment lf = i->split(start + n - col);
             TextFragment mf = i->split(start - col);
             mf.change_format(id, data);
-            i = fragments_.insert(std::next(i), mf);
-            i = fragments_.insert(std::next(i), lf);
+            i = fragments_.insert(std::next(i), std::move(mf));
+            i = fragments_.insert(std::next(i), std::move(lf));
         } else if (start > col) {
             // right
             TextFragment f = i->split(start - col);
             f.change_format(id, data);
-            i = fragments_.insert(std::next(i), f);
+            i = fragments_.insert(std::next(i), std::move(f));
         } else {
             if (id == FormatId::FONT_FAMILY && i->format.font_family() == "ScoreText") {
                 void(0); // do nothing, we need to leave that as is
@@ -1331,8 +1277,8 @@ void TextBase::reset_formatting() {
  Used by the MusicXML formatted export to avoid parsing the xml text format
  */
 
-std::list<TextFragment> TextBase::fragment_list() const {
-    std::list<TextFragment> res;
+std::vector<TextFragment> TextBase::fragment_list() const {
+    std::vector<TextFragment> res;
 
     const TextBase *text = this;
     std::unique_ptr<TextBase> tmp_text;

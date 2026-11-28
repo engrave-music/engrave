@@ -307,7 +307,7 @@ void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, doubl
 }
 
 void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
-    std::list<TextFragment> &fragments = item->fragments();
+    TextFragments &fragments = item->fragments();
     Shape &shape = item->shape();
     shape.clear();
     double x = 0.0;
@@ -318,8 +318,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
         shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), t);
         line_spacing = fm.line_spacing();
     } else if (fragments.size() == 1 && fragments.front().text.is_empty()) {
-        auto fi = fragments.begin();
-        TextFragment &f = *fi;
+        TextFragment &f = fragments.front();
         f.pos.set_x(x);
         Font font = f.font(t);
         substitute_music_font(font, f.calculated_font_size(t));
@@ -341,9 +340,8 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
         shape.add(temp, t);
         line_spacing = std::max(line_spacing, fm.line_spacing());
     } else {
-        const auto fi_last = --fragments.end();
-        for (auto fi = fragments.begin(); fi != fragments.end(); ++fi) {
-            TextFragment &f = *fi;
+        for (size_t idx = 0; idx < fragments.size(); ++idx) {
+            TextFragment &f = fragments[idx];
             f.pos.set_x(x);
             Font fragment_font = f.font(t);
             FontMetrics fm(fragment_font);
@@ -361,12 +359,12 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
 
             // Optimization: don't calculate character position
             // for the next fragment if there is no next fragment
-            if (fi != fi_last) {
+            if (idx + 1 < fragments.size()) {
                 const double w = fm.width(f.text);
                 x += w;
             }
 
-            double y_offset = music_symbol_base_line_adjust(item, t, f, fi);
+            double y_offset = music_symbol_base_line_adjust(item, t, f, idx);
             f.pos.ry() -= y_offset;
 
             RectF text_b_rect = fm.tight_bounding_rect(f.text).translated(f.pos);
@@ -408,8 +406,7 @@ void TextLayout::substitute_music_font(Font &font, double size) {
     }
 }
 
-double TextLayout::music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f,
-                                                 const std::list<TextFragment>::iterator fi) {
+double TextLayout::music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, size_t idx) {
     Font fragment_font = f.font(t);
     FontMetrics fm(fragment_font);
     const bool adjust_symbol = fragment_font.type() == Font::Type::MUSIC_SYMBOL_TEXT && t->is_marker();
@@ -422,7 +419,7 @@ double TextLayout::music_symbol_base_line_adjust(const TextBlock *block, const T
     if (block->fragments().size() == 1) {
         ref_font = t->font();
     } else {
-        TextFragment &ref_fragment = fi != block->fragments().begin() ? *(std::prev(fi)) : *(std::next(fi));
+        const TextFragment &ref_fragment = idx > 0 ? block->fragments()[idx - 1] : block->fragments()[idx + 1];
         ref_font = ref_fragment.font(t);
     }
     FontMetrics ref_fm(ref_font);

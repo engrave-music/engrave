@@ -64,7 +64,7 @@ struct SlurTieLayout {
     static double note_optical_center_for_tie(const Note *note, bool up);
     static void create_slur_segments(Slur *item, LayoutContext &ctx);
 
-    static void adjust_overlapping_slurs(const std::list<SpannerSegment *> &spanner_segments, const LayoutContext *ctx = nullptr);
+    static void adjust_overlapping_slurs(const std::vector<SpannerSegment *> &spanner_segments, const LayoutContext *ctx = nullptr);
 
     static void layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx);
 private:

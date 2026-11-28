@@ -37,7 +37,6 @@
 #include "dom/system.h"
 #include "dom/utils.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/btree.h"
 #include "layoutdatastore.h"
 #include "log.h"
 #include "tlayout.h"
@@ -577,14 +576,16 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
             for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
                 rest_groups.push_back(RestGroup());
 
-                std::list<Fraction> &interruption_points_on_this_voice = interruption_points[voice];
+                const auto &interruption_points_on_this_voice = interruption_points[voice];
+                size_t interruption_idx = 0;
                 track_idx_t track = s_track + voice;
 
                 for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment;
                      segment = segment->next(SegmentType::CHORD_REST)) {
-                    if (interruption_points_on_this_voice.size() > 0 && segment->rtick() >= interruption_points_on_this_voice.front()) {
+                    if (interruption_idx < interruption_points_on_this_voice.size() &&
+                        segment->rtick() >= interruption_points_on_this_voice[interruption_idx]) {
                         rest_groups.push_back(RestGroup());
-                        interruption_points_on_this_voice.pop_front();
+                        ++interruption_idx;
                     }
 
                     EngravingItem *item = segment->effective_element(track);
@@ -604,8 +605,7 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
 }
 
 InterruptionPoints RestLayout::compute_interruption_points(const Measure *measure, staff_idx_t staff_idx) {
-    // Start with sets to get automatic uniqueness and ordering
-    std::array<muse::BTreeSet<Fraction>, ::mu::engraving::voices> interruption_point_sets;
+    InterruptionPoints interruption_points;
 
     track_idx_t s_track = staff_idx * ::mu::engraving::voices;
     track_idx_t e_track = s_track + ::mu::engraving::voices;
@@ -625,8 +625,8 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
             const bool invisible = item->is_chord() ? to_chord(item)->all_elements_invisible() : !item->visible();
             if (gap_rest || has_merged_rest || invisible) {
                 for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-                    interruption_point_sets[voice].insert(segment->rtick());
-                    interruption_point_sets[voice].insert(segment->rtick() + to_chord_rest(item)->actual_ticks());
+                    interruption_points[voice].push_back(segment->rtick());
+                    interruption_points[voice].push_back(segment->rtick() + to_chord_rest(item)->actual_ticks());
                 }
                 break;
             }
@@ -672,17 +672,16 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
                     }
                 }
                 if (interrupt_here(this_cr)) {
-                    interruption_point_sets[voice].insert(segment->rtick());
+                    interruption_points[voice].push_back(segment->rtick());
                 }
             }
         }
     }
 
-    // Convert sets to lists
-    InterruptionPoints interruption_points;
     for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        const muse::BTreeSet<Fraction> &set = interruption_point_sets[voice];
-        interruption_points[voice] = std::list(set.begin(), set.end());
+        auto &points = interruption_points[voice];
+        std::sort(points.begin(), points.end());
+        points.erase(std::unique(points.begin(), points.end()), points.end());
     }
 
     return interruption_points;

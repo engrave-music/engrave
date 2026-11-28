@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_SYNTHESIZERSTATE_H
 #define MU_ENGRAVING_SYNTHESIZERSTATE_H
 
-#include <list>
+#include <vector>
 
 #include "types/string.h"
 
@@ -50,16 +50,16 @@ struct IdValue {
 //   SynthesizerGroup
 //---------------------------------------------------------
 
-struct SynthesizerGroup : std::list<IdValue> {
+struct SynthesizerGroup : std::vector<IdValue> {
 
 public:
     const muse::String &name() const { return name_; }
 
     void set_name(const muse::String &s) { name_ = s; }
 
-    SynthesizerGroup() : std::list<IdValue>() {}
+    SynthesizerGroup() : std::vector<IdValue>() {}
 
-    SynthesizerGroup(const char *n, std::list<IdValue> l) : std::list<IdValue>(l), name_(muse::String::from_utf8(n)) {}
+    SynthesizerGroup(const char *n, std::vector<IdValue> l) : std::vector<IdValue>(std::move(l)), name_(muse::String::from_utf8(n)) {}
 
 private:
     muse::String name_;
@@ -69,12 +69,12 @@ private:
 //   SynthesizerState
 //---------------------------------------------------------
 
-struct SynthesizerState : std::list<SynthesizerGroup> {
+struct SynthesizerState : std::vector<SynthesizerGroup> {
 
 public:
     SynthesizerState(std::initializer_list<SynthesizerGroup> l) { insert(end(), l.begin(), l.end()); }
 
-    SynthesizerState() : std::list<SynthesizerGroup>() {}
+    SynthesizerState() : std::vector<SynthesizerGroup>() {}
 
     void write(XmlWriter &, bool force = false) const;
     void read(XmlReader &);

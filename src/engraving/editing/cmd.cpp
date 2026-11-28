@@ -196,7 +196,7 @@ void CmdState::flush_postponed_deletions() {
         for (EngravingObject *e : batch) {
             if (e->is_system()) {
                 System *s = to_system(e);
-                std::list<SpannerSegment *> spanners = s->spanner_segments();
+                std::vector<SpannerSegment *> spanners = s->spanner_segments();
                 for (SpannerSegment *ss : spanners) {
                     if (ss->system() == s) {
                         ss->move_to_system(nullptr);

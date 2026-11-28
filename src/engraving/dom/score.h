@@ -769,7 +769,7 @@ public:
     MeasureBase *insert_box(MeasureBase *box, MeasureBase *before_measure = nullptr,
                             const InsertMeasureOptions &options = InsertMeasureOptions());
 
-    std::list<Score *> score_list();
+    std::vector<Score *> score_list();
 
     void append_measures(int num_measures);
 

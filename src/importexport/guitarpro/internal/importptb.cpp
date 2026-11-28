@@ -22,6 +22,7 @@
 #include "importptb.h"
 
 #include <cmath>
+#include <iterator>
 #include <stdexcept>
 
 #include "assert.h"
@@ -1235,21 +1236,23 @@ Err PowerTab::read() {
                 while (int(sec.beats.size()) < staves) {
                     sec.beats.push_back({});
                 }
-                parts[i].insert(parts[i].end(), sec.beats[i].begin(), sec.beats[i].end());
+                parts[i].insert(parts[i].end(), std::make_move_iterator(sec.beats[i].begin()), std::make_move_iterator(sec.beats[i].end()));
                 sec.beats[i].clear();
             }
         }
 
         for (auto &sec : song.track1.sections) {
             for (int i = 0; i < staves; ++i) {
-                if (parts[i].size()) {
-                    sec.beats[i].insert(sec.beats[i].begin(), parts[i].begin(), parts[i].end());
+                if (!parts[i].empty()) {
+                    parts[i].insert(parts[i].end(), std::make_move_iterator(sec.beats[i].begin()),
+                                    std::make_move_iterator(sec.beats[i].end()));
+                    sec.beats[i] = std::move(parts[i]);
                     parts[i].clear();
                 }
             }
             add_to_score(sec);
             for (int i = 0; i < staves; ++i) {
-                parts[i] = sec.beats[i];
+                parts[i] = std::move(sec.beats[i]);
             }
         }
 

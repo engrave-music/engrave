@@ -23,8 +23,9 @@
 #include "repeatlist.h"
 
 #include <algorithm>
-#include <list>
+#include <iterator>
 #include <utility> // std::pair
+#include <vector>
 
 #include "global/log.h"
 #include "global/realfn.h"
@@ -325,7 +326,7 @@ void RepeatList::collect_repeat_list_elements() {
     // Also trace down the final actual measure of this section (in case a frame follows)
     MeasureBase *section_end_measure_base = nullptr;
     // Used to track voltas; overlappings and real endings
-    std::list<std::unique_ptr<Volta>> pre_processed_voltas;
+    std::vector<std::unique_ptr<Volta>> pre_processed_voltas;
 
     // Voltas might overlap (duplicate entries on multiple staves or "real" overlaps)
     // so we will pre-process them into cloned versions that handle those overlaps.
@@ -344,7 +345,7 @@ void RepeatList::collect_repeat_list_elements() {
         if (pre_processed_voltas.empty()) { // First entry
             pre_processed_voltas.push_back(std::move(volta));
         } else { // Compare
-            std::list<std::unique_ptr<Volta>> voltas_to_merge;
+            std::vector<std::unique_ptr<Volta>> voltas_to_merge;
             Fraction start_measure_tick = volta->start_measure()->tick();
 
             // List all overlapping voltas
@@ -383,7 +384,9 @@ void RepeatList::collect_repeat_list_elements() {
                     // volta extends past the end of remainder -> move its startpoint after remainder
                     volta->set_start_element(remainder_end->next_measure());
                 } else { // volta matched remainder endpoint, nothing left to merge from
-                    pre_processed_voltas.splice(pre_processed_voltas.cend(), voltas_to_merge);
+                    pre_processed_voltas.insert(pre_processed_voltas.end(), std::make_move_iterator(voltas_to_merge.begin()),
+                                                std::make_move_iterator(voltas_to_merge.end()));
+                    voltas_to_merge.clear();
                     volta.reset();
                 }
             } // !voltasToMerge.empty()
@@ -395,6 +398,7 @@ void RepeatList::collect_repeat_list_elements() {
     }
 
     Volta *volta = nullptr;
+    size_t next_volta_idx = 0;
     for (; mb; mb = mb->next()) {
         if (mb->is_measure()) {
             Measure *m = to_measure(mb);
@@ -402,7 +406,8 @@ void RepeatList::collect_repeat_list_elements() {
             Measure *underlying_measure = m;
 
             // Volta ?
-            if ((!pre_processed_voltas.empty()) && (pre_processed_voltas.front()->start_measure() == underlying_measure)) {
+            if (next_volta_idx < pre_processed_voltas.size() &&
+                pre_processed_voltas[next_volta_idx]->start_measure() == underlying_measure) {
                 if (volta != nullptr) {
                     //if (volta->endMeasure()->tick() < m->tick()) {
                     // The previous volta was supposed to end before us (open volta case) -> insert the end
@@ -413,12 +418,12 @@ void RepeatList::collect_repeat_list_elements() {
                     //else { // Overlapping voltas; this should not happen as preProcessedVoltas should've dealt with this already }
                 }
                 // Now insert the start of the current volta
-                volta = pre_processed_voltas.front().get();
+                volta = pre_processed_voltas[next_volta_idx].get();
                 auto entry = std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_START, volta, m);
-                entry->owned_volta = std::move(pre_processed_voltas.front());
+                entry->owned_volta = std::move(pre_processed_voltas[next_volta_idx]);
                 section_rl_elements.push_back(std::move(entry));
                 // Look for start of next volta
-                pre_processed_voltas.pop_front();
+                ++next_volta_idx;
             }
             // Start
             if (m->repeat_start()) {
