@@ -21,7 +21,7 @@
  */
 #include "uri.h"
 
-#include <iomanip>
+#include <algorithm>
 
 #include "global/hashmap.h"
 #include "global/stringutils.h"
@@ -119,19 +119,22 @@ Uri Uri::from_local_file(const io::PathT &path) {
 
     std::replace(absolute_path.begin(), absolute_path.end(), '\\', '/');
 
-    std::ostringstream encoded;
-    encoded.fill('0');
-    encoded << std::hex << std::uppercase;
+    std::string encoded;
+    encoded.reserve(absolute_path.size());
+    static constexpr char hex[] = "0123456789ABCDEF";
 
     for (char c : absolute_path) {
         if (should_encode(c)) {
-            encoded << '%' << std::setw(2) << static_cast<int>(static_cast<unsigned char>(c));
+            const unsigned char uc = static_cast<unsigned char>(c);
+            encoded.push_back('%');
+            encoded.push_back(hex[uc >> 4]);
+            encoded.push_back(hex[uc & 0xF]);
         } else {
-            encoded << c;
+            encoded.push_back(c);
         }
     }
 
-    return Uri("file", encoded.str());
+    return Uri("file", encoded);
 }
 
 io::PathT Uri::to_local_file() const {

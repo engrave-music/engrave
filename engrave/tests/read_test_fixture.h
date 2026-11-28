@@ -155,6 +155,7 @@
 #include "serialization/xmlstreamreader.h"
 #include "serialization/zipreader.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 #include <engrave/testing/write470.h>
 
 namespace read_test {
@@ -180,7 +181,7 @@ std::string normalize_lf(std::string_view text);
 std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path);
 MasterScore &master_of(engrave::Document &document);
 std::int64_t ticks_of(const engrave::Fraction &value);
-std::filesystem::path write470_fixture();
+std::string write470_fixture();
 
 struct ItemLayoutSpy {
     static inline std::size_t count = 0;

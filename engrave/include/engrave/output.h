@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <optional>
 #include <string>
@@ -10,6 +9,7 @@
 #include <vector>
 
 #include <engrave/export_warning.h>
+#include <engrave/fn.h>
 #include <engrave/handle.h>
 
 namespace engrave {
@@ -39,10 +39,11 @@ inline constexpr std::uint64_t default_score_capture_working_bytes(std::uint64_t
 // Limits for a capture. max_bytes counts the returned score bytes or the
 // element/event payload of Positions; an empty optional imposes no limit.
 // The callback returns true to stop and is called on the document's thread;
-// it must not call back into the engine. Exceptions from it reach the caller.
+// its target must outlive the call and must not call back into the engine.
+// Exceptions from it reach the caller.
 struct CaptureOptions {
     std::optional<std::uint64_t> max_bytes;
-    std::function<bool()> cancelled;
+    FnRef<bool()> cancelled;
     // Optional cumulative working-buffer allowance for score exports. When a
     // score byte limit is set and this is unset, the default is 1 MiB plus 128
     // times that limit (saturated at UINT64_MAX). It may reject an export whose
@@ -139,7 +140,7 @@ struct RenderOptions {
     bool transparent = true;
     // Same callback contract as CaptureOptions. Polled before drawing, between
     // pages, before encoding, and after encoding. Cancellation returns no output.
-    std::function<bool()> cancelled;
+    FnRef<bool()> cancelled;
     // Optional cumulative encoded byte cap across all output in this render()
     // call. When exceeded, render() stops without keeping excess pages and
     // returns RESOURCE_LIMIT.

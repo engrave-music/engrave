@@ -44,6 +44,4 @@ void Ret::set_text(const std::string &s) { text_ = s; }
 
 const std::string &Ret::text() const { return text_; }
 
-void Ret::set_data(const std::string &key, const std::any &val) { data_[key] = val; }
-
 std::string Ret::to_string() const { return "[" + std::to_string(code_) + "] " + text_; }

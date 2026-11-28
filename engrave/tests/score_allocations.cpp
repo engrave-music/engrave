@@ -255,7 +255,7 @@ int main(int argc, char **argv) {
                 const auto start = std::chrono::steady_clock::now();
                 Metrics::enabled = true;
                 {
-                    auto doc = (*engine)->open(path);
+                    auto doc = (*engine)->open(path.string());
                     if (!doc) throw std::runtime_error(doc.error().message);
                     auto rendered = (*doc)->render({.format = engrave::RenderFormat::SVG});
                     if (!rendered) throw std::runtime_error(rendered.error().message);

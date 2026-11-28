@@ -1,0 +1,1646 @@
+#include <engrave/fs.h>
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <utility>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <winioctl.h>
+#ifndef SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
+#define SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE 0x2
+#endif
+#else
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <unistd.h>
+#endif
+
+namespace engrave::fs {
+namespace {
+
+constexpr bool is_sep(char c) noexcept {
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+
+constexpr bool is_ascii_alpha(char c) noexcept { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+
+constexpr char ascii_lower(char c) noexcept { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+
+bool has_nul(std::string_view s) noexcept { return s.find('\0') != std::string_view::npos; }
+
+std::unexpected<Error> make_errc(std::errc ec, std::string message = {}) {
+    const std::error_code code = std::make_error_code(ec);
+    if (message.empty()) message = code.message();
+    return std::unexpected(Error{code, std::move(message)});
+}
+
+std::unexpected<Error> make_errno_error(int err, std::string_view context = {}) {
+    const std::error_code code(err, std::generic_category());
+    std::string msg = code.message();
+    if (!context.empty()) {
+        msg = std::string(context) + ": " + msg;
+    }
+    return std::unexpected(Error{code, std::move(msg)});
+}
+
+// Root geometry of a path slice:
+//   [0, root_name_end)        = root_name ("C:" or "//server")
+//   [root_name_end, root_end) = root_directory ("/" or "\\")
+struct RootSpan {
+    std::size_t root_name_end = 0;
+    std::size_t root_end = 0;
+    bool is_unc = false;
+};
+
+RootSpan parse_root(std::string_view path) noexcept {
+    RootSpan r;
+#ifdef _WIN32
+    if (path.size() >= 2 && is_ascii_alpha(path[0]) && path[1] == ':') {
+        r.root_name_end = 2;
+        r.root_end = 2;
+        if (path.size() > 2 && is_sep(path[2])) {
+            r.root_end = 3;
+            while (r.root_end < path.size() && is_sep(path[r.root_end])) ++r.root_end;
+        }
+        return r;
+    }
+    if (path.size() >= 2 && is_sep(path[0]) && is_sep(path[1]) && (path.size() == 2 || !is_sep(path[2]))) {
+        // UNC root name: "//server" (or "\\server"), followed by root directory "/".
+        std::size_t i = 2;
+        while (i < path.size() && !is_sep(path[i])) ++i;
+        r.root_name_end = i;
+        r.root_end = i;
+        r.is_unc = true;
+        if (i < path.size() && is_sep(path[i])) {
+            r.root_end = i + 1;
+            while (r.root_end < path.size() && is_sep(path[r.root_end])) ++r.root_end;
+        }
+        return r;
+    }
+    if (!path.empty() && is_sep(path[0])) {
+        r.root_end = 1;
+        while (r.root_end < path.size() && is_sep(path[r.root_end])) ++r.root_end;
+        return r;
+    }
+#else
+    if (!path.empty() && path[0] == '/') {
+        r.root_end = 1;
+        while (r.root_end < path.size() && path[r.root_end] == '/') ++r.root_end;
+    }
+#endif
+    return r;
+}
+
+bool component_equal(std::string_view a, std::string_view b) noexcept {
+#ifdef _WIN32
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (ascii_lower(a[i]) != ascii_lower(b[i])) return false;
+    }
+    return true;
+#else
+    return a == b;
+#endif
+}
+
+std::vector<std::string_view> split_components(std::string_view path, RootSpan &root) {
+    root = parse_root(path);
+    std::vector<std::string_view> parts;
+    std::size_t i = root.root_end;
+    while (i < path.size()) {
+        while (i < path.size() && is_sep(path[i])) ++i;
+        if (i >= path.size()) break;
+        std::size_t j = i;
+        while (j < path.size() && !is_sep(path[j])) ++j;
+        parts.push_back(path.substr(i, j - i));
+        i = j;
+    }
+    return parts;
+}
+
+#ifdef _WIN32
+
+struct Win32ErrorCategory final : std::error_category {
+    const char *name() const noexcept override { return "engrave.win32"; }
+
+    std::string message(int ev) const override {
+        wchar_t *buf = nullptr;
+        const DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS;
+        const DWORD len = FormatMessageW(flags, nullptr, static_cast<DWORD>(ev), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                                         reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
+        if (len == 0 || !buf) {
+            return "Win32 error " + std::to_string(static_cast<unsigned long>(static_cast<DWORD>(ev)));
+        }
+        std::wstring_view wide(buf, len);
+        while (!wide.empty() && (wide.back() == L'\r' || wide.back() == L'\n' || wide.back() == L' ')) {
+            wide.remove_suffix(1);
+        }
+        std::string out;
+        if (auto converted = from_wide(wide)) {
+            out = std::move(*converted);
+        } else {
+            out = "Win32 error " + std::to_string(static_cast<unsigned long>(static_cast<DWORD>(ev)));
+        }
+        LocalFree(buf);
+        return out;
+    }
+
+    std::error_condition default_error_condition(int ev) const noexcept override {
+        switch (static_cast<DWORD>(ev)) {
+            case ERROR_FILE_NOT_FOUND:
+            case ERROR_PATH_NOT_FOUND:
+            case ERROR_INVALID_DRIVE:
+            case ERROR_BAD_NETPATH:
+            case ERROR_BAD_NET_NAME: return std::errc::no_such_file_or_directory;
+            case ERROR_DIRECTORY: return std::errc::not_a_directory;
+            case ERROR_ACCESS_DENIED:
+            case ERROR_SHARING_VIOLATION:
+            case ERROR_LOCK_VIOLATION:
+            case ERROR_PRIVILEGE_NOT_HELD:
+            case ERROR_WRITE_PROTECT: return std::errc::permission_denied;
+            case ERROR_ALREADY_EXISTS:
+            case ERROR_FILE_EXISTS: return std::errc::file_exists;
+            case ERROR_DIR_NOT_EMPTY: return std::errc::directory_not_empty;
+            case ERROR_INVALID_NAME:
+            case ERROR_INVALID_PARAMETER:
+            case ERROR_BAD_PATHNAME:
+            case ERROR_FILENAME_EXCED_RANGE: return std::errc::invalid_argument;
+            case ERROR_NO_UNICODE_TRANSLATION: return std::errc::illegal_byte_sequence;
+            case ERROR_NOT_SAME_DEVICE: return std::errc::cross_device_link;
+            case ERROR_DISK_FULL:
+            case ERROR_HANDLE_DISK_FULL: return std::errc::no_space_on_device;
+            case ERROR_TOO_MANY_OPEN_FILES: return std::errc::too_many_files_open;
+            case ERROR_CANT_RESOLVE_FILENAME: return std::errc::too_many_symbolic_link_levels;
+            case ERROR_NOT_ENOUGH_MEMORY:
+            case ERROR_OUTOFMEMORY: return std::errc::not_enough_memory;
+            default: return std::system_category().default_error_condition(ev);
+        }
+    }
+};
+
+const std::error_category &win32_category() noexcept {
+    static const Win32ErrorCategory category;
+    return category;
+}
+
+std::unexpected<Error> make_win32_error(DWORD err, std::string_view context = {}) {
+    const std::error_code code(static_cast<int>(err), win32_category());
+    std::string msg = code.message();
+    if (!context.empty()) {
+        msg = std::string(context) + ": " + msg;
+    }
+    return std::unexpected(Error{code, std::move(msg)});
+}
+
+bool is_win32_not_found(DWORD err) noexcept {
+    return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND || err == ERROR_INVALID_DRIVE || err == ERROR_BAD_NETPATH ||
+           err == ERROR_BAD_NET_NAME;
+}
+
+struct WinHandle {
+    HANDLE value = INVALID_HANDLE_VALUE;
+
+    explicit WinHandle(HANDLE h) noexcept : value(h) {}
+
+    ~WinHandle() noexcept {
+        if (value != INVALID_HANDLE_VALUE && value != nullptr) CloseHandle(value);
+    }
+
+    WinHandle(const WinHandle &) = delete;
+    WinHandle &operator=(const WinHandle &) = delete;
+};
+
+struct FindHandle {
+    HANDLE value = INVALID_HANDLE_VALUE;
+
+    explicit FindHandle(HANDLE h) noexcept : value(h) {}
+
+    ~FindHandle() noexcept {
+        if (value != INVALID_HANDLE_VALUE) FindClose(value);
+    }
+
+    FindHandle(const FindHandle &) = delete;
+    FindHandle &operator=(const FindHandle &) = delete;
+};
+
+Result<std::wstring> to_win32_path(std::string_view utf8) {
+    auto wide = to_wide(utf8);
+    if (!wide) return std::unexpected(std::move(wide.error()));
+    for (wchar_t &c : *wide) {
+        if (c == L'/') c = L'\\';
+    }
+    // Prepend extended-length prefix only for long normalized absolute paths.
+    if (wide->size() >= 248 && !wide->starts_with(L"\\\\?\\") && !wide->starts_with(L"\\\\.\\")) {
+        if (wide->size() >= 3 && ((wide->at(0) >= L'A' && wide->at(0) <= L'Z') || (wide->at(0) >= L'a' && wide->at(0) <= L'z')) &&
+            wide->at(1) == L':' && wide->at(2) == L'\\') {
+            wide->insert(0, L"\\\\?\\");
+        } else if (wide->starts_with(L"\\\\")) {
+            wide->erase(0, 2);
+            wide->insert(0, L"\\\\?\\UNC\\");
+        }
+    }
+    return wide;
+}
+
+std::wstring strip_trailing_sep_for_find(std::wstring path) {
+    while (path.size() > 1 && path.back() == L'\\') {
+        if (path.size() == 3 && path[1] == L':') break; // "C:\"
+        path.pop_back();
+    }
+    return path;
+}
+
+bool is_reparse_symlink_tag(DWORD tag) noexcept { return tag == IO_REPARSE_TAG_SYMLINK || tag == IO_REPARSE_TAG_MOUNT_POINT; }
+
+bool is_reparse_symlink_path(const std::wstring &wpath) noexcept {
+    const std::wstring probe = strip_trailing_sep_for_find(wpath);
+    WIN32_FIND_DATAW fd{};
+    const HANDLE h = FindFirstFileExW(probe.c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    FindClose(h);
+    return (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_tag(fd.dwReserved0);
+}
+
+std::uint32_t perms_from_win32_attrs(DWORD attrs) noexcept {
+    const bool dir = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    const bool ro = (attrs & FILE_ATTRIBUTE_READONLY) != 0;
+    if (dir) return ro ? 0555u : 0777u;
+    return ro ? 0444u : 0666u;
+}
+
+std::int64_t filetime_to_unix_sec(const FILETIME &ft) noexcept {
+    ULARGE_INTEGER ui{};
+    ui.LowPart = ft.dwLowDateTime;
+    ui.HighPart = ft.dwHighDateTime;
+    constexpr std::uint64_t k_epoch_diff = 116444736000000000ULL;
+    if (ui.QuadPart >= k_epoch_diff) {
+        return static_cast<std::int64_t>((ui.QuadPart - k_epoch_diff) / 10000000ULL);
+    }
+    return -static_cast<std::int64_t>((k_epoch_diff - ui.QuadPart + 9999999ULL) / 10000000ULL);
+}
+
+std::wstring strip_win32_device_prefix(std::wstring_view path) {
+    if (path.starts_with(L"\\\\?\\UNC\\") || path.starts_with(L"\\??\\UNC\\")) {
+        std::wstring result = L"\\\\";
+        result.append(path.substr(8));
+        return result;
+    }
+    if (path.starts_with(L"\\\\?\\") || path.starts_with(L"\\??\\")) {
+        return std::wstring(path.substr(4));
+    }
+    return std::wstring(path);
+}
+
+// Mirrors the documented Windows REPARSE_DATA_BUFFER layout without requiring DDK headers.
+struct ReparseDataBuffer {
+    ULONG ReparseTag;
+    USHORT ReparseDataLength;
+    USHORT Reserved;
+
+    union {
+        struct {
+            USHORT SubstituteNameOffset;
+            USHORT SubstituteNameLength;
+            USHORT PrintNameOffset;
+            USHORT PrintNameLength;
+            ULONG Flags;
+            WCHAR PathBuffer[1];
+        } SymbolicLinkReparseBuffer;
+
+        struct {
+            USHORT SubstituteNameOffset;
+            USHORT SubstituteNameLength;
+            USHORT PrintNameOffset;
+            USHORT PrintNameLength;
+            WCHAR PathBuffer[1];
+        } MountPointReparseBuffer;
+    };
+};
+
+#else
+
+FileStatus status_from_stat(const struct stat &st) noexcept {
+    FileStatus out;
+    out.perms = static_cast<std::uint32_t>(st.st_mode & 0777u);
+    if (S_ISREG(st.st_mode)) {
+        out.type = FileType::REGULAR;
+    } else if (S_ISDIR(st.st_mode)) {
+        out.type = FileType::DIRECTORY;
+    } else if (S_ISLNK(st.st_mode)) {
+        out.type = FileType::SYMLINK;
+    } else {
+        out.type = FileType::OTHER;
+    }
+    return out;
+}
+
+#endif
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// UTF-8 validation & Windows wide bridge
+// ---------------------------------------------------------------------------
+
+bool is_valid_utf8(std::string_view text) noexcept {
+    const auto *data = reinterpret_cast<const unsigned char *>(text.data());
+    const std::size_t n = text.size();
+    for (std::size_t i = 0; i < n;) {
+        const unsigned char b0 = data[i];
+        if (b0 <= 0x7Fu) {
+            ++i;
+            continue;
+        }
+        if (b0 >= 0xC2u && b0 <= 0xDFu) {
+            if (i + 1 >= n || (data[i + 1] & 0xC0u) != 0x80u) return false;
+            i += 2;
+            continue;
+        }
+        if (b0 >= 0xE0u && b0 <= 0xEFu) {
+            if (i + 2 >= n) return false;
+            const unsigned char b1 = data[i + 1];
+            const unsigned char b2 = data[i + 2];
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u) return false;
+            if (b0 == 0xE0u && b1 < 0xA0u) return false;  // overlong
+            if (b0 == 0xEDu && b1 >= 0xA0u) return false; // UTF-16 surrogates
+            i += 3;
+            continue;
+        }
+        if (b0 >= 0xF0u && b0 <= 0xF4u) {
+            if (i + 3 >= n) return false;
+            const unsigned char b1 = data[i + 1];
+            const unsigned char b2 = data[i + 2];
+            const unsigned char b3 = data[i + 3];
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u || (b3 & 0xC0u) != 0x80u) return false;
+            if (b0 == 0xF0u && b1 < 0x90u) return false; // overlong
+            if (b0 == 0xF4u && b1 > 0x8Fu) return false; // > U+10FFFF
+            i += 4;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+#ifdef _WIN32
+
+Result<std::wstring> to_wide(std::string_view utf8) {
+    if (has_nul(utf8)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+    if (utf8.empty()) return std::wstring{};
+    if (utf8.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return make_errc(std::errc::invalid_argument, "path exceeds maximum length");
+    }
+    const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (needed <= 0) return make_win32_error(GetLastError(), "invalid UTF-8 path");
+    std::wstring result(static_cast<std::size_t>(needed), L'\0');
+    const int written =
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(), static_cast<int>(utf8.size()), result.data(), needed);
+    if (written <= 0) return make_win32_error(GetLastError(), "invalid UTF-8 path");
+    return result;
+}
+
+Result<std::string> from_wide(std::wstring_view wide) {
+    if (wide.empty()) return std::string{};
+    if (wide.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return make_errc(std::errc::invalid_argument, "wide path exceeds maximum length");
+    }
+    const int needed =
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    if (needed <= 0) return make_win32_error(GetLastError(), "path contains invalid UTF-16");
+    std::string result(static_cast<std::size_t>(needed), '\0');
+    const int written = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), result.data(),
+                                            needed, nullptr, nullptr);
+    if (written <= 0) return make_win32_error(GetLastError(), "path contains invalid UTF-16");
+    return result;
+}
+
+#endif
+
+// ---------------------------------------------------------------------------
+// Pure lexical path operations
+// ---------------------------------------------------------------------------
+
+std::string to_generic(std::string_view path) {
+    std::string result(path);
+#ifdef _WIN32
+    for (char &c : result) {
+        if (c == '\\') c = '/';
+    }
+#endif
+    return result;
+}
+
+bool is_absolute(std::string_view path) noexcept {
+    const RootSpan r = parse_root(path);
+#ifdef _WIN32
+    return r.root_name_end > 0 && r.root_end > r.root_name_end;
+#else
+    return r.root_end > 0;
+#endif
+}
+
+bool has_root_name(std::string_view path) noexcept { return parse_root(path).root_name_end > 0; }
+
+bool has_root_directory(std::string_view path) noexcept {
+    const RootSpan r = parse_root(path);
+    return r.root_end > r.root_name_end;
+}
+
+std::string join(std::string_view base, std::string_view child) {
+    if (child.empty()) return std::string(base);
+    if (base.empty() || is_absolute(child)) return std::string(child);
+#ifdef _WIN32
+    if (has_root_name(child)) return std::string(child);
+    if (has_root_directory(child)) {
+        const RootSpan base_root = parse_root(base);
+        if (base_root.root_name_end > 0) {
+            std::string result(base.substr(0, base_root.root_name_end));
+            result.append(child);
+            return result;
+        }
+        return std::string(child);
+    }
+#endif
+    std::string result;
+    result.reserve(base.size() + 1 + child.size());
+    result.append(base);
+#ifdef _WIN32
+    const bool needs_sep = !is_sep(result.back()) && !(result.size() == 2 && is_ascii_alpha(result[0]) && result[1] == ':');
+#else
+    const bool needs_sep = !is_sep(result.back());
+#endif
+    if (needs_sep) result.push_back('/');
+    result.append(child);
+    return result;
+}
+
+std::string join(std::string_view a, std::string_view b, std::string_view c) { return join(join(a, b), c); }
+
+std::string_view parent_path(std::string_view path) noexcept {
+    if (path.empty()) return {};
+    const RootSpan r = parse_root(path);
+    if (r.root_end == path.size()) return path; // Root fixpoint ("/", "C:/", "C:", "//server/").
+    std::size_t end = path.size();
+    if (is_sep(path[end - 1])) {
+        // Trailing separator: strip the trailing separators (matches std::filesystem::path::parent_path).
+        while (end > r.root_end && is_sep(path[end - 1])) --end;
+        return path.substr(0, end);
+    }
+    // Strip final filename component.
+    while (end > r.root_end && !is_sep(path[end - 1])) --end;
+    if (end == r.root_end) {
+        return path.substr(0, r.root_end);
+    }
+    // Strip separator(s) preceding the removed filename.
+    while (end > r.root_end && is_sep(path[end - 1])) --end;
+    return path.substr(0, end);
+}
+
+std::string_view filename(std::string_view path) noexcept {
+    if (path.empty()) return {};
+    const RootSpan r = parse_root(path);
+    if (r.root_end == path.size()) return {};
+    if (is_sep(path.back())) return {};
+    std::size_t pos = path.size();
+    while (pos > r.root_end && !is_sep(path[pos - 1])) --pos;
+    return path.substr(pos);
+}
+
+std::string_view extension(std::string_view path) noexcept {
+    const std::string_view fn = filename(path);
+    if (fn.empty() || fn == "." || fn == "..") return {};
+    const std::size_t dot = fn.rfind('.');
+    if (dot == std::string_view::npos || dot == 0) return {};
+    return fn.substr(dot);
+}
+
+std::string_view stem(std::string_view path) noexcept {
+    const std::string_view fn = filename(path);
+    const std::string_view ext = extension(path);
+    return fn.substr(0, fn.size() - ext.size());
+}
+
+std::string lexically_normal(std::string_view path) {
+    if (path.empty()) return {};
+    const std::string generic = to_generic(path);
+    const RootSpan r = parse_root(generic);
+    const std::string_view root_name = std::string_view(generic).substr(0, r.root_name_end);
+    const bool has_root_dir = r.root_end > r.root_name_end;
+
+    std::vector<std::string_view> components;
+    std::size_t i = r.root_end;
+    // UNC "//server/share": protect the share component (first component after "//server/") from "..".
+    const std::size_t protected_count = r.is_unc ? 1 : 0;
+    while (i < generic.size()) {
+        while (i < generic.size() && generic[i] == '/') ++i;
+        if (i >= generic.size()) break;
+        std::size_t j = i;
+        while (j < generic.size() && generic[j] != '/') ++j;
+        const std::string_view part = std::string_view(generic).substr(i, j - i);
+        i = j;
+        if (part.empty() || part == ".") continue;
+        if (part == "..") {
+            if (components.size() > protected_count && components.back() != "..") {
+                components.pop_back();
+            } else if (!has_root_dir && !r.is_unc) {
+                components.push_back(part);
+            }
+        } else {
+            components.push_back(part);
+        }
+    }
+
+    std::string result;
+    result.reserve(generic.size());
+    result.append(root_name);
+    if (has_root_dir) result.push_back('/');
+    for (std::size_t k = 0; k < components.size(); ++k) {
+        if (k > 0) result.push_back('/');
+        result.append(components[k]);
+    }
+    if (result.empty()) return ".";
+    return result;
+}
+
+std::string lexically_relative(std::string_view path, std::string_view base) {
+    const std::string norm_p = lexically_normal(path);
+    const std::string norm_b = lexically_normal(base);
+    RootSpan rp{}, rb{};
+    const auto cp = split_components(norm_p, rp);
+    const auto cb = split_components(norm_b, rb);
+    const std::string_view rnp = std::string_view(norm_p).substr(0, rp.root_name_end);
+    const std::string_view rnb = std::string_view(norm_b).substr(0, rb.root_name_end);
+    const bool rdp = rp.root_end > rp.root_name_end;
+    const bool rdb = rb.root_end > rb.root_name_end;
+    if (!component_equal(rnp, rnb) || rdp != rdb) return {};
+
+    std::size_t common = 0;
+    while (common < cp.size() && common < cb.size() && component_equal(cp[common], cb[common])) {
+        ++common;
+    }
+
+    // Check for unresolvable ".." in remaining base.
+    int up = 0;
+    for (std::size_t i = common; i < cb.size(); ++i) {
+        if (cb[i] == "..") {
+            --up;
+        } else if (cb[i] != ".") {
+            ++up;
+        }
+    }
+    if (up < 0) return {};
+
+    std::string result;
+    for (int k = 0; k < up; ++k) {
+        if (!result.empty()) result.push_back('/');
+        result.append("..");
+    }
+    for (std::size_t i = common; i < cp.size(); ++i) {
+        if (cp[i] == ".") continue;
+        if (!result.empty()) result.push_back('/');
+        result.append(cp[i]);
+    }
+    if (result.empty()) return ".";
+    return result;
+}
+
+bool is_path_prefix(std::string_view prefix, std::string_view path) noexcept {
+    RootSpan rp{}, rt{};
+    const auto cp = split_components(prefix, rp);
+    const auto ct = split_components(path, rt);
+    const std::string_view rnp = prefix.substr(0, rp.root_name_end);
+    const std::string_view rnt = path.substr(0, rt.root_name_end);
+    const bool rdp = rp.root_end > rp.root_name_end;
+    const bool rdt = rt.root_end > rt.root_name_end;
+    if (!component_equal(rnp, rnt) || rdp != rdt) return false;
+    if (cp.size() > ct.size()) return false;
+    for (std::size_t i = 0; i < cp.size(); ++i) {
+        if (!component_equal(cp[i], ct[i])) return false;
+    }
+    return true;
+}
+
+bool path_equal(std::string_view lhs, std::string_view rhs) noexcept { return is_path_prefix(lhs, rhs) && is_path_prefix(rhs, lhs); }
+
+// ---------------------------------------------------------------------------
+// Path resolution
+// ---------------------------------------------------------------------------
+
+Result<std::string> current_path() {
+#ifdef _WIN32
+    DWORD needed = GetCurrentDirectoryW(0, nullptr);
+    if (needed == 0) return make_win32_error(GetLastError(), "GetCurrentDirectoryW failed");
+    std::wstring buf(static_cast<std::size_t>(needed), L'\0');
+    DWORD written = GetCurrentDirectoryW(needed, buf.data());
+    if (written == 0 || written >= needed) return make_win32_error(GetLastError(), "GetCurrentDirectoryW failed");
+    buf.resize(static_cast<std::size_t>(written));
+    auto utf8 = from_wide(buf);
+    if (!utf8) return std::unexpected(std::move(utf8.error()));
+    return to_generic(*utf8);
+#else
+    std::vector<char> buf(512);
+    for (;;) {
+        if (::getcwd(buf.data(), buf.size()) != nullptr) {
+            return std::string(buf.data());
+        }
+        if (errno != ERANGE) return make_errno_error(errno, "getcwd failed");
+        if (buf.size() >= 1024u * 1024u) return make_errc(std::errc::filename_too_long, "current working directory path too long");
+        buf.resize(buf.size() * 2);
+    }
+#endif
+}
+
+Result<std::string> temp_directory_path() {
+#ifdef _WIN32
+    std::wstring buf(MAX_PATH + 2, L'\0');
+    for (;;) {
+        const DWORD len = GetTempPathW(static_cast<DWORD>(buf.size()), buf.data());
+        if (len == 0) return make_win32_error(GetLastError(), "GetTempPathW failed");
+        if (len < buf.size()) {
+            buf.resize(static_cast<std::size_t>(len));
+            break;
+        }
+        buf.resize(static_cast<std::size_t>(len) + 1);
+    }
+    auto utf8 = from_wide(buf);
+    if (!utf8) return std::unexpected(std::move(utf8.error()));
+    std::string result = to_generic(*utf8);
+    while (result.size() > 1 && result.back() == '/') {
+        if (result.size() == 3 && result[1] == ':') break;
+        result.pop_back();
+    }
+    return result;
+#else
+    for (const char *var : {"TMPDIR", "TMP", "TEMP", "TEMPDIR"}) {
+        if (const char *val = std::getenv(var); val && *val) {
+            std::string candidate(val);
+            while (candidate.size() > 1 && candidate.back() == '/') candidate.pop_back();
+            if (is_directory(candidate)) return candidate;
+        }
+    }
+    if (is_directory("/tmp")) return std::string("/tmp");
+    return make_errc(std::errc::no_such_file_or_directory, "cannot locate temporary directory");
+#endif
+}
+
+Result<std::string> absolute(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_wide(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    DWORD needed = GetFullPathNameW(wpath->c_str(), 0, nullptr, nullptr);
+    if (needed == 0) return make_win32_error(GetLastError(), "GetFullPathNameW failed");
+    std::wstring buf(static_cast<std::size_t>(needed), L'\0');
+    DWORD written = GetFullPathNameW(wpath->c_str(), needed, buf.data(), nullptr);
+    if (written == 0 || written >= needed) return make_win32_error(GetLastError(), "GetFullPathNameW failed");
+    buf.resize(static_cast<std::size_t>(written));
+    auto utf8 = from_wide(buf);
+    if (!utf8) return std::unexpected(std::move(utf8.error()));
+    return to_generic(*utf8);
+#else
+    if (is_absolute(path)) return std::string(path);
+    auto cwd = current_path();
+    if (!cwd) return std::unexpected(std::move(cwd.error()));
+    return join(*cwd, path);
+#endif
+}
+
+Result<std::string> canonical(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const WinHandle handle(CreateFileW(wpath->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                       FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (handle.value == INVALID_HANDLE_VALUE) {
+        return make_win32_error(GetLastError(), "canonical failed");
+    }
+    DWORD needed = GetFinalPathNameByHandleW(handle.value, nullptr, 0, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (needed == 0) return make_win32_error(GetLastError(), "GetFinalPathNameByHandleW failed");
+    std::wstring buf(static_cast<std::size_t>(needed), L'\0');
+    DWORD written = GetFinalPathNameByHandleW(handle.value, buf.data(), needed, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (written == 0 || written >= needed) return make_win32_error(GetLastError(), "GetFinalPathNameByHandleW failed");
+    buf.resize(static_cast<std::size_t>(written));
+    const std::wstring stripped = strip_win32_device_prefix(buf);
+    auto utf8 = from_wide(stripped);
+    if (!utf8) return std::unexpected(std::move(utf8.error()));
+    return to_generic(*utf8);
+#else
+    const std::string input(path);
+    char *resolved = ::realpath(input.c_str(), nullptr);
+    if (!resolved) return make_errno_error(errno, "realpath failed");
+    std::string out(resolved);
+    std::free(resolved);
+    return out;
+#endif
+}
+
+Result<std::string> weakly_canonical(std::string_view path) {
+    if (path.empty()) return std::string{};
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+
+    if (auto direct = canonical(path)) {
+        return direct;
+    } else if (direct.error().code != std::errc::no_such_file_or_directory && direct.error().code != std::errc::not_a_directory) {
+        return std::unexpected(std::move(direct.error()));
+    }
+
+    auto abs = absolute(path);
+    if (!abs) return std::unexpected(std::move(abs.error()));
+
+    std::string probe = lexically_normal(*abs);
+    std::vector<std::string> tail;
+    for (;;) {
+        auto resolved = canonical(probe);
+        if (resolved) {
+            std::string combined = std::move(*resolved);
+            for (auto it = tail.rbegin(); it != tail.rend(); ++it) {
+                combined = join(combined, *it);
+            }
+            return lexically_normal(combined);
+        }
+        if (resolved.error().code != std::errc::no_such_file_or_directory && resolved.error().code != std::errc::not_a_directory) {
+            return std::unexpected(std::move(resolved.error()));
+        }
+        const std::string_view next_parent = parent_path(probe);
+        if (next_parent.empty() || next_parent == probe) {
+            return lexically_normal(*abs);
+        }
+        const std::string_view fn = filename(probe);
+        if (!fn.empty()) tail.emplace_back(fn);
+        probe.assign(next_parent);
+    }
+}
+
+Result<std::string> relative(std::string_view path, std::string_view base) {
+    auto cp = weakly_canonical(path);
+    if (!cp) return std::unexpected(std::move(cp.error()));
+    auto cb = weakly_canonical(base);
+    if (!cb) return std::unexpected(std::move(cb.error()));
+    return lexically_relative(*cp, *cb);
+}
+
+// ---------------------------------------------------------------------------
+// Metadata & directory listing
+// ---------------------------------------------------------------------------
+
+Result<FileStatus> symlink_status(std::string_view path) {
+    if (path.empty()) return FileStatus{FileType::NOT_FOUND, 0};
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(wpath->c_str(), GetFileExInfoStandard, &info)) {
+        const DWORD err = GetLastError();
+        if (is_win32_not_found(err)) return FileStatus{FileType::NOT_FOUND, 0};
+        return make_win32_error(err, "GetFileAttributesExW failed");
+    }
+    const std::uint32_t perms = perms_from_win32_attrs(info.dwFileAttributes);
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_path(*wpath)) {
+        return FileStatus{FileType::SYMLINK, perms};
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return FileStatus{FileType::DIRECTORY, perms};
+    }
+    return FileStatus{FileType::REGULAR, perms};
+#else
+    const std::string input(path);
+    struct stat st{};
+    if (::lstat(input.c_str(), &st) != 0) {
+        if (errno == ENOENT) return FileStatus{FileType::NOT_FOUND, 0};
+        return make_errno_error(errno, "lstat failed");
+    }
+    return status_from_stat(st);
+#endif
+}
+
+Result<FileStatus> status(std::string_view path) {
+    if (path.empty()) return FileStatus{FileType::NOT_FOUND, 0};
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(wpath->c_str(), GetFileExInfoStandard, &info)) {
+        const DWORD err = GetLastError();
+        if (is_win32_not_found(err)) return FileStatus{FileType::NOT_FOUND, 0};
+        return make_win32_error(err, "GetFileAttributesExW failed");
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_path(*wpath)) {
+        const WinHandle handle(CreateFileW(wpath->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        if (handle.value == INVALID_HANDLE_VALUE) {
+            const DWORD err = GetLastError();
+            if (is_win32_not_found(err) || err == ERROR_CANT_RESOLVE_FILENAME) {
+                return FileStatus{FileType::NOT_FOUND, 0};
+            }
+            return make_win32_error(err, "status symlink follow failed");
+        }
+        BY_HANDLE_FILE_INFORMATION bhfi{};
+        if (!GetFileInformationByHandle(handle.value, &bhfi)) {
+            return make_win32_error(GetLastError(), "GetFileInformationByHandle failed");
+        }
+        const std::uint32_t perms = perms_from_win32_attrs(bhfi.dwFileAttributes);
+        return FileStatus{(bhfi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ? FileType::DIRECTORY : FileType::REGULAR, perms};
+    }
+    const std::uint32_t perms = perms_from_win32_attrs(info.dwFileAttributes);
+    return FileStatus{(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ? FileType::DIRECTORY : FileType::REGULAR, perms};
+#else
+    const std::string input(path);
+    struct stat st{};
+    if (::stat(input.c_str(), &st) != 0) {
+        if (errno == ENOENT) return FileStatus{FileType::NOT_FOUND, 0};
+        return make_errno_error(errno, "stat failed");
+    }
+    return status_from_stat(st);
+#endif
+}
+
+bool exists(std::string_view path) noexcept {
+    const auto st = status(path);
+    return st && st->exists();
+}
+
+bool is_regular_file(std::string_view path) noexcept {
+    const auto st = status(path);
+    return st && st->is_regular_file();
+}
+
+bool is_directory(std::string_view path) noexcept {
+    const auto st = status(path);
+    return st && st->is_directory();
+}
+
+bool is_symlink(std::string_view path) noexcept {
+    const auto st = symlink_status(path);
+    return st && st->is_symlink();
+}
+
+Result<std::uint64_t> file_size(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(wpath->c_str(), GetFileExInfoStandard, &info)) {
+        return make_win32_error(GetLastError(), "file_size failed");
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_path(*wpath)) {
+        const WinHandle handle(CreateFileW(wpath->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        if (handle.value == INVALID_HANDLE_VALUE) return make_win32_error(GetLastError(), "file_size failed");
+        BY_HANDLE_FILE_INFORMATION bhfi{};
+        if (!GetFileInformationByHandle(handle.value, &bhfi)) return make_win32_error(GetLastError(), "file_size failed");
+        if ((bhfi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            return make_errc(std::errc::is_a_directory, "cannot query file_size of a directory");
+        }
+        return (static_cast<std::uint64_t>(bhfi.nFileSizeHigh) << 32) | bhfi.nFileSizeLow;
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return make_errc(std::errc::is_a_directory, "cannot query file_size of a directory");
+    }
+    return (static_cast<std::uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+#else
+    const std::string input(path);
+    struct stat st{};
+    if (::stat(input.c_str(), &st) != 0) return make_errno_error(errno, "file_size failed");
+    if (S_ISDIR(st.st_mode)) return make_errc(std::errc::is_a_directory, "cannot query file_size of a directory");
+    if (!S_ISREG(st.st_mode)) return make_errc(std::errc::not_supported, "not a regular file");
+    return static_cast<std::uint64_t>(st.st_size);
+#endif
+}
+
+Result<std::uint64_t> available_space(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto st = status(path);
+    if (!st) return std::unexpected(std::move(st.error()));
+    if (!st->exists()) return make_errc(std::errc::no_such_file_or_directory, "path does not exist");
+    std::string target(path);
+    if (!st->is_directory()) {
+        auto abs = absolute(path);
+        if (!abs) return std::unexpected(std::move(abs.error()));
+        target.assign(parent_path(*abs));
+    }
+    auto wpath = to_win32_path(target);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    ULARGE_INTEGER available{};
+    if (!GetDiskFreeSpaceExW(wpath->c_str(), &available, nullptr, nullptr)) {
+        return make_win32_error(GetLastError(), "GetDiskFreeSpaceExW failed");
+    }
+    return static_cast<std::uint64_t>(available.QuadPart);
+#else
+    const std::string input(path);
+    struct statvfs sv{};
+    if (::statvfs(input.c_str(), &sv) != 0) return make_errno_error(errno, "statvfs failed");
+    return static_cast<std::uint64_t>(sv.f_bavail) * static_cast<std::uint64_t>(sv.f_frsize);
+#endif
+}
+
+Result<std::int64_t> last_write_time_sec(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(wpath->c_str(), GetFileExInfoStandard, &info)) {
+        return make_win32_error(GetLastError(), "last_write_time_sec failed");
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_path(*wpath)) {
+        const WinHandle handle(CreateFileW(wpath->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        if (handle.value == INVALID_HANDLE_VALUE) return make_win32_error(GetLastError(), "last_write_time_sec failed");
+        BY_HANDLE_FILE_INFORMATION bhfi{};
+        if (!GetFileInformationByHandle(handle.value, &bhfi)) return make_win32_error(GetLastError(), "last_write_time_sec failed");
+        return filetime_to_unix_sec(bhfi.ftLastWriteTime);
+    }
+    return filetime_to_unix_sec(info.ftLastWriteTime);
+#else
+    const std::string input(path);
+    struct stat st{};
+    if (::stat(input.c_str(), &st) != 0) return make_errno_error(errno, "stat failed");
+    return static_cast<std::int64_t>(st.st_mtime);
+#endif
+}
+
+Result<std::string> read_symlink(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const WinHandle handle(CreateFileW(wpath->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                       FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (handle.value == INVALID_HANDLE_VALUE) return make_win32_error(GetLastError(), "read_symlink failed");
+    std::array<std::byte, MAXIMUM_REPARSE_DATA_BUFFER_SIZE> raw{};
+    DWORD bytes = 0;
+    if (!DeviceIoControl(handle.value, FSCTL_GET_REPARSE_POINT, nullptr, 0, raw.data(), static_cast<DWORD>(raw.size()), &bytes, nullptr)) {
+        return make_win32_error(GetLastError(), "FSCTL_GET_REPARSE_POINT failed");
+    }
+    const auto *rdb = reinterpret_cast<const ReparseDataBuffer *>(raw.data());
+    std::wstring_view target_wide;
+    if (rdb->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
+        const auto &sym = rdb->SymbolicLinkReparseBuffer;
+        if (sym.PrintNameLength > 0) {
+            target_wide = std::wstring_view(sym.PathBuffer + sym.PrintNameOffset / sizeof(WCHAR), sym.PrintNameLength / sizeof(WCHAR));
+        } else {
+            target_wide =
+                std::wstring_view(sym.PathBuffer + sym.SubstituteNameOffset / sizeof(WCHAR), sym.SubstituteNameLength / sizeof(WCHAR));
+        }
+    } else if (rdb->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
+        const auto &mp = rdb->MountPointReparseBuffer;
+        if (mp.PrintNameLength > 0) {
+            target_wide = std::wstring_view(mp.PathBuffer + mp.PrintNameOffset / sizeof(WCHAR), mp.PrintNameLength / sizeof(WCHAR));
+        } else {
+            target_wide =
+                std::wstring_view(mp.PathBuffer + mp.SubstituteNameOffset / sizeof(WCHAR), mp.SubstituteNameLength / sizeof(WCHAR));
+        }
+    } else {
+        return make_errc(std::errc::invalid_argument, "not a symbolic link");
+    }
+    const std::wstring stripped = strip_win32_device_prefix(target_wide);
+    auto utf8 = from_wide(stripped);
+    if (!utf8) return std::unexpected(std::move(utf8.error()));
+    return to_generic(*utf8);
+#else
+    const std::string input(path);
+    std::vector<char> buf(512);
+    for (;;) {
+        const ssize_t n = ::readlink(input.c_str(), buf.data(), buf.size());
+        if (n < 0) return make_errno_error(errno, "readlink failed");
+        if (static_cast<std::size_t>(n) < buf.size()) {
+            return std::string(buf.data(), static_cast<std::size_t>(n));
+        }
+        if (buf.size() >= 1024u * 1024u) return make_errc(std::errc::filename_too_long, "symlink target too long");
+        buf.resize(buf.size() * 2);
+    }
+#endif
+}
+
+Result<std::vector<DirEntry>> list_directory(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::no_such_file_or_directory, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+    const std::string generic_dir = to_generic(path);
+#ifdef _WIN32
+    auto wdir = to_win32_path(path);
+    if (!wdir) return std::unexpected(std::move(wdir.error()));
+    std::wstring pattern = *wdir;
+    if (!pattern.empty() && pattern.back() != L'\\') pattern.push_back(L'\\');
+    pattern.push_back(L'*');
+
+    WIN32_FIND_DATAW fd{};
+    const FindHandle handle(FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0));
+    if (handle.value == INVALID_HANDLE_VALUE) {
+        const DWORD err = GetLastError();
+        if (err == ERROR_FILE_NOT_FOUND) return std::vector<DirEntry>{};
+        return make_win32_error(err, "FindFirstFileExW failed");
+    }
+
+    std::vector<DirEntry> entries;
+    for (;;) {
+        const std::wstring_view wname(fd.cFileName);
+        if (wname != L"." && wname != L"..") {
+            auto name = from_wide(wname);
+            if (!name) return std::unexpected(std::move(name.error()));
+            FileType type = FileType::REGULAR;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && is_reparse_symlink_tag(fd.dwReserved0)) {
+                type = FileType::SYMLINK;
+            } else if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                type = FileType::DIRECTORY;
+            }
+            DirEntry entry;
+            entry.path = join(generic_dir, *name);
+            entry.name = std::move(*name);
+            entry.symlink_type = type;
+            entries.push_back(std::move(entry));
+        }
+        if (!FindNextFileW(handle.value, &fd)) {
+            const DWORD err = GetLastError();
+            if (err == ERROR_NO_MORE_FILES) break;
+            return make_win32_error(err, "FindNextFileW failed");
+        }
+    }
+    return entries;
+#else
+    const std::string input(path);
+    DIR *dir = ::opendir(input.c_str());
+    if (!dir) return make_errno_error(errno, "opendir failed");
+
+    struct DirGuard {
+        DIR *d;
+
+        ~DirGuard() {
+            if (d) ::closedir(d);
+        }
+    } guard{dir};
+
+    std::vector<DirEntry> entries;
+    for (;;) {
+        errno = 0;
+        const struct dirent *ent = ::readdir(dir);
+        if (!ent) {
+            if (errno != 0) return make_errno_error(errno, "readdir failed");
+            break;
+        }
+        const std::string_view name(ent->d_name);
+        if (name == "." || name == "..") continue;
+        DirEntry entry;
+        entry.name.assign(name);
+        entry.path = join(generic_dir, name);
+#ifdef DT_UNKNOWN
+        switch (ent->d_type) {
+            case DT_REG: entry.symlink_type = FileType::REGULAR; break;
+            case DT_DIR: entry.symlink_type = FileType::DIRECTORY; break;
+            case DT_LNK: entry.symlink_type = FileType::SYMLINK; break;
+            case DT_UNKNOWN: {
+                auto st = symlink_status(entry.path);
+                if (!st) return std::unexpected(std::move(st.error()));
+                entry.symlink_type = st->type;
+                break;
+            }
+            default: entry.symlink_type = FileType::OTHER; break;
+        }
+#else
+        auto st = symlink_status(entry.path);
+        if (!st) return std::unexpected(std::move(st.error()));
+        entry.symlink_type = st->type;
+#endif
+        entries.push_back(std::move(entry));
+    }
+    return entries;
+#endif
+}
+
+Result<bool> is_empty_directory(std::string_view path) {
+    auto entries = list_directory(path);
+    if (!entries) return std::unexpected(std::move(entries.error()));
+    return entries->empty();
+}
+
+// ---------------------------------------------------------------------------
+// Filesystem mutations
+// ---------------------------------------------------------------------------
+
+Result<bool> create_directory(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    if (CreateDirectoryW(wpath->c_str(), nullptr)) return true;
+    const DWORD err = GetLastError();
+    if (err == ERROR_ALREADY_EXISTS) {
+        auto st = status(path);
+        if (st && st->is_directory()) return false;
+        return make_errc(std::errc::file_exists, "path already exists and is not a directory");
+    }
+    return make_win32_error(err, "CreateDirectoryW failed");
+#else
+    const std::string input(path);
+    if (::mkdir(input.c_str(), 0777) == 0) return true;
+    if (errno == EEXIST) {
+        auto st = status(path);
+        if (st && st->is_directory()) return false;
+        return make_errc(std::errc::file_exists, "path already exists and is not a directory");
+    }
+    return make_errno_error(errno, "mkdir failed");
+#endif
+}
+
+Result<bool> create_directories(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+
+    auto st = status(path);
+    if (!st) return std::unexpected(std::move(st.error()));
+    if (st->is_directory()) return false;
+    if (st->exists()) return make_errc(std::errc::file_exists, "path exists and is not a directory");
+
+    // Trim trailing separators (except root) before recursing up parents.
+    std::string trimmed = to_generic(path);
+    const RootSpan r = parse_root(trimmed);
+    while (trimmed.size() > r.root_end && trimmed.back() == '/') trimmed.pop_back();
+    if (trimmed.size() <= r.root_end) {
+        // Root itself does not exist (e.g. nonexistent drive letter).
+        return make_errc(std::errc::no_such_file_or_directory, "root directory does not exist");
+    }
+
+    const std::string_view parent = parent_path(trimmed);
+    if (!parent.empty() && parent != trimmed) {
+        auto parent_res = create_directories(parent);
+        if (!parent_res) return std::unexpected(std::move(parent_res.error()));
+    }
+    return create_directory(trimmed);
+}
+
+Result<void> create_symlink(std::string_view target, std::string_view link_path, bool target_is_directory) {
+    if (target.empty() || link_path.empty()) return make_errc(std::errc::invalid_argument, "empty symlink path");
+    if (has_nul(target) || has_nul(link_path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wtarget = to_win32_path(target);
+    if (!wtarget) return std::unexpected(std::move(wtarget.error()));
+    auto wlink = to_win32_path(link_path);
+    if (!wlink) return std::unexpected(std::move(wlink.error()));
+    const DWORD base_flags = target_is_directory ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
+    if (CreateSymbolicLinkW(wlink->c_str(), wtarget->c_str(), base_flags | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+        return {};
+    }
+    const DWORD err = GetLastError();
+    if (err == ERROR_INVALID_PARAMETER && CreateSymbolicLinkW(wlink->c_str(), wtarget->c_str(), base_flags)) {
+        return {};
+    }
+    return make_win32_error(err, "CreateSymbolicLinkW failed");
+#else
+    (void) target_is_directory;
+    const std::string t(target);
+    const std::string l(link_path);
+    if (::symlink(t.c_str(), l.c_str()) != 0) return make_errno_error(errno, "symlink failed");
+    return {};
+#endif
+}
+
+Result<bool> remove(std::string_view path) {
+    if (path.empty()) return false;
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const DWORD attrs = GetFileAttributesW(wpath->c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        const DWORD err = GetLastError();
+        if (is_win32_not_found(err)) return false;
+        return make_win32_error(err, "remove failed");
+    }
+    const BOOL ok = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 ? RemoveDirectoryW(wpath->c_str()) : DeleteFileW(wpath->c_str());
+    if (ok) return true;
+    const DWORD err = GetLastError();
+    if (is_win32_not_found(err)) return false;
+    return make_win32_error(err, "remove failed");
+#else
+    const std::string input(path);
+    if (::unlink(input.c_str()) == 0) return true;
+    if (errno == ENOENT) return false;
+    if (errno == EISDIR || errno == EPERM) {
+        if (::rmdir(input.c_str()) == 0) return true;
+        if (errno == ENOENT) return false;
+    }
+    return make_errno_error(errno, "remove failed");
+#endif
+}
+
+Result<std::uint64_t> remove_all(std::string_view path) {
+    if (path.empty()) return 0;
+    auto st = symlink_status(path);
+    if (!st) return std::unexpected(std::move(st.error()));
+    if (!st->exists()) return 0;
+
+    std::uint64_t count = 0;
+    if (st->is_directory()) {
+        auto entries = list_directory(path);
+        if (!entries) return std::unexpected(std::move(entries.error()));
+        for (const auto &entry : *entries) {
+            if (entry.symlink_type == FileType::DIRECTORY) {
+                auto sub = remove_all(entry.path);
+                if (!sub) return std::unexpected(std::move(sub.error()));
+                count += *sub;
+            } else {
+                auto removed = remove(entry.path);
+                if (!removed) return std::unexpected(std::move(removed.error()));
+                if (*removed) ++count;
+            }
+        }
+    }
+    auto removed_self = remove(path);
+    if (!removed_self) return std::unexpected(std::move(removed_self.error()));
+    if (*removed_self) ++count;
+    return count;
+}
+
+Result<void> rename(std::string_view from, std::string_view to) {
+    if (from.empty() || to.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(from) || has_nul(to)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wfrom = to_win32_path(from);
+    if (!wfrom) return std::unexpected(std::move(wfrom.error()));
+    auto wto = to_win32_path(to);
+    if (!wto) return std::unexpected(std::move(wto.error()));
+    if (!MoveFileExW(wfrom->c_str(), wto->c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        return make_win32_error(GetLastError(), "MoveFileExW failed");
+    }
+    return {};
+#else
+    const std::string src(from);
+    const std::string dst(to);
+    if (::rename(src.c_str(), dst.c_str()) != 0) return make_errno_error(errno, "rename failed");
+    return {};
+#endif
+}
+
+Result<void> copy_file(std::string_view from, std::string_view to, bool overwrite) {
+    if (from.empty() || to.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(from) || has_nul(to)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wfrom = to_win32_path(from);
+    if (!wfrom) return std::unexpected(std::move(wfrom.error()));
+    auto wto = to_win32_path(to);
+    if (!wto) return std::unexpected(std::move(wto.error()));
+    if (!CopyFileW(wfrom->c_str(), wto->c_str(), overwrite ? FALSE : TRUE)) {
+        return make_win32_error(GetLastError(), "CopyFileW failed");
+    }
+    return {};
+#else
+    const std::string src(from);
+    const std::string dst(to);
+    const int in_fd = ::open(src.c_str(), O_RDONLY | O_CLOEXEC);
+    if (in_fd < 0) return make_errno_error(errno, "copy_file open source failed");
+
+    struct FdGuard {
+        int fd = -1;
+
+        ~FdGuard() {
+            if (fd >= 0) ::close(fd);
+        }
+    } in_guard{in_fd};
+
+    struct stat st{};
+    if (::fstat(in_fd, &st) != 0) return make_errno_error(errno, "copy_file stat source failed");
+    if (!S_ISREG(st.st_mode)) return make_errc(std::errc::not_supported, "copy_file source is not a regular file");
+
+    const int out_flags = O_WRONLY | O_CREAT | (overwrite ? O_TRUNC : O_EXCL) | O_CLOEXEC;
+    const int out_fd = ::open(dst.c_str(), out_flags, st.st_mode & 0777u);
+    if (out_fd < 0) return make_errno_error(errno, "copy_file open destination failed");
+    FdGuard out_guard{out_fd};
+
+    std::array<char, 65536> buf{};
+    for (;;) {
+        const ssize_t n = ::read(in_fd, buf.data(), buf.size());
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            const int err = errno;
+            out_guard.~FdGuard();
+            out_guard.fd = -1;
+            ::unlink(dst.c_str());
+            return make_errno_error(err, "copy_file read failed");
+        }
+        if (n == 0) break;
+        std::size_t off = 0;
+        while (off < static_cast<std::size_t>(n)) {
+            const ssize_t w = ::write(out_fd, buf.data() + off, static_cast<std::size_t>(n) - off);
+            if (w < 0) {
+                if (errno == EINTR) continue;
+                const int err = errno;
+                ::close(out_guard.fd);
+                out_guard.fd = -1;
+                ::unlink(dst.c_str());
+                return make_errno_error(err, "copy_file write failed");
+            }
+            off += static_cast<std::size_t>(w);
+        }
+    }
+    const int closed = ::close(out_guard.fd);
+    out_guard.fd = -1;
+    if (closed != 0) return make_errno_error(errno, "copy_file close failed");
+    return {};
+#endif
+}
+
+Result<void> resize_file(std::string_view path, std::uint64_t size) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+    if (size > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+        return make_errc(std::errc::invalid_argument, "resize_file size out of range");
+    }
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const WinHandle handle(CreateFileW(wpath->c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                       FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (handle.value == INVALID_HANDLE_VALUE) return make_win32_error(GetLastError(), "resize_file open failed");
+    LARGE_INTEGER pos{};
+    pos.QuadPart = static_cast<LONGLONG>(size);
+    if (!SetFilePointerEx(handle.value, pos, nullptr, FILE_BEGIN)) {
+        return make_win32_error(GetLastError(), "SetFilePointerEx failed");
+    }
+    if (!SetEndOfFile(handle.value)) {
+        return make_win32_error(GetLastError(), "SetEndOfFile failed");
+    }
+    return {};
+#else
+    const std::string input(path);
+    if (::truncate(input.c_str(), static_cast<off_t>(size)) != 0) {
+        return make_errno_error(errno, "truncate failed");
+    }
+    return {};
+#endif
+}
+
+Result<void> set_read_only(std::string_view path, bool read_only) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const DWORD attrs = GetFileAttributesW(wpath->c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) return make_win32_error(GetLastError(), "GetFileAttributesW failed");
+    const DWORD next = read_only ? (attrs | FILE_ATTRIBUTE_READONLY) : (attrs & ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY));
+    if (next != attrs && !SetFileAttributesW(wpath->c_str(), next)) {
+        return make_win32_error(GetLastError(), "SetFileAttributesW failed");
+    }
+    return {};
+#else
+    const std::string input(path);
+    struct stat st{};
+    if (::stat(input.c_str(), &st) != 0) return make_errno_error(errno, "stat failed");
+    mode_t mode = st.st_mode & 07777u;
+    if (read_only) {
+        mode &= ~static_cast<mode_t>(0222u);
+    } else {
+        mode |= static_cast<mode_t>(0200u);
+    }
+    if (::chmod(input.c_str(), mode) != 0) return make_errno_error(errno, "chmod failed");
+    return {};
+#endif
+}
+
+Result<void> set_permissions_all(std::string_view path) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    return set_read_only(path, false);
+#else
+    const std::string input(path);
+    if (::chmod(input.c_str(), 0777) != 0) return make_errno_error(errno, "chmod failed");
+    return {};
+#endif
+}
+
+// ---------------------------------------------------------------------------
+// Binary File I/O
+// ---------------------------------------------------------------------------
+
+File::~File() noexcept {
+    if (handle_) {
+        std::fclose(handle_);
+        handle_ = nullptr;
+    }
+}
+
+File::File(File &&other) noexcept : handle_(std::exchange(other.handle_, nullptr)) {}
+
+File &File::operator=(File &&other) noexcept {
+    if (this != &other) {
+        if (handle_) std::fclose(handle_);
+        handle_ = std::exchange(other.handle_, nullptr);
+    }
+    return *this;
+}
+
+Result<File> File::open(std::string_view path, OpenMode mode) {
+    if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
+    if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
+#ifdef _WIN32
+    auto wpath = to_win32_path(path);
+    if (!wpath) return std::unexpected(std::move(wpath.error()));
+    const wchar_t *wmode = L"rbN";
+    switch (mode) {
+        case OpenMode::READ: wmode = L"rbN"; break;
+        case OpenMode::WRITE_TRUNCATE: wmode = L"wbN"; break;
+        case OpenMode::WRITE_APPEND: wmode = L"abN"; break;
+    }
+    errno = 0;
+    std::FILE *fp = _wfopen(wpath->c_str(), wmode);
+    if (!fp) return make_errno_error(errno != 0 ? errno : EIO, "cannot open file");
+    return File(fp);
+#else
+    const std::string input(path);
+    int flags = O_CLOEXEC;
+    const char *cmode = "rb";
+    switch (mode) {
+        case OpenMode::READ:
+            flags |= O_RDONLY;
+            cmode = "rb";
+            break;
+        case OpenMode::WRITE_TRUNCATE:
+            flags |= O_WRONLY | O_CREAT | O_TRUNC;
+            cmode = "wb";
+            break;
+        case OpenMode::WRITE_APPEND:
+            flags |= O_WRONLY | O_CREAT | O_APPEND;
+            cmode = "ab";
+            break;
+    }
+    const int fd = ::open(input.c_str(), flags, 0666);
+    if (fd < 0) return make_errno_error(errno, "cannot open file");
+    std::FILE *fp = ::fdopen(fd, cmode);
+    if (!fp) {
+        const int err = errno;
+        ::close(fd);
+        return make_errno_error(err, "fdopen failed");
+    }
+    return File(fp);
+#endif
+}
+
+Result<std::size_t> File::read(std::span<std::byte> buffer) {
+    if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
+    if (buffer.empty()) return 0;
+    errno = 0;
+    const std::size_t n = std::fread(buffer.data(), 1, buffer.size(), handle_);
+    if (n < buffer.size() && std::ferror(handle_)) {
+        return make_errno_error(errno != 0 ? errno : EIO, "file read failed");
+    }
+    return n;
+}
+
+Result<void> File::write_all(std::span<const std::byte> data) {
+    if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
+    if (data.empty()) return {};
+    errno = 0;
+    const std::size_t written = std::fwrite(data.data(), 1, data.size(), handle_);
+    if (written != data.size()) {
+        return make_errno_error(errno != 0 ? errno : EIO, "file write failed");
+    }
+    return {};
+}
+
+Result<void> File::seek(std::uint64_t offset) {
+    if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
+    if (offset > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+        return make_errc(std::errc::invalid_argument, "seek offset out of range");
+    }
+    errno = 0;
+#ifdef _WIN32
+    const int rc = _fseeki64(handle_, static_cast<__int64>(offset), SEEK_SET);
+#else
+    const int rc = ::fseeko(handle_, static_cast<off_t>(offset), SEEK_SET);
+#endif
+    if (rc != 0) return make_errno_error(errno != 0 ? errno : EIO, "file seek failed");
+    return {};
+}
+
+Result<std::uint64_t> File::tell() const {
+    if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
+    errno = 0;
+#ifdef _WIN32
+    const __int64 pos = _ftelli64(handle_);
+#else
+    const off_t pos = ::ftello(handle_);
+#endif
+    if (pos < 0) return make_errno_error(errno != 0 ? errno : EIO, "file tell failed");
+    return static_cast<std::uint64_t>(pos);
+}
+
+Result<void> File::flush() {
+    if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
+    errno = 0;
+    if (std::fflush(handle_) != 0 || std::ferror(handle_)) {
+        return make_errno_error(errno != 0 ? errno : EIO, "file flush failed");
+    }
+    return {};
+}
+
+Result<void> File::close() {
+    if (!handle_) return {};
+    std::FILE *fp = std::exchange(handle_, nullptr);
+    errno = 0;
+    const bool flush_failed = std::fflush(fp) != 0;
+    const int flush_err = flush_failed ? (errno != 0 ? errno : EIO) : 0;
+    const bool had_error = std::ferror(fp) != 0;
+    errno = 0;
+    const int close_rc = std::fclose(fp);
+    const int close_err = close_rc != 0 ? (errno != 0 ? errno : EIO) : 0;
+    if (flush_failed) return make_errno_error(flush_err, "file flush failed");
+    if (close_rc != 0) return make_errno_error(close_err, "file close failed");
+    if (had_error) return make_errc(std::errc::io_error, "file I/O error");
+    return {};
+}
+
+// ---------------------------------------------------------------------------
+// Whole-file binary I/O helpers
+// ---------------------------------------------------------------------------
+
+Result<std::string> read_file_string(std::string_view path, std::optional<std::uint64_t> max_bytes) {
+    auto file = File::open(path, OpenMode::READ);
+    if (!file) return std::unexpected(std::move(file.error()));
+    std::string result;
+    if (auto sz = file_size(path)) {
+        if (max_bytes && *sz > *max_bytes) {
+            return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
+        }
+        if (*sz <= static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())) {
+            result.reserve(static_cast<std::size_t>(*sz));
+        }
+    }
+    std::array<std::byte, 65536> buf{};
+    for (;;) {
+        auto n = file->read(buf);
+        if (!n) return std::unexpected(std::move(n.error()));
+        if (*n == 0) break;
+        if (max_bytes && (*n > *max_bytes || result.size() > *max_bytes - *n)) {
+            return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
+        }
+        result.append(reinterpret_cast<const char *>(buf.data()), *n);
+    }
+    return result;
+}
+
+Result<std::vector<std::byte>> read_file_bytes(std::string_view path, std::optional<std::uint64_t> max_bytes) {
+    auto file = File::open(path, OpenMode::READ);
+    if (!file) return std::unexpected(std::move(file.error()));
+    std::vector<std::byte> result;
+    if (auto sz = file_size(path)) {
+        if (max_bytes && *sz > *max_bytes) {
+            return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
+        }
+        if (*sz <= static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())) {
+            result.reserve(static_cast<std::size_t>(*sz));
+        }
+    }
+    std::array<std::byte, 65536> buf{};
+    for (;;) {
+        auto n = file->read(buf);
+        if (!n) return std::unexpected(std::move(n.error()));
+        if (*n == 0) break;
+        if (max_bytes && (*n > *max_bytes || result.size() > *max_bytes - *n)) {
+            return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
+        }
+        result.insert(result.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(*n));
+    }
+    return result;
+}
+
+Result<void> write_file_bytes(std::string_view path, std::span<const std::byte> data) {
+    auto file = File::open(path, OpenMode::WRITE_TRUNCATE);
+    if (!file) return std::unexpected(std::move(file.error()));
+    if (auto ok = file->write_all(data); !ok) return std::unexpected(std::move(ok.error()));
+    return file->close();
+}
+
+Result<void> write_file_string(std::string_view path, std::string_view data) {
+    return write_file_bytes(path, std::span<const std::byte>(reinterpret_cast<const std::byte *>(data.data()), data.size()));
+}
+
+} // namespace engrave::fs

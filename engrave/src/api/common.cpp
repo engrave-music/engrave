@@ -16,11 +16,6 @@ void check(bool condition, std::string_view message) noexcept {
     std::abort();
 }
 
-std::string utf8(const std::filesystem::path &path) {
-    const auto text = path.generic_u8string();
-    return {text.begin(), text.end()};
-}
-
 std::string_view to_string(ErrorCode code) noexcept {
     switch (code) {
         case ErrorCode::INVALID_ARGUMENT: return "InvalidArgument";
@@ -71,10 +66,4 @@ std::string_view to_string(AudioFormat format) noexcept {
     return "Unknown";
 }
 
-} // namespace engrave
-
-namespace engrave {
-std::filesystem::path path_from_utf8(std::string_view text) {
-    return std::u8string(reinterpret_cast<const char8_t *>(text.data()), text.size());
-}
 } // namespace engrave

@@ -282,16 +282,16 @@ double SkylineLine::max() const { return is_north_ ? shape_.top() : shape_.botto
 } // namespace mu::engraving
 
 std::string mu::engraving::dump(const Skyline &skyline) {
-    std::stringstream ss;
-    ss << "Skyline dump.\n";
-    dump(skyline.north(), ss);
-    dump(skyline.south(), ss);
-    return ss.str();
+    std::string out = "Skyline dump.\n";
+    dump(skyline.north(), out);
+    dump(skyline.south(), out);
+    return out;
 }
 
-void mu::engraving::dump(const SkylineLine &skyline_line, std::stringstream &ss) {
-    ss << "North: " << skyline_line.is_north();
+void mu::engraving::dump(const SkylineLine &skyline_line, std::string &out) {
+    out += "North: ";
+    out += skyline_line.is_north() ? '1' : '0';
     for (const ShapeElement &se : skyline_line.elements()) {
-        dump(se, ss);
+        dump(se, out);
     }
 }

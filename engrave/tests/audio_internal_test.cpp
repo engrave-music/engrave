@@ -52,6 +52,7 @@
 #include "global/io/iodevice.h"
 #include "mpe/articulationprofilebundle.h"
 #include "output_fixture.h"
+#include <engrave/fs.h>
 
 #ifdef _WIN32
 #include <process.h>
@@ -67,7 +68,7 @@ void set_audio_threads(engrave::Document &document, int threads) {
     engine.audio_threads = threads;
     music::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
-    for (const auto &soundfont : engine.soundfonts) setup.soundfonts.push_back(engrave::utf8(soundfont));
+    setup.soundfonts = engine.soundfonts;
     setup.audio_threads = threads;
     ASSERT_TRUE(music::initialize_engine_audio(engrave::DocumentAccess::context(document).audio(), setup));
 }
@@ -294,23 +295,24 @@ TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecov
     // Public adapter must preserve Cancelled and publish no bytes.
     engrave::AudioOptions options;
     int polls = 0, sinks = 0;
-    options.cancelled = [&] { return ++polls == 100; };
+    const auto cancel_at_100 = [&] { return ++polls == 100; };
+    options.cancelled = engrave::FnRef<bool()>(cancel_at_100);
     auto result = document.render_audio(options, [&](auto) { ++sinks; });
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
     EXPECT_EQ(polls, 100);
     EXPECT_EQ(sinks, 0);
     const auto &state = *engrave::DocumentAccess::impl(document).engine;
-    const auto intermediate = state.cache_dir / ("engrave-audio-" +
-                                                 std::to_string(
+    const auto intermediate = engrave::fs::join(state.cache_dir, "engrave-audio-" +
+                                                                     std::to_string(
 #ifdef _WIN32
-                                                     _getpid()
+                                                                         _getpid()
 #else
-                                                     getpid()
+                                                                         getpid()
 #endif
-                                                         ) +
-                                                 "-" + std::to_string(state.audio_render_index) + ".wav");
-    EXPECT_FALSE(std::filesystem::exists(intermediate));
+                                                                             ) +
+                                                                     "-" + std::to_string(state.audio_render_index) + ".wav");
+    EXPECT_FALSE(engrave::fs::exists(intermediate));
     EXPECT_EQ(render(), baseline);
 }
 
@@ -642,7 +644,7 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
                 // armed after the failure would now initialize; a disarmed one cannot reload.
                 const auto default_id = config.default_audio_input_params().resource_meta.id;
                 AudioResources::SoundFontResource font;
-                font.path = io::PathT(music::test::g_soundfonts.front().string());
+                font.path = io::PathT(music::test::g_soundfonts.front());
                 resources.resources.insert_or_assign(default_id, std::move(font));
                 node.apply_input_params({});
                 if (node.initialized()) return 2;
@@ -694,7 +696,8 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
         }
         out << "</score-partwise>";
     }
-    auto opened = music::test::g_engine->open(xml);
+    const auto xml_u8 = xml.generic_u8string();
+    auto opened = music::test::g_engine->open(std::string(reinterpret_cast<const char *>(xml_u8.data()), xml_u8.size()));
     std::filesystem::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
@@ -769,28 +772,30 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
     // Exercise error translation and publication through the public API too.
     engrave::AudioOptions options;
     int model_polls = 0, sinks = 0;
-    options.cancelled = [&] { return muse::audio::OfflineCancellation::phase == Phase::PLAYBACK_MODEL && ++model_polls == 500; };
+    const auto cancel_model = [&] { return muse::audio::OfflineCancellation::phase == Phase::PLAYBACK_MODEL && ++model_polls == 500; };
+    options.cancelled = engrave::FnRef<bool()>(cancel_model);
     const auto result = document.render_audio(options, [&](auto) { ++sinks; });
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
     EXPECT_EQ(sinks, 0);
     const auto &state = *engrave::DocumentAccess::impl(document).engine;
-    const auto intermediate = state.cache_dir / ("engrave-audio-" +
-                                                 std::to_string(
+    const auto intermediate = engrave::fs::join(state.cache_dir, "engrave-audio-" +
+                                                                     std::to_string(
 #ifdef _WIN32
-                                                     _getpid()
+                                                                         _getpid()
 #else
-                                                     getpid()
+                                                                         getpid()
 #endif
-                                                         ) +
-                                                 "-" + std::to_string(state.audio_render_index) + ".wav");
-    EXPECT_FALSE(std::filesystem::exists(intermediate));
+                                                                             ) +
+                                                                     "-" + std::to_string(state.audio_render_index) + ".wav");
+    EXPECT_FALSE(engrave::fs::exists(intermediate));
     model_polls = 0;
-    options.cancelled = [&]() -> bool {
+    const auto throw_model = [&]() -> bool {
         if (muse::audio::OfflineCancellation::phase == Phase::PLAYBACK_MODEL && ++model_polls == 500)
             throw std::runtime_error("model cancellation callback");
         return false;
     };
+    options.cancelled = engrave::FnRef<bool()>(throw_model);
     EXPECT_THROW(std::ignore = document.render_audio(options, [](auto) {}), std::runtime_error);
     EXPECT_EQ(render(), baseline);
 }
@@ -810,10 +815,11 @@ TEST(AudioInternal, CancellationDuringPublicationCleansUpAndRecovers) {
     int sinks = 0;
     engrave::AudioOptions options;
     const auto owner = std::this_thread::get_id();
-    options.cancelled = [&] {
+    const auto poll_owner = [&] {
         EXPECT_EQ(std::this_thread::get_id(), owner);
         return cancel;
     };
+    options.cancelled = engrave::FnRef<bool()>(poll_owner);
     const auto result = document.render_audio(options, [&](auto) {
         ++sinks;
         cancel = true;
@@ -822,16 +828,16 @@ TEST(AudioInternal, CancellationDuringPublicationCleansUpAndRecovers) {
     EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
     EXPECT_EQ(sinks, 1);
     const auto &state = *engrave::DocumentAccess::impl(document).engine;
-    const auto intermediate = state.cache_dir / ("engrave-audio-" +
-                                                 std::to_string(
+    const auto intermediate = engrave::fs::join(state.cache_dir, "engrave-audio-" +
+                                                                     std::to_string(
 #ifdef _WIN32
-                                                     _getpid()
+                                                                         _getpid()
 #else
-                                                     getpid()
+                                                                         getpid()
 #endif
-                                                         ) +
-                                                 "-" + std::to_string(state.audio_render_index) + ".wav");
-    EXPECT_FALSE(std::filesystem::exists(intermediate));
+                                                                             ) +
+                                                                     "-" + std::to_string(state.audio_render_index) + ".wav");
+    EXPECT_FALSE(engrave::fs::exists(intermediate));
     EXPECT_EQ(render(), baseline);
 }
 
@@ -1335,9 +1341,9 @@ static std::optional<std::vector<std::byte>> fresh_process_wav(std::string_view 
     const int process = getpid();
 #endif
     const auto path = std::filesystem::temp_directory_path() / ("engrave-fresh-reference-" + std::to_string(process) + ".wav");
-    std::vector<std::string> arguments{"--assets=" + music::test::g_assets.string()};
-    for (const auto &font : music::test::g_soundfonts) arguments.push_back("--soundfont=" + font.string());
-    arguments.push_back("--audio=" + music::test::corpus_file(score).string());
+    std::vector<std::string> arguments{"--assets=" + music::test::g_assets};
+    for (const auto &font : music::test::g_soundfonts) arguments.push_back("--soundfont=" + font);
+    arguments.push_back("--audio=" + music::test::corpus_file(score));
     arguments.push_back("--format=wav");
     arguments.push_back("--out=" + path.string());
     if (music::test::run_probe(arguments) != 0) return std::nullopt;
@@ -1373,7 +1379,8 @@ TEST(AudioInternal, FirstRenderCancelThenRepeatedRenderAndTeardown) {
                         if (event.opcode() == muse::midi::Event::Opcode::NOTE_ON) cancelled = true;
                     });
                     engrave::AudioOptions options;
-                    options.cancelled = [&] { return cancelled; };
+                    const auto check_cancelled = [&] { return cancelled; };
+                    options.cancelled = engrave::FnRef<bool()>(check_cancelled);
                     int published = 0;
                     auto failed = document.render_audio(options, [&](auto) { ++published; });
                     if (failed || failed.error().code != engrave::ErrorCode::CANCELLED || published || !cancelled) std::exit(12);
@@ -1439,22 +1446,21 @@ TEST(AudioInternal, ReverbPartialSignalAllocationDestroysAndRecovers) {
 
 namespace {
 struct ProfileResourceFixture {
-    std::filesystem::path root = std::filesystem::temp_directory_path() /
-                                 ("engrave-profile-repair-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    muse::io::NativeFileSystem files{root / "assets"};
+    std::string root =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
+                          "engrave-profile-repair-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    muse::io::NativeFileSystem files{engrave::fs::join(root, "assets")};
     muse::mpe::ArticulationProfilesRepository repository{files};
 
-    ProfileResourceFixture() { std::filesystem::create_directories(root / "assets/mpe/resources"); }
+    ProfileResourceFixture() { std::ignore = engrave::fs::create_directories(engrave::fs::join(root, "assets/mpe/resources")); }
 
-    ~ProfileResourceFixture() {
-        std::error_code error;
-        std::filesystem::remove_all(root, error);
-    }
+    ~ProfileResourceFixture() { std::ignore = engrave::fs::remove_all(root); }
 
     void provide(const char *family) {
-        std::ofstream file(root / "assets/mpe/resources" / (std::string("general_") + family + "_articulations_profile.json"));
-        file << R"({"supportedFamilies":[],"patterns":{}})";
-        ASSERT_TRUE(file.good());
+        constexpr std::string_view json = R"({"supportedFamilies":[],"patterns":{}})";
+        const auto path = engrave::fs::join(engrave::fs::join(root, "assets/mpe/resources"),
+                                            std::string("general_") + family + "_articulations_profile.json");
+        ASSERT_TRUE(engrave::fs::write_file_bytes(path, std::as_bytes(std::span(json))));
     }
 
     muse::mpe::ArticulationProfileBundle bundle() {
@@ -1494,12 +1500,13 @@ TEST(AudioInternal, LookedUpProfileFailureRemainsCachedAfterRepair) {
 TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed) {
     using namespace muse::mpe;
     ProfileResourceFixture resources;
-    const auto path = resources.root / "assets/mpe/resources/general_strings_articulations_profile.json";
+    const auto path = engrave::fs::join(resources.root, "assets/mpe/resources/general_strings_articulations_profile.json");
     const muse::io::PathT resource(":/mpe/resources/general_strings_articulations_profile.json");
-    std::ofstream(path) << "{";
+    constexpr std::string_view broken = "{";
+    ASSERT_TRUE(engrave::fs::write_file_bytes(path, std::as_bytes(std::span(broken))));
     EXPECT_FALSE(resources.repository.load_profile(resource));
 
-    std::ofstream(path) << R"({
+    constexpr std::string_view partial = R"({
         "supportedFamilies":["StringsArticulation",false],
         "patterns":{"Staccato":[
             {"patternPosition":-1.5,"arrangementPattern":{"durationFactor":5123.5,"timestampOffset":"bad"},
@@ -1508,6 +1515,7 @@ TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed)
             {"patternPosition":-2,"arrangementPattern":{"durationFactor":1}}
         ]}
     })";
+    ASSERT_TRUE(engrave::fs::write_file_bytes(path, std::as_bytes(std::span(partial))));
     const auto profile = resources.repository.load_profile(resource);
     ASSERT_TRUE(profile);
     EXPECT_EQ(profile->supported_families, (std::vector{ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED}));
@@ -1525,8 +1533,8 @@ TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed)
 TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     using namespace muse::mpe;
     ProfileResourceFixture resources;
-    const auto path = resources.root / "saved.json";
-    const muse::io::PathT output(path.string());
+    const auto path = engrave::fs::join(resources.root, "saved.json");
+    const muse::io::PathT output(path);
     ArticulationPatternSegment segment;
     segment.arrangement_pattern = {7000, -1200};
     segment.pitch_pattern.pitch_offset_map.emplace(0, -50);
@@ -1537,9 +1545,9 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     profile->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
     resources.repository.save_profile(output, profile);
 
-    std::ifstream saved(path, std::ios::binary);
-    ASSERT_TRUE(saved.is_open());
-    const std::string actual{std::istreambuf_iterator<char>(saved), std::istreambuf_iterator<char>()};
+    const auto saved = engrave::fs::read_file_string(path);
+    ASSERT_TRUE(saved) << saved.error().message;
+    const std::string &actual = *saved;
     EXPECT_EQ(actual, R"({
   "patterns": {
     "Staccato": [
@@ -1600,14 +1608,15 @@ TEST(AudioInternal, AmplitudeValuePointHandlesIntMinWithoutOverflow) {
 TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
     using namespace muse::mpe;
     ProfileResourceFixture resources;
-    const auto path = resources.root / "assets/mpe/resources/general_strings_articulations_profile.json";
-    std::ofstream(path) << R"({
+    const auto path = engrave::fs::join(resources.root, "assets/mpe/resources/general_strings_articulations_profile.json");
+    constexpr std::string_view json = R"({
         "patterns":{"Staccato":[{
             "patternPosition":0,
             "arrangementPattern":{"durationFactor":10000},
             "expressionPattern":{"dynamicOffsets":[{"offsetPosition":0,"offsetValue":-2147483648}]}
         }]}
     })";
+    ASSERT_TRUE(engrave::fs::write_file_bytes(path, std::as_bytes(std::span(json))));
     const auto profile = resources.repository.load_profile(muse::io::PathT(":/mpe/resources/general_strings_articulations_profile.json"));
     ASSERT_TRUE(profile);
     const auto &pattern = profile->pattern_ptr(ArticulationType::STACCATO);
@@ -1815,7 +1824,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
 namespace {
 // Six parts on distinct programs, `chord` notes on every 16th at 300 BPM and a
 // new dynamic each bar, so tracks differ in cost and timbre.
-std::filesystem::path write_parallel_score(const std::string &stem, int chord, int measures) {
+std::string write_parallel_score(const std::string &stem, int chord, int measures) {
 #ifdef _WIN32
     const int process = _getpid();
 #else
@@ -1855,7 +1864,8 @@ std::filesystem::path write_parallel_score(const std::string &stem, int chord, i
         out << "</part>";
     }
     out << "</score-partwise>";
-    return path;
+    const auto u8 = path.generic_u8string();
+    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
 }
 
 std::vector<std::byte> render_bytes(engrave::Document &document, engrave::AudioFormat format) {
@@ -1871,7 +1881,7 @@ TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-parallel-identity", 3, 4);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -1898,7 +1908,7 @@ TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
     // Dense chords keep each block busy for longer than the coordinator's poll interval.
     const auto xml = write_parallel_score("engrave-parallel-cancel", 6, 2);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -1939,7 +1949,7 @@ TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
     const auto owner = std::this_thread::get_id();
     const auto xml = write_parallel_score("engrave-parallel-hook", 2, 2);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -1987,7 +1997,7 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
 
     const auto xml = write_parallel_score("engrave-parallel-fp-mode", 6, 2);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -2173,25 +2183,24 @@ private:
     EncoderRecord &record_;
 };
 
-std::filesystem::path temp_output(const std::string &stem, const char *extension) {
+std::string temp_output(const std::string &stem, const char *extension) {
 #ifdef _WIN32
     const int process = _getpid();
 #else
     const int process = getpid();
 #endif
-    return std::filesystem::temp_directory_path() / (stem + "-" + std::to_string(process) + extension);
+    return engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), stem + "-" + std::to_string(process) + extension);
 }
 
-music::AudioRenderRequest request_for(const std::filesystem::path &path) {
+music::AudioRenderRequest request_for(std::string_view path) {
     music::AudioRenderRequest request;
-    const auto utf8 = path.generic_u8string();
-    request.output_path.assign(utf8.begin(), utf8.end());
+    request.output_path = std::string(path);
     return request;
 }
 
-std::vector<char> read_file(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    return std::vector<char>{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+std::vector<char> read_file(std::string_view path) {
+    const auto data = engrave::fs::read_file_string(path).value_or(std::string{});
+    return {data.begin(), data.end()};
 }
 
 std::vector<std::byte> render_bytes(engrave::Document &document, engrave::AudioFormat format, int bit_depth) {
@@ -2209,7 +2218,7 @@ TEST(AudioInternal, AsyncEncodeAndOverlapMatchSerialForEveryFormat) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-async-formats", 3, 6);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -2267,7 +2276,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
     const auto owner = std::this_thread::get_id();
     const auto xml = write_parallel_score("engrave-async-failures", 2, 4);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -2307,8 +2316,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
             if (mode == Mode::BEGIN_FAILS) EXPECT_EQ(record.encoded, 0);
             if (mode == Mode::ENCODE_FAILS || mode == Mode::ENCODE_THROWS) EXPECT_EQ(record.encoded, 3);
             EXPECT_EQ(record.ended, mode == Mode::BEGIN_FAILS ? 0 : 1);
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
+            std::ignore = engrave::fs::remove(path);
         }
         // A throwing finalizer must not terminate or mask a prior encode failure/exception.
         for (const Mode mode : {Mode::ENCODE_FAILS, Mode::ENCODE_THROWS}) {
@@ -2328,8 +2336,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
                 EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
             }
             EXPECT_EQ(record.ended, 1);
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
+            std::ignore = engrave::fs::remove(path);
         }
         // An encoder exception after an over-budget write still reports RESOURCE_LIMIT and deletes the file.
         {
@@ -2343,7 +2350,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
             const auto result = music::export_score_audio(audio, master, request);
             EXPECT_FALSE(result.ok);
             EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::RESOURCE_LIMIT) << result.error;
-            EXPECT_FALSE(std::filesystem::exists(path));
+            EXPECT_FALSE(engrave::fs::exists(path));
         }
         // A factory that returns no encoder fails cleanly.
         auto request = request_for(path);
@@ -2353,8 +2360,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
         const auto result = music::export_score_audio(audio, master, request);
         EXPECT_FALSE(result.ok);
         EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
+        std::ignore = engrave::fs::remove(path);
     }
     set_audio_threads(document, 4);
     EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV, 0) == baseline);
@@ -2366,7 +2372,7 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
     const auto owner = std::this_thread::get_id();
     const auto xml = write_parallel_score("engrave-async-cancel", 6, 3);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -2412,7 +2418,7 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
         else
             EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
         EXPECT_TRUE(fired);
-        EXPECT_FALSE(std::filesystem::exists(path));
+        EXPECT_FALSE(engrave::fs::exists(path));
         ASSERT_EQ(record.threads.size(), 1u);
         EXPECT_NE(*record.threads.begin(), owner);
         EXPECT_EQ(record.ended, 0) << "a cancelled stream was ended";
@@ -2426,7 +2432,7 @@ TEST(AudioInternal, AsyncEncodeEnforcesByteLimitsIncludingHeaderRewrites) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-async-limits", 2, 4);
     auto opened = music::test::g_engine->open(xml);
-    std::filesystem::remove(xml);
+    std::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
@@ -2452,7 +2458,7 @@ TEST(AudioInternal, AsyncEncodeEnforcesByteLimitsIncludingHeaderRewrites) {
                 const auto result = music::export_score_audio(audio, master, request);
                 EXPECT_FALSE(result.ok);
                 EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::RESOURCE_LIMIT) << result.error;
-                EXPECT_FALSE(std::filesystem::exists(path));
+                EXPECT_FALSE(engrave::fs::exists(path));
             };
             expect_limit(size / 2, std::nullopt);
             expect_limit(std::nullopt, size / 2);
@@ -2465,7 +2471,7 @@ TEST(AudioInternal, AsyncEncodeEnforcesByteLimitsIncludingHeaderRewrites) {
             const auto fits = music::export_score_audio(audio, master, roomy);
             EXPECT_TRUE(fits.ok) << fits.error;
             EXPECT_TRUE(read_file(path) == expected);
-            std::filesystem::remove(path);
+            std::ignore = engrave::fs::remove(path);
         }
     }
 }
@@ -2494,12 +2500,9 @@ bool wait_for(const std::atomic<bool> &flag) {
 }
 
 struct RemoveFile {
-    std::filesystem::path path;
+    std::string path;
 
-    ~RemoveFile() {
-        std::error_code ignored;
-        std::filesystem::remove(path, ignored);
-    }
+    ~RemoveFile() { std::ignore = engrave::fs::remove(path); }
 };
 
 const char *extension_of(engrave::AudioFormat format) {
@@ -2620,7 +2623,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
     auto &document = **opened;
     const auto baseline = render_chars(document, {});
     ASSERT_FALSE(baseline.empty());
-    const std::vector<std::filesystem::path> replacement{g_soundfonts.size() >= 2 ? g_soundfonts[1] : g_soundfonts[0]};
+    const std::vector<std::string> replacement{g_soundfonts.size() >= 2 ? g_soundfonts[1] : g_soundfonts[0]};
     const RemoveFile output{temp_output("engrave-prepared-fonts", ".wav")};
     {
         auto prepared = document.prepare_audio({});
@@ -2702,7 +2705,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
         music::EngineAudioSetup setup;
         setup.sample_rate = engine.audio_sample_rate;
         setup.audio_threads = engine.audio_threads;
-        for (const auto &soundfont : engine.soundfonts) setup.soundfonts.push_back(engrave::utf8(soundfont));
+        setup.soundfonts = engine.soundfonts;
         std::string error;
         EXPECT_FALSE(music::initialize_engine_audio(audio, setup, &error));
         EXPECT_NE(error.find("active"), std::string::npos) << error;
@@ -2711,7 +2714,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
         const auto from_moved = first->run(output.path);
         ASSERT_FALSE(from_moved);
         EXPECT_EQ(from_moved.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-        EXPECT_FALSE(std::filesystem::exists(output.path));
+        EXPECT_FALSE(engrave::fs::exists(output.path));
         const auto no_path = moved.run({});
         ASSERT_FALSE(no_path);
         EXPECT_EQ(no_path.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
@@ -2736,7 +2739,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
         // A missing parent directory is an I/O failure, and the render is spent.
         auto prepared = document.prepare_audio({});
         ASSERT_TRUE(prepared);
-        const auto missing = prepared->run(temp_output("engrave-missing-dir", "") / "out.wav");
+        const auto missing = prepared->run(engrave::fs::join(temp_output("engrave-missing-dir", ""), "out.wav"));
         ASSERT_FALSE(missing);
         EXPECT_EQ(missing.error().code, engrave::ErrorCode::IO);
         const auto spent = prepared->run(output.path);
@@ -2753,7 +2756,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
         bool saw_setup_phase = false;
         bool saw_run_phase = false;
         engrave::AudioOptions stateful;
-        stateful.cancelled = [count = 0, &seen_counts, &saw_setup_phase, &saw_run_phase]() mutable {
+        auto count_phases = [count = 0, &seen_counts, &saw_setup_phase, &saw_run_phase]() mutable {
             const int current = ++count;
             seen_counts.push_back(current);
             const auto phase = muse::audio::OfflineCancellation::phase;
@@ -2767,6 +2770,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
             }
             return false;
         };
+        stateful.cancelled = engrave::FnRef<bool()>(count_phases);
         ASSERT_TRUE(document.render_audio(stateful, [](auto) {}));
         ASSERT_TRUE(saw_setup_phase);
         ASSERT_TRUE(saw_run_phase);
@@ -2826,7 +2830,7 @@ TEST(AudioInternal, BackgroundRunCancellationStaysOnTheRunThread) {
             ASSERT_FALSE(*result);
             EXPECT_EQ((*result).error().code, engrave::ErrorCode::CANCELLED);
         }
-        EXPECT_FALSE(std::filesystem::exists(output.path));
+        EXPECT_FALSE(engrave::fs::exists(output.path));
     }
     EXPECT_TRUE(render_chars(document, {}) == baseline);
 }
@@ -2951,7 +2955,7 @@ TEST(AudioInternal, SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks) {
         std::vector<char> bytes;
         if (prepared) {
             EXPECT_EQ(prepared->synth_track_count(), expected_synths);
-            const auto run = music::run_prepared_audio(*prepared, out.path.generic_string(), {});
+            const auto run = music::run_prepared_audio(*prepared, out.path, {});
             EXPECT_TRUE(run.ok) << run.error;
             if (run.ok) bytes = read_file(out.path);
         }
@@ -3042,7 +3046,7 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         EXPECT_EQ(muse::audio::synth::FluidTrack::live_instances(), 0);
 #endif
-        const auto run = music::run_prepared_audio(*prepared, out.path.generic_string(), {});
+        const auto run = music::run_prepared_audio(*prepared, out.path, {});
         ASSERT_TRUE(run.ok) << run.error;
         EXPECT_EQ(run.frames, unmuted_result->frames);
         EXPECT_DOUBLE_EQ(run.duration_secs, unmuted_result->seconds);
@@ -3088,7 +3092,7 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
     ASSERT_TRUE(prepared_rest) << prepared_rest.error().error;
     EXPECT_EQ(prepared_rest->synth_track_count(), 0u);
     const RemoveFile rest_out{temp_output("engrave-rest-only", ".wav")};
-    const auto rest_run = music::run_prepared_audio(*prepared_rest, rest_out.path.generic_string(), {});
+    const auto rest_run = music::run_prepared_audio(*prepared_rest, rest_out.path, {});
     ASSERT_TRUE(rest_run.ok) << rest_run.error;
     EXPECT_EQ(rest_run.frames, unmuted_result->frames);
     const auto rest_bytes = read_file(rest_out.path);

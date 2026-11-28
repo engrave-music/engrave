@@ -1,11 +1,10 @@
 // Focused export probe for the preserved independent 4.7.6 reader.
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 #include "engrave/src/score/json.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 int main(int argc, char **argv) {
     if (argc != 6 && argc != 7) {
@@ -14,13 +13,13 @@ int main(int argc, char **argv) {
         return 1;
     }
     engrave::EngineOptions engine_options;
-    engine_options.resources = std::filesystem::u8path(argv[1]);
+    engine_options.resources = argv[1];
     auto engine = engrave::Engine::create(engine_options);
     if (!engine) {
         std::fprintf(stderr, "%s\n", engine.error().message.c_str());
         return 2;
     }
-    auto document = (*engine)->open(std::filesystem::u8path(argv[2]));
+    auto document = (*engine)->open(argv[2]);
     if (!document) {
         std::fprintf(stderr, "%s\n", document.error().message.c_str());
         return 2;
@@ -67,7 +66,5 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "%s: %s\n", std::string(engrave::to_string(result.error().code)).c_str(), result.error().message.c_str());
         return 2;
     }
-    std::ofstream output(std::filesystem::u8path(argv[3]), std::ios::binary);
-    output.write(reinterpret_cast<const char *>(result->bytes.data()), static_cast<std::streamsize>(result->bytes.size()));
-    return output ? 0 : 3;
+    return engrave::fs::write_file_bytes(argv[3], result->bytes) ? 0 : 3;
 }

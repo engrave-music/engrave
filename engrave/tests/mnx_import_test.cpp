@@ -22,6 +22,11 @@ auto &engine = engrave::test::core_env().engine;
 std::filesystem::path data = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/mnx/tests/data/project_examples";
 using Json = music::Json;
 
+std::string utf8_path(const std::filesystem::path &path) {
+    const auto u8 = path.generic_u8string();
+    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
+}
+
 Json events(engrave::Document &doc) { return music::semantic_dump(engrave::DocumentAccess::master_score(doc)).at("events"); }
 
 // The MSCX reader subdivides gap rests (including the historical 1/3-tick
@@ -45,9 +50,9 @@ TEST(MnxImport, UpstreamSemanticReferences) {
         if (entry.path().extension() != ".mnx") continue;
         ++count;
         SCOPED_TRACE(entry.path().filename().string());
-        auto opened = engine->open(entry.path());
+        auto opened = engine->open(utf8_path(entry.path()));
         ASSERT_TRUE(opened) << opened.error().message;
-        auto reference = engine->open(data / (entry.path().stem().string() + "_ref.mscx"));
+        auto reference = engine->open(utf8_path(data / (entry.path().stem().string() + "_ref.mscx")));
         ASSERT_TRUE(reference) << reference.error().message;
         if (entry.path().stem() == "tupletHiddenRest") {
             // This retained MSCX reference loses A4 at tick 1280 when the native
@@ -84,7 +89,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
 }
 
 TEST(MnxImport, IndependentSemanticOracle) {
-    auto opened = engine->open(data.parent_path() / "engine/two-notes.mnx");
+    auto opened = engine->open(utf8_path(data.parent_path() / "engine/two-notes.mnx"));
     ASSERT_TRUE(opened) << opened.error().message;
     auto dump = events(**opened)[0][0];
     ASSERT_EQ(dump.size(), 2u);
@@ -134,7 +139,7 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
     for (const char *fixture : {"hello-world", "two-bar-c-major-scale", "three-note-chord-and-half-rest", "dotted-notes", "grand-staff",
                                 "parts", "multiple-voices", "tuplets"}) {
         SCOPED_TRACE(fixture);
-        auto opened = engine->open(references / (std::string(fixture) + "_ref.mscx"));
+        auto opened = engine->open(utf8_path(references / (std::string(fixture) + "_ref.mscx")));
         ASSERT_TRUE(opened) << opened.error().message;
         const auto before = core_content(**opened);
         ASSERT_FALSE(before.at("notes").empty());
@@ -166,7 +171,7 @@ TEST(MnxExport, ProjectExamplesExportLoadableDocuments) {
     unsigned count = 0;
     for (const auto &path : inputs) {
         SCOPED_TRACE(path.filename().string());
-        auto opened = engine->open(path);
+        auto opened = engine->open(utf8_path(path));
         ASSERT_TRUE(opened) << opened.error().message;
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         ASSERT_TRUE(exporter.export_mnx());
@@ -223,6 +228,6 @@ TEST(MnxImport, InvalidInputAndRecovery) {
         EXPECT_FALSE(opened);
         if (!opened) EXPECT_EQ(opened.error().code, engrave::ErrorCode::INVALID_INPUT);
     }
-    EXPECT_TRUE(engine->open(data / "tupletSimple.mnx"));
+    EXPECT_TRUE(engine->open(utf8_path(data / "tupletSimple.mnx")));
 }
 } // namespace

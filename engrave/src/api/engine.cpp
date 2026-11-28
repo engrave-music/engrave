@@ -4,8 +4,6 @@
 #include <cstdio>
 #include <exception>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <mutex>
 #include <new>
 #include <stdexcept>
@@ -25,6 +23,7 @@
 #include "engraving/dom/text.h"
 #include "engraving/engravingproject.h"
 #include "global/hashmap.h"
+#include <engrave/fs.h>
 
 namespace engrave {
 namespace {
@@ -49,8 +48,8 @@ const char *backend_name(Format format) {
 bool uncompressed_xml(std::optional<Format> format) { return format == Format::MSCX || format == Format::MUSIC_XML; }
 
 // The upstream template names carry an ordering prefix: "01-Treble_Clef".
-std::string template_id(const std::filesystem::path &mscx) {
-    std::string stem = utf8(mscx.stem());
+std::string template_id(std::string_view mscx) {
+    std::string stem(fs::stem(mscx));
     const auto dash = stem.find('-');
     if (dash != std::string::npos && dash > 0 &&
         std::all_of(stem.begin(), stem.begin() + dash, [](unsigned char c) { return c >= '0' && c <= '9'; }))
@@ -102,12 +101,12 @@ void EngineState::release(std::shared_ptr<EngineState> state) noexcept {
 }
 
 Result<std::unique_ptr<Engine>> Engine::create(const EngineOptions &options) {
-    std::error_code ec;
-    const auto resources = std::filesystem::absolute(options.resources, ec);
-    if (options.resources.empty() || !std::filesystem::is_regular_file(resources / "engraving/instruments/instruments.xml", ec))
-        return fail(ErrorCode::NOT_FOUND, "no engrave resources in '" + utf8(options.resources) + "'");
+    if (options.resources.empty()) return fail(ErrorCode::NOT_FOUND, "no engrave resources in '" + options.resources + "'");
+    auto resources = fs::absolute(options.resources);
+    if (!resources || !fs::is_regular_file(fs::join(*resources, "engraving/instruments/instruments.xml")))
+        return fail(ErrorCode::NOT_FOUND, "no engrave resources in '" + options.resources + "'");
     for (const auto &font : options.fonts) {
-        if (!std::filesystem::is_regular_file(font, ec)) return fail(ErrorCode::NOT_FOUND, "no font file '" + utf8(font) + "'");
+        if (!fs::is_regular_file(font)) return fail(ErrorCode::NOT_FOUND, "no font file '" + font + "'");
     }
     if (options.audio_sample_rate < 8000 || options.audio_sample_rate > 192000)
         return fail(ErrorCode::INVALID_ARGUMENT,
@@ -115,11 +114,10 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineOptions &options) {
     if (options.audio_threads < 0)
         return fail(ErrorCode::INVALID_ARGUMENT, std::format("the audio thread count must not be negative, not {}", options.audio_threads));
     for (const auto &soundfont : options.soundfonts) {
-        if (!std::filesystem::is_regular_file(soundfont, ec))
-            return fail(ErrorCode::NOT_FOUND, "no SoundFont file '" + utf8(soundfont) + "'");
-        const auto extension = soundfont.extension().u8string();
-        if (extension != u8".sf2" && extension != u8".sf3")
-            return fail(ErrorCode::INVALID_ARGUMENT, "a SoundFont is an .sf2 or .sf3 file, not '" + utf8(soundfont) + "'");
+        if (!fs::is_regular_file(soundfont)) return fail(ErrorCode::NOT_FOUND, "no SoundFont file '" + soundfont + "'");
+        const std::string_view ext = fs::extension(soundfont);
+        if (ext != ".sf2" && ext != ".sf3")
+            return fail(ErrorCode::INVALID_ARGUMENT, "a SoundFont is an .sf2 or .sf3 file, not '" + soundfont + "'");
     }
     const std::scoped_lock lock(s_engine_slot_mutex);
     if (!s_active_engine.expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
@@ -127,16 +125,29 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineOptions &options) {
     auto state = std::make_shared<EngineState>();
     std::exception_ptr oom;
     try {
-        state->resources = resources;
-        state->cache_dir =
-            options.cache_dir.empty() ? std::filesystem::temp_directory_path(ec) : std::filesystem::absolute(options.cache_dir);
-        for (const auto &soundfont : options.soundfonts) state->soundfonts.push_back(std::filesystem::absolute(soundfont));
+        state->resources = *resources;
+        if (options.cache_dir.empty()) {
+            state->cache_dir = fs::temp_directory_path().value_or(std::string{});
+        } else {
+            auto abs_cache = fs::absolute(options.cache_dir);
+            if (!abs_cache) throw std::runtime_error(abs_cache.error().message);
+            state->cache_dir = std::move(*abs_cache);
+        }
+        for (const auto &soundfont : options.soundfonts) {
+            auto abs_sf = fs::absolute(soundfont);
+            if (!abs_sf) throw std::runtime_error(abs_sf.error().message);
+            state->soundfonts.push_back(std::move(*abs_sf));
+        }
         state->audio_sample_rate = options.audio_sample_rate;
         state->audio_threads = options.audio_threads;
         state->context =
-            std::make_unique<music::EngineContext>(utf8(resources), options.cache_dir.empty() ? std::string() : utf8(state->cache_dir));
+            std::make_unique<music::EngineContext>(state->resources, options.cache_dir.empty() ? std::string() : state->cache_dir);
         mu::engraving::MScore::test_mode = options.deterministic_ids;
-        for (const auto &font : options.fonts) state->context->assets().add_font(utf8(std::filesystem::absolute(font)));
+        for (const auto &font : options.fonts) {
+            auto abs_font = fs::absolute(font);
+            if (!abs_font) throw std::runtime_error(abs_font.error().message);
+            state->context->assets().add_font(*abs_font);
+        }
     } catch (const std::bad_alloc &) {
         oom = std::current_exception();
     } catch (const std::exception &error) {
@@ -148,14 +159,15 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineOptions &options) {
     return engine;
 }
 
-Result<void> Engine::add_font(const std::filesystem::path &file) {
+Result<void> Engine::add_font(std::string_view file) {
     impl_->state->check_thread();
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(file, ec)) return fail(ErrorCode::NOT_FOUND, "no font file '" + utf8(file) + "'");
+    if (!fs::is_regular_file(file)) return fail(ErrorCode::NOT_FOUND, "no font file '" + std::string(file) + "'");
+    auto abs_file = fs::absolute(file);
+    if (!abs_file) return fail(ErrorCode::INVALID_INPUT, abs_file.error().message);
     try {
         // addFont publishes a new registry and replaces the font engine, discarding
         // its cached FreeType faces and glyph metrics before documents relayout.
-        impl_->state->context->assets().add_font(utf8(std::filesystem::absolute(file)));
+        impl_->state->context->assets().add_font(*abs_file);
     } catch (const std::runtime_error &error) {
         return fail(ErrorCode::INVALID_INPUT, error.what());
     }
@@ -169,7 +181,7 @@ std::vector<RuntimeFontInfo> Engine::runtime_fonts() const {
     std::vector<RuntimeFontInfo> result;
     result.reserve(active.size());
     for (const auto &font : active) {
-        result.push_back({font.id, font.family, font.bold, font.italic, path_from_utf8(font.path), font.content_hash});
+        result.push_back({font.id, font.family, font.bold, font.italic, font.path, font.content_hash});
     }
     return result;
 }
@@ -194,18 +206,17 @@ Capabilities Engine::capabilities() const {
 
 std::vector<TemplateInfo> Engine::templates() const {
     impl_->state->check_thread();
-    const auto root = impl_->state->resources / "templates";
-    std::ifstream file(root / "categories.json", std::ios::binary);
-    if (!file) return {};
-    const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-    const auto parsed = music::parse_json_expected<music::Json>(text);
-    if (!parsed) throw std::runtime_error("templates/categories.json: " + glz::format_error(parsed.error(), text));
+    const std::string root = fs::join(impl_->state->resources, "templates");
+    auto text = fs::read_file_string(fs::join(root, "categories.json"));
+    if (!text) return {};
+    const auto parsed = music::parse_json_expected<music::Json>(*text);
+    if (!parsed) throw std::runtime_error("templates/categories.json: " + glz::format_error(parsed.error(), *text));
     if (!parsed->is_array()) throw std::runtime_error("templates/categories.json: expected a JSON array");
     const auto &categories = *parsed;
     std::vector<TemplateInfo> result;
     for (const auto &category : categories.get_array()) {
         for (const auto &entry : category.at("files").get_array()) {
-            const auto mscx = root / path_from_utf8(entry.get<std::string>());
+            const std::string mscx = fs::join(root, entry.get<std::string>());
             std::string id = template_id(mscx);
             std::string title = id;
             std::ranges::replace(title, '_', ' ');
@@ -300,57 +311,62 @@ Result<std::unique_ptr<Document>> Engine::Impl::open_input(const std::string &by
     return Document::Impl::make(state, std::move(project), std::move(audio_defaults), std::move(diagnostics));
 }
 
-Result<std::unique_ptr<Document>> Engine::open(const std::filesystem::path &file, const OpenOptions &options) {
+Result<std::unique_ptr<Document>> Engine::open(std::string_view file, const OpenOptions &options) {
     impl_->state->check_thread();
-    std::error_code ec;
-    const auto status = std::filesystem::status(file, ec);
-    if (!std::filesystem::exists(status)) return fail(ErrorCode::NOT_FOUND, "no file '" + utf8(file) + "'");
-    if (!std::filesystem::is_regular_file(status)) return fail(ErrorCode::INVALID_ARGUMENT, "'" + utf8(file) + "' is not a file");
-    const auto size = std::filesystem::file_size(file, ec);
-    if (ec) return fail(ErrorCode::IO, "cannot read '" + utf8(file) + "': " + ec.message());
+    const std::string display(file);
+    auto st = fs::status(file);
+    if (!st || !st->exists()) return fail(ErrorCode::NOT_FOUND, "no file '" + display + "'");
+    if (!st->is_regular_file()) return fail(ErrorCode::INVALID_ARGUMENT, "'" + display + "' is not a file");
+    auto size = fs::file_size(file);
+    if (!size) return fail(ErrorCode::IO, "cannot read '" + display + "': " + size.error().message);
     OpenOptions effective = options;
-    if (effective.filename_hint.empty()) effective.filename_hint = file;
+    if (effective.filename_hint.empty()) effective.filename_hint = display;
     const auto format = effective.format ? effective.format : format_from_extension(effective.filename_hint);
     const auto limit = uncompressed_xml(format) ? max_uncompressed_file_bytes : max_input_bytes;
-    if (size > limit) return fail(ErrorCode::RESOURCE_LIMIT, std::format("'{}' exceeds {} bytes", utf8(file), limit));
+    if (*size > limit) return fail(ErrorCode::RESOURCE_LIMIT, std::format("'{}' exceeds {} bytes", display, limit));
 
-    std::string data(size, '\0');
-    std::ifstream in(file, std::ios::binary);
-    if (!in.read(data.data(), static_cast<std::streamsize>(size))) return fail(ErrorCode::IO, "cannot read '" + utf8(file) + "'");
+    auto data = fs::read_file_string(file, limit);
+    if (!data) {
+        if (data.error().code == std::errc::file_too_large) {
+            return fail(ErrorCode::RESOURCE_LIMIT, std::format("'{}' exceeds {} bytes", display, limit));
+        }
+        return fail(ErrorCode::IO, "cannot read '" + display + "'");
+    }
     // A renamed archive must be refused before format sniffing can inflate it.
-    if (size > max_input_bytes && !looks_like_xml(data))
-        return fail(ErrorCode::RESOURCE_LIMIT, std::format("'{}' exceeds {} bytes", utf8(file), max_input_bytes));
-    return impl_->open_input(data, effective);
+    if (data->size() > max_input_bytes && !looks_like_xml(*data))
+        return fail(ErrorCode::RESOURCE_LIMIT, std::format("'{}' exceeds {} bytes", display, max_input_bytes));
+    return impl_->open_input(*data, effective);
 }
 
 Result<std::unique_ptr<Document>> Engine::create_document(const CreateOptions &options) {
     impl_->state->check_thread();
     if (options.template_id.empty() == options.template_path.empty())
         return fail(ErrorCode::INVALID_ARGUMENT, "set exactly one of template_id and template_path");
-    auto mscx = options.template_path;
+    std::string mscx = options.template_path;
     if (!options.template_id.empty()) {
         const auto all = templates();
         const auto it = std::ranges::find(all, options.template_id, &TemplateInfo::id);
         if (it == all.end()) return fail(ErrorCode::NOT_FOUND, "no template '" + options.template_id + "'");
         mscx = it->path;
     }
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(mscx, ec)) return fail(ErrorCode::NOT_FOUND, "no template file '" + utf8(mscx) + "'");
-    if (mscx.extension() != ".mscx") return fail(ErrorCode::INVALID_ARGUMENT, "a template is an .mscx file, not '" + utf8(mscx) + "'");
+    if (!fs::is_regular_file(mscx)) return fail(ErrorCode::NOT_FOUND, "no template file '" + mscx + "'");
+    if (fs::extension(mscx) != ".mscx") return fail(ErrorCode::INVALID_ARGUMENT, "a template is an .mscx file, not '" + mscx + "'");
 
     music::ScoreProject project;
     std::exception_ptr oom;
     try {
-        auto loaded = music::load_native_score_dir(*impl_->state->context, utf8(std::filesystem::absolute(mscx)));
+        auto abs_mscx = fs::absolute(mscx);
+        if (!abs_mscx) throw std::runtime_error(abs_mscx.error().message);
+        auto loaded = music::load_native_score_dir(*impl_->state->context, *abs_mscx);
         if (!loaded) {
             if (loaded.error().code == ErrorCode::UNSUPPORTED) return std::unexpected(std::move(loaded.error()));
-            return fail(ErrorCode::INVALID_INPUT, std::format("cannot read the template '{}': {}", utf8(mscx), loaded.error().message));
+            return fail(ErrorCode::INVALID_INPUT, std::format("cannot read the template '{}': {}", mscx, loaded.error().message));
         }
         project = *std::move(loaded);
     } catch (const std::bad_alloc &) {
         oom = std::current_exception();
     } catch (const std::exception &error) {
-        return fail(ErrorCode::INVALID_INPUT, std::format("cannot read the template '{}': {}", utf8(mscx), error.what()));
+        return fail(ErrorCode::INVALID_INPUT, std::format("cannot read the template '{}': {}", mscx, error.what()));
     }
     if (oom) std::rethrow_exception(oom);
     apply_metadata(project->master_score(), options);

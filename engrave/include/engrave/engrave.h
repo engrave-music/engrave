@@ -5,6 +5,7 @@
 #include <engrave/edit.h>
 #include <engrave/engine.h>
 #include <engrave/error.h>
+#include <engrave/fn.h>
 #include <engrave/handle.h>
 #include <engrave/music.h>
 #include <engrave/output.h>

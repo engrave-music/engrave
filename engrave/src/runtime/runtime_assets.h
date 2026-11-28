@@ -2,9 +2,9 @@
 // Native runtime font services and retained asset storage.
 #pragma once
 
-#include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace muse::draw {
@@ -39,7 +39,7 @@ struct RuntimeSoundFontInfo {
 struct RuntimeAssets {
     // cacheRoot is the parent directory of the runtime cache directory; empty
     // selects the system temporary directory.
-    explicit RuntimeAssets(const std::filesystem::path &cache_root = {});
+    explicit RuntimeAssets(std::string_view cache_root = {});
     ~RuntimeAssets();
 
     RuntimeAssets(const RuntimeAssets &) = delete;

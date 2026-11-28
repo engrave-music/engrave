@@ -12,18 +12,18 @@
 
 #include <atomic>
 #include <cmath>
-#include <filesystem>
 #include <format>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <engrave/document.h>
+#include <engrave/fs.h>
 
 #ifdef _WIN32
 #include <process.h>
@@ -85,7 +85,7 @@ std::optional<Error> mix_error(std::optional<double> volume_db, std::optional<do
 
 // The index of the SoundFont a track plays: the default (the first) unless the
 // track names one by index or by name.
-Result<int> soundfont_index(const SoundFontSelection &selection, const std::vector<std::filesystem::path> &fonts) {
+Result<int> soundfont_index(const SoundFontSelection &selection, const std::vector<std::string> &fonts) {
     if (std::holds_alternative<std::monostate>(selection)) return 0;
     if (const auto *index = std::get_if<std::int32_t>(&selection)) {
         if (*index < 0 || static_cast<std::size_t>(*index) >= fonts.size())
@@ -94,21 +94,23 @@ Result<int> soundfont_index(const SoundFontSelection &selection, const std::vect
     }
     const std::string &name = std::get<std::string>(selection);
     for (std::size_t index = 0; index < fonts.size(); ++index) {
-        if (utf8(fonts[index].stem()) == name || utf8(fonts[index]) == name) return static_cast<int>(index);
+        if (fs::stem(fonts[index]) == name || fonts[index] == name) return static_cast<int>(index);
     }
     std::string available;
-    for (const auto &font : fonts) available += (available.empty() ? "" : ", ") + utf8(font.stem());
+    for (const auto &font : fonts) {
+        if (!available.empty()) available += ", ";
+        available.append(fs::stem(font));
+    }
     return fail(ErrorCode::NOT_FOUND, std::format("no SoundFont named '{}' (available: {})", name, available));
 }
 
 struct TempFile {
-    std::filesystem::path path;
+    std::string path;
     bool armed = true;
 
     ~TempFile() {
         if (!armed || path.empty()) return;
-        std::error_code ignored;
-        std::filesystem::remove(path, ignored);
+        (void) fs::remove(path);
     }
 };
 
@@ -215,12 +217,13 @@ PreparedAudio::~PreparedAudio() = default;
 
 std::uint64_t PreparedAudio::source_revision() const noexcept { return impl_ ? impl_->revision : 0; }
 
-Result<AudioRenderResult> PreparedAudio::run(const std::filesystem::path &output_path, std::function<bool()> cancelled) {
+Result<AudioRenderResult> PreparedAudio::run(std::string_view output_path, FnRef<bool()> cancelled) {
     if (!impl_ || !impl_->render.ready()) return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
-    const std::string path = utf8(output_path);
+    const std::string path = fs::to_generic(output_path);
     muse::UniqueFn<bool() const> poll;
-    if (cancelled) poll = std::move(cancelled);
+    // run_prepared_audio runs synchronously and destroys its file device before returning.
+    if (cancelled) poll = [cancelled] { return cancelled(); };
     const music::AudioRenderResult rendered = music::run_prepared_audio(impl_->render, path, std::move(poll));
     if (rendered.ok) return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs};
     return render_failure(rendered);
@@ -291,9 +294,8 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     request.bit_depth = options.bit_depth;
     request.max_bytes = options.max_bytes;
     request.max_write_bytes = options.max_write_bytes;
-    // Reference options.cancelled instead of copying it so stateful mutable
-    // predicates preserve state across setup and run in synchronous render_audio.
-    if (options.cancelled) request.cancelled = [&options] { return options.cancelled(); };
+    // Preserve stateful mutable predicates across setup and run in synchronous render_audio.
+    if (options.cancelled) request.cancelled = [cancelled = options.cancelled] { return cancelled(); };
     request.reverb = options.reverb;
     request.reverb_send = options.reverb_send;
     request.tracks.resize(context->tracks.size());
@@ -320,7 +322,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     music::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
-    for (const auto &soundfont : engine.soundfonts) setup.soundfonts.push_back(utf8(soundfont));
+    setup.soundfonts = engine.soundfonts;
     std::string error;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().
@@ -331,7 +333,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     return PreparedAudio(std::make_unique<PreparedAudio::Impl>(engine.audio_job_active, *std::move(prepared), impl_->revision));
 }
 
-Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, const ByteSink &sink) {
+Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
     EngineState &engine = *impl_->engine;
     std::optional<TempFile> file;
     Result<AudioRenderResult> rendered;
@@ -339,24 +341,21 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, co
         Result<PreparedAudio> prepared = prepare_audio(options);
         if (!prepared) return std::unexpected(prepared.error());
 
-        std::error_code ec;
-        std::filesystem::create_directories(engine.cache_dir, ec);
-        if (!std::filesystem::is_directory(engine.cache_dir, ec))
-            return fail(ErrorCode::IO, "cannot use the cache directory '" + utf8(engine.cache_dir) + "' for the render");
+        (void) fs::create_directories(engine.cache_dir);
+        if (!fs::is_directory(engine.cache_dir))
+            return fail(ErrorCode::IO, "cannot use the cache directory '" + engine.cache_dir + "' for the render");
 #ifdef _WIN32
         const int process = _getpid();
 #else
         const int process = getpid();
 #endif
-        file.emplace(engine.cache_dir /
-                     std::format("engrave-audio-{}-{}{}", process, ++engine.audio_render_index, file_extension(options.format)));
+        file.emplace(fs::join(engine.cache_dir,
+                              std::format("engrave-audio-{}-{}{}", process, ++engine.audio_render_index, file_extension(options.format))));
 
-        std::function<bool()> run_cancelled;
-        if (options.cancelled) run_cancelled = [&options] { return options.cancelled(); };
         // run_prepared_audio removes the file on any post-open failure/exception,
         // so arm TempFile cleanup only after run() succeeds to avoid double removal.
         file->armed = false;
-        rendered = prepared->run(file->path, std::move(run_cancelled));
+        rendered = prepared->run(file->path, options.cancelled);
         if (rendered) file->armed = true;
     }
     // Release the prepared render graph and audio lane before calling the synchronous sink.
@@ -364,19 +363,18 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, co
 
     // Publication starts only after the whole encoded file has succeeded.
     if (options.cancelled && options.cancelled()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
-    std::ifstream in(file->path, std::ios::binary);
-    if (!in) return fail(ErrorCode::IO, "cannot read the rendered audio '" + utf8(file->path) + "'");
+    auto in = fs::File::open(file->path, fs::OpenMode::READ);
+    if (!in) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
     std::uint64_t bytes = 0;
     std::vector<std::byte> chunk(audio_chunk_bytes);
-    while (in) {
+    for (;;) {
         if (options.cancelled && options.cancelled()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
-        in.read(reinterpret_cast<char *>(chunk.data()), static_cast<std::streamsize>(chunk.size()));
-        const auto count = in.gcount();
-        if (count <= 0) break;
-        sink(std::span<const std::byte>(chunk.data(), static_cast<std::size_t>(count)));
-        bytes += static_cast<std::uint64_t>(count);
+        auto count = in->read(chunk);
+        if (!count) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
+        if (*count == 0) break;
+        sink(std::span<const std::byte>(chunk.data(), *count));
+        bytes += static_cast<std::uint64_t>(*count);
     }
-    if (in.bad()) return fail(ErrorCode::IO, "cannot read the rendered audio '" + utf8(file->path) + "'");
     return AudioRenderResult{bytes, rendered->frames, rendered->seconds};
 }
 

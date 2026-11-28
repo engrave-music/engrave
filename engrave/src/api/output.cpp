@@ -218,8 +218,8 @@ std::optional<Result<RenderOutput>> render_png_pages(const music::EngineContext 
 } // namespace
 
 namespace api {
-std::function<void()> &on_png_encoders_joined_for_test() {
-    thread_local std::function<void()> hook;
+muse::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
+    thread_local muse::UniqueFn<void() const> hook;
     return hook;
 }
 } // namespace api
@@ -262,7 +262,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     backend.png_dpi = options.dpi;
     backend.draw_page_background = options.background;
     backend.transparent = options.transparent;
-    backend.cancelled = options.cancelled;
+    if (options.cancelled) backend.cancelled = [cancelled = options.cancelled] { return cancelled(); };
     backend.first_page = first;
     backend.last_page = last;
     const std::string format = format_name;

@@ -21,8 +21,6 @@
  */
 #include "sharedpart.h"
 
-#include <sstream>
-
 #include "global/hashmap.h"
 #include "rendering/score/layoutdatastore.h"
 #include "rendering/score/scorerenderer.h"
@@ -31,16 +29,15 @@
 
 namespace mu::engraving {
 std::string dump(const SharedTrackMap &map) {
-    std::stringstream ss;
-    ss << "SharedTrackMap size: " << map.size() << " {";
+    std::string out = "SharedTrackMap size: " + std::to_string(map.size()) + " {";
     for (auto it = map.begin(); it != map.end(); ++it) {
         if (it != map.begin()) {
-            ss << ", ";
+            out += ", ";
         }
-        ss << it->first << ": " << it->second;
+        out += std::to_string(it->first) + ": " + std::to_string(it->second);
     }
-    ss << "}";
-    return ss.str();
+    out += "}";
+    return out;
 }
 
 SharedPart::SharedPart(Score *score) : Part(score, ElementType::SHARED_PART) {}

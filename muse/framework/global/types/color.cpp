@@ -1,15 +1,12 @@
 #include "color.h"
 
-#include <iomanip>
-#include <sstream>
-
 namespace muse {
 static constexpr int from_hex(char c);
 static int hex2int(const char *s, int n);
 static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba);
 static std::string rgb2hex(int r, int g, int b, int a = Color::default_alpha);
 static std::string rgb2hex(Rgba rgba);
-static void insert_hex_component(int num, std::stringstream &ss);
+static void append_hex_component(int num, std::string &out);
 
 Color::Color() noexcept { is_valid_ = false; }
 
@@ -176,21 +173,23 @@ static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba) {
     return true;
 }
 
-static void insert_hex_component(int num, std::stringstream &ss) {
-    ss << std::uppercase << std::setw(2) << std::setfill('0') << std::hex << num;
+static void append_hex_component(int num, std::string &out) {
+    static constexpr char hex[] = "0123456789ABCDEF";
+    out.push_back(hex[(num >> 4) & 0xF]);
+    out.push_back(hex[num & 0xF]);
 }
 
 static std::string rgb2hex(int r, int g, int b, int a) {
-    std::stringstream ss;
-
-    ss << "#";
-    insert_hex_component(r, ss);
-    insert_hex_component(g, ss);
-    insert_hex_component(b, ss);
+    std::string out;
+    out.reserve(9);
+    out.push_back('#');
+    append_hex_component(r, out);
+    append_hex_component(g, out);
+    append_hex_component(b, out);
     if (a != Color::default_alpha) {
-        insert_hex_component(a, ss);
+        append_hex_component(a, out);
     }
-    return ss.str();
+    return out;
 }
 
 static std::string rgb2hex(Rgba rgba) { return rgb2hex(get_red(rgba), get_green(rgba), get_blue(rgba), get_alpha(rgba)); }

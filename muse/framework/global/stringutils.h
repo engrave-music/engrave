@@ -22,8 +22,6 @@
 #ifndef MUSE_GLOBAL_STRINGUTILS_H
 #define MUSE_GLOBAL_STRINGUTILS_H
 
-#include <locale>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -47,15 +45,6 @@ bool ends_with(const std::string &str, const std::string &end);
 bool ends_with(const std::string &str, const std::string_view &end);
 bool ends_with(const std::string &str, const char *end);
 std::string left_justified(const std::string &val, size_t width);
-
-// Locale-independent version of std::to_string
-template <typename T>
-std::string to_string(const T &t) {
-    std::ostringstream oss;
-    oss.imbue(std::locale::classic());
-    oss << t;
-    return oss.str();
-}
 
 bool less_than_case_insensitive(const std::string &lhs, const std::string &rhs);
 bool less_than_case_insensitive(const String &lhs, const String &rhs);

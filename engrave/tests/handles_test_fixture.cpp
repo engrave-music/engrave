@@ -108,7 +108,8 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
 }
 
 std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path) {
-    auto document = g_engine->open(path);
+    const auto u8 = path.generic_u8string();
+    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << path.string() << ": " << document.error().message;
     return document ? std::move(*document) : nullptr;
 }
@@ -344,7 +345,8 @@ void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, con
 std::unique_ptr<engrave::Document> open_with(ElementType type) {
     for (const auto &path : g_corpus) {
         if (!written_by_engine(path)) continue;
-        auto document = g_engine->open(path);
+        const auto u8 = path.generic_u8string();
+        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
         if (!document) continue;
         if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return std::move(*document);
     }

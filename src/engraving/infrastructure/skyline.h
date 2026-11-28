@@ -133,7 +133,7 @@ public:
     void paint(muse::draw::Painter &painter, double line_width) const; // DEBUG only
 };
 
-void dump(const SkylineLine &slylineline, std::stringstream &ss);
+void dump(const SkylineLine &slylineline, std::string &out);
 std::string dump(const Skyline &skyline);
 } // namespace mu::engraving
 

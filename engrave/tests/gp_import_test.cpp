@@ -108,7 +108,8 @@ TEST(GuitarProImport, EveryTestDataFileOpensOrReturnsAnError) {
         SCOPED_TRACE(path.filename().string());
         // A crash in here aborts the binary, which is what the contract forbids; a returned
         // error is the expected answer for the malformed fixtures.
-        auto document = g_engine->open(path);
+        const auto u8 = path.generic_u8string();
+        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
         if (!document) {
             errors.push_back(path.filename().string() + ": " + document.error().message);
             rejected.emplace(path.filename().string(), document.error().message);

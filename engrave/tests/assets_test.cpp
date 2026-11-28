@@ -93,14 +93,14 @@ int main(int argc, char **argv) {
             expect(bool(f), "Cannot write test font");
         }
         engrave::EngineOptions options;
-        options.resources = std::filesystem::u8path(argv[1]);
+        options.resources = utf8(std::filesystem::u8path(argv[1]));
         auto created = engrave::Engine::create(options);
         expect(bool(created), "Cannot create public engine for asset tests");
         auto public_engine = std::move(*created);
         const auto startup_fonts = public_engine->runtime_fonts();
         expect(startup_fonts.empty(), "Bundled fonts appeared as runtime registrations");
         engrave::CreateOptions create;
-        create.template_path = options.resources / "templates/01-General/01-Treble_Clef/01-Treble_Clef.mscx";
+        create.template_path = options.resources + "/templates/01-General/01-Treble_Clef/01-Treble_Clef.mscx";
         auto opened = public_engine->create_document(create);
         expect(bool(opened), "Cannot create public document for asset tests");
         auto document = std::move(*opened);
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
         const auto public_fonts = public_engine->runtime_fonts();
         expect(public_fonts.size() == initial_count + 1 && public_fonts.back().id == info.id && public_fonts.back().family == info.family &&
                    public_fonts.back().bold == info.bold && public_fonts.back().italic == info.italic &&
-                   utf8(public_fonts.back().path) == info.path && public_fonts.back().content_fingerprint == info.content_hash,
+                   public_fonts.back().path == info.path && public_fonts.back().content_fingerprint == info.content_hash,
                "Public font metadata does not match the active retained font");
         const auto after = engine->horizontal_advance(font, sample);
         expect(before > 0 && after > 0 && std::abs(after - before) > 0.01,
@@ -266,16 +266,16 @@ int main(int argc, char **argv) {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f.write(sound_bytes_value.data(), sound_bytes_value.size());
             }
-            expect(bool(public_engine->set_soundfonts({sound_input_value})), "Cannot select valid SoundFont");
+            expect(bool(public_engine->set_soundfonts({utf8(sound_input_value)})), "Cannot select valid SoundFont");
             const auto selection = public_engine->capabilities().soundfonts;
-            expect(selection.size() == 1 && selection[0] != sound_input_value, "SoundFont selection was not retained");
+            expect(selection.size() == 1 && selection[0] != utf8(sound_input_value), "SoundFont selection was not retained");
             expect(!music::engine_audio_initialized(audio), "Selecting a SoundFont started audio services");
             {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f.write("RIFF\x04\0\0\0sfbk", 12);
             }
-            expect(read(selection[0]) == sound_bytes_value, "Retained SoundFont changed with its source");
-            const auto invalid = public_engine->set_soundfonts({sound_input_value});
+            expect(read(std::filesystem::u8path(selection[0])) == sound_bytes_value, "Retained SoundFont changed with its source");
+            const auto invalid = public_engine->set_soundfonts({utf8(sound_input_value)});
             expect(!invalid && invalid.error().code == engrave::ErrorCode::INVALID_INPUT, "Invalid SoundFont was accepted");
             expect(public_engine->capabilities().soundfonts == selection, "Invalid selection changed capabilities");
             expect(!music::engine_audio_initialized(audio), "Failed SoundFont selection started audio services");

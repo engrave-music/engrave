@@ -51,6 +51,7 @@
 #include "global/hashmap.h"
 #include "global/settings.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace {
 
@@ -78,10 +79,12 @@ std::vector<std::byte> bytes_of(std::string_view text) {
 
 std::string text_of(const std::vector<std::byte> &bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
 
-std::string read_file(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
+std::string utf8_path(const std::filesystem::path &path) {
+    const auto u8 = path.generic_u8string();
+    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
 }
+
+std::string read_file(std::string_view path) { return engrave::fs::read_file_string(path).value_or(std::string{}); }
 
 const std::filesystem::path &gp_data() {
     static const std::filesystem::path dir = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/guitarpro/tests/data";
@@ -328,7 +331,7 @@ TEST(Templates, ListsCategoriesJsonInOrder) {
     muse::HashSet<std::string> ids;
     for (const auto &info : templates) {
         EXPECT_TRUE(ids.insert(info.id).second) << "duplicate template id " << info.id;
-        EXPECT_TRUE(std::filesystem::is_regular_file(info.path)) << info.path;
+        EXPECT_TRUE(engrave::fs::is_regular_file(info.path)) << info.path;
         EXPECT_FALSE(info.category.empty());
     }
     EXPECT_TRUE(ids.contains("SATB_+_Organ"));
@@ -366,11 +369,11 @@ TEST(Create, RejectsBadOptions) {
     ASSERT_FALSE(unknown);
     EXPECT_EQ(unknown.error().code, ErrorCode::NOT_FOUND);
 
-    auto missing = g_engine->create_document({.template_path = path.parent_path() / "missing.mscx"});
+    auto missing = g_engine->create_document({.template_path = engrave::fs::join(engrave::fs::parent_path(path), "missing.mscx")});
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, ErrorCode::NOT_FOUND);
 
-    auto style = g_engine->create_document({.template_path = path.parent_path() / "score_style.mss"});
+    auto style = g_engine->create_document({.template_path = engrave::fs::join(engrave::fs::parent_path(path), "score_style.mss")});
     ASSERT_FALSE(style);
     EXPECT_EQ(style.error().code, ErrorCode::INVALID_ARGUMENT);
 }
@@ -500,7 +503,7 @@ TEST(Sniff, DetectsEveryImportFormat) {
     EXPECT_EQ(engrave::sniff_format(exported(*document, Format::MIDI)), Format::MIDI);
     EXPECT_EQ(engrave::sniff_format(read_file(g_engine->templates().front().path)), Format::MSCX);
     for (const char *name : {"bend.gp3", "bend.gp4", "heavy-accent.gp5", "sforzato.gpx", "sforzato.gp", "ptb-baseline.ptb"})
-        EXPECT_EQ(engrave::sniff_format(read_file(gp_data() / name)), Format::GUITAR_PRO) << name;
+        EXPECT_EQ(engrave::sniff_format(read_file(utf8_path(gp_data() / name))), Format::GUITAR_PRO) << name;
 }
 
 TEST(Sniff, LooksPastByteOrderMarkAndProlog) {
@@ -543,7 +546,7 @@ TEST(Open, ReadsEveryImportFormatAtRevisionOne) {
     auto mscx = g_engine->open(g_engine->templates().front().path);
     ASSERT_TRUE(mscx) << mscx.error().message;
     for (const char *name : {"bend.gp3", "heavy-accent.gp5", "sforzato.gpx", "sforzato.gp", "ptb-baseline.ptb"}) {
-        auto document = g_engine->open(gp_data() / name);
+        auto document = g_engine->open(utf8_path(gp_data() / name));
         EXPECT_TRUE(document) << name << ": " << document.error().message;
     }
 }
@@ -600,8 +603,8 @@ TEST(Open, ReportsCallerErrors) {
     expect_error(g_engine->open(bytes_of("<score-partwise><part")), ErrorCode::UNSUPPORTED_FORMAT);
     expect_error(g_engine->open(bytes_of("<score-partwise><part"), {.filename_hint = "a.xml"}), ErrorCode::INVALID_INPUT);
     expect_error(g_engine->open(bytes_of("MThd")), ErrorCode::INVALID_INPUT);
-    expect_error(g_engine->open(g_resources / "no-such-score.mscz"), ErrorCode::NOT_FOUND);
-    expect_error(g_engine->open(g_resources), ErrorCode::INVALID_ARGUMENT);
+    expect_error(g_engine->open(utf8_path(g_resources / "no-such-score.mscz")), ErrorCode::NOT_FOUND);
+    expect_error(g_engine->open(utf8_path(g_resources)), ErrorCode::INVALID_ARGUMENT);
 }
 
 TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
@@ -626,7 +629,7 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
     xml.resize(engrave::max_input_bytes + 1, ' ');
     ASSERT_TRUE(std::ofstream(files.xml, std::ios::binary).write(xml.data(), xml.size()));
 
-    const auto opened = g_engine->open(files.xml);
+    const auto opened = g_engine->open(utf8_path(files.xml));
     ASSERT_TRUE(opened) << opened.error().message;
     EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
     const auto bytes = g_engine->open(std::as_bytes(std::span(xml)));
@@ -635,17 +638,17 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
 
     ASSERT_TRUE(std::ofstream(files.archive, std::ios::binary) << exported(*original, Format::MSCZ));
     std::filesystem::resize_file(files.archive, engrave::max_input_bytes + 1);
-    const auto archive = g_engine->open(files.archive);
+    const auto archive = g_engine->open(utf8_path(files.archive));
     ASSERT_FALSE(archive);
     EXPECT_EQ(archive.error().code, ErrorCode::RESOURCE_LIMIT);
     std::filesystem::remove(files.xml);
     std::filesystem::rename(files.archive, files.xml);
-    const auto disguised_archive = g_engine->open(files.xml);
+    const auto disguised_archive = g_engine->open(utf8_path(files.xml));
     ASSERT_FALSE(disguised_archive);
     EXPECT_EQ(disguised_archive.error().code, ErrorCode::RESOURCE_LIMIT);
 
     std::filesystem::resize_file(files.xml, engrave::max_uncompressed_file_bytes + 1);
-    const auto oversized = g_engine->open(files.xml);
+    const auto oversized = g_engine->open(utf8_path(files.xml));
     ASSERT_FALSE(oversized);
     EXPECT_EQ(oversized.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_NE(oversized.error().message.find(std::to_string(engrave::max_uncompressed_file_bytes)), std::string::npos);
@@ -671,7 +674,7 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
     xml.resize(engrave::max_input_bytes + 1, ' ');
     ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(xml.data(), xml.size()));
     const auto check = [&](const engrave::OpenOptions &options) {
-        const auto opened = g_engine->open(path, options);
+        const auto opened = g_engine->open(utf8_path(path), options);
         ASSERT_TRUE(opened) << opened.error().message;
         EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
     };
@@ -683,7 +686,7 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
     check({.format = Format::MUSIC_XML, .filename_hint = "ignore.mxl"});
     check({.filename_hint = "score.xml"});
     for (const auto &options : {engrave::OpenOptions{}, engrave::OpenOptions{.format = Format::MXL, .filename_hint = "score.xml"}}) {
-        const auto rejected = g_engine->open(path, options);
+        const auto rejected = g_engine->open(utf8_path(path), options);
         ASSERT_FALSE(rejected);
         EXPECT_EQ(rejected.error().code, ErrorCode::RESOURCE_LIMIT);
     }
@@ -719,17 +722,17 @@ TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
             encoded[2 + 2 * i + (little_endian ? 1 : 0)] = static_cast<char>(text[i] >> 8);
         }
         ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(encoded.data(), encoded.size()));
-        const auto opened = g_engine->open(path);
+        const auto opened = g_engine->open(utf8_path(path));
         ASSERT_TRUE(opened) << opened.error().message;
         EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
     }
 }
 
 TEST(Contract, ActiveEngineRejectsAnotherCreateAfterValidatingOptions) {
-    const auto invalid = engrave::Engine::create({.resources = g_resources, .audio_sample_rate = 100});
+    const auto invalid = engrave::Engine::create({.resources = utf8_path(g_resources), .audio_sample_rate = 100});
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto active = engrave::Engine::create({.resources = g_resources});
+    const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_FALSE(active);
     EXPECT_EQ(active.error().code, ErrorCode::UNSUPPORTED);
 }
@@ -743,7 +746,7 @@ struct EngineLifecycle : ::testing::Test {
 
     void TearDown() override {
         auto &env = engrave::test::core_env();
-        auto created = engrave::Engine::create({.resources = env.assets, .deterministic_ids = env.deterministic});
+        auto created = engrave::Engine::create({.resources = utf8_path(env.assets), .deterministic_ids = env.deterministic});
         ASSERT_TRUE(created) << created.error().message;
         env.set_engine(std::move(*created));
     }
@@ -756,7 +759,7 @@ constinit std::unique_ptr<engrave::Document> document_until_exit;
 TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessExit) {
     EXPECT_EXIT(
         {
-            auto engine = engrave::Engine::create({.resources = g_resources});
+            auto engine = engrave::Engine::create({.resources = utf8_path(g_resources)});
             if (!engine) std::exit(EXIT_FAILURE);
             auto document = (*engine)->create_document({.template_id = "Treble_Clef"});
             if (!document) std::exit(EXIT_FAILURE);
@@ -769,7 +772,7 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
 }
 
 TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
-    const engrave::EngineOptions options{.resources = g_resources};
+    const engrave::EngineOptions options{.resources = utf8_path(g_resources)};
     std::barrier rendezvous(2);
     std::optional<ErrorCode> worker_error;
     std::jthread worker([&] {
@@ -789,13 +792,13 @@ TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
 }
 
 TEST_F(EngineLifecycle, FontFailureReleasesInitializedRuntime) {
-    const auto bad_font = g_resources / "engraving/instruments/instruments.xml";
-    const auto failed = engrave::Engine::create({.resources = g_resources, .fonts = {bad_font}, .deterministic_ids = true});
+    const auto bad_font = utf8_path(g_resources / "engraving/instruments/instruments.xml");
+    const auto failed = engrave::Engine::create({.resources = utf8_path(g_resources), .fonts = {bad_font}, .deterministic_ids = true});
     ASSERT_FALSE(failed);
     EXPECT_EQ(failed.error().code, ErrorCode::INVALID_INPUT);
     EXPECT_FALSE(mu::engraving::MScore::test_mode);
 
-    const auto retried = engrave::Engine::create({.resources = g_resources});
+    const auto retried = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_TRUE(retried) << retried.error().message;
     EXPECT_TRUE((*retried)->runtime_fonts().empty());
 }
@@ -829,9 +832,9 @@ TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
         EXPECT_NE(text_of(pdf->document).find(postscript_name), std::string::npos);
     };
 
-    render({.resources = g_resources}, "Edwin-Roman");
-    render({.resources = alternate}, "FreeSerif");
-    render({.resources = alternate, .fonts = {g_resources / roman}}, "Edwin-Roman");
+    render({.resources = utf8_path(g_resources)}, "Edwin-Roman");
+    render({.resources = utf8_path(alternate)}, "FreeSerif");
+    render({.resources = utf8_path(alternate), .fonts = {utf8_path(g_resources / roman)}}, "Edwin-Roman");
 }
 
 TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
@@ -859,7 +862,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     using mu::engraving::MScore;
     using mu::engraving::sm_drumset;
 
-    auto first = engrave::Engine::create({.resources = g_resources});
+    auto first = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_TRUE(first) << first.error().message;
     auto document = (*first)->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(document) << document.error().message;
@@ -881,7 +884,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     EXPECT_DEATH(std::thread([&] { std::ignore = (*document)->outline(); }).join(), "thread other than");
 
     document->reset();
-    const auto active = engrave::Engine::create({.resources = g_resources});
+    const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_FALSE(active);
     EXPECT_EQ(active.error().code, ErrorCode::UNSUPPORTED);
 
@@ -893,7 +896,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     other->reset();
     EXPECT_FALSE(MScore::test_mode);
 
-    const auto second = engrave::Engine::create({.resources = g_resources});
+    const auto second = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_TRUE(second) << second.error().message;
     EXPECT_FALSE(muse::settings()->items().contains(key));
     EXPECT_NO_THROW(muse::settings()->begin_transaction());
@@ -2413,7 +2416,7 @@ TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
         out << xml;
         ASSERT_TRUE(out.good());
     }
-    auto document = g_engine->open(path);
+    auto document = g_engine->open(utf8_path(path));
     ASSERT_TRUE(document) << document.error().message;
     const auto saved = (*document)->export_score({.format = Format::MSCZ});
     ASSERT_TRUE(saved) << saved.error().message;

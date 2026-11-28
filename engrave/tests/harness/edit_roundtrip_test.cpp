@@ -19,8 +19,14 @@
 #include "engrave/tests/harness/harness.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/spanner.h"
+#include <engrave/fs.h>
 
 namespace {
+
+std::string utf8_path(const std::filesystem::path &path) {
+    const auto u8 = path.generic_u8string();
+    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
+}
 
 using engrave::ElementId;
 using engrave::ElementInfo;
@@ -38,7 +44,7 @@ std::unique_ptr<engrave::Document> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return nullptr;
-    auto document = g_engine->open(*found);
+    auto document = g_engine->open(utf8_path(*found));
     EXPECT_TRUE(document) << name << ": " << document.error().message;
     return document ? std::move(*document) : nullptr;
 }
@@ -188,7 +194,7 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
 // Two notes, G_G and J_J, both pitch 60, joined by tie H_H; ties_mismatched.mscx
 // has J_J at pitch 62.
 std::unique_ptr<engrave::Document> open_ties(std::string_view name) {
-    auto document = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/write470" / name);
+    auto document = g_engine->open(engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470"), name));
     EXPECT_TRUE(document) << name << ": " << document.error().message;
     return document ? std::move(*document) : nullptr;
 }
@@ -264,8 +270,8 @@ TEST(VoicePlacement, AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp) {
 }
 
 TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
-    auto document = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                                   "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
+    auto document = g_engine->open(
+        engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx"));
     ASSERT_TRUE(document) << document.error().message;
     const auto dynamic = id("l_l");
     const auto before = (*document)->get(dynamic, {"placement"});

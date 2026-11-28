@@ -51,25 +51,25 @@
 namespace music::test {
 
 std::unique_ptr<engrave::Engine> g_engine;
-std::vector<std::filesystem::path> g_corpus;
-std::vector<std::filesystem::path> g_soundfonts;
-std::vector<std::filesystem::path> g_retained_for_cleanup;
-std::filesystem::path g_assets;
-std::filesystem::path g_self;
+std::vector<std::string> g_corpus;
+std::vector<std::string> g_soundfonts;
+std::vector<std::string> g_retained_for_cleanup;
+std::string g_assets;
+std::string g_self;
 // The fonts directory of the Pixi environment that provides Cairo (--native-fonts=);
 // by default the engine checkout's own environment.
-std::filesystem::path g_native_fonts = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / ".pixi/envs/default/fonts";
+std::string g_native_fonts = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, ".pixi/envs/default/fonts");
 
-std::filesystem::path corpus_file(std::string_view name) {
+std::string corpus_file(std::string_view name) {
     for (const auto &path : g_corpus) {
-        if (path.filename() == name) return path;
+        if (engrave::fs::filename(path) == name) return path;
     }
     return {};
 }
 
-std::filesystem::path probe_binary() {
-    const auto directory = g_self.parent_path();
-    std::filesystem::path candidate = directory / "engrave_output_probe";
+std::string probe_binary() {
+    const std::string_view directory = engrave::fs::parent_path(g_self);
+    std::string candidate = engrave::fs::join(directory, "engrave_output_probe");
 #ifdef _WIN32
     candidate += ".exe";
 #endif
@@ -78,16 +78,16 @@ std::filesystem::path probe_binary() {
 
 int run_probe(const std::vector<std::string> &arguments) {
     std::vector<std::string> command;
-    command.push_back(probe_binary().string());
+    command.push_back(probe_binary());
     command.insert(command.end(), arguments.begin(), arguments.end());
 #ifdef _WIN32
     std::vector<std::wstring> wide;
     wide.reserve(command.size());
-    for (const std::string &argument : command) wide.push_back(std::filesystem::path(argument).wstring());
+    for (const std::string &argument : command) wide.push_back(engrave::fs::to_wide(argument).value());
     std::vector<const wchar_t *> pointers;
     for (const std::wstring &argument : wide) pointers.push_back(argument.c_str());
     pointers.push_back(nullptr);
-    return _wspawnv(_P_WAIT, std::filesystem::path(command.front()).wstring().c_str(), pointers.data());
+    return _wspawnv(_P_WAIT, wide.front().c_str(), pointers.data());
 #else
     std::vector<char *> pointers;
     for (std::string &argument : command) pointers.push_back(argument.data());
@@ -145,11 +145,11 @@ struct OpenedScore {
 };
 
 OpenedScore open(const std::string &name) {
-    const std::filesystem::path path = corpus_file(name);
+    const std::string path = corpus_file(name);
     if (path.empty()) return {};
     auto result = g_engine->open(path);
     if (!result) {
-        std::fprintf(stderr, "cannot open %s: %s\n", path.string().c_str(), result.error().message.c_str());
+        std::fprintf(stderr, "cannot open %s: %s\n", path.c_str(), result.error().message.c_str());
         return {};
     }
     return OpenedScore{std::move(*result)};
@@ -166,18 +166,19 @@ void expect_code(const engrave::Result<engrave::RenderOutput> &result, engrave::
 namespace {
 
 using music::test::g_engine;
-std::vector<std::filesystem::path> g_initial_soundfonts;
+std::vector<std::string> g_initial_soundfonts;
 
-void collect(const std::filesystem::path &path) {
-    std::error_code ec;
-    if (std::filesystem::is_directory(path, ec)) {
-        std::vector<std::filesystem::path> files;
-        for (const auto &entry : std::filesystem::directory_iterator(path, ec)) files.push_back(entry.path());
+void collect(std::string_view path) {
+    if (engrave::fs::is_directory(path)) {
+        auto entries = engrave::fs::list_directory(path);
+        if (!entries) return;
+        std::vector<std::string> files;
+        for (const auto &entry : *entries) files.push_back(entry.path);
         std::ranges::sort(files);
         for (const auto &file : files) collect(file);
         return;
     }
-    if (std::filesystem::is_regular_file(path, ec)) music::test::g_corpus.push_back(path);
+    if (engrave::fs::is_regular_file(path)) music::test::g_corpus.emplace_back(path);
 }
 
 TEST(Output, CapabilitiesListTheRenderAndAudioFormats) {
@@ -344,7 +345,8 @@ TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
         const int total = format == engrave::RenderFormat::PDF ? 5 : 6;
         for (int stop = 1; stop <= total; ++stop) {
             int polls = 0;
-            options.cancelled = [&] { return ++polls == stop; };
+            const auto cancel = [&] { return ++polls == stop; };
+            options.cancelled = engrave::FnRef<bool()>(cancel);
             const auto result = document.render(options);
             ASSERT_FALSE(result) << stop;
             EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
@@ -353,10 +355,11 @@ TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
             ASSERT_TRUE(document.render(options));
         }
         int polls = 0;
-        options.cancelled = [&] {
+        const auto count_polls = [&] {
             ++polls;
             return false;
         };
+        options.cancelled = engrave::FnRef<bool()>(count_polls);
         ASSERT_TRUE(document.render(options));
         EXPECT_EQ(polls, total);
     }
@@ -394,14 +397,15 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
     ASSERT_GE(pages, 4);
     const auto owner = std::this_thread::get_id();
     int polls = 0;
-    engrave::RenderOptions options;
-    options.format = engrave::RenderFormat::PNG;
-    options.dpi = 72;
-    options.cancelled = [&] {
+    const auto check_owner_and_count = [&] {
         EXPECT_EQ(std::this_thread::get_id(), owner);
         ++polls;
         return false;
     };
+    engrave::RenderOptions options;
+    options.format = engrave::RenderFormat::PNG;
+    options.dpi = 72;
+    options.cancelled = engrave::FnRef<bool()>(check_owner_and_count);
     std::vector<std::vector<std::byte>> serial;
     {
         const RenderThreads one(*document, 1);
@@ -443,7 +447,8 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
     // At least 2 * pages + 1 polls happen, so every one of these stops the render where it polls.
     for (int stop = 1; stop <= 2 * pages + 1; ++stop) {
         int polls = 0;
-        options.cancelled = [&] { return ++polls == stop; };
+        const auto cancel = [&] { return ++polls == stop; };
+        options.cancelled = engrave::FnRef<bool()>(cancel);
         const auto result = document->render(options);
         ASSERT_FALSE(result) << stop;
         EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED) << stop;
@@ -451,10 +456,11 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
     }
     for (const int stop : {1, 2, pages, 2 * pages + 1}) {
         int polls = 0;
-        options.cancelled = [&]() -> bool {
+        const auto fail_callback = [&]() -> bool {
             if (++polls == stop) throw std::invalid_argument("callback failed");
             return false;
         };
+        options.cancelled = engrave::FnRef<bool()>(fail_callback);
         EXPECT_THROW(std::ignore = document->render(options), std::invalid_argument) << stop;
         EXPECT_EQ(polls, stop);
     }
@@ -497,11 +503,12 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
 
         // One-byte budget fails on the first completed page without rendering the whole score.
         int polls = 0;
-        options.max_bytes = 1;
-        options.cancelled = [&] {
+        const auto count_polls = [&] {
             ++polls;
             return false;
         };
+        options.max_bytes = 1;
+        options.cancelled = engrave::FnRef<bool()>(count_polls);
         const auto tiny = document->render(options);
         ASSERT_FALSE(tiny);
         EXPECT_EQ(tiny.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
@@ -510,7 +517,8 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
         // Cancellation observed after the byte limit is already hit must still win.
         if (threads == 1) {
             int stop_polls = 0;
-            options.cancelled = [&] { return ++stop_polls == 3; };
+            const auto stop_at_3 = [&] { return ++stop_polls == 3; };
+            options.cancelled = engrave::FnRef<bool()>(stop_at_3);
             const auto cancelled = document->render(options);
             ASSERT_FALSE(cancelled);
             EXPECT_EQ(cancelled.error().code, engrave::ErrorCode::CANCELLED);
@@ -527,7 +535,8 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
                 joined = true;
                 cancel_after_join = true;
             };
-            options.cancelled = [&] { return cancel_after_join; };
+            const auto poll_after_join = [&] { return cancel_after_join; };
+            options.cancelled = engrave::FnRef<bool()>(poll_after_join);
             const auto cancelled = document->render(options);
             EXPECT_TRUE(joined);
             ASSERT_FALSE(cancelled);
@@ -542,17 +551,19 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
     pdf.format = engrave::RenderFormat::PDF;
     pdf.max_bytes = 1;
     int pdf_polls = 0;
-    pdf.cancelled = [&] {
+    const auto count_pdf_polls = [&] {
         ++pdf_polls;
         return false;
     };
+    pdf.cancelled = engrave::FnRef<bool()>(count_pdf_polls);
     const auto pdf_limit = document->render(pdf);
     ASSERT_FALSE(pdf_limit);
     EXPECT_EQ(pdf_limit.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
     EXPECT_EQ(pdf_polls, 3);
 
     int pdf_stop_polls = 0;
-    pdf.cancelled = [&] { return ++pdf_stop_polls == 3; };
+    const auto stop_pdf_at_3 = [&] { return ++pdf_stop_polls == 3; };
+    pdf.cancelled = engrave::FnRef<bool()>(stop_pdf_at_3);
     const auto pdf_cancelled = document->render(pdf);
     ASSERT_FALSE(pdf_cancelled);
     EXPECT_EQ(pdf_cancelled.error().code, engrave::ErrorCode::CANCELLED);
@@ -565,10 +576,11 @@ TEST(Output, PdfPageBoundaryPropagatesCallbackException) {
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::PDF;
     int polls = 0;
-    options.cancelled = [&] {
+    const auto fail_at_2 = [&] {
         if (++polls == 2) throw std::invalid_argument("callback failed");
         return false;
     };
+    options.cancelled = engrave::FnRef<bool()>(fail_at_2);
     EXPECT_THROW(std::ignore = opened.document->render(options), std::invalid_argument);
     EXPECT_EQ(polls, 2);
 }
@@ -624,9 +636,9 @@ TEST(Output, SelectionsNameTheScoreOrOneOfItsExcerpts) {
 
 TEST(RuntimeAssets, FontRegistrationRelayoutsExistingScoresWithoutAnEdit) {
     using namespace music::test;
-    std::ifstream input(corpus_file("linked_parts.mscx"), std::ios::binary);
-    ASSERT_TRUE(input);
-    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));
+    ASSERT_TRUE(loaded_xml);
+    std::string xml = *loaded_xml;
     const auto frame = xml.find("<height>10</height>");
     ASSERT_NE(frame, std::string::npos);
     xml.insert(frame, "<Text><style>title</style><text><font face=\"Petaluma Script\"/>MMMWWWiii012345</text></Text>");
@@ -657,18 +669,18 @@ TEST(RuntimeAssets, FontRegistrationRelayoutsExistingScoresWithoutAnEdit) {
     ASSERT_TRUE(before_render);
     EXPECT_EQ(as_text(before_render->document).find("PetalumaScript"), std::string::npos);
     const auto revision = document.revision();
-    const auto missing = g_engine->add_font(g_assets / "missing-font.ttf");
+    const auto missing = g_engine->add_font(engrave::fs::join(g_assets, "missing-font.ttf"));
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, engrave::ErrorCode::NOT_FOUND);
-    const auto invalid = g_engine->add_font(g_assets / "engraving/instruments/instruments.xml");
+    const auto invalid = g_engine->add_font(engrave::fs::join(g_assets, "engraving/instruments/instruments.xml"));
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
 
-    const auto source = g_assets / "fonts/petaluma/PetalumaScript.otf";
-    const auto copy = std::filesystem::temp_directory_path() / "engrave-runtime-test-petaluma.otf";
-    std::filesystem::copy_file(source, copy, std::filesystem::copy_options::overwrite_existing);
+    const std::string source = engrave::fs::join(g_assets, "fonts/petaluma/PetalumaScript.otf");
+    const std::string copy = engrave::fs::join(engrave::fs::temp_directory_path().value(), "engrave-runtime-test-petaluma.otf");
+    ASSERT_TRUE(engrave::fs::copy_file(source, copy, true));
     ASSERT_TRUE(g_engine->add_font(copy));
-    std::filesystem::remove(copy);
+    (void) engrave::fs::remove(copy);
     // The first layout-dependent call refreshes master and excerpt together.
     ASSERT_TRUE(document.page_count());
     EXPECT_NE(text_width({}), master_before);
@@ -685,10 +697,10 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     using namespace music::test;
     // Ubuntu is a pinned transitive dependency of Cairo in pixi.lock.
     const auto &fonts = g_native_fonts;
-    ASSERT_TRUE(std::filesystem::is_regular_file(fonts / "Ubuntu-M.ttf")) << "pass --native-fonts=<pixi env>/fonts";
-    std::ifstream input(corpus_file("linked_parts.mscx"), std::ios::binary);
-    ASSERT_TRUE(input);
-    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    ASSERT_TRUE(engrave::fs::is_regular_file(engrave::fs::join(fonts, "Ubuntu-M.ttf"))) << "pass --native-fonts=<pixi env>/fonts";
+    const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));
+    ASSERT_TRUE(loaded_xml);
+    std::string xml = *loaded_xml;
     const auto frame = xml.find("<height>10</height>");
     ASSERT_NE(frame, std::string::npos);
     xml.insert(frame, "<Text><style>title</style><text><font face=\"Ubuntu\"/>MMMWWWiii012345</text></Text>");
@@ -707,7 +719,7 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     const auto before = document.render(pdf);
     ASSERT_TRUE(before);
     EXPECT_EQ(as_text(before->document).find("Ubuntu-Medium"), std::string::npos);
-    ASSERT_TRUE(g_engine->add_font(fonts / "Ubuntu-M.ttf"));
+    ASSERT_TRUE(g_engine->add_font(engrave::fs::join(fonts, "Ubuntu-M.ttf")));
     const auto registered = g_engine->runtime_fonts();
     const auto medium = std::find_if(registered.begin(), registered.end(), [](const auto &font) { return font.family == "Ubuntu"; });
     ASSERT_NE(medium, registered.end());
@@ -727,7 +739,7 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     double regular_width = 0;
     for (const bool light : {false, true, false}) {
         SCOPED_TRACE(light ? "Ubuntu Light" : "Ubuntu Regular");
-        ASSERT_TRUE(g_engine->add_font(fonts / (light ? "Ubuntu-L.ttf" : "Ubuntu-R.ttf")));
+        ASSERT_TRUE(g_engine->add_font(engrave::fs::join(fonts, light ? "Ubuntu-L.ttf" : "Ubuntu-R.ttf")));
         const auto snapshot = g_engine->runtime_fonts();
         const auto selected = std::find_if(snapshot.begin(), snapshot.end(),
                                            [](const auto &font) { return font.family == "Ubuntu" && !font.bold && !font.italic; });
@@ -757,28 +769,23 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
 }
 
 TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
-    const auto source = music::test::g_assets / "fonts/edwin/Edwin-Roman.otf";
+    const std::string source = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
 #ifdef _WIN32
     const int process = _getpid();
 #else
     const int process = getpid();
 #endif
-    const auto copy = std::filesystem::temp_directory_path() / ("engrave-font-metadata-" + std::to_string(process) + ".otf");
+    const std::string copy =
+        engrave::fs::join(engrave::fs::temp_directory_path().value(), "engrave-font-metadata-" + std::to_string(process) + ".otf");
 
     struct Cleanup {
-        std::filesystem::path path;
+        std::string path;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
-        }
+        ~Cleanup() { (void) engrave::fs::remove(path); }
     } cleanup{copy};
 
-    ASSERT_TRUE(std::filesystem::copy_file(source, copy));
-    const auto read = [](const std::filesystem::path &path) {
-        std::ifstream file(path, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    };
+    ASSERT_TRUE(engrave::fs::copy_file(source, copy, true));
+    const auto read = [](std::string_view path) { return engrave::fs::read_file_string(path).value_or(std::string{}); };
     const auto original_bytes = read(source);
     ASSERT_FALSE(original_bytes.empty());
     ASSERT_TRUE(g_engine->add_font(copy));
@@ -789,16 +796,18 @@ TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
     const auto original = *first;
     EXPECT_GT(original.id, 0);
     EXPECT_FALSE(original.family.empty());
-    EXPECT_TRUE(original.path.is_absolute());
+    EXPECT_TRUE(engrave::fs::is_absolute(original.path));
     EXPECT_NE(original.path, copy);
     EXPECT_FALSE(original.content_fingerprint.empty());
 
     // An appended byte leaves this font usable but creates a distinct copy of
     // the same family/style, exercising replacement without another fixture.
     {
-        std::ofstream file(copy, std::ios::binary | std::ios::app);
-        file.put('\0');
+        auto file = engrave::fs::File::open(copy, engrave::fs::OpenMode::WRITE_APPEND);
         ASSERT_TRUE(file);
+        const std::byte zero{0};
+        ASSERT_TRUE(file->write_all(std::span<const std::byte>(&zero, 1)));
+        ASSERT_TRUE(file->close());
     }
     ASSERT_TRUE(g_engine->add_font(copy));
     const auto replaced = g_engine->runtime_fonts();
@@ -818,10 +827,7 @@ TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
     const auto again = std::find_if(restored.begin(), restored.end(), [&](const auto &font) { return font.id == original.id; });
     ASSERT_NE(again, restored.end());
     EXPECT_EQ(again->path, original.path);
-    {
-        std::ofstream file(copy, std::ios::binary | std::ios::trunc);
-        file << "invalid-font";
-    }
+    ASSERT_TRUE(engrave::fs::write_file_string(copy, "invalid-font"));
     const auto invalid = g_engine->add_font(copy);
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
@@ -831,42 +837,42 @@ TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
 }
 
 TEST(RuntimeAssets, InitialEngineFontIsListedInMetadata) {
-    const auto font = music::test::g_assets / "fonts/edwin/Edwin-Roman.otf";
-    const auto score = music::test::corpus_file("ghost_note.mscx");
+    const std::string font = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
+    const std::string score = music::test::corpus_file("ghost_note.mscx");
     ASSERT_FALSE(score.empty());
     const std::vector<std::string> arguments = {
-        "--assets=" + music::test::g_assets.string(),
-        "--render=" + score.string(),
-        "--out=" + std::filesystem::temp_directory_path().string(),
-        "--test-startup-font=" + font.string(),
+        "--assets=" + music::test::g_assets,
+        "--render=" + score,
+        "--out=" + engrave::fs::temp_directory_path().value(),
+        "--test-startup-font=" + font,
     };
     EXPECT_EQ(music::test::run_probe(arguments), 0);
 }
 
 int main(int argc, char **argv) {
     testing::InitGoogleTest(&argc, argv);
-    std::filesystem::path assets;
+    std::string assets;
     for (int i = 1; i < argc; ++i) {
         const std::string_view argument = argv[i];
         if (argument.starts_with("--assets=")) {
-            assets = std::filesystem::path(argument.substr(9));
+            assets = std::string(argument.substr(9));
         } else if (argument.starts_with("--corpus=")) {
-            collect(std::filesystem::path(argument.substr(9)));
+            collect(argument.substr(9));
         } else if (argument.starts_with("--soundfont=")) {
-            music::test::g_soundfonts.push_back(std::filesystem::path(argument.substr(12)));
+            music::test::g_soundfonts.push_back(engrave::fs::absolute(argument.substr(12)).value_or(std::string(argument.substr(12))));
         } else if (argument.starts_with("--native-fonts=")) {
-            music::test::g_native_fonts = std::filesystem::path(argument.substr(15));
+            music::test::g_native_fonts = std::string(argument.substr(15));
         }
     }
     if (music::test::g_soundfonts.empty()) {
-        if (const char *env = std::getenv("MUSIC_MCP_SOUNDFONT")) music::test::g_soundfonts.push_back(std::filesystem::u8path(env));
+        if (const char *env = std::getenv("MUSIC_MCP_SOUNDFONT"))
+            music::test::g_soundfonts.push_back(engrave::fs::absolute(env).value_or(std::string(env)));
     }
-    music::test::g_self = std::filesystem::absolute(argv[0]);
+    music::test::g_self = engrave::fs::absolute(argv[0]).value_or(std::string(argv[0]));
     music::test::g_assets = assets;
     if (music::test::g_corpus.empty()) {
-        for (const auto &candidate : {std::filesystem::path("fixtures/golden"), std::filesystem::path("../fixtures/golden"),
-                                      std::filesystem::path("../../fixtures/golden")}) {
-            if (std::filesystem::is_directory(candidate)) {
+        for (const char *candidate : {"fixtures/golden", "../fixtures/golden", "../../fixtures/golden"}) {
+            if (engrave::fs::is_directory(candidate)) {
                 collect(candidate);
                 break;
             }
@@ -885,8 +891,8 @@ int main(int argc, char **argv) {
     int result = RUN_ALL_TESTS();
     music::test::g_engine.reset();
     for (const auto &path : music::test::g_retained_for_cleanup) {
-        if (std::filesystem::exists(path)) {
-            std::fprintf(stderr, "retained SoundFont survived Engine teardown: %s\n", path.string().c_str());
+        if (engrave::fs::exists(path)) {
+            std::fprintf(stderr, "retained SoundFont survived Engine teardown: %s\n", path.c_str());
             result = 1;
         }
     }

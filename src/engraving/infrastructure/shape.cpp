@@ -598,23 +598,27 @@ void Shape::paint(Painter &painter) const {
     }
 }
 
-void mu::engraving::dump(const ShapeElement &se, std::stringstream &ss) {
+void mu::engraving::dump(const ShapeElement &se, std::string &out) {
     const RectF *r = &se;
-    ss << "item: " << (se.item() ? se.item()->type_name() : "no") << " rect: ";
-    muse::dump(*r, ss);
+    out += "item: ";
+    out += se.item() ? se.item()->type_name() : "no";
+    out += " rect: ";
+    muse::dump(*r, out);
 }
 
-void mu::engraving::dump(const Shape &sh, std::stringstream &ss) {
-    ss << "Shape size: " << sh.size() << "\n";
+void mu::engraving::dump(const Shape &sh, std::string &out) {
+    out += "Shape size: ";
+    out += std::to_string(sh.size());
+    out += "\n";
     for (const ShapeElement &r : sh.elements()) {
-        ss << "  ";
-        dump(r, ss);
-        ss << "\n";
+        out += "  ";
+        dump(r, out);
+        out += "\n";
     }
 }
 
 std::string mu::engraving::dump(const Shape &sh) {
-    std::stringstream ss;
-    dump(sh, ss);
-    return ss.str();
+    std::string out;
+    dump(sh, out);
+    return out;
 }

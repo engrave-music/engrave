@@ -3,7 +3,6 @@
 
 // This header and every call site are absent from ordinary production builds.
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-#include <iomanip>
 #include <ostream>
 #include <type_traits>
 
@@ -35,9 +34,19 @@ struct PlaybackCapture {
                 using T = decltype(value);
                 if constexpr (std::is_same_v<T, std::nullptr_t>)
                     out << "null";
-                else if constexpr (std::is_convertible_v<T, const char *>)
-                    out << std::quoted(value);
-                else
+                else if constexpr (std::is_convertible_v<T, const char *>) {
+                    const char *str = value;
+                    out.put('"');
+                    if (str) {
+                        for (; *str != '\0'; ++str) {
+                            if (*str == '\\' || *str == '"') {
+                                out.put('\\');
+                            }
+                            out.put(*str);
+                        }
+                    }
+                    out.put('"');
+                } else
                     out << +value;
             };
             (argument(args), ...);

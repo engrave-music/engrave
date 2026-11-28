@@ -2,8 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -13,6 +11,7 @@
 #include <vector>
 
 #include <engrave/error.h>
+#include <engrave/fn.h>
 #include <engrave/handle.h>
 
 namespace engrave {
@@ -108,12 +107,12 @@ struct AudioOptions {
     // encoded-file write, including finalization. No sink is called when
     // cancellation is observed. prepare_audio polls it during setup only;
     // PreparedAudio::run takes its own callback.
-    std::function<bool()> cancelled;
+    FnRef<bool()> cancelled;
 };
 
 // Receives the finished encoded stream in chunks after the intermediate file has
 // been finalized. An exception thrown by the sink reaches the caller.
-using ByteSink = std::function<void(std::span<const std::byte> chunk)>;
+using ByteSink = FnRef<void(std::span<const std::byte> chunk)>;
 
 struct AudioRenderResult {
     std::uint64_t bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
@@ -147,7 +146,7 @@ struct PreparedAudio {
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
     // Document; its exceptions propagate after cleanup.
-    Result<AudioRenderResult> run(const std::filesystem::path &output_path, std::function<bool()> cancelled = {});
+    Result<AudioRenderResult> run(std::string_view output_path, FnRef<bool()> cancelled = {});
 
     // Document::revision() when prepare_audio ran.
     std::uint64_t source_revision() const noexcept;

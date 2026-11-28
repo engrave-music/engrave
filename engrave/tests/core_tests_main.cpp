@@ -122,13 +122,13 @@ int main(int argc, char **argv) {
     if (!env.assets.empty()) {
         // Failure before binding services must leave startup retryable.
         if (!env.deterministic) {
-            auto missing = engrave::Engine::create({.resources = env.assets / "c5-missing-resources"});
+            auto missing = engrave::Engine::create({.resources = (env.assets / "c5-missing-resources").string()});
             if (missing || missing.error().code != engrave::ErrorCode::NOT_FOUND) {
                 std::fprintf(stderr, "C5 startup failure did not leave services unbound\n");
                 return 1;
             }
         }
-        auto created = engrave::Engine::create({.resources = env.assets, .deterministic_ids = env.deterministic});
+        auto created = engrave::Engine::create({.resources = env.assets.string(), .deterministic_ids = env.deterministic});
         if (!created) {
             std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", created.error().message.c_str());
             return 1;

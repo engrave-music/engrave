@@ -37,7 +37,8 @@ std::string normalize_lf(std::string_view text) {
 }
 
 std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path) {
-    auto document = g_engine->open(path);
+    const auto u8 = path.generic_u8string();
+    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << path.string() << ": " << document.error().message;
     if (document) EXPECT_TRUE((*document)->page_count());
     return document ? std::move(*document) : nullptr;
@@ -51,9 +52,7 @@ MasterScore &master_of(engrave::Document &document) {
 
 std::int64_t ticks_of(const engrave::Fraction &value) { return value.num * whole_note_ticks / value.den; }
 
-std::filesystem::path write470_fixture() {
-    return std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/write470/minimal.mscx";
-}
+std::string write470_fixture() { return std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/engrave/tests/data/write470/minimal.mscx"; }
 
 std::string formatted_text_fixture() {
     auto source = read_text(write470_fixture());
@@ -267,7 +266,8 @@ std::filesystem::path corpus_file(std::initializer_list<std::string_view> extens
 /// The first corpus score that has an element of a type.
 std::unique_ptr<engrave::Document> open_with(std::string_view type) {
     for (const auto &path : g_corpus) {
-        auto document = g_engine->open(path);
+        const auto u8 = path.generic_u8string();
+        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
         if (!document) continue;
         engrave::Query request;
         request.types = {std::string(type)};

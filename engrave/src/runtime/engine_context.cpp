@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstdio>
-#include <filesystem>
 #include <stdexcept>
 
 #include "draw/fontmetrics.h"
@@ -26,6 +25,7 @@
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "resource_filesystem.h"
 #include "runtime_assets.h"
+#include <engrave/fs.h>
 
 namespace music {
 using namespace muse;
@@ -165,7 +165,7 @@ void EngineContext::Impl::teardown() noexcept {
 }
 
 EngineContext::EngineContext(const std::string &assets, const std::string &cache_root) : impl_(std::make_unique<Impl>()) {
-    if (!std::filesystem::is_regular_file(std::filesystem::u8path(assets) / "engraving/instruments/instruments.xml")) {
+    if (!engrave::fs::is_regular_file(engrave::fs::join(assets, "engraving/instruments/instruments.xml"))) {
         throw std::invalid_argument("Missing native resources: " + assets);
     }
     if (s_context_active.exchange(true)) {
@@ -185,10 +185,10 @@ EngineContext::EngineContext(const std::string &assets, const std::string &cache
         }
     } guard{d};
 
-    d.file_system = std::make_unique<NativeFileSystem>(std::filesystem::u8path(assets));
+    d.file_system = std::make_unique<NativeFileSystem>(assets);
     io::set_file_system(d.file_system.get());
 
-    d.assets = std::make_unique<RuntimeAssets>(std::filesystem::u8path(cache_root));
+    d.assets = std::make_unique<RuntimeAssets>(cache_root);
     FontMetrics::set_provider(&d.assets->font_provider());
 
     d.engraving_fonts = std::make_unique<EngravingFontsProvider>(d.assets->font_provider());

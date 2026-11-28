@@ -8,6 +8,7 @@
 #include "global/io/byteview.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipreader.h"
+#include <engrave/fs.h>
 
 namespace engrave {
 namespace {
@@ -91,9 +92,8 @@ std::optional<Format> sniff_format(const std::string &data) {
     return std::nullopt;
 }
 
-std::optional<Format> format_from_extension(const std::filesystem::path &name) {
-    const auto u8 = name.extension().u8string();
-    std::string ext(u8.begin(), u8.end());
+std::optional<Format> format_from_extension(std::string_view name) {
+    std::string ext(fs::extension(name));
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (ext == ".mnx") return Format::MNX;
     if (ext == ".mscz") return Format::MSCZ;

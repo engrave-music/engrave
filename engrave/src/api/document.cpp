@@ -132,7 +132,7 @@ Document::~Document() {
     EngineState::release(std::move(engine));
 }
 
-Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(const std::function<bool()> &cancelled, std::size_t byte_limit,
+Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> cancelled, std::size_t byte_limit,
                                                                   std::optional<std::size_t> checkpoint_name_size) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return cancelled(); };
@@ -206,8 +206,7 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(const std::fun
     }
 }
 
-Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(const std::function<bool()> &cancelled,
-                                                                                   std::size_t byte_limit) const {
+Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(FnRef<bool()> cancelled, std::size_t byte_limit) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return cancelled(); };
     if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
@@ -267,7 +266,7 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
     }
 }
 
-Result<void> Document::checkpoint(std::string_view name, std::function<bool()> cancelled) {
+Result<void> Document::checkpoint(std::string_view name, FnRef<bool()> cancelled) {
     impl_->engine->check_thread();
     if (impl_->poisoned)
         return std::unexpected(Error{.code = ErrorCode::POISONED,

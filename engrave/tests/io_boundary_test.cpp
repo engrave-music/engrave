@@ -48,19 +48,18 @@ TEST(ByteView, EmptyInput) {
 #include <chrono>
 
 #include "io/streamfile.h"
+#include <engrave/fs.h>
 
 TEST(StreamingFile, UnicodePathAndHeaderSeek) {
-    const auto path =
-        std::filesystem::temp_directory_path() / (std::filesystem::path(u"engrave-\u97f3\U0001D11E-\U0001F600-") +=
-                                                  std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto temp = engrave::fs::temp_directory_path();
+    ASSERT_TRUE(temp) << temp.error().message;
+    const std::string path = engrave::fs::join(*temp, "engrave-\xE9\x9F\xB3\xF0\x9D\x84\x9E-\xF0\x9F\x98\x80-" +
+                                                          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     struct Cleanup {
-        std::filesystem::path p;
+        std::string p;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(p, ec);
-        }
+        ~Cleanup() { (void) engrave::fs::remove(p); }
     } cleanup{path};
 
     muse::io::StreamingFileDevice out(path);
@@ -71,22 +70,21 @@ TEST(StreamingFile, UnicodePathAndHeaderSeek) {
     ASSERT_EQ(out.write(data + 3, 1), 1u);
     out.close();
     ASSERT_FALSE(out.has_error()) << out.error_string();
-    std::ifstream input(path, std::ios::binary);
-    const std::string result{std::istreambuf_iterator<char>(input), {}};
-    EXPECT_EQ(result, std::string("\x04\x02\x03\x04", 4));
+    const auto result = engrave::fs::read_file_string(path);
+    ASSERT_TRUE(result) << result.error().message;
+    EXPECT_EQ(*result, std::string("\x04\x02\x03\x04", 4));
 }
 
 TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
-    const auto path = std::filesystem::temp_directory_path() /
-                      ("engrave-stream-limit-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto temp = engrave::fs::temp_directory_path();
+    ASSERT_TRUE(temp) << temp.error().message;
+    const std::string path =
+        engrave::fs::join(*temp, "engrave-stream-limit-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     struct Cleanup {
-        std::filesystem::path p;
+        std::string p;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(p, ec);
-        }
+        ~Cleanup() { (void) engrave::fs::remove(p); }
     } cleanup{path};
 
     const uint8_t data[]{1, 2, 3, 4};
@@ -97,7 +95,7 @@ TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
         EXPECT_EQ(out.write(data, 1), 0u);
         EXPECT_TRUE(out.limit_exceeded());
         out.close();
-        EXPECT_EQ(std::filesystem::file_size(path), 4u);
+        EXPECT_EQ(engrave::fs::file_size(path).value_or(0), 4u);
     }
     {
         muse::io::StreamingFileDevice out(path, 4, 5);
@@ -107,7 +105,7 @@ TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
         EXPECT_EQ(out.write(data, 2), 0u);
         EXPECT_TRUE(out.limit_exceeded());
         out.close();
-        EXPECT_EQ(std::filesystem::file_size(path), 4u);
+        EXPECT_EQ(engrave::fs::file_size(path).value_or(0), 4u);
     }
 }
 

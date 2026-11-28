@@ -240,7 +240,8 @@ ScoreSel excerpt(Document &document, std::size_t index) {
 }
 
 std::string run_case(Engine &engine, const OpCase &op_case, const std::filesystem::path &fixture) {
-    auto opened = engine.open(fixture);
+    const auto u8 = fixture.generic_u8string();
+    auto opened = engine.open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
     if (!opened) return "fail: " + opened.error().message;
     auto document = std::move(*opened);
     const Fingerprint before = fingerprint(*document);

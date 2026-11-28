@@ -21,7 +21,6 @@
  */
 #pragma once
 
-#include <sstream>
 #include <string>
 #include <thread>
 
@@ -39,11 +38,7 @@ inline std::thread::id main_thread_id() {
     return main_id;
 }
 
-inline std::string to_string(const std::thread::id &id) {
-    std::ostringstream ss;
-    ss << id;
-    return ss.str();
-}
+inline std::string to_string(const std::thread::id &id) { return std::to_string(std::hash<std::thread::id>{}(id)); }
 
 void set_thread_name(const std::string &name);
 const std::string &thread_name();

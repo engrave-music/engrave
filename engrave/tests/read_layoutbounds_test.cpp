@@ -99,7 +99,7 @@ TEST(LayoutBounds, PublishedShapesDoNotInvokeLayoutOrChangePayloads) {
                                 "src/engraving/tests/playback/playbackeventsrenderer_data/trill_line_on_tied_notes.mscx",
                                 "src/engraving/tests/playback/playbackmodel_data/spanners/spanners.mscx"}) {
         SCOPED_TRACE(fixture);
-        auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / fixture);
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
         ASSERT_TRUE(opened);
         auto &document = **opened;
         ASSERT_TRUE(document.page_count());
@@ -152,7 +152,7 @@ TEST(LayoutBounds, CompletionSkipsDetachedTrillAfterOutputReset) {
 TEST(LayoutBounds, TablatureBracketPreparesItsOwnerBeforeCollisionPlacement) {
     using namespace mu::engraving;
     using namespace rendering::score;
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -366,7 +366,7 @@ TEST(LayoutBounds, DottedSlurSurvivesRepeatedOutputRetirement) {
     ASSERT_NE(golden_pages[0].find("<svg"), std::string::npos);
     ASSERT_NE(golden_pages[1].find("<svg"), std::string::npos);
 
-    auto golden_opened = g_engine->open(root / "tests/data/inputs/golden/slurs.mscz");
+    auto golden_opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
     ASSERT_TRUE(golden_opened);
     auto &golden_doc = **golden_opened;
     auto &golden_master = master_of(golden_doc);
@@ -527,7 +527,7 @@ TEST(LayoutBounds, ClonedMeasureDoesNotBorrowDeletedSourceCollisionShapes) {
 
 TEST(LayoutBounds, SegmentRenderedTraversalMatchesOrderAndInvalidation) {
     using namespace mu::engraving;
-    const auto input_path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/slurs.mscz";
+    const auto input_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz");
     auto opened = g_engine->open(input_path);
     ASSERT_TRUE(opened);
     auto &document = **opened;

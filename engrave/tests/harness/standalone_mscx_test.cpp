@@ -27,7 +27,8 @@ std::unique_ptr<engrave::Document> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return nullptr;
-    auto document = g_engine->open(*found);
+    const auto u8 = found->generic_u8string();
+    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << name << ": " << document.error().message;
     return document ? std::move(*document) : nullptr;
 }

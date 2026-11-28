@@ -25,8 +25,7 @@
 #include <cassert>
 #include <chrono>
 #include <ctime>
-#include <iomanip>
-#include <sstream>
+#include <string_view>
 
 #include "string.h"
 
@@ -147,10 +146,92 @@ String Date::to_string(DateFormat format) const {
     return String();
 }
 
+static void skip_ascii_ws(std::string_view &sv) {
+    while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r' || sv.front() == '\n')) {
+        sv.remove_prefix(1);
+    }
+}
+
+static bool parse_digits(std::string_view &sv, size_t max_digits, int &out) {
+    if (sv.empty() || sv.front() < '0' || sv.front() > '9') {
+        return false;
+    }
+    int value = 0;
+    size_t count = 0;
+    while (count < max_digits && !sv.empty() && sv.front() >= '0' && sv.front() <= '9') {
+        value = value * 10 + (sv.front() - '0');
+        sv.remove_prefix(1);
+        ++count;
+    }
+    out = value;
+    return true;
+}
+
+static bool consume_char(std::string_view &sv, char expected) {
+    if (sv.empty() || sv.front() != expected) {
+        return false;
+    }
+    sv.remove_prefix(1);
+    return true;
+}
+
+static bool parse_iso_date(std::string_view &sv, std::tm &tm) {
+    skip_ascii_ws(sv);
+    int year = 0;
+    if (!parse_digits(sv, 4, year)) {
+        return false;
+    }
+    tm.tm_year = year - 1900;
+    if (!consume_char(sv, '-')) {
+        return false;
+    }
+    int month = 0;
+    if (!parse_digits(sv, 2, month) || month < 1 || month > 12) {
+        return false;
+    }
+    tm.tm_mon = month - 1;
+    if (!consume_char(sv, '-')) {
+        return false;
+    }
+    int day = 0;
+    if (!parse_digits(sv, 2, day) || day < 1 || day > 31) {
+        return false;
+    }
+    tm.tm_mday = day;
+    return true;
+}
+
+static bool parse_iso_time(std::string_view &sv, std::tm &tm) {
+    skip_ascii_ws(sv);
+    int hour = 0;
+    if (!parse_digits(sv, 2, hour) || hour > 23) {
+        return false;
+    }
+    tm.tm_hour = hour;
+    if (!consume_char(sv, ':')) {
+        return false;
+    }
+    int minute = 0;
+    if (!parse_digits(sv, 2, minute) || minute > 59) {
+        return false;
+    }
+    tm.tm_min = minute;
+    if (!consume_char(sv, ':')) {
+        return false;
+    }
+    int second = 0;
+    if (!parse_digits(sv, 2, second) || second > 60) {
+        return false;
+    }
+    tm.tm_sec = second;
+    return true;
+}
+
 Date Date::from_string_iso_format(const String &str) {
     std::tm tm = {};
-    std::stringstream ss(str.to_std_string());
-    ss >> std::get_time(&tm, "%Y-%m-%d");
+    const std::string utf8 = str.to_std_string();
+    std::string_view sv(utf8);
+    parse_iso_date(sv, tm);
     return date_from_tm(tm);
 }
 
@@ -194,8 +275,9 @@ String Time::to_string(DateFormat format) const {
 
 Time Time::from_string_iso_format(const String &str) {
     std::tm tm = {};
-    std::stringstream ss(str.to_std_string());
-    ss >> std::get_time(&tm, "%H:%M:%S");
+    const std::string utf8 = str.to_std_string();
+    std::string_view sv(utf8);
+    parse_iso_time(sv, tm);
     return time_from_tm(tm);
 }
 
@@ -237,7 +319,10 @@ String DateTime::to_string(DateFormat format) const {
 
 DateTime DateTime::from_string_iso_format(const String &str) {
     std::tm tm = {};
-    std::stringstream ss(str.to_std_string());
-    ss >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%S");
+    const std::string utf8 = str.to_std_string();
+    std::string_view sv(utf8);
+    if (parse_iso_date(sv, tm) && consume_char(sv, 'T')) {
+        parse_iso_time(sv, tm);
+    }
     return datetime_from_tm(tm);
 }

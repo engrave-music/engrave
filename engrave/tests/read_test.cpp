@@ -19,7 +19,7 @@ using namespace read_test;
 
 TEST(Read, BendGhostStateIsNormalizedBeforeFirstRender) {
     ItemLayoutSpy spy;
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/bend.gp");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/bend.gp"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -42,7 +42,7 @@ TEST(Read, BendGhostStateIsNormalizedBeforeFirstRender) {
 }
 
 TEST(Read, ParenthesizedPrebendsKeepPerStaffGhostState) {
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -400,11 +400,11 @@ TEST(Read, FingeringSourceReadsDeferLayoutUntilGeometryAddresses) {
 }
 
 TEST(Read, SourceSemanticDumpIsUnchangedByRendering) {
-    const auto root = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT);
-    for (const auto &path :
-         {root / "src/importexport/mnx/tests/data/project_examples/bowDirection.mnx",
-          root / "tests/data/inputs/golden/hairpins_and_repeats.mscx", root / "tests/data/inputs/golden/tab_grace_prebend.mscx"}) {
-        SCOPED_TRACE(path.string());
+    const std::string_view root = ENGRAVE_TEST_SOURCE_ROOT;
+    for (const auto &path : {engrave::fs::join(root, "src/importexport/mnx/tests/data/project_examples/bowDirection.mnx"),
+                             engrave::fs::join(root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"),
+                             engrave::fs::join(root, "tests/data/inputs/golden/tab_grace_prebend.mscx")}) {
+        SCOPED_TRACE(path);
         auto opened = g_engine->open(path);
         ASSERT_TRUE(opened) << opened.error().message;
         auto &document = **opened;
@@ -444,7 +444,7 @@ TEST(Read, ExplicitFingeringPlacementSurvivesColdAndWarmSave) {
 }
 
 TEST(Read, SpannerSegmentAddressPreparesFreshDisplaySegments) {
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -465,7 +465,7 @@ TEST(Read, SemanticDocumentBoundariesDeferAllLayoutUntilFirstRender) {
     ASSERT_TRUE(native);
     auto created = g_engine->create_document({.template_id = "Treble_Clef", .title = "deferred"});
     ASSERT_TRUE(created);
-    auto mnx = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/mnx/tests/data/engine/two-notes.mnx");
+    auto mnx = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/engine/two-notes.mnx"));
     ASSERT_TRUE(mnx);
     for (auto *document : {native->get(), created->get(), mnx->get()}) {
         auto &master = master_of(*document);
@@ -501,7 +501,7 @@ TEST(Read, SemanticDocumentBoundariesDeferAllLayoutUntilFirstRender) {
 }
 
 TEST(Read, TabTieAndBendFrettingIsFinalBeforeFirstLayout) {
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
     std::vector<std::tuple<mu::engraving::Note *, int, int>> fretting;
@@ -764,7 +764,7 @@ TEST(Read, ReplacingSnappingPartnersDisconnectsBothOldEnds) {
 
 TEST(Read, FirstLayoutOfGraceArpeggiosMatchesReflow) {
     auto opened =
-        g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/mnx/tests/data/project_examples/graceArps.mnx");
+        g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/graceArps.mnx"));
     ASSERT_TRUE(opened);
     auto first = (*opened)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(first);
@@ -786,7 +786,7 @@ TEST(Read, UnlaidSnapChainStartsAtOwner) {
 }
 
 TEST(Read, CenteringAcceptsUnlaidDynamic) {
-    auto document = open_path(write470_fixture().parent_path() / "four_flutes.mscx");
+    auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     auto *system = master.first_measure()->system();
@@ -802,7 +802,7 @@ TEST(Read, CenteringAcceptsUnlaidDynamic) {
 }
 
 TEST(Read, LayoutResetDoesNotAllocateHiddenItems) {
-    auto document = open_path(write470_fixture().parent_path() / "four_flutes.mscx");
+    auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
@@ -876,7 +876,7 @@ TEST(Read, NormalizePersistsMidiRequestsAcrossCommandStateReset) {
 TEST(Read, NormalizeResolvesInstrumentDependentGlissandoStyleWithoutLayout) {
     using namespace mu::engraving;
     for (const bool styled : {false, true}) {
-        auto opened = g_engine->open(write470_fixture().parent_path() / "ties_mismatched.mscx");
+        auto opened = g_engine->open(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
         ASSERT_TRUE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
@@ -983,7 +983,7 @@ TEST(Read, LedgerLinesBelongToLayoutAndPreserveNormalizedSource) {
 TEST(Read, NormalizeRepairsNoteOwnedLinesAfterMeasureInsertion) {
     using namespace mu::engraving;
     for (const auto type : {ElementType::GLISSANDO, ElementType::GUITAR_BEND, ElementType::NOTELINE}) {
-        auto document = open_path(write470_fixture().parent_path() / "ties_mismatched.mscx");
+        auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
         ASSERT_TRUE(document);
         auto &master = master_of(*document);
         auto *measure = master.first_measure();
@@ -2505,7 +2505,7 @@ TEST(Read, NormalizeCleansInvalidMelismaBeforeRepairingLyricTicks) {
          std::array{std::pair{false, Fraction(1, 4)}, std::pair{true, Fraction(1, 4)}, std::pair{false, Lyrics::temp_melisma_ticks},
                     std::pair{true, Lyrics::temp_melisma_ticks}}) {
         for (const auto syllabic : {LyricsSyllabic::BEGIN, LyricsSyllabic::MIDDLE}) {
-            auto document = open_path(write470_fixture().parent_path() / "ties_mismatched.mscx");
+            auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
             ASSERT_TRUE(document);
             auto &master = master_of(*document);
             auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -2965,7 +2965,7 @@ TEST(Read, LegacyMmrMarkersRestoreTheCorrectSourceEndpoint) {
 
 TEST(Read, NativeLoadRestoresLegacyMmrSourceOwnershipBeforePlayback) {
     using namespace mu::engraving;
-    const auto path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/mmr/legacy_source_ownership.mscx";
+    const auto path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/mmr/legacy_source_ownership.mscx");
     auto opened = g_engine->open(path);
     ASSERT_TRUE(opened);
     auto &document = **opened;
@@ -3044,7 +3044,7 @@ TEST(Read, NormalizeRepairsLyricDurationsAndTieTicksWithoutLayout) {
     EXPECT_FALSE(lyrics->has_layout_data());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
 
-    auto tied = open_path(write470_fixture().parent_path() / "ties_mismatched.mscx");
+    auto tied = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
     ASSERT_TRUE(tied);
     auto &tie_score = master_of(*tied);
     std::vector<Tie *> ties;
@@ -3101,7 +3101,7 @@ TEST(Read, ExplicitFullLayoutNormalizesLegacyDirectPitchChanges) {
 
 TEST(Read, FullStaffSemanticNormalizationDoesNotLayOut) {
     using namespace mu::engraving;
-    auto document = open_path(write470_fixture().parent_path() / "four_flutes.mscx");
+    auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     master.parts()[1]->set_show(false);
@@ -4151,7 +4151,7 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
 
     // Defect 032: modern GuitarBend renders pitch-bend curves in MIDI export too.
     {
-        auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/bend.gp");
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/bend.gp"));
         ASSERT_TRUE(opened) << opened.error().message;
         auto &doc = **opened;
         const auto rpn_on = doc.export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
@@ -4203,8 +4203,7 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
 
     // Repeat expansion toggle.
     {
-        auto opened =
-            g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         ASSERT_TRUE(opened) << opened.error().message;
         const auto exp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = true});
         const auto unexp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = false});
@@ -6502,7 +6501,7 @@ TEST(Read, ImportedDotColorAndColdVisibilitySurviveCloneAndLayout) {
 
 TEST(Read, DeleteLinkedRestsRemovesEmptySegments) {
     using namespace mu::engraving;
-    const auto fixture = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/engraving/tests/parts_data/delete-linked-rests.mscx";
+    const auto fixture = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/parts_data/delete-linked-rests.mscx");
     for (bool from_part : {false, true}) {
         SCOPED_TRACE(from_part);
         auto opened = g_engine->open(fixture);
@@ -8318,8 +8317,8 @@ TEST(Read, TremoloManualFragmentImportsBeforeLayoutAndSurvivesNativeReopen) {
 
 TEST(Read, PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart) {
     using namespace mu::engraving;
-    const auto fixture = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                         "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx";
+    const auto fixture = engrave::fs::join(
+        ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
     const auto find_tremolo = [](Score &score) {
         TremoloTwoChord *result = nullptr;
         score.scan_elements([&](EngravingItem *item) {
@@ -8366,8 +8365,8 @@ TEST(Read, PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart) {
 }
 
 TEST(Read, TremoloManualFragmentOwnsBothDirectionsAndIgnoresDisplayWrites) {
-    auto document = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                                   "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
+    auto document = g_engine->open(engrave::fs::join(
+        ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx"));
     ASSERT_TRUE(document) << document.error().message;
     mu::engraving::TremoloTwoChord *tremolo = nullptr;
     master_of(**document).scan_elements([&](mu::engraving::EngravingItem *item) {

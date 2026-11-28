@@ -21,10 +21,10 @@
  */
 #include "val.h"
 
+#include <array>
 #include <cctype>
-#include <iomanip>
+#include <charconv>
 #include <limits>
-#include <sstream>
 #include <string_view>
 
 #include "log.h"
@@ -207,13 +207,32 @@ double Val::to_double() const {
 float Val::to_float() const { return static_cast<float>(to_double()); }
 
 static std::string double_to_string(double n, int prec = 6) {
-    std::stringstream stream;
-    stream << std::fixed << std::setprecision(prec) << n;
-    std::string s = stream.str();
+    std::string s;
+    std::array<char, 64> stack_buf{};
+    auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
+    if (ec == std::errc{}) {
+        s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
+    } else if (ec == std::errc::value_too_large) {
+        size_t cap = 512;
+        while (true) {
+            s.resize(cap);
+            auto [heap_last, heap_ec] = std::to_chars(s.data(), s.data() + s.size(), n, std::chars_format::fixed, prec);
+            if (heap_ec == std::errc{}) {
+                s.resize(static_cast<size_t>(heap_last - s.data()));
+                break;
+            }
+            if (heap_ec != std::errc::value_too_large) {
+                return {};
+            }
+            cap *= 2;
+        }
+    } else {
+        return {};
+    }
 
     // remove extra '0'
     size_t corrected_idx = s.size() - 1;
-    if (s.back() == '0') {
+    if (s.find('.') != std::string::npos && s.back() == '0') {
         for (int i = static_cast<int>(s.size() - 1); i > 0; --i) {
             if (s.at(i) != '0') {
                 corrected_idx = i;
@@ -226,7 +245,8 @@ static std::string double_to_string(double n, int prec = 6) {
         --corrected_idx;
     }
 
-    return std::string(s.c_str(), corrected_idx + 1);
+    s.resize(corrected_idx + 1);
+    return s;
 }
 
 std::optional<std::string> Val::do_to_string() const {
@@ -323,32 +343,34 @@ bool Val::operator<(const Val &v) const {
     return val_ < v.val_;
 }
 
-static void append_quoted(std::ostream &out, std::string_view text) {
+static void append_quoted(std::string &out, std::string_view text) {
     static const char *hex = "0123456789abcdef";
-    out << '"';
+    out.push_back('"');
     for (size_t i = 0; i < text.size(); ++i) {
         const unsigned char c = static_cast<unsigned char>(text[i]);
         switch (c) {
-            case '"': out << "\\\""; break;
-            case '\\': out << "\\\\"; break;
-            case '\b': out << "\\b"; break;
-            case '\f': out << "\\f"; break;
-            case '\n': out << "\\n"; break;
-            case '\r': out << "\\r"; break;
-            case '\t': out << "\\t"; break;
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
             default:
                 if (c < 0x20) {
-                    out << "\\u00" << hex[c >> 4] << hex[c & 0x0f];
+                    out += "\\u00";
+                    out.push_back(hex[c >> 4]);
+                    out.push_back(hex[c & 0x0f]);
                 } else {
-                    out << static_cast<char>(c);
+                    out.push_back(static_cast<char>(c));
                 }
                 break;
         }
     }
-    out << '"';
+    out.push_back('"');
 }
 
-static bool append_value(std::ostream &out, const Val &value) {
+static bool append_value(std::string &out, const Val &value) {
     const std::optional<std::string> text = value.to_type<std::string>();
     if (!text) {
         return false;
@@ -357,7 +379,7 @@ static bool append_value(std::ostream &out, const Val &value) {
         append_quoted(out, *text);
         return true;
     }
-    out << *text;
+    out += *text;
     return true;
 }
 
@@ -465,36 +487,36 @@ static bool skip_quoted(bool &in_string, bool &escaped, char c) {
 }
 
 bool ValJson::to_string(const ValList &list, std::string &str) {
-    std::stringstream stream;
-    stream << "[";
+    std::string out;
+    out.push_back('[');
     for (size_t i = 0; i < list.size(); ++i) {
-        if (!append_value(stream, list.at(i))) {
+        if (!append_value(out, list.at(i))) {
             return false;
         }
         if (i + 1 < list.size()) {
-            stream << ", ";
+            out += ", ";
         }
     }
-    stream << "]";
-    str = stream.str();
+    out.push_back(']');
+    str = std::move(out);
     return true;
 }
 
 bool ValJson::to_string(const ValMap &map, std::string &str) {
-    std::stringstream stream;
-    stream << "{";
-    std::string sep;
+    std::string out;
+    out.push_back('{');
+    std::string_view sep;
     for (const auto &item : map) {
-        stream << sep;
-        append_quoted(stream, item.first);
-        stream << ": ";
-        if (!append_value(stream, item.second)) {
+        out += sep;
+        append_quoted(out, item.first);
+        out += ": ";
+        if (!append_value(out, item.second)) {
             return false;
         }
         sep = ", ";
     }
-    stream << "}";
-    str = stream.str();
+    out.push_back('}');
+    str = std::move(out);
     return true;
 }
 

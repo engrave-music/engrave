@@ -149,20 +149,30 @@ private:
     friend struct Transform;
 };
 
-inline void dump(const PainterPath &p, std::stringstream &ss) {
-    ss << "bbox: " << muse::dump(p.bounding_rect()) << "\n"
-       << "fillRule: " << int(p.fill_rule()) << "\n"
-       << "elements: " << p.element_count() << "\n";
+inline void dump(const PainterPath &p, std::string &out) {
+    out += "bbox: ";
+    muse::dump(p.bounding_rect(), out);
+    out += "\nfillRule: ";
+    out += std::to_string(int(p.fill_rule()));
+    out += "\nelements: ";
+    out += std::to_string(p.element_count());
+    out += "\n";
     for (size_t i = 0; i < p.element_count(); ++i) {
         PainterPath::Element e = p.element_at(i);
-        ss << " type: " << int(e.type) << ", x: " << e.x << ", y: " << e.y << "\n";
+        out += " type: ";
+        out += std::to_string(int(e.type));
+        out += ", x: ";
+        muse::detail::append_dump_number(out, e.x);
+        out += ", y: ";
+        muse::detail::append_dump_number(out, e.y);
+        out += "\n";
     }
 }
 
 inline std::string dump(const PainterPath &p) {
-    std::stringstream ss;
-    muse::draw::dump(p, ss);
-    return ss.str();
+    std::string out;
+    muse::draw::dump(p, out);
+    return out;
 }
 } // namespace muse::draw
 

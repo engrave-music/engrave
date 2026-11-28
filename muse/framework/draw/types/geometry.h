@@ -22,10 +22,12 @@
 #ifndef MUSE_DRAW_GEOMETRY_H
 #define MUSE_DRAW_GEOMETRY_H
 
+#include <array>
 #include <cassert>
+#include <charconv>
 #include <cmath>
-#include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "global/logstream.h"
@@ -136,16 +138,39 @@ private:
     NumberT<T> y_;
 };
 
+namespace detail {
 template <typename T>
-inline void dump(const PointX<T> &p, std::stringstream &ss) {
-    ss << "{x: " << p.x() << ", y: " << p.y() << "}";
+inline void append_dump_number(std::string &out, T val) {
+    if constexpr (std::is_integral_v<T>) {
+        std::array<char, 24> buf{};
+        const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
+        if (ec == std::errc{}) {
+            out.append(buf.data(), static_cast<size_t>(last - buf.data()));
+        }
+    } else {
+        std::array<char, 32> buf{};
+        const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), static_cast<double>(val), std::chars_format::general, 6);
+        if (ec == std::errc{}) {
+            out.append(buf.data(), static_cast<size_t>(last - buf.data()));
+        }
+    }
+}
+} // namespace detail
+
+template <typename T>
+inline void dump(const PointX<T> &p, std::string &out) {
+    out += "{x: ";
+    detail::append_dump_number(out, p.x());
+    out += ", y: ";
+    detail::append_dump_number(out, p.y());
+    out += "}";
 }
 
 template <typename T>
 inline std::string dump(const PointX<T> &p) {
-    std::stringstream ss;
-    dump(p, ss);
-    return ss.str();
+    std::string out;
+    dump(p, out);
+    return out;
 }
 
 template <typename T>
@@ -500,15 +525,23 @@ private:
 };
 
 template <typename T>
-inline void dump(const RectX<T> &r, std::stringstream &ss) {
-    ss << "{x: " << r.x() << ", y: " << r.y() << ", w: " << r.width() << ", h: " << r.height() << "}";
+inline void dump(const RectX<T> &r, std::string &out) {
+    out += "{x: ";
+    detail::append_dump_number(out, r.x());
+    out += ", y: ";
+    detail::append_dump_number(out, r.y());
+    out += ", w: ";
+    detail::append_dump_number(out, r.width());
+    out += ", h: ";
+    detail::append_dump_number(out, r.height());
+    out += "}";
 }
 
 template <typename T>
 inline std::string dump(const RectX<T> &r) {
-    std::stringstream ss;
-    dump(r, ss);
-    return ss.str();
+    std::string out;
+    dump(r, out);
+    return out;
 }
 
 using RectF = RectX<double>;

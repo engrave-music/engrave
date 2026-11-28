@@ -365,7 +365,7 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 }
 
 TEST(ExportMidi, WriteBudgetRejectsDuringPlaybackScoreConstruction) {
-    auto opened = engine().open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/bend.gp");
+    auto opened = engine().open(std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/bend.gp");
     ASSERT_TRUE(opened) << opened.error().message;
     auto &doc = **opened;
 

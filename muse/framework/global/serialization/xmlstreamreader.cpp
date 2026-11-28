@@ -22,7 +22,6 @@
 #include "xmlstreamreader.h"
 
 #include <cstring>
-#include <sstream>
 
 #include "pugixml.hpp"
 
@@ -448,16 +447,20 @@ String XmlStreamReader::read_body() const {
         return String();
     }
 
-    std::ostringstream oss;
+    struct StringXmlWriter final : pugi::xml_writer {
+        std::string out;
+
+        void write(const void *data, size_t size) override { out.append(static_cast<const char *>(data), size); }
+    } writer;
 
     for (pugi::xml_node child = xml_->node.first_child(); child; child = child.next_sibling()) {
         if (child.type() == pugi::node_element) {
             // Match tinyxml2::XMLPrinter default (no indentation/line breaks)
-            child.print(oss, "", pugi::format_raw);
+            child.print(writer, "", pugi::format_raw);
         }
     }
 
-    return String::from_std_string(oss.str());
+    return String::from_std_string(writer.out);
 }
 
 String XmlStreamReader::text() const {

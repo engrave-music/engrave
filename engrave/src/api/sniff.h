@@ -1,6 +1,5 @@
 #pragma once
 
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,6 +17,6 @@ bool looks_like_xml(std::string_view data);
 // the Guitar Pro and Power Tab magics.
 std::optional<Format> sniff_format(const std::string &data);
 
-std::optional<Format> format_from_extension(const std::filesystem::path &name);
+std::optional<Format> format_from_extension(std::string_view name);
 
 } // namespace engrave

@@ -10,8 +10,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -56,6 +54,7 @@
 #include "log.h"
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "score_audio.h"
+#include <engrave/fs.h>
 
 using namespace muse;
 using namespace muse::audio;
@@ -849,13 +848,12 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     const auto device_cancelled = [&] {
         return std::this_thread::get_id() == caller ? poll() : encoder_stop.load(std::memory_order_relaxed);
     };
-    const std::filesystem::path output_fs = std::filesystem::u8path(output_path);
-    const auto remove_output = [&output_fs] {
-        std::error_code remove_error;
-        std::filesystem::remove(output_fs, remove_error);
-        return remove_error;
+    const auto remove_output = [&output_path]() -> std::optional<std::string> {
+        auto removed = engrave::fs::remove(output_path);
+        if (!removed) return removed.error().message;
+        return std::nullopt;
     };
-    io::StreamingFileDevice device(output_fs, render.max_bytes, render.max_write_bytes, device_cancelled);
+    io::StreamingFileDevice device(output_path, render.max_bytes, render.max_write_bytes, device_cancelled);
     if (!device.open(io::IODevice::WRITE_ONLY)) {
         return fail(AudioRenderResult::Failure::IO,
                     std::string("cannot write ") + audio_format_name(render.format) + " output: '" + output_path + "'");
@@ -884,9 +882,8 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         device.close();
         session->set_mode(ProcessMode::IDLE);
         cleanup_armed = false;
-        if (const std::error_code remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        "cannot remove over-budget audio output: '" + output_path + "': " + remove_error.message());
+        if (const auto remove_error = remove_output()) {
+            return fail(AudioRenderResult::Failure::IO, "cannot remove over-budget audio output: '" + output_path + "': " + *remove_error);
         }
         if (poll()) {
             if (callback_error) std::rethrow_exception(callback_error);
@@ -906,26 +903,24 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
 
     if (poll()) {
         cleanup_armed = false;
-        if (const std::error_code remove_error = remove_output())
-            return fail(AudioRenderResult::Failure::IO, "cannot remove cancelled audio output: " + remove_error.message());
+        if (const auto remove_error = remove_output())
+            return fail(AudioRenderResult::Failure::IO, "cannot remove cancelled audio output: " + *remove_error);
         if (callback_error) std::rethrow_exception(callback_error);
         return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
     }
 
     if (device.limit_exceeded()) {
         cleanup_armed = false;
-        if (const std::error_code remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        "cannot remove over-budget audio output: '" + output_path + "': " + remove_error.message());
+        if (const auto remove_error = remove_output()) {
+            return fail(AudioRenderResult::Failure::IO, "cannot remove over-budget audio output: '" + output_path + "': " + *remove_error);
         }
         return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "audio intermediate byte limit exceeded");
     }
 
     if (write_error) {
         cleanup_armed = false;
-        if (const std::error_code remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        "cannot remove failed audio output: '" + output_path + "': " + remove_error.message());
+        if (const auto remove_error = remove_output()) {
+            return fail(AudioRenderResult::Failure::IO, "cannot remove failed audio output: '" + output_path + "': " + *remove_error);
         }
         std::rethrow_exception(write_error);
     }
@@ -933,9 +928,8 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     if (!write_ret || device.has_error()) {
         cleanup_armed = false;
         if (remove_on_encoder_failure) {
-            if (const std::error_code remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO,
-                            "cannot remove failed audio output: '" + output_path + "': " + remove_error.message());
+            if (const auto remove_error = remove_output()) {
+                return fail(AudioRenderResult::Failure::IO, "cannot remove failed audio output: '" + output_path + "': " + *remove_error);
             }
         }
         // SoundTrackWriter returns Err::ErrorEncode when an encoder could not
@@ -951,25 +945,23 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     result.frames = render.total_frames;
     result.play_time_secs = render.play_time;
     result.duration_secs = render.duration_secs;
-    std::error_code size_error;
-    const auto size = std::filesystem::file_size(output_fs, size_error);
-    if (size_error) {
+    const auto size = engrave::fs::file_size(output_path);
+    if (!size) {
         cleanup_armed = false;
         if (remove_on_encoder_failure) {
-            if (const std::error_code remove_error = remove_output()) {
+            if (const auto remove_error = remove_output()) {
                 return fail(AudioRenderResult::Failure::IO,
-                            "cannot remove audio output after size error: '" + output_path + "': " + remove_error.message());
+                            "cannot remove audio output after size error: '" + output_path + "': " + *remove_error);
             }
         }
-        return fail(AudioRenderResult::Failure::IO, "cannot determine audio output size: '" + output_path + "': " + size_error.message());
+        return fail(AudioRenderResult::Failure::IO, "cannot determine audio output size: '" + output_path + "': " + size.error().message);
     }
-    result.bytes = static_cast<std::uint64_t>(size);
+    result.bytes = *size;
     if (result.bytes == 0) {
         cleanup_armed = false;
         if (remove_on_encoder_failure) {
-            if (const std::error_code remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO,
-                            "cannot remove empty audio output: '" + output_path + "': " + remove_error.message());
+            if (const auto remove_error = remove_output()) {
+                return fail(AudioRenderResult::Failure::IO, "cannot remove empty audio output: '" + output_path + "': " + *remove_error);
             }
         }
         result.ok = false;

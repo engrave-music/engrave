@@ -62,11 +62,11 @@ struct EngravingContextConfiguration;
 struct Transaction;
 
 template <typename T>
-inline void dump(const ld_field<T> &f, std::stringstream &ss) {
+inline void dump(const ld_field<T> &f, std::string &out) {
     if (f.has_value()) {
-        dump(f.value(), ss);
+        dump(f.value(), out);
     } else {
-        ss << "no value";
+        out += "no value";
     }
 }
 
@@ -255,11 +255,11 @@ struct ItemLayoutData {
 
     EngravingItem *item_snapped_after() const { return item_snapped_after_; }
 
-    void dump(std::stringstream &ss) const;
+    void dump(std::string &out) const;
 
 protected:
 
-    void sup_dump([[maybe_unused]] std::stringstream &ss) const {}
+    void sup_dump([[maybe_unused]] std::string &out) const {}
 
 #ifndef NDEBUG
     void do_set_pos_debug_hook(double x, double y);

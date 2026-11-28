@@ -21,27 +21,25 @@
  */
 #include "dumplayoutdata.h"
 
-#include <sstream>
-
 #include "dom/score.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-static void dump_layout_data(const EngravingObject *obj, std::stringstream &ss) {
+static void dump_layout_data(const EngravingObject *obj, std::string &out) {
     for (EngravingObject *ch : obj->children()) {
         if (ch->is_engraving_item()) {
-            to_engraving_item(ch)->ldata()->dump(ss);
+            to_engraving_item(ch)->ldata()->dump(out);
         }
 
-        dump_layout_data(ch, ss);
+        dump_layout_data(ch, out);
     }
 }
 
 std::string DumpLayoutData::dump(const Score *s) {
-    std::stringstream ss;
+    std::string out;
     // Start from the score, which owns the pages, the systems and the measures; the
     // root item only leads to the dummy.
-    dump_layout_data(s, ss);
-    return ss.str();
+    dump_layout_data(s, out);
+    return out;
 }

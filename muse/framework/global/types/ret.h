@@ -23,11 +23,9 @@
 #ifndef MUSE_GLOBAL_RET_H
 #define MUSE_GLOBAL_RET_H
 
-#include <any>
 #include <string>
 
 #include "global/asserts.h"
-#include "global/hashmap.h"
 
 #undef NOT_SUPPORTED
 #undef NOT_IMPLEMENTED
@@ -123,33 +121,6 @@ struct Ret {
     bool success() const;
     void set_text(const std::string &s);
     const std::string &text() const;
-    void set_data(const std::string &key, const std::any &val);
-
-    template <typename DataType>
-    DataType data(const std::string &key, const DataType &default_value) const {
-        static_assert(!std::is_reference_v<DataType>, "DataType must not be a reference");
-        static_assert(!std::is_pointer_v<DataType>, "DataType must not be a pointer");
-
-        const auto it = data_.find(key);
-        if (it == data_.end()) {
-            return default_value;
-        }
-
-        if (it->second.type() == typeid(DataType)) {
-            try {
-                return std::any_cast<DataType>(it->second);
-            } catch (const std::bad_any_cast &e) {
-                IF_ASSERT_FAILED_X(false, "Ret::data<" + std::string(typeid(DataType).name()) + ">: bad_any_cast for key '" + key +
-                                              "': " + e.what()) {
-                    return default_value;
-                }
-            }
-        }
-        IF_ASSERT_FAILED_X(false, "Ret::data<" + std::string(typeid(DataType).name()) + ">: type mismatch for key '" + key +
-                                      "', stored type is " + it->second.type().name()) {
-            return default_value;
-        }
-    }
 
     inline Ret &operator=(int c) {
         code_ = c;
@@ -170,7 +141,6 @@ struct Ret {
 private:
     int code_ = int(Code::UNDEFINED);
     std::string text_;
-    muse::HashMap<std::string, std::any> data_;
 };
 
 inline muse::Ret make_ok() { return Ret(static_cast<int>(Ret::Code::OK)); }

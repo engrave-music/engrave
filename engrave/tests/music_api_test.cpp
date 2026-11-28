@@ -1355,7 +1355,7 @@ TEST(MusicWrite, RejectionLeavesEarlierLanesUnchanged) {
 
 TEST(MusicWrite, LinkedStaffLanesCannotOverlap) {
     const auto document =
-        test::core_env().engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/linked_parts.mscx");
+        test::core_env().engine->open(std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/linked_parts.mscx");
     ASSERT_TRUE(document) << document.error().message;
     auto &master = read_test::master_of(**document);
     ASSERT_NE(master.staff(0)->links(), nullptr);

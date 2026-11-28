@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -10,6 +9,7 @@
 
 #include <engrave/audio.h>
 #include <engrave/error.h>
+#include <engrave/fn.h>
 #include <engrave/handle.h>
 #include <engrave/output.h>
 #include <engrave/query.h>
@@ -30,8 +30,8 @@ struct EditOptions {
     std::optional<std::uint64_t> expected_revision;
     EditMode mode = EditMode::Atomic;
     // Polled during Atomic rollback capture on the document's thread.
-    // The callback must not reenter the engine.
-    std::function<bool()> cancelled = {};
+    // The callable target must outlive the call and must not reenter the engine.
+    FnRef<bool()> cancelled = {};
 };
 
 // One open score. A Document keeps the engine runtime alive and remains usable
@@ -114,7 +114,7 @@ struct Document {
     // Throws std::runtime_error if the engine's
     // audio graph or encoder fails.
     // ResourceLimit while a PreparedAudio of this Engine holds a render.
-    Result<AudioRenderResult> render_audio(const AudioOptions &options, const ByteSink &sink);
+    Result<AudioRenderResult> render_audio(const AudioOptions &options, ByteSink sink);
 
     // The setup half of render_audio, with the same errors (except the sink's):
     // validates the options, refreshes the Engine's SoundFonts, walks the score
@@ -177,7 +177,7 @@ struct Document {
     // The capture callback runs on the document's thread and must not reenter the engine.
     // Capture and restore do not lay out. Restore preserves public element ids,
     // advances the revision, dirties geometry and clears a failed edit's poison.
-    Result<void> checkpoint(std::string_view name, std::function<bool()> cancelled = {});
+    Result<void> checkpoint(std::string_view name, FnRef<bool()> cancelled = {});
     Result<void> restore_checkpoint(std::string_view name);
     Result<void> drop_checkpoint(std::string_view name);
 

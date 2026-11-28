@@ -80,7 +80,7 @@ int export_probe(int argc, char **argv, std::unique_ptr<engrave::Engine> &engine
         if ((rate != 44100 && rate != 48000) || cancel_phase < 0 || cancel_phase > 5 || cancel_poll < 1)
             throw std::invalid_argument("invalid rate/cancellation option");
         engrave::EngineOptions engine_options;
-        engine_options.resources = std::filesystem::u8path(argv[1]);
+        engine_options.resources = argv[1];
         engine_options.audio_sample_rate = rate;
         engine_options.deterministic_ids = true;
         if (!engine) {
@@ -88,7 +88,7 @@ int export_probe(int argc, char **argv, std::unique_ptr<engrave::Engine> &engine
             if (!created) throw std::runtime_error(created.error().message);
             engine = std::move(*created);
         }
-        auto document = engine->open(std::filesystem::u8path(argv[3]));
+        auto document = engine->open(argv[3]);
         if (!document) throw std::runtime_error(document.error().message);
         auto &context = engrave::DocumentAccess::context(**document);
         auto *master = engrave::DocumentAccess::master_score(**document);

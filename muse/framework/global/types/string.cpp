@@ -22,15 +22,14 @@
 #include "string.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
-#include <clocale>
-#include <cstdlib>
+#include <charconv>
 #include <cstring>
 #include <exception>
-#include <iomanip>
 #include <iterator>
 #include <limits>
-#include <sstream>
+#include <string_view>
 #include <utility>
 
 #include <utf8.h>
@@ -47,21 +46,58 @@ constexpr unsigned char u16_be_bom[] = {254, 255};
 
 // Helpers
 
-static long int to_int_helper(const char *str, bool *ok, int base) {
-    if (!str || std::strlen(str) == 0) {
+static long int to_int_helper(std::string_view sv, bool *ok, int base) {
+    if (!sv.data()) {
         if (ok) {
             *ok = false;
         }
         return 0;
     }
-    const char *current_loc = setlocale(LC_NUMERIC, "C");
-    char *end = nullptr;
-    long int v = static_cast<int>(std::strtol(str, &end, base));
-    setlocale(LC_NUMERIC, current_loc);
-    bool my_ok = std::strlen(end) == 0;
-    if (!my_ok) {
-        v = 0;
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
+        sv.remove_prefix(1);
     }
+    if (sv.empty()) {
+        if (ok) {
+            *ok = false;
+        }
+        return 0;
+    }
+
+    bool negative = false;
+    if (sv.front() == '-') {
+        negative = true;
+        sv.remove_prefix(1);
+    } else if (sv.front() == '+') {
+        sv.remove_prefix(1);
+    }
+
+    if (base == 0) {
+        if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') && std::isxdigit(static_cast<unsigned char>(sv[2]))) {
+            base = 16;
+            sv.remove_prefix(2);
+        } else if (!sv.empty() && sv[0] == '0') {
+            base = 8;
+        } else {
+            base = 10;
+        }
+    } else if (base == 16) {
+        if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') && std::isxdigit(static_cast<unsigned char>(sv[2]))) {
+            sv.remove_prefix(2);
+        }
+    }
+
+    if (sv.empty() || base < 2 || base > 36) {
+        if (ok) {
+            *ok = false;
+        }
+        return 0;
+    }
+
+    unsigned long long mag = 0;
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), mag, base);
+    const bool my_ok = (ec == std::errc{}) && (ptr == sv.data() + sv.size());
+    const unsigned long long signed_val = negative ? (0ULL - mag) : mag;
+    const long int v = my_ok ? static_cast<int>(static_cast<unsigned int>(signed_val)) : 0;
 
     if (ok) {
         *ok = my_ok;
@@ -69,19 +105,39 @@ static long int to_int_helper(const char *str, bool *ok, int base) {
     return v;
 }
 
-static double to_double_helper(const char *str, bool *ok) {
-    if (!str) {
+static double to_double_helper(std::string_view sv, bool *ok) {
+    if (!sv.data()) {
+        if (ok) {
+            *ok = false;
+        }
         return 0.0;
     }
-    const char *current_loc = setlocale(LC_NUMERIC, "C");
-    char *end = nullptr;
-    double v = std::strtod(str, &end);
-    setlocale(LC_NUMERIC, current_loc);
-    if (ok) {
-        size_t sz = std::strlen(end);
-        *ok = sz != std::strlen(str);
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
+        sv.remove_prefix(1);
     }
-    return v;
+    if (sv.empty()) {
+        if (ok) {
+            *ok = false;
+        }
+        return 0.0;
+    }
+    if (sv.front() == '+') {
+        sv.remove_prefix(1);
+        if (sv.empty() || sv.front() == '+' || sv.front() == '-') {
+            if (ok) {
+                *ok = false;
+            }
+            return 0.0;
+        }
+    }
+
+    double v = 0.0;
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v);
+    const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
+    if (ok) {
+        *ok = my_ok;
+    }
+    return my_ok ? v : 0.0;
 }
 
 static void ltrim_helper(std::u16string &s) {
@@ -954,22 +1010,24 @@ String String::to_upper() const {
 
 int String::to_int(bool *ok, int base) const {
     ByteArray ba = to_utf8();
-    return static_cast<int>(to_int_helper(ba.const_char(), ok, base));
+    return static_cast<int>(to_int_helper(std::string_view(ba.const_char(), ba.size()), ok, base));
 }
 
 unsigned int String::to_u_int(bool *ok, int base) const {
     ByteArray ba = to_utf8();
-    return static_cast<unsigned int>(to_int_helper(ba.const_char(), ok, base));
+    return static_cast<unsigned int>(to_int_helper(std::string_view(ba.const_char(), ba.size()), ok, base));
 }
 
 String String::number(int n, int base) {
-    std::stringstream stream;
+    std::array<char, 34> buf{};
+    std::to_chars_result res{};
     if (base == 16) {
-        stream << std::hex;
+        res = std::to_chars(buf.data(), buf.data() + buf.size(), static_cast<unsigned int>(n), 16);
+    } else {
+        res = std::to_chars(buf.data(), buf.data() + buf.size(), n, base);
     }
-    stream << n;
-    std::string s = stream.str();
-    return from_ascii(s.c_str(), s.size());
+    IF_ASSERT_FAILED(res.ec == std::errc{}) { return {}; }
+    return from_ascii(buf.data(), static_cast<size_t>(res.ptr - buf.data()));
 }
 
 String String::number(int64_t n) {
@@ -983,9 +1041,28 @@ String String::number(size_t n) {
 }
 
 String String::number(double n, int prec) {
-    std::stringstream stream;
-    stream << std::fixed << std::setprecision(prec) << n;
-    std::string s = stream.str();
+    std::string s;
+    std::array<char, 64> stack_buf{};
+    auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
+    if (ec == std::errc{}) {
+        s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
+    } else if (ec == std::errc::value_too_large) {
+        size_t cap = 512;
+        while (true) {
+            s.resize(cap);
+            auto [heap_last, heap_ec] = std::to_chars(s.data(), s.data() + s.size(), n, std::chars_format::fixed, prec);
+            if (heap_ec == std::errc{}) {
+                s.resize(static_cast<size_t>(heap_last - s.data()));
+                break;
+            }
+            if (heap_ec != std::errc::value_too_large) {
+                return {};
+            }
+            cap *= 2;
+        }
+    } else {
+        return {};
+    }
 
     size_t corrected_idx = s.size() - 1;
 
@@ -1020,7 +1097,7 @@ float String::to_float(bool *ok) const { return static_cast<float>(to_double(ok)
 
 double String::to_double(bool *ok) const {
     ByteArray ba = to_utf8();
-    return to_double_helper(ba.const_char(), ok);
+    return to_double_helper(std::string_view(ba.const_char(), ba.size()), ok);
 }
 
 // ============================
@@ -1110,6 +1187,6 @@ size_t AsciiStringView::index_of(char ch) const noexcept {
     return muse::nidx;
 }
 
-int AsciiStringView::to_int(bool *ok, int base) const { return to_int_helper(data_, ok, base); }
+int AsciiStringView::to_int(bool *ok, int base) const { return to_int_helper(std::string_view(data_, size_), ok, base); }
 
-double AsciiStringView::to_double(bool *ok) const { return to_double_helper(data_, ok); }
+double AsciiStringView::to_double(bool *ok) const { return to_double_helper(std::string_view(data_, size_), ok); }

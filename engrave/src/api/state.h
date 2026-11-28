@@ -3,8 +3,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -16,6 +14,7 @@
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
 #include "engraving/dom/tempotimeline.h"
+#include "global/unique_fn.h"
 #include <engrave/document.h>
 #include <engrave/engine.h>
 
@@ -35,10 +34,10 @@ void check(bool condition, std::string_view message) noexcept;
 
 struct EngineState {
     std::thread::id owner = std::this_thread::get_id();
-    std::filesystem::path resources;
+    std::string resources;
     // Where a render_audio writes its temporary file. Set by Engine::create.
-    std::filesystem::path cache_dir;
-    std::vector<std::filesystem::path> soundfonts;
+    std::string cache_dir;
+    std::vector<std::string> soundfonts;
     std::int32_t audio_sample_rate = 44100;
     std::int32_t audio_threads = 0;
     std::uint64_t font_generation = 0;
@@ -96,11 +95,10 @@ struct Document::Impl {
         std::size_t byte_count = 0;
     };
 
-    Result<Snapshot> capture_snapshot(const std::function<bool()> &cancelled = {}, std::size_t byte_limit = 128 * 1024 * 1024,
+    Result<Snapshot> capture_snapshot(FnRef<bool()> cancelled = {}, std::size_t byte_limit = 128 * 1024 * 1024,
                                       std::optional<std::size_t> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    Result<RollbackSnapshot> capture_rollback_snapshot(const std::function<bool()> &cancelled = {},
-                                                       std::size_t byte_limit = 128 * 1024 * 1024) const;
+    Result<RollbackSnapshot> capture_rollback_snapshot(FnRef<bool()> cancelled = {}, std::size_t byte_limit = 128 * 1024 * 1024) const;
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 
@@ -135,7 +133,7 @@ struct Document::Impl {
 
 // Internal access for engine integration and tests.
 namespace api {
-std::function<void()> &on_png_encoders_joined_for_test();
+muse::UniqueFn<void() const> &on_png_encoders_joined_for_test();
 } // namespace api
 
 struct DocumentAccess {
@@ -146,17 +144,9 @@ struct DocumentAccess {
     static music::EngineContext &context(Document &document);
 };
 
-// The path as UTF-8 with '/' separators: the engine's path type reads
-// "E:\a" as a relative path.
-std::string utf8(const std::filesystem::path &path);
-
 // The index of the excerpt the selection names, or -1 for the master score, as
 // the audio driver names it. NotFound, StaleHandle and InvalidArgument as
 // select_score reports them.
 Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &selection);
 
-} // namespace engrave
-
-namespace engrave {
-std::filesystem::path path_from_utf8(std::string_view text);
 } // namespace engrave

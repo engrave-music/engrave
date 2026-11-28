@@ -22,9 +22,8 @@
 #include "fontrendercache.h"
 
 #include <array>
-#include <iomanip>
+#include <charconv>
 #include <limits>
-#include <sstream>
 #include <string_view>
 
 #include "global/io/dir.h"
@@ -105,9 +104,11 @@ void FontRenderCache::update_cache_revision() {
 }
 
 static std::string real_to_string(double n) {
-    std::ostringstream stream;
-    stream << std::scientific << std::setprecision(std::numeric_limits<double>::max_digits10) << n;
-    return stream.str();
+    std::array<char, 32> buf{};
+    const auto [last, ec] =
+        std::to_chars(buf.data(), buf.data() + buf.size(), n, std::chars_format::scientific, std::numeric_limits<double>::max_digits10);
+    IF_ASSERT_FAILED(ec == std::errc{}) { return {}; }
+    return std::string(buf.data(), static_cast<size_t>(last - buf.data()));
 }
 
 enum class CacheInfoParam : size_t { WIDTH = 0, HEIGHT, RECT_X, RECT_Y, RECT_WIDTH, RECT_HEIGHT, RANGE, COUNT };

@@ -1,11 +1,11 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "global/hashmap.h"
@@ -20,7 +20,7 @@ namespace muse::io {
 // are read-only. The hidden attribute cannot be set portably, so setAttribute is a no-op.
 struct NativeFileSystem {
     enum class Attribute { HIDDEN };
-    explicit NativeFileSystem(std::filesystem::path resource_root);
+    explicit NativeFileSystem(std::string_view resource_root);
     ~NativeFileSystem();
 
     muse::Ret exists(const muse::io::PathT &path) const;
@@ -66,7 +66,7 @@ private:
     struct Stream;
 
     struct Target {
-        std::filesystem::path path;
+        std::string path;
         std::string virtual_rel;
         bool valid = false;
         bool resource = false; // read-only: a ":/" path or resolves inside the resource root
@@ -74,11 +74,11 @@ private:
     };
 
     Target resolve(const muse::io::PathT &path) const;
-    bool is_inside_resource_root(const std::filesystem::path &path) const;
-    bool is_protected_path(const std::filesystem::path &path) const;
-    bool is_resource_ancestor(const std::filesystem::path &path) const;
+    bool is_inside_resource_root(std::string_view path) const;
+    bool is_protected_path(std::string_view path) const;
+    bool is_resource_ancestor(std::string_view path) const;
 
-    std::filesystem::path resource_root_;
+    std::string resource_root_;
     bool has_resource_root_ = false;
     mutable std::mutex streams_mutex_;
     muse::HashMap<muse::io::StreamId, std::unique_ptr<Stream>> streams_;

@@ -89,6 +89,11 @@ using engrave::harness::property;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
+std::string utf8_path(const std::filesystem::path &path) {
+    const auto u8 = path.generic_u8string();
+    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
+}
+
 std::filesystem::path fixture(std::string_view name) {
     for (const auto &path : g_corpus) {
         if (path.filename() == name) return path;
@@ -99,7 +104,7 @@ std::filesystem::path fixture(std::string_view name) {
 std::unique_ptr<engrave::Document> open(std::string_view name) {
     const std::filesystem::path path = fixture(name);
     EXPECT_FALSE(path.empty()) << name << " is not in the corpus";
-    auto document = g_engine->open(path);
+    auto document = g_engine->open(utf8_path(path));
     EXPECT_TRUE(document) << name << ": " << document.error().message;
     return document ? std::move(*document) : nullptr;
 }
@@ -141,7 +146,7 @@ TEST(Checkpoint, RestoresSourceAndIdsBeforeNativeSave) {
 TEST(Checkpoint, RestoresGoldenSourceBytesExactly) {
     for (const auto &path : g_corpus) {
         SCOPED_TRACE(path.filename().string());
-        auto opened = g_engine->open(path);
+        auto opened = g_engine->open(utf8_path(path));
         ASSERT_TRUE(opened) << opened.error().message;
         auto &document = **opened;
         const auto before = native_source(document);
@@ -1841,7 +1846,7 @@ TEST(ChordLineEdit, EmptyAssignmentIsNotReset) {
 
 TEST(ChordLineEdit, EmptyCachedPathAssignmentSwitchesRepresentation) {
     const auto source = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/chordline-offsets/offsets-500.mscx";
-    auto opened = g_engine->open(source);
+    auto opened = g_engine->open(utf8_path(source));
     ASSERT_TRUE(opened) << opened.error().message;
     auto document = std::move(*opened);
     auto &line = chord_line(*document);
@@ -1857,7 +1862,7 @@ TEST(ChordLineEdit, EmptyCachedPathAssignmentSwitchesRepresentation) {
 
 TEST(ChordLineEdit, DefaultPathResetKeepsPartLinked) {
     const auto source = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/chordline-offsets/offsets-500.mscx";
-    auto opened = g_engine->open(source);
+    auto opened = g_engine->open(utf8_path(source));
     ASSERT_TRUE(opened) << opened.error().message;
     auto document = std::move(*opened);
     auto &master_line = chord_line(*document);

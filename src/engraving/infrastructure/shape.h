@@ -197,8 +197,8 @@ private:
     std::vector<ShapeElement> elements_;
 };
 
-void dump(const ShapeElement &sh, std::stringstream &ss);
-void dump(const Shape &sh, std::stringstream &ss);
+void dump(const ShapeElement &sh, std::string &out);
+void dump(const Shape &sh, std::string &out);
 std::string dump(const Shape &sh);
 
 //---------------------------------------------------------

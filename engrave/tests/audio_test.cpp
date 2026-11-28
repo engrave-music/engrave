@@ -36,12 +36,7 @@
 
 namespace music::test::detail {
 
-std::vector<std::byte> read_file(const std::filesystem::path &path) {
-    std::ifstream file(path, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    const auto *first = reinterpret_cast<const std::byte *>(text.data());
-    return std::vector<std::byte>(first, first + text.size());
-}
+std::vector<std::byte> read_file(std::string_view path) { return engrave::fs::read_file_bytes(path).value_or(std::vector<std::byte>{}); }
 
 std::string text_of(std::span<const std::byte> bytes) { return std::string(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
 
@@ -123,16 +118,16 @@ Rendered render_audio(engrave::Document &document, const engrave::AudioOptions &
 }
 
 std::unique_ptr<engrave::Document> open_score(const std::string &name) {
-    const std::filesystem::path path = corpus_file(name);
+    const std::string path = corpus_file(name);
     if (path.empty()) return nullptr;
     auto document = g_engine->open(path);
     if (!document) return nullptr;
     return std::move(*document);
 }
 
-std::filesystem::path temp_file(const std::string &name) {
+std::string temp_file(const std::string &name) {
     static int counter = 0;
-    return std::filesystem::temp_directory_path() / ("engrave-audio-test-" + std::to_string(++counter) + "-" + name);
+    return engrave::fs::join(engrave::fs::temp_directory_path().value(), "engrave-audio-test-" + std::to_string(++counter) + "-" + name);
 }
 
 const std::string &audio_score() {
@@ -388,12 +383,11 @@ TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
 
 TEST(Audio, OutputOpenFailureReturnsIoAndNextRenderSucceeds) {
     const auto cache = detail::temp_file("blocked-output-cache");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets.string(),
-                                          "--audio=" + music::test::corpus_file(detail::audio_score()).string(), "--format=wav",
-                                          "--out=" + cache.string(), "--test-output-open-failure"};
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont.string());
+    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
+                                          "--format=wav", "--out=" + cache, "--test-output-open-failure"};
+    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
     EXPECT_EQ(music::test::run_probe(arguments), 0);
-    EXPECT_FALSE(std::filesystem::exists(cache));
+    EXPECT_FALSE(engrave::fs::exists(cache));
 }
 
 TEST(Audio, SecondRenderEqualsAFreshProcess) {
@@ -408,39 +402,39 @@ TEST(Audio, SecondRenderEqualsAFreshProcess) {
     ASSERT_EQ(second.bytes.size(), first.bytes.size());
     EXPECT_EQ(second.bytes, first.bytes) << "the second render in one process differs from the first";
 
-    ASSERT_TRUE(std::filesystem::is_regular_file(music::test::probe_binary())) << "no probe at " << music::test::probe_binary().string();
+    ASSERT_TRUE(engrave::fs::is_regular_file(music::test::probe_binary())) << "no probe at " << music::test::probe_binary();
     const auto out = detail::temp_file("fresh.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets.string()};
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont.string());
-    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()).string());
+    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets};
+    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
+    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
     arguments.push_back("--format=wav");
-    arguments.push_back("--out=" + out.string());
+    arguments.push_back("--out=" + out);
     ASSERT_EQ(music::test::run_probe(arguments), 0) << "the probe failed";
     const std::vector<std::byte> fresh = detail::read_file(out);
-    std::filesystem::remove(out);
+    (void) engrave::fs::remove(out);
     ASSERT_FALSE(fresh.empty());
     EXPECT_EQ(fresh, second.bytes) << "the second in-process render differs from a fresh-process render";
 }
 
 // Gate coverage without capture hooks: the process-wide Engine survives both orderings.
 TEST(Audio, MixedScoreOrdersEqualFreshProcesses) {
-    const auto root = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/playback_dod";
-    const std::array paths{root / "mixed_score_a.mscx", root / "mixed_score_b.musicxml"};
+    const std::string root = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/playback_dod");
+    const std::array<std::string, 2> paths{engrave::fs::join(root, "mixed_score_a.mscx"),
+                                           engrave::fs::join(root, "mixed_score_b.musicxml")};
     std::array<std::vector<std::byte>, 2> fresh;
     for (std::size_t i = 0; i < paths.size(); ++i) {
         const auto out = detail::temp_file("mixed-fresh.wav");
-        std::vector<std::string> args{"--assets=" + music::test::g_assets.string(), "--audio=" + paths[i].string(), "--format=wav",
-                                      "--out=" + out.string()};
-        for (const auto &font : g_soundfonts) args.push_back("--soundfont=" + font.string());
+        std::vector<std::string> args{"--assets=" + music::test::g_assets, "--audio=" + paths[i], "--format=wav", "--out=" + out};
+        for (const auto &font : g_soundfonts) args.push_back("--soundfont=" + font);
         ASSERT_EQ(music::test::run_probe(args), 0);
         fresh[i] = detail::read_file(out);
-        std::filesystem::remove(out);
+        (void) engrave::fs::remove(out);
         ASSERT_FALSE(fresh[i].empty());
     }
     ASSERT_NE(fresh[0], fresh[1]);
     for (const auto &order : {std::array{0, 1, 0}, std::array{1, 0, 1}}) {
         for (const int i : order) {
-            SCOPED_TRACE(paths[i].string());
+            SCOPED_TRACE(paths[i]);
             auto opened = music::test::g_engine->open(paths[i]);
             ASSERT_TRUE(opened) << opened.error().message;
             const auto actual = detail::render_audio(**opened, {});
@@ -477,7 +471,7 @@ TEST(Audio, TheSoundFontListSelectsTheDefaultAndPerTrack) {
     EXPECT_NE(alternate.bytes, defaults.bytes) << "the per-track SoundFont did not reach the render";
 
     engrave::AudioTrackOptions by_name = choice;
-    by_name.soundfont = music::test::g_engine->capabilities().soundfonts[1].stem().string();
+    by_name.soundfont = std::string(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
     per_track.tracks.front() = by_name;
     const detail::Rendered named = detail::render_audio(*document, per_track);
     ASSERT_FALSE(named.bytes.empty());
@@ -657,15 +651,15 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
 // duration as the 44100 Hz render here.
 TEST(Audio, TheEngineSampleRateReachesTheEncoder) {
     const auto out = detail::temp_file("48k.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets.string()};
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont.string());
-    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()).string());
+    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets};
+    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
+    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
     arguments.push_back("--format=wav");
     arguments.push_back("--sample-rate=48000");
-    arguments.push_back("--out=" + out.string());
+    arguments.push_back("--out=" + out);
     ASSERT_EQ(music::test::run_probe(arguments), 0) << "the 48 kHz probe failed";
     const auto bytes = detail::read_file(out);
-    std::filesystem::remove(out);
+    (void) engrave::fs::remove(out);
     std::string error;
     const auto wav = detail::decode_wav(bytes, error);
     ASSERT_TRUE(wav) << error;
@@ -704,11 +698,10 @@ TEST(Audio, AnExcerptRendersAsTheMasterWithItsOwnParts) {
 
 TEST(Audio, AnEngineWithoutSoundFontsCannotRender) {
     const auto out = detail::temp_file("nosf.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets.string(),
-                                          "--audio=" + music::test::corpus_file(detail::audio_score()).string(), "--format=wav",
-                                          "--out=" + out.string()};
+    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
+                                          "--format=wav", "--out=" + out};
     EXPECT_EQ(music::test::run_probe(arguments), 2) << "a SoundFont-less Engine rendered audio";
-    std::filesystem::remove(out);
+    (void) engrave::fs::remove(out);
 }
 
 } // namespace
@@ -728,21 +721,20 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     const auto first = detail::render_audio(*document, {});
     ASSERT_FALSE(first.bytes.empty());
     const auto copy = detail::temp_file("replacement.sf2");
-    std::filesystem::copy_file(g_soundfonts[1], copy, std::filesystem::copy_options::overwrite_existing);
+    ASSERT_TRUE(engrave::fs::copy_file(g_soundfonts[1], copy, true));
     ASSERT_TRUE(g_engine->set_soundfonts({copy}));
     const auto selection = g_engine->capabilities().soundfonts;
     ASSERT_EQ(selection.size(), 1u);
     g_retained_for_cleanup = selection;
     EXPECT_NE(selection[0], copy);
-    std::filesystem::remove(copy);
+    (void) engrave::fs::remove(copy);
     const auto second = detail::render_audio(*document, {});
     ASSERT_FALSE(second.bytes.empty());
     EXPECT_NE(first.bytes, second.bytes);
     engrave::AudioOptions by_path;
     engrave::AudioTrackOptions track;
     track.track = 0;
-    const auto path_u8 = selection[0].generic_u8string();
-    track.soundfont = std::string(path_u8.begin(), path_u8.end());
+    track.soundfont = selection[0];
     by_path.tracks.push_back(track);
     EXPECT_EQ(detail::render_audio(*document, by_path).bytes, second.bytes);
 
@@ -750,12 +742,9 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, engrave::ErrorCode::NOT_FOUND);
     const auto bad = detail::temp_file("malformed.sf2");
-    {
-        std::ofstream out(bad, std::ios::binary);
-        out.write("RIFF\x04\0\0\0sfbk", 12);
-    }
+    ASSERT_TRUE(engrave::fs::write_file_string(bad, std::string_view("RIFF\x04\0\0\0sfbk", 12)));
     auto invalid = g_engine->set_soundfonts({bad});
-    std::filesystem::remove(bad);
+    (void) engrave::fs::remove(bad);
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
     EXPECT_EQ(g_engine->capabilities().soundfonts, selection);

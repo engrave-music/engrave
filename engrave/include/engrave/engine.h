@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -18,18 +17,18 @@
 namespace engrave {
 
 struct EngineOptions {
-    // Runtime assets: engraving/, fonts/, mpe/ and templates/.
-    std::filesystem::path resources;
+    // Runtime assets: engraving/, fonts/, mpe/ and templates/ (UTF-8 path).
+    std::string resources;
     // Parent of the engine's cache directory; empty means the system
-    // temporary directory.
-    std::filesystem::path cache_dir;
-    // Extra text fonts, added in order.
-    std::vector<std::filesystem::path> fonts;
+    // temporary directory (UTF-8 path).
+    std::string cache_dir;
+    // Extra text fonts, added in order (UTF-8 paths).
+    std::vector<std::string> fonts;
     // SoundFonts the audio renderer may use, in order; the first is the default
     // one every track plays unless its AudioOptions name another. The audio
     // engine itself starts on the first render_audio, because it is
-    // process-global and costs a synthesizer per font.
-    std::vector<std::filesystem::path> soundfonts;
+    // process-global and costs a synthesizer per font (UTF-8 paths).
+    std::vector<std::string> soundfonts;
     // The audio sample rate, in Hz. Fixed for the Engine: its audio context is
     // created with it, so AudioOptions::sample_rate must agree.
     std::int32_t audio_sample_rate = 44100;
@@ -60,7 +59,7 @@ struct Capabilities {
     // Render formats and audio encoders this build has.
     std::vector<RenderFormat> render_formats;
     std::vector<AudioFormat> audio_formats;
-    std::vector<std::filesystem::path> soundfonts; // current ordered selection
+    std::vector<std::string> soundfonts; // current ordered selection (UTF-8 paths)
     std::int32_t audio_sample_rate = 0;
 };
 
@@ -72,20 +71,20 @@ struct RuntimeFontInfo {
     std::string family;
     bool bold = false;
     bool italic = false;
-    // Absolute path to the engine-owned copy, not the caller's source file.
+    // Absolute UTF-8 path to the engine-owned copy, not the caller's source file.
     // Treat it as read-only. It remains available until the Engine and its
     // Documents are destroyed, even if another font replaces this entry.
     // A snapshot does not extend that lifetime.
-    std::filesystem::path path;
+    std::string path;
     // crc32:<8 lowercase hex>:<byte size>; non-cryptographic and may collide.
     std::string content_fingerprint;
 };
 
 struct TemplateInfo {
-    std::string id;             // e.g. "Treble_Clef"
-    std::string title;          // e.g. "Treble Clef"
-    std::string category;       // e.g. "General"
-    std::filesystem::path path; // the template's .mscx
+    std::string id;       // e.g. "Treble_Clef"
+    std::string title;    // e.g. "Treble Clef"
+    std::string category; // e.g. "General"
+    std::string path;     // UTF-8 path to the template's .mscx
 };
 
 struct DrumInfo {
@@ -114,7 +113,7 @@ struct OpenOptions {
     // filename_hint.
     std::optional<Format> format;
     // Only its extension is used. open(path) defaults it to the path.
-    std::filesystem::path filename_hint;
+    std::string filename_hint;
     // Reject a score whose element ids are malformed or duplicated. By default
     // such a score opens, the affected elements get fresh ids, and a warning
     // diagnostic says how many were repaired.
@@ -124,8 +123,8 @@ struct OpenOptions {
 // Exactly one of template_id and template_path must be set. Parts, measures,
 // key and tempo come from the template.
 struct CreateOptions {
-    std::string template_id;             // a TemplateInfo::id
-    std::filesystem::path template_path; // an .mscx in an MSCX directory
+    std::string template_id;   // a TemplateInfo::id
+    std::string template_path; // UTF-8 path to an .mscx in an MSCX directory
     std::string title;
     std::string subtitle;
     std::string composer;
@@ -150,7 +149,7 @@ struct Engine {
     // Register an immutable copy of a text font. NotFound for a missing file,
     // InvalidInput for an unusable font. Existing documents keep their revision;
     // their next layout-dependent call relays out all scores.
-    Result<void> add_font(const std::filesystem::path &file);
+    Result<void> add_font(std::string_view file);
 
     // Snapshot of active runtime text fonts, excluding bundled fonts. Its size
     // is the registration count. A replacement for the same family and style
@@ -164,7 +163,7 @@ struct Engine {
     // capabilities().soundfonts returns the retained paths usable in AudioOptions.
     // NotFound for missing files, InvalidInput for malformed files. Failure keeps
     // the previous selection (validated copies may remain cached until shutdown).
-    Result<void> set_soundfonts(const std::vector<std::filesystem::path> &files);
+    Result<void> set_soundfonts(const std::vector<std::string> &files);
 
     // The templates listed in resources/templates/categories.json, in that
     // file's order.
@@ -176,7 +175,7 @@ struct Engine {
     // Unsupported for MSCX/MSCZ written before MuseScore 4.6 (mscVersion < 460).
     Result<std::unique_ptr<Document>> open(std::span<const std::byte> data, const OpenOptions &options = {});
     // Unsupported for MSCX/MSCZ written before MuseScore 4.6 (mscVersion < 460).
-    Result<std::unique_ptr<Document>> open(const std::filesystem::path &file, const OpenOptions &options = {});
+    Result<std::unique_ptr<Document>> open(std::string_view file, const OpenOptions &options = {});
 
     // A new score from a template, at revision 1.
     Result<std::unique_ptr<Document>> create_document(const CreateOptions &options);

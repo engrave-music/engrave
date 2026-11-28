@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
+#include <string>
 #include <utility>
 
 #include "global/unique_fn.h"
 #include "iodevice.h"
 #include "ioretcodes.h"
+#include <engrave/fs.h>
 
 namespace muse::io {
 struct StreamingFileDevice final : IODevice {
-    explicit StreamingFileDevice(std::filesystem::path path, std::optional<std::uint64_t> max_bytes = {},
+    explicit StreamingFileDevice(std::string path, std::optional<std::uint64_t> max_bytes = {},
                                  std::optional<std::uint64_t> max_write_bytes = {}, muse::UniqueFn<bool() const> cancelled = {})
         : path_(std::move(path)), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(std::move(cancelled)) {}
 
@@ -28,13 +31,12 @@ protected:
             return false;
         }
 
-        // The path is UTF-8; std::filesystem::path keeps it away from the
-        // process ANSI code page on Windows.
-        stream_.open(path_, std::ios::binary | std::ios::trunc);
-        if (!stream_.is_open()) {
+        auto opened = engrave::fs::File::open(path_, engrave::fs::OpenMode::WRITE_TRUNCATE);
+        if (!opened) {
             set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot open audio output for writing");
             return false;
         }
+        file_ = std::move(*opened);
 
         size_ = 0;
         stream_pos_ = 0;
@@ -44,11 +46,8 @@ protected:
     }
 
     void do_close() override {
-        if (stream_.is_open()) {
-            stream_.flush();
-            const bool flushed = stream_.good();
-            stream_.close();
-            if (!flushed || stream_.fail()) {
+        if (file_.is_open()) {
+            if (auto closed = file_.close(); !closed) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot finalize audio output");
             }
         }
@@ -63,7 +62,7 @@ protected:
             limit_exceeded_ = true;
             return false;
         }
-        if (size > static_cast<size_t>(std::numeric_limits<std::streamoff>::max())) return false;
+        if (size > static_cast<size_t>(std::numeric_limits<std::int64_t>::max())) return false;
         size_ = std::max(size_, size);
         return true;
     }
@@ -78,17 +77,15 @@ protected:
             limit_exceeded_ = true;
             return 0;
         }
-        if (!stream_.is_open() || len > static_cast<size_t>(std::numeric_limits<std::streamsize>::max())) {
+        if (!file_.is_open()) {
             set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "invalid stream write");
             return 0;
         }
 
-        // Only seek for the non-sequential writes (the WAV header patch);
-        // std::ofstream::seekp flushes the put buffer, so doing it per write
-        // would turn a buffered stream into one syscall per sample.
+        // Only seek for non-sequential writes (such as WAV/FLAC header patches)
+        // so sequential writes stay buffered in stdio.
         if (stream_pos_ != pos()) {
-            stream_.seekp(static_cast<std::streamoff>(pos()));
-            if (!stream_) {
+            if (auto sought = file_.seek(static_cast<std::uint64_t>(pos())); !sought) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot seek output");
                 return 0;
             }
@@ -98,8 +95,8 @@ protected:
         for (size_t offset = 0; offset < len;) {
             if (offset && cancelled_ && cancelled_()) return 0;
             const size_t count = std::min<size_t>(4096, len - offset);
-            stream_.write(reinterpret_cast<const char *>(data + offset), static_cast<std::streamsize>(count));
-            if (!stream_) {
+            const std::span<const std::byte> slice(reinterpret_cast<const std::byte *>(data + offset), count);
+            if (auto wrote = file_.write_all(slice); !wrote) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot write output");
                 return 0;
             }
@@ -112,8 +109,8 @@ protected:
     }
 
 private:
-    std::filesystem::path path_;
-    std::ofstream stream_;
+    std::string path_;
+    engrave::fs::File file_;
     size_t size_ = 0;
     size_t stream_pos_ = 0;
     std::optional<std::uint64_t> max_bytes_;

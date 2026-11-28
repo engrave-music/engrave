@@ -23,7 +23,6 @@
 #pragma once
 
 #include <cmath>
-#include <sstream>
 #include <string>
 #include <tuple>
 #include <variant>
@@ -98,10 +97,8 @@ struct OutputSpec {
     inline bool operator!=(const OutputSpec &other) const { return !this->operator==(other); }
 
     std::string dump() const {
-        std::stringstream ss;
-        ss << "sampleRate: " << sample_rate << ", samplesPerChannel: " << samples_per_channel
-           << ", audioChannelCount: " << audio_channel_count;
-        return ss.str();
+        return "sampleRate: " + std::to_string(sample_rate) + ", samplesPerChannel: " + std::to_string(samples_per_channel) +
+               ", audioChannelCount: " + std::to_string(audio_channel_count);
     }
 };
 

@@ -63,7 +63,9 @@ TEST(NativeSave, ColdEqualsWarm) {
     std::ranges::sort(inputs);
     for (const auto &path : inputs) {
         SCOPED_TRACE(path.filename().string());
-        auto opened = path.extension() == ".json" ? g_engine->open(as_bytes(composition_input())) : g_engine->open(path);
+        const auto u8 = path.generic_u8string();
+        auto opened = path.extension() == ".json" ? g_engine->open(as_bytes(composition_input())) :
+                                                    g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
         ASSERT_TRUE(opened) << opened.error().message;
         auto &document = **opened;
         auto &master = master_of(document);

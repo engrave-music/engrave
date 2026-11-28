@@ -2181,34 +2181,41 @@ void ItemLayoutData::set_width_debug_hook([[maybe_unused]] double w) {}
 
 #endif
 
-void ItemLayoutData::dump(std::stringstream &ss) const {
-    ss << "\n";
+void ItemLayoutData::dump(std::string &out) const {
+    out += "\n";
     if (!item_) {
-        ss << "unlaid layout data\n";
+        out += "unlaid layout data\n";
         return;
     }
-    ss << item_->type_name() << " id: " << item_->eid().to_std_string() << "\n";
+    out += item_->type_name();
+    out += " id: ";
+    out += item_->eid().to_std_string();
+    out += "\n";
 
-    ss << "skip: " << (is_skip_draw_ ? "yes" : "no") << "\n";
-    ss << "mag: " << mag_ << "\n";
+    out += "skip: ";
+    out += is_skip_draw_ ? "yes" : "no";
+    out += "\n";
+    out += "mag: ";
+    muse::detail::append_dump_number(out, mag_);
+    out += "\n";
 
-    ss << "pos: ";
+    out += "pos: ";
     if (has_pos_) {
-        muse::dump(pos_, ss);
+        muse::dump(pos_, out);
     } else {
-        ss << "no value";
+        out += "no value";
     }
-    ss << "\n";
+    out += "\n";
 
-    ss << "shape: ";
+    out += "shape: ";
     if (has_shape_) {
-        mu::engraving::dump(shape_, ss);
+        mu::engraving::dump(shape_, out);
     } else {
-        ss << "no value";
+        out += "no value";
     }
-    ss << "\n";
+    out += "\n";
 
-    sup_dump(ss);
+    sup_dump(out);
 }
 
 double EngravingItem::mag() const {

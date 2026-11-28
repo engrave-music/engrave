@@ -8,11 +8,11 @@
 // Exits non-zero on the first failure.
 
 #include <cstdio>
-#include <filesystem>
 #include <string>
 
 #include <engrave/engine.h>
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace {
 
@@ -59,15 +59,14 @@ int main(int argc, char **argv) {
 
     int failures = 0;
     for (int i = 2; i < argc; ++i) {
-        const std::filesystem::path file = argv[i];
+        const std::string file = argv[i];
         const auto document = (*engine)->open(file);
         if (!document) {
-            failures += !report(document.error(), file.string());
+            failures += !report(document.error(), file);
             continue;
         }
-        for (const auto &diagnostic : (*document)->diagnostics())
-            std::printf("note %s: %s\n", file.string().c_str(), diagnostic.message.c_str());
-        failures += !exercise(**engine, **document, file.filename().string());
+        for (const auto &diagnostic : (*document)->diagnostics()) std::printf("note %s: %s\n", file.c_str(), diagnostic.message.c_str());
+        failures += !exercise(**engine, **document, std::string(engrave::fs::filename(file)));
     }
 
     const auto templates = (*engine)->templates();

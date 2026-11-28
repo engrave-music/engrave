@@ -771,12 +771,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     FnRef<int(int)> from_null_fp = null_fp;
     EXPECT_FALSE(static_cast<bool>(from_null_fp));
 
-    std::function<int(int)> empty_std_fn;
-    FnRef<int(int)> from_empty_std = empty_std_fn;
-    EXPECT_FALSE(static_cast<bool>(from_empty_std));
-    UniqueFn<int(int)> owned_from_empty_std = empty_std_fn;
-    EXPECT_FALSE(static_cast<bool>(owned_from_empty_std));
-
     // Prvalue non-movable arguments pass through the erased thunk with zero extra moves.
     int seen_non_movable = 0;
     auto take_non_movable = [&](NonMovableArg &&arg) noexcept { seen_non_movable = arg.value; };
@@ -832,10 +826,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     EXPECT_EQ(mfp_mut(holder, 4), 15);
     EXPECT_EQ(holder.field, 15);
 
-    std::function<int(int)> live_std_fn = [](int x) { return x + 9; };
-    UniqueFn<int(int)> from_live_std = live_std_fn;
-    ASSERT_TRUE(static_cast<bool>(from_live_std));
-    EXPECT_EQ(from_live_std(3), 12);
     UniqueFn<int(int) const> strict_unique = [](int x) { return x * 5; };
     UniqueFn<int(int)> widened_unique = std::move(strict_unique);
     EXPECT_FALSE(static_cast<bool>(strict_unique));

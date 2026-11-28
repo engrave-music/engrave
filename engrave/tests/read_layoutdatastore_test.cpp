@@ -324,7 +324,7 @@ TEST(LayoutDataStore, RepeatedDiscardRebuildPreservesMusicOverridesAndPublishedG
                                 "src/engraving/tests/playback/playbackeventsrenderer_data/trill_line_on_tied_notes.mscx",
                                 "src/engraving/tests/playback/playbackmodel_data/spanners/spanners.mscx"}) {
         SCOPED_TRACE(fixture);
-        auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / fixture);
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
         ASSERT_TRUE(opened);
         expect_discard_rebuild_parity(**opened, master_of(**opened));
     }
@@ -907,7 +907,7 @@ TEST(LayoutDataStore, LdFieldAndItemPresenceTrackStateUniformly) {
 
 TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
     using namespace mu::engraving;
-    auto opened = g_engine->open(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/slurs.mscz");
+    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
