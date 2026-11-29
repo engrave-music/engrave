@@ -40,8 +40,8 @@ bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_progra
     }
 
     const int octave = 12;
-    for (const auto &chord : chords) {
-        const MidiChord &c = chord.second;
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        const MidiChord &c = chords.event(id);
         int min_pitch = std::numeric_limits<int>::max();
         int max_pitch = 0;
         for (const auto &note : c.notes) {
@@ -82,7 +82,7 @@ struct SplitTry {
 };
 
 struct ChordSplitData {
-    MidiTimeline<MidiChord>::iterator chord;
+    MidiEventId chord;
     std::vector<SplitTry> possible_splits; // each index corresponds to the same note index
 };
 
@@ -111,7 +111,9 @@ void split_chords(const std::vector<ChordSplitData> &splits, MidiTimeline<MidiCh
     int split_point = find_last_split_point(splits);
 
     for (size_t pos = splits.size() - 1;; --pos) {
-        MidiChord &old_chord = splits[pos].chord->second;
+        const MidiEventId chord_id = splits[pos].chord;
+        const ReducedFraction on_time = chords.tick(chord_id);
+        MidiChord &old_chord = chords.event(chord_id);
         MidiChord new_chord(old_chord);
 
         if (split_point > 0 && split_point < old_chord.notes.size()) {
@@ -127,10 +129,10 @@ void split_chords(const std::vector<ChordSplitData> &splits, MidiTimeline<MidiCh
                 new_chord.notes.push_back(old_notes[i]);
             }
 
-            left_hand_chords.insert({splits[pos].chord->first, new_chord});
+            left_hand_chords.insert(on_time, std::move(new_chord));
         } else if (split_point == old_chord.notes.size()) {
-            left_hand_chords.insert({splits[pos].chord->first, new_chord});
-            chords.erase(splits[pos].chord);
+            left_hand_chords.insert(on_time, std::move(new_chord));
+            chords.erase(chord_id);
         }
 
         if (pos == 0) {
@@ -250,14 +252,14 @@ int find_note_count_penalty(const std::vector<MidiNote> &notes, int split_point)
 }
 
 int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_pos, int prev_split_point,
-                              const ReducedFraction &max_chord_len, const std::vector<ChordSplitData> &splits, bool has_low_notes,
-                              bool has_high_notes) {
+                              const ReducedFraction &max_chord_len, const std::vector<ChordSplitData> &splits,
+                              const MidiTimeline<MidiChord> &chords, bool has_low_notes, bool has_high_notes) {
     int penalty = 0;
     int pos = prev_pos;
     int split_point = prev_split_point;
 
-    while (splits[pos].chord->first + max_chord_len > current_on_time) {
-        const MidiChord &chord = splits[pos].chord->second;
+    while (chords.tick(splits[pos].chord) + max_chord_len > current_on_time) {
+        const MidiChord &chord = chords.event(splits[pos].chord);
 
         if (has_low_notes) {
             ReducedFraction max_note_off_time;
@@ -298,13 +300,14 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
     int pos = 0;
     ReducedFraction max_chord_len;
 
-    for (auto it = chords.begin(); it != chords.end(); ++it) {
-        const auto &notes = it->second.notes;
+    for (MidiEventId it = chords.first(); it; it = chords.next(it)) {
+        const auto &on_time = chords.tick(it);
+        const auto &notes = chords.event(it).notes;
 #ifndef NDEBUG
         assert(!notes.empty());
         assert(are_notes_sorted_by_pitch_in_asc_order(notes));
 #endif
-        const auto len = MChord::max_note_off_time(notes) - it->first;
+        const auto len = MChord::max_note_off_time(notes) - on_time;
         if (len > max_chord_len) {
             max_chord_len = len;
         }
@@ -320,12 +323,12 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
             if (pos > 0) {
                 int best_prev_split_point = -1;
                 int min_penalty = std::numeric_limits<int>::max();
-                const auto &prev_notes = std::prev(it)->second.notes;
+                const auto &prev_notes = chords.event(chords.prev(it)).notes;
 
                 for (int prev_split_point = 0; prev_split_point <= prev_notes.size(); ++prev_split_point) {
                     const int prev_penalty = splits[pos - 1].possible_splits[prev_split_point].penalty +
                                              find_similarity_penalty(notes, prev_notes, split_point, prev_split_point) +
-                                             find_intersection_penalty(it->first, pos - 1, prev_split_point, max_chord_len, splits,
+                                             find_intersection_penalty(on_time, pos - 1, prev_split_point, max_chord_len, splits, chords,
                                                                        split_point > 0, split_point < notes.size());
 
                     if (prev_penalty < min_penalty) {
@@ -369,15 +372,15 @@ std::optional<MTrack> split_staff(MTrack &track) {
     MTrack left_hand_track(track);
     left_hand_track.chords = std::move(left_hand_chords);
     left_hand_track.tuplets.clear();
-    left_hand_track.update_tuplets_from_chords();
+    left_hand_track.update_tuplets_from_chords(track.tuplets);
     return left_hand_track;
 }
 
-void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const std::vector<MidiNote> &left_hand_notes,
-                             const MidiTimeline<MidiChord>::iterator &it) {
-    MidiChord left_hand_chord = it->second;
+void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const std::vector<MidiNote> &left_hand_notes, MidiEventId chord_id,
+                             const MidiTimeline<MidiChord> &chords) {
+    MidiChord left_hand_chord = chords.event(chord_id);
     left_hand_chord.notes = left_hand_notes;
-    left_hand_chords.insert({it->first, left_hand_chord});
+    left_hand_chords.insert(chords.tick(chord_id), std::move(left_hand_chord));
 }
 
 void split_into_left_right_hands(muse::BTreeMultiMap<int, MTrack> &tracks) {

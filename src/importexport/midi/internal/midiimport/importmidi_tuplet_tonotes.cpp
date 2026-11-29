@@ -51,8 +51,7 @@ void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const Redu
 #endif
 
     if (!found_tuplets.empty()) {
-        auto &tuplet = const_cast<TupletData &>(found_tuplets.front()->second);
-        tuplet.elements.push_back(el); // add chord/rest to the tuplet
+        tuplets.event(found_tuplets.front()).elements.push_back(el); // add chord/rest to the tuplet
     }
 }
 
@@ -60,8 +59,8 @@ void create_tuplet_notes(Staff *staff, const MidiTimeline<TupletData> &tuplets) 
     Score *score = staff->score();
     const track_idx_t track = staff->idx() * ::mu::engraving::voices;
 
-    for (const auto &tuplet_event : tuplets) {
-        const auto &tuplet_data = tuplet_event.second;
+    for (MidiEventId id = tuplets.first(); id; id = tuplets.next(id)) {
+        const auto &tuplet_data = tuplets.event(id);
         if (tuplet_data.elements.empty()) {
             continue;
         }

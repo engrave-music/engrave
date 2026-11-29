@@ -46,14 +46,14 @@ int beats_in_bar(const ReducedFraction &bar_fraction) {
     return div.numerator() / div.denominator();
 }
 
-double find_chord_salience1(const std::pair<const ReducedFraction, MidiChord> &chord, double ticks_per_sec) {
+double find_chord_salience1(const ReducedFraction &on_time, const MidiChord &chord, double ticks_per_sec) {
     ReducedFraction duration(0, 1);
     int pitch = std::numeric_limits<int>::max();
     int velocity = 0;
 
-    for (const MidiNote &note : chord.second.notes) {
-        if (note.off_time - chord.first > duration) {
-            duration = note.off_time - chord.first;
+    for (const MidiNote &note : chord.notes) {
+        if (note.off_time - on_time > duration) {
+            duration = note.off_time - on_time;
         }
         if (note.pitch < pitch) {
             pitch = note.pitch;
@@ -79,9 +79,9 @@ double find_chord_salience1(const std::pair<const ReducedFraction, MidiChord> &c
     return duration_in_seconds * (c4 - pitch) * log(velocity);
 }
 
-double find_chord_salience2(const std::pair<const ReducedFraction, MidiChord> &chord, double) {
+double find_chord_salience2(const ReducedFraction &, const MidiChord &chord, double) {
     int velocity = 0;
-    for (const MidiNote &note : chord.second.notes) {
+    for (const MidiNote &note : chord.notes) {
         velocity += note.velo;
     }
     if (velocity <= 0) {
@@ -92,14 +92,15 @@ double find_chord_salience2(const std::pair<const ReducedFraction, MidiChord> &c
 }
 
 ::EventList prepare_chord_events(const MidiTimeline<MidiChord> &chords,
-                                 double (*find_chord_salience)(const std::pair<const ReducedFraction, MidiChord> &, double),
-                                 double ticks_per_sec) {
+                                 double (*find_chord_salience)(const ReducedFraction &, const MidiChord &, double), double ticks_per_sec) {
     ::EventList events;
     double min_salience = std::numeric_limits<double>::max();
-    for (const auto &chord : chords) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        const auto &on_time = chords.tick(id);
+        const auto &chord = chords.event(id);
         ::Event e;
-        e.time = chord.first.ticks() / ticks_per_sec;
-        e.salience = find_chord_salience(chord, ticks_per_sec);
+        e.time = on_time.ticks() / ticks_per_sec;
+        e.salience = find_chord_salience(on_time, chord, ticks_per_sec);
         if (e.salience < min_salience) {
             min_salience = e.salience;
         }
@@ -117,8 +118,8 @@ double find_chord_salience2(const std::pair<const ReducedFraction, MidiChord> &c
 
 ReducedFraction find_last_chord_tick(const MidiTimeline<MidiChord> &chords) {
     ReducedFraction last_off_time(0, 1);
-    for (const auto &chord : chords) {
-        for (const auto &note : chord.second.notes) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        for (const auto &note : chords.event(id).notes) {
             if (note.off_time > last_off_time) {
                 last_off_time = note.off_time;
             }
@@ -185,7 +186,7 @@ MidiOperations::HumanBeatData prepare_human_beat_data(const std::vector<double> 
         beat_data.beat_set.insert(MidiTempo::time2_tick(beat_time, ticks_per_sec));
     }
 
-    beat_data.first_chord_tick = chords.begin()->first;
+    beat_data.first_chord_tick = chords.tick(chords.first());
     beat_data.last_chord_tick = find_last_chord_tick(chords);
 
     add_first_beats(beat_data.beat_set, beat_data.first_chord_tick, beats_in_bar, beat_data.added_first_beats);
@@ -290,8 +291,8 @@ void set_time_sig(engraving::TimeSigMap *sigmap, const ReducedFraction &time_sig
 void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::TimeSigMap *sigmap, double ticks_per_sec) {
     const size_t min_beat_count = 8;
     const auto bar_fractions = find_time_signatures(ReducedFraction(sigmap->timesig(0).timesig()));
-    const std::vector<double (*)(const std::pair<const ReducedFraction, MidiChord> &, double)> salience_funcs = {find_chord_salience1,
-                                                                                                                 find_chord_salience2};
+    const std::vector<double (*)(const ReducedFraction &, const MidiChord &, double)> salience_funcs = {find_chord_salience1,
+                                                                                                        find_chord_salience2};
 
     // <match rank, beat data, comparator>
     muse::BTreeMap<double, MidiOperations::HumanBeatData, std::greater<double>> beat_results;
@@ -389,7 +390,7 @@ void adjust_chords_to_beats(muse::BTreeMultiMap<int, MTrack> &tracks) {
             }
             // do chord alignment according to recognized beats
             MidiTimeline<MidiChord> new_chords;
-            auto chord_it = chords.begin();
+            MidiEventId chord_id = chords.first();
             auto it = beats.begin();
             auto beat_start = *it;
             auto new_beat_start = ReducedFraction(0, 1);
@@ -401,21 +402,22 @@ void adjust_chords_to_beats(muse::BTreeMultiMap<int, MTrack> &tracks) {
 
                 const auto scale = new_beat_len / (beat_end - beat_start);
 
-                for (; chord_it != chords.end() && chord_it->first < beat_end; ++chord_it) {
-                    auto new_on_time_in_beat = (chord_it->first - beat_start) * scale;
+                for (; chord_id && chords.tick(chord_id) < beat_end; chord_id = chords.next(chord_id)) {
+                    auto new_on_time_in_beat = (chords.tick(chord_id) - beat_start) * scale;
                     // quantize to prevent ReducedFraction overflow
                     new_on_time_in_beat = Quantize::quantize_value(new_on_time_in_beat, MChord::min_allowed_duration());
-                    scale_off_times(chord_it->second.notes, beats, it, new_beat_start, new_beat_len);
+                    MidiChord &chord = chords.event(chord_id);
+                    scale_off_times(chord.notes, beats, it, new_beat_start, new_beat_len);
                     const auto new_on_time = new_beat_start + new_on_time_in_beat;
-                    for (auto &note : chord_it->second.notes) {
+                    for (auto &note : chord.notes) {
                         if (note.off_time - new_on_time < MChord::min_allowed_duration()) {
                             note.off_time = new_on_time + MChord::min_allowed_duration();
                         }
                     }
-                    new_chords.insert({new_on_time, chord_it->second});
+                    new_chords.insert(new_on_time, chord);
                 }
 
-                if (chord_it == chords.end()) {
+                if (!chord_id) {
                     break;
                 }
 

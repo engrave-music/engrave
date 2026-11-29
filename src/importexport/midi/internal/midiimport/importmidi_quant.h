@@ -35,19 +35,22 @@ struct MidiChord;
 struct MTrack;
 struct ReducedFraction;
 
+namespace MidiTuplet {
+struct TupletData;
+} // namespace MidiTuplet
+
 namespace Quantize {
 ReducedFraction quant_value_to_fraction(MidiOperations::QuantValue quant_value);
 MidiOperations::QuantValue fraction_to_quant_value(const ReducedFraction &fraction);
 MidiOperations::QuantValue default_quant_value_from_preferences();
 
-ReducedFraction find_quant_for_range(const MidiTimeline<MidiChord>::const_iterator &beg, const MidiTimeline<MidiChord>::const_iterator &end,
+ReducedFraction find_quant_for_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end,
                                      const ReducedFraction &basic_quant);
 
-ReducedFraction find_quantized_tuplet_chord_on_time(const std::pair<const ReducedFraction, MidiChord> &chord,
-                                                    const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio,
-                                                    const ReducedFraction &range_start);
+ReducedFraction find_quantized_tuplet_chord_on_time(const ReducedFraction &on_time, const ReducedFraction &tuplet_len,
+                                                    const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start);
 
-ReducedFraction find_quantized_chord_on_time(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &basic_quant);
+ReducedFraction find_quantized_chord_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 
 // <offTime, resulting quant>
 std::pair<ReducedFraction, ReducedFraction>
@@ -55,28 +58,27 @@ find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const Reduce
                                     const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start);
 
 // <offTime, resulting quant>
-std::pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const std::pair<const ReducedFraction, MidiChord> &chord,
-                                                                         const ReducedFraction &off_time,
+std::pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
                                                                          const ReducedFraction &basic_quant);
 
-ReducedFraction find_min_quantized_on_time(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &basic_quant);
+ReducedFraction find_min_quantized_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 
-ReducedFraction find_max_quantized_tuplet_off_time(const std::pair<const ReducedFraction, MidiChord> &chord,
+ReducedFraction find_max_quantized_tuplet_off_time(const ReducedFraction &on_time, const MidiChord &chord,
                                                    const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio,
                                                    const ReducedFraction &range_start);
 
-ReducedFraction find_max_quantized_off_time(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &basic_quant);
+ReducedFraction find_max_quantized_off_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 
-ReducedFraction find_on_time_tuplet_quant_error(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &tuplet_len,
+ReducedFraction find_on_time_tuplet_quant_error(const ReducedFraction &on_time, const ReducedFraction &tuplet_len,
                                                 const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start);
 
-ReducedFraction find_on_time_quant_error(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &basic_quant);
+ReducedFraction find_on_time_quant_error(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 
 ReducedFraction find_off_time_tuplet_quant_error(const ReducedFraction &on_time, const ReducedFraction &off_time,
                                                  const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio,
                                                  const ReducedFraction &range_start);
 
-ReducedFraction find_off_time_quant_error(const std::pair<const ReducedFraction, MidiChord> &chord, const ReducedFraction &off_time,
+ReducedFraction find_off_time_quant_error(const ReducedFraction &on_time, const ReducedFraction &off_time,
                                           const ReducedFraction &basic_quant);
 
 void set_if_human_performance(const muse::BTreeMultiMap<int, MTrack> &tracks, engraving::TimeSigMap *sigmap);
@@ -87,7 +89,8 @@ ReducedFraction quant_for_len(const ReducedFraction &note_len, const ReducedFrac
 
 ReducedFraction quantize_to_large(const ReducedFraction &time, const ReducedFraction &quant);
 
-void quantize_chords(MidiTimeline<MidiChord> &chords, const engraving::TimeSigMap *sigmap, const ReducedFraction &basic_quant);
+void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                     const engraving::TimeSigMap *sigmap, const ReducedFraction &basic_quant);
 } // namespace Quantize
 } // namespace mu::iex::midi
 

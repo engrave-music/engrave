@@ -73,12 +73,12 @@ bool have_common_chords(int i, int j, const std::vector<TupletInfo> &tuplets) {
     if (tuplets.empty()) {
         return false;
     }
-    muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> used_chords;
+    muse::HashSet<MidiEventId> used_chords;
     for (const auto &chord : tuplets[i].chords) {
-        used_chords.insert(&*chord.second);
+        used_chords.insert(chord.second);
     }
     for (const auto &chord : tuplets[j].chords) {
-        if (used_chords.find(&*chord.second) != used_chords.end()) {
+        if (used_chords.find(chord.second) != used_chords.end()) {
             return true;
         }
     }
@@ -125,7 +125,8 @@ void remove_useless_tuplets(std::vector<TupletInfo> &tuplets) {
     }
 }
 
-muse::BTreeSet<int> find_longest_uncommon_group(const std::vector<TupletInfo> &tuplets, const ReducedFraction &basic_quant) {
+muse::BTreeSet<int> find_longest_uncommon_group(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
+                                                const ReducedFraction &basic_quant) {
     struct TInfo {
         bool operator<(const TInfo &other) const {
             if (off_time < other.off_time) {
@@ -147,7 +148,7 @@ muse::BTreeSet<int> find_longest_uncommon_group(const std::vector<TupletInfo> &t
     std::vector<TInfo> info;
     for (size_t i = 0; i != tuplets.size(); ++i) {
         const auto &tuplet = tuplets[i];
-        const auto interval = tuplet_interval(tuplet, basic_quant);
+        const auto interval = tuplet_interval(tuplet, chords, basic_quant);
         info.push_back({interval.first, interval.second, static_cast<int>(i)});
     }
 
@@ -179,14 +180,14 @@ struct TupletCommon {
     muse::BTreeSet<int> common_indexes;
 };
 
-bool are_in_commons(const TupletInfo &t1, const TupletInfo &t2) {
+bool are_in_commons(const TupletInfo &t1, const TupletInfo &t2, const MidiTimeline<MidiChord> &chords) {
     for (auto it1 = t1.chords.begin(); it1 != t1.chords.end(); ++it1) {
         for (auto it2 = t2.chords.begin(); it2 != t2.chords.end(); ++it2) {
-            if (&*it1->second != &*it2->second) {
+            if (it1->second != it2->second) {
                 continue;
             }
             if (t1.first_chord_index != 0 || t2.first_chord_index != 0 || it1 != t1.chords.begin() || it2 != t2.chords.begin() ||
-                !is_more_tuplet_voices_allowed(1, it1->second->second.notes.size())) {
+                !is_more_tuplet_voices_allowed(1, chords.event(it1->second).notes.size())) {
                 return true;
             }
         }
@@ -194,12 +195,12 @@ bool are_in_commons(const TupletInfo &t1, const TupletInfo &t2) {
     return false;
 }
 
-std::vector<TupletCommon> find_tuplet_commons(const std::vector<TupletInfo> &tuplets) {
+std::vector<TupletCommon> find_tuplet_commons(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords) {
     std::vector<TupletCommon> tuplet_commons(tuplets.size());
 
     for (size_t i = 0; i != tuplets.size() - 1; ++i) {
         for (size_t j = i + 1; j != tuplets.size(); ++j) {
-            if (are_in_commons(tuplets[i], tuplets[j])) {
+            if (are_in_commons(tuplets[i], tuplets[j], chords)) {
                 tuplet_commons[i].common_indexes.insert(int(j));
             }
         }
@@ -228,13 +229,13 @@ bool is_in_common_indexes(int index_to_check, const std::vector<int> &selected_t
     return false;
 }
 
-TupletErrorResult find_tuplet_error(const std::vector<int> &tuplet_indexes, const std::vector<TupletInfo> &tuplets, size_t voice_count,
-                                    const ReducedFraction &basic_quant) {
+TupletErrorResult find_tuplet_error(const std::vector<int> &tuplet_indexes, const std::vector<TupletInfo> &tuplets,
+                                    const MidiTimeline<MidiChord> &chords, size_t voice_count, const ReducedFraction &basic_quant) {
     ReducedFraction sum_error{0, 1};
     ReducedFraction sum_length_of_rests{0, 1};
     size_t sum_chord_count = 0;
     int sum_chord_places = 0;
-    muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> used_chords;
+    muse::HashSet<MidiEventId> used_chords;
     std::vector<char> used_indexes(tuplets.size(), 0);
 
     for (int i : tuplet_indexes) {
@@ -247,7 +248,7 @@ TupletErrorResult find_tuplet_error(const std::vector<int> &tuplet_indexes, cons
 
         used_indexes[i] = 1;
         for (const auto &chord : tuplet.chords) {
-            used_chords.insert(&*chord.second);
+            used_chords.insert(chord.second);
         }
     }
     // add quant error of all chords excluded from tuplets
@@ -257,10 +258,10 @@ TupletErrorResult find_tuplet_error(const std::vector<int> &tuplet_indexes, cons
         }
         const auto &tuplet = tuplets[i];
         for (const auto &chord : tuplet.chords) {
-            if (used_chords.find(&*chord.second) != used_chords.end()) {
+            if (used_chords.find(chord.second) != used_chords.end()) {
                 continue;
             }
-            sum_error += Quantize::find_on_time_quant_error(*chord.second, basic_quant);
+            sum_error += Quantize::find_on_time_quant_error(chords.tick(chord.second), chords.event(chord.second), basic_quant);
         }
     }
 
@@ -313,19 +314,19 @@ int find_available_voice(size_t tuplet_index, const std::vector<std::pair<Reduce
     return voice;
 }
 
-muse::HashMap<std::pair<const ReducedFraction, MidiChord> *, int> prepare_used_first_chords(const std::vector<int> &selected_tuplets,
-                                                                                            const std::vector<TupletInfo> &tuplets) {
-    muse::HashMap<std::pair<const ReducedFraction, MidiChord> *, int> used_first_chords;
+muse::HashMap<MidiEventId, int> prepare_used_first_chords(const std::vector<int> &selected_tuplets,
+                                                          const std::vector<TupletInfo> &tuplets) {
+    muse::HashMap<MidiEventId, int> used_first_chords;
     for (int i : selected_tuplets) {
         if (tuplets[i].first_chord_index != 0) {
             continue;
         }
         const auto first_chord = tuplets[i].chords.begin();
-        const auto it = used_first_chords.find(&*first_chord->second);
+        const auto it = used_first_chords.find(first_chord->second);
         if (it != used_first_chords.end()) {
             ++(it->second);
         } else {
-            used_first_chords.insert({&*first_chord->second, 1});
+            used_first_chords.insert({first_chord->second, 1});
         }
     }
 
@@ -345,16 +346,16 @@ std::vector<int> find_unused_indexes(const std::vector<int> &selected_tuplets) {
     return unused_indexes;
 }
 
-bool can_use_index(int index_to_check, const std::vector<TupletInfo> &tuplets,
+bool can_use_index(int index_to_check, const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
                    const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
                    const muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
-                   const muse::HashMap<std::pair<const ReducedFraction, MidiChord> *, int> &used_first_chords) {
+                   const muse::HashMap<MidiEventId, int> &used_first_chords) {
     const auto &tuplet = tuplets[index_to_check];
     // check tuplets for common 1st chord
     if (tuplet.first_chord_index == 0) {
         const auto first_chord = tuplet.chords.begin();
-        const auto it = used_first_chords.find(&*first_chord->second);
-        if (it != used_first_chords.end() && !is_more_tuplet_voices_allowed(it->second, it->first->second.notes.size())) {
+        const auto it = used_first_chords.find(first_chord->second);
+        if (it != used_first_chords.end() && !is_more_tuplet_voices_allowed(it->second, chords.event(it->first).notes.size())) {
             return false;
         }
     }
@@ -379,22 +380,22 @@ bool are_tuplet_chords_empty(const std::vector<TupletInfo> &tuplets) {
 }
 
 template <typename Iter>
-bool validate_selected_tuplets(Iter begin_it, Iter end_it, const std::vector<TupletInfo> &tuplets) {
-    // <chord address, used voices>
-    muse::HashMap<std::pair<const ReducedFraction, MidiChord> *, size_t> used_chords;
+bool validate_selected_tuplets(Iter begin_it, Iter end_it, const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords) {
+    // <chord id, used voices>
+    muse::HashMap<MidiEventId, size_t> used_chords;
     for (auto index_it = begin_it; index_it != end_it; ++index_it) {
         const auto &tuplet = tuplets[*index_it];
-        const auto &chords = tuplet.chords;
-        for (auto it = chords.begin(); it != chords.end(); ++it) {
+        const auto &tuplet_chords = tuplet.chords;
+        for (auto it = tuplet_chords.begin(); it != tuplet_chords.end(); ++it) {
             bool is_first_chord = (tuplet.first_chord_index == 0 && it == tuplet.chords.begin());
-            const auto fit = used_chords.find(&*(it->second));
+            const auto fit = used_chords.find(it->second);
             if (fit == used_chords.end()) {
-                used_chords.insert({&*(it->second), is_first_chord ? 1 : engraving::voices});
+                used_chords.insert({it->second, is_first_chord ? 1 : engraving::voices});
             } else {
                 if (!is_first_chord) {
                     return false;
                 }
-                if (!is_more_tuplet_voices_allowed(static_cast<int>(fit->second), it->second->second.notes.size())) {
+                if (!is_more_tuplet_voices_allowed(static_cast<int>(fit->second), chords.event(it->second).notes.size())) {
                     return false;
                 }
                 ++(fit->second);
@@ -408,10 +409,11 @@ bool validate_selected_tuplets(Iter begin_it, Iter end_it, const std::vector<Tup
 
 void try_update_best_indexes(std::vector<int> &best_tuplet_indexes, TupletErrorResult &min_current_error,
                              const std::vector<int> &selected_tuplets, const std::vector<TupletInfo> &tuplets,
+                             const MidiTimeline<MidiChord> &chords,
                              const muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
                              const ReducedFraction &basic_quant) {
     const size_t voice_count = voice_intervals.size();
-    const auto error = find_tuplet_error(selected_tuplets, tuplets, voice_count, basic_quant);
+    const auto error = find_tuplet_error(selected_tuplets, tuplets, chords, voice_count, basic_quant);
     if (!min_current_error.is_initialized() || error < min_current_error) {
         min_current_error = error;
         best_tuplet_indexes = selected_tuplets;
@@ -487,7 +489,7 @@ private:
 
 void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tuplets, std::vector<int> &best_tuplet_indexes,
                       TupletErrorResult &min_current_error, const std::vector<TupletCommon> &tuplet_commons,
-                      const std::vector<TupletInfo> &tuplets,
+                      const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
                       const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals, size_t commons_size,
                       const ReducedFraction &basic_quant) {
     while (!valid_tuplets.empty()) {
@@ -502,7 +504,7 @@ void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tu
             selected_tuplets.push_back(int(index));
         }
 #ifndef NDEBUG
-        assert(validate_selected_tuplets(selected_tuplets.begin(), selected_tuplets.end(), tuplets));
+        assert(validate_selected_tuplets(selected_tuplets.begin(), selected_tuplets.end(), tuplets, chords));
 #endif
 
         const auto voice_intervals = prepare_voice_intervals(selected_tuplets, tuplet_intervals);
@@ -516,13 +518,14 @@ void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tu
             bool can_add_more_indexes = false;
             for (size_t i = 0; i != commons_size; ++i) {
                 if (!is_in_common_indexes(int(i), selected_tuplets, tuplet_commons) &&
-                    can_use_index(int(i), tuplets, tuplet_intervals, voice_intervals, used_first_chords)) {
+                    can_use_index(int(i), tuplets, chords, tuplet_intervals, voice_intervals, used_first_chords)) {
                     can_add_more_indexes = true;
                     break;
                 }
             }
             if (!can_add_more_indexes) {
-                try_update_best_indexes(best_tuplet_indexes, min_current_error, selected_tuplets, tuplets, voice_intervals, basic_quant);
+                try_update_best_indexes(best_tuplet_indexes, min_current_error, selected_tuplets, tuplets, chords, voice_intervals,
+                                        basic_quant);
             }
             return;
         }
@@ -539,7 +542,7 @@ void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tu
             }
         }
         for (int i = valid_tuplets.first(); valid_tuplets.is_valid(i);) {
-            if (!can_use_index(i, tuplets, tuplet_intervals, voice_intervals, used_first_chords)) {
+            if (!can_use_index(i, tuplets, chords, tuplet_intervals, voice_intervals, used_first_chords)) {
                 i = valid_tuplets.exclude(i);
                 continue;
             }
@@ -550,16 +553,17 @@ void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tu
             bool can_add_more_indexes = false;
             for (int i : unused_indexes) {
                 if (!is_in_common_indexes(i, selected_tuplets, tuplet_commons) &&
-                    can_use_index(i, tuplets, tuplet_intervals, voice_intervals, used_first_chords)) {
+                    can_use_index(i, tuplets, chords, tuplet_intervals, voice_intervals, used_first_chords)) {
                     can_add_more_indexes = true;
                     break;
                 }
             }
             if (!can_add_more_indexes) {
-                try_update_best_indexes(best_tuplet_indexes, min_current_error, selected_tuplets, tuplets, voice_intervals, basic_quant);
+                try_update_best_indexes(best_tuplet_indexes, min_current_error, selected_tuplets, tuplets, chords, voice_intervals,
+                                        basic_quant);
             }
         } else {
-            find_next_tuplet(selected_tuplets, valid_tuplets, best_tuplet_indexes, min_current_error, tuplet_commons, tuplets,
+            find_next_tuplet(selected_tuplets, valid_tuplets, best_tuplet_indexes, min_current_error, tuplet_commons, tuplets, chords,
                              tuplet_intervals, commons_size, basic_quant);
         }
 
@@ -585,16 +589,16 @@ void move_uncommon_tuplets_to_end(std::vector<TupletInfo> &tuplets, muse::BTreeS
 }
 
 std::vector<int> find_best_tuplets(const std::vector<TupletCommon> &tuplet_commons, const std::vector<TupletInfo> &tuplets,
-                                   size_t commons_size, const ReducedFraction &basic_quant) {
+                                   const MidiTimeline<MidiChord> &chords, size_t commons_size, const ReducedFraction &basic_quant) {
     std::vector<int> best_tuplet_indexes;
     std::vector<int> selected_tuplets;
     TupletErrorResult min_current_error;
-    const auto tuplet_intervals = find_tuplet_intervals(tuplets, basic_quant);
+    const auto tuplet_intervals = find_tuplet_intervals(tuplets, chords, basic_quant);
 
     ValidTuplets valid_tuplets(int(tuplets.size()));
 
-    find_next_tuplet(selected_tuplets, valid_tuplets, best_tuplet_indexes, min_current_error, tuplet_commons, tuplets, tuplet_intervals,
-                     commons_size, basic_quant);
+    find_next_tuplet(selected_tuplets, valid_tuplets, best_tuplet_indexes, min_current_error, tuplet_commons, tuplets, chords,
+                     tuplet_intervals, commons_size, basic_quant);
 
     return best_tuplet_indexes;
 }
@@ -630,7 +634,7 @@ void remove_extra_tuplets(std::vector<TupletInfo> &tuplets) {
 // in the case if there are enough notes in this first chord
 // to be split into different voices
 
-void filter_tuplets(std::vector<TupletInfo> &tuplets, const ReducedFraction &basic_quant) {
+void filter_tuplets(std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant) {
     if (tuplets.empty()) {
         return;
     }
@@ -640,20 +644,20 @@ void filter_tuplets(std::vector<TupletInfo> &tuplets, const ReducedFraction &bas
     remove_useless_tuplets(tuplets);
     remove_extra_tuplets(tuplets);
 
-    muse::BTreeSet<int> uncommons = find_longest_uncommon_group(tuplets, basic_quant);
+    muse::BTreeSet<int> uncommons = find_longest_uncommon_group(tuplets, chords, basic_quant);
 #ifndef NDEBUG
-    assert(validate_selected_tuplets(uncommons.begin(), uncommons.end(), tuplets));
+    assert(validate_selected_tuplets(uncommons.begin(), uncommons.end(), tuplets, chords));
 #endif
     size_t commons_size = tuplets.size();
     if (uncommons.size() > 1) {
         commons_size -= uncommons.size();
         move_uncommon_tuplets_to_end(tuplets, uncommons);
     }
-    const auto tuplet_commons = find_tuplet_commons(tuplets);
+    const auto tuplet_commons = find_tuplet_commons(tuplets, chords);
 
-    const std::vector<int> best_indexes = find_best_tuplets(tuplet_commons, tuplets, commons_size, basic_quant);
+    const std::vector<int> best_indexes = find_best_tuplets(tuplet_commons, tuplets, chords, commons_size, basic_quant);
 #ifndef NDEBUG
-    assert(validate_selected_tuplets(best_indexes.begin(), best_indexes.end(), tuplets));
+    assert(validate_selected_tuplets(best_indexes.begin(), best_indexes.end(), tuplets, chords));
 #endif
     std::vector<TupletInfo> new_tuplets;
     for (int i : best_indexes) {

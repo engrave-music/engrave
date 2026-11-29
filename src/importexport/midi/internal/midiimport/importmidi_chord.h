@@ -43,7 +43,7 @@ struct MidiNote {
     bool staccato = false;
     bool is_in_tuplet = false;
     // for offTime quantization
-    MidiTimeline<MidiTuplet::TupletData>::iterator tuplet;
+    MidiEventId tuplet;
     // for notation simplification - final quant value
     ReducedFraction off_time_quant = ReducedFraction(-1, 1); // invalid by default
     // to assign lyrics
@@ -56,7 +56,7 @@ struct MidiChord {
     bool is_in_tuplet = false;
     int bar_index = -1;
     // for onTime quantization
-    MidiTimeline<MidiTuplet::TupletData>::iterator tuplet;
+    MidiEventId tuplet;
 
     bool is_staccato() const {
         for (const auto &note : notes) {
@@ -73,43 +73,19 @@ struct MTrack;
 namespace MChord {
 bool is_grand_staff_program(GM1Program);
 
-MidiTimeline<MidiChord>::iterator find_first_chord_in_range(MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
-                                                            const ReducedFraction &end_range_tick);
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
+                                      const ReducedFraction &end_range_tick);
 
-MidiTimeline<MidiChord>::const_iterator find_first_chord_in_range(const MidiTimeline<MidiChord> &chords,
-                                                                  const ReducedFraction &start_range_tick,
-                                                                  const ReducedFraction &end_range_tick);
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
+                                      const ReducedFraction &end_range_tick, MidiEventId start_chord_id, MidiEventId end_chord_id);
 
-template <typename Iter>
-Iter find_first_chord_in_range(const ReducedFraction &start_range_tick, const ReducedFraction &end_range_tick, const Iter &start_chord_it,
-                               const Iter &end_chord_it) {
-    auto it = start_chord_it;
-    for (; it != end_chord_it; ++it) {
-        if (it->first >= start_range_tick) {
-            if (it->first >= end_range_tick) {
-                it = end_chord_it;
-            }
-            break;
-        }
-    }
-    return it;
-}
-
-template <typename Iter>
-Iter find_end_chord_in_range(const ReducedFraction &end_range_tick, const Iter &start_chord_it, const Iter &end_chord_it) {
-    auto it = start_chord_it;
-    for (; it != end_chord_it; ++it) {
-        if (it->first >= end_range_tick) {
-            break;
-        }
-    }
-    return it;
-}
+MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &end_range_tick,
+                                    MidiEventId start_chord_id, MidiEventId end_chord_id);
 
 ReducedFraction min_note_off_time(const std::vector<MidiNote> &notes);
 ReducedFraction max_note_off_time(const std::vector<MidiNote> &notes);
-ReducedFraction min_note_len(const std::pair<const ReducedFraction, MidiChord> &chord);
-ReducedFraction max_note_len(const std::pair<const ReducedFraction, MidiChord> &chord);
+ReducedFraction min_note_len(const ReducedFraction &on_time, const MidiChord &chord);
+ReducedFraction max_note_len(const ReducedFraction &on_time, const MidiChord &chord);
 
 const ReducedFraction &min_allowed_duration();
 ReducedFraction find_min_duration(const ReducedFraction &on_time, const std::vector<MidiChord> &midi_chords, const ReducedFraction &length);
@@ -129,10 +105,8 @@ int chord_average_pitch(const std::vector<MidiNote> &notes);
 
 ReducedFraction find_max_chord_length(const MidiTimeline<MidiChord> &chords);
 
-std::vector<MidiTimeline<MidiChord>::const_iterator> find_chords_for_time_range(int voice, const ReducedFraction &on_time,
-                                                                                const ReducedFraction &off_time,
-                                                                                const MidiTimeline<MidiChord> &chords,
-                                                                                const ReducedFraction &max_chord_length);
+std::vector<MidiEventId> find_chords_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
+                                                    const MidiTimeline<MidiChord> &chords, const ReducedFraction &max_chord_length);
 
 void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &last_tick,
                      const engraving::TimeSigMap *sigmap);

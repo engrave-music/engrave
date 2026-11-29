@@ -68,48 +68,46 @@ bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const std::vect
 bool is_tuplet_useless(int voice, const ReducedFraction &on_time, const ReducedFraction &len, const ReducedFraction &max_chord_length,
                        const MidiTimeline<MidiChord> &chords);
 
-MidiTimeline<TupletData>::iterator remove_tuplet(const MidiTimeline<TupletData>::iterator &tuplet_it, MidiTimeline<TupletData> &tuplets,
-                                                 const ReducedFraction &max_chord_length, MidiTimeline<MidiChord> &chords);
+MidiEventId remove_tuplet(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
+                          MidiTimeline<MidiChord> &chords);
 
-MidiTimeline<TupletData>::iterator remove_tuplet_if_empty(const MidiTimeline<TupletData>::iterator &tuplet_it,
-                                                          MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
-                                                          MidiTimeline<MidiChord> &chords);
+MidiEventId remove_tuplet_if_empty(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
+                                   MidiTimeline<MidiChord> &chords);
 
 const TupletInfo &tuplet_from_id(int id, const std::vector<TupletInfo> &tuplets);
 TupletInfo &tuplet_from_id(int id, std::vector<TupletInfo> &tuplets);
 
-std::pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const ReducedFraction &basic_quant);
+std::pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
+                                                            const ReducedFraction &basic_quant);
 
-std::vector<std::pair<ReducedFraction, ReducedFraction>> find_tuplet_intervals(const std::vector<TupletInfo> &tuplets,
-                                                                               const ReducedFraction &basic_quant);
+std::vector<std::pair<ReducedFraction, ReducedFraction>>
+find_tuplet_intervals(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 
 std::vector<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedFraction &bar_start_tick,
                                                          const ReducedFraction &duration_on_time, const ReducedFraction &duration_len,
                                                          const MidiTimeline<TupletData> &tuplet_events);
 
-std::vector<MidiTimeline<TupletData>::const_iterator> find_tuplets_for_time_range(int voice, const ReducedFraction &on_time,
-                                                                                  const ReducedFraction &len,
-                                                                                  const MidiTimeline<TupletData> &tuplet_events,
-                                                                                  bool strict_comparison);
+std::vector<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &len,
+                                                     const MidiTimeline<TupletData> &tuplet_events, bool strict_comparison);
 
-MidiTimeline<TupletData>::iterator find_tuplet_containing_time(int voice, const ReducedFraction &time,
-                                                               MidiTimeline<TupletData> &tuplet_events, bool strict_comparison);
+MidiEventId find_tuplet_containing_time(int voice, const ReducedFraction &time, const MidiTimeline<TupletData> &tuplet_events,
+                                        bool strict_comparison);
 
 // Find tuplets and set bar indexes
 
 void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord> &chords, const engraving::TimeSigMap *sigmap,
                       const ReducedFraction &basic_quant);
 
-ReducedFraction find_on_time_between_chords(const std::pair<const ReducedFraction, MidiChord> &chord, const MidiTimeline<MidiChord> &chords,
-                                            const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
+ReducedFraction find_on_time_between_chords(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
+                                            const ReducedFraction &bar_start);
 
 #ifndef NDEBUG
 
 bool are_all_tuplets_referenced(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events);
 
-bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords);
+bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events);
 
-bool is_tuplet_range_ok(const std::pair<const ReducedFraction, MidiChord> &chord, const MidiTimeline<TupletData> &tuplets);
+bool is_tuplet_range_ok(const ReducedFraction &chord_on_time, const MidiChord &chord, const MidiTimeline<TupletData> &tuplets);
 
 bool are_tuplet_ranges_ok(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplets);
 

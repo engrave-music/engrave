@@ -39,8 +39,8 @@ namespace mu::iex::midi { namespace MidiDrum {
 #ifndef NDEBUG
 
 bool have_non_zero_voices(const MidiTimeline<MidiChord> &chords) {
-    for (const auto &chord_event : chords) {
-        if (chord_event.second.voice != 0) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        if (chords.event(id).voice != 0) {
             return false;
         }
     }
@@ -49,8 +49,8 @@ bool have_non_zero_voices(const MidiTimeline<MidiChord> &chords) {
 
 #endif
 
-void split_chord(MidiTimeline<MidiChord>::iterator &chord_it, const muse::HashSet<int> &notes_to_move, MidiTimeline<MidiChord> &chords) {
-    MidiChord &chord = chord_it->second;
+void split_chord(MidiEventId &chord_id, const muse::HashSet<int> &notes_to_move, MidiTimeline<MidiChord> &chords) {
+    MidiChord &chord = chords.event(chord_id);
     auto &notes = chord.notes;
 
     if (notes_to_move.size() == notes.size()) { // just move chord to another voice
@@ -73,7 +73,7 @@ void split_chord(MidiTimeline<MidiChord>::iterator &chord_it, const muse::HashSe
         assert(!notes.empty());
         assert(!new_chord.notes.empty());
 
-        chord_it = chords.insert({chord_it->first, new_chord});
+        chord_id = chords.insert(chords.tick(chord_id), std::move(new_chord));
     }
 }
 
@@ -95,8 +95,8 @@ void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks) {
         assert(MChord::are_on_time_values_different(chords));
         assert(have_non_zero_voices(chords));
 #endif
-        for (auto chord_it = chords.begin(); chord_it != chords.end(); ++chord_it) {
-            auto &notes = chord_it->second.notes;
+        for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
+            auto &notes = chords.event(chord_id).notes;
             // search for the drumset pitches with voice = 1
             muse::HashSet<int> notes_to_move;
             for (int i = 0; i != static_cast<int>(notes.size()); ++i) {
@@ -109,7 +109,7 @@ void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks) {
                 continue;
             }
 
-            split_chord(chord_it, notes_to_move, chords);
+            split_chord(chord_id, notes_to_move, chords);
         }
     }
 }
@@ -136,16 +136,16 @@ muse::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
         return new_tracks;
     }
 
-    for (const auto &chord_event : drum_track.chords) {
-        const auto &on_time = chord_event.first;
-        const MidiChord &chord = chord_event.second;
+    for (MidiEventId id = drum_track.chords.first(); id; id = drum_track.chords.next(id)) {
+        const auto &on_time = drum_track.chords.tick(id);
+        const MidiChord &chord = drum_track.chords.event(id);
 
         for (const auto &note : chord.notes) {
             MidiChord new_chord(chord);
             new_chord.notes.clear();
             new_chord.notes.push_back(note);
             MTrack &new_track = get_new_track(new_tracks, drum_track, note.pitch);
-            new_track.chords.insert({on_time, new_chord});
+            new_track.chords.insert(on_time, std::move(new_chord));
         }
     }
 

@@ -106,23 +106,38 @@ bool is_grand_staff_program(GM1Program program) {
     return muse::contains(grand_staff_programs, program);
 }
 
-MidiTimeline<MidiChord>::iterator find_first_chord_in_range(MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
-                                                            const ReducedFraction &end_range_tick) {
-    auto iter = chords.lower_bound(start_range_tick);
-    if (iter != chords.end() && iter->first >= end_range_tick) {
-        iter = chords.end();
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
+                                      const ReducedFraction &end_range_tick) {
+    MidiEventId id = chords.lower_bound(start_range_tick);
+    if (id && chords.tick(id) >= end_range_tick) {
+        id = {};
     }
-    return iter;
+    return id;
 }
 
-MidiTimeline<MidiChord>::const_iterator find_first_chord_in_range(const MidiTimeline<MidiChord> &chords,
-                                                                  const ReducedFraction &start_range_tick,
-                                                                  const ReducedFraction &end_range_tick) {
-    auto iter = chords.lower_bound(start_range_tick);
-    if (iter != chords.end() && iter->first >= end_range_tick) {
-        iter = chords.end();
+MidiEventId find_first_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &start_range_tick,
+                                      const ReducedFraction &end_range_tick, MidiEventId start_chord_id, MidiEventId end_chord_id) {
+    MidiEventId id = start_chord_id;
+    for (; id != end_chord_id; id = chords.next(id)) {
+        if (chords.tick(id) >= start_range_tick) {
+            if (chords.tick(id) >= end_range_tick) {
+                id = end_chord_id;
+            }
+            break;
+        }
     }
-    return iter;
+    return id;
+}
+
+MidiEventId find_end_chord_in_range(const MidiTimeline<MidiChord> &chords, const ReducedFraction &end_range_tick,
+                                    MidiEventId start_chord_id, MidiEventId end_chord_id) {
+    MidiEventId id = start_chord_id;
+    for (; id != end_chord_id; id = chords.next(id)) {
+        if (chords.tick(id) >= end_range_tick) {
+            break;
+        }
+    }
+    return id;
 }
 
 const ReducedFraction &min_allowed_duration() {
@@ -154,14 +169,14 @@ ReducedFraction max_note_off_time(const std::vector<MidiNote> &notes) {
     return max_off_time;
 }
 
-ReducedFraction min_note_len(const std::pair<const ReducedFraction, MidiChord> &chord) {
-    const auto min_off_time = min_note_off_time(chord.second.notes);
-    return min_off_time - chord.first;
+ReducedFraction min_note_len(const ReducedFraction &on_time, const MidiChord &chord) {
+    const auto min_off_time = min_note_off_time(chord.notes);
+    return min_off_time - on_time;
 }
 
-ReducedFraction max_note_len(const std::pair<const ReducedFraction, MidiChord> &chord) {
-    const auto max_off_time = max_note_off_time(chord.second.notes);
-    return max_off_time - chord.first;
+ReducedFraction max_note_len(const ReducedFraction &on_time, const MidiChord &chord) {
+    const auto max_off_time = max_note_off_time(chord.notes);
+    return max_off_time - on_time;
 }
 
 void remove_overlapping_notes(std::vector<MidiNote> &notes) {
@@ -186,26 +201,28 @@ void remove_overlapping_notes(std::vector<MidiNote> &notes) {
 void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         auto &chords = track.second.chords;
+        const auto &tuplets = track.second.tuplets;
         if (chords.empty()) {
             continue;
         }
 #ifndef NDEBUG
-        assert(MidiTuplet::are_tuplet_ranges_ok(chords, track.second.tuplets));
+        assert(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
 #endif
-        for (auto i1 = chords.begin(); i1 != chords.end();) {
-            const auto &on_time1 = i1->first;
-            auto &chord1 = i1->second;
+        for (MidiEventId i1 = chords.first(); i1;) {
+            const auto &on_time1 = chords.tick(i1);
+            auto &chord1 = chords.event(i1);
             remove_overlapping_notes(chord1.notes);
 
             for (auto note1_it = chord1.notes.begin(); note1_it != chord1.notes.end();) {
                 auto &note1 = *note1_it;
 
-                for (auto i2 = std::next(i1); i2 != chords.end(); ++i2) {
-                    const auto &on_time2 = i2->first;
+                bool overlap_found = false;
+                for (MidiEventId i2 = chords.next(i1); i2 && !overlap_found; i2 = chords.next(i2)) {
+                    const auto &on_time2 = chords.tick(i2);
                     if (on_time2 >= note1.off_time) {
                         break;
                     }
-                    auto &chord2 = i2->second;
+                    auto &chord2 = chords.event(i2);
                     if (chord1.voice != chord2.voice) {
                         continue;
                     }
@@ -216,7 +233,7 @@ void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
                         // overlapping notes found
                         note1.off_time = on_time2;
                         if (!note1.is_in_tuplet && chord2.is_in_tuplet) {
-                            if (note1.off_time > chord2.tuplet->second.on_time) {
+                            if (note1.off_time > tuplets.event(chord2.tuplet).on_time) {
                                 note1.is_in_tuplet = true;
                                 note1.tuplet = chord2.tuplet;
                             }
@@ -224,7 +241,7 @@ void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
                             note1.is_in_tuplet = false;
                         }
 
-                        i2 = std::prev(chords.end());
+                        overlap_found = true;
                         break;
                     }
                 }
@@ -239,7 +256,7 @@ void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
                 i1 = chords.erase(i1);
                 continue;
             }
-            ++i1;
+            i1 = chords.next(i1);
         }
 
         MidiTuplet::remove_empty_tuplets(track.second);
@@ -254,11 +271,13 @@ void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
 // check for equal on time values with the same voice that is invalid
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
     muse::BTreeMap<ReducedFraction, int> on_time_voices;
-    for (const auto &chord_event : chords) {
-        const auto it = on_time_voices.find(chord_event.first);
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        const auto &on_time = chords.tick(id);
+        const int voice = chords.event(id).voice;
+        const auto it = on_time_voices.find(on_time);
         if (it == on_time_voices.end()) {
-            on_time_voices.insert({chord_event.first, chord_event.second.voice});
-        } else if (chord_event.second.voice == it->second) {
+            on_time_voices.insert({on_time, voice});
+        } else if (voice == it->second) {
             return false;
         }
     }
@@ -266,8 +285,8 @@ bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
 }
 
 bool are_notes_long_enough(const MidiTimeline<MidiChord> &chords) {
-    for (const auto &chord : chords) {
-        if (min_note_len(chord) < min_allowed_duration()) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        if (min_note_len(chords.tick(id), chords.event(id)) < min_allowed_duration()) {
             return false;
         }
     }
@@ -276,8 +295,8 @@ bool are_notes_long_enough(const MidiTimeline<MidiChord> &chords) {
 
 bool are_bar_indexes_successive(const MidiTimeline<MidiChord> &chords) {
     int bar_index = 0;
-    for (const auto &chord : chords) {
-        const MidiChord &c = chord.second;
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        const MidiChord &c = chords.event(id);
         if (c.bar_index < 0) {
             return false;
         }
@@ -290,8 +309,8 @@ bool are_bar_indexes_successive(const MidiTimeline<MidiChord> &chords) {
 }
 
 bool is_last_tick_valid(const ReducedFraction &last_tick, const MidiTimeline<MidiChord> &chords) {
-    for (const auto &chord : chords) {
-        if (max_note_off_time(chord.second.notes) > last_tick) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        if (max_note_off_time(chords.event(id).notes) > last_tick) {
             return false;
         }
     }
@@ -308,8 +327,8 @@ bool is_last_tick_valid(const ReducedFraction &last_tick, const muse::BTreeMulti
 }
 
 bool are_bar_indexes_set(const MidiTimeline<MidiChord> &chords) {
-    for (const auto &chord : chords) {
-        if (chord.second.bar_index == -1) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        if (chords.event(id).bar_index == -1) {
             return false;
         }
     }
@@ -393,36 +412,39 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
 
     set_to_negative(current_chord_start, cur_thresh_time, max_off_time); // invalidate
 
-    for (auto it = chords.begin(); it != chords.end();) {
-        if (it->second.is_in_tuplet) {
+    for (MidiEventId it = chords.first(); it;) {
+        const MidiChord &cur_chord = chords.event(it);
+        if (cur_chord.is_in_tuplet) {
             set_to_negative(current_chord_start, cur_thresh_time, max_off_time);
-            ++it;
+            it = chords.next(it);
             continue;
         }
 
-        const auto max_note_off_time = MChord::max_note_off_time(it->second.notes);
-        if (it->first < current_chord_start + cur_thresh_time) {
-            // this branch should not be executed when it == chords.begin()
-            assert(it != chords.begin());
+        const auto &cur_on_time = chords.tick(it);
+        const auto max_note_off_time = MChord::max_note_off_time(cur_chord.notes);
+        if (cur_on_time < current_chord_start + cur_thresh_time) {
+            // this branch should not be executed when it == chords.first()
+            assert(it != chords.first());
 
-            if (it->first <= max_off_time - min_allowed_dur) {
+            if (cur_on_time <= max_off_time - min_allowed_dur) {
                 // add current note to the previous chord
-                auto chord_add_to = std::prev(it);
-                if (it->second.voice != chord_add_to->second.voice) {
+                const MidiEventId chord_add_to = chords.prev(it);
+                MidiChord &prev_chord = chords.event(chord_add_to);
+                if (cur_chord.voice != prev_chord.voice) {
                     set_to_negative(current_chord_start, cur_thresh_time, max_off_time);
-                    ++it;
+                    it = chords.next(it);
                     continue;
                 }
 
-                if (!has_notes_with_equal_pitch(chord_add_to->second, it->second)) {
-                    for (const auto &note : std::as_const(it->second.notes)) {
-                        chord_add_to->second.notes.push_back(note);
+                if (!has_notes_with_equal_pitch(prev_chord, cur_chord)) {
+                    for (const auto &note : cur_chord.notes) {
+                        prev_chord.notes.push_back(note);
                     }
                     if (max_note_off_time > max_off_time) {
                         max_off_time = max_note_off_time;
                     }
                 }
-                if (it->first >= current_chord_start + cur_thresh_time - fudge_time && cur_thresh_time == thresh_time) {
+                if (cur_on_time >= current_chord_start + cur_thresh_time - fudge_time && cur_thresh_time == thresh_time) {
                     cur_thresh_time += thresh_ext_time;
                 }
 
@@ -431,10 +453,10 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
             }
         }
 
-        current_chord_start = it->first;
+        current_chord_start = cur_on_time;
         max_off_time = max_note_off_time;
         cur_thresh_time = thresh_time;
-        ++it;
+        it = chords.next(it);
     }
 #ifndef NDEBUG
     assert(are_on_time_values_different(chords));
@@ -446,9 +468,9 @@ void sort_notes_by_pitch(MidiTimeline<MidiChord> &chords) {
         bool operator()(const MidiNote &note1, const MidiNote &note2) { return note1.pitch < note2.pitch; }
     } pitch_sort;
 
-    for (auto &chord_event : chords) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
         // in each chord sort notes by pitches
-        auto &notes = chord_event.second.notes;
+        auto &notes = chords.event(id).notes;
         std::sort(notes.begin(), notes.end(), pitch_sort);
     }
 }
@@ -458,9 +480,9 @@ void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
         bool operator()(const MidiNote &note1, const MidiNote &note2) { return note1.off_time < note2.off_time; }
     } len_sort;
 
-    for (auto &chord_event : chords) {
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
         // in each chord sort notes by lengths
-        auto &notes = chord_event.second.notes;
+        auto &notes = chords.event(id).notes;
         std::sort(notes.begin(), notes.end(), len_sort);
     }
 }
@@ -477,8 +499,9 @@ void split_unequal_chords(muse::BTreeMultiMap<int, MTrack> &tracks) {
             continue;
         }
         sort_notes_by_length(chords);
-        for (auto &chord_event : chords) {
-            auto &chord = chord_event.second;
+        for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+            auto &chord = chords.event(id);
+            const auto &on_time = chords.tick(id);
             auto &notes = chord.notes;
             ReducedFraction off_time;
             for (auto it = notes.begin(); it != notes.end();) {
@@ -492,7 +515,7 @@ void split_unequal_chords(muse::BTreeMultiMap<int, MTrack> &tracks) {
                         for (int j = it - notes.begin(); j > 0; --j) {
                             new_chord.notes.push_back(notes[j - 1]);
                         }
-                        new_chord_events.push_back({chord_event.first, new_chord});
+                        new_chord_events.push_back({on_time, std::move(new_chord)});
                         it = notes.erase(notes.begin(), it);
                         continue;
                     }
@@ -500,8 +523,8 @@ void split_unequal_chords(muse::BTreeMultiMap<int, MTrack> &tracks) {
                 ++it;
             }
         }
-        for (const auto &event : new_chord_events) {
-            chords.insert(event);
+        for (auto &event : new_chord_events) {
+            chords.insert(event.first, std::move(event.second));
         }
     }
 }
@@ -526,22 +549,22 @@ void merge_chords_with_equal_on_time_and_voice(muse::BTreeMultiMap<int, MTrack> 
             continue;
         }
         // the key is pair<onTime, voice>
-        muse::BTreeMap<std::pair<ReducedFraction, int>, MidiTimeline<MidiChord>::iterator> on_times;
+        muse::BTreeMap<std::pair<ReducedFraction, int>, MidiEventId> on_times;
 
-        for (auto it = chords.begin(); it != chords.end();) {
-            const auto &on_time = it->first;
-            const int voice = it->second.voice;
+        for (MidiEventId it = chords.first(); it;) {
+            const auto &on_time = chords.tick(it);
+            const int voice = chords.event(it).voice;
             auto fit = on_times.find({on_time, voice});
             if (fit == on_times.end()) {
                 on_times.insert({{on_time, voice}, it});
             } else {
-                auto &old_notes = fit->second->second.notes;
-                auto &new_notes = it->second.notes;
+                auto &old_notes = chords.event(fit->second).notes;
+                auto &new_notes = chords.event(it).notes;
                 old_notes.insert(old_notes.end(), new_notes.begin(), new_notes.end());
                 it = chords.erase(it);
                 continue;
             }
-            ++it;
+            it = chords.next(it);
         }
     }
 }
@@ -570,45 +593,40 @@ int chord_average_pitch(const std::vector<MidiNote> &notes) {
 ReducedFraction find_max_chord_length(const MidiTimeline<MidiChord> &chords) {
     ReducedFraction max_chord_length;
 
-    for (const auto &chord : chords) {
-        const auto off_time = max_note_off_time(chord.second.notes);
-        if (off_time - chord.first > max_chord_length) {
-            max_chord_length = off_time - chord.first;
+    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
+        const auto off_time = max_note_off_time(chords.event(id).notes);
+        if (off_time - chords.tick(id) > max_chord_length) {
+            max_chord_length = off_time - chords.tick(id);
         }
     }
     return max_chord_length;
 }
 
-std::vector<MidiTimeline<MidiChord>::const_iterator> find_chords_for_time_range(int voice, const ReducedFraction &on_time,
-                                                                                const ReducedFraction &off_time,
-                                                                                const MidiTimeline<MidiChord> &chords,
-                                                                                const ReducedFraction &max_chord_length) {
-    std::vector<MidiTimeline<MidiChord>::const_iterator> result;
+std::vector<MidiEventId> find_chords_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
+                                                    const MidiTimeline<MidiChord> &chords, const ReducedFraction &max_chord_length) {
+    std::vector<MidiEventId> result;
 
     if (chords.empty()) {
         return result;
     }
 
-    auto it = chords.lower_bound(off_time);
-    if (it == chords.begin()) {
+    MidiEventId it = chords.lower_bound(off_time);
+    if (it == chords.first()) {
         return result;
     }
-    --it;
+    it = chords.prev(it);
 
-    while (it->first + max_chord_length > on_time) {
-        const MidiChord &chord = it->second;
+    while (it && chords.tick(it) + max_chord_length > on_time) {
+        const MidiChord &chord = chords.event(it);
         if (chord.voice == voice) {
-            const auto chord_interval = std::make_pair(it->first, max_note_off_time(chord.notes));
+            const auto chord_interval = std::make_pair(chords.tick(it), max_note_off_time(chord.notes));
             const auto duration_interval = std::make_pair(on_time, off_time);
 
             if (MidiTuplet::have_intersection(chord_interval, duration_interval)) {
                 result.push_back(it);
             }
         }
-        if (it == chords.begin()) {
-            break;
-        }
-        --it;
+        it = chords.prev(it);
     }
 
     return result;
@@ -619,25 +637,27 @@ void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &bas
     if (chords.empty()) {
         return;
     }
-    auto it = chords.begin();
+    MidiEventId it = chords.first();
     for (int bar_index = 0;; ++bar_index) { // iterate over all measures by indexes
         const auto end_bar_tick = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index + 1, 0));
-        if (end_bar_tick <= it->first) {
+        if (end_bar_tick <= chords.tick(it)) {
             continue;
         }
-        for (; it != chords.end(); ++it) {
-            const auto on_time = Quantize::find_quantized_chord_on_time(*it, basic_quant);
+        for (; it; it = chords.next(it)) {
+            const auto &tick = chords.tick(it);
+            MidiChord &chord = chords.event(it);
+            const auto on_time = Quantize::find_quantized_chord_on_time(tick, chord, basic_quant);
 #ifndef NDEBUG
             const auto bar_start = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
-            assert(!(it->first >= bar_start && on_time < bar_start));
+            assert(!(tick >= bar_start && on_time < bar_start));
 #endif
             if (on_time < end_bar_tick) {
-                it->second.bar_index = bar_index;
+                chord.bar_index = bar_index;
                 continue;
             }
             break;
         }
-        if (it == chords.end() || end_bar_tick > last_tick) {
+        if (!it || end_bar_tick > last_tick) {
             break;
         }
     }

@@ -34,7 +34,7 @@
 #include "importmidi_tuplet.h"
 
 namespace mu::iex::midi { namespace MidiTuplet {
-bool is_tuplet_allowed(const TupletInfo &tuplet_info) {
+bool is_tuplet_allowed(const TupletInfo &tuplet_info, const MidiTimeline<MidiChord> &chords) {
     {
         // special check for duplets and triplets
         const std::vector<int> nums = {2, 3};
@@ -42,10 +42,10 @@ bool is_tuplet_allowed(const TupletInfo &tuplet_info) {
         // for triplet: if note first and single - only 1/3*tupletLen duration is allowed
         for (int num : nums) {
             if (tuplet_info.tuplet_number == num && tuplet_info.chords.size() == 1 && tuplet_info.first_chord_index == 0) {
-                const auto &chord_event_it = tuplet_info.chords.begin()->second;
+                const MidiEventId chord_id = tuplet_info.chords.begin()->second;
                 const auto tuplet_note_len = tuplet_info.len / num;
-                for (const auto &note : chord_event_it->second.notes) {
-                    if ((note.off_time - chord_event_it->first - tuplet_note_len).abs_value() > tuplet_note_len / 2) {
+                for (const auto &note : chords.event(chord_id).notes) {
+                    if ((note.off_time - chords.tick(chord_id) - tuplet_note_len).abs_value() > tuplet_note_len / 2) {
                         return false;
                     }
                 }
@@ -74,7 +74,7 @@ bool is_tuplet_allowed(const TupletInfo &tuplet_info) {
     // at least one note has to have len >= (half tuplet note len)
     const auto tuplet_note_len = tuplet_info.len / tuplet_info.tuplet_number;
     for (const auto &tuplet_chord : tuplet_info.chords) {
-        for (const auto &note : tuplet_chord.second->second.notes) {
+        for (const auto &note : chords.event(tuplet_chord.second).notes) {
             if (note.off_time - tuplet_chord.first >= tuplet_note_len / 2) {
                 return true;
             }
@@ -116,7 +116,8 @@ std::vector<int> find_tuplet_numbers(const ReducedFraction &div_len, const Reduc
 // find sum length of gaps between successive chords
 // less is better
 
-ReducedFraction find_sum_length_of_rests(const TupletInfo &tuplet_info, const ReducedFraction &start_bar_tick) {
+ReducedFraction find_sum_length_of_rests(const TupletInfo &tuplet_info, const MidiTimeline<MidiChord> &chords,
+                                         const ReducedFraction &start_bar_tick) {
     auto beg = tuplet_info.on_time;
     const auto tuplet_end_time = tuplet_info.on_time + tuplet_info.len;
     const auto tuplet_note_len = tuplet_info.len / tuplet_info.tuplet_number;
@@ -129,11 +130,12 @@ ReducedFraction find_sum_length_of_rests(const TupletInfo &tuplet_info, const Re
         const auto staccato_it = (opers.simplify_durations.value(current_track)) ? tuplet_info.staccato_chords.find(chord.first) :
                                                                                    tuplet_info.staccato_chords.end();
 
-        const MidiChord &midi_chord = chord.second->second;
-        const auto &chord_on_time = (chord.second->first < start_bar_tick) ?
+        const MidiChord &midi_chord = chords.event(chord.second);
+        const auto &tick = chords.tick(chord.second);
+        const auto &chord_on_time = (tick < start_bar_tick) ?
                                         start_bar_tick :
                                         Quantize::find_quantized_tuplet_chord_on_time(
-                                            *chord.second, tuplet_info.len, tuplet_limits(tuplet_info.tuplet_number).ratio, start_bar_tick);
+                                            tick, tuplet_info.len, tuplet_limits(tuplet_info.tuplet_number).ratio, start_bar_tick);
         if (beg < chord_on_time) {
             sum_len += (chord_on_time - beg);
         }
@@ -161,8 +163,8 @@ ReducedFraction find_sum_length_of_rests(const TupletInfo &tuplet_info, const Re
 }
 
 TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tuplet_number, const ReducedFraction &basic_quant,
-                                     const ReducedFraction &start_tuplet_time, const MidiTimeline<MidiChord>::iterator &start_chord_it,
-                                     const MidiTimeline<MidiChord>::iterator &end_chord_it) {
+                                     const ReducedFraction &start_tuplet_time, const MidiTimeline<MidiChord> &chords,
+                                     MidiEventId start_chord_id, MidiEventId end_chord_id) {
     TupletInfo tuplet_info;
     tuplet_info.tuplet_number = tuplet_number;
     tuplet_info.on_time = start_tuplet_time;
@@ -186,7 +188,7 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
 
     struct Candidate {
         int pos_index;
-        MidiTimeline<MidiChord>::iterator chord;
+        MidiEventId chord;
         ReducedFraction regular_error;
     };
 
@@ -194,22 +196,23 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
 
     for (int pos_index = 0; pos_index != tuplet_number; ++pos_index) {
         const auto tuplet_note_pos = start_tuplet_time + tuplet_note_len * pos_index;
-        for (auto it = start_chord_it; it != end_chord_it; ++it) {
-            if (it->first < tuplet_note_pos - tuplet_note_len / 2) {
+        for (MidiEventId it = start_chord_id; it != end_chord_id; it = chords.next(it)) {
+            const auto &tick = chords.tick(it);
+            if (tick < tuplet_note_pos - tuplet_note_len / 2) {
                 continue;
             }
-            if (it->first > tuplet_note_pos + tuplet_note_len / 2) {
+            if (tick > tuplet_note_pos + tuplet_note_len / 2) {
                 break;
             }
 
-            const auto tuplet_error = (it->first - tuplet_note_pos).abs_value();
-            const auto regular_error = Quantize::find_on_time_quant_error(*it, basic_quant);
+            const auto tuplet_error = (tick - tuplet_note_pos).abs_value();
+            const auto regular_error = Quantize::find_on_time_quant_error(tick, chords.event(it), basic_quant);
             const auto diff = tuplet_error - regular_error;
             chord_candidates.insert({{tuplet_error, diff}, {pos_index, it, regular_error}});
         }
     }
 
-    muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> used_chords;
+    muse::HashSet<MidiEventId> used_chords;
     muse::HashSet<int> used_pos_indexes;
     ReducedFraction diff_sum;
     int first_chord_index = 0;
@@ -222,18 +225,19 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
         if (used_pos_indexes.find(c.pos_index) != used_pos_indexes.end()) {
             continue;
         }
-        if (used_chords.find(&*c.chord) != used_chords.end()) {
+        if (used_chords.find(c.chord) != used_chords.end()) {
             continue;
         }
 
-        used_chords.insert(&*c.chord);
+        used_chords.insert(c.chord);
         used_pos_indexes.insert(c.pos_index);
         diff_sum += candidate.first.tuplet_regular_diff;
-        tuplet_info.chords.insert({c.chord->first, c.chord});
+        const auto &c_tick = chords.tick(c.chord);
+        tuplet_info.chords.insert({c_tick, c.chord});
         tuplet_info.tuplet_sum_error += candidate.first.tuplet_error;
         tuplet_info.regular_sum_error += c.regular_error;
         // if chord was inserted to the beginning - remember its pos index
-        if (c.chord->first == tuplet_info.chords.begin()->first) {
+        if (c_tick == tuplet_info.chords.begin()->first) {
             first_chord_index = c.pos_index;
         }
     }
@@ -246,11 +250,11 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
 // detect staccato notes; later sum length of rests of this notes
 // will be reduced by enlarging the length of notes to the tuplet note length
 
-void detect_staccato(TupletInfo &tuplet) {
+void detect_staccato(TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords) {
     if ((int) tuplet.chords.size() >= tuplet_limits(tuplet.tuplet_number).min_note_count_staccato) {
         const auto tuplet_note_len = tuplet.len / tuplet.tuplet_number;
-        for (auto &chord : tuplet.chords) {
-            MidiChord &midi_chord = chord.second->second;
+        for (const auto &chord : tuplet.chords) {
+            const MidiChord &midi_chord = chords.event(chord.second);
             for (int i = 0; i != midi_chord.notes.size(); ++i) {
                 if (midi_chord.notes[i].off_time - chord.first < tuplet_note_len / 2) {
                     // later if chord have one or more notes
@@ -271,21 +275,21 @@ void detect_staccato(TupletInfo &tuplet) {
 // and tuplet chords are staccato, i.e. have short length,
 // then tied staccato chords would be not pretty-looked converted to notation
 
-bool have_chords_in_the_middle_between_tuplet_chords(const MidiTimeline<MidiChord>::iterator start_div_chord_it,
-                                                     const MidiTimeline<MidiChord>::iterator end_div_chord_it, const TupletInfo &tuplet) {
-    muse::HashSet<std::pair<const ReducedFraction, MidiChord> *> tuplet_chords;
+bool have_chords_in_the_middle_between_tuplet_chords(const MidiTimeline<MidiChord> &chords, MidiEventId start_div_chord_id,
+                                                     MidiEventId end_div_chord_id, const TupletInfo &tuplet) {
+    muse::HashSet<MidiEventId> tuplet_chords;
     for (const auto &chord : tuplet.chords) {
-        tuplet_chords.insert(&*chord.second);
+        tuplet_chords.insert(chord.second);
     }
 
     const auto tuplet_note_len = tuplet.len / tuplet.tuplet_number;
-    for (auto it = start_div_chord_it; it != end_div_chord_it; ++it) {
-        if (tuplet_chords.find(&*it) != tuplet_chords.end()) {
+    for (MidiEventId it = start_div_chord_id; it != end_div_chord_id; it = chords.next(it)) {
+        if (tuplet_chords.find(it) != tuplet_chords.end()) {
             continue;
         }
         for (int i = 0; i != tuplet.tuplet_number; ++i) {
             const auto pos = tuplet.on_time + tuplet_note_len * i + tuplet_note_len / 2;
-            if ((pos - it->first).abs_value() < tuplet_note_len / 2) {
+            if ((pos - chords.tick(it)).abs_value() < tuplet_note_len / 2) {
                 return true;
             }
         }
@@ -293,39 +297,38 @@ bool have_chords_in_the_middle_between_tuplet_chords(const MidiTimeline<MidiChor
     return false;
 }
 
-bool is_tuplet_len_allowed(const ReducedFraction &tuplet_len, int tuplet_number, const MidiTimeline<MidiChord>::const_iterator beg,
-                           const MidiTimeline<MidiChord>::const_iterator end, const ReducedFraction &basic_quant) {
+bool is_tuplet_len_allowed(const ReducedFraction &tuplet_len, int tuplet_number, const MidiTimeline<MidiChord> &chords, MidiEventId beg,
+                           MidiEventId end, const ReducedFraction &basic_quant) {
     const auto tuplet_note_len = tuplet_len / tuplet_number;
-    const auto regular_quant = Quantize::find_quant_for_range(beg, end, basic_quant);
+    const auto regular_quant = Quantize::find_quant_for_range(chords, beg, end, basic_quant);
     return tuplet_note_len >= regular_quant;
 }
 
 // only one chord from the next bar can be used to search tuplets
 // and this chord should be the last in the current bar
 
-bool is_next_bar_ownership_ok(const MidiTimeline<MidiChord>::iterator &start_it, const MidiTimeline<MidiChord>::iterator &end_it,
-                              const MidiTimeline<MidiChord> &chords, int bar_index) {
-    if (end_it == chords.begin() || end_it == start_it) {
+bool is_next_bar_ownership_ok(MidiEventId start_id, MidiEventId end_id, const MidiTimeline<MidiChord> &chords, int bar_index) {
+    if (end_id == chords.first() || end_id == start_id) {
         return false;
     }
-    if (std::prev(end_it)->second.bar_index == bar_index) {
+    const MidiEventId last_id = chords.prev(end_id);
+    if (chords.event(last_id).bar_index == bar_index) {
         return true;
     }
 
     int next_bar_counter = 0;
-    for (auto it = std::prev(end_it);; --it) {
-        if (it->second.bar_index > bar_index) {
+    for (MidiEventId it = last_id;; it = chords.prev(it)) {
+        if (chords.event(it).bar_index > bar_index) {
             ++next_bar_counter;
         }
-        if (it == start_it) {
+        if (it == start_id) {
             break;
         }
     }
     return next_bar_counter == 1;
 }
 
-std::vector<TupletInfo> detect_tuplets(const MidiTimeline<MidiChord>::iterator &start_bar_chord_it,
-                                       const MidiTimeline<MidiChord>::iterator &end_bar_chord_it, const ReducedFraction &start_bar_tick,
+std::vector<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, const ReducedFraction &start_bar_tick,
                                        const ReducedFraction &bar_fraction, MidiTimeline<MidiChord> &chords,
                                        const ReducedFraction &basic_quant, int bar_index) {
     const auto div_lengths = Meter::divisions_of_bar_for_tuplets(bar_fraction);
@@ -345,40 +348,40 @@ std::vector<TupletInfo> detect_tuplets(const MidiTimeline<MidiChord>::iterator &
             // check which chords can be inside tuplet period
             // [startDivTime - tol, endDivTime]
             const auto start_div_time_with_tol = std::max(start_bar_tick, start_div_time - tol);
-            auto start_div_chord_it =
-                MChord::find_first_chord_in_range(start_div_time_with_tol, end_div_time, start_bar_chord_it, end_bar_chord_it);
-            if (start_div_chord_it == end_bar_chord_it) {
+            const MidiEventId start_div_chord_id =
+                MChord::find_first_chord_in_range(chords, start_div_time_with_tol, end_div_time, start_bar_chord_id, end_bar_chord_id);
+            if (start_div_chord_id == end_bar_chord_id) {
                 continue;
             }
 
-            assert(!start_div_chord_it->second.is_in_tuplet);
+            assert(!chords.event(start_div_chord_id).is_in_tuplet);
 
-            // end iterator, as usual, point to the next - invalid chord
-            auto end_div_chord_it = chords.lower_bound(end_div_time);
-            if (!is_next_bar_ownership_ok(start_div_chord_it, end_div_chord_it, chords, bar_index)) {
+            // end id points to the next (one-past-end) chord
+            const MidiEventId end_div_chord_id = chords.lower_bound(end_div_time);
+            if (!is_next_bar_ownership_ok(start_div_chord_id, end_div_chord_id, chords, bar_index)) {
                 continue;
             }
             // try different tuplets, nested tuplets are not allowed
             // here chords from next bar can be captured
             // if their on time < next bar start
             for (const auto &tuplet_number : tuplet_numbers) {
-                if (!is_tuplet_len_allowed(div_len, tuplet_number, start_div_chord_it, end_div_chord_it, basic_quant)) {
+                if (!is_tuplet_len_allowed(div_len, tuplet_number, chords, start_div_chord_id, end_div_chord_id, basic_quant)) {
                     continue;
                 }
-                auto tuplet_info =
-                    find_tuplet_approximation(div_len, tuplet_number, basic_quant, start_div_time, start_div_chord_it, end_div_chord_it);
+                auto tuplet_info = find_tuplet_approximation(div_len, tuplet_number, basic_quant, start_div_time, chords,
+                                                             start_div_chord_id, end_div_chord_id);
 
                 const auto &opers = midi_import_operations.data()->track_opers;
                 const int current_track = midi_import_operations.current_track();
 
                 if (opers.simplify_durations.value(current_track)) {
-                    if (!have_chords_in_the_middle_between_tuplet_chords(start_div_chord_it, end_div_chord_it, tuplet_info)) {
-                        detect_staccato(tuplet_info);
+                    if (!have_chords_in_the_middle_between_tuplet_chords(chords, start_div_chord_id, end_div_chord_id, tuplet_info)) {
+                        detect_staccato(tuplet_info, chords);
                     }
                 }
-                tuplet_info.sum_length_of_rests = find_sum_length_of_rests(tuplet_info, start_bar_tick);
+                tuplet_info.sum_length_of_rests = find_sum_length_of_rests(tuplet_info, chords, start_bar_tick);
 
-                if (!is_tuplet_allowed(tuplet_info)) {
+                if (!is_tuplet_allowed(tuplet_info, chords)) {
                     continue;
                 }
                 tuplet_info.id = id++;

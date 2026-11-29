@@ -39,7 +39,7 @@ MTrack::MTrack(const MTrack &other)
     : program(other.program), staff(other.staff), mtrack(other.mtrack), name(other.name), has_key(other.has_key),
       index_of_operation(other.index_of_operation), division(other.division), is_division_in_tps(other.is_division_in_tps),
       had_initial_notes(other.had_initial_notes), volumes(other.volumes), chords(other.chords) {
-    update_tuplets_from_chords();
+    update_tuplets_from_chords(other.tuplets);
 }
 
 MTrack &MTrack::operator=(MTrack other) {
@@ -60,34 +60,36 @@ MTrack &MTrack::operator=(MTrack other) {
 }
 
 // chords of the MTrack are considered to be created/copied already;
-// tuplets here are extracted and inserted to the tuplet map of the MTrack
-// from tuplet iterators in chords/notes
-void MTrack::update_tuplets_from_chords() {
-    for (auto &chord : chords) {
-        if (chord.second.is_in_tuplet) {
-            update_tuplet(chord.second.tuplet);
+// tuplets here are extracted from source_tuplets and inserted to this MTrack's tuplets
+void MTrack::update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets) {
+    for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
+        MidiChord &chord = chords.event(chord_id);
+        if (chord.is_in_tuplet) {
+            update_tuplet(chord.tuplet, source_tuplets);
         }
-        for (auto &note : chord.second.notes) {
+        for (auto &note : chord.notes) {
             if (note.is_in_tuplet) {
-                update_tuplet(note.tuplet);
+                update_tuplet(note.tuplet, source_tuplets);
             }
         }
     }
 }
 
-void MTrack::update_tuplet(MidiTimeline<MidiTuplet::TupletData>::iterator &tuplet_it) {
-    auto found_tuplet = tuplets.end();
-    const auto found_tuplets_range = tuplets.equal_range(tuplet_it->first);
-    for (auto it = found_tuplets_range.first; it != found_tuplets_range.second; ++it) {
-        if (it->second.voice == tuplet_it->second.voice) {
+void MTrack::update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet::TupletData> &source_tuplets) {
+    const auto &source_tick = source_tuplets.tick(tuplet_id);
+    const auto &source_data = source_tuplets.event(tuplet_id);
+    MidiEventId found_tuplet;
+    const auto [lo, hi] = tuplets.equal_range(source_tick);
+    for (MidiEventId it = lo; it != hi; it = tuplets.next(it)) {
+        if (tuplets.event(it).voice == source_data.voice) {
             found_tuplet = it;
             break;
         }
     }
-    if (found_tuplet != tuplets.end()) {
-        tuplet_it = found_tuplet;
+    if (found_tuplet) {
+        tuplet_id = found_tuplet;
     } else {
-        tuplet_it = tuplets.insert({tuplet_it->first, tuplet_it->second});
+        tuplet_id = tuplets.insert(source_tick, source_data);
     }
 }
 

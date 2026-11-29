@@ -24,13 +24,16 @@
 
 #include <vector>
 
+#include "importmidi_timeline.h"
+
 namespace mu::iex::midi {
+struct MidiChord;
 struct ReducedFraction;
 
 namespace MidiTuplet {
 struct TupletInfo;
 
-void filter_tuplets(std::vector<TupletInfo> &tuplets, const ReducedFraction &basic_quant);
+void filter_tuplets(std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
 

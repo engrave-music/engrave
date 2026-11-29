@@ -36,13 +36,13 @@ struct TupletInfo;
 struct TiedTuplet {
     int tuplet_id;
     int voice;
-    std::pair<const ReducedFraction, MidiChord> *chord; // chord the tuplet is tied with
-    std::vector<int> tied_note_indexes;                 // indexes of tied notes of that chord
+    MidiEventId chord;                  // chord the tuplet is tied with
+    std::vector<int> tied_note_indexes; // indexes of tied notes of that chord
 };
 
 int tuplet_voice_limit();
 
-bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
+bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::vector<MidiEventId> &non_tuplets,
                                  std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                                  const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index);
 
@@ -50,17 +50,15 @@ std::vector<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &ch
                                                const ReducedFraction &prev_bar_start, const ReducedFraction &start_bar_tick,
                                                const ReducedFraction &basic_quant, int current_bar_index);
 
-void assign_voices(std::vector<TupletInfo> &tuplets, std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets,
-                   std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
-                   const ReducedFraction &bar_start, int bar_index);
+void assign_voices(std::vector<TupletInfo> &tuplets, std::vector<MidiEventId> &non_tuplets, std::vector<TiedTuplet> &back_tied_tuplets,
+                   MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index);
 
-std::pair<ReducedFraction, ReducedFraction> chord_interval(const std::pair<const ReducedFraction, MidiChord> &chord,
-                                                           const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant,
-                                                           const ReducedFraction &bar_start);
+std::pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
+                                                           const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 
 #ifndef NDEBUG
 
-bool have_overlapping_voices(const std::vector<MidiTimeline<MidiChord>::iterator> &non_tuplets, const std::vector<TupletInfo> &tuplets,
+bool have_overlapping_voices(const std::vector<MidiEventId> &non_tuplets, const std::vector<TupletInfo> &tuplets,
                              const std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                              const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 

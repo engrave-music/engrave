@@ -121,10 +121,8 @@ struct MTrack {
                                                                                    const ReducedFraction &len,
                                                                                    Meter::DurationType duration_type);
     void create_keys(engraving::Key default_key, const engraving::KeyList &all_key_list);
-    void update_tuplets_from_chords();
-
-private:
-    void update_tuplet(MidiTimeline<MidiTuplet::TupletData>::iterator &);
+    void update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
+    void update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
 };
 
 namespace MidiTuplet {
@@ -133,8 +131,8 @@ struct TupletInfo {
     ReducedFraction on_time = {-1, 1}; // invalid
     ReducedFraction len = {-1, 1};
     int tuplet_number = -1;
-    // <chord onTime, chord iterator>
-    muse::BTreeMap<ReducedFraction, MidiTimeline<MidiChord>::iterator> chords;
+    // <chord onTime, chord id>
+    muse::BTreeMap<ReducedFraction, MidiEventId> chords;
     ReducedFraction tuplet_sum_error;
     ReducedFraction regular_sum_error;
     ReducedFraction sum_length_of_rests;
