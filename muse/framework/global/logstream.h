@@ -22,7 +22,7 @@
 #ifndef MUSE_LOGSTREAM_H
 #define MUSE_LOGSTREAM_H
 
-#include "thirdparty/kors_logger/src/logstream.h"
+#include "internal/logger/logstream.h"
 
 namespace muse::logger {
 using Stream = kors::logger::Stream;

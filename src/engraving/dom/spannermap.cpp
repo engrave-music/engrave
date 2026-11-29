@@ -41,8 +41,8 @@ void SpannerMap::update() const {
 
     collect_intervals(regular_intervals, collision_free_intervals);
 
-    tree_ = interval_tree::IntervalTree<Spanner *>(std::move(regular_intervals));
-    collision_free_tree_ = interval_tree::IntervalTree<Spanner *>(std::move(collision_free_intervals));
+    index_.build(std::move(regular_intervals));
+    collision_free_index_.build(std::move(collision_free_intervals));
     dirty_ = false;
 }
 
@@ -55,12 +55,10 @@ const SpannerMap::IntervalList &SpannerMap::find_contained(int start, int stop, 
         update();
     }
 
-    results_.clear();
-
     if (exclude_collisions) {
-        results_ = collision_free_tree_.findContained(start, stop);
+        collision_free_index_.find_contained(start, stop, results_);
     } else {
-        results_ = tree_.findContained(start, stop);
+        index_.find_contained(start, stop, results_);
     }
 
     return results_;
@@ -75,12 +73,10 @@ const SpannerMap::IntervalList &SpannerMap::find_overlapping(int start, int stop
         update();
     }
 
-    results_.clear();
-
     if (exclude_collisions) {
-        results_ = collision_free_tree_.findOverlapping(start, stop);
+        collision_free_index_.find_overlapping(start, stop, results_);
     } else {
-        results_ = tree_.findOverlapping(start, stop);
+        index_.find_overlapping(start, stop, results_);
     }
 
     return results_;
@@ -115,9 +111,9 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
             }
         }
 
-        interval_list.emplace_back(interval_tree::Interval<Spanner *>(new_spanner_start_tick, new_spanner_end_tick, spanner));
+        interval_list.emplace_back(new_spanner_start_tick, new_spanner_end_tick, spanner);
 
-        regular_intervals.push_back(interval_tree::Interval(new_spanner_start_tick, new_spanner_end_tick, spanner));
+        regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, spanner);
     }
 
     for (const auto &pair : intervals_by_part) {

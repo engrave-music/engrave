@@ -23,8 +23,7 @@
 #ifndef MU_ENGRAVING_SPANNERMAP_H
 #define MU_ENGRAVING_SPANNERMAP_H
 
-#include "engraving/thirdparty/intervaltree/IntervalTree.h"
-
+#include "dom/flat_interval_index.h"
 #include "global/btree.h"
 
 namespace mu::engraving {
@@ -37,7 +36,8 @@ struct Spanner;
 struct SpannerMap : private muse::BTreeMultiMap<int, Spanner *> {
     using Map = muse::BTreeMultiMap<int, Spanner *>;
 
-    using IntervalList = std::vector<interval_tree::Interval<Spanner *>>;
+    using Interval = FlatInterval<Spanner *>;
+    using IntervalList = FlatIntervalIndex<Spanner *>::IntervalList;
 
     const IntervalList &find_contained(int start, int stop, bool exclude_collisions = false) const;
     const IntervalList &find_overlapping(int start, int stop, bool exclude_collisions = false) const;
@@ -70,9 +70,9 @@ struct SpannerMap : private muse::BTreeMultiMap<int, Spanner *> {
 private:
 
     mutable bool dirty_ = true;
-    mutable interval_tree::IntervalTree<Spanner *> tree_;
-    mutable interval_tree::IntervalTree<Spanner *> collision_free_tree_;
-    mutable std::vector<interval_tree::Interval<Spanner *>> results_;
+    mutable FlatIntervalIndex<Spanner *> index_;
+    mutable FlatIntervalIndex<Spanner *> collision_free_index_;
+    mutable IntervalList results_;
 };
 } // namespace mu::engraving
 

@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include "log_forward.h"
 #include <vector>
+
+#include "log_forward.h"
 
 namespace kors::logger {
 using Type = std::string_view;

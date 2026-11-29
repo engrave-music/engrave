@@ -1,0 +1,209 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * MuseScore-Studio-CLA-applies
+ *
+ * MuseScore Studio
+ * Music Composition & Notation
+ *
+ * Copyright (C) 2021 MuseScore Limited and others
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#ifndef MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
+#define MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <limits>
+#include <utility>
+#include <vector>
+
+namespace mu::engraving {
+
+template <typename Value, typename Scalar = int>
+struct FlatInterval {
+    Scalar start{};
+    Scalar stop{};
+    Value value{};
+
+    constexpr FlatInterval() = default;
+
+    constexpr FlatInterval(const Scalar &s, const Scalar &e, Value v) : start(std::min(s, e)), stop(std::max(s, e)), value(std::move(v)) {}
+
+    friend constexpr bool operator==(const FlatInterval &, const FlatInterval &) = default;
+};
+
+// Flat sorted-vector interval index augmented with a blocked range-max binary
+// tree over `stop` endpoints. Eliminates per-node heap allocations and recursive
+// tree nodes while preserving closed-endpoint [start, stop] semantics and
+// deterministic (start, stop) output order.
+template <typename Value, typename Scalar = int>
+class FlatIntervalIndex {
+public:
+    using Interval = FlatInterval<Value, Scalar>;
+    using IntervalList = std::vector<Interval>;
+
+    static constexpr size_t kBlockSize = 16;
+
+    FlatIntervalIndex() = default;
+
+    explicit FlatIntervalIndex(IntervalList &&items) { build(std::move(items)); }
+
+    void build(IntervalList &&items) {
+        items_ = std::move(items);
+        tree_.clear();
+        cap_ = 0;
+
+        if (items_.empty()) {
+            return;
+        }
+
+        std::stable_sort(items_.begin(), items_.end(),
+                         [](const Interval &a, const Interval &b) { return a.start < b.start || (a.start == b.start && a.stop < b.stop); });
+
+        const size_t n = items_.size();
+        if (n <= kBlockSize) {
+            return;
+        }
+
+        const size_t num_blocks = (n + kBlockSize - 1) / kBlockSize;
+        cap_ = std::bit_ceil(num_blocks);
+        tree_.assign(2 * cap_, std::numeric_limits<Scalar>::lowest());
+
+        for (size_t b = 0; b < num_blocks; ++b) {
+            const size_t begin = b * kBlockSize;
+            const size_t end = std::min(begin + kBlockSize, n);
+            Scalar block_max = items_[begin].stop;
+            for (size_t i = begin + 1; i < end; ++i) {
+                block_max = std::max(block_max, items_[i].stop);
+            }
+            tree_[cap_ + b] = block_max;
+        }
+
+        for (size_t idx = cap_ - 1; idx >= 1; --idx) {
+            tree_[idx] = std::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
+        }
+    }
+
+    void clear() noexcept {
+        items_.clear();
+        tree_.clear();
+        cap_ = 0;
+    }
+
+    bool empty() const noexcept { return items_.empty(); }
+
+    size_t size() const noexcept { return items_.size(); }
+
+    const IntervalList &intervals() const noexcept { return items_; }
+
+    void find_overlapping(Scalar start, Scalar stop, IntervalList &out) const {
+        out.clear();
+        if (items_.empty()) {
+            return;
+        }
+
+        const auto upper = std::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
+        const size_t end_idx = static_cast<size_t>(upper - items_.begin());
+        if (end_idx == 0) {
+            return;
+        }
+
+        if (tree_.empty() || end_idx <= kBlockSize) {
+            for (size_t i = 0; i < end_idx; ++i) {
+                if (items_[i].stop >= start) {
+                    out.push_back(items_[i]);
+                }
+            }
+            return;
+        }
+
+        if (tree_[1] < start) {
+            return;
+        }
+
+        struct Frame {
+            size_t node;
+            size_t begin;
+            size_t span;
+        };
+
+        std::array<Frame, 64> stack{};
+        size_t sp = 0;
+        stack[sp++] = {1, 0, cap_ * kBlockSize};
+
+        while (sp > 0) {
+            const Frame f = stack[--sp];
+            if (f.node >= cap_) {
+                const size_t limit = std::min(f.begin + kBlockSize, end_idx);
+                for (size_t i = f.begin; i < limit; ++i) {
+                    if (items_[i].stop >= start) {
+                        out.push_back(items_[i]);
+                    }
+                }
+                continue;
+            }
+
+            const size_t half = f.span >> 1;
+            const size_t right_begin = f.begin + half;
+            const size_t left_node = f.node << 1;
+            const size_t right_node = left_node | 1;
+
+            // Push right before left so left is popped first, preserving sorted order.
+            if (right_begin < end_idx && tree_[right_node] >= start) {
+                stack[sp++] = {right_node, right_begin, half};
+            }
+            if (tree_[left_node] >= start) {
+                stack[sp++] = {left_node, f.begin, half};
+            }
+        }
+    }
+
+    void find_contained(Scalar start, Scalar stop, IntervalList &out) const {
+        out.clear();
+        if (items_.empty()) {
+            return;
+        }
+
+        const auto lo = std::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
+        for (auto it = lo; it != items_.end() && it->start <= stop; ++it) {
+            if (it->stop <= stop) {
+                out.push_back(*it);
+            }
+        }
+    }
+
+    IntervalList find_overlapping(Scalar start, Scalar stop) const {
+        IntervalList out;
+        find_overlapping(start, stop, out);
+        return out;
+    }
+
+    IntervalList find_contained(Scalar start, Scalar stop) const {
+        IntervalList out;
+        find_contained(start, stop, out);
+        return out;
+    }
+
+private:
+    IntervalList items_;
+    std::vector<Scalar> tree_;
+    size_t cap_ = 0;
+};
+
+} // namespace mu::engraving
+
+#endif // MU_ENGRAVING_FLAT_INTERVAL_INDEX_H

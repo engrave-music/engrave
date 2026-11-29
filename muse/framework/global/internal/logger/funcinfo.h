@@ -25,8 +25,8 @@ SOFTWARE.
 #ifndef KORS__FI_H
 #define KORS__FI_H
 
-#include <string_view>
 #include <algorithm>
+#include <string_view>
 
 #ifndef KORS_FUNC_SIG
 #if defined(_MSC_VER)

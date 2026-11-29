@@ -22,9 +22,9 @@
 #ifndef MU_LOGGER_H
 #define MU_LOGGER_H
 
-#include "thirdparty/kors_logger/src/log_base.h"   // IWYU pragma: export
-#include "thirdparty/kors_logger/src/logdefdest.h" // IWYU pragma: export
-#include "thirdparty/kors_logger/src/logger.h"     // IWYU pragma: export
+#include "internal/logger/log_base.h"   // IWYU pragma: export
+#include "internal/logger/logdefdest.h" // IWYU pragma: export
+#include "internal/logger/logger.h"     // IWYU pragma: export
 
 namespace muse::logger {
 using Logger = kors::logger::Logger;

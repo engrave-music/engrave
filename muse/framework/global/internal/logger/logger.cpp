@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #include "logger.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cstdarg>
@@ -102,8 +103,9 @@ Stream &LogInput::stream(const char *format, ...) {
 }
 } // namespace kors::logger
 
-#include "logstream.h"
 #include <sstream>
+
+#include "logstream.h"
 
 namespace kors::logger {
 struct Stream::Impl {
@@ -208,8 +210,9 @@ Stream &Stream::operator<<(const std::string_view &value) {
 } // namespace kors::logger
 
 // SPDX-License-Identifier: GPL-3.0-only
-#include "asserts.h"
 #include <cstdio>
+
+#include "asserts.h"
 
 namespace muse::diagnostics {
 bool assertion_diagnostics_enabled() { return kors::logger::enabled(kors::logger::Level::Normal); }

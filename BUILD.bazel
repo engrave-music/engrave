@@ -67,7 +67,7 @@ cc_library(
             "muse/framework/global/io/*.cpp",
             "muse/framework/global/serialization/**/*.cpp",
             "muse/framework/global/types/*.cpp",
-            "muse/framework/global/thirdparty/kors_logger/src/*.cpp",
+            "muse/framework/global/internal/logger/*.cpp",
             "engrave/src/global/*.cpp",
         ],
         exclude = ["muse/framework/global/appinfo.cpp"],
@@ -176,7 +176,6 @@ cc_library(
     includes = [
         "src/engraving",
         "src/engraving/infrastructure",
-        "src/engraving/thirdparty/dtl",
     ],
     textual_hdrs = glob(
         [
@@ -653,6 +652,7 @@ cc_binary(
         "engrave/tests/diagnostics_test.cpp",
         "engrave/tests/digest.cpp",
         "engrave/tests/export_midi_test.cpp",
+        "engrave/tests/flat_interval_index_test.cpp",
         "engrave/tests/fs_test.cpp",
         "engrave/tests/gp_import_test.cpp",
         "engrave/tests/handles_mmr_segment_test.cpp",

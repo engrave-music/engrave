@@ -26,7 +26,7 @@
 #include <cassert> // IWYU pragma: export
 #include <cstdlib> // IWYU pragma: export
 
-#include "thirdparty/kors_logger/src/log_base.h" // IWYU pragma: export
+#include "internal/logger/log_base.h" // IWYU pragma: export
 
 // The logger's generic macros collide with Ret::Code enumerators.
 #undef NOT_IMPLEMENTED

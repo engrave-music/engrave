@@ -21,9 +21,8 @@
  */
 #include "paddingtable.h"
 
-#include "thirdparty/kors_logger/src/log_base.h"
-
 #include "dom/engravingitem.h"
+#include "log.h"
 #include "style/style.h"
 
 using namespace mu::engraving;
