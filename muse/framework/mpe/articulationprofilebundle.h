@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <array>
+
+#include <base/array.h>
 
 #include "internal/articulationprofilesrepository.h"
 #include "mpetypes.h"
@@ -8,7 +9,7 @@
 namespace muse::mpe {
 // Owner-thread lookup at first use; direct population needs no repository.
 struct ArticulationProfileBundle {
-    mutable std::array<ArticulationsProfilePtr, static_cast<std::size_t>(SoundCategory::LAST)> profiles;
+    mutable base::Array<ArticulationsProfilePtr, static_cast<std::size_t>(SoundCategory::LAST)> profiles;
     const ArticulationProfilesRepository *repository = nullptr;
 
     ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
@@ -22,6 +23,6 @@ struct ArticulationProfileBundle {
     }
 
 private:
-    mutable std::array<bool, static_cast<std::size_t>(SoundCategory::LAST)> resolved_{};
+    mutable base::Array<bool, static_cast<std::size_t>(SoundCategory::LAST)> resolved_{};
 };
 } // namespace muse::mpe

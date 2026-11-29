@@ -24,7 +24,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <type_traits>
 
 #include "../infrastructure/ld_access.h"
 #include "../infrastructure/shape.h"
@@ -320,7 +319,7 @@ protected:
     EngravingItem *item_snapped_after_ = nullptr;
 };
 
-static_assert(!std::is_polymorphic_v<ItemLayoutData>);
+static_assert(!__is_polymorphic(ItemLayoutData));
 static_assert(sizeof(void *) != 8 || sizeof(std::vector<int>) != 24 || sizeof(ItemLayoutData) <= 152);
 
 ///     \brief Base class of score layout elements

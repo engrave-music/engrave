@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <array>
 #include <optional>
+
+#include <base/array.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "io/path.h"
@@ -44,7 +45,7 @@ private:
     io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullptr is still a cache hit).
-    mutable std::array<std::optional<ArticulationsProfilePtr>, static_cast<size_t>(SoundCategory::LAST)> default_profiles_;
+    mutable base::Array<std::optional<ArticulationsProfilePtr>, static_cast<size_t>(SoundCategory::LAST)> default_profiles_;
 
     io::NativeFileSystem &file_system_;
 };

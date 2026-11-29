@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <array>
 #include <vector>
+
+#include <base/array.h>
 
 #include "../types/types.h"
 
@@ -150,7 +151,7 @@ struct AccidentalState {
 private:
 
     uint8_t state_[::mu::engraving::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
-    std::array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
+    base::Array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
 };
 
 struct Interval;

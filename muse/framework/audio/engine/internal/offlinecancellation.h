@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <utility>
+
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "global/fn.h"
 
@@ -17,44 +19,44 @@ public:
 
     struct EventReleaseScope {
     private:
-        Phase previous = std::exchange(phase, Phase::EVENT_RELEASE);
+        Phase previous = base::exchange(phase, Phase::EVENT_RELEASE);
     public:
         ~EventReleaseScope() { phase = previous; }
     };
 
     struct SequencerScope {
     private:
-        Phase previous = std::exchange(phase, Phase::SEQUENCER);
+        Phase previous = base::exchange(phase, Phase::SEQUENCER);
     public:
         ~SequencerScope() { phase = previous; }
     };
 
     struct EncodingScope {
     private:
-        Phase previous = std::exchange(phase, Phase::ENCODING);
+        Phase previous = base::exchange(phase, Phase::ENCODING);
     public:
         ~EncodingScope() { phase = previous; }
     };
 
     struct ModelScope {
     private:
-        Phase previous = std::exchange(phase, Phase::PLAYBACK_MODEL);
+        Phase previous = base::exchange(phase, Phase::PLAYBACK_MODEL);
     public:
         ~ModelScope() { phase = previous; }
     };
 
     struct SynthesisScope {
     private:
-        Phase previous = std::exchange(phase, Phase::SYNTHESIS);
+        Phase previous = base::exchange(phase, Phase::SYNTHESIS);
     public:
         ~SynthesisScope() { phase = previous; }
     };
 
-    explicit OfflineCancellation(muse::FnRef<bool() const> poll) : previous_(std::exchange(s_poll, poll)) {}
+    explicit OfflineCancellation(muse::FnRef<bool() const> poll) : previous_(base::exchange(s_poll, poll)) {}
 
     template <class F>
-        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, muse::FnRef<bool() const>> &&
-                 !std::same_as<std::remove_cvref_t<F>, std::nullptr_t>)
+        requires(!base::is_lvalue_reference_v<F> && !base::SameAs<base::remove_cvref_t<F>, muse::FnRef<bool() const>> &&
+                 !base::SameAs<base::remove_cvref_t<F>, base::nullptr_t>)
     explicit OfflineCancellation(F &&) = delete;
 
     ~OfflineCancellation() { s_poll = previous_; }

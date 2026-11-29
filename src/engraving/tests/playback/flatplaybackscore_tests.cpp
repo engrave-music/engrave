@@ -313,7 +313,7 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
             EXPECT_EQ(expression[j].value, cases[i][j].value);
         }
         EXPECT_EQ(max_amplitude_level(pitch), peaks[i].value);
-        EXPECT_EQ(amplitude_value_point(expression), std::make_pair(peaks[i].at, peaks[i].value));
+        EXPECT_EQ(amplitude_value_point(expression), (base::Pair{peaks[i].at, peaks[i].value}));
         if (i == 0) {
             EXPECT_FLOAT_EQ(velocity_fraction(expression), 0.5f);
         }

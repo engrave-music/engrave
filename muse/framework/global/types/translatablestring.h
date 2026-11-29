@@ -23,7 +23,8 @@
 #define MUSE_GLOBAL_TRANSLATABLESTRING_H
 
 #include <cstring>
-#include <type_traits>
+
+#include <base/traits.h>
 
 #include "translation.h"
 #include "types/string.h"
@@ -66,7 +67,7 @@ struct TranslatableString {
         }
 
         const auto resolve = []<typename T>(const T &value) -> decltype(auto) {
-            if constexpr (std::is_same_v<T, TranslatableString>) {
+            if constexpr (base::is_same_v<T, TranslatableString>) {
                 return value.translated();
             } else {
                 return value;

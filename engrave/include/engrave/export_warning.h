@@ -2,7 +2,8 @@
 
 #include <optional>
 #include <string>
-#include <utility>
+
+#include <base/utility.h>
 
 #include <engrave/handle.h>
 
@@ -44,7 +45,7 @@ struct ExportWarning {
     ExportWarning() = default;
 
     ExportWarning(std::string input_code, std::string input_message, std::optional<ElementId> source)
-        : code(std::move(input_code)), message(std::move(input_message)) {
+        : code(base::move(input_code)), message(base::move(input_message)) {
         if (!source) return;
         std::string kind = "score";
         if (code == export_warning_code::shared_part)
@@ -59,11 +60,11 @@ struct ExportWarning {
             kind = "part";
         else if (code == export_warning_code::invalid_tie)
             kind = "tie";
-        object = ExportWarningObject{std::move(kind), to_string(*source)};
+        object = ExportWarningObject{base::move(kind), to_string(*source)};
     }
 
     ExportWarning(std::string input_code, std::string input_message, ExportWarningObject source)
-        : code(std::move(input_code)), message(std::move(input_message)), object(std::move(source)) {}
+        : code(base::move(input_code)), message(base::move(input_message)), object(base::move(source)) {}
 };
 
 } // namespace engrave

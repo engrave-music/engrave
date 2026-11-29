@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_DYNAMICUTILS_H
 #define MU_ENGRAVING_DYNAMICUTILS_H
 
-#include <array>
+#include <base/array.h>
 
 #include "../types/types.h"
 #include "mpe/mpetypes.h"
@@ -160,7 +160,7 @@ inline bool is_grace_note_placed_before_principal_note(const muse::mpe::Articula
 
 //! Grace precedence when a principal carries several grace groups: before-graces win, and only the selected
 //! group is rendered. Shared by the ordinary chord and the multibend renderers so they always agree.
-inline constexpr std::array<muse::mpe::ArticulationType, 3> grace_type_precedence{
+inline constexpr base::Array<muse::mpe::ArticulationType, 3> grace_type_precedence{
     muse::mpe::ArticulationType::PRE_APPOGGIATURA,
     muse::mpe::ArticulationType::ACCIACCATURA,
     muse::mpe::ArticulationType::POST_APPOGGIATURA,

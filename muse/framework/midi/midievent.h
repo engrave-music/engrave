@@ -22,11 +22,14 @@
 #ifndef MUSE_MIDI_MIDIEVENT_H
 #define MUSE_MIDI_MIDIEVENT_H
 
-#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
 #include <string>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/utility.h>
 
 #include "containers.h"
 #include "global/flatset.h"
@@ -75,9 +78,9 @@ struct Event {
 
     enum class UtilityStatus { NO_OPERATION = 0x00, JR_CLOCK = 0x01, JR_TIMESTAMP = 0x02 };
 
-    Event() : data_({0, 0, 0, 0}) {}
+    Event() : data_{{0, 0, 0, 0}} {}
 
-    Event(const std::array<uint32_t, 4> &d) : data_(d) {}
+    Event(const base::Array<uint32_t, 4> &d) : data_(d) {}
 
     Event(Opcode opcode, MessageType type = MessageType::CHANNEL_VOICE20) {
         set_message_type(type);
@@ -113,7 +116,7 @@ struct Event {
             } p;
 
             p.uint32 = data_[0];
-            std::swap(p.byte[0], p.byte[2]);
+            base::swap(p.byte[0], p.byte[2]);
             p.byte[3] = 0;
             return p.uint32;
         }
@@ -162,8 +165,8 @@ struct Event {
         size_t pos = 0;
 
         while (pos < size) {
-            const size_t chunk = std::min<size_t>(6, size - pos);
-            std::array<uint32_t, 4> words = {};
+            const size_t chunk = base::min<size_t>(6, size - pos);
+            base::Array<uint32_t, 4> words = {};
 
             uint32_t status;
             if (pos == 0 && chunk == size) {
@@ -216,7 +219,7 @@ struct Event {
 
     static Event from_midi20_words(const uint32_t *data, size_t count) {
         Event e;
-        size_t num_bytes = std::min(count, e.data_.size()) * sizeof(uint32_t);
+        size_t num_bytes = base::min(count, e.data_.size()) * sizeof(uint32_t);
         std::memcpy(e.data_.data(), data, num_bytes);
         return e;
     }
@@ -744,9 +747,9 @@ struct Event {
                     //D2.3
                     case Opcode::ASSIGNABLE_CONTROLLER:
                     case Opcode::REGISTERED_CONTROLLER: {
-                        std::vector<std::pair<uint8_t, uint32_t>> control_changes = {
-                            {(opcode() == Opcode::REGISTERED_CONTROLLER ? 101 : 99), bank()},
-                            {(opcode() == Opcode::REGISTERED_CONTROLLER ? 100 : 98), index()},
+                        std::vector<base::Pair<uint8_t, uint32_t>> control_changes = {
+                            {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 101 : 99), bank()},
+                            {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 100 : 98), index()},
                             {6, data() >> 25},               // first 7 bits
                             {38, (data() & 0x1FC0000) >> 18} // second 7 bits
                         };
@@ -1080,7 +1083,7 @@ private:
         return src_val >> scale_bits;
     }
 
-    std::array<uint32_t, 4> data_ = {{0, 0, 0, 0}};
+    base::Array<uint32_t, 4> data_ = {{0, 0, 0, 0}};
 };
 } // namespace muse::midi
 

@@ -97,7 +97,7 @@ Interval Interval::from_ornament_interval(OrnamentInterval orn_int) {
     return resulting_interval;
 }
 
-const std::array<Interval, 26> Interval::all_intervals{
+const base::Array<Interval, 26> Interval::all_intervals{
     // diatonic - chromatic
     Interval(0, 0), //  0 Perfect Unison
     Interval(0, 1), //  1 Augmented Unison

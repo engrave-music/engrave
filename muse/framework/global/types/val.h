@@ -25,10 +25,11 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <type_traits>
 #include <variant>
 #include <vector>
+
+#include <base/str_view.h>
+#include <base/traits.h>
 
 #include "global/flatmap.h"
 #include "io/path.h"
@@ -74,8 +75,8 @@ struct Val {
     explicit Val(const ValList &list);
     explicit Val(const ValMap &map);
 
-    template <class E, typename = std::enable_if_t<std::is_enum_v<E>>>
-    explicit Val(E val) : Val{static_cast<std::underlying_type_t<E>>(val)} {}
+    template <class E, typename = base::enable_if_t<base::is_enum_v<E>>>
+    explicit Val(E val) : Val{static_cast<base::underlying_type_t<E>>(val)} {}
 
     void set_type(Type t);
     Type type() const;
@@ -91,20 +92,20 @@ struct Val {
     ValList to_list() const;
     ValMap to_map() const;
 
-    template <class E, typename = std::enable_if_t<std::is_enum_v<E>>>
+    template <class E, typename = base::enable_if_t<base::is_enum_v<E>>>
     E to_enum() const {
         return static_cast<E>(to_int());
     }
 
     template <typename T>
     std::optional<T> to_type() const {
-        if constexpr (std::is_same<T, bool>::value) {
+        if constexpr (base::is_same_v<T, bool>) {
             return do_to_bool();
-        } else if constexpr (std::is_same<T, int>::value) {
+        } else if constexpr (base::is_same_v<T, int>) {
             return do_to_int();
-        } else if constexpr (std::is_same<T, int64_t>::value) {
+        } else if constexpr (base::is_same_v<T, int64_t>) {
             return do_to_int64();
-        } else if constexpr (std::is_same<T, double>::value) {
+        } else if constexpr (base::is_same_v<T, double>) {
             return do_to_double();
         } else if constexpr (IsNumber<T>()) {
             auto value = to_type<typename T::value_type>();
@@ -112,15 +113,15 @@ struct Val {
                 return std::nullopt;
             }
             return T(*value);
-        } else if constexpr (std::is_same<T, std::string>::value) {
+        } else if constexpr (base::is_same_v<T, std::string>) {
             return do_to_string();
-        } else if constexpr (std::is_same<T, io::PathT>::value) {
+        } else if constexpr (base::is_same_v<T, io::PathT>) {
             return do_to_path();
-        } else if constexpr (std::is_same<T, Val>::value) {
+        } else if constexpr (base::is_same_v<T, Val>) {
             return *this;
-        } else if constexpr (std::is_same<T, ValList>::value) {
+        } else if constexpr (base::is_same_v<T, ValList>) {
             return do_to_list();
-        } else if constexpr (std::is_same<T, ValMap>::value) {
+        } else if constexpr (base::is_same_v<T, ValMap>) {
             return do_to_map();
         } else if constexpr (IsVector<T>::value) {
             auto list = do_to_list();
@@ -151,32 +152,32 @@ struct Val {
             }
             return result;
         } else {
-            static_assert(std::is_same<T, void>::value, "Unsupported type");
+            static_assert(base::is_same_v<T, void>, "Unsupported type");
             return std::nullopt;
         }
     }
 
     template <typename T>
     static Val from_type(const T &value) {
-        if constexpr (std::is_same<T, bool>::value) {
+        if constexpr (base::is_same_v<T, bool>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, int>::value) {
+        } else if constexpr (base::is_same_v<T, int>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, int64_t>::value) {
+        } else if constexpr (base::is_same_v<T, int64_t>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, double>::value) {
+        } else if constexpr (base::is_same_v<T, double>) {
             return Val(value);
         } else if constexpr (IsNumber<T>()) {
             return Val(value);
-        } else if constexpr (std::is_same<T, std::string>::value) {
+        } else if constexpr (base::is_same_v<T, std::string>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, io::PathT>::value) {
+        } else if constexpr (base::is_same_v<T, io::PathT>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, Val>::value) {
+        } else if constexpr (base::is_same_v<T, Val>) {
             return value;
-        } else if constexpr (std::is_same<T, ValList>::value) {
+        } else if constexpr (base::is_same_v<T, ValList>) {
             return Val(value);
-        } else if constexpr (std::is_same<T, ValMap>::value) {
+        } else if constexpr (base::is_same_v<T, ValMap>) {
             return Val(value);
         } else if constexpr (IsVector<T>::value) {
             ValList list;
@@ -191,7 +192,7 @@ struct Val {
             }
             return Val(map);
         } else {
-            static_assert(std::is_same<T, void>::value, "Unsupported type");
+            static_assert(base::is_same_v<T, void>, "Unsupported type");
             return Val();
         }
     }
@@ -203,21 +204,21 @@ struct Val {
 private:
 
     template <typename T>
-    struct IsNumber : std::false_type {};
+    struct IsNumber : base::false_type {};
 
     template <typename T>
-    struct IsNumber<NumberT<T>> : std::true_type {};
+    struct IsNumber<NumberT<T>> : base::true_type {};
 
     template <typename T>
-    struct IsVector : std::false_type {};
+    struct IsVector : base::false_type {};
 
     template <typename U, typename A>
-    struct IsVector<std::vector<U, A>> : std::true_type {};
+    struct IsVector<std::vector<U, A>> : base::true_type {};
 
     template <typename T>
     static constexpr bool is_string_map = requires(T &m, const std::string &k) {
         typename T::mapped_type;
-        requires std::is_same_v<typename T::key_type, std::string>;
+        requires base::is_same_v<typename T::key_type, std::string>;
         m[k];
     };
 
@@ -246,14 +247,14 @@ struct ValJson {
     static bool from_string(const std::string &str, ValMap &map);
 
 private:
-    static std::string_view trim(std::string_view str);
-    static bool is_integer_token(std::string_view str);
-    static bool is_double_token(std::string_view str);
-    static bool split_top_level(std::string_view str, std::vector<std::string_view> &out);
-    static size_t top_level_colon(std::string_view str);
-    static std::optional<Val> parse_value(std::string_view token);
-    static bool parse_list(std::string_view str, ValList &list);
-    static bool parse_map(std::string_view str, ValMap &map);
+    static base::StrView trim(base::StrView str);
+    static bool is_integer_token(base::StrView str);
+    static bool is_double_token(base::StrView str);
+    static bool split_top_level(base::StrView str, std::vector<base::StrView> &out);
+    static size_t top_level_colon(base::StrView str);
+    static std::optional<Val> parse_value(base::StrView token);
+    static bool parse_list(base::StrView str, ValList &list);
+    static bool parse_map(base::StrView str, ValMap &map);
 };
 } // namespace muse
 

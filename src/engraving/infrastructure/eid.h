@@ -23,7 +23,8 @@
 
 #include <cstdint>
 #include <string>
-#include <string_view>
+
+#include <base/str_view.h>
 
 #include "global/logstream.h"
 
@@ -52,7 +53,7 @@ struct EID {
     // ignored a wrong part count, accepted any character (OR-ing 0xFFFFFFFFFFFFFFFF
     // into the half) and shifted the excess bits of a longer half out.
     static EID from_std_string(const std::string &v);
-    static EID from_std_string(const std::string_view &v);
+    static EID from_std_string(base::StrView v);
 
     static EID from_parts(uint64_t first, uint64_t second) { return EID(first, second); }
 

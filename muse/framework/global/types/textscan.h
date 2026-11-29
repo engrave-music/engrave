@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <algorithm>
+#include <cstddef>
 #include <string_view>
 
 namespace muse::textscan {
@@ -23,7 +23,15 @@ constexpr bool is_word(char16_t c) { return is_digit(c) || is_upper(c) || is_low
 constexpr char16_t ascii_lower(char16_t c) { return is_upper(c) ? c + (u'a' - u'A') : c; }
 
 constexpr bool starts_with_ignore_case(std::u16string_view text, std::u16string_view prefix) {
-    return text.size() >= prefix.size() && std::ranges::equal(text.substr(0, prefix.size()), prefix, {}, ascii_lower, ascii_lower);
+    if (text.size() < prefix.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < prefix.size(); ++i) {
+        if (ascii_lower(text[i]) != ascii_lower(prefix[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 constexpr std::u16string_view trim_ascii_start(std::u16string_view text) {
@@ -33,6 +41,12 @@ constexpr std::u16string_view trim_ascii_start(std::u16string_view text) {
     return text;
 }
 
-constexpr size_t digit_count(std::u16string_view text) { return std::ranges::find_if_not(text, is_digit) - text.begin(); }
+constexpr size_t digit_count(std::u16string_view text) {
+    size_t i = 0;
+    while (i < text.size() && is_digit(text[i])) {
+        ++i;
+    }
+    return i;
+}
 
 } // namespace muse::textscan

@@ -22,10 +22,11 @@
 
 #pragma once
 
-#include <algorithm>
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
+
+#include <base/algo.h>
 
 #include "vectorops.h"
 
@@ -64,7 +65,7 @@ struct CircularSampleBuffer {
 
             // Reset the new memory region
             assert(buffer_);
-            std::fill(buffer_ + old_size, buffer_ + allocated_size_, 0.f);
+            base::fill(buffer_ + old_size, buffer_ + allocated_size_, 0.f);
         }
     }
 

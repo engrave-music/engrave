@@ -84,6 +84,7 @@ cc_library(
         ":engrave_fs",
         ":public_headers",
         "@amc",
+        "@base",
         "@gtl",
         "@unordered_dense",
         "@zlib",
@@ -115,6 +116,7 @@ cc_library(
     includes = ["muse/framework/draw"],
     deps = [
         ":muse_global",
+        "@base",
         "@cairo",
         "@freetype",
         "@harfbuzz",
@@ -138,6 +140,7 @@ cc_library(
     deps = [
         ":muse_global",
         "@amc",
+        "@base",
         "@unordered_dense",
     ],
 )
@@ -169,6 +172,7 @@ cc_library(
         ":muse_draw",
         ":muse_global",
         ":muse_mpe",
+        "@base",
     ],
 )
 
@@ -221,7 +225,10 @@ cc_library(
     hdrs = ["muse/framework/global/btree.h"],
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
-    deps = ["@gtl"],
+    deps = [
+        "@base",
+        "@gtl",
+    ],
 )
 
 cc_library(
@@ -229,7 +236,10 @@ cc_library(
     hdrs = ["muse/framework/global/hashmap.h"],
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
-    deps = ["@unordered_dense"],
+    deps = [
+        "@base",
+        "@unordered_dense",
+    ],
 )
 
 cc_library(
@@ -307,6 +317,7 @@ cc_library(
         ":muse_global",
         ":muse_mpe",
         "@amc",
+        "@base",
         "@dyn",
         "@fluidsynth",
         "@unordered_dense",

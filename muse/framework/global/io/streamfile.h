@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
-#include <utility>
+
+#include <base/algo.h>
+#include <base/utility.h>
 
 #include "global/unique_fn.h"
 #include "iodevice.h"
@@ -18,7 +19,7 @@ namespace muse::io {
 struct StreamingFileDevice final : IODevice {
     explicit StreamingFileDevice(std::string path, std::optional<std::uint64_t> max_bytes = {},
                                  std::optional<std::uint64_t> max_write_bytes = {}, muse::UniqueFn<bool() const> cancelled = {})
-        : path_(std::move(path)), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(std::move(cancelled)) {}
+        : path_(base::move(path)), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(base::move(cancelled)) {}
 
     ~StreamingFileDevice() override { close(); }
 
@@ -36,7 +37,7 @@ protected:
             set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot open audio output for writing");
             return false;
         }
-        file_ = std::move(*opened);
+        file_ = base::move(*opened);
 
         size_ = 0;
         stream_pos_ = 0;
@@ -63,7 +64,7 @@ protected:
             return false;
         }
         if (size > static_cast<size_t>(std::numeric_limits<std::int64_t>::max())) return false;
-        size_ = std::max(size_, size);
+        size_ = base::max(size_, size);
         return true;
     }
 
@@ -94,7 +95,7 @@ protected:
         // Bound each file write, including writes issued inside codec flushes.
         for (size_t offset = 0; offset < len;) {
             if (offset && cancelled_ && cancelled_()) return 0;
-            const size_t count = std::min<size_t>(4096, len - offset);
+            const size_t count = base::min<size_t>(4096, len - offset);
             const std::span<const std::byte> slice(reinterpret_cast<const std::byte *>(data + offset), count);
             if (auto wrote = file_.write_all(slice); !wrote) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot write output");

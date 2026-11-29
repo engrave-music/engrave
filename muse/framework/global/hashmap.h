@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <string>
 #include <string_view>
-#include <type_traits>
 
 #include <ankerl/unordered_dense.h>
+#include <base/traits.h>
 
 namespace muse {
 
@@ -24,10 +23,10 @@ struct TransparentStringHash {
 };
 
 template <class Key>
-using DefaultHash = std::conditional_t<std::same_as<Key, std::string>, TransparentStringHash, Hash<Key>>;
+using DefaultHash = base::conditional_t<base::SameAs<Key, std::string>, TransparentStringHash, Hash<Key>>;
 
 template <class Key>
-using DefaultKeyEqual = std::conditional_t<std::same_as<Key, std::string>, std::equal_to<>, std::equal_to<Key>>;
+using DefaultKeyEqual = base::conditional_t<base::SameAs<Key, std::string>, std::equal_to<>, std::equal_to<Key>>;
 
 template <class Key, class Value, class Hash = DefaultHash<Key>, class KeyEqual = DefaultKeyEqual<Key>>
 using HashMap = ankerl::unordered_dense::map<Key, Value, Hash, KeyEqual>;

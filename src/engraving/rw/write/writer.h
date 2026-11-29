@@ -22,9 +22,10 @@
 #pragma once
 
 #include <memory>
-#include <type_traits>
 #include <variant>
 #include <vector>
+
+#include <base/traits.h>
 
 #include "engraving/compat/writescorehook.h"
 #include "engraving/rw/xmlwriter.h"
@@ -53,7 +54,7 @@ struct Writer {
 
     template <typename T>
     static void check_supported_static(T item) {
-        if constexpr (std::is_same<T, const EngravingItem *>::value || std::is_same<T, EngravingItem *>::value) {
+        if constexpr (base::is_same_v<T, const EngravingItem *> || base::is_same_v<T, EngravingItem *>) {
             // supported
         } else {
             [[maybe_unused]] Supported check(item);

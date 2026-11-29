@@ -22,13 +22,14 @@
 #ifndef MUSE_DRAW_GEOMETRY_H
 #define MUSE_DRAW_GEOMETRY_H
 
-#include <array>
 #include <cassert>
 #include <charconv>
 #include <cmath>
 #include <string>
-#include <type_traits>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/traits.h>
 
 #include "global/logstream.h"
 #include "global/realfn.h"
@@ -37,7 +38,7 @@
 namespace muse {
 template <typename T>
 inline bool geometry_is_equal(T a1, T a2) noexcept {
-    if constexpr (std::is_same<T, double>::value) {
+    if constexpr (base::is_same_v<T, double>) {
         return real_is_equal(a1, a2);
     } else {
         return a1 == a2;
@@ -141,17 +142,17 @@ private:
 namespace detail {
 template <typename T>
 inline void append_dump_number(std::string &out, T val) {
-    if constexpr (std::is_integral_v<T>) {
-        std::array<char, 24> buf{};
-        const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
+    if constexpr (base::is_integral_v<T>) {
+        char buf[24]{};
+        const auto [last, ec] = std::to_chars(buf, buf + sizeof(buf), val);
         if (ec == std::errc{}) {
-            out.append(buf.data(), static_cast<size_t>(last - buf.data()));
+            out.append(buf, static_cast<size_t>(last - buf));
         }
     } else {
-        std::array<char, 32> buf{};
-        const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), static_cast<double>(val), std::chars_format::general, 6);
+        char buf[32]{};
+        const auto [last, ec] = std::to_chars(buf, buf + sizeof(buf), static_cast<double>(val), std::chars_format::general, 6);
         if (ec == std::errc{}) {
-            out.append(buf.data(), static_cast<size_t>(last - buf.data()));
+            out.append(buf, static_cast<size_t>(last - buf));
         }
     }
 }
@@ -640,11 +641,11 @@ RectX<T> RectX<T>::united(const RectX<T> &r) const noexcept {
         right += w_;
     }
     if (r.w_.is_negative()) {
-        left = std::min(left, r.x_.raw() + r.w_.raw());
-        right = std::max(right, r.x_.raw());
+        left = base::min(left, r.x_.raw() + r.w_.raw());
+        right = base::max(right, r.x_.raw());
     } else {
-        left = std::min(left, r.x_.raw());
-        right = std::max(right, r.x_.raw() + r.w_.raw());
+        left = base::min(left, r.x_.raw());
+        right = base::max(right, r.x_.raw() + r.w_.raw());
     }
 
     double top = y_;
@@ -655,11 +656,11 @@ RectX<T> RectX<T>::united(const RectX<T> &r) const noexcept {
         bottom += h_;
     }
     if (r.h_.is_negative()) {
-        top = std::min(top, r.y_.raw() + r.h_.raw());
-        bottom = std::max(bottom, r.y_.raw());
+        top = base::min(top, r.y_.raw() + r.h_.raw());
+        bottom = base::max(bottom, r.y_.raw());
     } else {
-        top = std::min(top, r.y_.raw());
-        bottom = std::max(bottom, r.y_.raw() + r.h_.raw());
+        top = base::min(top, r.y_.raw());
+        bottom = base::max(bottom, r.y_.raw() + r.h_.raw());
     }
     return RectX<T>(left, top, right - left, bottom - top);
 }
@@ -713,10 +714,10 @@ RectX<T> RectX<T>::intersected(const RectX<T> &r) const noexcept {
         return RectX<T>();
     }
     RectX<T> tmp;
-    tmp.x_ = std::max(l1, l2);
-    tmp.y_ = std::max(t1, t2);
-    tmp.w_ = std::min(r1, r2) - tmp.x_;
-    tmp.h_ = std::min(b1, b2) - tmp.y_;
+    tmp.x_ = base::max(l1, l2);
+    tmp.y_ = base::max(t1, t2);
+    tmp.w_ = base::min(r1, r2) - tmp.x_;
+    tmp.h_ = base::min(b1, b2) - tmp.y_;
     return tmp;
 }
 
@@ -855,8 +856,9 @@ bool RectX<T>::contains(const RectX<T> &r) const noexcept {
 
 template <typename T>
 T RectX<T>::distance_to(const PointX<T> &p) const noexcept {
-    NumberT<T> dx = std::max({bottom_left().x() - p.x(), 0.0, p.x() - bottom_right().x()});
-    NumberT<T> dy = std::max({bottom_left().y() - p.y(), 0.0, p.y() - top_left().y()});
+    NumberT<T> dx =
+        base::max(base::max(static_cast<double>(bottom_left().x() - p.x()), 0.0), static_cast<double>(p.x() - bottom_right().x()));
+    NumberT<T> dy = base::max(base::max(static_cast<double>(bottom_left().y() - p.y()), 0.0), static_cast<double>(p.y() - top_left().y()));
     return std::sqrt(dx * dx + dy * dy);
 }
 

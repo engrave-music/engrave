@@ -21,12 +21,14 @@
  */
 #pragma once
 
-#include <algorithm>
-#include <array>
 #include <cassert>
 #include <cstddef>
 #include <initializer_list>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/utility.h>
 
 namespace mu::engraving {
 struct EngravingObject;
@@ -42,7 +44,7 @@ struct SmallLinkList {
     SmallLinkList(const SmallLinkList &) = default;
     SmallLinkList &operator=(const SmallLinkList &) = default;
 
-    SmallLinkList(SmallLinkList &&other) noexcept : inline_(other.inline_), overflow_(std::move(other.overflow_)), size_(other.size_) {
+    SmallLinkList(SmallLinkList &&other) noexcept : inline_(other.inline_), overflow_(base::move(other.overflow_)), size_(other.size_) {
         other.overflow_.clear();
         other.size_ = 0;
     }
@@ -52,7 +54,7 @@ struct SmallLinkList {
             return *this;
         }
         inline_ = other.inline_;
-        overflow_ = std::move(other.overflow_);
+        overflow_ = base::move(other.overflow_);
         size_ = other.size_;
         other.overflow_.clear();
         other.size_ = 0;
@@ -134,12 +136,12 @@ struct SmallLinkList {
         return data()[index];
     }
 
-    const_iterator find(const EngravingObject *item) const noexcept { return std::find(begin(), end(), item); }
+    const_iterator find(const EngravingObject *item) const noexcept { return base::find(begin(), end(), item); }
 
     bool contains(const EngravingObject *item) const noexcept { return find(item) != end(); }
 
 private:
-    std::array<EngravingObject *, inline_capacity> inline_{};
+    base::Array<EngravingObject *, inline_capacity> inline_{};
     std::vector<EngravingObject *> overflow_;
     std::size_t size_ = 0;
 };

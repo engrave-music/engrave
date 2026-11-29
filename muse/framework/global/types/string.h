@@ -489,6 +489,8 @@ struct AsciiStringView {
         return size_ > 0 && std::memcmp(data_, s.data_, size_) < 0;
     }
 
+    constexpr const char *data() const noexcept { return data_; }
+
     const char *ascii() const noexcept;
     size_t size() const noexcept;
     bool empty() const noexcept;

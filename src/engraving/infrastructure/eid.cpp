@@ -116,14 +116,14 @@ static constexpr int char_to_int(char c) {
 
 // The half a base64 string encodes; false when it is empty, longer than a uint64
 // needs, or contains a character outside the alphabet.
-static bool base64_str_to_int64(const std::string_view s, uint64_t &result) {
+static bool base64_str_to_int64(const base::StrView s, uint64_t &result) {
     if (s.empty() || s.size() > EID::max_uin_t64_bas_e64_size) {
         return false;
     }
 
     uint64_t value = 0;
-    for (auto iter = s.rbegin(); iter != s.rend(); ++iter) {
-        const int digit = char_to_int(*iter);
+    for (size_t i = s.size(); i > 0; --i) {
+        const int digit = char_to_int(s[i - 1]);
         if (digit < 0) {
             return false;
         }
@@ -152,11 +152,11 @@ std::string EID::to_std_string() const {
     return base64_repr;
 }
 
-EID EID::from_std_string(const std::string &s) { return from_std_string(std::string_view(s)); }
+EID EID::from_std_string(const std::string &s) { return from_std_string(base::StrView(s)); }
 
-EID EID::from_std_string(const std::string_view &s) {
+EID EID::from_std_string(const base::StrView s) {
     const size_t separator = s.find(::separator_constant);
-    if (separator == std::string_view::npos || s.find(::separator_constant, separator + 1) != std::string_view::npos) {
+    if (separator == base::StrView::npos || s.find(::separator_constant, separator + 1) != base::StrView::npos) {
         return EID::invalid();
     }
 

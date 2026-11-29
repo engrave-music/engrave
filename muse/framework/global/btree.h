@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <concepts>
 #include <cstddef>
-#include <functional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <type_traits>
-#include <utility>
 
+#include <base/traits.h>
+#include <base/utility.h>
 #include <gtl/btree.hpp>
 
 namespace muse {
@@ -31,20 +29,20 @@ struct BTreeMap : gtl::btree_map<Key, Value, Compare> {
     template <class M>
     std::pair<iterator, bool> insert_or_assign(const key_type &key, M &&obj) {
         if (auto it = this->find(key); it != this->end()) {
-            it->second = std::forward<M>(obj);
+            it->second = base::forward<M>(obj);
             return {it, false};
         }
         // gtl::btree_map::emplace materializes value_type before splitting nodes.
-        return this->emplace(key, std::forward<M>(obj));
+        return this->emplace(key, base::forward<M>(obj));
     }
 
     template <class M>
     std::pair<iterator, bool> insert_or_assign(key_type &&key, M &&obj) {
         if (auto it = this->find(key); it != this->end()) {
-            it->second = std::forward<M>(obj);
+            it->second = base::forward<M>(obj);
             return {it, false};
         }
-        return this->emplace(std::move(key), std::forward<M>(obj));
+        return this->emplace(base::move(key), base::forward<M>(obj));
     }
 
     friend void swap(BTreeMap &lhs, BTreeMap &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
@@ -69,7 +67,7 @@ struct IndirectStringBTreeMap {
     using key_type = std::string;
     using mapped_type = Value;
     using value_type = std::pair<const std::string, Value>;
-    using key_compare = std::less<>;
+    using key_compare = gtl::Less<std::string>;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
 
@@ -78,21 +76,21 @@ struct IndirectStringBTreeMap {
     IndirectStringBTreeMap(const IndirectStringBTreeMap &other)
         : map_(other.map_ && !other.map_->empty() ? new map_type(*other.map_) : nullptr) {}
 
-    IndirectStringBTreeMap(IndirectStringBTreeMap &&other) noexcept : map_(std::exchange(other.map_, nullptr)) {}
+    IndirectStringBTreeMap(IndirectStringBTreeMap &&other) noexcept : map_(base::exchange(other.map_, nullptr)) {}
 
     IndirectStringBTreeMap &operator=(const IndirectStringBTreeMap &other) {
         if (this == &other) return *this;
         // Allocate the copy before destroying old storage: other may live inside *map_.
         map_type *copy = other.map_ && !other.map_->empty() ? new map_type(*other.map_) : nullptr;
-        delete std::exchange(map_, copy);
+        delete base::exchange(map_, copy);
         return *this;
     }
 
     IndirectStringBTreeMap &operator=(IndirectStringBTreeMap &&other) noexcept {
         if (this != &other) {
             // Detach incoming storage before deleting old storage: other may live inside *map_.
-            map_type *incoming = std::exchange(other.map_, nullptr);
-            delete std::exchange(map_, incoming);
+            map_type *incoming = base::exchange(other.map_, nullptr);
+            delete base::exchange(map_, incoming);
         }
         return *this;
     }
@@ -107,7 +105,7 @@ struct IndirectStringBTreeMap {
         if (map_) map_->clear();
     }
 
-    void swap(IndirectStringBTreeMap &other) noexcept { std::swap(map_, other.map_); }
+    void swap(IndirectStringBTreeMap &other) noexcept { base::swap(map_, other.map_); }
 
     friend void swap(IndirectStringBTreeMap &lhs, IndirectStringBTreeMap &rhs) noexcept { lhs.swap(rhs); }
 
@@ -146,11 +144,11 @@ struct IndirectStringBTreeMap {
     }
 
     template <class K>
-        requires std::convertible_to<const K &, std::string_view>
+        requires base::ConvertibleTo<const K &, std::string_view>
     Value &operator[](K &&key) {
         auto &m = ensure();
-        if constexpr (std::same_as<K, std::string>) {
-            return m[std::move(key)];
+        if constexpr (base::SameAs<K, std::string>) {
+            return m[base::move(key)];
         } else {
             const std::string_view sv(key);
             if (auto it = m.find(sv); it != m.end()) return it->second;
@@ -160,17 +158,17 @@ struct IndirectStringBTreeMap {
 
     template <class... Args>
     auto insert(Args &&...args) {
-        return ensure().insert(std::forward<Args>(args)...);
+        return ensure().insert(base::forward<Args>(args)...);
     }
 
     template <class... Args>
     auto emplace(Args &&...args) {
-        return ensure().emplace(std::forward<Args>(args)...);
+        return ensure().emplace(base::forward<Args>(args)...);
     }
 
     template <class K, class... Args>
     auto try_emplace(K &&key, Args &&...args) {
-        return ensure().try_emplace(std::forward<K>(key), std::forward<Args>(args)...);
+        return ensure().try_emplace(base::forward<K>(key), base::forward<Args>(args)...);
     }
 
     size_type erase(std::string_view key) {
@@ -182,7 +180,7 @@ struct IndirectStringBTreeMap {
     }
 
     template <class It>
-        requires(!std::convertible_to<const It &, std::string_view>)
+        requires(!base::ConvertibleTo<const It &, std::string_view>)
     auto erase(It pos) {
         return map_->erase(pos);
     }

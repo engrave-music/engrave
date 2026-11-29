@@ -1767,7 +1767,7 @@ TEST(ChordLineEdit, PathAssignmentResetAndMode) {
     }));
     EXPECT_TRUE(line.has_source_offsets());
     EXPECT_FALSE(line.modified());
-    const std::array<muse::PointF, 4> zero{};
+    const base::Array<muse::PointF, 4> zero{};
     EXPECT_EQ(line.source_offsets(), zero);
     seed_controls(line);
     ASSERT_TRUE(chord_line_batch(*document,
@@ -1813,7 +1813,7 @@ TEST(ChordLineEdit, PathEditAndOffsetResetSurviveNativeReopen) {
         ASSERT_TRUE(reopened) << reopened.error().message;
         const auto &restored = chord_line(**reopened);
         EXPECT_TRUE(restored.has_source_offsets());
-        EXPECT_EQ(restored.source_offsets(), (std::array<muse::PointF, 4>{}));
+        EXPECT_EQ(restored.source_offsets(), (base::Array<muse::PointF, 4>{}));
     }
 }
 

@@ -8,9 +8,10 @@
 #include <memory>
 #include <new>
 #include <stdexcept>
-#include <type_traits>
-#include <utility>
 #include <vector>
+
+#include <base/traits.h>
+#include <base/utility.h>
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -47,7 +48,7 @@ struct SlabPool {
     }
 
     template <typename... Args>
-    std::pair<std::uint32_t, T *> emplace(Owner *owner, Args &&...args) {
+    base::Pair<std::uint32_t, T *> emplace(Owner *owner, Args &&...args) {
         assert(owner);
         const auto slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
@@ -72,7 +73,7 @@ struct SlabPool {
             }
         } guard{*this, chunk, local, slot, storage};
 
-        T *ptr = std::construct_at(reinterpret_cast<T *>(storage.bytes), std::forward<Args>(args)...);
+        T *ptr = std::construct_at(reinterpret_cast<T *>(storage.bytes), base::forward<Args>(args)...);
         guard.constructed = true;
         chunk.meta[local].owner = owner;
         chunk.live_mask |= bit(local);
@@ -108,7 +109,7 @@ struct SlabPool {
     // The callback must detach the passed owner. It may also erase, emplace, or release chunks once empty.
     // Insertions into already visited chunks are left for another pass.
     template <typename Fn>
-    void drain_owners(Fn &&fn) noexcept(std::is_nothrow_invocable_v<Fn &, Owner &>) {
+    void drain_owners(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &>) {
         if (empty()) return;
         for (std::size_t i = 0; i < chunks_.size(); ++i) {
             while (i < chunks_.size() && chunks_[i]->live_mask != 0) {
@@ -120,16 +121,16 @@ struct SlabPool {
 
     // Callbacks can modify payloads. Membership must stay fixed during iteration.
     template <typename Fn>
-    void for_each_live(Fn &&fn) noexcept(std::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
-        for_each_live_slot([&](Chunk &chunk, std::size_t local) noexcept(std::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
+    void for_each_live(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
+        for_each_live_slot([&](Chunk &chunk, std::size_t local) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
             fn(*chunk.meta[local].owner, *payload(chunk, local));
         });
     }
 
     template <typename Fn>
-    void for_each_live_data(Fn &&fn) noexcept(std::is_nothrow_invocable_v<Fn &, T &>) {
+    void for_each_live_data(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, T &>) {
         for_each_live_slot(
-            [&](Chunk &chunk, std::size_t local) noexcept(std::is_nothrow_invocable_v<Fn &, T &>) { fn(*payload(chunk, local)); });
+            [&](Chunk &chunk, std::size_t local) noexcept(base::is_nothrow_invocable_v<Fn &, T &>) { fn(*payload(chunk, local)); });
     }
 
     // Releases chunk storage only when no live, constructing, or detached slots remain.
@@ -209,7 +210,7 @@ private:
     }
 
     template <typename Fn>
-    void for_each_live_slot(Fn &&fn) noexcept(std::is_nothrow_invocable_v<Fn &, Chunk &, std::size_t>) {
+    void for_each_live_slot(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Chunk &, std::size_t>) {
         if (empty()) return;
         for (const auto &chunk : chunks_) {
             for (auto live = chunk->live_mask; live != 0; live &= live - 1) {

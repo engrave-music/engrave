@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>

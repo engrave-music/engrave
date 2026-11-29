@@ -396,7 +396,7 @@ static int hex_digit(char c) {
     return -1;
 }
 
-static std::optional<std::string> unquote(std::string_view token) {
+static std::optional<std::string> unquote(base::StrView token) {
     if (token.size() < 2 || token.front() != '"') {
         return std::nullopt;
     }
@@ -524,7 +524,7 @@ bool ValJson::from_string(const std::string &str, ValList &list) { return parse_
 
 bool ValJson::from_string(const std::string &str, ValMap &map) { return parse_map(str, map); }
 
-std::string_view ValJson::trim(std::string_view str) {
+base::StrView ValJson::trim(base::StrView str) {
     while (!str.empty() && std::isspace(static_cast<unsigned char>(str.front()))) {
         str.remove_prefix(1);
     }
@@ -534,7 +534,7 @@ std::string_view ValJson::trim(std::string_view str) {
     return str;
 }
 
-bool ValJson::is_integer_token(std::string_view str) {
+bool ValJson::is_integer_token(base::StrView str) {
     if (str.empty()) {
         return false;
     }
@@ -550,7 +550,7 @@ bool ValJson::is_integer_token(std::string_view str) {
     return true;
 }
 
-bool ValJson::is_double_token(std::string_view str) {
+bool ValJson::is_double_token(base::StrView str) {
     if (str.empty()) {
         return false;
     }
@@ -570,7 +570,7 @@ bool ValJson::is_double_token(std::string_view str) {
     return has_dot && has_digit;
 }
 
-bool ValJson::split_top_level(std::string_view str, std::vector<std::string_view> &out) {
+bool ValJson::split_top_level(base::StrView str, std::vector<base::StrView> &out) {
     out.clear();
     if (str.empty()) {
         return true;
@@ -606,7 +606,7 @@ bool ValJson::split_top_level(std::string_view str, std::vector<std::string_view
     return true;
 }
 
-size_t ValJson::top_level_colon(std::string_view str) {
+size_t ValJson::top_level_colon(base::StrView str) {
     int depth = 0;
     bool in_string = false;
     bool escaped = false;
@@ -619,17 +619,17 @@ size_t ValJson::top_level_colon(std::string_view str) {
             ++depth;
         } else if (c == ']' || c == '}') {
             if (depth == 0) {
-                return std::string_view::npos;
+                return base::StrView::npos;
             }
             --depth;
         } else if (c == ':' && depth == 0) {
             return i;
         }
     }
-    return std::string_view::npos;
+    return base::StrView::npos;
 }
 
-std::optional<Val> ValJson::parse_value(std::string_view token) {
+std::optional<Val> ValJson::parse_value(base::StrView token) {
     token = trim(token);
     if (token.empty()) {
         return std::nullopt;
@@ -666,7 +666,7 @@ std::optional<Val> ValJson::parse_value(std::string_view token) {
         return Val(false);
     }
 
-    const std::string text(token);
+    const std::string text(token.data(), token.size());
     if (is_integer_token(token)) {
         try {
             size_t consumed = 0;
@@ -699,20 +699,20 @@ std::optional<Val> ValJson::parse_value(std::string_view token) {
     return Val(text);
 }
 
-bool ValJson::parse_list(std::string_view str, ValList &list) {
+bool ValJson::parse_list(base::StrView str, ValList &list) {
     str = trim(str);
     if (str.size() < 2 || str.front() != '[' || str.back() != ']') {
         return false;
     }
 
-    std::vector<std::string_view> parts;
+    std::vector<base::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
 
     ValList result;
     result.reserve(parts.size());
-    for (const std::string_view part : parts) {
+    for (const base::StrView part : parts) {
         auto value = parse_value(part);
         if (!value) {
             return false;
@@ -724,26 +724,26 @@ bool ValJson::parse_list(std::string_view str, ValList &list) {
     return true;
 }
 
-bool ValJson::parse_map(std::string_view str, ValMap &map) {
+bool ValJson::parse_map(base::StrView str, ValMap &map) {
     str = trim(str);
     if (str.size() < 2 || str.front() != '{' || str.back() != '}') {
         return false;
     }
 
-    std::vector<std::string_view> parts;
+    std::vector<base::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
 
     ValMap result;
-    for (const std::string_view part : parts) {
-        const std::string_view entry = trim(part);
+    for (const base::StrView part : parts) {
+        const base::StrView entry = trim(part);
         const size_t colon = top_level_colon(entry);
-        if (colon == std::string_view::npos) {
+        if (colon == base::StrView::npos) {
             return false;
         }
 
-        const std::string_view raw_key = trim(entry.substr(0, colon));
+        const base::StrView raw_key = trim(entry.substr(0, colon));
         if (raw_key.empty()) {
             return false;
         }
@@ -755,7 +755,7 @@ bool ValJson::parse_map(std::string_view str, ValMap &map) {
             }
             key = std::move(*parsed_key);
         } else {
-            key = std::string(raw_key);
+            key.assign(raw_key.data(), raw_key.size());
         }
 
         auto value = parse_value(entry.substr(colon + 1));

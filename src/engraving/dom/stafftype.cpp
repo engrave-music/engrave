@@ -702,7 +702,7 @@ Spatium StaffType::phys_string_to_y_offset(int strg) const {
 TablatureFretFont::TablatureFretFont() {
     // Set up defaults
     for (size_t i = 0; i < ::mu::engraving::num_of_digitfrets; i++) {
-        display_digit.at(i) = String::number(i);
+        display_digit[i] = String::number(i);
     }
 
     for (size_t i = 0; i < ::mu::engraving::num_of_letterfrets; i++) {
@@ -711,7 +711,7 @@ TablatureFretFont::TablatureFretFont() {
 
     for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
         for (size_t j = 0; j < i; j++) {
-            slash_char.at(i).append(u"/");
+            slash_char[i].append(u"/");
         }
     }
 }

@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <array>
 #include <optional>
+
+#include <base/array.h>
 
 #include "../types/types.h"
 #include "draw/types/painterpath.h"
@@ -109,29 +110,29 @@ public:
     // Physical drawing-unit sources, independent of the derived layout cache.
     bool has_source_offsets() const { return has_source_offsets_; }
 
-    bool has_default_path() const { return !modified_ && (!has_source_offsets_ || source_offsets_ == std::array<PointF, 4>{}); }
+    bool has_default_path() const { return !modified_ && (!has_source_offsets_ || source_offsets_ == base::Array<PointF, 4>{}); }
 
-    const std::array<PointF, 4> &source_offsets() const { return source_offsets_; }
+    const base::Array<PointF, 4> &source_offsets() const { return source_offsets_; }
 
-    void read_source_offsets(const std::array<PointF, 4> &xml, double unit);
-    std::array<PointF, 4> xml_source_offsets() const;
+    void read_source_offsets(const base::Array<PointF, 4> &xml, double unit);
+    base::Array<PointF, 4> xml_source_offsets() const;
     PainterPath source_offset_path(double spatium, double mag) const;
     void spatium_changed(double old_value, double new_value) override;
     void local_spatium_changed(double old_value, double new_value) override;
 
-    static constexpr std::array<Pid, 8> appearance_properties{
+    static constexpr base::Array<Pid, 8> appearance_properties{
         Pid::COLOR,           Pid::VISIBLE, Pid::Z, Pid::SIZE_SPATIUM_DEPENDENT, Pid::CHORD_LINE_TYPE, Pid::CHORD_LINE_STRAIGHT,
         Pid::CHORD_LINE_WAVY, Pid::PATH};
 
     struct AppearanceState {
-        std::array<PropertyValue, 8> values;
-        std::array<PropertyFlags, 8> flags;
+        base::Array<PropertyValue, 8> values;
+        base::Array<PropertyFlags, 8> flags;
         bool linked;
         bool offsets;
         bool modified;
         double length_x;
         double length_y;
-        std::array<PointF, 4> controls;
+        base::Array<PointF, 4> controls;
         bool legacy_path;
     };
 
@@ -150,10 +151,10 @@ private:
     ChordLine(DummyParentOr<Chord> parent);
     ChordLine(const ChordLine &);
 
-    std::array<PointF, 4> offset_points(const std::array<PointF, 4> &, double spatium, double mag) const;
+    base::Array<PointF, 4> offset_points(const base::Array<PointF, 4> &, double spatium, double mag) const;
     void scale_offsets(double old_value, double new_value);
     bool has_source_offsets_ = false;
-    std::array<PointF, 4> source_offsets_{};
+    base::Array<PointF, 4> source_offsets_{};
 
     std::optional<LegacyAbsolutePath> legacy_path_;
 

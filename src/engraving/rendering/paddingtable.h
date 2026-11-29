@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <array>
+#include <base/array.h>
 
 #include "../types/types.h"
 
@@ -30,12 +30,12 @@ struct EngravingItem;
 struct MStyle;
 
 template <typename T>
-struct PaddingVector : std::array<T, ::mu::engraving::tot_element_types> {
-    T &operator[](size_t i) { return std::array<T, ::mu::engraving::tot_element_types>::operator[](i); }
+struct PaddingVector : base::Array<T, ::mu::engraving::tot_element_types> {
+    T &operator[](size_t i) { return base::Array<T, ::mu::engraving::tot_element_types>::operator[](i); }
 
-    T &operator[](ElementType et) { return std::array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
+    T &operator[](ElementType et) { return base::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
 
-    const T &at(ElementType et) const { return std::array<T, ::mu::engraving::tot_element_types>::at(static_cast<size_t>(et)); }
+    const T &at(ElementType et) const { return base::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
 };
 
 struct PaddingTable : public PaddingVector<PaddingVector<double>> {

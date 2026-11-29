@@ -24,8 +24,8 @@
 
 #include <cstddef>
 #include <memory>
-#include <utility>
 
+#include <base/utility.h>
 #include <dyn/dyn.h>
 
 #include "audio/common/audiotypes.h"
@@ -49,9 +49,9 @@ struct UniqueEncoder {
     template <class T>
         requires dyn::Impl<T, EncoderTrait>
     UniqueEncoder(std::unique_ptr<T> owner) noexcept // NOLINT(google-explicit-constructor): factories return unique_ptr
-        : encoder_(std::move(owner)) {}
+        : encoder_(base::move(owner)) {}
 
-    AudioEncoder take() && noexcept { return std::move(encoder_); }
+    AudioEncoder take() && noexcept { return base::move(encoder_); }
 
 private:
     AudioEncoder encoder_;

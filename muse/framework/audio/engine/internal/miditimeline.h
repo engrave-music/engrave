@@ -22,16 +22,13 @@
 
 #pragma once
 
-#include <algorithm>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <span>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 
 #include <amc/vector.hpp>
+#include <base/algo.h>
+#include <base/traits.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/hashmap.h"
@@ -54,7 +51,7 @@ struct TimedMidiEvent {
     midi::Event event;
 };
 
-static_assert(std::is_trivially_copyable_v<TimedMidiEvent>);
+static_assert(base::is_trivially_copyable_v<TimedMidiEvent>);
 static_assert(sizeof(TimedMidiEvent) == 24);
 
 struct CcKey {
@@ -93,7 +90,7 @@ struct ChunkSlice {
     TimelineStream stream = TimelineStream::MAIN;
 };
 
-static_assert(std::is_trivially_copyable_v<ChunkSlice>);
+static_assert(base::is_trivially_copyable_v<ChunkSlice>);
 
 struct MidiTimeline {
     Buf<TimedMidiEvent> events;
@@ -108,8 +105,8 @@ struct MidiTimeline {
 
     void seek(const mpe::timestamp_t position) {
         const auto it =
-            std::lower_bound(events.cbegin(), events.cend(), position,
-                             [](const TimedMidiEvent &entry, const mpe::timestamp_t target) { return entry.timestamp < target; });
+            base::lower_bound(events.cbegin(), events.cend(), position,
+                              [](const TimedMidiEvent &entry, const mpe::timestamp_t target) { return entry.timestamp < target; });
         cursor = static_cast<std::uint32_t>(it - events.cbegin());
     }
 };

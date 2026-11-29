@@ -23,13 +23,14 @@ SOFTWARE.
 */
 #pragma once
 #include <cassert>
-#include <string_view>
+
+#include <base/str_view.h>
 
 #include "logstream.h"
 
 namespace muse::diagnostics {
 bool assertion_diagnostics_enabled();
-void assertion_failure(std::string_view, const char *, int);
+void assertion_failure(base::StrView, const char *, int);
 } // namespace muse::diagnostics
 
 // Formatting remains lazy even when a failed condition is checked in release.

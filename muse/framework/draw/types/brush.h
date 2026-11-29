@@ -22,8 +22,9 @@
 #ifndef MUSE_DRAW_BRUSH_H
 #define MUSE_DRAW_BRUSH_H
 
-#include <algorithm>
 #include <vector>
+
+#include <base/algo.h>
 
 #include "color.h"
 #include "drawtypes.h"
@@ -61,8 +62,8 @@ struct LinearGradient {
             }
         }
 
-        auto it = std::lower_bound(color_stops_.begin(), color_stops_.end(), position,
-                                   [](const ColorStop &stop, double pos) { return stop.position < pos; });
+        auto it = base::lower_bound(color_stops_.begin(), color_stops_.end(), position,
+                                    [](const ColorStop &stop, double pos) { return stop.position < pos; });
         color_stops_.insert(it, {position, color});
     }
 

@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <array>
 #include <cstdint>
+
+#include <base/array.h>
 
 namespace mu::engraving {
 struct OrnamentInterval;
@@ -52,7 +53,7 @@ struct Interval {
     /// Because intervals can be spelled differently, this array
     /// tracks all the different valid intervals. They are arranged
     /// in diatonic then chromatic order.
-    static const std::array<Interval, 26> all_intervals;
+    static const base::Array<Interval, 26> all_intervals;
 
     /// Finds the most likely diatonic interval for a semitone distance. Uses
     /// the most common diatonic intervals.

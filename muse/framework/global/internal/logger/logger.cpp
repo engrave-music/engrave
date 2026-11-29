@@ -76,11 +76,13 @@ void Logger::write(const LogMsg &msg) {
 
 std::string LogLayout::output(const LogMsg &msg) const {
     std::string result = m_format;
-    auto replace = [&](std::string_view key, std::string_view value) {
+    auto replace = [&](base::StrView key, base::StrView value) {
+        const std::string_view k(key.data(), key.size());
+        const std::string_view v(value.data(), value.size());
         size_t pos = 0;
-        while ((pos = result.find(key, pos)) != std::string::npos) {
-            result.replace(pos, key.size(), value);
-            pos += value.size();
+        while ((pos = result.find(k, pos)) != std::string::npos) {
+            result.replace(pos, k.size(), v);
+            pos += v.size();
         }
     };
     replace("${type}", msg.type);
@@ -89,7 +91,7 @@ std::string LogLayout::output(const LogMsg &msg) const {
     return result;
 }
 
-LogInput::LogInput(std::string_view type, std::string_view tag, Color) : m_type(type), m_tag(tag) {}
+LogInput::LogInput(base::StrView type, base::StrView tag, Color) : m_type(type), m_tag(tag) {}
 
 LogInput::~LogInput() { Logger::instance()->write({m_type, m_tag, m_stream.str()}); }
 
@@ -203,8 +205,8 @@ Stream &Stream::operator<<(const std::string &value) {
     return *this;
 }
 
-Stream &Stream::operator<<(const std::string_view &value) {
-    m_impl->stream << value;
+Stream &Stream::operator<<(base::StrView value) {
+    m_impl->stream.write(value.data(), static_cast<std::streamsize>(value.size()));
     return *this;
 }
 } // namespace kors::logger
@@ -217,7 +219,7 @@ Stream &Stream::operator<<(const std::string_view &value) {
 namespace muse::diagnostics {
 bool assertion_diagnostics_enabled() { return kors::logger::enabled(kors::logger::Level::Normal); }
 
-void assertion_failure(std::string_view msg, const char *file, int line) {
+void assertion_failure(base::StrView msg, const char *file, int line) {
     if (!assertion_diagnostics_enabled()) {
         return;
     }

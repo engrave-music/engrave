@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <utility>
+#include <base/utility.h>
 
 #include "fontfacedu.h"
 
@@ -12,7 +12,9 @@ struct FontFace {
 
     FontFace() = default;
 
-    bool load(const FaceKey &key, FontData font_data, bool is_symbol_mode) { return face_.load(key, std::move(font_data), is_symbol_mode); }
+    bool load(const FaceKey &key, FontData font_data, bool is_symbol_mode) {
+        return face_.load(key, base::move(font_data), is_symbol_mode);
+    }
 
     const FaceKey &key() const { return face_.key(); }
 

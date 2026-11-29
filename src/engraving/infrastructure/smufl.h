@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <array>
+#include <base/array.h>
 
 #include "../types/symid.h"
 #include "global/btree.h"
@@ -50,7 +50,7 @@ private:
     static bool load_glyph_names_json();
     static muse::BTreeMap<muse::String, std::vector<SymId>> read_smufl_ranges_json();
 
-    static std::array<Code, size_t(SymId::LAST_SYM) + 1> s_sym_id_codes;
+    static base::Array<Code, size_t(SymId::LAST_SYM) + 1> s_sym_id_codes;
     static muse::BTreeMap<muse::String, std::vector<SymId>> s_ranges;
 };
 } // namespace mu::engraving

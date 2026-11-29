@@ -23,21 +23,21 @@
 #ifndef MUSE_AUDIO_SMOOTHLINEARVALUE_H
 #define MUSE_AUDIO_SMOOTHLINEARVALUE_H
 
-#include <algorithm>
-#include <type_traits>
+#include <base/algo.h>
+#include <base/traits.h>
 
 namespace muse::audio::dsp {
 template <typename ValueT, int _initialSteps = 1024, typename StepT = double>
 struct SmoothLinearValue {
     SmoothLinearValue(const ValueT &start_value = ValueT(0)) {
-        static_assert(std::is_floating_point<StepT>::value, "Internal step type needs to be floating point.");
+        static_assert(base::is_floating_point_v<StepT>, "Internal step type needs to be floating point.");
         target_value_ = current_value_ = start_value;
         current_steps_ = (StepT) _initialSteps;
         target_steps_ = 0;
         delta_value_ = 0;
     }
 
-    void set_steps(int steps) { current_steps_ = (StepT) std::max(1, steps); }
+    void set_steps(int steps) { current_steps_ = (StepT) base::max(1, steps); }
 
     /** Advance one tick by just adding the delta. Can lead to error accumulation.
      * @return true if target was reached

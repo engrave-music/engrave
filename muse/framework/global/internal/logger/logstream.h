@@ -23,8 +23,9 @@ SOFTWARE.
 */
 #pragma once
 #include <string>
-#include <string_view>
 #include <vector>
+
+#include <base/str_view.h>
 
 namespace kors::logger {
 class Stream {
@@ -50,7 +51,7 @@ public:
     Stream &operator<<(const void *);
     Stream &operator<<(const char *);
     Stream &operator<<(const std::string &);
-    Stream &operator<<(const std::string_view &);
+    Stream &operator<<(base::StrView);
 
     template <class T>
     Stream &operator<<(const std::vector<T> &values) {

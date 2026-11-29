@@ -2,14 +2,15 @@
 #include "setupdatatable.h"
 
 namespace mu::engraving {
-muse::mpe::PlaybackSetupData resolve_setup_data(std::span<const SetupDataEntry> entries, std::string_view id) {
-    const auto it = std::ranges::lower_bound(entries, id, {}, &SetupDataEntry::id);
+muse::mpe::PlaybackSetupData resolve_setup_data(base::Span<const SetupDataEntry> entries, base::StrView id) {
+    const auto it = base::lower_bound(entries.begin(), entries.end(), id,
+                                      [](const SetupDataEntry &entry, base::StrView key) { return entry.id < key; });
     if (it == entries.end() || it->id != id) {
         return {};
     }
 
     const auto &data = it->data;
-    const auto sub_categories = std::span(data.sub_categories.values).first(data.sub_categories.count);
+    const auto sub_categories = base::Span(data.sub_categories.values).first(data.sub_categories.count);
     muse::mpe::PlaybackSetupData result{data.sound_id, data.category};
     result.sub_categories.reserve(sub_categories.size());
     for (auto category : sub_categories) {

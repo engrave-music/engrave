@@ -23,13 +23,14 @@
 #ifndef MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
 #define MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
 
-#include <algorithm>
-#include <array>
 #include <bit>
 #include <cstddef>
 #include <limits>
-#include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/utility.h>
 
 namespace mu::engraving {
 
@@ -41,7 +42,8 @@ struct FlatInterval {
 
     constexpr FlatInterval() = default;
 
-    constexpr FlatInterval(const Scalar &s, const Scalar &e, Value v) : start(std::min(s, e)), stop(std::max(s, e)), value(std::move(v)) {}
+    constexpr FlatInterval(const Scalar &s, const Scalar &e, Value v)
+        : start(base::min(s, e)), stop(base::max(s, e)), value(base::move(v)) {}
 
     friend constexpr bool operator==(const FlatInterval &, const FlatInterval &) = default;
 };
@@ -60,10 +62,10 @@ public:
 
     FlatIntervalIndex() = default;
 
-    explicit FlatIntervalIndex(IntervalList &&items) { build(std::move(items)); }
+    explicit FlatIntervalIndex(IntervalList &&items) { build(base::move(items)); }
 
     void build(IntervalList &&items) {
-        items_ = std::move(items);
+        items_ = base::move(items);
         tree_.clear();
         cap_ = 0;
 
@@ -71,10 +73,38 @@ public:
             return;
         }
 
-        std::stable_sort(items_.begin(), items_.end(),
-                         [](const Interval &a, const Interval &b) { return a.start < b.start || (a.start == b.start && a.stop < b.stop); });
-
+        const auto less_iv = [](const Interval &a, const Interval &b) {
+            return a.start < b.start || (a.start == b.start && a.stop < b.stop);
+        };
         const size_t n = items_.size();
+        constexpr size_t kRun = 16;
+        for (size_t offset = 0; offset < n; offset += kRun) {
+            base::detail::insertion_sort(items_.begin() + offset, items_.begin() + base::min(offset + kRun, n), less_iv);
+        }
+        if (n > kRun) {
+            IntervalList scratch;
+            scratch.reserve(n);
+            for (size_t width = kRun; width < n; width *= 2) {
+                scratch.clear();
+                for (size_t left = 0; left < n; left += 2 * width) {
+                    const size_t mid = base::min(left + width, n);
+                    const size_t right = base::min(left + 2 * width, n);
+                    size_t i = left;
+                    size_t j = mid;
+                    while (i < mid && j < right) {
+                        if (less_iv(items_[j], items_[i])) {
+                            scratch.push_back(base::move(items_[j++]));
+                        } else {
+                            scratch.push_back(base::move(items_[i++]));
+                        }
+                    }
+                    while (i < mid) scratch.push_back(base::move(items_[i++]));
+                    while (j < right) scratch.push_back(base::move(items_[j++]));
+                }
+                base::swap(items_, scratch);
+            }
+        }
+
         if (n <= kBlockSize) {
             return;
         }
@@ -85,16 +115,16 @@ public:
 
         for (size_t b = 0; b < num_blocks; ++b) {
             const size_t begin = b * kBlockSize;
-            const size_t end = std::min(begin + kBlockSize, n);
+            const size_t end = base::min(begin + kBlockSize, n);
             Scalar block_max = items_[begin].stop;
             for (size_t i = begin + 1; i < end; ++i) {
-                block_max = std::max(block_max, items_[i].stop);
+                block_max = base::max(block_max, items_[i].stop);
             }
             tree_[cap_ + b] = block_max;
         }
 
         for (size_t idx = cap_ - 1; idx >= 1; --idx) {
-            tree_[idx] = std::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
+            tree_[idx] = base::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
         }
     }
 
@@ -116,7 +146,7 @@ public:
             return;
         }
 
-        const auto upper = std::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
+        const auto upper = base::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
         const size_t end_idx = static_cast<size_t>(upper - items_.begin());
         if (end_idx == 0) {
             return;
@@ -141,14 +171,14 @@ public:
             size_t span;
         };
 
-        std::array<Frame, 64> stack{};
+        base::Array<Frame, 64> stack{};
         size_t sp = 0;
         stack[sp++] = {1, 0, cap_ * kBlockSize};
 
         while (sp > 0) {
             const Frame f = stack[--sp];
             if (f.node >= cap_) {
-                const size_t limit = std::min(f.begin + kBlockSize, end_idx);
+                const size_t limit = base::min(f.begin + kBlockSize, end_idx);
                 for (size_t i = f.begin; i < limit; ++i) {
                     if (items_[i].stop >= start) {
                         out.push_back(items_[i]);
@@ -178,7 +208,7 @@ public:
             return;
         }
 
-        const auto lo = std::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
+        const auto lo = base::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
         for (auto it = lo; it != items_.end() && it->start <= stop; ++it) {
             if (it->stop <= stop) {
                 out.push_back(*it);

@@ -23,11 +23,13 @@
 #ifndef MUSE_AUDIO_SOUNDMAPPING_H
 #define MUSE_AUDIO_SOUNDMAPPING_H
 
-#include <array>
 #include <initializer_list>
 #include <span>
 #include <stdexcept>
-#include <utility>
+
+#include <base/array.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "global/flatmap.h"
 #include "global/flatset.h"
@@ -49,7 +51,7 @@ struct SoundMappingKey {
     SoundMappingKey(const mpe::SoundId sound_id, std::initializer_list<mpe::SoundSubCategory> categories)
         : id(sound_id), sub_categories(categories) {}
 
-    SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(std::move(categories)) {}
+    SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(base::move(categories)) {}
 
     bool operator<(const SoundMappingKey &other) const {
         if (id < other.id) {
@@ -802,7 +804,7 @@ inline const midi::Programs &find_programs(const mpe::PlaybackSetupData &setup_d
     }
 
     mpe::SoundId sound_id = setup_data.sound_id();
-    auto search = mapping.find({sound_id, std::move(sub_category_set)});
+    auto search = mapping.find({sound_id, base::move(sub_category_set)});
 
     if (search != mapping.cend()) {
         return search->second;
@@ -992,7 +994,7 @@ static const mpe::ArticulationTypeSet bend_supported_types = {
 
 //! Program precedence when several mapped articulations apply to one note: technique over timbre, then
 //! ascending ArticulationType for everything unlisted
-inline constexpr std::array<mpe::ArticulationType, 10> program_articulation_precedence{
+inline constexpr base::Array<mpe::ArticulationType, 10> program_articulation_precedence{
     mpe::ArticulationType::SNAP_PIZZICATO, mpe::ArticulationType::PIZZICATO, mpe::ArticulationType::SLAP, mpe::ArticulationType::POP,
     mpe::ArticulationType::HARMONIC,       mpe::ArticulationType::PALM_MUTE, mpe::ArticulationType::MUTE, mpe::ArticulationType::JAZZ_TONE,
     mpe::ArticulationType::DISTORTION,     mpe::ArticulationType::OVERDRIVE,
@@ -1011,7 +1013,7 @@ struct ChannelMap {
     using VoiceMappings = FlatMap<mpe::ArticulationType, ChannelMapping>;
     using LayerMappings = FlatMap<mpe::layer_idx_t, VoiceMappings>;
 
-    static_assert(std::is_trivially_copyable_v<ChannelMapping>);
+    static_assert(base::is_trivially_copyable_v<ChannelMapping>);
     static_assert(VoiceMappings::is_amc_storage);
     static_assert(!LayerMappings::is_amc_storage);
 

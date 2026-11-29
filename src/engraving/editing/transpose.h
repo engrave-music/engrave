@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <functional>
-
 #include "../dom/harmony.h"
 #include "../dom/interval.h"
 

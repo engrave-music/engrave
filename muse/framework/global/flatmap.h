@@ -5,20 +5,18 @@
 //! amc::vector when FlatMapEntry<K, V> is trivially copyable and std::vector otherwise. Compatible
 //! with the sorted-range helpers in global/sortedrange.h via two-member aggregate destructuring
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
 #include <stdexcept>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 #include <vector>
 
 #include <amc/vector.hpp>
+#include <base/algo.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "sortedrange.h"
 
@@ -32,12 +30,12 @@ struct StoreLimit {
 //! Trivially copyable payloads only: amc relocates by memcpy. Nothing on the playback path declares
 //! trivially_relocatable
 template <class T>
-    requires std::is_trivially_copyable_v<T>
+    requires base::is_trivially_copyable_v<T>
 using Buf = amc::vector<T>;
 
 template <class T = std::byte>
 constexpr std::uint32_t checked_grow(std::uint64_t size, std::uint64_t count) {
-    static_assert(std::is_trivially_copyable_v<T>);
+    static_assert(base::is_trivially_copyable_v<T>);
     constexpr std::uint64_t limit = std::numeric_limits<std::uint32_t>::max();
     if (size > limit || count > limit - size) {
         throw StoreLimit{};
@@ -56,8 +54,8 @@ void reserve_checked(Buf<T> &buf, std::uint64_t count) {
 
 template <class T, class... Args>
 T &emplace_checked(Buf<T> &buf, Args &&...args) {
-    std::ignore = checked_grow<T>(buf.size(), 1);
-    return buf.emplace_back(std::forward<Args>(args)...);
+    (void) checked_grow<T>(buf.size(), 1);
+    return buf.emplace_back(base::forward<Args>(args)...);
 }
 
 //! Aggregate (key, value) entry that stays trivially copyable whenever K and V are, unlike
@@ -80,15 +78,26 @@ struct FlatMapEntry {
     }
 };
 
-template <class K, class V, class Compare = std::less<K>>
+namespace detail {
+template <class K, class V>
+consteval bool flat_map_is_amc_storage() {
+    if constexpr (base::is_trivially_copyable_v<K>) {
+        return base::is_trivially_copyable_v<V>;
+    } else {
+        return false;
+    }
+}
+} // namespace detail
+
+template <class K, class V, class Compare = base::Less>
 struct FlatMap {
     using key_type = K;
     using mapped_type = V;
     using value_type = FlatMapEntry<K, V>;
     using key_compare = Compare;
     // A nontrivial key selects std::vector even when the mapped type is recursive.
-    static constexpr bool is_amc_storage = std::conjunction_v<std::is_trivially_copyable<K>, std::is_trivially_copyable<V>>;
-    using Storage = std::conditional_t<is_amc_storage, amc::vector<value_type>, std::vector<value_type>>;
+    static constexpr bool is_amc_storage = detail::flat_map_is_amc_storage<K, V>();
+    using Storage = base::conditional_t<is_amc_storage, amc::vector<value_type>, std::vector<value_type>>;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
     using reference = value_type &;
@@ -102,9 +111,9 @@ struct FlatMap {
 
     FlatMap() = default;
 
-    explicit FlatMap(Compare comp) : comp_(std::move(comp)) {}
+    explicit FlatMap(Compare comp) : comp_(base::move(comp)) {}
 
-    FlatMap(std::initializer_list<value_type> init, Compare comp = Compare{}) : comp_(std::move(comp)) {
+    FlatMap(std::initializer_list<value_type> init, Compare comp = Compare{}) : comp_(base::move(comp)) {
         reserve(init.size());
         for (const value_type &entry : init) {
             insert(entry);
@@ -112,7 +121,7 @@ struct FlatMap {
     }
 
     template <class InputIt>
-    FlatMap(InputIt first, InputIt last, Compare comp = Compare{}) : comp_(std::move(comp)) {
+    FlatMap(InputIt first, InputIt last, Compare comp = Compare{}) : comp_(base::move(comp)) {
         insert(first, last);
     }
 
@@ -157,23 +166,23 @@ struct FlatMap {
     }
 
     iterator lower_bound(const K &key) {
-        return std::lower_bound(data_.begin(), data_.end(), key,
-                                [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
+        return base::lower_bound(data_.begin(), data_.end(), key,
+                                 [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
     }
 
     const_iterator lower_bound(const K &key) const {
-        return std::lower_bound(data_.begin(), data_.end(), key,
-                                [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
+        return base::lower_bound(data_.begin(), data_.end(), key,
+                                 [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
     }
 
     iterator upper_bound(const K &key) {
-        return std::upper_bound(data_.begin(), data_.end(), key,
-                                [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
+        return base::upper_bound(data_.begin(), data_.end(), key,
+                                 [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
     }
 
     const_iterator upper_bound(const K &key) const {
-        return std::upper_bound(data_.begin(), data_.end(), key,
-                                [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
+        return base::upper_bound(data_.begin(), data_.end(), key,
+                                 [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
     }
 
     iterator find(const K &key) {
@@ -208,34 +217,34 @@ struct FlatMap {
 
     V &operator[](const K &key) { return try_emplace(key).first->second; }
 
-    V &operator[](K &&key) { return try_emplace(std::move(key)).first->second; }
+    V &operator[](K &&key) { return try_emplace(base::move(key)).first->second; }
 
     template <class... Args>
-    std::pair<iterator, bool> try_emplace(const K &key, Args &&...args) {
+    base::Pair<iterator, bool> try_emplace(const K &key, Args &&...args) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{key, V(std::forward<Args>(args)...)}), true};
+        return {data_.insert(it, value_type{key, V(base::forward<Args>(args)...)}), true};
     }
 
     template <class... Args>
-    std::pair<iterator, bool> try_emplace(K &&key, Args &&...args) {
+    base::Pair<iterator, bool> try_emplace(K &&key, Args &&...args) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{std::move(key), V(std::forward<Args>(args)...)}), true};
+        return {data_.insert(it, value_type{base::move(key), V(base::forward<Args>(args)...)}), true};
     }
 
     template <class KArg, class... Args>
-    std::pair<iterator, bool> emplace(KArg &&key, Args &&...args) {
-        return try_emplace(K(std::forward<KArg>(key)), std::forward<Args>(args)...);
+    base::Pair<iterator, bool> emplace(KArg &&key, Args &&...args) {
+        return try_emplace(K(base::forward<KArg>(key)), base::forward<Args>(args)...);
     }
 
-    std::pair<iterator, bool> insert(const value_type &value) {
+    base::Pair<iterator, bool> insert(const value_type &value) {
         const iterator it = lower_bound(value.first);
         if (it != data_.end() && !comp_(value.first, it->first)) {
             return {it, false};
@@ -244,18 +253,18 @@ struct FlatMap {
         return {data_.insert(it, value), true};
     }
 
-    std::pair<iterator, bool> insert(value_type &&value) {
+    base::Pair<iterator, bool> insert(value_type &&value) {
         const iterator it = lower_bound(value.first);
         if (it != data_.end() && !comp_(value.first, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, std::move(value)), true};
+        return {data_.insert(it, base::move(value)), true};
     }
 
     iterator insert(const_iterator /*hint*/, const value_type &value) { return insert(value).first; }
 
-    iterator insert(const_iterator /*hint*/, value_type &&value) { return insert(std::move(value)).first; }
+    iterator insert(const_iterator /*hint*/, value_type &&value) { return insert(base::move(value)).first; }
 
     template <class InputIt>
     void insert(InputIt first, InputIt last) {
@@ -267,25 +276,25 @@ struct FlatMap {
     void insert(std::initializer_list<value_type> init) { insert(init.begin(), init.end()); }
 
     template <class M>
-    std::pair<iterator, bool> insert_or_assign(const K &key, M &&obj) {
+    base::Pair<iterator, bool> insert_or_assign(const K &key, M &&obj) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
-            it->second = std::forward<M>(obj);
+            it->second = base::forward<M>(obj);
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{key, V(std::forward<M>(obj))}), true};
+        return {data_.insert(it, value_type{key, V(base::forward<M>(obj))}), true};
     }
 
     template <class M>
-    std::pair<iterator, bool> insert_or_assign(K &&key, M &&obj) {
+    base::Pair<iterator, bool> insert_or_assign(K &&key, M &&obj) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
-            it->second = std::forward<M>(obj);
+            it->second = base::forward<M>(obj);
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{std::move(key), V(std::forward<M>(obj))}), true};
+        return {data_.insert(it, value_type{base::move(key), V(base::forward<M>(obj))}), true};
     }
 
     iterator erase(const_iterator pos) { return data_.erase(pos); }
@@ -316,7 +325,7 @@ struct FlatMap {
 private:
     void check_grow(std::uint64_t count = 1) const {
         if constexpr (is_amc_storage) {
-            std::ignore = checked_grow<value_type>(data_.size(), count);
+            (void) checked_grow<value_type>(data_.size(), count);
         }
     }
 

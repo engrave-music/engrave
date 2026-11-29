@@ -36,7 +36,7 @@ using namespace mu::engraving;
 // XML tags are explicit so identifier renames cannot change the file format.
 
 //! Keep in sync with Sid in styledef.h
-const std::array<StyleDef::StyleValue, size_t(Sid::STYLES)> StyleDef::style_values{{
+const base::Array<StyleDef::StyleValue, size_t(Sid::STYLES)> StyleDef::style_values{{
     {Sid::PAGE_WIDTH, "pageWidth", 210.0 / ::mu::engraving::inch},
     {Sid::PAGE_HEIGHT, "pageHeight", 297.0 / ::mu::engraving::inch}, // A4
     {Sid::PAGE_PRINTABLE_WIDTH, "pagePrintableWidth", 180.0 / ::mu::engraving::inch},

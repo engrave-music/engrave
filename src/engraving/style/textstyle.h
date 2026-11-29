@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <array>
+#include <base/array.h>
 
 #include "../types/types.h"
 #include "sid.h"
@@ -64,7 +64,7 @@ struct TextStyleProperty {
 constexpr size_t text_style_size = 16;
 
 struct TextStyle {
-    std::array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
+    base::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
     OffsetSids offset_sids;
 
     auto begin() { return properties.begin(); }
@@ -81,9 +81,9 @@ struct TextStyle {
 
     const auto &operator[](size_t i) const { return properties[i]; }
 
-    auto &at(size_t i) { return properties.at(i); }
+    auto &at(size_t i) { return properties[i]; }
 
-    const auto &at(size_t i) const { return properties.at(i); }
+    const auto &at(size_t i) const { return properties[i]; }
 };
 
 const TextStyle *text_style(TextStyleType);

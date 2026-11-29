@@ -22,7 +22,7 @@
 #ifndef MUSE_GLOBAL_FLAGS_H
 #define MUSE_GLOBAL_FLAGS_H
 
-#include <type_traits>
+#include <base/traits.h>
 
 namespace muse {
 struct Flag {
@@ -46,11 +46,10 @@ template <typename Enum>
 struct Flags {
 private:
     static_assert(sizeof(Enum) <= sizeof(int));
-    static_assert(std::is_enum<Enum>::value);
+    static_assert(base::is_enum_v<Enum>);
 
 public:
-    typedef
-        typename std::conditional<std::is_unsigned<typename std::underlying_type<Enum>::type>::value, unsigned int, signed int>::type Int;
+    typedef base::conditional_t<base::is_unsigned_v<base::underlying_type_t<Enum>>, unsigned int, signed int> Int;
 
     typedef Enum enum_type;
 

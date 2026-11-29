@@ -22,8 +22,10 @@
 
 #pragma once
 
-#include <array>
+#include <cassert>
 #include <vector>
+
+#include <base/array.h>
 
 #include "engravingitem.h"
 #include "global/fn.h"
@@ -95,13 +97,25 @@ public:
     Fraction end_tick() const;
     Measure *first_measure() const;
 
-    Text *header_text(int index) const { return header_texts_.at(index); }
+    Text *header_text(int index) const {
+        assert(index >= 0 && static_cast<base::usize>(index) < header_texts_.size());
+        return header_texts_[static_cast<base::usize>(index)];
+    }
 
-    Text *footer_text(int index) const { return footer_texts_.at(index); }
+    Text *footer_text(int index) const {
+        assert(index >= 0 && static_cast<base::usize>(index) < footer_texts_.size());
+        return footer_texts_[static_cast<base::usize>(index)];
+    }
 
-    void set_header_text(int index, Text *t) { header_texts_.at(index) = t; }
+    void set_header_text(int index, Text *t) {
+        assert(index >= 0 && static_cast<base::usize>(index) < header_texts_.size());
+        header_texts_[static_cast<base::usize>(index)] = t;
+    }
 
-    void set_footer_text(int index, Text *t) { footer_texts_.at(index) = t; }
+    void set_footer_text(int index, Text *t) {
+        assert(index >= 0 && static_cast<base::usize>(index) < footer_texts_.size());
+        footer_texts_[static_cast<base::usize>(index)] = t;
+    }
 
     bool is_locked() const;
     const RangeLock *page_lock() const;
@@ -114,7 +128,7 @@ private:
     std::vector<System *> systems_;
     page_idx_t page_number_ = 0;
 
-    std::array<Text *, ::mu::engraving::max_headers> header_texts_{};
-    std::array<Text *, ::mu::engraving::max_footers> footer_texts_{};
+    base::Array<Text *, ::mu::engraving::max_headers> header_texts_{};
+    base::Array<Text *, ::mu::engraving::max_footers> footer_texts_{};
 };
 } // namespace mu::engraving

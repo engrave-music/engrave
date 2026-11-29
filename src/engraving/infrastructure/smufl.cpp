@@ -35,12 +35,12 @@ using namespace mu::engraving;
 
 namespace json = muse::json;
 
-std::array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
+base::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 muse::BTreeMap<String, std::vector<SymId>> Smufl::s_ranges;
 
-const Smufl::Code Smufl::code(SymId id) { return s_sym_id_codes.at(static_cast<size_t>(id)); }
+const Smufl::Code Smufl::code(SymId id) { return s_sym_id_codes[static_cast<size_t>(id)]; }
 
-char32_t Smufl::smufl_code(SymId id) { return s_sym_id_codes.at(static_cast<size_t>(id)).smufl_code; }
+char32_t Smufl::smufl_code(SymId id) { return s_sym_id_codes[static_cast<size_t>(id)].smufl_code; }
 
 bool Smufl::init() {
     const bool ok = load_glyph_names_json();

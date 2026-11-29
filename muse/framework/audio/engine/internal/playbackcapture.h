@@ -4,7 +4,8 @@
 // This header and every call site are absent from ordinary production builds.
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 #include <ostream>
-#include <type_traits>
+
+#include <base/traits.h>
 
 #include "global/hashmap.h"
 #include "global/unique_fn.h"
@@ -32,9 +33,9 @@ struct PlaybackCapture {
             const auto argument = [&](auto value) {
                 out << ' ';
                 using T = decltype(value);
-                if constexpr (std::is_same_v<T, std::nullptr_t>)
+                if constexpr (base::is_same_v<T, base::nullptr_t>)
                     out << "null";
-                else if constexpr (std::is_convertible_v<T, const char *>) {
+                else if constexpr (base::is_convertible_v<T, const char *>) {
                     const char *str = value;
                     out.put('"');
                     if (str) {

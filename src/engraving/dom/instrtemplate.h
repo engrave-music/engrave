@@ -21,8 +21,9 @@
  */
 #pragma once
 
-#include <array>
 #include <vector>
+
+#include <base/array.h>
 
 #include "clef.h"
 #include "instrument.h"
@@ -112,7 +113,7 @@ struct InstrumentTemplate {
     int staff_lines[::mu::engraving::max_staves];
     BracketType bracket[::mu::engraving::max_staves]; // bracket type (NO_BRACKET)
     int bracket_span[::mu::engraving::max_staves];
-    std::array<bool, ::mu::engraving::max_staves> barline_span{};
+    base::Array<bool, ::mu::engraving::max_staves> barline_span{};
     bool small_staff[::mu::engraving::max_staves];
 
     bool extended = false; // belongs to extended instrument set if true

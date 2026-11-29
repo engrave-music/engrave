@@ -8850,7 +8850,7 @@ TEST(Read, ChordLineZeroMissingAndMalformedOffsets) {
         auto lines = offset_test_lines(master_of(**document));
         ASSERT_EQ(lines.size(), 1u);
         EXPECT_EQ(lines[0]->has_source_offsets(), !tags.empty());
-        EXPECT_EQ(lines[0]->source_offsets(), (std::array<muse::PointF, 4>{}));
+        EXPECT_EQ(lines[0]->source_offsets(), (base::Array<muse::PointF, 4>{}));
         auto saved = (*document)->export_score({.format = engrave::Format::MSCX, .native_version = "5.00"});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved);

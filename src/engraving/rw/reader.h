@@ -22,8 +22,9 @@
 #pragma once
 
 #include <memory>
-#include <type_traits>
 #include <variant>
+
+#include <base/traits.h>
 
 #include "../types/types.h"
 #include "types/ret.h"
@@ -69,7 +70,7 @@ struct Reader {
 
     template <typename T>
     static void check_supported_static(T item) {
-        if constexpr (!std::is_same_v<T, EngravingItem *>) {
+        if constexpr (!base::is_same_v<T, EngravingItem *>) {
             [[maybe_unused]] Supported check(item);
         }
     }

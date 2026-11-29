@@ -21,10 +21,11 @@
  */
 #pragma once
 
-#include <algorithm>
 #include <optional>
-#include <type_traits>
 #include <variant>
+
+#include <base/algo.h>
+#include <base/traits.h>
 
 #include "containers.h"
 #include "global/btree.h"
@@ -74,8 +75,8 @@ using AutomationCurve = muse::BTreeMap<KeyT, AutomationPoint>;
 inline std::optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept {
     return std::visit(
         [](const auto &v) -> std::optional<AutomationPoint::Ease> {
-            using T = std::decay_t<decltype(v)>;
-            if constexpr (std::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
+            using T = base::decay_t<decltype(v)>;
+            if constexpr (base::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
                 return std::nullopt;
             } else {
                 return v.ease;
@@ -89,8 +90,8 @@ inline std::optional<AutomationPoint::Ease> ease(const AutomationPoint &point) n
 inline real_t resolve_in_value(const AutomationPoint &point, std::optional<real_t> prev_out_value) noexcept {
     return std::visit(
         [&](const auto &v) -> real_t {
-            using T = std::decay_t<decltype(v)>;
-            if constexpr (std::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
+            using T = base::decay_t<decltype(v)>;
+            if constexpr (base::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
                 return prev_out_value ? *prev_out_value : real_t(0.0);
             } else {
                 return v.value;
@@ -110,29 +111,29 @@ inline real_t evaluate_at(const AutomationPoint &point, std::optional<real_t> pr
     const std::optional<AutomationPoint::Ease> point_ease = ease(point);
 
     if (!point_ease || point_ease->is_none() || point_ease->t <= 0.0 || point_ease->t >= 1.0) {
-        return std::clamp(prev_out + range * t, real_t(0.0), real_t(1.0));
+        return base::clamp(prev_out + range * t, real_t(0.0), real_t(1.0));
     }
 
     auto quadratic_bezier = [](real_t s, real_t p0, real_t p1, real_t p2) {
         const real_t u = 1.0 - s;
-        return std::clamp(u * u * p0 + 2.0 * u * s * p1 + s * s * p2, real_t(0.0), real_t(1.0));
+        return base::clamp(u * u * p0 + 2.0 * u * s * p1 + s * s * p2, real_t(0.0), real_t(1.0));
     };
 
-    const real_t fraction = std::clamp(point_ease->value, real_t(0.0), real_t(1.0));
+    const real_t fraction = base::clamp(point_ease->value, real_t(0.0), real_t(1.0));
     const real_t bend_value = prev_out + fraction * range;
-    const real_t lo = std::min(prev_out, this_in);
-    const real_t hi = std::max(prev_out, this_in);
+    const real_t lo = base::min(prev_out, this_in);
+    const real_t hi = base::max(prev_out, this_in);
     const real_t half_slope = 0.5 * range;
     const real_t remainder = 1.0 - point_ease->t;
 
     // Clamped control points (q1, q2) for each arc
-    const real_t q1 = std::clamp(bend_value - point_ease->t * half_slope, lo, hi);
+    const real_t q1 = base::clamp(bend_value - point_ease->t * half_slope, lo, hi);
 
     if (t <= point_ease->t) {
         return quadratic_bezier(t / point_ease->t, prev_out, q1, bend_value);
     }
 
-    const real_t q2 = std::clamp(bend_value + remainder * half_slope, lo, hi);
+    const real_t q2 = base::clamp(bend_value + remainder * half_slope, lo, hi);
     return quadratic_bezier((t - point_ease->t) / remainder, bend_value, q2, this_in);
 }
 
@@ -164,11 +165,11 @@ inline real_t evaluate_curve_at(const Curve &curve, const sorted_key_t<Curve> &p
 template <typename Curve, typename Callback>
 void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callback &&on_sample) {
     using Key = sorted_key_t<Curve>;
-    using Result = std::invoke_result_t<Callback &, Key, real_t>;
-    static_assert(std::is_void_v<Result> || std::is_same_v<Result, bool>);
+    using Result = base::invoke_result_t<Callback &, Key, real_t>;
+    static_assert(base::is_void_v<Result> || base::is_same_v<Result, bool>);
 
     auto emit = [&](Key t, real_t normalized) -> bool {
-        if constexpr (std::is_same_v<Result, bool>) {
+        if constexpr (base::is_same_v<Result, bool>) {
             return on_sample(t, normalized);
         } else {
             on_sample(t, normalized);
@@ -194,7 +195,7 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
         }
 
         const Key interval_duration = entry_key(*next) - entry_key(*it);
-        const size_t steps = std::max(size_t((interval_duration + step_interval - 1) / step_interval), size_t(1));
+        const size_t steps = base::max(size_t((interval_duration + step_interval - 1) / step_interval), size_t(1));
 
         for (size_t j = 1; j < steps; ++j) {
             const Key t = entry_key(*it) + interval_duration * j / steps;

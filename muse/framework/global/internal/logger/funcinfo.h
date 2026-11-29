@@ -25,8 +25,8 @@ SOFTWARE.
 #ifndef KORS__FI_H
 #define KORS__FI_H
 
-#include <algorithm>
-#include <string_view>
+#include <base/algo.h>
+#include <base/str_view.h>
 
 #ifndef KORS_FUNC_SIG
 #if defined(_MSC_VER)
@@ -36,41 +36,34 @@ SOFTWARE.
 #endif
 #endif
 
-#if defined(__GNUC__) && !defined(__clang__)
-#if (__GNUC__ < 11)
-#define _KORS_NO_STRINGVIEW_CONSTEXPR_METHODS
-#endif
-#endif
-
 #define FUNCNAME kors::funcinfo::funcNameBySig(FUNC_SIG)
 #define CLASSNAME kors::funcinfo::classNameBySig(FUNC_SIG)
 #define CLASSFUNC kors::funcinfo::classFuncBySig(FUNC_SIG)
 #define MODULENAME kors::funcinfo::moduleNameBySig(FUNC_SIG)
 
 namespace kors::funcinfo {
-#ifndef _KORS_NO_STRINGVIEW_CONSTEXPR_METHODS
 
 //! NOTE Signature maybe like:
 //! * ReturnType funcName(...)
 //! * ReturnType some_ns::maybesub::funcName(...)
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr std::string_view funcNameBySig(const std::string_view &sig) {
-    constexpr std::string_view Colon("::");
-    constexpr std::string_view ArgBegin("(");
-    constexpr std::string_view Space(" ");
+constexpr base::StrView funcNameBySig(base::StrView sig) {
+    constexpr base::StrView Colon("::");
+    constexpr base::StrView ArgBegin("(");
+    constexpr base::StrView Space(" ");
 
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
+    base::usize endFunc = sig.find_first_of(ArgBegin);
+    if (endFunc == base::StrView::npos) {
         return sig;
     }
 
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
+    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
+    if (beginFunc == base::StrView::npos) {
         beginFunc = sig.find_last_of(Space, endFunc);
     }
 
-    if (beginFunc == std::string_view::npos) {
+    if (beginFunc == base::StrView::npos) {
         beginFunc = 0;
     } else {
         beginFunc += 1;
@@ -82,34 +75,34 @@ constexpr std::string_view funcNameBySig(const std::string_view &sig) {
 //! NOTE Signature maybe like:
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr std::string_view classNameBySig(const std::string_view &sig) {
-    constexpr std::string_view Colon("::");
-    constexpr std::string_view ArgBegin("(");
-    constexpr std::string_view Space(" ");
+constexpr base::StrView classNameBySig(base::StrView sig) {
+    constexpr base::StrView Colon("::");
+    constexpr base::StrView ArgBegin("(");
+    constexpr base::StrView Space(" ");
 
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
+    base::usize endFunc = sig.find_first_of(ArgBegin);
+    if (endFunc == base::StrView::npos) {
         return sig;
     }
 
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        return std::string_view();
+    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
+    if (beginFunc == base::StrView::npos) {
+        return base::StrView();
     }
 
-    std::size_t beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    std::size_t beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
+    base::usize beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
+    base::usize beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
 
-    std::size_t beginClass = std::string_view::npos;
-    if (beginClassColon == std::string_view::npos) {
+    base::usize beginClass = base::StrView::npos;
+    if (beginClassColon == base::StrView::npos) {
         beginClass = beginClassSpace;
-    } else if (beginClassSpace == std::string_view::npos) {
+    } else if (beginClassSpace == base::StrView::npos) {
         beginClass = beginClassColon;
     } else {
-        beginClass = std::max(beginClassColon, beginClassSpace);
+        beginClass = base::max(beginClassColon, beginClassSpace);
     }
 
-    if (beginClass == std::string_view::npos) {
+    if (beginClass == base::StrView::npos) {
         beginClass = 0;
     } else {
         beginClass += 1;
@@ -121,34 +114,34 @@ constexpr std::string_view classNameBySig(const std::string_view &sig) {
 //! NOTE Signature maybe like:
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr std::string_view classFuncBySig(const std::string_view &sig) {
-    constexpr std::string_view Colon("::");
-    constexpr std::string_view ArgBegin("(");
-    constexpr std::string_view Space(" ");
+constexpr base::StrView classFuncBySig(base::StrView sig) {
+    constexpr base::StrView Colon("::");
+    constexpr base::StrView ArgBegin("(");
+    constexpr base::StrView Space(" ");
 
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
+    base::usize endFunc = sig.find_first_of(ArgBegin);
+    if (endFunc == base::StrView::npos) {
         return sig;
     }
 
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
+    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
+    if (beginFunc == base::StrView::npos) {
         return funcNameBySig(sig);
     }
 
-    std::size_t beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    std::size_t beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
+    base::usize beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
+    base::usize beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
 
-    std::size_t beginClass = std::string_view::npos;
-    if (beginClassColon == std::string_view::npos) {
+    base::usize beginClass = base::StrView::npos;
+    if (beginClassColon == base::StrView::npos) {
         beginClass = beginClassSpace;
-    } else if (beginClassSpace == std::string_view::npos) {
+    } else if (beginClassSpace == base::StrView::npos) {
         beginClass = beginClassColon;
     } else {
-        beginClass = std::max(beginClassColon, beginClassSpace);
+        beginClass = base::max(beginClassColon, beginClassSpace);
     }
 
-    if (beginClass == std::string_view::npos) {
+    if (beginClass == base::StrView::npos) {
         beginClass = 0;
     } else {
         beginClass += 1;
@@ -159,173 +152,34 @@ constexpr std::string_view classFuncBySig(const std::string_view &sig) {
 
 //! NOTE Signature should be like
 //! ReturnType xxx::modulename::maybesub::ClassName::methodName()
-constexpr std::string_view moduleNameBySig(const std::string_view &sig) {
-    constexpr std::string_view ArgBegin("(");
-    constexpr std::string_view Space(" ");
-    constexpr std::string_view Colon("::");
+constexpr base::StrView moduleNameBySig(base::StrView sig) {
+    constexpr base::StrView ArgBegin("(");
+    constexpr base::StrView Space(" ");
+    constexpr base::StrView Colon("::");
 
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
+    base::usize endFunc = sig.find_first_of(ArgBegin);
+    if (endFunc == base::StrView::npos) {
         return sig;
     }
 
-    std::size_t beginFunc = sig.find_last_of(Space, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        return std::string_view();
+    base::usize beginFunc = sig.find_last_of(Space, endFunc);
+    if (beginFunc == base::StrView::npos) {
+        return base::StrView();
     }
 
-    size_t beginModule = sig.find_first_of(Colon, beginFunc) + 2;
-    if (beginModule == std::string_view::npos) {
-        return std::string_view();
+    base::usize beginModule = sig.find_first_of(Colon, beginFunc) + 2;
+    if (beginModule == base::StrView::npos) {
+        return base::StrView();
     }
 
-    size_t endModule = sig.find_first_of(Colon, beginModule);
-    if (endModule == std::string_view::npos) {
-        return std::string_view();
+    base::usize endModule = sig.find_first_of(Colon, beginModule);
+    if (endModule == base::StrView::npos) {
+        return base::StrView();
     }
 
     return sig.substr(beginModule, (endModule - beginModule));
 }
 
-#else
-//! NOTE Signature maybe like:
-//! * ReturnType funcName(...)
-//! * ReturnType some_ns::maybesub::funcName(...)
-//! * ReturnType Class::funcName(...)
-//! * ReturnType some_ns::maybesub::Class::funcName(...)
-inline std::string_view funcNameBySig(const std::string_view &sig) {
-    static const std::string_view Colon("::");
-    static const std::string_view ArgBegin("(");
-    static const std::string_view Space(" ");
-
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
-        return sig;
-    }
-
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        beginFunc = sig.find_last_of(Space, endFunc);
-    }
-
-    if (beginFunc == std::string_view::npos) {
-        beginFunc = 0;
-    } else {
-        beginFunc += 1;
-    }
-
-    return sig.substr(beginFunc, (endFunc - beginFunc));
-}
-
-//! NOTE Signature maybe like:
-//! * ReturnType Class::funcName(...)
-//! * ReturnType some_ns::maybesub::Class::funcName(...)
-inline std::string_view classNameBySig(const std::string_view &sig) {
-    static const std::string_view Colon("::");
-    static const std::string_view ArgBegin("(");
-    static const std::string_view Space(" ");
-
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
-        return sig;
-    }
-
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        return std::string_view();
-    }
-
-    std::size_t beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    std::size_t beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
-
-    std::size_t beginClass = std::string_view::npos;
-    if (beginClassColon == std::string_view::npos) {
-        beginClass = beginClassSpace;
-    } else if (beginClassSpace == std::string_view::npos) {
-        beginClass = beginClassColon;
-    } else {
-        beginClass = std::max(beginClassColon, beginClassSpace);
-    }
-
-    if (beginClass == std::string_view::npos) {
-        beginClass = 0;
-    } else {
-        beginClass += 1;
-    }
-
-    return sig.substr(beginClass, (beginFunc - 1 - beginClass));
-}
-
-//! NOTE Signature maybe like:
-//! * ReturnType Class::funcName(...)
-//! * ReturnType some_ns::maybesub::Class::funcName(...)
-inline std::string_view classFuncBySig(const std::string_view &sig) {
-    static const std::string_view Colon("::");
-    static const std::string_view ArgBegin("(");
-    static const std::string_view Space(" ");
-
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
-        return sig;
-    }
-
-    std::size_t beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        return funcNameBySig(sig);
-    }
-
-    std::size_t beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    std::size_t beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
-
-    std::size_t beginClass = std::string_view::npos;
-    if (beginClassColon == std::string_view::npos) {
-        beginClass = beginClassSpace;
-    } else if (beginClassSpace == std::string_view::npos) {
-        beginClass = beginClassColon;
-    } else {
-        beginClass = std::max(beginClassColon, beginClassSpace);
-    }
-
-    if (beginClass == std::string_view::npos) {
-        beginClass = 0;
-    } else {
-        beginClass += 1;
-    }
-
-    return sig.substr(beginClass, (endFunc - beginClass));
-}
-
-//! NOTE Signature should be like
-//! ReturnType xxx::modulename::maybesub::ClassName::methodName()
-inline std::string_view moduleNameBySig(const std::string_view &sig) {
-    static const std::string_view ArgBegin("(");
-    static const std::string_view Space(" ");
-    static const std::string_view Colon("::");
-
-    std::size_t endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == std::string_view::npos) {
-        return sig;
-    }
-
-    std::size_t beginFunc = sig.find_last_of(Space, endFunc);
-    if (beginFunc == std::string_view::npos) {
-        return std::string_view();
-    }
-
-    size_t beginModule = sig.find_first_of(Colon, beginFunc) + 2;
-    if (beginModule == std::string_view::npos) {
-        return std::string_view();
-    }
-
-    size_t endModule = sig.find_first_of(Colon, beginModule);
-    if (endModule == std::string_view::npos) {
-        return std::string_view();
-    }
-
-    return sig.substr(beginModule, (endModule - beginModule));
-}
-
-#endif // _KORS_NO_STRINGVIEW_CONSTEXPR_METHODS
 } // namespace kors::funcinfo
 
 #endif // KORS__FI_H

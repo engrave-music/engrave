@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <array>
 #include <cassert>
+
+#include <base/array.h>
 
 #include "../types/propertyvalue.h"
 #include "../types/spatium.h"
@@ -112,7 +113,7 @@ private:
 
     void apply_compat_style_vals(int msc_version);
 
-    std::array<PropertyValue, size_t(Sid::STYLES)> values_;
-    std::array<double, size_t(Sid::STYLES)> precomputed_values_;
+    base::Array<PropertyValue, size_t(Sid::STYLES)> values_;
+    base::Array<double, size_t(Sid::STYLES)> precomputed_values_;
 };
 } // namespace mu::engraving

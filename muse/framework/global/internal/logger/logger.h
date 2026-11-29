@@ -27,11 +27,11 @@ SOFTWARE.
 #include "log_forward.h"
 
 namespace kors::logger {
-using Type = std::string_view;
+using Type = base::StrView;
 
 struct LogMsg {
     Type type;
-    std::string_view tag;
+    base::StrView tag;
     std::string message;
 };
 

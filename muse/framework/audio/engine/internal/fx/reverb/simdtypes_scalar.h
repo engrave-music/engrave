@@ -23,7 +23,6 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_SCALAR_H
 #define MUSE_AUDIO_SIMDTYPES_SCALAR_H
 
-#include <algorithm>
 #include <cmath>
 
 #if _MSC_VER

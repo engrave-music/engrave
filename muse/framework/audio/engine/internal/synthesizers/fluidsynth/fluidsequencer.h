@@ -23,11 +23,14 @@
 #ifndef MUSE_AUDIO_FLUIDSEQUENCER_H
 #define MUSE_AUDIO_FLUIDSEQUENCER_H
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/utility.h>
 
 #include "../../miditimeline.h"
 #include "global/hashmap.h"
@@ -100,7 +103,7 @@ struct FluidSequencer {
 
     using OnFlushedCallback = muse::UniqueFn<void() const>;
 
-    void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = std::move(flushed); }
+    void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = base::move(flushed); }
 
     // Builds the slice plan for the next chunk from the stream active at the start of advance().
     // Each ChunkSlice records its originating stream. Any sequencer mutation (set_playback_position,
@@ -153,7 +156,7 @@ protected:
     static constexpr std::uint32_t k_sort_block_size = 8192;
 
     static constexpr std::uint32_t next_sort_block_end(const std::uint32_t offset, const std::uint32_t total) noexcept {
-        return offset + std::min(total - offset, k_sort_block_size);
+        return offset + base::min(total - offset, k_sort_block_size);
     }
 
     static bool bounded_stable_sort(MidiTimeline &timeline) {
@@ -165,13 +168,14 @@ protected:
     }
 
     //! The bounded stable sort of design 4.4 over any trivially copyable buffer, ordered by key(entry): each
-    //! k_sort_block_size block is stably sorted, then blocks are merged with ties to the lower block, polling
-    //! between blocks and every k_sort_block_size merge steps. Equals std::stable_sort. Returns false when
+    //! small run is stably insertion-sorted, then runs are merged bottom-up with ties to the lower run, polling
+    //! every k_sort_block_size merge steps. Equals std::stable_sort. Returns false when
     //! cancelled, with the buffer in an unspecified order
     template <class T, class Key>
     static bool bounded_stable_sort_by(Buf<T> &events, Key &&key) {
         OfflineCancellation::SequencerScope phase;
         constexpr std::uint32_t k_block_size = k_sort_block_size;
+        constexpr std::uint32_t k_run_size = 32;
         if (OfflineCancellation::requested()) {
             return false;
         }
@@ -182,19 +186,18 @@ protected:
 
         const auto by_key = [&key](const T &lhs, const T &rhs) { return key(lhs) < key(rhs); };
 
-        for (std::uint32_t offset = 0; offset < total;) {
-            if (offset > 0 && OfflineCancellation::requested()) {
+        for (std::uint32_t offset = 0; offset < total; offset += k_run_size) {
+            if (offset > 0 && (offset % k_block_size) == 0 && OfflineCancellation::requested()) {
                 return false;
             }
-            const std::uint32_t block_end = next_sort_block_end(offset, total);
-            std::stable_sort(events.begin() + offset, events.begin() + block_end, by_key);
-            offset = block_end;
+            const std::uint32_t run_end = offset + base::min(total - offset, k_run_size);
+            base::detail::insertion_sort(events.begin() + offset, events.begin() + run_end, by_key);
         }
 
         if (OfflineCancellation::requested()) {
             return false;
         }
-        if (total <= k_block_size) {
+        if (total <= k_run_size) {
             return true;
         }
 
@@ -205,11 +208,11 @@ protected:
         }
 
         std::uint32_t merge_steps = 0;
-        for (std::uint64_t width = k_block_size; width < total; width *= 2) {
+        for (std::uint64_t width = k_run_size; width < total; width *= 2) {
             scratch.clear();
             for (std::uint64_t left = 0; left < total; left += 2 * width) {
-                const auto mid = static_cast<std::uint32_t>(std::min<std::uint64_t>(left + width, total));
-                const auto right = static_cast<std::uint32_t>(std::min<std::uint64_t>(left + 2 * width, total));
+                const auto mid = static_cast<std::uint32_t>(base::min<std::uint64_t>(left + width, total));
+                const auto right = static_cast<std::uint32_t>(base::min<std::uint64_t>(left + 2 * width, total));
                 auto i = static_cast<std::uint32_t>(left);
                 std::uint32_t j = mid;
                 while (i < mid && j < right) {
@@ -244,7 +247,7 @@ protected:
                     emplace_checked(scratch, events[j++]);
                 }
             }
-            std::swap(events, scratch);
+            base::swap(events, scratch);
         }
         return true;
     }
@@ -321,9 +324,9 @@ protected:
                     plan.back().first = first;
                 }
                 plan.back().count = checked_grow<TimedMidiEvent>(plan.back().count, count);
-                std::ignore = checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
+                (void) checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
             } else {
-                std::ignore = checked_grow<TimedMidiEvent>(first, count);
+                (void) checked_grow<TimedMidiEvent>(first, count);
                 emplace_checked(plan, ChunkSlice{at, first, count, stream});
             }
         }
@@ -367,7 +370,7 @@ public:
 private:
     void update_main_stream_events(const mpe::TrackEvents &events);
 
-    using SostenutoTimeAndDurations = std::array<engine::Buf<mpe::TimestampAndDuration>, k_fluid_channel_count>;
+    using SostenutoTimeAndDurations = base::Array<engine::Buf<mpe::TimestampAndDuration>, k_fluid_channel_count>;
 
     //! A note's position in (group, seq) order: its legacy group key and its index in TrackEvents::notes
     struct NoteOrder {

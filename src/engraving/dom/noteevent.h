@@ -23,7 +23,6 @@
 #ifndef MU_ENGRAVING_NOTEEVENT_H
 #define MU_ENGRAVING_NOTEEVENT_H
 
-#include <algorithm>
 #include <vector>
 
 namespace mu::engraving {
@@ -91,9 +90,16 @@ public:
     NoteEventList();
 
     int offtime() {
-        return empty() ? 0 : std::max_element(cbegin(), cend(), [](const NoteEvent &n1, const NoteEvent &n2) {
-                                 return n1.offtime() < n2.offtime();
-                             })->offtime();
+        if (empty()) {
+            return 0;
+        }
+        int max_offtime = front().offtime();
+        for (size_t i = 1; i < size(); ++i) {
+            if ((*this)[i].offtime() > max_offtime) {
+                max_offtime = (*this)[i].offtime();
+            }
+        }
+        return max_offtime;
     }
 };
 } // namespace mu::engraving

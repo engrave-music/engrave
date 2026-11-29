@@ -22,19 +22,19 @@
 #ifndef MUSE_GLOBAL_DEFER_H
 #define MUSE_GLOBAL_DEFER_H
 
-#include <type_traits>
-#include <utility>
+#include <base/traits.h>
+#include <base/utility.h>
 
 namespace muse {
 template <class F>
 struct Defer {
-    Defer(F f) : f_(std::move(f)) {}
+    Defer(F f) : f_(base::move(f)) {}
 
     Defer(const Defer &) = delete;
     Defer &operator=(const Defer &) = delete;
 
     ~Defer() {
-        if constexpr (std::is_pointer_v<F>) {
+        if constexpr (base::is_pointer_v<F>) {
             if (!f_) {
                 return;
             }

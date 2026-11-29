@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <array>
+#include <base/array.h>
 
 #include "../types/types.h"
 #include "pitchspelling.h"
@@ -51,8 +51,8 @@ struct DrumInstrument {
 
     // if notehead = HEAD_CUSTOM, custom, use noteheads
     NoteHeadGroup notehead = NoteHeadGroup::HEAD_INVALID; ///< notehead symbol set
-    std::array<SymId, int(NoteHeadType::HEAD_TYPES)> noteheads = {SymId::NOTEHEAD_WHOLE, SymId::NOTEHEAD_HALF, SymId::NOTEHEAD_BLACK,
-                                                                  SymId::NOTEHEAD_DOUBLE_WHOLE};
+    base::Array<SymId, int(NoteHeadType::HEAD_TYPES)> noteheads = {SymId::NOTEHEAD_WHOLE, SymId::NOTEHEAD_HALF, SymId::NOTEHEAD_BLACK,
+                                                                   SymId::NOTEHEAD_DOUBLE_WHOLE};
 
     int line = 0; ///< place notehead onto this line
     DirectionV stem_direction = DirectionV::AUTO;

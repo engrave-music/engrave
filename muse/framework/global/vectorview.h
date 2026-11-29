@@ -21,9 +21,10 @@
  */
 #pragma once
 
-#include <algorithm>
 #include <stdexcept>
 #include <vector>
+
+#include <base/utility.h>
 
 namespace muse {
 template <typename T>
@@ -76,28 +77,42 @@ public:
     }
 
     bool remove(const T &v) {
-        auto original_end = end_;
-        end_ = std::remove(begin_, end_, v);
-        return end_ != original_end;
+        return remove_if([&v](const T &item) { return item == v; });
     }
 
     template <typename Predicate>
     bool remove_if(Predicate &&pred) {
         auto original_end = end_;
-        end_ = std::remove_if(begin_, end_, std::forward<Predicate>(pred));
+        auto dst = begin_;
+        for (auto it = begin_; it != end_; ++it) {
+            if (!pred(*it)) {
+                if (dst != it) {
+                    *dst = base::move(*it);
+                }
+                ++dst;
+            }
+        }
+        end_ = dst;
         return end_ != original_end;
     }
 
     bool reverse_remove(const T &v) {
-        auto original_begin = begin_;
-        begin_ = std::remove(rbegin(), rend(), v).base();
-        return begin_ != original_begin;
+        return reverse_remove_if([&v](const T &item) { return item == v; });
     }
 
     template <typename Predicate>
     bool reverse_remove_if(Predicate &&pred) {
         auto original_begin = begin_;
-        begin_ = std::remove_if(rbegin(), rend(), std::forward<Predicate>(pred)).base();
+        auto dst = rbegin();
+        for (auto it = rbegin(); it != rend(); ++it) {
+            if (!pred(*it)) {
+                if (dst != it) {
+                    *dst = base::move(*it);
+                }
+                ++dst;
+            }
+        }
+        begin_ = dst.base();
         return begin_ != original_begin;
     }
 

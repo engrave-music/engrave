@@ -142,19 +142,19 @@ TEST(MidiTimelineTest, EqualTickOrderingAndBounds) {
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(1, 4)), a1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(1, 4)), b1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(1, 4)), std::make_pair(a1, b1));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(1, 4)), (base::Pair{a1, b1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(3, 8)), b1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(3, 8)), b1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 8)), std::make_pair(b1, b1));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 8)), (base::Pair{b1, b1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(2, 4)), b1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(2, 4)), c1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(2, 4)), std::make_pair(b1, c1));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(2, 4)), (base::Pair{b1, c1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(3, 4)), c1);
     EXPECT_FALSE(tl.upper_bound(ReducedFraction(3, 4)).valid());
-    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 4)), std::make_pair(c1, MidiEventId{}));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 4)), (base::Pair{c1, MidiEventId{}}));
 
     EXPECT_FALSE(tl.lower_bound(ReducedFraction(1, 1)).valid());
     EXPECT_EQ(tl.prev(tl.lower_bound(ReducedFraction(1, 1))), c1);

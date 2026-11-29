@@ -21,25 +21,25 @@
  */
 #pragma once
 
-#include <array>
 #include <optional>
-#include <utility>
+
+#include <base/utility.h>
 
 #include "engraving/types/types.h"
 
 namespace mu::engraving {
 // Normalized dynamic levels follow the MPE percentages, in 5% steps from 17.5%.
 constexpr std::optional<real_t> ordinary_dynamic_value(DynamicType type) {
-    constexpr std::array<double, 14> levels{
+    constexpr double levels[14]{
         0.175, 0.225, 0.275, 0.325, 0.375, 0.425, 0.475, 0.525, 0.575, 0.625, 0.675, 0.725, 0.775, 0.825,
     };
     if (type == DynamicType::N) {
         return real_t::make(0.000);
     }
     constexpr auto first = static_cast<size_t>(DynamicType::PPPPPP);
-    static_assert(static_cast<size_t>(DynamicType::FFFFFF) - first + 1 == levels.size());
+    static_assert(static_cast<size_t>(DynamicType::FFFFFF) - first + 1 == 14);
     const auto index = static_cast<size_t>(type) - first;
-    if (index < levels.size()) {
+    if (index < 14) {
         return real_t::make(levels[index]);
     }
     return std::nullopt;
@@ -59,15 +59,15 @@ constexpr std::optional<real_t> single_note_dynamic_value(DynamicType type) {
     }
 }
 
-constexpr std::optional<std::pair<real_t, real_t>> compound_dynamic_value(DynamicType type) {
+constexpr std::optional<base::Pair<real_t, real_t>> compound_dynamic_value(DynamicType type) {
     constexpr real_t p = *ordinary_dynamic_value(DynamicType::P);
     constexpr real_t pp = *ordinary_dynamic_value(DynamicType::PP);
     constexpr real_t f = *ordinary_dynamic_value(DynamicType::F);
     switch (type) {
         case DynamicType::FP:
-        case DynamicType::SFP: return {{f, p}};
-        case DynamicType::PF: return {{p, f}};
-        case DynamicType::SFPP: return {{f, pp}};
+        case DynamicType::SFP: return base::Pair{f, p};
+        case DynamicType::PF: return base::Pair{p, f};
+        case DynamicType::SFPP: return base::Pair{f, pp};
         default: return std::nullopt;
     }
 }

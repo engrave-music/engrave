@@ -1,14 +1,15 @@
 #pragma once
 
-#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <utility>
 #include <vector>
+
+#include <base/array.h>
+#include <base/utility.h>
 
 #include "global/btree.h"
 #include "importmidi_fraction.h"
@@ -48,9 +49,9 @@ struct MidiTimeline {
     }
 
     MidiTimeline(MidiTimeline &&other) noexcept
-        : pages_(std::move(other.pages_)), index_(std::move(other.index_)), head_(std::exchange(other.head_, kNullIndex)),
-          tail_(std::exchange(other.tail_, kNullIndex)), free_head_(std::exchange(other.free_head_, kNullIndex)),
-          next_fresh_(std::exchange(other.next_fresh_, 0)), size_(std::exchange(other.size_, 0)) {}
+        : pages_(base::move(other.pages_)), index_(base::move(other.index_)), head_(base::exchange(other.head_, kNullIndex)),
+          tail_(base::exchange(other.tail_, kNullIndex)), free_head_(base::exchange(other.free_head_, kNullIndex)),
+          next_fresh_(base::exchange(other.next_fresh_, 0)), size_(base::exchange(other.size_, 0)) {}
 
     MidiTimeline &operator=(MidiTimeline other) noexcept {
         swap(other);
@@ -60,11 +61,11 @@ struct MidiTimeline {
     void swap(MidiTimeline &other) noexcept {
         pages_.swap(other.pages_);
         index_.swap(other.index_);
-        std::swap(head_, other.head_);
-        std::swap(tail_, other.tail_);
-        std::swap(free_head_, other.free_head_);
-        std::swap(next_fresh_, other.next_fresh_);
-        std::swap(size_, other.size_);
+        base::swap(head_, other.head_);
+        base::swap(tail_, other.tail_);
+        base::swap(free_head_, other.free_head_);
+        base::swap(next_fresh_, other.next_fresh_);
+        base::swap(size_, other.size_);
     }
 
     friend void swap(MidiTimeline &lhs, MidiTimeline &rhs) noexcept { lhs.swap(rhs); }
@@ -128,7 +129,7 @@ struct MidiTimeline {
         return (pos == index_.end()) ? MidiEventId{} : make_id(pos->second);
     }
 
-    [[nodiscard]] std::pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
+    [[nodiscard]] base::Pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
         const auto [lo, hi] = index_.equal_range(time);
         return {
             (lo == index_.end()) ? MidiEventId{} : make_id(lo->second),
@@ -138,7 +139,7 @@ struct MidiTimeline {
 
     MidiEventId insert(const ReducedFraction &tick, const Event &event) { return insert_impl(tick, event); }
 
-    MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, std::move(event)); }
+    MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, base::move(event)); }
 
     MidiEventId erase(MidiEventId id) {
         assert(is_live(id));
@@ -207,7 +208,7 @@ private:
     };
 
     struct SlotPage {
-        std::array<Slot, kPageSize> slots;
+        base::Array<Slot, kPageSize> slots;
     };
 
     Slot &slot_at(uint32_t idx) noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
@@ -251,7 +252,7 @@ private:
             }
         } guard{*this, idx};
 
-        s.value.emplace(std::forward<E>(event));
+        s.value.emplace(base::forward<E>(event));
         index_.emplace_hint(pos, tick, idx);
         guard.committed = true;
 

@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <utility>
+#include <base/utility.h>
 
 #include "../dom/chord.h"
 #include "../dom/note.h"
@@ -79,7 +79,7 @@ inline RenderingContext build_rendering_ctx(const Chord *chord, const int tick_p
                          tick_position_offset,
                          bps,
                          time_signature_fraction,
-                         std::move(articulations),
+                         base::move(articulations),
                          score,
                          profile,
                          playback_ctx};

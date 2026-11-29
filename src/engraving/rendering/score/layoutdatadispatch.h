@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <array>
 #include <cstddef>
-#include <type_traits>
+
+#include <base/array.h>
+#include <base/traits.h>
 
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
@@ -64,11 +65,11 @@ namespace mu::engraving::rendering::score {
 template <typename Item, std::size_t ChunkSize, ElementType... Types>
 struct LayoutDataBinding {
     using Data = typename Item::LayoutData;
-    static_assert(!std::is_polymorphic_v<Data>);
+    static_assert(!__is_polymorphic(Data));
     static constexpr std::size_t chunk_size = ChunkSize;
 
     template <typename Action>
-    static constexpr void bind(auto &table, std::array<bool, 256> &seen) {
+    static constexpr void bind(auto &table, base::Array<bool, 256> &seen) {
         const auto invoke = +[](Action &action) -> decltype(auto) { return action.template operator()<Data>(); };
         if constexpr (sizeof...(Types) == 0) {
             table.fill(invoke);
@@ -86,14 +87,14 @@ struct LayoutDataBinding {
 
 template <typename... Bindings>
 struct LayoutDataDispatch {
-    static_assert(std::is_same_v<std::underlying_type_t<ElementType>, unsigned char>);
+    static_assert(base::is_same_v<base::underlying_type_t<ElementType>, unsigned char>);
 
     template <typename Action>
     static decltype(auto) dispatch(ElementType type, Action action) {
         using Result = decltype(action.template operator()<EngravingItem::LayoutData>());
         static constexpr auto table = [] {
-            std::array<Result (*)(Action &), 256> result{};
-            std::array<bool, 256> seen{};
+            base::Array<Result (*)(Action &), 256> result{};
+            base::Array<bool, 256> seen{};
             (Bindings::template bind<Action>(result, seen), ...);
             return result;
         }();

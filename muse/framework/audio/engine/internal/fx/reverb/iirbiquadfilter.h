@@ -23,9 +23,11 @@
 #ifndef MUSE_AUDIO_IIRBIQUADFILTER_H
 #define MUSE_AUDIO_IIRBIQUADFILTER_H
 
-#include <array>
 #include <cassert>
 #include <cmath>
+
+#include <base/algo.h>
+#include <base/array.h>
 
 /**
  * Biquad filter routines with per-sample processing
@@ -57,9 +59,9 @@ inline void matched_zpole_coeffs(coeffT normf, coeffT Q, coeffT &a1, coeffT &a2)
 }
 
 /// calculate the phi angles for vicanek's matching form
-inline std::array<double, 3> phi_factors_for_freq(double normf) {
+inline base::Array<double, 3> phi_factors_for_freq(double normf) {
     auto cw = 0.5 * cos(normf * 6.28318530717958647692);
-    std::array<double, 3> phi;
+    base::Array<double, 3> phi;
     phi[0] = 0.5 + cw;
     phi[1] = 0.5 - cw;
     phi[2] = 4 * phi[0] * phi[1]; // very precision-sensitive at low freq.
@@ -67,12 +69,12 @@ inline std::array<double, 3> phi_factors_for_freq(double normf) {
 }
 
 /// convert biquad coefficients to phi matching form coefficients
-inline std::array<double, 3> phi_coeffs_for_biquad_coeffs(double c0, double c1, double c2) {
+inline base::Array<double, 3> phi_coeffs_for_biquad_coeffs(double c0, double c1, double c2) {
     return {sq(c0 + c1 + c2), sq(c0 - c1 + c2), -4 * c0 * c2};
 }
 
 /// convert phi matching form coeffs to biquad coeffs
-inline void biquad_coeffs_for_phi_coeffs(const std::array<double, 3> &C, double &c0, double &c1, double &c2) {
+inline void biquad_coeffs_for_phi_coeffs(const base::Array<double, 3> &C, double &c0, double &c1, double &c2) {
     auto W = 0.5 * (std::sqrt(C[0]) + std::sqrt(C[1]));
     c0 = 0.5 * (W + std::sqrt(sq(W) + C[2]));
     c1 = 0.5 * (std::sqrt(C[0]) - std::sqrt(C[1]));
@@ -182,7 +184,7 @@ struct DF1Processor {
 
     void process(float **signal, int num_channels, int n) {
         assert(num_channels <= 2);
-        int smooth_samples = std::min(smooth_n, n);
+        int smooth_samples = base::min(smooth_n, n);
         if (smooth_samples > 0) {
             for (int ch = 0; ch < num_channels; ++ch) {
                 process_block_delta_d_f1(signal[ch], smooth_samples, coeffs_value, coeffs_delta, state_value[ch]);
@@ -276,7 +278,7 @@ inline Coeffs<double> create_band_shelf_matched(double cut_off_frequency, double
     // From Vicanek: Matched Second Order Digital Filters.
     auto normf = cut_off_frequency / sample_rate;
     // this method cannot handle freqs above nyquist, matched-z poles would alias
-    normf = std::min(normf, 0.5);
+    normf = base::min(normf, 0.5);
 
     Coeffs<double> cf;
     matched_zpole_coeffs(normf, std::sqrt(gain_fact) * Q, cf.a1, cf.a2);
@@ -286,7 +288,7 @@ inline Coeffs<double> create_band_shelf_matched(double cut_off_frequency, double
     // zero coeffs calculated to match analog response
     auto r1 = (A[0] * phi[0] + A[1] * phi[1] + A[2] * phi[2]) * sq(gain_fact);
     auto r2 = (-A[0] + A[1] + 4 * (phi[0] - phi[1]) * A[2]) * sq(gain_fact);
-    std::array<double, 3> B;
+    base::Array<double, 3> B;
     B[0] = A[0];
     B[2] = 0.25 * (r1 - r2 * phi[1] - B[0]) / sq(phi[1]);
     B[1] = r2 + B[0] + 4 * (phi[1] - phi[0]) * B[2];

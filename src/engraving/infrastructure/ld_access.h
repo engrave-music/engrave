@@ -22,9 +22,8 @@
 #ifndef MU_ENGRAVING_LD_ACCESS_DEV_H
 #define MU_ENGRAVING_LD_ACCESS_DEV_H
 
-#include <tuple>
-#include <type_traits>
-#include <utility>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
 #include "log.h"
@@ -48,14 +47,18 @@ enum class LdAccess : unsigned char {
     }
 
 #else
-#define LD_CONDITION(val) std::ignore = (val);
+#define LD_CONDITION(val) (void) (val);
 #endif
 
 // mark as independent
 #define LD_INDEPENDENT
 
 namespace detail {
-template <typename T, bool Scalar = std::is_scalar_v<T>>
+template <typename T>
+inline constexpr bool is_scalar_v =
+    base::is_arithmetic_v<T> || base::is_enum_v<T> || base::is_pointer_v<T> || base::is_member_pointer_v<T> || base::is_null_pointer_v<T>;
+
+template <typename T, bool Scalar = is_scalar_v<T>>
 struct LdFieldDefault {
     constexpr LdFieldDefault(const T &def) noexcept : def_(def) {}
 
@@ -81,9 +84,9 @@ struct LdField : private detail::LdFieldDefault<T> {
 #ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
           name_(name),
 #endif
-          val_(std::move(def)) {
+          val_(base::move(def)) {
 #ifndef MUE_ENABLE_ENGRAVING_LD_ACCESS
-        std::ignore = name;
+        (void) name;
 #endif
     }
 
@@ -123,7 +126,7 @@ struct LdField : private detail::LdFieldDefault<T> {
     }
 
     inline void set_value(T &&v) {
-        val_ = std::move(v);
+        val_ = base::move(v);
         has_value_ = true;
     }
 
@@ -134,7 +137,7 @@ struct LdField : private detail::LdFieldDefault<T> {
     }
 
     LdField &operator=(T &&v) {
-        val_ = std::move(v);
+        val_ = base::move(v);
         has_value_ = true;
         return *this;
     }

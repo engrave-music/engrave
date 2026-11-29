@@ -115,9 +115,9 @@ TextStream &TextStream::operator<<(const uint64_t val) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const char *s) { return operator<<(std::string_view{s}); }
+TextStream &TextStream::operator<<(const char *s) { return operator<<(base::StrView{s}); }
 
-TextStream &TextStream::operator<<(const std::string_view str) {
+TextStream &TextStream::operator<<(const base::StrView str) {
     write(str.data(), str.size());
     return *this;
 }

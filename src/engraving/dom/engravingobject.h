@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <type_traits>
 #include <vector>
+
+#include <base/traits.h>
 
 #include "../infrastructure/eid.h"
 #include "../infrastructure/rtti.h" // IWYU pragma: export
@@ -222,7 +223,7 @@ using EngravingItemList = std::vector<EngravingItem *>;
 //! Best-effort only: it narrows what a call site can pass, it does not prove anything.
 template <typename... ParentTypes>
 struct DummyParentOr {
-    template <typename T, std::enable_if_t<std::is_same_v<T, DummyParent> || (std::is_base_of_v<ParentTypes, T> || ...), int> = 0>
+    template <typename T, base::enable_if_t<base::is_same_v<T, DummyParent> || (base::is_base_of_v<ParentTypes, T> || ...), int> = 0>
     DummyParentOr(T *parent) : parent_(parent) {}
 
     operator EngravingObject *() const { return parent_; }

@@ -26,6 +26,8 @@
 #include <cstdint>
 #include <stdlib.h>
 
+#include <base/algo.h>
+
 //
 // This header is provided for convenience, to easily wrap vector operations around
 // their platform-specific optimised libraries (e.g. IPP, vDSP), if desired.
@@ -74,7 +76,7 @@ inline void constant_multiply_and_add(const T *src, T constant, T *dst, int32_t 
 
 template <class T>
 void set_to_zero(T *dst, int32_t n) {
-    std::fill(dst, dst + n, 0.f);
+    base::fill(dst, dst + n, 0.f);
 }
 }} // namespace muse::audio::fx::vo
 

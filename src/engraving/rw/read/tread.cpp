@@ -2447,9 +2447,9 @@ static bool chord_line_number(const String &text, double &value) {
 
 void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
     const bool legacy_format = ctx.is_legacy_format();
-    std::array<PointF, 4> offsets{};
+    base::Array<PointF, 4> offsets{};
     bool has_offsets = false;
-    std::array<bool, 4> seen{};
+    base::Array<bool, 4> seen{};
     bool invalid_offsets = false;
     bool has_path = false;
     bool has_position = false;

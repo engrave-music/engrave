@@ -22,8 +22,9 @@
 #pragma once
 
 #include <cstdint>
-#include <string_view>
 #include <vector>
+
+#include <base/str_view.h>
 
 namespace muse {
 struct ByteArray;
@@ -54,7 +55,7 @@ struct TextStream {
     TextStream &operator<<(int64_t);
     TextStream &operator<<(uint64_t);
     TextStream &operator<<(const char *s);
-    TextStream &operator<<(std::string_view);
+    TextStream &operator<<(base::StrView);
     TextStream &operator<<(const ByteArray &b);
     TextStream &operator<<(const String &s);
 

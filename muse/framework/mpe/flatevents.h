@@ -13,13 +13,11 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 #include <variant>
 #include <vector>
 
 #include <amc/vector.hpp>
+#include <base/traits.h>
 
 #include "events.h"
 #include "flatmap.h"
@@ -132,24 +130,24 @@ struct EmptyGroup {
     std::uint32_t seq = 0;
 };
 
-static_assert(std::is_trivially_copyable_v<Span>);
-static_assert(std::is_trivially_copyable_v<ArticulationRecord>);
-static_assert(std::is_trivially_copyable_v<CurvePoint>);
-static_assert(std::is_trivially_copyable_v<NoteRecord>);
-static_assert(std::is_trivially_copyable_v<AutomationPoint>, "DynamicPoint must fall back to std::vector");
-static_assert(std::is_trivially_copyable_v<DynamicPoint>);
-static_assert(std::is_trivially_copyable_v<DynamicLayer>);
-static_assert(std::is_trivially_copyable_v<EmptyGroup>);
+static_assert(base::is_trivially_copyable_v<Span>);
+static_assert(base::is_trivially_copyable_v<ArticulationRecord>);
+static_assert(base::is_trivially_copyable_v<CurvePoint>);
+static_assert(base::is_trivially_copyable_v<NoteRecord>);
+static_assert(base::is_trivially_copyable_v<AutomationPoint>, "DynamicPoint must fall back to std::vector");
+static_assert(base::is_trivially_copyable_v<DynamicPoint>);
+static_assert(base::is_trivially_copyable_v<DynamicLayer>);
+static_assert(base::is_trivially_copyable_v<EmptyGroup>);
 
 // The flat curve entry restores exactly the legacy curve types, whatever their platform width
-static_assert(std::is_same_v<pitch_level_t, percentage_t> && std::is_same_v<dynamic_level_t, percentage_t>);
-static_assert(std::is_same_v<PitchCurve::key_type, decltype(CurvePoint::at)>);
-static_assert(std::is_same_v<PitchCurve::mapped_type, decltype(CurvePoint::value)>);
-static_assert(std::is_same_v<ExpressionCurve::key_type, decltype(CurvePoint::at)>);
-static_assert(std::is_same_v<ExpressionCurve::mapped_type, decltype(CurvePoint::value)>);
-static_assert(std::is_same_v<sorted_key_t<std::span<const CurvePoint>>, sorted_key_t<PitchCurve>>);
-static_assert(std::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<PitchCurve>>);
-static_assert(std::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<ExpressionCurve>>);
+static_assert(base::is_same_v<pitch_level_t, percentage_t> && base::is_same_v<dynamic_level_t, percentage_t>);
+static_assert(base::is_same_v<PitchCurve::key_type, decltype(CurvePoint::at)>);
+static_assert(base::is_same_v<PitchCurve::mapped_type, decltype(CurvePoint::value)>);
+static_assert(base::is_same_v<ExpressionCurve::key_type, decltype(CurvePoint::at)>);
+static_assert(base::is_same_v<ExpressionCurve::mapped_type, decltype(CurvePoint::value)>);
+static_assert(base::is_same_v<sorted_key_t<std::span<const CurvePoint>>, sorted_key_t<PitchCurve>>);
+static_assert(base::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<PitchCurve>>);
+static_assert(base::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<ExpressionCurve>>);
 static_assert(sizeof(CurvePoint::value) == sizeof(percentage_t) && sizeof(CurvePoint::at) == sizeof(duration_percentage_t));
 
 struct TrackEvents;
