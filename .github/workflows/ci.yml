@@ -108,7 +108,7 @@ jobs:
           python -m pip install -r tests/requirements.txt
           python -m pip install -e .
 
-      - name: Install the Pixi environment (cairo, freetype, zlib)
+      - name: Install Pixi test font fixtures (font-ttf-ubuntu)
         uses: prefix-dev/setup-pixi@v0
         with:
           pixi-version: v0.84.1
@@ -137,7 +137,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $root = $PWD.Path
-          $pixiPrefix = Join-Path $root '.pixi/envs/default'
           $rev = (git rev-parse HEAD).Substring(0, 7)
           New-Item -ItemType Directory -Force $env:BUILD_DIR, $env:REPO_CACHE, $env:DISK_CACHE | Out-Null
           $bep = Join-Path $env:BUILD_DIR 'bep.json'
@@ -150,7 +149,6 @@ jobs:
             "--repository_cache=$root/$env:REPO_CACHE" `
             --repo_contents_cache= `
             "--disk_cache=$root/$env:DISK_CACHE" `
-            "--repo_env=ENGRAVE_PIXI_PREFIX=$pixiPrefix" `
             "--repo_env=ENGRAVE_GIT_REVISION=$rev" `
             "--symlink_prefix=$root/$env:BUILD_DIR/.bazel-symlinks/" `
             --jobs=4 `
@@ -192,11 +190,6 @@ jobs:
           $ext = $IsWindows ? '.exe' : ''
           $root = $PWD.Path
           $build = Join-Path $root $env:BUILD_DIR
-          if ($IsWindows) {
-            $env:PATH = (Join-Path $root '.pixi/envs/default/Library/bin') + [IO.Path]::PathSeparator + $env:PATH
-          } else {
-            $env:LD_LIBRARY_PATH = (Join-Path $root '.pixi/envs/default/lib') + ($env:LD_LIBRARY_PATH ? ":$env:LD_LIBRARY_PATH" : '')
-          }
           $assets = Join-Path $env:RUNNER_TEMP 'assets'
           $data = Join-Path $root 'tests/data/inputs'
           $python = (Get-Command python).Source
@@ -237,11 +230,6 @@ jobs:
 
       - name: Run upstream gtest suites (engraving playback, MPE)
         run: |
-          if ($IsWindows) {
-            $env:PATH = (Join-Path $PWD '.pixi/envs/default/Library/bin') + [IO.Path]::PathSeparator + $env:PATH
-          } else {
-            $env:LD_LIBRARY_PATH = (Join-Path $PWD '.pixi/envs/default/lib') + ($env:LD_LIBRARY_PATH ? ":$env:LD_LIBRARY_PATH" : '')
-          }
           python tests/integration/test_upstream_gtest.py `
             --bin-dir "$env:BUILD_DIR" `
             --assets "$env:RUNNER_TEMP/assets" `
@@ -323,7 +311,6 @@ jobs:
           bazelisk build --config=asan --jobs=4 \
             --repository_cache="$PWD/$REPO_CACHE" --repo_contents_cache= \
             --disk_cache="$PWD/$DISK_CACHE" \
-            --repo_env=ENGRAVE_PIXI_PREFIX="$PWD/.pixi/envs/default" \
             --repo_env=ENGRAVE_GIT_REVISION="$(git rev-parse --short=7 HEAD)" \
             --symlink_prefix="$PWD/$BUILD_DIR/.bazel-symlinks/" \
             --output_groups=+runtime_dynamic_libraries --build_event_json_file="$bep" \
@@ -354,7 +341,6 @@ jobs:
 
       - name: Run ASan/UBSan core, output, and upstream suites
         run: |
-          export LD_LIBRARY_PATH="$PWD/.pixi/envs/default/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export ASAN_OPTIONS="$ASAN_OPTIONS:log_path=$RUNNER_TEMP/asan"
           export UBSAN_OPTIONS="$UBSAN_OPTIONS:log_path=$RUNNER_TEMP/ubsan"
           assets="$RUNNER_TEMP/assets"
@@ -464,7 +450,6 @@ jobs:
           bazelisk build --config=tsan --jobs=4 \
             --repository_cache="$PWD/$REPO_CACHE" --repo_contents_cache= \
             --disk_cache="$PWD/$DISK_CACHE" \
-            --repo_env=ENGRAVE_PIXI_PREFIX="$PWD/.pixi/envs/default" \
             --repo_env=ENGRAVE_GIT_REVISION="$(git rev-parse --short=7 HEAD)" \
             --symlink_prefix="$PWD/$BUILD_DIR/.bazel-symlinks/" \
             --output_groups=+runtime_dynamic_libraries --build_event_json_file="$bep" \
@@ -495,7 +480,6 @@ jobs:
 
       - name: Run TSan output and audio concurrency suites
         run: |
-          export LD_LIBRARY_PATH="$PWD/.pixi/envs/default/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export TSAN_OPTIONS="$TSAN_OPTIONS:log_path=$RUNNER_TEMP/tsan"
           assets="$RUNNER_TEMP/assets"
           data="$PWD/tests/data/inputs"

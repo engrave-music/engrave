@@ -1,20 +1,12 @@
-# Native libraries the standalone engine build takes from conda-forge.
+# Runtime font fixture for standalone engine tests.
 #
-# bazel/deps.bzl exposes them as @pixi_deps//:cairo, @pixi_deps//:freetype, and
-# @pixi_deps//:zlib.  The pins (version and build) are the ones the engrave-mcp
-# superproject locks: the PDF/PNG render goldens and the archive bytes depend on
-# these builds.  Run `pixi install --locked` once before running Bazel.
+# Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, and base are
+# statically linked Bzlmod modules from engrave-music/bazel-registry.  Pixi only
+# pins the Ubuntu TTF family used by engrave_output_test's runtime-font tests.
 [workspace]
 name = "engrave"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 
-[target.win-64.dependencies]
-cairo = { version = "==1.18.6", build = "h477c42c_0" }
-freetype = { version = "==2.14.3", build = "h57928b3_2" }
-zlib = { version = "==1.3.2", build = "hfd05255_3" }
-
-[target.linux-64.dependencies]
-cairo = { version = "==1.18.6", build = "h3c89d7e_0" }
-freetype = { version = "==2.14.3", build = "ha770c72_2" }
-zlib = { version = "==1.3.2", build = "h25fd6f3_3" }
+[dependencies]
+font-ttf-ubuntu = { version = "==0.83", build = "h77eed37_3" }

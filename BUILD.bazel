@@ -9,26 +9,6 @@ exports_files([
     "engrave/tests/utf8.manifest",
 ])
 
-alias(
-    name = "freetype",
-    actual = "@pixi_deps//:freetype",
-)
-
-FLUIDSYNTH_DIR = "muse/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3"
-
-FLUIDSYNTH_INCLUDES = [
-    FLUIDSYNTH_DIR + "/include",
-    FLUIDSYNTH_DIR + "/src",
-    FLUIDSYNTH_DIR + "/src/bindings",
-    FLUIDSYNTH_DIR + "/src/drivers",
-    FLUIDSYNTH_DIR + "/src/external",
-    FLUIDSYNTH_DIR + "/src/midi",
-    FLUIDSYNTH_DIR + "/src/rvoice",
-    FLUIDSYNTH_DIR + "/src/sfloader",
-    FLUIDSYNTH_DIR + "/src/synth",
-    FLUIDSYNTH_DIR + "/src/utils",
-]
-
 AUDIO_ENGINE_DEFINES = [
     "NO_GLIB",
     "NO_THREADS",
@@ -49,6 +29,7 @@ cc_library(
     name = "public_headers",
     hdrs = glob(["engrave/include/engrave/**/*.h"]),
     includes = ["engrave/include"],
+    deps = ["@base"],
 )
 
 cc_library(
@@ -104,8 +85,8 @@ cc_library(
         ":public_headers",
         "@amc",
         "@gtl",
-        "@pixi_deps//:zlib",
         "@unordered_dense",
+        "@zlib",
     ],
 )
 
@@ -134,9 +115,9 @@ cc_library(
     includes = ["muse/framework/draw"],
     deps = [
         ":muse_global",
+        "@cairo",
+        "@freetype",
         "@harfbuzz",
-        "@pixi_deps//:cairo",
-        "@pixi_deps//:freetype",
     ],
 )
 
@@ -232,6 +213,7 @@ cc_library(
     hdrs = ["muse/framework/global/fn.h"],
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
+    deps = ["@base"],
 )
 
 cc_library(
@@ -305,53 +287,6 @@ cc_library(
 )
 
 cc_library(
-    name = "native_fluidsynth",
-    srcs = [
-        "muse/framework/audio/thirdparty/fluidsynth/vorbis_decode.cpp",
-    ] + glob([
-        FLUIDSYNTH_DIR + "/src/bindings/*.c",
-        FLUIDSYNTH_DIR + "/src/drivers/*.c",
-        FLUIDSYNTH_DIR + "/src/midi/*.c",
-        FLUIDSYNTH_DIR + "/src/midi/*.cpp",
-        FLUIDSYNTH_DIR + "/src/rvoice/*.c",
-        FLUIDSYNTH_DIR + "/src/sfloader/*.c",
-        FLUIDSYNTH_DIR + "/src/synth/*.c",
-        FLUIDSYNTH_DIR + "/src/utils/*.c",
-    ]),
-    hdrs = [
-        "muse/framework/audio/engine/internal/offlinecancellation.h",
-    ] + glob(
-        [
-            FLUIDSYNTH_DIR + "/include/**/*.h",
-            FLUIDSYNTH_DIR + "/src/**/*.h",
-            "muse/framework/audio/thirdparty/fluidsynth/*.h",
-        ],
-        allow_empty = True,
-    ),
-    copts = ["-w"] + select({
-        "@platforms//os:windows": [],
-        "//conditions:default": [
-            "-fPIC",
-            "-pthread",
-        ],
-    }),
-    defines = ENGINE_PLATFORM_DEFINES + [
-        "EXTERN_VORBIS_SUPPORT",
-        "NO_GLIB",
-        "NO_THREADS",
-    ],
-    deps = [":fn_ref"],
-    includes = FLUIDSYNTH_INCLUDES,
-    textual_hdrs = glob(
-        [
-            "muse/framework/audio/thirdparty/stb/*.c",
-            "muse/framework/audio/thirdparty/stb/*.h",
-        ],
-        allow_empty = True,
-    ),
-)
-
-cc_library(
     name = "muse_audio_headers",
     hdrs = glob(
         [
@@ -368,16 +303,12 @@ cc_library(
         "muse/framework/audio/common",
         "muse/framework/audio/engine",
     ],
-    textual_hdrs = glob(
-        ["muse/framework/audio/thirdparty/stb/*.c"],
-        allow_empty = True,
-    ),
     deps = [
         ":muse_global",
         ":muse_mpe",
-        ":native_fluidsynth",
         "@amc",
         "@dyn",
+        "@fluidsynth",
         "@unordered_dense",
     ],
 )
@@ -404,6 +335,7 @@ cc_library(
         "@libflac",
         "@libopus",
         "@libopusenc",
+        "@stb_vorbis//:stb_vorbis_textual",
     ],
     deps = [
         ":muse_audio_headers",
@@ -456,7 +388,7 @@ cc_library(
     deps = [
         ":engrave_core_internal",
         ":muse_audio_engine",
-        ":native_fluidsynth",
+        "@fluidsynth",
         "@glaze",
     ],
 )
@@ -682,8 +614,8 @@ cc_binary(
         ":probe_internal_headers",
         ":test_harness_headers",
         "@gtest",
-        "@pixi_deps//:zlib",
         "@pugixml",
+        "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -703,8 +635,8 @@ cc_binary(
         ":test_harness_headers",
         "@amc",
         "@gtest",
-        "@pixi_deps//:zlib",
         "@unordered_dense",
+        "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
 

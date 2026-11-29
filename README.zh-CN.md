@@ -87,14 +87,13 @@
 
 - **Bazelisk**（或与 `.bazelversion` 匹配的 Bazel）
 - **Python 3** 与 **Git**（用于资源安装与清单校验）
-- **[Pixi](https://pixi.sh/)**：Cairo、FreeType 与 zlib 使用固定在 `pixi.toml` / `pixi.lock` 中的 conda-forge 构建。运行一次 `pixi install --locked` 后，`bazel/deps.bzl` 会将它们暴露为 `@pixi_deps//:cairo`、`@pixi_deps//:freetype` 与 `@pixi_deps//:zlib`。通过 Bzlmod 引入 `@engrave` 的宿主项目可通过 `--repo_env=ENGRAVE_PIXI_PREFIX=...` 指定自身的 Pixi 前缀。Windows 二进制文件运行时需要将 `.pixi/envs/default/Library/bin` 加入 `PATH`；Linux 二进制文件从 `.pixi/envs/default/lib` 加载动态库。
+- **[Pixi](https://pixi.sh/)**（可选，仅在运行 `engrave_output_test` 的运行时字体测试时需要）：在 `pixi.toml` / `pixi.lock` 中固定 `font-ttf-ubuntu`。
 
-其余 C/C++ 第三方依赖（HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、utfcpp、glaze、dyn、amc、unordered_dense、gtl、GoogleTest）均作为 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`glaze` 是引擎唯一的 JSON 库。
+所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、base、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、utfcpp、glaze、dyn、amc、unordered_dense、gtl、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`glaze` 是引擎唯一的 JSON 库。
 
 ### 构建命令（Windows 与 Linux）
 
 ```bash
-pixi install --locked
 bazelisk build --config=release //:engrave
 ```
 
@@ -182,7 +181,7 @@ python tests/test_inventory.py
 - **全新输出目录**：始终在 `notes/runs/<name>` 下指定新的 `--output` 目录（不要使用仅存放运行时资源的 `.runtime/`）。
 - **快速模式与完整模式**：`--quick` 会跳过 `engine-audio` 语料检查以加快单步验证；在里程碑与引擎版本推进时请不带 `--quick` 运行完整门禁。
 - `--no-audio` 运行无需 SoundFont 的门禁，覆盖 25 个测试夹具下的 226 项索引输出。追加 `--goldens-only` 可仅执行清单校验与比对。
-- **构建与缓存**：门禁默认基于 `--pixi-manifest`（默认 `pixi.toml`，缺失时通过 `pixi install --locked` 安装）构建，并将其动态库加入运行时搜索路径。`--skip-build` 复用已暂存于 `--build-dir` 中的二进制文件（`engrave-mcp` 封装脚本默认启用该选项）。`--repo-cache` 与 `--disk-cache` 指定 Bazel 缓存目录（默认为 `build/.bazel_repo_cache` 与 `build/.bazel_disk_cache`）。
+- **构建与缓存**：门禁使用 Bazel（`xclang`）构建，并在需要 Ubuntu 测试字体夹具时按 `--pixi-manifest`（默认 `pixi.toml`）安装。`--skip-build` 复用已暂存于 `--build-dir` 中的二进制文件（`engrave-mcp` 封装脚本默认启用该选项）。`--repo-cache` 与 `--disk-cache` 指定 Bazel 缓存目录（默认为 `build/.bazel_repo_cache` 与 `build/.bazel_disk_cache`）。
 - **面向 Windows Agent 会话的常驻 Bazel JVM**：可在 IDE/Agent 的 MCP 配置中注册 `tools/bazel_server_mcp.py`（仅依赖标准库的 stdio MCP 服务，暴露 `bazel_server_start` 与 `bazel_server_status`，支持 `--warm` 后台保活及 `--project NAME=PATH` / `--config projects.json` 映射），使 Bazel JVM 在单次命令的 Windows Job Object 之外保持预热。
 - **独立 Python 环境**：在仅拉取引擎分叉仓库的检出中，可创建 Python 3.13 虚拟环境并安装固定版本依赖及可编辑模式的 `engrave_testing`：
   ```bash
@@ -190,7 +189,7 @@ python tests/test_inventory.py
   .venv/bin/python -m pip install -r tests/requirements.txt
   .venv/bin/python -m pip install -e .
   ```
-  （Windows 路径为 `.venv/Scripts/python.exe`）。所有规范化与校验依赖均与宿主 `pixi.lock` 固定版本一致（`jsonschema 4.26.0`、`numpy 2.5.4`、`soundfile 0.14.0`、`Pillow 13.0.0`、`PyMuPDF 2.0`、`psutil 7.2.2`）；门禁会拒绝版本不匹配的环境（PyMuPDF 2.1 会改变规范化后的 PDF 字节）。Linux 环境下还需要安装系统 DejaVu 字体（例如 `fonts-dejavu-core`）；Cairo、FreeType 与 zlib 均由 Pixi 提供。
+  （Windows 路径为 `.venv/Scripts/python.exe`）。所有规范化与校验依赖均与宿主 `pixi.lock` 固定版本一致（`jsonschema 4.26.0`、`numpy 2.5.4`、`soundfile 0.14.0`、`Pillow 13.0.0`、`PyMuPDF 2.0`、`psutil 7.2.2`）；门禁会拒绝版本不匹配的环境（PyMuPDF 2.1 会改变规范化后的 PDF 字节）。Linux 环境下还需要安装系统 DejaVu 字体（例如 `fonts-dejavu-core`）。
 
 ### 直接运行单个分叉测试脚本
 
@@ -210,7 +209,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 `.github/workflows/ci.yml` 在推送到 `main`、发起 Pull Request 或手动触发时运行：
 
 - **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py`、`tests/test_inventory.py`、`tools/mnx_codegen.py --check` 以及 `tests/test_playback_witness.py`（同时以 `python -O` 运行）。
-- **`build-test`**：在 Windows 与 Linux 上使用 Bazel、`xclang` 与 Pixi 提供的 Cairo/FreeType/zlib 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
+- **`build-test`**：在 Windows 与 Linux 上使用 Bazel 与隔离的 `xclang` 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
 - **`asan`**：在 Linux 上启用 ASan、LSan 与 UBSan（`--config=asan`），运行 4 个分片的 `engrave_core_tests`、2 个分片的 `engrave_output_test`（使用两份正弦 SoundFont）、两套上游 GTest 套件及无 SoundFont 黄金探针。
 - **`tsan`**：在 Linux 上启用 ThreadSanitizer（`--config=tsan`），运行 2 个分片的 `engrave_output_test`（配合两份正弦 SoundFont 与 `engrave_output_probe`），覆盖并行音频合成、异步编码、后台 `PreparedAudio::run` 与多页 PNG 编码。各消毒器任务均使用与 release 分离的磁盘缓存键。
 - 包含音频黄金与音频语料的完整门禁作为里程碑手动检查项运行。

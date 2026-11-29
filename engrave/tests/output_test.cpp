@@ -56,7 +56,7 @@ std::vector<std::string> g_soundfonts;
 std::vector<std::string> g_retained_for_cleanup;
 std::string g_assets;
 std::string g_self;
-// The fonts directory of the Pixi environment that provides Cairo (--native-fonts=);
+// The fonts directory of the Pixi environment providing Ubuntu test fonts (--native-fonts=);
 // by default the engine checkout's own environment.
 std::string g_native_fonts = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, ".pixi/envs/default/fonts");
 
@@ -695,7 +695,7 @@ TEST(RuntimeAssets, FontRegistrationRelayoutsExistingScoresWithoutAnEdit) {
 
 TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     using namespace music::test;
-    // Ubuntu is a pinned transitive dependency of Cairo in pixi.lock.
+    // Ubuntu is pinned via font-ttf-ubuntu in pixi.toml / pixi.lock.
     const auto &fonts = g_native_fonts;
     ASSERT_TRUE(engrave::fs::is_regular_file(engrave::fs::join(fonts, "Ubuntu-M.ttf"))) << "pass --native-fonts=<pixi env>/fonts";
     const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));

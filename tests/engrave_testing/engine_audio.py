@@ -28,7 +28,7 @@ import soundfile as sf
 from engrave_testing import golden as golden
 from engrave_testing.make_dense_score import generate_dense_score
 from engrave_testing.make_sine_soundfont import generate_sine_soundfont
-from engrave_testing.paths import REPO_ROOT, pixi_env
+from engrave_testing.paths import REPO_ROOT
 
 
 def find_probe_binary(bin_dir: Path | None) -> Path:
@@ -57,17 +57,7 @@ def find_probe_binary(bin_dir: Path | None) -> Path:
 
 
 def probe_env() -> dict[str, str]:
-    env = os.environ.copy()
-    native_env = pixi_env(REPO_ROOT)
-    if not native_env.is_dir():
-        native_env = Path(sys.prefix)
-    for extra in (native_env / "Library" / "bin", native_env / "bin"):
-        if extra.is_dir():
-            env["PATH"] = str(extra.resolve()) + os.pathsep + env.get("PATH", "")
-    for lib in (native_env / "Library" / "lib", native_env / "lib"):
-        if lib.is_dir():
-            env["LD_LIBRARY_PATH"] = str(lib.resolve()) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
-    return env
+    return os.environ.copy()
 
 
 def run_probe(

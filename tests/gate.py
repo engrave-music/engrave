@@ -152,7 +152,7 @@ def main():
     p.add_argument(
         "--pixi-manifest",
         type=Path,
-        help="pixi.toml whose default environment provides cairo, freetype, and zlib (default: the engine source's)",
+        help="pixi.toml whose default environment provides test font fixtures (default: the engine source's)",
     )
     p.add_argument("-j", "--jobs", type=int, default=8, help="Compile jobs (default: 8)")
     p.add_argument(
@@ -211,10 +211,9 @@ def main():
         os.environ.pop(name, None)
     if a.no_audio:
         os.environ.pop("MUSIC_MCP_SOUNDFONT", None)
-    # The binaries load the environment's shared libraries (cairo, zlib) at run time.
-    os.environ["PATH"] = str(native / "bin") + os.pathsep + os.environ.get("PATH", "")
-    if platform != "windows" and (native / "lib").is_dir():
-        os.environ["LD_LIBRARY_PATH"] = str(native / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", "")
+    # Allow locating bazelisk installed in the Pixi environment when not on PATH.
+    if (native / "bin").is_dir():
+        os.environ["PATH"] = str(native / "bin") + os.pathsep + os.environ.get("PATH", "")
     os.environ["PYTHONPATH"] = os.pathsep.join(
         (str(REPO_ROOT / "tests"), str(REPO_ROOT / "tools"), os.environ.get("PYTHONPATH", ""))
     )
@@ -299,11 +298,7 @@ def main():
         ],
     )
     if not a.skip_build:
-        native_root = env_prefix / "Library" if (env_prefix / "Library").is_dir() else env_prefix
-        ft_ready = (
-            (native_root / "include/ft2build.h").is_file() or (native_root / "include/freetype2/ft2build.h").is_file()
-        ) and (native_root / "lib" / ("freetype.lib" if sys.platform == "win32" else "libfreetype.so")).is_file()
-        if not env_prefix.is_dir() or not ft_ready:
+        if not a.goldens_only and manifest.is_file() and not (env_prefix / "fonts/Ubuntu-M.ttf").is_file():
             run("pixi-install", ["pixi", "install", "--locked", "--manifest-path", manifest])
         bazel = _find_bazel(env_prefix)
         a.repo_cache.mkdir(parents=True, exist_ok=True)
@@ -322,7 +317,6 @@ def main():
                     f"--repository_cache={a.repo_cache}",
                     "--repo_contents_cache=",
                     f"--disk_cache={a.disk_cache}",
-                    f"--repo_env=ENGRAVE_PIXI_PREFIX={env_prefix}",
                     f"--repo_env=ENGRAVE_GIT_REVISION={rev}",
                     f"--symlink_prefix={a.build_dir / '.bazel-symlinks'}/",
                     f"--jobs={a.jobs}",

@@ -1,7 +1,7 @@
 # Third-Party Notices and Licenses
 
 This repository bundles third-party fonts and libraries, and builds with
-external third-party dependencies managed by Bazel and Pixi. This document inventories
+external third-party dependencies managed by Bazel. This document inventories
 per-font and per-component paths, upstream sources, licenses, embedding
 exceptions, and Reserved Font Names.
 
@@ -140,51 +140,19 @@ build dependencies are explicitly marked as such.
 
 ## 2. Bundled Third-Party Source Code
 
-| Component                  | In-Tree Path                                                                            | Upstream Origin                                                    | License                                                               |
-| -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| **FluidSynth**             | `muse/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/`                          | FluidSynth team (https://www.fluidsynth.org/)                      | GNU Lesser General Public License v2.1 or later (`LGPL-2.1-or-later`) |
-| **stb_vorbis**             | `muse/framework/audio/thirdparty/stb/stb_vorbis.c`                                      | Sean Barrett (stb libraries, https://github.com/nothings/stb)      | Dual MIT License / Public Domain (Unlicense)                          |
-| **kors_logger**            | `muse/framework/global/thirdparty/kors_logger/`                                         | Igor Korsukov                                                      | MIT License                                                           |
-| **sg14::inplace_function** | `muse/framework/global/thirdparty/sg14/inplace_function.h`                              | SG14 / David Krauss                                                | Boost Software License 1.0 (`BSL-1.0`)                                |
-| **dtl**                    | `src/engraving/thirdparty/dtl/`                                                         | Tatsuhiko Kubo (https://github.com/cubicdaiya/dtl)                 | 3-Clause BSD License                                                  |
-| **IntervalTree**           | `src/engraving/thirdparty/intervaltree/`                                                | Erik Garrison (https://github.com/ekg/intervaltree)                | MIT License                                                           |
-| **BeatRoot**               | `src/importexport/midi/thirdparty/beatroot/`                                            | Simon Dixon & Chris Cannam, Queen Mary Univ. of London             | GNU General Public License v2.0 or later (`GPL-2.0-or-later`)         |
-| **mnxdom (adapted)**       | `src/importexport/mnx/thirdparty/music_theory/`, parts of `src/importexport/mnx/model/` | Robert Patterson (https://github.com/rpatters1/mnxdom)             | MIT License                                                           |
-| **W3C MNX schema**         | `src/importexport/mnx/model/mnx-schema.json`                                            | W3C Music Notation Community Group (https://github.com/w3c-cg/mnx) | W3C Software and Document License                                     |
+| Component            | In-Tree Path                                                                            | Upstream Origin                                                    | License                                                       |
+| -------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
+| **kors_logger**      | `muse/framework/global/internal/logger/`                                                | Igor Korsukov                                                      | MIT License                                                   |
+| **BeatRoot**         | `src/importexport/midi/thirdparty/beatroot/`                                            | Simon Dixon & Chris Cannam, Queen Mary Univ. of London             | GNU General Public License v2.0 or later (`GPL-2.0-or-later`) |
+| **mnxdom (adapted)** | `src/importexport/mnx/thirdparty/music_theory/`, parts of `src/importexport/mnx/model/` | Robert Patterson (https://github.com/rpatters1/mnxdom)             | MIT License                                                   |
+| **W3C MNX schema**   | `src/importexport/mnx/model/mnx-schema.json`                                            | W3C Music Notation Community Group (https://github.com/w3c-cg/mnx) | W3C Software and Document License                             |
 
 ### Component Details and Notices
 
-#### FluidSynth (`muse/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/`)
-
-- **Version**: 2.3.3 (trimmed and patched to compile standalone with `NO_GLIB`).
-- **License**: GNU Lesser General Public License version 2.1 "or (at your option) any later version" (`LGPL-2.1-or-later`), located at `muse/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE`.
-- **Note**: FluidSynth provides offline SoundFont software synthesis in the audio rendering subsystem.
-
-#### stb_vorbis (`muse/framework/audio/thirdparty/stb/stb_vorbis.c`)
-
-- **Author**: Sean Barrett.
-- **License**: Dual-licensed under the MIT License and Public Domain (Unlicense). The full license alternatives are embedded at the end of `muse/framework/audio/thirdparty/stb/stb_vorbis.c`.
-- **Note**: Used for decoding Vorbis audio streams in SoundFonts and audio clips.
-
-#### kors_logger (`muse/framework/global/thirdparty/kors_logger/`)
+#### kors_logger (`muse/framework/global/internal/logger/`)
 
 - **Author**: Copyright (C) 2020 Igor Korsukov.
-- **License**: MIT License, located at `muse/framework/global/thirdparty/kors_logger/LICENSE`.
-
-#### sg14::inplace_function (`muse/framework/global/thirdparty/sg14/inplace_function.h`)
-
-- **Author**: WG21 SG14 study group / David Krauss.
-- **License**: Boost Software License - Version 1.0 - August 17th, 2003 (`BSL-1.0`). Notice is embedded in the header file.
-
-#### Diff Template Library (dtl) (`src/engraving/thirdparty/dtl/`)
-
-- **Author**: Copyright (C) 2015 Tatsuhiko Kubo <cubicdaiya@gmail.com>.
-- **License**: 3-Clause BSD License, located at `src/engraving/thirdparty/dtl/COPYING`.
-
-#### IntervalTree (`src/engraving/thirdparty/intervaltree/`)
-
-- **Author**: Copyright (C) 2011 Erik Garrison.
-- **License**: MIT License, located at `src/engraving/thirdparty/intervaltree/LICENSE`.
+- **License**: MIT License (notice retained in source file headers).
 
 #### BeatRoot (`src/importexport/midi/thirdparty/beatroot/`)
 
@@ -206,28 +174,33 @@ build dependencies are explicitly marked as such.
 
 ---
 
-## 3. External Dependencies Managed by Bazel and Pixi
+## 3. External Dependencies Managed by Bazel
 
-The standalone Bazel build resolves the following third-party Bzlmod dependencies from `engrave-music/bazel-registry` (`MODULE.bazel`), and takes cairo, FreeType, and zlib from the conda-forge builds pinned in `pixi.lock`:
+The standalone Bazel build resolves all C/C++ third-party Bzlmod dependencies from `engrave-music/bazel-registry` and BCR (`MODULE.bazel`):
 
-| Package                          | Pinned Version | Typical Upstream License         | Usage in engrave                                                                                                    |
-| -------------------------------- | -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **FreeType** (conda-forge, Pixi) | 2.14.3         | FreeType License (FTL) (elected) | Font glyph loading and metrics (shared with Cairo)                                                                  |
-| **HarfBuzz**                     | 12.3.0         | MIT License                      | Text and music font shaping                                                                                         |
-| **FLAC (libflac)**               | 1.4.3          | BSD-3-Clause (libFLAC library)   | Lossless audio export                                                                                               |
-| **LAME**                         | 3.100          | LGPL-2.0-or-later                | MP3 audio export                                                                                                    |
-| **Opus (libopus)**               | 1.5.2          | BSD-3-Clause                     | Opus audio encoding                                                                                                 |
-| **libopusenc**                   | 0.2.1          | BSD-3-Clause                     | Opus audio container encoding                                                                                       |
-| **pugixml**                      | 1.15           | MIT License                      | XML parsing (MusicXML, MSCX, metadata)                                                                              |
-| **utfcpp**                       | 4.1.1          | Boost Software License 1.0       | UTF-8 conversion routines                                                                                           |
-| **zlib** (conda-forge, Pixi)     | 1.3.2          | zlib License                     | Compression for MSCZ and MXL zip archives                                                                           |
-| **glaze**                        | 9.1.0          | MIT License                      | JSON DOM and parsing for the engine's metadata, semantic dumps, positions and sniffing, and reading and writing MNX |
-| **dyn** (engrave-music/dyn)      | 0.1.1          | MIT License                      | Type-erased audio encoder seam                                                                                      |
-| **amc**                          | 2.8.1          | MIT License                      | Small-buffer vectors and flat sets in the engine                                                                    |
-| **unordered_dense**              | 5.3.3          | MIT License                      | Dense open-addressing hash maps and sets                                                                            |
-| **gtl** (greg7mdp/gtl)           | 1.3.1          | Apache License 2.0               | B-tree ordered maps, sets, and multimaps                                                                            |
-| **cairo** (conda-forge, Pixi)    | 1.18.6         | LGPL-2.1 / MPL-1.1               | Vector (PDF/SVG) and raster (PNG) rendering                                                                         |
-| **GoogleTest** (opt-in tests)    | 1.17.0         | BSD-3-Clause                     | Unit test execution                                                                                                 |
+| Package                             | Pinned Version  | Typical Upstream License                                      | Usage in engrave                                                                                                    |
+| ----------------------------------- | --------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **base** (engrave-music/base)       | 0.1.0           | MIT License                                                   | Non-owning callable reference (`FnRef`) and zero-std vocabulary primitives                                          |
+| **cairo**                           | 1.18.6          | LGPL-2.1 / MPL-1.1                                            | Vector (PDF/SVG) and raster (PNG) rendering                                                                         |
+| **FluidSynth** (engrave-music fork) | 2.3.3.engrave.1 | GNU Lesser General Public License v2.1+ (`LGPL-2.1-or-later`) | Offline SoundFont software synthesis                                                                                |
+| **FreeType**                        | 2.14.3          | FreeType License (FTL) (elected)                              | Font glyph loading and metrics (shared with Cairo and HarfBuzz)                                                     |
+| **HarfBuzz**                        | 12.3.0          | MIT License                                                   | Text and music font shaping                                                                                         |
+| **FLAC (libflac)**                  | 1.4.3           | BSD-3-Clause (libFLAC library)                                | Lossless audio export                                                                                               |
+| **LAME**                            | 3.100           | LGPL-2.0-or-later                                             | MP3 audio export                                                                                                    |
+| **Opus (libopus)**                  | 1.5.2           | BSD-3-Clause                                                  | Opus audio encoding                                                                                                 |
+| **libopusenc**                      | 0.2.1           | BSD-3-Clause                                                  | Opus audio container encoding                                                                                       |
+| **libpng** (transitive)             | 1.6.59          | libpng License                                                | PNG decoding and encoding (used by Cairo and FreeType)                                                              |
+| **pixman** (transitive)             | 0.46.4          | MIT License                                                   | Low-level pixel manipulation (used by Cairo)                                                                        |
+| **pugixml**                         | 1.15.bcr.1      | MIT License                                                   | XML parsing (MusicXML, MSCX, metadata)                                                                              |
+| **stb_vorbis**                      | 1.22            | Dual MIT License / Public Domain (Unlicense)                  | Ogg Vorbis decoding for SF3 SoundFont samples                                                                       |
+| **utfcpp**                          | 4.1.1           | Boost Software License 1.0                                    | UTF-8 conversion routines                                                                                           |
+| **zlib**                            | 1.3.2           | zlib License                                                  | Compression for MSCZ/MXL zip archives, Cairo PDF streams, libpng, and FreeType                                      |
+| **glaze**                           | 9.1.0           | MIT License                                                   | JSON DOM and parsing for the engine's metadata, semantic dumps, positions and sniffing, and reading and writing MNX |
+| **dyn** (engrave-music/dyn)         | 0.1.1           | MIT License                                                   | Type-erased audio encoder seam                                                                                      |
+| **amc**                             | 2.8.1           | MIT License                                                   | Small-buffer vectors and flat sets in the engine                                                                    |
+| **unordered_dense**                 | 5.3.3           | MIT License                                                   | Dense open-addressing hash maps and sets                                                                            |
+| **gtl** (greg7mdp/gtl)              | 1.3.1           | Apache License 2.0                                            | B-tree ordered maps, sets, and multimaps                                                                            |
+| **GoogleTest** (opt-in tests)       | 1.17.0          | BSD-3-Clause                                                  | Unit test execution                                                                                                 |
 
 `engrave` elects the FreeType License (FTL) for compatibility with GPL-3.0-only.
 

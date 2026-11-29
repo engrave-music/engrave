@@ -22,14 +22,7 @@
 
 #include "vorbisdecoder.h"
 
-#if (defined(_MSCVER) || defined(_MSC_VER))
-#pragma warning(push)
-#pragma warning(disable : 4456) // declaration hides previous local declaration
-#endif
-#include "thirdparty/stb/stb_vorbis.c"
-#if (defined(_MSCVER) || defined(_MSC_VER))
-#pragma warning(pop)
-#endif
+#include <stb/stb_vorbis.c>
 
 int muse::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
                                              unsigned int *sample_rate) {

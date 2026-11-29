@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "audioresources.h"
 
-#include "thirdparty/fluidsynth/vorbis_decode.h"
+#include <fluidsynth/engrave_hooks.h>
 
 #include "internal/codecs/vorbisdecoder.h"
+#include "internal/offlinecancellation.h"
 #include "internal/synthesizers/fluidsynth/sfcachedloader.h"
 
 using namespace muse;
@@ -13,8 +14,19 @@ using namespace muse::audio::engine;
 
 static const AudioResourceVendor fluid_vendor_name = "Fluid";
 
+extern "C" {
+// Owner-thread cooperative hook. Never throws through the C sample loader.
+static int engrave_fluid_cancelled() { return muse::audio::OfflineCancellation::requested() ? 1 : 0; }
+
+static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
+                                       unsigned int *sample_rate) {
+    return muse::audio::codec::decode_vorbis_memory(mem, len, output, channels, sample_rate);
+}
+} // extern "C"
+
 AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
-    fluid::FluidVorbisDecoder::decoder = codec::decode_vorbis_memory;
+    fluid_set_cancel_callback(&engrave_fluid_cancelled);
+    fluid_set_vorbis_decoder(&engrave_fluid_vorbis_decode);
     file_cache_bridge = cache.get();
     repository.set_on_sound_fonts_changed([this] { refresh_audio_resources(*this); });
 }
@@ -22,8 +34,9 @@ AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
 AudioResources::~AudioResources() {
     repository.set_on_sound_fonts_changed({});
     // All render graphs and synthesizers, then the services/resolvers, are already gone.
-    // Detach the Vorbis bridge before releasing cached fonts.
-    fluid::FluidVorbisDecoder::decoder = nullptr;
+    // Detach the FluidSynth hooks before releasing cached fonts.
+    fluid_set_vorbis_decoder(nullptr);
+    fluid_set_cancel_callback(nullptr);
     resources.clear();
     repository.load_sound_fonts({});
     // Fluid instances deliberately leave fonts and file streams open in the cache.

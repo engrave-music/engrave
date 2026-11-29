@@ -30,7 +30,7 @@
 #include <xmmintrin.h>
 #endif
 
-#include "audio/thirdparty/fluidsynth/vorbis_decode.h"
+#include <fluidsynth/engrave_hooks.h>
 #include <gtest/gtest.h>
 
 #include "audio/common/audioerrors.h"
@@ -1398,7 +1398,9 @@ TEST(AudioInternal, FirstRenderCancelThenRepeatedRenderAndTeardown) {
                     if (reference->empty() || *reference != first) std::exit(18);
                     opened->reset();
                     music::test::g_engine.reset();
-                    if (muse::audio::fluid::FluidVorbisDecoder::decoder) std::exit(15);
+                    const auto always_cancelled = [] { return true; };
+                    muse::audio::OfflineCancellation cancel_probe(always_cancelled);
+                    if (fluid_is_cancelled()) std::exit(15);
                     std::exit(0);
                 }()),
                 ::testing::ExitedWithCode(0), "");

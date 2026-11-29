@@ -87,14 +87,13 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 
 - **Bazelisk** (or Bazel matching `.bazelversion`)
 - **Python** 3 and **Git** (for asset installation and manifest verification)
-- **[Pixi](https://pixi.sh/)**: Cairo, FreeType, and zlib are conda-forge builds pinned in `pixi.toml` / `pixi.lock`. Run `pixi install --locked` once; `bazel/deps.bzl` exposes them as `@pixi_deps//:cairo`, `@pixi_deps//:freetype`, and `@pixi_deps//:zlib`. A superproject consuming `@engrave` via Bzlmod supplies its own Pixi prefix via `--repo_env=ENGRAVE_PIXI_PREFIX=...`. Windows binaries need `.pixi/envs/default/Library/bin` on `PATH` at run time; Linux binaries load `.pixi/envs/default/lib`.
+- **[Pixi](https://pixi.sh/)** (optional, for running `engrave_output_test`'s runtime-font tests): pins `font-ttf-ubuntu` in `pixi.toml` / `pixi.lock`.
 
-All other C/C++ third-party dependencies (HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, utfcpp, glaze, dyn, amc, unordered_dense, gtl, GoogleTest) are fetched as Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `glaze` is the engine's only JSON library.
+All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, base, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, utfcpp, glaze, dyn, amc, unordered_dense, gtl, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `glaze` is the engine's only JSON library.
 
 ### Build Commands (Windows and Linux)
 
 ```bash
-pixi install --locked
 bazelisk build --config=release //:engrave
 ```
 
@@ -182,7 +181,7 @@ Key options and environment requirements:
 - **Fresh output directory**: Always pass a new `--output` directory under `notes/runs/<name>` (never `.runtime/`, which holds runtime assets only).
 - **Quick vs. full**: `--quick` skips the `engine-audio` corpus check for faster per-step verification; run without `--quick` at milestones and engine bumps.
 - `--no-audio` runs the SoundFont-free gate, including 226 indexed outputs across 25 fixtures. Add `--goldens-only` to run just the manifest check and comparison.
-- **Build and caches**: The gate builds against `--pixi-manifest` (default: `pixi.toml`, installing with `pixi install --locked` if absent) and puts its libraries on the runtime search path. `--skip-build` reuses binaries already staged in `--build-dir` (the `engrave-mcp` wrapper uses this by default). `--repo-cache` and `--disk-cache` select Bazel cache directories (default: `build/.bazel_repo_cache` and `build/.bazel_disk_cache`).
+- **Build and caches**: The gate builds with Bazel (`xclang`) and installs `--pixi-manifest` (default: `pixi.toml`) if needed for Ubuntu test font fixtures. `--skip-build` reuses binaries already staged in `--build-dir` (the `engrave-mcp` wrapper uses this by default). `--repo-cache` and `--disk-cache` select Bazel cache directories (default: `build/.bazel_repo_cache` and `build/.bazel_disk_cache`).
 - **Persistent Bazel JVM for Windows agent sessions**: Register `tools/bazel_server_mcp.py` (stdlib-only stdio MCP server exposing `bazel_server_start` and `bazel_server_status`, with `--warm` background keepalive and `--project NAME=PATH` / `--config projects.json` mapping) in your IDE/agent MCP config so the Bazel JVM stays warm outside per-command Windows Job Objects.
 - **Standalone Python environment**: In a fork-only checkout, create a Python 3.13 venv and install pinned dependencies plus `engrave_testing` in editable mode:
   ```bash
@@ -190,7 +189,7 @@ Key options and environment requirements:
   .venv/bin/python -m pip install -r tests/requirements.txt
   .venv/bin/python -m pip install -e .
   ```
-  (Windows: `.venv/Scripts/python.exe`). All normalization/validation dependencies match the host `pixi.lock` pins (`jsonschema 4.26.0`, `numpy 2.5.4`, `soundfile 0.14.0`, `Pillow 13.0.0`, `PyMuPDF 2.0`, `psutil 7.2.2`); the gate rejects mismatched versions (PyMuPDF 2.1 alters normalized PDF bytes). Linux also requires system DejaVu fonts (for example `fonts-dejavu-core`); Cairo, FreeType, and zlib come from Pixi.
+  (Windows: `.venv/Scripts/python.exe`). All normalization/validation dependencies match the host `pixi.lock` pins (`jsonschema 4.26.0`, `numpy 2.5.4`, `soundfile 0.14.0`, `Pillow 13.0.0`, `PyMuPDF 2.0`, `psutil 7.2.2`); the gate rejects mismatched versions (PyMuPDF 2.1 alters normalized PDF bytes). Linux also requires system DejaVu fonts (for example `fonts-dejavu-core`).
 
 ### Running a Single Fork Test Script Directly
 
@@ -210,7 +209,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
 
 - **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, `tests/test_inventory.py`, `tools/mnx_codegen.py --check`, and `tests/test_playback_witness.py` (also with `python -O`).
-- **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel, `xclang`, and Pixi Cairo/FreeType/zlib. It verifies runtime assets, then runs `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
+- **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel and hermetic `xclang`. It verifies runtime assets, then runs `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
 - **`asan`** runs four shards of `engrave_core_tests`, two shards of `engrave_output_test` (with the two sine SoundFonts), both upstream GTest suites, and the SoundFont-free golden probes on Linux with ASan, LSan, and UBSan (`--config=asan`).
 - **`tsan`** runs two shards of `engrave_output_test` (with the two sine SoundFonts and `engrave_output_probe`) on Linux with ThreadSanitizer (`--config=tsan`), covering parallel audio synthesis, async encoding, background `PreparedAudio::run`, and multi-page PNG encoding. Each sanitizer job uses a disk cache key distinct from release.
 - The full gate with audio goldens and the audio corpus are manual milestone checks.
