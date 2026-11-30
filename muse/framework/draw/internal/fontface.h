@@ -2,6 +2,7 @@
 #pragma once
 
 #include <base/utility.h>
+#include <base/vec.h>
 
 #include "fontfacedu.h"
 
@@ -34,7 +35,7 @@ struct FontFace {
 
     f26dot6_t line_width() const { return face_.line_width(); }
 
-    std::vector<ShapedGlyph> glyphs(const char32_t *text, int text_length) const { return face_.glyphs(text, text_length); }
+    base::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const { return face_.glyphs(text, text_length); }
 
     glyph_idx_t glyph_index(char32_t ucs4) const { return face_.glyph_index(ucs4); }
 

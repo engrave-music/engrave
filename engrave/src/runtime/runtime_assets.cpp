@@ -8,7 +8,6 @@
 #include <memory>
 #include <random>
 #include <stdexcept>
-#include <string>
 #include <system_error>
 
 #include <base/box.h>
@@ -427,8 +426,7 @@ RuntimeFontInfo RuntimeAssets::add_font(base::StrView source_path) {
         throw std::runtime_error("Retained runtime resource bytes exceed the 256 MiB limit");
     }
 
-    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(std::string(parsed.family.data(), parsed.family.size())), parsed.bold,
-                                      parsed.italic);
+    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(muse::String::from_utf8(parsed.family)), parsed.bold, parsed.italic);
 
     // Non-cryptographic content identity only; this is not a security hash.
     const base::String content_hash_value = content_fingerprint(bytes);

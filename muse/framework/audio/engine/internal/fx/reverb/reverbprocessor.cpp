@@ -25,9 +25,11 @@
 #include <cassert>
 #include <cmath>
 #include <complex>
-#include <memory>
 #include <new>
-#include <vector>
+
+#include <base/algo.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "allpassdispersion.h"
 #include "allpassmodulateddelay.h"
@@ -102,7 +104,7 @@ struct SamplesFloat {
 private:
     int32_t num_channels{0};
     int32_t num_samples{0};
-    std::vector<float *> data;
+    base::Vec<float *> data;
 
     void alloc(int32_t channel, int32_t samples) {
         assert(channel < num_channels);
@@ -151,7 +153,7 @@ private:
     float phase_inc = 0.1f;
     float main_val_sin = 0.f, main_val_cos = 1.f;
     float amplitude_value = 1.f;
-    std::vector<std::complex<float>> rotations;
+    base::Vec<std::complex<float>> rotations;
 };
 
 static inline const int *delay_times_for_n(int n) {
@@ -398,7 +400,7 @@ void ReverbProcessor::set_parameter(int32_t index, float new_value) {
     // Store
     assert(index >= 0 && index <= static_cast<int32_t>(processor_.param.size()));
     auto clamped_value =
-        std::min(processor_.param[index].value_range.second, std::max(processor_.param[index].value_range.first, new_value));
+        base::min(processor_.param[index].value_range.second, base::max(processor_.param[index].value_range.first, new_value));
     processor_.param[index].current_value = clamped_value;
 
     // Update
@@ -491,20 +493,26 @@ bool ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_r
 #ifdef ENGRAVE_PLAYBACK_HARNESS
             if (fail_signal_allocation == allocation) throw std::bad_alloc();
 #else
-            (void) allocation;
+            base::ignore = allocation;
 #endif
         };
         checkpoint(0);
-        auto pointers = std::make_unique<float *[]>(processor_.audio_channels_count_value);
-        std::unique_ptr<float[]> channels[2];
+        float **pointers = new float *[processor_.audio_channels_count_value]();
+        audioch_t allocated = 0;
+        auto cleanup = base::make_defer([&]() noexcept {
+            for (audioch_t i = 0; i < allocated; ++i) {
+                delete[] pointers[i];
+            }
+            delete[] pointers;
+        });
         for (audioch_t i = 0; i < processor_.audio_channels_count_value; ++i) {
             checkpoint(i + 1);
-            channels[i].reset(new float[maximum_block_size]);
-            pointers[i] = channels[i].get();
+            pointers[i] = new float[maximum_block_size];
+            allocated = static_cast<audioch_t>(i + 1);
         }
+        cleanup.dismiss();
         signal_buffer_channels_ = processor_.audio_channels_count_value;
-        signal_buffers_ = pointers.release();
-        for (auto &channel : channels) channel.release();
+        signal_buffers_ = pointers;
     }
 
     d->work_buffer.set_size(2, maximum_block_size);
@@ -766,7 +774,7 @@ void ReverbProcessor::process_lines(float **signal_ptr, int32_t num_samples) {
 
 void ReverbProcessor::Processor::allocate_parameters(int num) { param.resize(num); }
 
-void ReverbProcessor::Processor::setup_parameter(int index, const std::string &name, std::pair<float, float> value_range,
+void ReverbProcessor::Processor::setup_parameter(int index, const std::string &name, base::Pair<float, float> value_range,
                                                  float initial_value) {
     if (index >= static_cast<int>(param.size())) {
         param.resize(index + 1);

@@ -24,6 +24,8 @@
 
 #include <cassert>
 
+#include <base/algo.h>
+
 #include "log.h"
 
 namespace muse::draw {
@@ -122,7 +124,7 @@ size_t PainterPath::element_count() const { return elements_.size(); }
 
 PainterPath::Element PainterPath::element_at(size_t i) const {
     assert(i < element_count());
-    return elements_.at(i);
+    return elements_[i];
 }
 
 void PainterPath::add_rect(const RectF &r) {
@@ -181,12 +183,12 @@ void PainterPath::add_rounded_rect(const RectF &rect, double x_radius, double y_
         if (real_is_null(w)) {
             x_radius = 0.0;
         } else {
-            x_radius = 100 * std::min(x_radius, w) / w;
+            x_radius = 100 * base::min(x_radius, w) / w;
         }
         if (real_is_null(h)) {
             y_radius = 0.0;
         } else {
-            y_radius = 100 * std::min(y_radius, h) / h;
+            y_radius = 100 * base::min(y_radius, h) / h;
         }
     }
 
@@ -248,7 +250,7 @@ void PainterPath::close_subpath() {
     }
     set_dirty();
     require_move_to_ = true;
-    const Element &first = elements_.at(c_start_);
+    const Element &first = elements_[c_start_];
     Element &last = elements_.back();
     if (first.x != last.x || first.y != last.y) {
         if (real_is_equal(first.x, last.x) && real_is_equal(first.y, last.y)) {
@@ -287,10 +289,10 @@ bool PainterPath::has_valid_coords(const RectF &r) {
 RectF PainterPath::compute_bounding_rect() const {
 
     double maxx, maxy;
-    double minx = maxx = elements_.at(0).x;
-    double miny = maxy = elements_.at(0).y;
+    double minx = maxx = elements_[0].x;
+    double miny = maxy = elements_[0].y;
     for (size_t i = 1; i < elements_.size(); ++i) {
-        const Element &e = elements_.at(i);
+        const Element &e = elements_[i];
         switch (e.type) {
             case ElementType::MOVE_TO_ELEMENT:
             case ElementType::LINE_TO_ELEMENT:
@@ -306,7 +308,7 @@ RectF PainterPath::compute_bounding_rect() const {
                 }
                 break;
             case ElementType::CURVE_TO_ELEMENT: {
-                Bezier b = Bezier::from_points(elements_.at(i - 1), e, elements_.at(i + 1), elements_.at(i + 2));
+                Bezier b = Bezier::from_points(elements_[i - 1], e, elements_[i + 1], elements_[i + 2]);
                 RectF r = painterpath_bezier_extrema(b);
                 double right = r.right();
                 double bottom = r.bottom();

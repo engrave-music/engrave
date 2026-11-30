@@ -21,7 +21,6 @@
  */
 #include "xmldom.h"
 
-#include <algorithm>
 #include <cstring>
 #include <type_traits>
 
@@ -40,19 +39,13 @@ struct muse::XmlDomImplData {
 using xml_node_impl = pugi::xml_node;
 using xml_attr_impl = pugi::xml_attribute;
 
-// ================================================
-// generic pack/unpack
-// ================================================
-
 namespace {
 template <class T>
 inline XmlHandle pack_handle(const T &t) noexcept {
     static_assert(std::is_trivially_copyable_v<T>, "Backend handle must be trivially copyable");
     static_assert(sizeof(T) <= sizeof(XmlHandle), "Increase xml_handle slots/size");
-    XmlHandle h{}; // zero both slots
-    const auto *src = reinterpret_cast<const unsigned char *>(&t);
-    auto *dst = reinterpret_cast<unsigned char *>(&h);
-    std::copy_n(src, sizeof(T), dst);
+    XmlHandle h{};
+    std::memcpy(&h, &t, sizeof(T));
     return h;
 }
 
@@ -60,17 +53,11 @@ template <class T>
 inline T unpack_handle(XmlHandle h) noexcept {
     static_assert(std::is_trivially_copyable_v<T>, "Backend handle must be trivially copyable");
     static_assert(sizeof(T) <= sizeof(XmlHandle), "Increase xml_handle slots/size");
-    T t{}; // zero-init destination
-    const auto *src = reinterpret_cast<const unsigned char *>(&h);
-    auto *dst = reinterpret_cast<unsigned char *>(&t);
-    std::copy_n(src, sizeof(T), dst);
+    T t{};
+    std::memcpy(&t, &h, sizeof(T));
     return t;
 }
 } // anonymous namespace
-
-// ================================================
-// XmlDomNode
-// ================================================
 
 XmlDomNode::XmlDomNode(const std::shared_ptr<XmlDomImplData> &xml, xml_node_handle node) : xml_(xml), node_(node) {}
 

@@ -1,7 +1,6 @@
 #include "engrave/src/api/value_codec.h"
 
 #include <limits>
-#include <string_view>
 #include <vector>
 
 #include <base/expected.h>
@@ -97,7 +96,7 @@ double real_of(const PropertyValue &value) {
     return value.to_double();
 }
 
-base::Vec<base::i64> int_list(const std::vector<int> &values) {
+base::Vec<base::i64> int_list(base::Span<const int> values) {
     base::Vec<base::i64> out;
     out.reserve(values.size());
     for (int v : values) out.push_back(v);
@@ -787,7 +786,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
                     if (!fits_int(entry)) return out_of_range(base::format("the int {} in the list", entry));
                     ints.push_back(int(entry));
                 }
-                return PropertyValue(std::move(ints));
+                return PropertyValue(base::move(ints));
             }
             return fail(ValueKind::INT_LIST);
         case PType::REAL:

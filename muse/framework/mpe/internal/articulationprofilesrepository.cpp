@@ -22,9 +22,11 @@
 
 #include "articulationprofilesrepository.h"
 
-#include <algorithm>
 #include <string>
-#include <utility>
+
+#include <base/algo.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "internal/articulationstringutils.h"
 #include "log.h"
@@ -123,7 +125,7 @@ ArticulationPattern read_pattern(const ProfileInput &source) {
         segment.arrangement_pattern = {integer(arrangement, "durationFactor"), integer(arrangement, "timestampOffset")};
         read_offsets(segment.pitch_pattern.pitch_offset_map, json::member(pitch, "pitchOffsets"));
         read_offsets(segment.expression_pattern.dynamic_offset_map, json::member(expression, "dynamicOffsets"));
-        pattern.emplace(integer(entry, "patternPosition"), std::move(segment));
+        pattern.emplace(integer(entry, "patternPosition"), base::move(segment));
     }
     return pattern;
 }
@@ -212,19 +214,19 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
         profile.supported_families.push_back(articulation_family_to_string(family).to_std_string());
     }
 
-    std::vector<std::pair<std::string, std::vector<Segment>>> patterns;
+    base::Vec<base::Pair<std::string, std::vector<Segment>>> patterns;
     for (const auto &[type, pattern] : profile_ptr->data()) {
         patterns.emplace_back(articulation_type_to_string(type).to_std_string(), write_pattern(*pattern));
     }
-    std::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-    for (auto &[name, pattern] : patterns) profile.patterns.insert_or_assign(std::move(name), std::move(pattern));
+    base::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (auto &[name, pattern] : patterns) profile.patterns.insert_or_assign(base::move(name), base::move(pattern));
 
     auto text = glz::write<json::PrettyPrint{}>(profile);
     if (!text) {
         LOGE() << "Unable to encode MPE Articulation Profile: " << glz::format_error(text.error());
         return;
     }
-    const Ret result = file_system()->write_file(path, json::serialized_bytes(std::move(*text)));
+    const Ret result = file_system()->write_file(path, json::serialized_bytes(base::move(*text)));
     if (!result) {
         LOGE() << "Unable to write MPE Articulation Profile, err: " << result.to_string();
     }

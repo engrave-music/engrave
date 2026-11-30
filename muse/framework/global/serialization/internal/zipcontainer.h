@@ -23,17 +23,23 @@
 #define MUSE_GLOBAL_ZIPCONTAINER_H
 
 #include <ctime>
-#include <span>
 #include <string>
+
+#include <base/box.h>
+#include <base/span.h>
+#include <base/vec.h>
 
 #include "io/iodevice.h"
 
 namespace muse {
 struct ZipContainer {
-    static bool starts_with_entry(const uint8_t *data, size_t size, std::span<const uint8_t> name);
+    static bool starts_with_entry(const uint8_t *data, size_t size, base::Span<const uint8_t> name);
 
     explicit ZipContainer(io::IODevice *device);
     ~ZipContainer();
+
+    ZipContainer(const ZipContainer &) = delete;
+    ZipContainer &operator=(const ZipContainer &) = delete;
 
     enum Status { NO_ERROR, FILE_OPEN_ERROR, FILE_READ_ERROR, FILE_WRITE_ERROR, FILE_ERROR };
 
@@ -54,7 +60,7 @@ struct ZipContainer {
     void close();
 
     // Read
-    std::vector<FileInfo> file_info_list() const;
+    base::Vec<FileInfo> file_info_list() const;
     int count() const;
 
     bool file_exists(const std::string &file_name) const;
@@ -72,7 +78,7 @@ struct ZipContainer {
 private:
 
     struct Impl;
-    Impl *p = nullptr;
+    base::Box<Impl> p;
 };
 } // namespace muse
 

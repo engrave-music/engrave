@@ -27,6 +27,7 @@
 #include <string_view>
 #include <vector>
 
+#include <base/span.h>
 #include <base/str_view.h>
 #include <base/string.h>
 
@@ -411,7 +412,7 @@ struct String {
 private:
     const std::u16string &const_str() const noexcept { return data_; }
 
-    void do_args(std::u16string &out, const std::vector<std::u16string_view> &args) const;
+    void do_args(std::u16string &out, base::Span<const std::u16string_view> args) const;
 
     std::u16string data_;
 };

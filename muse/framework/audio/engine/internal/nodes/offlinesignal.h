@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <base/vec.h>
+
 #include "audio/common/audiotypes.h"
 
 namespace muse::audio::engine {
@@ -44,7 +46,7 @@ private:
 
     void do_self_process(float *buffer, samples_t samples_per_channel);
 
-    std::vector<float> channel_peaks_;
+    base::Vec<float> channel_peaks_;
     bool is_silent_ = true;
 };
 

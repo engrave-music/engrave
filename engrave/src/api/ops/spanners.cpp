@@ -1,5 +1,3 @@
-#include <memory>
-#include <string_view>
 #include <vector>
 
 #include <base/algo.h>
@@ -177,10 +175,12 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             const auto from = first->segment->tick();
             const auto to = last->segment->tick();
             if (to <= from) return rejected("end: the end onset must follow the start");
-            std::unique_ptr<EngravingItem> created(mu::engraving::Factory::create_item(type, score->dummy()));
-            if (!created || !created->is_spanner() || mu::engraving::to_spanner(created.get())->anchor() != Spanner::Anchor::SEGMENT)
+            EngravingItem *created = mu::engraving::Factory::create_item(type, score->dummy());
+            auto guard = base::make_defer([created] { delete created; });
+            if (!created || !created->is_spanner() || mu::engraving::to_spanner(created)->anchor() != Spanner::Anchor::SEGMENT)
                 return invalid("the spanner must be anchored to segments");
-            spanner = mu::engraving::to_spanner(created.release());
+            guard.dismiss();
+            spanner = mu::engraving::to_spanner(created);
             // The end operand supplies only a tick. Linked copies use the track delta in their own score.
             add_at_ticks(spanner, first->track, from, to);
         }
@@ -213,11 +213,13 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
         const auto to = (*measure)->end_tick();
         if (to <= from) return invalid("end: the barline must follow the start of the spanner");
 
-        std::unique_ptr<EngravingItem> item(mu::engraving::Factory::create_item(type, score->dummy()));
-        if (!item || !item->is_spanner() || mu::engraving::to_spanner(item.get())->anchor() != Spanner::Anchor::SEGMENT) {
+        EngravingItem *item = mu::engraving::Factory::create_item(type, score->dummy());
+        auto guard = base::make_defer([item] { delete item; });
+        if (!item || !item->is_spanner() || mu::engraving::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
             return invalid("a bar-end spanner must be anchored to segments");
         }
-        auto *spanner = mu::engraving::to_spanner(item.release());
+        guard.dismiss();
+        auto *spanner = mu::engraving::to_spanner(item);
         add_at_ticks(spanner, first->track, from, to);
         set_properties(*spanner, props);
         context.created(spanner);

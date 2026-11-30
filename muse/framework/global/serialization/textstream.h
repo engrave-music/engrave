@@ -22,9 +22,9 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include <base/str_view.h>
+#include <base/vec.h>
 
 namespace muse {
 struct ByteArray;
@@ -63,7 +63,7 @@ struct TextStream {
 private:
     void write(const char *ch, size_t len);
     io::IODevice *device_ = nullptr;
-    std::vector<uint8_t> buf_;
+    base::Vec<uint8_t> buf_;
     bool round_trip_doubles_ = false;
 };
 } // namespace muse

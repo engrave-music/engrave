@@ -21,6 +21,8 @@
  */
 #include "utils.h"
 
+#include <base/fmt.h>
+
 #include "translation.h"
 
 using namespace muse;
@@ -287,7 +289,7 @@ std::string muse::pitch_to_string(int pitch, bool addoctave, bool use_flats /* =
     int i = pitch % 12;
     if (addoctave) {
         int octave = (pitch / 12) - 1;
-        std::string key = std::string(source[i]) + std::to_string(octave);
+        const base::String key = base::format("{}{}", source[i], octave);
         return muse::trc("global/pitchName", key.c_str());
     }
     return muse::trc("global/noteName", source[i]);

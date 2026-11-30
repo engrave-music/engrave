@@ -24,9 +24,10 @@
 
 #include <cmath>
 #include <string>
-#include <tuple>
 #include <variant>
 #include <vector>
+
+#include <base/vec.h>
 
 #include "automatablevalue.h"
 #include "global/btree.h"
@@ -42,7 +43,7 @@
 // Forward-declared audioplugins aliases; audio must not depend on that module.
 namespace muse::audioplugins {
 using PluginResourceId = std::string;
-using PluginResourceIdList = std::vector<PluginResourceId>;
+using PluginResourceIdList = base::Vec<PluginResourceId>;
 using PluginType = std::string;
 } // namespace muse::audioplugins
 
@@ -62,7 +63,7 @@ using balance_t = NumberT<float>;
 using AudioCtxId = uint16_t;
 
 using TrackId = int32_t;
-using TrackIdList = std::vector<TrackId>;
+using TrackIdList = base::Vec<TrackId>;
 using TrackName = std::string;
 
 using aux_channel_idx_t = uint8_t;
@@ -152,7 +153,7 @@ using AudioUnitConfig = muse::FlatMap<std::string, std::string>;
 
 // Audio-pipeline resource id; distinct role from audioplugins::PluginResourceId (both std::string).
 using AudioResourceId = std::string;
-using AudioResourceIdList = std::vector<AudioResourceId>;
+using AudioResourceIdList = base::Vec<AudioResourceId>;
 
 inline AudioResourceId to_audio_resource_id(const muse::audioplugins::PluginResourceId &id) { return id; }
 
@@ -188,11 +189,20 @@ struct AudioResourceMeta {
     bool operator!=(const AudioResourceMeta &other) const { return !(*this == other); }
 
     bool operator<(const AudioResourceMeta &other) const {
-        return std::tie(id, vendor, type, attributes) < std::tie(other.id, other.vendor, other.type, other.attributes);
+        if (id != other.id) {
+            return id < other.id;
+        }
+        if (vendor != other.vendor) {
+            return vendor < other.vendor;
+        }
+        if (type != other.type) {
+            return type < other.type;
+        }
+        return attributes < other.attributes;
     }
 };
 
-using AudioResourceMetaList = std::vector<AudioResourceMeta>;
+using AudioResourceMetaList = base::Vec<AudioResourceMeta>;
 using AudioResourceMetaSet = muse::BTreeSet<AudioResourceMeta>;
 
 inline bool bool_attribute(const AudioResourceMeta &meta, const String &key, bool fallback = false) {
@@ -437,7 +447,7 @@ struct AudioDevice {
     bool operator==(const AudioDevice &other) const { return id == other.id; }
 };
 
-using AudioDeviceList = std::vector<AudioDevice>;
+using AudioDeviceList = base::Vec<AudioDevice>;
 
 using SoundPresetAttributes = muse::FlatMap<String, String>;
 static const String playing_techniques_attribute(u"playing_techniques");
@@ -455,7 +465,7 @@ struct SoundPreset {
     bool is_valid() const { return !code.empty(); }
 };
 
-using SoundPresetList = std::vector<SoundPreset>;
+using SoundPresetList = base::Vec<SoundPreset>;
 
 enum class ProcessMode { UNDEFINED = 0, IDLE, PLAYING, PLAYING_OFFLINE };
 
@@ -479,7 +489,7 @@ struct InputProcessingProgress {
         bool operator==(const ChunkInfo &c) const { return start == c.start && end == c.end; }
     };
 
-    using ChunkInfoList = std::vector<ChunkInfo>;
+    using ChunkInfoList = base::Vec<ChunkInfo>;
 
     struct ProgressInfo {
         int64_t current = 0;
@@ -530,7 +540,7 @@ struct TransportEvent {
     std::variant<std::monostate, SeekData> data;
 };
 
-using TransportEvents = std::vector<TransportEvent>;
+using TransportEvents = base::Vec<TransportEvent>;
 } // namespace muse::audio
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::audio::OutputSpec &spec) {

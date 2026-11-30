@@ -2,6 +2,7 @@
 #include "audioresources.h"
 
 #include <base/sync.h>
+#include <base/utility.h>
 #include <fluidsynth/engrave_hooks.h>
 
 #include "internal/codecs/vorbisdecoder.h"
@@ -28,7 +29,7 @@ static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int le
 static base::Mutex s_fluid_hook_mutex;
 static int s_fluid_hook_users = 0;
 
-AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
+AudioResources::AudioResources() : cache(base::make_box<SoundFontCache>()) {
     {
         base::LockGuard lock(s_fluid_hook_mutex);
         if (s_fluid_hook_users++ == 0) {
@@ -89,7 +90,8 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
             choose_automatic_meta.attributes = {{::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
                                                 {::muse::audio::synth::soundfont_name_attribute, String::from_std_string(sound_font.name)}};
 
-            owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, std::nullopt, std::move(choose_automatic_meta)});
+            owner.resources.emplace(id,
+                                    AudioResources::SoundFontResource{sound_font.path, base::nullopt, base::move(choose_automatic_meta)});
         }
 
         for (const SoundFontPreset &preset : sound_font.presets) {
@@ -107,7 +109,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
                 {::muse::audio::synth::preset_program_attribute, String::number(preset.program.program)},
             };
 
-            owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, std::move(meta)});
+            owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, base::move(meta)});
         }
     }
 }

@@ -22,13 +22,15 @@
 
 #pragma once
 
+#include <base/span.h>
+
 #include "audio/common/soundfonttypes.h"
 #include "global/fn.h"
 #include "global/unique_fn.h"
 
 namespace muse::audio::synth {
 struct SoundFontRepository {
-    void load_sound_fonts(const std::vector<SoundFontUri> &uris);
+    void load_sound_fonts(base::Span<const SoundFontUri> uris);
     void add_sound_font(const SoundFontUri &uri);
     void add_sound_font_data(const SoundFontUri &uri, const ByteArray &data);
 

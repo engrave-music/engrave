@@ -22,7 +22,9 @@
 
 #pragma once
 
-#include <vector>
+#include <cstddef>
+
+#include <base/vec.h>
 
 namespace muse::interpolation {
 struct Point {
@@ -30,12 +32,12 @@ struct Point {
     double y = 0.0;
 };
 
-inline std::vector<Point> lerp(const Point &start, const Point &end, std::size_t steps) {
+inline base::Vec<Point> lerp(const Point &start, const Point &end, std::size_t steps) {
     if (steps == 0) {
         return {};
     }
 
-    std::vector<Point> result;
+    base::Vec<Point> result;
     result.reserve(steps + 1);
 
     const double dx = end.x - start.x;

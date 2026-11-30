@@ -22,8 +22,10 @@
 #include "fontfaceft.h"
 
 #include <cmath>
-#include <utility>
 
+#include <base/array.h>
+#include <base/span.h>
+#include <base/utility.h>
 #include <ft2build.h>
 
 #include "global/hashmap.h"
@@ -46,11 +48,11 @@ static const hb_tag_t clig_tag = HB_TAG('c', 'l', 'i', 'g'); // contextual ligat
 static const hb_tag_t dlig_tag = HB_TAG('d', 'l', 'i', 'g'); // contextual ligature substitution
 static const hb_tag_t hlig_tag = HB_TAG('h', 'l', 'i', 'g'); // contextual ligature substitution
 
-static const std::vector<hb_feature_t> hb_features = {{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                      {::liga_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                      {::clig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                      {::dlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                      {::hlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END}};
+static constexpr base::Array<hb_feature_t, 5> hb_features = {{{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::liga_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::clig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::dlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::hlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END}}};
 
 static FT_Library ftlib = nullptr;
 
@@ -88,7 +90,7 @@ struct HeightMetrics {
 };
 
 struct muse::draw::FData {
-    std::span<const uint8_t> font_data;
+    base::Span<const uint8_t> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
     muse::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
@@ -166,14 +168,13 @@ static HeightMetrics calculate_height_metrics(FData *data, int pixel_size) {
 
 static void initialize_height_metrics(FData *data, int pixel_size) { data->height_metrics = calculate_height_metrics(data, pixel_size); }
 
-FontFaceFT::FontFaceFT() { data_ = new FData(); }
+FontFaceFT::FontFaceFT() : data_(base::make_box<FData>()) {}
 
 FontFaceFT::~FontFaceFT() {
     if (data_->hb_font) {
         hb_font_destroy(data_->hb_font);
     }
     FT_Done_Face(data_->face);
-    delete data_;
 }
 
 bool FontFaceFT::load(const FaceKey &key, FontData font_data, bool is_symbol_mode) {
@@ -214,7 +215,7 @@ bool FontFaceFT::load(const FaceKey &key, FontData font_data, bool is_symbol_mod
     }
 
     data_->metrics = data_->face->size->metrics;
-    initialize_height_metrics(data_, key_.pixel_size);
+    initialize_height_metrics(data_.get(), key_.pixel_size);
 
     return true;
 }
@@ -223,24 +224,24 @@ const FaceKey &FontFaceFT::key() const { return key_; }
 
 bool FontFaceFT::is_symbol_mode() const { return is_symbol_mode_; }
 
-std::vector<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) const {
+base::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) const {
     if (text_length < 1) {
-        return std::vector<ShapedGlyph>();
+        return {};
     }
 
-    std::vector<ShapedGlyph> result;
+    base::Vec<ShapedGlyph> result;
     if (is_symbol_mode_) {
         for (int i = 0; i < text_length; ++i) {
             glyph_idx_t idx = glyph_index(text[i]);
             SymbolMetrics *sm = symbol_metrics(idx);
-            IF_ASSERT_FAILED(sm) { return std::vector<ShapedGlyph>(); }
+            IF_ASSERT_FAILED(sm) { return {}; }
 
             ShapedGlyph p;
             p.idx = sm->idx;
             p.x_advance = sm->linear_advance;
             p.cluster = static_cast<uint32_t>(i);
 
-            result.push_back(std::move(p));
+            result.push_back(base::move(p));
         }
     } else {
         hb_buffer_t *hb_buffer = hb_buffer_create();

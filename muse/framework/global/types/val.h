@@ -27,8 +27,10 @@
 #include <vector>
 
 #include <base/box.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/traits.h>
+#include <base/vec.h>
 
 #include "global/flatmap.h"
 #include "io/path.h"
@@ -249,9 +251,9 @@ private:
     static base::StrView trim(base::StrView str);
     static bool is_integer_token(base::StrView str);
     static bool is_double_token(base::StrView str);
-    static bool split_top_level(base::StrView str, std::vector<base::StrView> &out);
+    static bool split_top_level(base::StrView str, base::Vec<base::StrView> &out);
     static size_t top_level_colon(base::StrView str);
-    static std::optional<Val> parse_value(base::StrView token);
+    static base::Optional<Val> parse_value(base::StrView token);
     static bool parse_list(base::StrView str, ValList &list);
     static bool parse_map(base::StrView str, ValMap &map);
 };

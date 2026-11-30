@@ -24,6 +24,8 @@
 #include <memory>
 #include <vector>
 
+#include <base/algo.h>
+
 #include "automationpoint.h"
 #include "global/flatmap.h"
 #include "mpetypes.h"
@@ -80,7 +82,7 @@ struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, std::shared_ptr<cons
         if (lhs.size() != rhs.size()) {
             return false;
         }
-        return std::equal(lhs.begin(), lhs.end(), rhs.begin(), [](const auto &a, const auto &b) {
+        return base::equal(lhs.begin(), lhs.end(), rhs.begin(), [](const auto &a, const auto &b) {
             return a.first == b.first && (a.second == b.second || (a.second && b.second && *a.second == *b.second));
         });
     }

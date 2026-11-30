@@ -181,7 +181,7 @@ AudioFxChain make_reverb_fx_chain() {
     reverb_params.active = true;
 
     AudioFxChain chain;
-    chain.emplace(reverb_params.chain_order, std::move(reverb_params));
+    chain.emplace(reverb_params.chain_order, base::move(reverb_params));
     return chain;
 }
 
@@ -525,12 +525,12 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     muse::FlatSet<ID> muted_parts;
     bool excerpt_selected = false;
     if (request.excerpt_id >= 0) {
-        const std::vector<Excerpt *> &excerpts = master_score->excerpts();
-        if (static_cast<std::size_t>(request.excerpt_id) >= excerpts.size()) {
+        const auto &excerpts = master_score->excerpts();
+        if (static_cast<base::usize>(request.excerpt_id) >= excerpts.size()) {
             return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "excerpt id is out of range");
         }
 
-        const Excerpt *excerpt = excerpts[static_cast<std::size_t>(request.excerpt_id)];
+        const Excerpt *excerpt = excerpts[static_cast<base::usize>(request.excerpt_id)];
         if (!excerpt) {
             return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "excerpt entry is null");
         }
@@ -571,7 +571,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         try {
             muse::mpe::ArticulationProfileBundle profiles;
             profiles.repository = &state.profiles;
-            PlaybackScoreBuilder builder{std::move(profiles)};
+            PlaybackScoreBuilder builder{base::move(profiles)};
             builder.play_repeats = request.use_repeats;
             builder.metronome_enabled = false;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
@@ -711,7 +711,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         const bool force_mute = !is_metronome && has_solo && !mix.solo;
 
         const int font = mix.soundfont < 0 ? 0 : mix.soundfont;
-        if (static_cast<std::size_t>(font) >= state.resources.font_inputs.size()) {
+        if (static_cast<base::usize>(font) >= state.resources.font_inputs.size()) {
             return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "track names an unknown SoundFont");
         }
 
@@ -725,7 +725,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         }
 
         TrackParams params;
-        params.source = state.resources.font_inputs[static_cast<std::size_t>(font)];
+        params.source = state.resources.font_inputs[static_cast<base::usize>(font)];
         set_track_control(params.control, mix);
         params.control.muted = false;
         // Desktop adds the two Fluid default sends only for non-metronome
@@ -1019,13 +1019,13 @@ base::Vec<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int exc
     }
 
     mu::engraving::Score *selected = nullptr;
-    base::Optional<std::string> range_error;
+    base::Optional<base::String> range_error;
     try {
         selected = select_score(master, excerpt_id);
     } catch (const std::out_of_range &error) {
         range_error = error.what();
     }
-    if (range_error) throw std::invalid_argument(*range_error);
+    if (range_error) throw std::invalid_argument(range_error->c_str());
 
     base::Vec<EngineAudioTrackInfo> result;
     for (const ScoreAudioTrackInfo &description : score_audio_track_info(selected)) {

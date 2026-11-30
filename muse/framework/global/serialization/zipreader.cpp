@@ -21,6 +21,9 @@
  */
 #include "zipreader.h"
 
+#include <base/utility.h>
+#include <base/vec.h>
+
 #include "global/io/dir.h"
 #include "global/io/file.h"
 #include "internal/zipcontainer.h"
@@ -29,37 +32,29 @@ using namespace muse;
 using namespace muse::io;
 
 struct ZipReader::Impl {
-    ZipContainer *zip = nullptr;
+    // owned_device precedes zip so zip tears down before an owned File closes.
+    base::Box<File> owned_device;
     IODevice *device = nullptr;
-    bool is_self_device = false;
+    base::Box<ZipContainer> zip;
 };
 
-bool ZipReader::starts_with_entry(const ByteArray &data, std::span<const uint8_t> name) {
+bool ZipReader::starts_with_entry(const ByteArray &data, base::Span<const uint8_t> name) {
     return ZipContainer::starts_with_entry(data.const_data(), data.size(), name);
 }
 
-ZipReader::ZipReader(const io::PathT &file_path) : file_path_(file_path) {
-    impl_ = new Impl();
-    impl_->device = new File(file_path);
-    impl_->is_self_device = true;
+ZipReader::ZipReader(const io::PathT &file_path) : impl_(base::make_box<Impl>()), file_path_(file_path) {
+    impl_->owned_device = base::make_box<File>(file_path);
+    impl_->device = impl_->owned_device.get();
     if (impl_->device->open(IODevice::READ_ONLY)) {}
-    impl_->zip = new ZipContainer(impl_->device);
+    impl_->zip = base::make_box<ZipContainer>(impl_->device);
 }
 
-ZipReader::ZipReader(IODevice *device) {
-    impl_ = new Impl();
+ZipReader::ZipReader(IODevice *device) : impl_(base::make_box<Impl>()) {
     impl_->device = device;
-    impl_->zip = new ZipContainer(impl_->device);
+    impl_->zip = base::make_box<ZipContainer>(impl_->device);
 }
 
-ZipReader::~ZipReader() {
-    close();
-    delete impl_->zip;
-    if (impl_->is_self_device) {
-        delete impl_->device;
-    }
-    delete impl_;
-}
+ZipReader::~ZipReader() { close(); }
 
 bool ZipReader::exists() const {
     if (!file_path_.empty()) {
@@ -75,7 +70,7 @@ bool ZipReader::has_error() const { return impl_->zip->status() != ZipContainer:
 
 std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
     std::vector<FileInfo> ret;
-    std::vector<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
+    const base::Vec<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
     ret.reserve(fis.size());
     for (const ZipContainer::FileInfo &qfi : fis) {
         FileInfo fi;
@@ -85,7 +80,7 @@ std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
         fi.is_sym_link = qfi.is_sym_link;
         fi.size = qfi.size;
 
-        ret.push_back(std::move(fi));
+        ret.push_back(base::move(fi));
     }
 
     return ret;

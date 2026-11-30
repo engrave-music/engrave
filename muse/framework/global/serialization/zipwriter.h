@@ -24,6 +24,8 @@
 
 #include <string>
 
+#include <base/box.h>
+
 namespace muse {
 struct ByteArray;
 
@@ -37,6 +39,9 @@ struct ZipWriter {
     explicit ZipWriter(io::IODevice *device, Compression compression = Compression::DEFLATE);
     ~ZipWriter();
 
+    ZipWriter(const ZipWriter &) = delete;
+    ZipWriter &operator=(const ZipWriter &) = delete;
+
     void close();
     bool has_error() const;
 
@@ -47,7 +52,7 @@ private:
     void flush();
 
     struct Impl;
-    Impl *impl_ = nullptr;
+    base::Box<Impl> impl_;
     io::IODevice *device_ = nullptr;
 };
 } // namespace muse

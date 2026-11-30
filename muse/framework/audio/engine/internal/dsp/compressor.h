@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_COMPRESSOR_H
 #define MUSE_AUDIO_COMPRESSOR_H
 
-#include <memory>
+#include <base/box.h>
 
 #include "envelopefilterconfig.h"
 
@@ -54,7 +54,7 @@ private:
     bool is_active_ = false;
 };
 
-using CompressorPtr = std::unique_ptr<Compressor>;
+using CompressorPtr = base::Box<Compressor>;
 } // namespace muse::audio::dsp
 
 #endif // MUSE_AUDIO_COMPRESSOR_H

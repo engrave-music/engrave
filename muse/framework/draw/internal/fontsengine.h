@@ -24,6 +24,9 @@
 #include <string>
 #include <vector>
 
+#include <base/box.h>
+#include <base/vec.h>
+
 #include "draw/types/font.h"
 #include "draw/types/fontstypes.h"
 #include "draw/types/geometry.h"
@@ -40,7 +43,7 @@ private:
     mutable uint64_t database_revision_ = 0;
 
 public:
-    explicit FontsEngine(music::RuntimeFontsDatabase &database) : database_(database) {}
+    explicit FontsEngine(music::RuntimeFontsDatabase &database);
 
     ~FontsEngine();
 
@@ -86,7 +89,7 @@ private:
 
     struct RequireFace {
         FontFace *face = nullptr; // real loaded face
-        std::vector<FontFace *> subtitution_faces;
+        base::Vec<FontFace *> subtitution_faces;
         FaceKey require_key;         // require face
         FontDataKey actual_data_key; // resolved face
 
@@ -100,10 +103,10 @@ private:
                                            bool is_symbol_mode) const;
     FontFace *sdf_font_face_for(const FontFace *layout_face) const;
 
-    std::vector<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
+    base::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
 
-    mutable std::vector<FontFace *> loaded_faces_;
-    mutable std::vector<RequireFace *> required_faces_;
+    mutable base::Vec<base::Box<FontFace>> loaded_faces_;
+    mutable base::Vec<base::Box<RequireFace>> required_faces_;
 
     mutable FontRenderCache render_cache_;
 };

@@ -22,7 +22,8 @@
 
 #include "fluidtracksource.h"
 
-#include <utility>
+#include <base/span.h>
+#include <base/utility.h>
 
 #include "log.h"
 
@@ -34,7 +35,7 @@ using namespace muse::mpe;
 
 FluidTrackSource::FluidTrackSource(AudioResources &resources, const OfflineRenderSettings &config, const OutputSpec &spec,
                                    MidiEventSink sink, const mpe::TrackEvents &events)
-    : resources_(resources), config_(config), default_spec_(spec), sink_(std::move(sink)), initial_data_(&events) {}
+    : resources_(resources), config_(config), default_spec_(spec), sink_(base::move(sink)), initial_data_(&events) {}
 
 void FluidTrackSource::on_mode_changed(const ProcessMode mode) {
 
@@ -86,7 +87,7 @@ void FluidTrackSource::flush() {
 
 void FluidTrackSource::apply_input_params(const AudioInputParams &required_params) {
     // Consume the borrow before any assertion, resolver or synth call can fail.
-    const auto *data = std::exchange(initial_data_, nullptr);
+    const auto *data = base::exchange(initial_data_, nullptr);
     IF_ASSERT_FAILED(default_spec_.is_valid()) { return; }
 
     if (synth_ && synth_->params().is_valid() && synth_->params() == required_params) {
@@ -111,9 +112,9 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
             return;
         }
     }
-    auto track = std::make_unique<synth::FluidTrack>(selected, config_, sink_, resources_);
+    auto track = base::make_box<synth::FluidTrack>(selected, config_, sink_, resources_);
     track->init(spec);
-    track->add_sound_fonts({found->second.path});
+    track->add_sound_fonts(base::Span<const io::PathT>(&found->second.path, 1));
     track->set_preset(found->second.preset);
 
     // Publish only a fully initialized synth. A throwing setup leaves the track uninitialized.
@@ -122,5 +123,5 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
     track->set_mode(ProcessMode::IDLE);
     // Preserve the initial adapter transition to IDLE, including its pending flush.
     track->flush_sound();
-    synth_ = std::move(track);
+    synth_ = base::move(track);
 }

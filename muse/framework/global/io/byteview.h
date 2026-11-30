@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <span>
+#include <base/span.h>
 
 #include "iodevice.h"
 
@@ -9,7 +9,7 @@ namespace muse::io {
 // A synchronous reader over caller-owned bytes. The span must outlive the
 // device and every consumer. Writes are rejected; no mutable alias is exposed.
 struct ByteView final : IODevice {
-    explicit ByteView(std::span<const uint8_t> bytes) : bytes_(bytes) {}
+    explicit ByteView(base::Span<const uint8_t> bytes) : bytes_(bytes) {}
 
 protected:
     bool do_open(OpenMode mode) override { return mode == READ_ONLY; }
@@ -23,6 +23,6 @@ protected:
     size_t write_data(const uint8_t *, size_t) override { return 0; }
 
 private:
-    std::span<const uint8_t> bytes_;
+    base::Span<const uint8_t> bytes_;
 };
 } // namespace muse::io

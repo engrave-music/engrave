@@ -1,7 +1,8 @@
 #include "settings.h"
 
 #include <stdexcept>
-#include <utility>
+
+#include <base/utility.h>
 
 namespace muse {
 
@@ -13,7 +14,7 @@ Settings *Settings::instance() {
 Settings::Settings() = default;
 Settings::~Settings() = default;
 
-Settings::Key::Key(std::string module_name, std::string key) : module_name(std::move(module_name)), key(std::move(key)) {}
+Settings::Key::Key(std::string module_name, std::string key) : module_name(base::move(module_name)), key(base::move(key)) {}
 
 bool Settings::Key::is_null() const { return key.empty(); }
 
@@ -108,7 +109,7 @@ void Settings::begin_transaction([[maybe_unused]] bool notify_to_other_instances
 
 void Settings::commit_transaction([[maybe_unused]] bool notify_to_other_instances) {
     if (!is_transaction_started_) return;
-    items_ = std::move(local_settings_);
+    items_ = base::move(local_settings_);
     is_transaction_started_ = false;
     local_settings_.clear();
 }

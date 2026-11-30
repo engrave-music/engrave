@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include <vector>
+#include <base/vec.h>
 
 #include "log_forward.h"
 
@@ -71,6 +71,6 @@ public:
 
 private:
     ~Logger();
-    std::vector<LogDest *> m_dests;
+    base::Vec<LogDest *> m_dests;
 };
 } // namespace kors::logger

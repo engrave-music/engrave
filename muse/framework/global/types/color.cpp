@@ -1,5 +1,7 @@
 #include "color.h"
 
+#include <base/algo.h>
+
 namespace muse {
 static constexpr int from_hex(char c);
 static int hex2int(const char *s, int n);
@@ -110,8 +112,8 @@ void Color::set_rgba(Rgba rgba) noexcept {
 }
 
 Color Color::inverted() const noexcept {
-    int m = std::min(red() < green() ? red() : green(), blue());
-    int M = std::max(red() > green() ? red() : green(), blue());
+    int m = base::min(red() < green() ? red() : green(), blue());
+    int M = base::max(red() > green() ? red() : green(), blue());
     int x = 255 - m - M;
     return Color(red() + x, green() + x, blue() + x, alpha());
 }

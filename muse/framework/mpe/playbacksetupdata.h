@@ -25,6 +25,9 @@
 
 #include <optional>
 
+#include <base/algo.h>
+#include <base/utility.h>
+
 #include "soundid.h"
 
 namespace muse::mpe {
@@ -49,7 +52,7 @@ struct PlaybackSetupData {
     }
 
     PlaybackSetupData(String id, SoundCategory category, StringList &&sub_categories = {})
-        : id(std::move(id)), sub_categories(std::move(sub_categories)), category(category) {}
+        : id(base::move(id)), sub_categories(base::move(sub_categories)), category(category) {}
 
     SoundId sound_id() const { return sound_id_from_string(id); }
 
@@ -81,7 +84,7 @@ struct PlaybackSetupData {
     }
 
     void add(const SoundSubCategory subcategory) {
-        auto insert_pos = std::find_if(sub_categories.cbegin(), sub_categories.cend(), [subcategory](const String &str) {
+        auto insert_pos = base::find_if(sub_categories.cbegin(), sub_categories.cend(), [subcategory](const String &str) {
             SoundSubCategory existing_sub_category = sound_sub_category_from_string(str);
             return subcategory < existing_sub_category;
         });
@@ -152,7 +155,7 @@ struct PlaybackSetupData {
             sub_categories = sub_str_list.at(2).split(u":");
         }
 
-        PlaybackSetupData result = {sub_str_list.at(1), sound_category_from_string(sub_str_list.at(0)), std::move(sub_categories)};
+        PlaybackSetupData result = {sub_str_list.at(1), sound_category_from_string(sub_str_list.at(0)), base::move(sub_categories)};
 
         return result;
     }

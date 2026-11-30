@@ -280,7 +280,7 @@ base::StrView staff_group(StaffGroup group) {
 
 // A part's index in its score's part list, which is what StaffInfo::part means.
 base::i32 part_index(const Score &score, const Part *part) {
-    const std::vector<Part *> &parts = score.parts();
+    const auto &parts = score.parts();
     const auto found = base::find(parts.begin(), parts.end(), part);
     return found == parts.end() ? -1 : static_cast<base::i32>(found - parts.begin());
 }
@@ -551,7 +551,7 @@ Result<QueryResult> Document::query(const Query &request) {
     const ScoreSel selection = selection_of(score);
     // The properties of each type the query meets, so that a property an element does
     // not have is left out rather than read.
-    muse::HashMap<std::string, base::Vec<Pid>> type_props;
+    muse::HashMap<base::StrView, base::Vec<Pid>> type_props;
 
     const auto matches = [&](const LiveId &entry) -> base::Optional<Where> {
         const EngravingObject &object = *entry.object;
@@ -573,7 +573,7 @@ Result<QueryResult> Document::query(const Query &request) {
         const auto matched = matches(entry);
         if (!matched) continue;
         EngravingObject &object = *entry.object;
-        const std::string type = object.type_name();
+        const base::StrView type = object.type_name();
         const auto [staff, voice] = staff_and_voice(object);
         const Where &where = *matched;
 

@@ -1,12 +1,11 @@
 #include "sniff.h"
 
 #include <cctype>
-#include <span>
-#include <string>
 #include <string_view>
 
 #include <base/algo.h>
 #include <base/optional.h>
+#include <base/span.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/traits.h>
@@ -25,7 +24,7 @@ bool ends_with(base::StrView text, base::StrView suffix) {
 }
 
 base::Optional<Format> sniff_zip(base::StrView data) {
-    muse::io::ByteView buffer(std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(data.data()), data.size()));
+    muse::io::ByteView buffer(base::Span<const base::u8>(reinterpret_cast<const base::u8 *>(data.data()), data.size()));
     buffer.open(muse::io::IODevice::READ_ONLY);
     muse::ZipReader zip(&buffer);
     if (zip.has_error()) return base::nullopt;
@@ -35,7 +34,7 @@ base::Optional<Format> sniff_zip(base::StrView data) {
         while (!xml.at_end()) {
             xml.read_next();
             if (!xml.is_start_element() || xml.name() != "rootfile") continue;
-            const std::string path = xml.attribute("full-path").to_std_string();
+            const base::String path = xml.attribute("full-path").to_base_string();
             if (ends_with(path, ".mscx")) return Format::MSCZ;
             musicxml = musicxml || ends_with(path, ".musicxml") || (ends_with(path, ".xml") && !path.starts_with("META-INF/"));
         }

@@ -3,7 +3,8 @@
 
 #include <cstdint>
 #include <exception>
-#include <optional>
+
+#include <base/optional.h>
 
 #include "global/fn.h"
 
@@ -13,9 +14,9 @@ namespace muse::io {
 // deliberately conservative; a stopped budget never invokes a callback again.
 struct WriteBudget {
     enum class Failure { NONE, LIMIT, CANCELLED };
-    std::optional<std::uint64_t> output;
-    std::optional<std::uint64_t> working;
-    std::optional<std::uint64_t> archive_entry;
+    base::Optional<std::uint64_t> output;
+    base::Optional<std::uint64_t> working;
+    base::Optional<std::uint64_t> archive_entry;
     std::uint64_t archive_written = 0;
     muse::FnRef<bool() const> cancelled = nullptr;
     std::uint64_t charged = 0;

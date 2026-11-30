@@ -1,7 +1,5 @@
 #include "engraving/dom/property.h"
 
-#include <string_view>
-
 #include <base/expected.h>
 #include <base/fmt.h>
 #include <base/optional.h>

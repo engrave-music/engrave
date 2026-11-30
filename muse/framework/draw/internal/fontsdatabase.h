@@ -25,6 +25,9 @@
 #include <memory>
 #include <vector>
 
+#include <base/span.h>
+#include <base/vec.h>
+
 #include "draw/types/fontstypes.h"
 #include "global/hashmap.h"
 #include "global/io/iodevice.h"
@@ -36,7 +39,7 @@ struct FontsDatabase {
 
     void set_default_font(Font::Type type, const FontDataKey &key);
     void insert_substitution(const String &f1, const String &substitute_name);
-    void remove_substitutions(const String &f1, const std::vector<String> &substitute_names);
+    void remove_substitutions(const String &f1, base::Span<const String> substitute_names);
 
     int add_font(const FontDataKey &key, const io::PathT &path);
     int add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device);
@@ -54,7 +57,7 @@ private:
     struct FontInfo {
         int id = -1;
         FontDataKey key;
-        std::span<const uint8_t> bytes;
+        base::Span<const uint8_t> bytes;
         std::shared_ptr<const ByteArray> owner;
 
         bool valid() const { return id > -1; }
@@ -69,7 +72,7 @@ private:
     muse::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFace using this database must be destroyed first.
-    std::vector<std::shared_ptr<const ByteArray>> font_bytes_;
+    base::Vec<std::shared_ptr<const ByteArray>> font_bytes_;
     uint64_t revision_ = 0;
     int font_id_ = -1;
 };

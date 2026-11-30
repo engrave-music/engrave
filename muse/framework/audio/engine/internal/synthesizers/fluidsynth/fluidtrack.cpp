@@ -23,8 +23,11 @@
 #include "fluidtrack.h"
 
 #include <atomic>
+#include <optional>
 
+#include <base/algo.h>
 #include <base/sync.h>
+#include <base/utility.h>
 #include <fluidsynth.h>
 
 #include "audio/common/audioerrors.h"
@@ -79,8 +82,8 @@ struct muse::audio::synth::Fluid {
 FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRenderSettings &config, engine::MidiEventSink midi_event_sink,
                        engine::AudioResources &resources)
     : params_(params), config_(config), resources_(resources) {
-    fluid_ = std::make_unique<Fluid>();
-    midi_event_sink_ = std::move(midi_event_sink);
+    fluid_ = base::make_box<Fluid>();
+    midi_event_sink_ = base::move(midi_event_sink);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     ++live_tracks;
 #endif
@@ -301,14 +304,19 @@ void FluidTrack::set_output_spec(const OutputSpec &spec) {
     }
 
     create_fluid_instance();
-    add_sound_fonts(std::vector<io::PathT>(sfont_paths_.cbegin(), sfont_paths_.cend()));
+    base::Vec<io::PathT> paths;
+    paths.reserve(sfont_paths_.size());
+    for (const io::PathT &path : sfont_paths_) {
+        paths.push_back(path);
+    }
+    add_sound_fonts(paths);
 
     if (setup_data_.is_valid()) {
         setup_sound(setup_data_);
     }
 }
 
-Ret FluidTrack::add_sound_fonts(const std::vector<io::PathT> &sfonts) {
+Ret FluidTrack::add_sound_fonts(const base::Span<const io::PathT> sfonts) {
     OfflineTimer timer(OfflineTiming::current().fonts);
     IF_ASSERT_FAILED(fluid_->synth) { return make_ret(Err::SYNTH_NOT_INITED); }
 
@@ -327,7 +335,7 @@ Ret FluidTrack::add_sound_fonts(const std::vector<io::PathT> &sfonts) {
     return ok ? make_ret(Err::NO_ERROR) : make_ret(Err::SOUND_FONT_FAILED_LOAD);
 }
 
-void FluidTrack::set_preset(const std::optional<midi::Program> &preset) { preset_ = preset; }
+void FluidTrack::set_preset(const base::Optional<midi::Program> &preset) { preset_ = preset; }
 
 std::string FluidTrack::name() const { return "Fluid"; }
 
@@ -361,7 +369,8 @@ void FluidTrack::setup_sound(const PlaybackSetupData &setup_data) {
 
     sequencer_.set_on_channel_added(setup_channel);
 
-    sequencer_.init(setup_data, preset_, setup_data.supports_single_note_dynamics, k_fluid_channel_count);
+    sequencer_.init(setup_data, preset_ ? std::optional<midi::Program>(*preset_) : std::nullopt, setup_data.supports_single_note_dynamics,
+                    k_fluid_channel_count);
 
     for (const auto &voice : sequencer_.channels().data()) {
         for (const auto &pair : voice.second) {
@@ -416,7 +425,7 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     for (std::uint32_t i = 0; i < plan.size(); ++i) {
         if (OfflineCancellation::requested()) return 0;
         const engine::ChunkSlice &slice = plan[i];
-        const std::span<const engine::TimedMidiEvent> events = sequencer_.slice_events(slice);
+        const base::Span<const engine::TimedMidiEvent> events = sequencer_.slice_events(slice);
         samples_t duration_in_samples = samples_per_channel - sample_offset;
 
         if (i + 1 < plan.size()) {
@@ -446,7 +455,7 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     return samples_per_channel;
 }
 
-bool FluidTrack::process_sequence(const std::span<const engine::TimedMidiEvent> sequence, const samples_t samples, float *buffer) {
+bool FluidTrack::process_sequence(const base::Span<const engine::TimedMidiEvent> sequence, const samples_t samples, float *buffer) {
     OfflineCancellation::SynthesisScope synthesis_scope;
     if (!sequence.empty()) {
         tuning_.reset();
@@ -468,7 +477,7 @@ bool FluidTrack::process_sequence(const std::span<const engine::TimedMidiEvent> 
     // the sink copy, leaving event timing and upstream 4096-frame DSP unchanged.
     for (samples_t offset = 0; offset < samples;) {
         if (OfflineCancellation::requested()) return false;
-        const samples_t count = std::min<samples_t>(64, samples - offset);
+        const samples_t count = base::min<samples_t>(64, samples - offset);
         float *out = buffer + offset * ::fluid_audio_channels_count;
         if (fluid_synth_write_float(fluid_->synth, count, out, 0, ::fluid_audio_channels_count, out, 1, ::fluid_audio_channels_count) !=
             FLUID_OK)
@@ -481,7 +490,7 @@ bool FluidTrack::process_sequence(const std::span<const engine::TimedMidiEvent> 
 void FluidTrack::update_expression_levels() {
     IF_ASSERT_FAILED(fluid_->synth) { return; }
 
-    std::vector<FluidSequencer::ChannelExpressionLevel> levels;
+    base::Vec<FluidSequencer::ChannelExpressionLevel> levels;
     if (sequencer_.is_active()) {
         levels = sequencer_.current_expression_levels();
     }
@@ -496,7 +505,7 @@ void FluidTrack::update_expression_levels() {
         return;
     }
 
-    std::vector<bool> covered(channel_count, false);
+    base::Vec<bool> covered(channel_count, false);
 
     for (const FluidSequencer::ChannelExpressionLevel &expression_level : levels) {
         fluid_synth_cc(fluid_->synth, expression_level.channel, muse::midi::expression_controller, expression_level.level);

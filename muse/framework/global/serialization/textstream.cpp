@@ -21,8 +21,10 @@
  */
 #include "textstream.h"
 
-#include <array>
 #include <charconv>
+
+#include <base/array.h>
+#include <base/span.h>
 
 #include "global/io/iodevice.h"
 #include "global/io/writebudget.h"
@@ -60,7 +62,7 @@ TextStream &TextStream::operator<<(char ch) {
 
 TextStream &TextStream::operator<<(const int32_t val) {
     // ceil(log_10(2^31)) = 10 (+ sign)
-    std::array<char, 11> buf{};
+    base::Array<char, 11> buf{};
     const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
     IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
 
@@ -71,7 +73,7 @@ TextStream &TextStream::operator<<(const int32_t val) {
 
 TextStream &TextStream::operator<<(const uint32_t val) {
     // ceil(log_10(2^32)) = 10
-    std::array<char, 10> buf{};
+    base::Array<char, 10> buf{};
     const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
     IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
 
@@ -80,7 +82,7 @@ TextStream &TextStream::operator<<(const uint32_t val) {
 }
 
 TextStream &TextStream::operator<<(double val) {
-    std::array<char, 24> buf{};
+    base::Array<char, 24> buf{};
 
     // emulate std::stringstream default behavior
     constexpr auto format = std::chars_format::general;
@@ -95,7 +97,7 @@ TextStream &TextStream::operator<<(double val) {
 
 TextStream &TextStream::operator<<(const int64_t val) {
     // ceil(log_10(2^63)) = 20 (+ sign)
-    std::array<char, 21> buf{};
+    base::Array<char, 21> buf{};
     const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
     IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
 
@@ -106,7 +108,7 @@ TextStream &TextStream::operator<<(const int64_t val) {
 
 TextStream &TextStream::operator<<(const uint64_t val) {
     // ceil(log_10(2^64)) = 20
-    std::array<char, 20> buf{};
+    base::Array<char, 20> buf{};
     const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
     IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
 
@@ -142,13 +144,13 @@ void TextStream::write(const char *ch, size_t len) {
     if (budget && !budget->charge(len)) throw io::WriteBudgetStop{};
     while (budget && budget->cancelled && len > 4096) {
         const auto *first = reinterpret_cast<const uint8_t *>(ch);
-        buf_.insert(buf_.end(), first, first + 4096);
+        buf_.append_range(base::Span<const uint8_t>(first, 4096));
         if (device_ && buf_.size() > ::textstream_buffersize) flush();
         if (!budget->poll()) throw io::WriteBudgetStop{};
         ch += 4096;
         len -= 4096;
     }
-    buf_.insert(buf_.end(), reinterpret_cast<const uint8_t *>(ch), reinterpret_cast<const uint8_t *>(ch + len));
+    buf_.append_range(base::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
     if (device_ && buf_.size() > ::textstream_buffersize) {
         flush();
         if (budget && !budget->poll()) throw io::WriteBudgetStop{};

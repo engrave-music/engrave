@@ -21,11 +21,13 @@
  */
 #include "zipcontainer.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <ctime>
+#include <new>
 
+#include <base/algo.h>
+#include <base/utility.h>
 #include <zlib.h>
 
 #include "global/io/dir.h"
@@ -308,14 +310,14 @@ struct LocalFileHeader {
     uint8_t extra_field_length[2];
 };
 
-bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, std::span<const uint8_t> name) {
+bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, base::Span<const uint8_t> name) {
     if (size < sizeof(LocalFileHeader) + name.size()) {
         return false;
     }
 
     return read_u_int(data + offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
            read_u_short(data + offsetof(LocalFileHeader, file_name_length)) == name.size() &&
-           std::equal(name.begin(), name.end(), data + sizeof(LocalFileHeader));
+           base::equal(name.begin(), name.end(), data + sizeof(LocalFileHeader));
 }
 
 struct DataDescriptor {
@@ -381,7 +383,7 @@ struct ZipContainer::Impl {
     IODevice *device = nullptr;
 
     bool dirty_file_tree = true;
-    std::vector<FileHeader> file_headers;
+    base::Vec<FileHeader> file_headers;
     ByteArray comment;
     uint start_of_directory = 0;
     ZipContainer::Status status = ZipContainer::NO_ERROR;
@@ -460,7 +462,7 @@ void ZipContainer::Impl::scan_files() {
     std::memset(&eod, 0, sizeof(EndOfDirectory));
     bool found_eod = false;
     uint64_t eod_offset = 0;
-    const uint64_t max_comment = std::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
+    const uint64_t max_comment = base::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
     for (uint64_t i = 0; i <= max_comment; ++i) {
         const uint64_t candidate_pos = file_size_value - sizeof(EndOfDirectory) - i;
         if (!device->seek(static_cast<size_t>(candidate_pos))) {
@@ -526,7 +528,9 @@ void ZipContainer::Impl::scan_files() {
     }
 
     file_headers.clear();
-    file_headers.reserve(num_dir_entries_value);
+    if (!file_headers.try_reserve(num_dir_entries_value)) {
+        throw std::bad_alloc();
+    }
     uint64_t total_uncompressed_size = 0;
 
     for (uint16_t i = 0; i < num_dir_entries_value; ++i) {
@@ -584,13 +588,13 @@ void ZipContainer::Impl::scan_files() {
             return;
         }
 
-        file_headers.push_back(std::move(header));
+        file_headers.push_back(base::move(header));
     }
 }
 
 ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(size_t index) const {
     ZipContainer::FileInfo file_info;
-    const FileHeader &header = file_headers.at(index);
+    const FileHeader &header = file_headers[index];
     uint32_t mode = read_u_int(header.h.external_file_attributes);
     const HostOS host_os = HostOS(read_u_short(header.h.version_made) >> 8);
     switch (host_os) {
@@ -710,7 +714,7 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
     uint crc_32 = ::crc32(0, 0, 0);
     if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
         for (size_t offset = 0; offset < contents.size();) {
-            const auto count = std::min<size_t>(4096, contents.size() - offset);
+            const auto count = base::min<size_t>(4096, contents.size() - offset);
             if (!budget->poll()) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
@@ -801,16 +805,13 @@ std::string ZipContainer::Impl::fix_file_path(const ByteArray &path) const {
     return fixed;
 }
 
-ZipContainer::ZipContainer(IODevice *device) : p(new Impl(device)) { assert(device); }
+ZipContainer::ZipContainer(IODevice *device) : p(base::make_box<Impl>(device)) { assert(device); }
 
-ZipContainer::~ZipContainer() {
-    close();
-    delete p;
-}
+ZipContainer::~ZipContainer() { close(); }
 
-std::vector<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
+base::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
     p->scan_files();
-    std::vector<FileInfo> files;
+    base::Vec<FileInfo> files;
     const size_t num_file_headers = p->file_headers.size();
     files.reserve(num_file_headers);
     for (size_t i = 0; i < num_file_headers; ++i) {
@@ -828,7 +829,7 @@ bool ZipContainer::file_exists(const std::string &input_file_name) const {
     p->scan_files();
 
     for (size_t i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers.at(i).file_name.const_char());
+        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name.const_char());
         if (current_file_name == input_file_name) {
             return true;
         }
@@ -850,7 +851,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
 
     size_t i = 0;
     for (i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers.at(i).file_name.const_char());
+        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name.const_char());
         if (current_file_name == input_file_name) {
             break;
         }
@@ -866,7 +867,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
         return ByteArray();
     };
 
-    const FileHeader &header = p->file_headers.at(i);
+    const FileHeader &header = p->file_headers[i];
 
     const uint32_t central_version = read_u_short(header.h.version_needed);
     if (central_version > ZIP_VERSION) {
@@ -983,7 +984,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
 
     ByteArray result;
     if (central_method == COMPRESSION_METHOD_STORED) {
-        result = std::move(compressed);
+        result = base::move(compressed);
     } else {
         // Allocate exactly the declared output size; an empty entry still needs a
         // valid one-byte destination for zlib. Inflate once with no retry growth.
@@ -1048,7 +1049,7 @@ void ZipContainer::close() {
     p->device->seek(p->start_of_directory);
     // write new directory
     for (size_t i = 0; i < p->file_headers.size(); ++i) {
-        const FileHeader &header = p->file_headers.at(i);
+        const FileHeader &header = p->file_headers[i];
         ok &= p->write_to_device((const uint8_t *) &header.h, sizeof(CentralFileHeader));
         ok &= p->write_to_device(header.file_name);
         ok &= p->write_to_device(header.extra_field);

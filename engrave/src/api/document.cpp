@@ -3,13 +3,13 @@
 #include <exception>
 #include <limits>
 #include <memory>
-#include <span>
 
 #include <base/algo.h>
 #include <base/box.h>
 #include <base/expected.h>
 #include <base/fmt.h>
 #include <base/optional.h>
+#include <base/span.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/traits.h>
@@ -58,7 +58,7 @@ Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &se
     const Result<mu::engraving::Score *> selected = select_score(master, selection);
     if (!selected) return base::Unexpected(selected.error());
     if ((*selected)->is_master()) return -1;
-    const std::vector<mu::engraving::Excerpt *> &excerpts = master.excerpts();
+    const auto &excerpts = master.excerpts();
     for (base::usize index = 0; index < excerpts.size(); ++index) {
         if (excerpts[index] && excerpts[index]->excerpt_score() == *selected) return static_cast<int>(index);
     }
@@ -192,7 +192,8 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> 
         snapshot.bytes = base::move(*exported);
         // Restore reads each snapshot entry at most once, so the central directory
         // bounds its decompression budget without inflating any entry.
-        muse::io::ByteView buffer(std::span(reinterpret_cast<const base::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
+        muse::io::ByteView buffer(
+            base::Span<const base::u8>(reinterpret_cast<const base::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
         buffer.open(muse::io::IODevice::READ_ONLY);
         muse::ZipReader zip(&buffer);
         if (zip.file_info_list().empty() || zip.has_error())

@@ -24,7 +24,6 @@
 
 #include <cstdint>
 #include <limits>
-#include <span>
 
 #include <base/algo.h>
 #include <base/traits.h>

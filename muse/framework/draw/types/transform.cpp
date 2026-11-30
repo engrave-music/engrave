@@ -22,6 +22,8 @@
 
 #include "transform.h"
 
+#include <base/algo.h>
+
 #include "log.h"
 #include "painterpath.h"
 
@@ -48,7 +50,7 @@ Transform Transform::operator*(const Transform &m) const noexcept {
         return m;
     }
     Transform t;
-    TransformationType type = std::max(this_type, other_type);
+    TransformationType type = base::max(this_type, other_type);
     switch (type) {
         case TransformationType::NONE: break;
         case TransformationType::TRANSLATE:
@@ -117,7 +119,7 @@ Transform &Transform::operator*=(const Transform &o) noexcept {
     if (this_type == TransformationType::NONE) {
         return operator=(o);
     }
-    TransformationType t = std::max(this_type, other_type);
+    TransformationType t = base::max(this_type, other_type);
     switch (t) {
         case TransformationType::NONE: break;
         case TransformationType::TRANSLATE:
@@ -330,8 +332,8 @@ LineF Transform::map(const LineF &l) const noexcept {
 }
 
 static inline bool needs_perspective_clipping(const RectF &rect, const Transform &transform) {
-    const double wx = std::min(transform.m13() * rect.left(), transform.m13() * rect.right());
-    const double wy = std::min(transform.m23() * rect.top(), transform.m23() * rect.bottom());
+    const double wx = base::min(transform.m13() * rect.left(), transform.m13() * rect.right());
+    const double wy = base::min(transform.m23() * rect.top(), transform.m23() * rect.bottom());
 
     return wx + wy + transform.m33() < ::near_clip;
 }
@@ -367,26 +369,26 @@ RectF Transform::map(const RectF &rect) const {
         x = rect.x() + rect.width();
         y = rect.y();
         map_element(x, y, t);
-        xmin = std::min(xmin, x);
-        ymin = std::min(ymin, y);
-        xmax = std::max(xmax, x);
-        ymax = std::max(ymax, y);
+        xmin = base::min(xmin, x);
+        ymin = base::min(ymin, y);
+        xmax = base::max(xmax, x);
+        ymax = base::max(ymax, y);
 
         x = rect.x() + rect.width();
         y = rect.y() + rect.height();
         map_element(x, y, t);
-        xmin = std::min(xmin, x);
-        ymin = std::min(ymin, y);
-        xmax = std::max(xmax, x);
-        ymax = std::max(ymax, y);
+        xmin = base::min(xmin, x);
+        ymin = base::min(ymin, y);
+        xmax = base::max(xmax, x);
+        ymax = base::max(ymax, y);
 
         x = rect.x();
         y = rect.y() + rect.height();
         map_element(x, y, t);
-        xmin = std::min(xmin, x);
-        ymin = std::min(ymin, y);
-        xmax = std::max(xmax, x);
-        ymax = std::max(ymax, y);
+        xmin = base::min(xmin, x);
+        ymin = base::min(ymin, y);
+        xmax = base::max(xmax, x);
+        ymax = base::max(ymax, y);
 
         return RectF(xmin, ymin, xmax - xmin, ymax - ymin);
     } else {

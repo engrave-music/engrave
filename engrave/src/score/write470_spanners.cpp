@@ -2,18 +2,15 @@
 #include "write470_spanners.h"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <climits>
 #include <stdexcept>
-#include <string_view>
-#include <utility>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/array.h>
 #include <base/fmt.h>
 #include <base/optional.h>
+#include <base/traits.h>
 #include <base/utility.h>
 
 #include "engraving/dom/authoredoverride.h"
@@ -37,7 +34,6 @@
 namespace engrave::write470 {
 namespace {
 using namespace mu::engraving;
-using namespace std::literals;
 
 constexpr base::Array<base::StrView, 5> note_types{"Tie", "Glissando", "NoteLine", "GuitarBend", "TextLine"};
 constexpr base::Array<base::StrView, 2> chord_rest_types{"Slur", "HammerOnPullOff"};
@@ -48,7 +44,7 @@ constexpr base::Array<base::StrView, 15> voice_types{
 
 using Poll = void (*)();
 
-void charge(std::size_t bytes) {
+void charge(base::usize bytes) {
     if (auto *budget = muse::io::active_write_budget; budget && !budget->charge(bytes)) throw muse::io::WriteBudgetStop{};
 }
 
@@ -56,15 +52,15 @@ void require(bool valid, const char *message) {
     if (!valid) throw std::invalid_argument(message);
 }
 
-std::string_view tag(pugi::xml_node node) { return node.name(); }
+base::StrView tag(pugi::xml_node node) { return node.name(); }
 
 const EngravingObject *source_object(pugi::xml_node node, const Score &score) {
-    const auto eid = EID::from_std_string(std::string_view(node.child_value("eid")));
+    const auto eid = EID::from_std_string(base::StrView(node.child_value("eid")));
     return eid.is_valid() ? score.master_score()->eid_register()->item_from_eid(eid) : nullptr;
 }
 
 bool names_element(pugi::xml_node field, const EngravingItem *element) {
-    return field && element && element->eid() == EID::from_std_string(std::string_view(field.child_value()));
+    return field && element && element->eid() == EID::from_std_string(base::StrView(field.child_value()));
 }
 
 struct Cursor {
@@ -82,22 +78,22 @@ struct Slot {
 };
 
 struct VoiceEvent {
-    std::size_t pair;
-    std::size_t slot;
+    base::usize pair;
+    base::usize slot;
     bool start;
 };
 
 struct Voice {
     pugi::xml_node xml;
-    std::vector<Slot> slots;
-    std::vector<std::size_t> by_tick;
-    std::vector<VoiceEvent> events;
+    base::Vec<Slot> slots;
+    base::Vec<base::usize> by_tick;
+    base::Vec<VoiceEvent> events;
 };
 
 struct Row {
     pugi::xml_node xml;
     const Measure *measure;
-    std::array<Voice, voices> lanes;
+    base::Array<Voice, voices> lanes;
 };
 
 struct Owner {
@@ -126,11 +122,11 @@ struct EmittedBody {
 struct ScoreIndex {
     const Score &score;
     Poll poll;
-    std::vector<const Measure *> measures;
-    std::vector<std::vector<Row>> staves;
+    base::Vec<const Measure *> measures;
+    base::Vec<base::Vec<Row>> staves;
     muse::HashMap<const EngravingItem *, Owner> owners;
-    std::vector<const Note *> notes;
-    std::vector<pugi::xml_node> lyrics_lines;
+    base::Vec<const Note *> notes;
+    base::Vec<pugi::xml_node> lyrics_lines;
 };
 
 Location position(Cursor cursor, const Row &row, int ordinal) {
@@ -164,7 +160,7 @@ void write_location(pugi::xml_node xml, const Location &loc) {
     integer("staves", loc.staff());
     integer("voices", loc.voice());
     integer("measures", loc.measure());
-    if (!loc.frac().is_zero()) xml.append_child("fractions").text().set(loc.frac().reduced().to_string().to_std_string().c_str());
+    if (!loc.frac().is_zero()) xml.append_child("fractions").text().set(loc.frac().reduced().to_string().to_base_string().c_str());
     integer("grace", loc.grace_index(), INT_MIN);
     integer("notes", loc.note());
     if (loc.is_time_tick()) xml.append_child("timeTick").text().set(1);
@@ -178,7 +174,7 @@ Cursor move_cursor(Cursor current, pugi::xml_node xml) {
     return current;
 }
 
-bool duration_tag(std::string_view name) { return name == "Chord" || name == "Rest" || name == "MeasureRepeat"; }
+bool duration_tag(base::StrView name) { return name == "Chord" || name == "Rest" || name == "MeasureRepeat"; }
 
 void index_owner(ScoreIndex &index, const EngravingItem *item, pugi::xml_node xml, Location key) {
     charge(2 * sizeof(Owner) + 4 * sizeof(void *));
@@ -231,6 +227,7 @@ bool sort_legacy_percussion_notes(base::Vec<LegacyNote> &notes, const Chord &dom
             previous_tied = &entry;
         }
     }
+    // Match Chord::sort_notes()'s exact std::sort ordering for equal-key unisons in 4.70 NoteIdx round-trips.
     std::sort(notes.begin(), notes.end(), [&](const LegacyNote &left, const LegacyNote &right) {
         poll();
         if (left.line != right.line) return left.line > right.line;
@@ -253,7 +250,7 @@ void index_notes(ScoreIndex &index, pugi::xml_node chord, const Chord &dom, Loca
     // The parenthesis reader sorts the chord in place before resolving connectors.
     // Ambiguous sorts are refused when converting the group itself.
     if (chord.child("NoteParenGroup")) sort_legacy_percussion_notes(notes, dom, index.poll);
-    for (std::size_t ordinal = 0; ordinal < notes.size(); ++ordinal) {
+    for (base::usize ordinal = 0; ordinal < notes.size(); ++ordinal) {
         index.poll();
         key.set_note(static_cast<int>(ordinal));
         index_owner(index, notes[ordinal].note, notes[ordinal].xml, key);
@@ -308,7 +305,7 @@ void index_score(ScoreIndex &index, pugi::xml_node xml) {
         charge(2 * sizeof(void *));
         index.measures.push_back(measure);
     }
-    charge(index.score.nstaves() * sizeof(std::vector<Row>));
+    charge(index.score.nstaves() * sizeof(base::Vec<Row>));
     index.staves.resize(index.score.nstaves());
     for (auto staff : xml.children("Staff")) {
         index.poll();
@@ -320,7 +317,7 @@ void index_score(ScoreIndex &index, pugi::xml_node xml) {
         int ordinal = 0;
         for (auto measure : staff.children("Measure")) {
             index.poll();
-            require(static_cast<std::size_t>(ordinal) < index.measures.size(), "Unexpected 5.00 measure");
+            require(static_cast<base::usize>(ordinal) < index.measures.size(), "Unexpected 5.00 measure");
             auto &row = rows.emplace_back(Row{measure, index.measures[ordinal], {}});
             int voice = 0;
             for (auto lane : measure.children("voice")) {
@@ -338,15 +335,15 @@ void index_score(ScoreIndex &index, pugi::xml_node xml) {
 base::Optional<Endpoint> voice_endpoint(ScoreIndex &index, Fraction tick, track_idx_t track) {
     if (track / voices >= index.staves.size() || index.measures.empty()) return base::nullopt;
     // An interior barline belongs to the following measure. The final barline has no following row.
-    const auto next = std::upper_bound(index.measures.begin(), index.measures.end(), tick,
-                                       [](const Fraction &value, const Measure *measure) { return value < measure->tick(); });
+    const auto next = base::upper_bound(index.measures.begin(), index.measures.end(), tick,
+                                        [](const Fraction &value, const Measure *measure) { return value < measure->tick(); });
     if (next == index.measures.begin()) return base::nullopt;
-    const auto ordinal = static_cast<std::size_t>(next - index.measures.begin() - 1);
+    const auto ordinal = static_cast<base::usize>(next - index.measures.begin() - 1);
     auto &rows = index.staves[track / voices];
     if (ordinal >= rows.size() || tick > rows[ordinal].measure->end_tick()) return base::nullopt;
     auto &row = rows[ordinal];
     const auto lane = track % voices;
-    for (std::size_t i = 0; i <= lane; ++i) {
+    for (base::usize i = 0; i <= lane; ++i) {
         if (row.lanes[i].xml) continue;
         charge(sizeof(Slot) + 128);
         auto &voice = row.lanes[i];
@@ -364,17 +361,17 @@ base::Optional<Endpoint> item_endpoint(const ScoreIndex &index, const EngravingI
 }
 
 bool clean_line_segments(pugi::xml_node body, const Spanner &dom, AuthoredChildRole role, const ScoreIndex &index) {
-    std::size_t next = 0;
+    base::usize next = 0;
     const auto *table = authored_override_table(&dom);
     const Spanner *line = role == AuthoredChildRole::HOLD_LINE ? static_cast<const GuitarBend &>(dom).hold_line() : &dom;
     for (auto segment : body.children("Segment")) {
         index.poll();
-        std::size_t ordinal = next;
+        base::usize ordinal = next;
         if (const auto no = segment.attribute("no")) {
-            const std::string_view text = no.value();
+            const base::StrView text = no.value();
             const auto result = std::from_chars(text.data(), text.data() + text.size(), ordinal);
             if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || ordinal < next || !table) return false;
-            const AuthoredChildKey key{role, static_cast<std::uint32_t>(ordinal), 0, role == AuthoredChildRole::HOLD_LINE ? 1u : 0u};
+            const AuthoredChildKey key{role, static_cast<base::u32>(ordinal), 0, role == AuthoredChildRole::HOLD_LINE ? 1u : 0u};
             if (ordinal > UINT32_MAX || !table->carrier(key)) return false;
             const auto segments = line ? base::Span<SpannerSegment *const>(line->spanner_segments()) : base::Span<SpannerSegment *const>{};
             if (ordinal > next) {
@@ -407,16 +404,17 @@ bool clean_line_segments(pugi::xml_node body, const Spanner &dom, AuthoredChildR
 
 base::String clean_body(pugi::xml_node body, const Spanner &spanner, int receiver_track, const ScoreIndex &index) {
     // 4.7.6 reads this property only through these spanners' styled-property readers.
-    constexpr std::array styled_text_size_types{"HairPin"sv, "Ottava"sv, "Pedal"sv, "Volta"sv};
-    if (body.child("textSizeIsSpatiumDependent") && !std::ranges::contains(styled_text_size_types, tag(body)))
+    constexpr base::Array<base::StrView, 4> styled_text_size_types{"HairPin", "Ottava", "Pedal", "Volta"};
+    if (body.child("textSizeIsSpatiumDependent") &&
+        base::find(styled_text_size_types.begin(), styled_text_size_types.end(), tag(body)) == styled_text_size_types.end())
         return base::format("{}/textSizeIsSpatiumDependent", body.name());
     for (const char *field : {"startTick", "track2", "startElement", "endElement", "ticks", "ticks_f"}) body.remove_child(field);
     if (auto track = body.child("track"); track && track.text().as_int(-1) == receiver_track) body.remove_child(track);
     if (spanner.is_guitar_bend()) {
-        constexpr std::array types{"bend"sv, "pre-bend"sv, "grace-note-bend"sv, "slight-bend"sv, "dive"sv, "pre-dive"sv,
-                                   "dip"sv,  "scoop"sv};
+        constexpr base::Array<base::StrView, 8> types{"bend", "pre-bend", "grace-note-bend", "slight-bend", "dive", "pre-dive",
+                                                      "dip",  "scoop"};
         const auto type = body.child("guitarBendType");
-        const auto found = std::ranges::find(types, type.child_value());
+        const auto found = base::find(types.begin(), types.end(), base::StrView(type.child_value()));
         if (found == types.end()) return "GuitarBend/guitarBendType";
         type.text().set(static_cast<int>(found - types.begin()));
         if (auto hold = body.child("GuitarBendHold"); hold && !clean_line_segments(hold, spanner, AuthoredChildRole::HOLD_LINE, index))
@@ -430,7 +428,8 @@ base::String clean_body(pugi::xml_node body, const Spanner &spanner, int receive
 const Spanner *note_back_spanner(const Note &owner, pugi::xml_node body) {
     if (tag(body) == "Tie") return owner.tie_back_non_partial();
     const auto &back = owner.spanner_back();
-    const auto found = std::ranges::find_if(back, [&](const Spanner *spanner) { return names_element(body.child("eid"), spanner); });
+    const auto found =
+        base::find_if(back.begin(), back.end(), [&](const Spanner *spanner) { return names_element(body.child("eid"), spanner); });
     return found == back.end() ? nullptr : *found;
 }
 
@@ -443,8 +442,12 @@ base::Optional<Pair> plan_pair(ScoreIndex &index, pugi::xml_node body, const Spa
         if (note) {
             if (end != note || !start->is_note()) return base::nullopt;
             const auto *first = to_note(start);
-            if (spanner.is_tie() ? first->tie_for_non_partial() != &spanner : !std::ranges::contains(first->spanner_for(), &spanner))
-                return base::nullopt;
+            if (spanner.is_tie()) {
+                if (first->tie_for_non_partial() != &spanner) return base::nullopt;
+            } else {
+                const auto &fwd = first->spanner_for();
+                if (base::find(fwd.begin(), fwd.end(), &spanner) == fwd.end()) return base::nullopt;
+            }
         }
         auto from = item_endpoint(index, start, type);
         auto to = item_endpoint(index, end, type);
@@ -467,7 +470,7 @@ bool discarded_slur(const Spanner &spanner) {
             static_cast<const Slur &>(spanner).partial_spanner_direction() == PartialSpannerDirection::NONE);
 }
 
-void plan_body(ScoreIndex &index, pugi::xml_node body, const Spanner *spanner, const Note *note, std::vector<Pair> &pairs,
+void plan_body(ScoreIndex &index, pugi::xml_node body, const Spanner *spanner, const Note *note, base::Vec<Pair> &pairs,
                base::Vec<ConnectorIssue> &issues) {
     index.poll();
     if (spanner && spanner->score() == &index.score && tag(body) == spanner->type_name() && names_element(body.child("eid"), spanner)) {
@@ -488,7 +491,7 @@ void plan_body(ScoreIndex &index, pugi::xml_node body, const Spanner *spanner, c
     issues.push_back({body, base::format("{} endpoint mapping", body.name())});
 }
 
-void plan_score(ScoreIndex &index, pugi::xml_node xml, std::vector<Pair> &pairs, base::Vec<ConnectorIssue> &issues) {
+void plan_score(ScoreIndex &index, pugi::xml_node xml, base::Vec<Pair> &pairs, base::Vec<ConnectorIssue> &issues) {
     for (auto map : xml.children("SpannerMap")) {
         for (auto body = map.first_child(); body;) {
             const auto next = body.next_sibling();
@@ -525,13 +528,13 @@ void plan_score(ScoreIndex &index, pugi::xml_node xml, std::vector<Pair> &pairs,
 }
 
 void prepare_voice(Voice &voice, Poll poll) {
-    charge(voice.slots.size() * sizeof(std::size_t));
+    charge(voice.slots.size() * sizeof(base::usize));
     voice.by_tick.reserve(voice.slots.size());
-    for (std::size_t i = 0; i < voice.slots.size(); ++i) {
+    for (base::usize i = 0; i < voice.slots.size(); ++i) {
         poll();
         if (!voice.slots[i].inside_grace_cluster) voice.by_tick.push_back(i);
     }
-    std::ranges::sort(voice.by_tick, [&](std::size_t left, std::size_t right) {
+    base::sort(voice.by_tick.begin(), voice.by_tick.end(), [&](base::usize left, base::usize right) {
         poll();
         const auto &a = voice.slots[left];
         const auto &b = voice.slots[right];
@@ -541,12 +544,13 @@ void prepare_voice(Voice &voice, Poll poll) {
     });
 }
 
-void schedule_endpoint(std::size_t pair, bool start, Endpoint &endpoint, const ScoreIndex &index) {
+void schedule_endpoint(base::usize pair, bool start, Endpoint &endpoint, const ScoreIndex &index) {
     if (!endpoint.voice) return;
     auto &voice = *endpoint.voice;
     if (voice.by_tick.empty()) prepare_voice(voice, index.poll);
     const auto tick = index.measures[endpoint.key.measure()]->tick() + endpoint.key.frac();
-    const auto it = std::ranges::lower_bound(voice.by_tick, tick, {}, [&](std::size_t slot) { return voice.slots[slot].before.tick; });
+    const auto it = base::lower_bound(voice.by_tick.begin(), voice.by_tick.end(), tick,
+                                      [&](base::usize slot, const Fraction &value) { return voice.slots[slot].before.tick < value; });
     const auto slot = it == voice.by_tick.end() ? voice.slots.size() - 1 : *it;
     charge(2 * sizeof(VoiceEvent));
     voice.events.push_back({pair, slot, start});
@@ -590,8 +594,8 @@ void emit_move(Voice &voice, const Slot &slot, Cursor &cursor, const Cursor &tar
     require(cursor == target, "4.70 voice move changed during serialization");
 }
 
-void emit_voice(Voice &voice, const Row &row, std::vector<Pair> &pairs, Poll poll) {
-    std::ranges::sort(voice.events, [&](const VoiceEvent &a, const VoiceEvent &b) {
+void emit_voice(Voice &voice, const Row &row, base::Vec<Pair> &pairs, Poll poll) {
+    base::sort(voice.events.begin(), voice.events.end(), [&](const VoiceEvent &a, const VoiceEvent &b) {
         poll();
         if (a.slot != b.slot) return a.slot < b.slot;
         const auto &left = a.start ? pairs[a.pair].start : pairs[a.pair].end;
@@ -605,9 +609,9 @@ void emit_voice(Voice &voice, const Row &row, std::vector<Pair> &pairs, Poll pol
         const auto &end = event.start ? pair.start : pair.end;
         return Cursor{row.measure->tick() + end.key.frac(), end.key.track()};
     };
-    std::size_t event = 0;
+    base::usize event = 0;
     auto cursor = voice.slots.front().before;
-    for (std::size_t i = 0; i < voice.slots.size(); ++i) {
+    for (base::usize i = 0; i < voice.slots.size(); ++i) {
         poll();
         const auto &slot = voice.slots[i];
         require(cursor == slot.before, "4.70 connector insertion changed an original voice checkpoint");
@@ -633,8 +637,8 @@ void emit_voice(Voice &voice, const Row &row, std::vector<Pair> &pairs, Poll pol
     }
 }
 
-void emit_pairs(ScoreIndex &index, std::vector<Pair> &pairs, std::vector<EmittedBody> &bodies) {
-    for (std::size_t i = 0; i < pairs.size(); ++i) {
+void emit_pairs(ScoreIndex &index, base::Vec<Pair> &pairs, base::Vec<EmittedBody> &bodies) {
+    for (base::usize i = 0; i < pairs.size(); ++i) {
         index.poll();
         auto &pair = pairs[i];
         if (pair.start.voice)
@@ -662,7 +666,7 @@ void emit_pairs(ScoreIndex &index, std::vector<Pair> &pairs, std::vector<Emitted
     }
 }
 
-void rebase_links(pugi::xml_node root, const std::vector<EmittedBody> &bodies, Poll poll) {
+void rebase_links(pugi::xml_node root, base::Span<const EmittedBody> bodies, Poll poll) {
     const auto hash_node = [](pugi::xml_node node) { return node.hash_value(); };
     muse::HashMap<pugi::xml_node, const Spanner *, decltype(hash_node)> by_node;
     for (const auto &[body, spanner] : bodies) {
@@ -673,18 +677,21 @@ void rebase_links(pugi::xml_node root, const std::vector<EmittedBody> &bodies, P
     }
     if (by_node.empty()) return;
 
-    const auto hash = [](const auto &key) { return muse::Hash<const LinkedObjects *>{}(key.first) ^ static_cast<std::size_t>(key.second); };
-    muse::HashMap<std::pair<const LinkedObjects *, ElementType>, const Spanner *, decltype(hash)> earliest;
+    const auto hash = [](const auto &key) { return muse::Hash<const LinkedObjects *>{}(key.first) ^ static_cast<base::usize>(key.second); };
+    muse::HashMap<base::Pair<const LinkedObjects *, ElementType>, const Spanner *, decltype(hash)> earliest;
     const auto visit = [&](const auto &self, pugi::xml_node node) -> void {
         poll();
         if (auto found = by_node.find(node); found != by_node.end()) {
             node.remove_child("linkedTo");
             const auto *spanner = found->second;
             if (const auto *links = spanner->links()) {
-                const auto [first, inserted] = earliest.try_emplace({links, spanner->type()}, spanner);
+                const auto [first, inserted] = earliest.try_emplace(base::Pair{links, spanner->type()}, spanner);
                 if (!inserted) {
                     charge(192);
-                    node.insert_child_after("linkedTo", node.child("eid")).text().set(first->second->eid().to_std_string().c_str());
+                    char eid_buf[EID::max_str_size + 1];
+                    char *eid_end = first->second->eid().to_chars(eid_buf, eid_buf + EID::max_str_size);
+                    *eid_end = '\0';
+                    node.insert_child_after("linkedTo", node.child("eid")).text().set(eid_buf);
                 }
             }
             return;
@@ -704,18 +711,18 @@ bool is_legacy_connector(base::StrView type, base::StrView receiver) {
 
 base::Vec<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, base::Span<Score *const> scores, Poll poll) {
     base::Vec<ConnectorIssue> issues;
-    std::vector<EmittedBody> bodies;
-    std::vector<pugi::xml_node> nodes{root.child("Score")};
-    for (std::size_t i = 0; i < nodes.size(); ++i) {
+    base::Vec<EmittedBody> bodies;
+    base::Vec<pugi::xml_node> nodes = base::Vec<pugi::xml_node>::of(root.child("Score"));
+    for (base::usize i = 0; i < nodes.size(); ++i) {
         for (auto score : nodes[i].children("Score")) nodes.push_back(score);
         poll();
         auto xml = nodes[i];
-        const auto eid = EID::from_std_string(std::string_view(xml.child_value("eid")));
+        const auto eid = EID::from_std_string(base::StrView(xml.child_value("eid")));
         const auto found = base::find_if(scores.begin(), scores.end(), [&](const Score *score) { return score->eid() == eid; });
         require(eid.is_valid() && found != scores.end(), "Missing 5.00 score identity");
         ScoreIndex index{**found, poll, {}, {}, {}, {}, {}};
         index_score(index, xml);
-        std::vector<Pair> pairs;
+        base::Vec<Pair> pairs;
         plan_score(index, xml, pairs, issues);
         if (!issues.empty()) return issues;
         emit_pairs(index, pairs, bodies);

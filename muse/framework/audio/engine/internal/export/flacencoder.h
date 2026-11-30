@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <memory>
+#include <base/box.h>
 
 #include "audioencoder.h"
 
@@ -46,6 +46,6 @@ struct FlacEncoder {
 
 private:
     SoundTrackFormat format_;
-    std::unique_ptr<FlacHandler> flac_;
+    base::Box<FlacHandler> flac_;
 };
 } // namespace muse::audio::encode

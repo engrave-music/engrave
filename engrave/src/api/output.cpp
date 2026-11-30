@@ -1,6 +1,5 @@
 #include <atomic>
 #include <cstdio>
-#include <deque>
 #include <exception>
 #include <limits>
 
@@ -91,7 +90,7 @@ struct PngEncoders {
                 work.wait(lock, [&] { return stop.load(std::memory_order_relaxed) || closed || !queue.empty(); });
                 if (stop.load(std::memory_order_relaxed) || queue.empty()) return;
                 raster = base::move(queue.front());
-                queue.pop_front();
+                queue.erase(queue.begin());
             }
             const base::usize bytes = raster.bytes();
             const auto index = static_cast<base::usize>(raster.page - first);
@@ -139,7 +138,7 @@ struct PngEncoders {
     std::atomic<bool> stop{false};
     std::atomic<base::u64> encoded_bytes{0};
     // Guarded by mutex. in_flight counts surfaces queued or being encoded.
-    std::deque<music::PngRaster> queue;
+    base::Vec<music::PngRaster> queue;
     base::usize in_flight = 0, in_flight_bytes = 0;
     bool closed = false;
     bool limit_exceeded = false;

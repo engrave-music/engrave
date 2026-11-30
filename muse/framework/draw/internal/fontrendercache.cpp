@@ -21,10 +21,11 @@
  */
 #include "fontrendercache.h"
 
-#include <array>
 #include <charconv>
 #include <limits>
-#include <string_view>
+
+#include <base/array.h>
+#include <base/str_view.h>
 
 #include "global/io/dir.h"
 #include "global/io/file.h"
@@ -71,7 +72,7 @@ void FontRenderCache::update_cache_revision() {
         muse::io::File revision_file(revision_path);
         if (revision_file.open(muse::io::IODevice::READ_ONLY)) {
             const muse::ByteArray data = revision_file.read_all();
-            is_need_clear = std::string_view(data.const_char(), data.size()) != cache_revision_;
+            is_need_clear = base::StrView(data.const_char(), data.size()) != base::StrView(cache_revision_);
         }
     }
 
@@ -104,7 +105,7 @@ void FontRenderCache::update_cache_revision() {
 }
 
 static std::string real_to_string(double n) {
-    std::array<char, 32> buf{};
+    base::Array<char, 32> buf{};
     const auto [last, ec] =
         std::to_chars(buf.data(), buf.data() + buf.size(), n, std::chars_format::scientific, std::numeric_limits<double>::max_digits10);
     IF_ASSERT_FAILED(ec == std::errc{}) { return {}; }
@@ -128,22 +129,26 @@ static std::string key_to_string(const FaceKey &face, glyph_idx_t glyph_idx) {
     return str;
 }
 
-static std::array<std::string, cache_info_param_count> cache_info_params(const GlyphImage &image) {
-    return {
-        std::to_string(image.sdf.width), std::to_string(image.sdf.height),   real_to_string(image.rect.x()),
-        real_to_string(image.rect.y()),  real_to_string(image.rect.width()), real_to_string(image.rect.height()),
+static base::Array<std::string, cache_info_param_count> cache_info_params(const GlyphImage &image) {
+    return {{
+        std::to_string(image.sdf.width),
+        std::to_string(image.sdf.height),
+        real_to_string(image.rect.x()),
+        real_to_string(image.rect.y()),
+        real_to_string(image.rect.width()),
+        real_to_string(image.rect.height()),
         real_to_string(image.range),
-    };
+    }};
 }
 
 static std::string cache_info_to_string(const GlyphImage &image) {
     std::string str;
-    const std::array<std::string, cache_info_param_count> params = cache_info_params(image);
+    const base::Array<std::string, cache_info_param_count> params = cache_info_params(image);
     for (size_t i = 0; i < params.size(); ++i) {
         if (i > 0) {
             str += "|";
         }
-        str += params.at(i);
+        str += params[i];
     }
     return str;
 }
@@ -207,7 +212,7 @@ GlyphImage FontRenderCache::load(const FaceKey &face, glyph_idx_t glyph_idx) con
     GlyphImage image;
     image.sdf.bitmap = file.read_all();
     image.sdf.width = info.width;
-    image.sdf.hash = std::hash<std::string_view>{}({reinterpret_cast<const char *>(image.sdf.bitmap.data()), image.sdf.bitmap.size()});
+    image.sdf.hash = base::StrView(reinterpret_cast<const char *>(image.sdf.bitmap.data()), image.sdf.bitmap.size()).hash();
     image.sdf.height = info.height;
     image.rect = info.rect;
     image.range = info.range;

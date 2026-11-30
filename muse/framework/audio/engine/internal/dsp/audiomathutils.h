@@ -26,6 +26,8 @@
 #include <cstdlib>
 #include <limits>
 
+#include <base/algo.h>
+
 #include "audio/common/audiotypes.h"
 
 namespace muse::audio::dsp {
@@ -57,7 +59,7 @@ inline void multiply_samples(float *buffer, const audioch_t &audio_channels_coun
 template <typename T>
 constexpr T convert_float_samples(const float value, const int bits) {
     const int64_t max_val = (1LL << (bits - 1)) - 1LL;
-    const float clamped_value = std::clamp(value, -1.0f, 1.0f);
+    const float clamped_value = base::clamp(value, -1.0f, 1.0f);
     const float scaled_value = clamped_value * max_val;
     return static_cast<T>(std::round(scaled_value));
 }

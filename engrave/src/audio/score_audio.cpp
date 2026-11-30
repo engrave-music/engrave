@@ -9,7 +9,6 @@
 
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/optional.h>
@@ -100,9 +99,9 @@ base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             ScoreAudioTrackInfo info;
             info.id = id;
             info.part_id = base::String(part->id().to_std_string());
-            info.instrument_id = base::String(id.instrument_id.to_std_string());
-            info.part_name = base::String(part->part_name().to_std_string());
-            info.instrument_name = base::String(instrument->track_name().to_std_string());
+            info.instrument_id = id.instrument_id.to_base_string();
+            info.part_name = part->part_name().to_base_string();
+            info.instrument_name = instrument->track_name().to_base_string();
             info.chord_symbols = false;
             info.part_index = part_index;
             result.push_back(base::move(info));
@@ -112,8 +111,8 @@ base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             ScoreAudioTrackInfo info;
             info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
             info.part_id = base::String(part->id().to_std_string());
-            info.instrument_id = base::String(info.id.instrument_id.to_std_string());
-            info.part_name = base::String(part->part_name().to_std_string());
+            info.instrument_id = info.id.instrument_id.to_base_string();
+            info.part_name = part->part_name().to_base_string();
             // Mirror PlaybackController's mixer title for the pseudo track.
             info.instrument_name = "Chords." + info.part_name;
             info.chord_symbols = true;
@@ -160,7 +159,7 @@ bool json_nesting_ok(base::StrView text, base::usize max_depth = 64) {
 
 namespace {
 
-const muse::ZipReader::FileInfo *find_zip_entry(const std::vector<muse::ZipReader::FileInfo> &entries, base::StrView name) {
+const muse::ZipReader::FileInfo *find_zip_entry(base::Span<const muse::ZipReader::FileInfo> entries, base::StrView name) {
     for (const auto &entry : entries) {
         if (base::StrView(entry.file_path.to_std_string()) == name) {
             return &entry;
@@ -169,7 +168,7 @@ const muse::ZipReader::FileInfo *find_zip_entry(const std::vector<muse::ZipReade
     return nullptr;
 }
 
-base::Optional<glz::generic> read_audio_settings(muse::ZipReader &zip, const std::vector<muse::ZipReader::FileInfo> &entries,
+base::Optional<glz::generic> read_audio_settings(muse::ZipReader &zip, base::Span<const muse::ZipReader::FileInfo> entries,
                                                  base::StrView file_path) {
     const auto *entry = find_zip_entry(entries, file_path);
     if (!entry || entry->size > max_audio_settings_bytes) return base::nullopt;

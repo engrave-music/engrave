@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "offlinerendersession.h"
 
-#include <algorithm>
+#include <new>
+
+#include <base/algo.h>
+#include <base/utility.h>
 
 #include "audio/common/audioerrors.h"
 #include "log.h"
@@ -19,7 +22,7 @@ thread_local int OfflineRenderSession::fail_after_tracks = -1;
 
 OfflineRenderSession::OfflineRenderSession(const OutputSpec &spec, AudioResources &resources, const OfflineRenderSettings &config,
                                            muse::UniqueFn<void(const midi::Event &) const> sink)
-    : resources_(resources), config_(config), sink_(std::move(sink)), spec_(spec) {
+    : resources_(resources), config_(config), sink_(base::move(sink)), spec_(spec) {
     session_master_.set_playhead_position(nullptr);
     session_master_.set_output_spec(spec);
     outer_master_.set_output_spec(spec);
@@ -33,7 +36,7 @@ OfflineRenderSession::~OfflineRenderSession() {
         auto &timing = OfflineTiming::current();
         for (const auto &track : tracks_) {
             timing.synth_total += track.synth_seconds;
-            timing.synth_max_track = std::max(timing.synth_max_track, track.synth_seconds);
+            timing.synth_max_track = base::max(timing.synth_max_track, track.synth_seconds);
         }
         timing.synth_threads = synthesis_threads();
         timing.synth_tracks = tracks_.size();
@@ -43,7 +46,7 @@ OfflineRenderSession::~OfflineRenderSession() {
     tracks_.clear();
     // Account for the aux DSP teardown in the same phase as the former graph.
     reverb_.effects.clear();
-    std::vector<float>().swap(reverb_.slots[0].buffer);
+    reverb_.slots[0].buffer = {};
 }
 
 void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
@@ -54,11 +57,11 @@ void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
     for (const auto &entry : params.fx_chain) {
         const auto &fx = entry.second;
         if (!fx.is_valid() || fx.resource_meta.id != muse_reverb_id) continue;
-        auto effect = std::make_unique<fx::ReverbProcessor>(fx);
+        auto effect = base::make_box<fx::ReverbProcessor>(fx);
         effect->init(spec_);
         effect->set_output_spec(spec_);
         effect->set_mode(ProcessMode::IDLE);
-        track.effects.push_back(std::move(effect));
+        track.effects.push_back(base::move(effect));
     }
     track.control.set_volume(params.control.volume);
     track.control.set_pan(params.control.balance);
@@ -70,7 +73,7 @@ RetVal2<TrackId, TrackParams> OfflineRenderSession::add_track(const std::string 
                                                               const TrackParams &params) {
     using Result = RetVal2<TrackId, TrackParams>;
     Track track;
-    track.source = std::make_unique<FluidTrackSource>(resources_, config_, spec_, sink_, events);
+    track.source = base::make_box<FluidTrackSource>(resources_, config_, spec_, sink_, events);
     track.source->set_output_spec(spec_);
     track.source->apply_input_params(params.source);
     if (!track.source->initialized()) return Result::make_ret(make_ret(Err::INVALID_SYNTH));
@@ -80,7 +83,7 @@ RetVal2<TrackId, TrackParams> OfflineRenderSession::add_track(const std::string 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (fail_after_tracks == static_cast<int>(tracks_.size())) throw std::bad_alloc();
 #endif
-    tracks_.push_back(std::move(track));
+    tracks_.push_back(base::move(track));
     return Result::make_ok(++last_id_, params);
 }
 
@@ -111,7 +114,7 @@ void OfflineRenderSession::cancel_prefetch() noexcept {
 
 void OfflineRenderSession::set_parallelism(WorkerPool *pool, std::size_t threads) {
     pool_ = pool;
-    threads_ = std::max<std::size_t>(threads, 1);
+    threads_ = base::max<std::size_t>(threads, 1);
     granted_workers_.reset();
 }
 
@@ -126,16 +129,17 @@ bool OfflineRenderSession::serial_only() {
 }
 
 std::size_t OfflineRenderSession::active_tracks() const {
-    return static_cast<std::size_t>(std::ranges::count_if(tracks_, [](const Track &track) { return !track.control.muted(); }));
+    return static_cast<std::size_t>(
+        base::count_if(tracks_.begin(), tracks_.end(), [](const Track &track) { return !track.control.muted(); }));
 }
 
 std::size_t OfflineRenderSession::synthesis_threads() const {
     const std::size_t active = active_tracks();
     if (!pool_ || threads_ <= 1 || active <= 1 || serial_only()) return 1;
-    std::size_t effective = std::min(threads_, active);
+    std::size_t effective = base::min(threads_, active);
     if (granted_workers_) {
         if (*granted_workers_ == 0) return 1;
-        effective = std::min(effective, *granted_workers_);
+        effective = base::min(effective, *granted_workers_);
     }
     return effective;
 }
@@ -152,7 +156,7 @@ void OfflineRenderSession::process_track(Track &track, float *buffer, samples_t 
 
 void OfflineRenderSession::render_track(Track &track, samples_t frames, int slot, bool measure) {
     Slot &out = track.slots[slot];
-    std::fill_n(out.buffer.begin(), frames * spec_.audio_channel_count, 0.f);
+    base::fill(out.buffer.begin(), out.buffer.begin() + frames * spec_.audio_channel_count, 0.f);
     const base::TimePoint start = measure ? base::SteadyClock::now() : base::TimePoint{};
     process_track(track, out.buffer.data(), frames);
     if (measure) {
@@ -211,7 +215,7 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
         else
             order_.push_back(i);
     }
-    std::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) {
+    base::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) {
         return tracks_[a].last_seconds != tracks_[b].last_seconds ? tracks_[a].last_seconds > tracks_[b].last_seconds : a < b;
     });
     block_frames_ = frames;
@@ -239,7 +243,7 @@ void OfflineRenderSession::mix(float *out, samples_t frames, int slot) {
     reverb.processed = false;
     if (has_reverb_) {
         reverb.buffer.resize(size);
-        std::fill_n(reverb.buffer.begin(), size, 0.f);
+        base::fill(reverb.buffer.begin(), reverb.buffer.begin() + size, 0.f);
     }
     for (const auto &track : tracks_) {
         if (OfflineCancellation::requested()) return;

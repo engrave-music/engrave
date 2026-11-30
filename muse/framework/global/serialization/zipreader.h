@@ -22,8 +22,10 @@
 #ifndef MUSE_GLOBAL_ZIPREADER_H
 #define MUSE_GLOBAL_ZIPREADER_H
 
-#include <span>
 #include <vector>
+
+#include <base/box.h>
+#include <base/span.h>
 
 #include "global/io/iodevice.h"
 #include "global/io/path.h"
@@ -42,11 +44,14 @@ struct ZipReader {
         bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };
 
-    static bool starts_with_entry(const ByteArray &data, std::span<const uint8_t> name);
+    static bool starts_with_entry(const ByteArray &data, base::Span<const uint8_t> name);
 
     explicit ZipReader(const io::PathT &file_path);
     explicit ZipReader(io::IODevice *device);
     ~ZipReader();
+
+    ZipReader(const ZipReader &) = delete;
+    ZipReader &operator=(const ZipReader &) = delete;
 
     bool exists() const;
     void close();
@@ -58,7 +63,7 @@ struct ZipReader {
 
 private:
     struct Impl;
-    Impl *impl_ = nullptr;
+    base::Box<Impl> impl_;
     io::PathT file_path_;
 };
 

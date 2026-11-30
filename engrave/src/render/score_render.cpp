@@ -144,34 +144,39 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
     BoundedStream stream;
     stream.max_bytes = options.max_bytes;
     RenderTiming timing;
-    cairo_surface_t *raw = nullptr;
+    cairo_surface_t *surface = nullptr;
     if (format == "pdf")
-        raw = cairo_pdf_surface_create_for_stream(append_bytes, &stream, width, height);
+        surface = cairo_pdf_surface_create_for_stream(append_bytes, &stream, width, height);
     else if (format == "svg")
-        raw = cairo_svg_surface_create_for_stream(append_bytes, &stream, width, height);
+        surface = cairo_svg_surface_create_for_stream(append_bytes, &stream, width, height);
     else if (format == "png")
-        raw = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(std::ceil(width)), static_cast<int>(std::ceil(height)));
+        surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(std::ceil(width)), static_cast<int>(std::ceil(height)));
     else
         return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported render format"});
-    std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> surface(raw, cairo_surface_destroy);
+    auto surface_guard = base::make_defer([surface] {
+        if (surface) cairo_surface_destroy(surface);
+    });
     if (stream.limit_exceeded) {
         if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
         return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
-    check(cairo_surface_status(surface.get()));
-    std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(surface.get()), cairo_destroy);
-    check(cairo_status(context.get()));
+    check(cairo_surface_status(surface));
+    cairo_t *context = cairo_create(surface);
+    auto context_guard = base::make_defer([context] {
+        if (context) cairo_destroy(context);
+    });
+    check(cairo_status(context));
     // Vector surfaces start with an unbounded clip, which Cairo cannot enumerate.
-    cairo_rectangle(context.get(), 0, 0, std::ceil(width), std::ceil(height));
-    cairo_clip(context.get());
+    cairo_rectangle(context, 0, 0, std::ceil(width), std::ceil(height));
+    cairo_clip(context);
     if (format == "png" && !options.transparent) {
-        cairo_save(context.get());
-        cairo_set_source_rgb(context.get(), 1.0, 1.0, 1.0);
-        cairo_paint(context.get());
-        cairo_restore(context.get());
-        check(cairo_status(context.get()));
+        cairo_save(context);
+        cairo_set_source_rgb(context, 1.0, 1.0, 1.0);
+        cairo_paint(context);
+        cairo_restore(context);
+        check(cairo_status(context));
     }
-    auto provider = std::make_shared<muse::draw::CairoPainter>(context.get(), engine.assets().cairo_fonts(), dpi);
+    auto provider = std::make_shared<muse::draw::CairoPainter>(context, engine.assets().cairo_fonts(), dpi);
     {
         muse::draw::Painter painter(provider, "native-export");
         rendering::score::ScoreRenderer::ScorePaintOptions paint_options;
@@ -193,10 +198,10 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
         paint_options.on_new_page = [&] {
             poll_page(); // previous page drawn, before encoding it
             const auto encode_start = timing.begin_encode();
-            cairo_show_page(context.get());
+            cairo_show_page(context);
             timing.end_encode(encode_start);
             if (stream.limit_exceeded) throw PaintLimitExceeded{};
-            check(cairo_status(context.get()));
+            check(cairo_status(context));
             poll_page(); // before drawing the next page
         };
         paint_options.print_page_background = format == "pdf" ? true : options.draw_page_background;
@@ -217,12 +222,12 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
         return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"}); // final page drawn, before encoding
     if (stream.limit_exceeded)
         return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
-    check(cairo_status(context.get()));
+    check(cairo_status(context));
     if (raster) {
-        cairo_surface_flush(surface.get());
-        check(cairo_surface_status(surface.get()));
+        cairo_surface_flush(surface);
+        check(cairo_surface_status(surface));
         // The extra reference outlives this function's context and surface owners.
-        raster->surface = cairo_surface_reference(surface.get());
+        raster->surface = cairo_surface_reference(surface);
         raster->dpi = dpi;
         raster->seconds = timing.elapsed();
         return base::String();
@@ -230,17 +235,17 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
     const auto final_encode_start = timing.begin_encode();
     cairo_status_t write_status = CAIRO_STATUS_SUCCESS;
     if (format == "png")
-        write_status = cairo_surface_write_to_png_stream(surface.get(), append_bytes, &stream);
+        write_status = cairo_surface_write_to_png_stream(surface, append_bytes, &stream);
     else
-        cairo_show_page(context.get());
-    cairo_surface_finish(surface.get());
+        cairo_show_page(context);
+    cairo_surface_finish(surface);
     timing.end_encode(final_encode_start);
     if (stream.limit_exceeded) {
         if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
         return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
     check(write_status);
-    check(cairo_surface_status(surface.get()));
+    check(cairo_surface_status(surface));
     const int report_first = format == "pdf" ? first_page_value : options.page;
     const int report_last = format == "pdf" ? last_page_value : options.page;
     timing.report(format, report_first, report_last, dpi, stream.bytes.size());
@@ -300,21 +305,23 @@ base::usize PngRaster::bytes() const noexcept {
 
 PngRaster::EncodedPage PngRaster::encode(base::Optional<base::u64> max_bytes, std::atomic<base::u64> *shared_bytes,
                                          const std::atomic<bool> *shared_stop) {
-    const std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> surface(base::exchange(surface_, nullptr),
-                                                                                     cairo_surface_destroy);
+    cairo_surface_t *surface = base::exchange(surface_, nullptr);
+    auto surface_guard = base::make_defer([surface] {
+        if (surface) cairo_surface_destroy(surface);
+    });
     if (!surface) throw std::runtime_error("PNG page has no surface");
     const auto start = RenderTiming::enabled() ? base::SteadyClock::now() : base::TimePoint{};
     BoundedStream stream;
     stream.max_bytes = max_bytes;
     stream.shared_bytes = shared_bytes;
     stream.shared_stop = shared_stop;
-    const cairo_status_t write_status = cairo_surface_write_to_png_stream(surface.get(), append_bytes, &stream);
-    cairo_surface_finish(surface.get());
+    const cairo_status_t write_status = cairo_surface_write_to_png_stream(surface, append_bytes, &stream);
+    cairo_surface_finish(surface);
     if (RenderTiming::enabled()) encode_seconds = (base::SteadyClock::now() - start).as_s_f64();
     if (stream.limit_exceeded) return {EncodeStatus::LIMIT_EXCEEDED, {}};
     if (stream.stopped) return {EncodeStatus::STOPPED, {}};
     check(write_status);
-    check(cairo_surface_status(surface.get()));
+    check(cairo_surface_status(surface));
     return {EncodeStatus::OK, base::move(stream.bytes)};
 }
 

@@ -3,7 +3,6 @@
 #include "score_query.h"
 
 #include <stdexcept>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/fmt.h>
@@ -207,7 +206,7 @@ base::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Pa
                             }
                         }
                         if (detect_cross_region && !cross_region && is_spanned) {
-                            const auto crosses = [&](const std::vector<Spanner *> &spanners) {
+                            const auto crosses = [&](base::Span<Spanner *const> spanners) {
                                 for (Spanner *spanner : spanners) {
                                     if (!spanner) continue;
                                     EngravingItem *start = spanner->start_element();
@@ -242,7 +241,7 @@ ScoreRegionView query_score_region(mu::engraving::MasterScore *score, const Scor
         throw std::invalid_argument("Score region exceeds the 128-measure query bound");
     if (region.voice && *region.voice >= ::mu::engraving::voices) throw std::invalid_argument("Score region voice must be in 0..3");
 
-    const std::vector<Part *> &parts = score->parts();
+    const auto &parts = score->parts();
     if (region.part_index >= parts.size()) throw std::invalid_argument("Score region part index is out of range");
     Part *part = parts[region.part_index];
 

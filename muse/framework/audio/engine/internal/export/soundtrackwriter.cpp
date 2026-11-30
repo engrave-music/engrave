@@ -22,7 +22,6 @@
 
 #include "soundtrackwriter.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <exception>
 
@@ -90,7 +89,7 @@ struct SoundTrackWriter::AsyncEncoder {
     enum class Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
 
     struct Slot {
-        std::vector<float> samples;
+        base::Vec<float> samples;
         samples_t frames = 0;
         bool silent = false;
         // Calling thread only: the frame count block_completed reports for this block.
@@ -325,7 +324,7 @@ SoundTrackWriter::SoundTrackWriter(io::IODevice &dst_device, const SoundTrackFor
                                    engine::OfflineRenderSession *source, muse::UniqueFn<void(uint64_t) const> block_completed,
                                    muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const> encoder_factory,
                                    muse::UniqueFn<bool() const> cancelled, std::atomic<bool> *encoder_stop)
-    : cancelled_(std::move(cancelled)), source_(std::move(source)), block_completed_(std::move(block_completed)), dst_device_(&dst_device),
+    : cancelled_(base::move(cancelled)), source_(source), block_completed_(base::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {
     if (!source_) {
         return;
@@ -335,7 +334,7 @@ SoundTrackWriter::SoundTrackWriter(io::IODevice &dst_device, const SoundTrackFor
     const OutputSpec &output_spec = format.output_spec;
 
     auto duration_to_samples = [&](const secs_t &duration) {
-        const double sec = std::max(0.0, duration.raw());
+        const double sec = base::max(0.0, duration.raw());
         return static_cast<samples_t>(std::llround(sec * static_cast<double>(output_spec.sample_rate)));
     };
 
@@ -478,7 +477,7 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
 
     for (const auto &phase : phases) {
         while (frames_written < phase.end && !poll_cancellation()) {
-            const samples_t chunk = static_cast<samples_t>(std::min<uint64_t>(render_step_, phase.end - frames_written));
+            const samples_t chunk = static_cast<samples_t>(base::min<uint64_t>(render_step_, phase.end - frames_written));
 
             float *buffer = sink.acquire(phase.silent);
             // The encoder ended early; the caller reports its outcome.
@@ -487,12 +486,12 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
             if (!phase.silent || base::is_same_v<Sink, SerialSink>) {
                 //! NOTE The mixer mixes additively and relies on the caller to zero the output buffer
                 //! (real time does this via AudioEngine::fillSilent), so clear it before each block.
-                std::fill_n(buffer, block_size, 0.f);
+                base::fill(buffer, buffer + block_size, 0.f);
             }
             if (!phase.silent) {
                 // Never prefetch past the audio data, so the final partial block keeps its size.
                 const samples_t next_start = frames_written + chunk;
-                const samples_t next = next_start < audio_end ? std::min<samples_t>(render_step_, audio_end - next_start) : 0;
+                const samples_t next = next_start < audio_end ? base::min<samples_t>(render_step_, audio_end - next_start) : 0;
                 OfflineTimer timer(OfflineTiming::current().render);
                 source_->process(buffer, chunk, next);
             }

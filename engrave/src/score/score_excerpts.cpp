@@ -107,7 +107,7 @@ base::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
         throw std::invalid_argument("list_score_excerpts: score is null");
     }
 
-    const std::vector<Excerpt *> &excerpts = score->excerpts();
+    const auto &excerpts = score->excerpts();
     base::Vec<ExcerptInfo> result;
     result.reserve(excerpts.size());
     for (base::usize i = 0; i < excerpts.size(); ++i) {
@@ -118,7 +118,7 @@ base::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
 
         ExcerptInfo info;
         info.id = static_cast<int>(i);
-        info.title = base::String(excerpt->name().to_std_string());
+        info.title = excerpt->name().to_base_string();
         info.part_ids.reserve(excerpt->parts().size());
         for (const Part *part : excerpt->parts()) {
             if (part) {
@@ -141,7 +141,7 @@ Score *select_score(MasterScore *score, int excerpt_id) {
     }
     if (excerpt_id == -1) return score;
 
-    const std::vector<Excerpt *> &excerpts = score->excerpts();
+    const auto &excerpts = score->excerpts();
     if (static_cast<base::usize>(excerpt_id) >= excerpts.size()) {
         throw std::out_of_range("select_score: excerpt id is out of range");
     }

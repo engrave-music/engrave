@@ -22,12 +22,15 @@
 #include "samplerateconvertor.h"
 
 #include <cmath>
+#include <limits>
+
+#include <base/algo.h>
 
 #include "log.h"
 
 using namespace muse::audio::engine;
 
-SampleRateConvertor::SampleRateConvertor(const std::vector<float> &data, unsigned int channels_count, unsigned int sample_rate_in,
+SampleRateConvertor::SampleRateConvertor(const base::Vec<float> &data, unsigned int channels_count, unsigned int sample_rate_in,
                                          unsigned int sample_rate_out)
     : data_(data), fir_(), channels_count_(channels_count), sample_rate_in_(sample_rate_in), sample_rate_out_(sample_rate_out) {
     fir_.resize(::muse::audio::engine::SampleRateConvertor::fir_length, 0);
@@ -35,8 +38,8 @@ SampleRateConvertor::SampleRateConvertor(const std::vector<float> &data, unsigne
     init_window();
 }
 
-std::vector<float> SampleRateConvertor::convert() {
-    std::vector<float> out;
+base::Vec<float> SampleRateConvertor::convert() {
+    base::Vec<float> out;
     auto result_samples = data_.size() * sample_rate_out_ / (channels_count_ * sample_rate_in_);
 
     out.resize(result_samples * channels_count_);
@@ -100,7 +103,7 @@ float SampleRateConvertor::y_sinc(unsigned int sample, unsigned int channel) con
         if (current_sample < 0 || current_sample * channels_count_ + channel >= data_.size()) {
             continue;
         }
-        out += data_.at(current_sample * channels_count_ + channel) * sinc(current_output_sample_time - current_input_sample_time);
+        out += data_[current_sample * channels_count_ + channel] * sinc(current_output_sample_time - current_input_sample_time);
     }
     return out;
 }
@@ -109,7 +112,7 @@ float SampleRateConvertor::y_fir(unsigned int sample, unsigned int channel) cons
     auto x = [this, &channel](int m) -> float {
         int pos = m * m_ / l_ * channels_count_ + channel;
         if (pos >= 0 && pos < static_cast<int>(data_.size())) {
-            return data_.at(pos);
+            return data_[pos];
         }
         return 0.f;
     };
@@ -150,7 +153,7 @@ inline double zero_bessel(double x) {
 }
 
 void SampleRateConvertor::init_window() {
-    int max = std::max(sample_rate_in_, sample_rate_out_), min = std::min(sample_rate_in_, sample_rate_out_);
+    int max = base::max(sample_rate_in_, sample_rate_out_), min = base::min(sample_rate_in_, sample_rate_out_);
     int max_common_divider = 1;
     while (max % min != 0) {
         max_common_divider = max % min;
@@ -159,7 +162,7 @@ void SampleRateConvertor::init_window() {
     }
     m_ = sample_rate_in_ / max_common_divider;
     l_ = sample_rate_out_ / max_common_divider;
-    double f_stop = std::min(sample_rate_in_, sample_rate_out_) / 2, f_intermediate_sample_rate = sample_rate_in_ * m_,
+    double f_stop = base::min(sample_rate_in_, sample_rate_out_) / 2, f_intermediate_sample_rate = sample_rate_in_ * m_,
            attenuation = 96 /*dB*/;
     int M = ::muse::audio::engine::SampleRateConvertor::fir_length;
     int np = (M - 1) / 2;
@@ -188,6 +191,6 @@ double SampleRateConvertor::sinc(double value) const {
         return 1.f;
     }
     double sinc_arg = M_PI * value * sample_rate_in_;
-    double gain = std::min(1.0, sample_rate_out_ / static_cast<double>(sample_rate_in_));
+    double gain = base::min(1.0, sample_rate_out_ / static_cast<double>(sample_rate_in_));
     return gain * std::sin(sinc_arg) / sinc_arg;
 }

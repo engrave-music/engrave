@@ -747,13 +747,13 @@ struct Event {
                     //D2.3
                     case Opcode::ASSIGNABLE_CONTROLLER:
                     case Opcode::REGISTERED_CONTROLLER: {
-                        std::vector<base::Pair<uint8_t, uint32_t>> control_changes = {
+                        const base::Array<base::Pair<uint8_t, uint32_t>, 4> control_changes = {{
                             {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 101 : 99), bank()},
                             {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 100 : 98), index()},
                             {6, data() >> 25},               // first 7 bits
                             {38, (data() & 0x1FC0000) >> 18} // second 7 bits
-                        };
-                        for (auto &c : control_changes) {
+                        }};
+                        for (const auto &c : control_changes) {
                             auto e = basic10_event;
                             e.set_opcode(Opcode::CONTROL_CHANGE);
                             e.set_index(c.first);

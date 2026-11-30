@@ -1,7 +1,6 @@
 #include "engrave/src/api/handles.h"
 
 #include <limits>
-#include <numeric>
 #include <variant>
 
 #include <base/algo.h>
@@ -71,7 +70,7 @@ base::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
     // exact terms so an equivalent representable address can still be returned.
     const auto bits = static_cast<base::u64>(num);
     const auto magnitude = num < 0 ? base::u64{0} - bits : bits;
-    const auto divisor = std::gcd(magnitude, static_cast<base::u64>(den));
+    const auto divisor = base::gcd(magnitude, static_cast<base::u64>(den));
     const auto reduced_num = magnitude / divisor;
     const auto reduced_den = static_cast<base::u64>(den) / divisor;
     const auto max_magnitude = static_cast<base::u64>(high) + (num < 0 ? 1u : 0u);
@@ -440,8 +439,8 @@ Result<Score *> select_score(MasterScore &master, const ScoreSel &selection) {
 
 base::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value) {
     if (value.den <= 0) return base::nullopt;
-    // Taking the remainder first keeps INT64_MIN out of std::gcd.
-    const auto divisor = std::gcd(value.num % value.den, value.den);
+    // Taking the remainder first keeps INT64_MIN out of base::gcd.
+    const auto divisor = base::gcd(value.num % value.den, value.den);
     value.num /= divisor;
     value.den /= divisor;
     if (value.num < std::numeric_limits<int>::min() || value.num > std::numeric_limits<int>::max() ||

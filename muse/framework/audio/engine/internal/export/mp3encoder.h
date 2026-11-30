@@ -23,8 +23,9 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
-#include <vector>
+
+#include <base/box.h>
+#include <base/vec.h>
 
 #include "audioencoder.h"
 
@@ -48,8 +49,8 @@ struct Mp3Encoder {
 
 private:
     SoundTrackFormat format_;
-    std::vector<std::uint8_t> output_buffer_;
-    std::unique_ptr<LameHandler> handler_;
+    base::Vec<std::uint8_t> output_buffer_;
+    base::Box<LameHandler> handler_;
     io::IODevice *dst_device_ = nullptr;
 };
 } // namespace muse::audio::encode

@@ -1,7 +1,5 @@
 #include <cmath>
 #include <cstdint>
-#include <string_view>
-#include <tuple>
 #include <variant>
 
 #include <base/algo.h>
@@ -138,10 +136,7 @@ base::Optional<ElementId> persisted_id(const EngravingObject &object) {
     return base::nullopt;
 }
 
-base::String token(muse::AsciiStringView value) {
-    const std::string_view sv(value);
-    return base::String(sv.data(), sv.size());
-}
+base::String token(muse::AsciiStringView value) { return base::String(value.ascii(), value.size()); }
 
 Position span_position(const Measure &measure, Tick tick, mu::engraving::track_idx_t track, const MeasureIndices &indices) {
     const auto found = indices.find(&measure);
@@ -192,9 +187,31 @@ bool mark_before(const MarkMusic &a, const MarkMusic &b) {
     return ma[1] < mb[1];
 }
 
-using LinkedMarkKey =
-    std::tuple<const mu::engraving::LinkedObjects *, mu::engraving::ElementType, const mu::engraving::Part *, base::i64, base::i64>;
-using LinkedMarkSet = muse::HashSet<LinkedMarkKey>;
+struct LinkedMarkKey {
+    const mu::engraving::LinkedObjects *links;
+    mu::engraving::ElementType type;
+    const mu::engraving::Part *part;
+    base::i64 num;
+    base::i64 den;
+
+    friend bool operator==(const LinkedMarkKey &, const LinkedMarkKey &) = default;
+};
+
+struct LinkedMarkKeyHash {
+    using is_avalanching = void;
+
+    base::u64 operator()(const LinkedMarkKey &key) const noexcept {
+        base::u64 h = muse::Hash<const void *>{}(key.links);
+        auto mix = [&](base::u64 v) { h = muse::Hash<base::u64>{}(h ^ (v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2))); };
+        mix(muse::Hash<base::i64>{}(static_cast<base::i64>(key.type)));
+        mix(muse::Hash<const void *>{}(key.part));
+        mix(muse::Hash<base::i64>{}(key.num));
+        mix(muse::Hash<base::i64>{}(key.den));
+        return h;
+    }
+};
+
+using LinkedMarkSet = muse::HashSet<LinkedMarkKey, LinkedMarkKeyHash>;
 
 struct MarkRead {
     MeasureMusic &bar;
@@ -234,7 +251,7 @@ Result<bool> first_linked_annotation(const EngravingItem &item, MarkScope scope,
     if (item.is_text_base() && !charge(read.work, mu::engraving::to_text_base(&item)->xml_text().size())) return music_limit();
     const auto tick = reduced(item.tick());
     const auto *part = scope == MarkScope::INSTRUMENT ? item.part() : nullptr;
-    return read.seen_links.emplace(links, item.type(), part, tick.num, tick.den).second;
+    return read.seen_links.insert(LinkedMarkKey{links, item.type(), part, tick.num, tick.den}).second;
 }
 
 Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRead &read) {

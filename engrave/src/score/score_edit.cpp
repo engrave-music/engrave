@@ -3,10 +3,7 @@
 #include "score_edit.h"
 
 #include <exception>
-#include <functional>
 #include <stdexcept>
-#include <string>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/optional.h>
@@ -67,16 +64,28 @@ EID parse_note_eid(base::StrView text) {
     if (separator == base::StrView::npos || separator == 0 || separator + 1 == text.size())
         throw std::invalid_argument("Malformed note id fields");
 
-    const std::string std_text(text.data(), text.size());
-    const EID eid = EID::from_std_string(std_text);
-    // fromStdString accepts non-canonical base64 such as leading zero digits;
+    const EID eid = EID::from_std_string(text);
+    // from_std_string accepts non-canonical base64 such as leading zero digits;
     // require an exact canonical round trip before it reaches the registry.
-    if (!eid.is_valid() || eid.to_std_string() != std_text) throw std::invalid_argument("Malformed note id encoding");
+    char canonical[EID::max_str_size];
+    char *canonical_end = eid.to_chars(canonical, canonical + sizeof(canonical));
+    if (!eid.is_valid() || base::StrView(canonical, static_cast<base::usize>(canonical_end - canonical)) != text)
+        throw std::invalid_argument("Malformed note id encoding");
     return eid;
 }
 
+struct EidHash {
+    using is_avalanching = void;
+
+    base::u64 operator()(const EID &eid) const noexcept {
+        const base::u64 h1 = muse::Hash<base::u64>{}(eid.first());
+        const base::u64 h2 = muse::Hash<base::u64>{}(eid.second());
+        return muse::Hash<base::u64>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
+    }
+};
+
 bool find_part_index(const Score *score, const Part *part, base::usize &index) {
-    const std::vector<Part *> &parts = score->parts();
+    const auto &parts = score->parts();
     for (base::usize i = 0; i < parts.size(); ++i) {
         if (parts[i] == part) {
             index = i;
@@ -216,22 +225,21 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     measure_indices.reserve(measures.size());
     for (base::usize i = 0; i < measures.size(); ++i) measure_indices.emplace(measures[i], i);
 
-    muse::HashSet<std::string> seen_ids;
+    muse::HashSet<base::StrView> seen_ids;
     base::Vec<EID> requested_eids;
     requested_eids.reserve(edit.changes.size());
     for (const PitchChange &request : edit.changes) {
         if (request.pitch < ::mu::engraving::min_pitch || request.pitch > ::mu::engraving::max_pitch)
             throw std::invalid_argument("Pitch must be in 0..127");
-        if (!seen_ids.emplace(request.note_id.data(), request.note_id.size()).second)
-            throw std::invalid_argument("Pitch edit contains a duplicate note id");
+        if (!seen_ids.insert(request.note_id).second) throw std::invalid_argument("Pitch edit contains a duplicate note id");
         requested_eids.push_back(parse_note_eid(request.note_id));
     }
 
     // Resolve IDs by walking the live master-score DOM rather than dereferencing
     // the EID registry directly: the registry does not remove deleted items
     // automatically, so a stale entry must never become an edit target.
-    const muse::HashSet<EID, std::hash<EID>> wanted(requested_eids.begin(), requested_eids.end());
-    muse::HashMap<EID, Note *, std::hash<EID>> live_notes;
+    const muse::HashSet<EID, EidHash> wanted(requested_eids.begin(), requested_eids.end());
+    muse::HashMap<EID, Note *, EidHash> live_notes;
     for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
         for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
             for (track_idx_t track = 0; track < score->ntracks(); ++track) {

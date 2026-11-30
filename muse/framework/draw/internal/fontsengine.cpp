@@ -21,7 +21,8 @@
  */
 #include "fontsengine.h"
 
-#include <utility>
+#include <base/algo.h>
+#include <base/utility.h>
 
 #include "fontface.h"
 #include "log.h"
@@ -54,7 +55,7 @@ static inline RectF scale_rect(const RectF &r, double scale) {
     return RectF(r.x() * scale, r.y() * scale, r.width() * scale, r.height() * scale);
 }
 
-static const FontFace *find_subtitution_font(char32_t ch, const std::vector<FontFace *> &subtitution_faces) {
+static const FontFace *find_subtitution_font(char32_t ch, const base::Vec<FontFace *> &subtitution_faces) {
     const FontFace *founded = nullptr;
     for (const FontFace *sub_face : subtitution_faces) {
         if (sub_face->glyph_index(ch) != 0) {
@@ -91,6 +92,8 @@ double FontsEngine::RequireFace::pixel_scale_for(const FontFace *loaded_face) co
     return static_cast<double>(require_key.pixel_size) / static_cast<double>(loaded_face->key().pixel_size);
 }
 
+FontsEngine::FontsEngine(music::RuntimeFontsDatabase &database) : database_(database) {}
+
 FontsEngine::~FontsEngine() { clear_loaded_faces(); }
 
 void FontsEngine::init() { render_cache_.init(); }
@@ -100,14 +103,7 @@ void FontsEngine::set_render_cache_dir_path(const io::PathT &path, const std::st
 }
 
 void FontsEngine::clear_loaded_faces() {
-    for (RequireFace *f : required_faces_) {
-        delete f;
-    }
     required_faces_.clear();
-
-    for (FontFace *f : loaded_faces_) {
-        delete f;
-    }
     loaded_faces_.clear();
 }
 
@@ -196,7 +192,7 @@ double FontsEngine::horizontal_advance(const Font &f, const std::u32string &text
     text_block.text = &text[0];
     text_block.lenght = static_cast<int>(text.size());
 
-    std::vector<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
+    base::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
         const FontFace *font_face = ff_block.face;
         if (!font_face) {
@@ -208,7 +204,7 @@ double FontsEngine::horizontal_advance(const Font &f, const std::u32string &text
         }
 
         const double pixel_scale = rf->pixel_scale_for(font_face);
-        std::vector<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
+        base::Vec<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
         for (const ShapedGlyph &g : glyphs) {
             advance += from_f26d6(g.x_advance) * pixel_scale;
         }
@@ -246,7 +242,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
     text_block.text = &text[0];
     text_block.lenght = static_cast<int>(text.size());
 
-    std::vector<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
+    base::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
         const FontFace *font_face = ff_block.face;
         if (!font_face) {
@@ -257,7 +253,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
             font_face = rf->face;
         }
 
-        std::vector<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
+        base::Vec<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
 
         for (const ShapedGlyph &g : glyphs) {
             FBBox bbox = font_face->glyph_bbox(g.idx);
@@ -274,12 +270,12 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
                 ymax = glyph_bottom;
                 has_glyph = true;
             } else {
-                rect.set_x(std::min(rect.x(), x));
-                xmax = std::max(xmax, glyph_right);
-                ymax = std::max(ymax, glyph_bottom);
+                rect.set_x(base::min(rect.x(), x));
+                xmax = base::max(xmax, glyph_right);
+                ymax = base::max(ymax, glyph_bottom);
             }
 
-            rect.set_y(std::min(rect.y(), y));
+            rect.set_y(base::min(rect.y(), y));
             x_offset += g.x_advance;
         }
     }
@@ -291,7 +287,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
     }
 
     rect.set_width(xmax - rect.x());
-    rect.set_height(std::max(rect.height(), ymax - rect.y()));
+    rect.set_height(base::max(rect.height(), ymax - rect.y()));
 
     return from_fb_box(rect, rf->pixel_scale());
 }
@@ -314,7 +310,7 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
     text_block.text = &text[0];
     text_block.lenght = static_cast<int>(text.size());
 
-    std::vector<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
+    base::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
         const FontFace *font_face = ff_block.face;
         if (!font_face) {
@@ -325,7 +321,7 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
             font_face = rf->face;
         }
 
-        std::vector<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
+        base::Vec<ShapedGlyph> glyphs = font_face->glyphs(ff_block.text.text, ff_block.text.lenght);
 
         for (const ShapedGlyph &g : glyphs) {
             FBBox bbox = font_face->glyph_bbox(g.idx);
@@ -342,10 +338,10 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
                 ymax = glyph_bottom;
                 has_glyph = true;
             } else {
-                rect.set_x(std::min(rect.x(), x));
-                rect.set_y(std::min(rect.y(), y));
-                xmax = std::max(xmax, glyph_right);
-                ymax = std::max(ymax, glyph_bottom);
+                rect.set_x(base::min(rect.x(), x));
+                rect.set_y(base::min(rect.y(), y));
+                xmax = base::max(xmax, glyph_right);
+                ymax = base::max(ymax, glyph_bottom);
             }
 
             x_offset += g.x_advance;
@@ -378,10 +374,10 @@ std::vector<GlyphImage> FontsEngine::render(const Font &f, const std::u32string 
 
 FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
                                                     bool is_symbol_mode) const {
-    for (FontFace *face : loaded_faces_) {
+    for (const base::Box<FontFace> &face : loaded_faces_) {
         if (face->key().data_key == actual_data_key && face->key().type == type && face->key().pixel_size == input_loaded_pixel_size &&
             face->is_symbol_mode() == is_symbol_mode) {
-            return face;
+            return face.get();
         }
     }
 
@@ -396,17 +392,15 @@ FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_da
     loaded_key.type = type;
     loaded_key.pixel_size = input_loaded_pixel_size;
 
-    FontFace *face = new FontFace();
-    IF_ASSERT_FAILED(face) { return nullptr; }
-
-    if (!face->load(loaded_key, std::move(font_data), is_symbol_mode)) {
+    base::Box<FontFace> face = base::make_box<FontFace>();
+    if (!face->load(loaded_key, base::move(font_data), is_symbol_mode)) {
         LOGE() << "failed load font face: " << actual_data_key.family().id();
-        delete face;
         return nullptr;
     }
 
-    loaded_faces_.push_back(face);
-    return face;
+    FontFace *face_ptr = face.get();
+    loaded_faces_.push_back(base::move(face));
+    return face_ptr;
 }
 
 FontFace *FontsEngine::sdf_font_face_for(const FontFace *layout_face) const {
@@ -438,9 +432,9 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
     }
 
     //! NOTE We are looking for the require font we need among the previously loaded ones
-    for (RequireFace *face : required_faces_) {
+    for (const base::Box<RequireFace> &face : required_faces_) {
         if (face->require_key == require_key && face->is_symbol_mode() == is_symbol_mode) {
-            return face;
+            return face.get();
         }
     }
 
@@ -454,7 +448,7 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
     }
 
     //! If we didn't find it, we create a new require font
-    RequireFace *new_font = new RequireFace();
+    base::Box<RequireFace> new_font = base::make_box<RequireFace>();
     new_font->require_key = require_key;
     new_font->actual_data_key = actual_data_key;
     new_font->face = face;
@@ -469,13 +463,14 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
         }
     }
 
-    required_faces_.push_back(new_font);
+    RequireFace *new_font_ptr = new_font.get();
+    required_faces_.push_back(base::move(new_font));
 
-    return new_font;
+    return new_font_ptr;
 }
 
-std::vector<FontsEngine::FontFaceTextBlock> FontsEngine::split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const {
-    std::vector<FontFaceTextBlock> text_blocks;
+base::Vec<FontsEngine::FontFaceTextBlock> FontsEngine::split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const {
+    base::Vec<FontFaceTextBlock> text_blocks;
 
     FontFaceTextBlock txt_block;
     txt_block.text.text = &text.text[0];

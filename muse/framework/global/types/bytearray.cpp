@@ -21,8 +21,9 @@
  */
 #include "types/bytearray.h"
 
-#include <algorithm>
 #include <cstring>
+
+#include <base/algo.h>
 
 using namespace muse;
 
@@ -107,9 +108,9 @@ uint8_t ByteArray::operator[](size_t pos) const { return at(pos); }
 
 uint8_t &ByteArray::operator[](size_t pos) { return data_.at(pos < size() ? pos : data_.size()); }
 
-ByteArray ByteArray::left(size_t len) const { return ByteArray(const_data(), std::min(len, size())); }
+ByteArray ByteArray::left(size_t len) const { return ByteArray(const_data(), base::min(len, size())); }
 
 ByteArray ByteArray::right(size_t len) const {
-    len = std::min(len, size());
+    len = base::min(len, size());
     return ByteArray(const_data() + size() - len, len);
 }

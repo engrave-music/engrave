@@ -21,6 +21,8 @@
  */
 #include "soundfontrepository.h"
 
+#include <base/utility.h>
+
 #include "fluidsynth/fluidsoundfontparser.h"
 #include "log.h"
 
@@ -42,7 +44,7 @@ bool SoundFontRepository::is_loading_sound_fonts() const { return loading_sound_
 const SoundFontsMap &SoundFontRepository::sound_fonts() const { return sound_fonts_; }
 
 void SoundFontRepository::set_on_sound_fonts_changed(muse::UniqueFn<void() const> on_sound_fonts_changed) {
-    on_sound_fonts_changed_ = std::move(on_sound_fonts_changed);
+    on_sound_fonts_changed_ = base::move(on_sound_fonts_changed);
 }
 
 void SoundFontRepository::notify_sound_fonts_changed() {
@@ -82,7 +84,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const Byt
     RetVal<SoundFontMeta> meta = FluidSoundFontParser::parse_sound_font(file_name);
 
     if (meta.ret) {
-        sound_fonts_.insert_or_assign(uri, std::move(meta.val));
+        sound_fonts_.insert_or_assign(uri, base::move(meta.val));
         LOGI() << "added sound font, uri: " << uri;
     } else {
         LOGE() << "Failed parse SoundFont presets for " << file_name << ": " << meta.ret.to_string();
@@ -107,7 +109,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         RetVal<SoundFontMeta> meta = FluidSoundFontParser::parse_sound_font(path);
 
         if (meta.ret) {
-            sound_fonts_.insert_or_assign(uri, std::move(meta.val));
+            sound_fonts_.insert_or_assign(uri, base::move(meta.val));
             LOGI() << "added sound font, uri: " << uri;
         } else {
             LOGE() << "Failed parse SoundFont presets for " << path << ": " << meta.ret.to_string();
@@ -129,9 +131,9 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
     }
 }
 
-void SoundFontRepository::load_sound_fonts(const std::vector<SoundFontUri> &uris) {
+void SoundFontRepository::load_sound_fonts(const base::Span<const SoundFontUri> uris) {
 
-    SoundFontsMap cache = std::move(sound_fonts_);
+    SoundFontsMap cache = base::move(sound_fonts_);
     sound_fonts_ = {};
     // Native loading is synchronous. Notify once after replacing the repository,
     // including an empty selection; no callback needs to retain the old cache.

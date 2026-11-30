@@ -198,7 +198,8 @@ struct Win32ErrorCategory final : std::error_category {
         const DWORD len = FormatMessageW(flags, nullptr, static_cast<DWORD>(ev), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                                          reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
         if (len == 0 || !buf) {
-            return "Win32 error " + std::to_string(static_cast<unsigned long>(static_cast<DWORD>(ev)));
+            const base::String msg = base::format("Win32 error {}", static_cast<unsigned long>(static_cast<DWORD>(ev)));
+            return std::string(msg.data(), msg.size());
         }
         std::wstring_view wide(buf, len);
         while (!wide.empty() && (wide.back() == L'\r' || wide.back() == L'\n' || wide.back() == L' ')) {
@@ -208,7 +209,8 @@ struct Win32ErrorCategory final : std::error_category {
         if (auto converted = from_wide(wide)) {
             out.assign(converted->data(), converted->size());
         } else {
-            out = "Win32 error " + std::to_string(static_cast<unsigned long>(static_cast<DWORD>(ev)));
+            const base::String msg = base::format("Win32 error {}", static_cast<unsigned long>(static_cast<DWORD>(ev)));
+            out.assign(msg.data(), msg.size());
         }
         LocalFree(buf);
         return out;

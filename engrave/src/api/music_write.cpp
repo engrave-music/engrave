@@ -1,8 +1,5 @@
 #include <limits>
-#include <numeric>
-#include <queue>
 #include <variant>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/expected.h>
@@ -66,7 +63,7 @@ Fraction public_fraction(Tick tick) {
 
 base::Optional<Tick> as_tick(Fraction value) {
     if (value.den <= 0 || value.num < 0) return base::nullopt;
-    const auto divisor = std::gcd(value.num, value.den);
+    const auto divisor = base::gcd(value.num, value.den);
     value.num /= divisor;
     value.den /= divisor;
     if (value.num > std::numeric_limits<int>::max() || value.den > std::numeric_limits<int>::max()) return base::nullopt;
@@ -393,9 +390,50 @@ struct LaneInterval {
 Result<void> check_overlaps(base::Vec<LaneInterval> &intervals) {
     base::sort(intervals.begin(), intervals.end(),
                [](const LaneInterval &a, const LaneInterval &b) { return a.track != b.track ? a.track < b.track : a.start < b.start; });
+
     // Report the first conflict in input order, including when several intervals nest.
-    const auto later_lane = [](const LaneInterval *a, const LaneInterval *b) { return a->lane > b->lane; };
-    std::priority_queue<const LaneInterval *, std::vector<const LaneInterval *>, decltype(later_lane)> active;
+    struct LaneMinHeap {
+        base::Vec<const LaneInterval *> heap;
+
+        bool empty() const noexcept { return heap.empty(); }
+
+        const LaneInterval *top() const noexcept { return heap.front(); }
+
+        void push(const LaneInterval *item) {
+            base::usize i = heap.size();
+            heap.push_back(item);
+            while (i > 0) {
+                const base::usize parent = (i - 1) / 2;
+                if (heap[parent]->lane <= heap[i]->lane) break;
+                base::swap(heap[parent], heap[i]);
+                i = parent;
+            }
+        }
+
+        void pop() {
+            const base::usize last = heap.size() - 1;
+            if (last == 0) {
+                heap.pop_back();
+                return;
+            }
+            heap[0] = heap[last];
+            heap.pop_back();
+            base::usize i = 0;
+            const base::usize n = heap.size();
+            for (;;) {
+                const base::usize left = 2 * i + 1;
+                if (left >= n) break;
+                base::usize smallest = left;
+                const base::usize right = left + 1;
+                if (right < n && heap[right]->lane < heap[left]->lane) smallest = right;
+                if (heap[i]->lane <= heap[smallest]->lane) break;
+                base::swap(heap[i], heap[smallest]);
+                i = smallest;
+            }
+        }
+    };
+
+    LaneMinHeap active;
     base::usize first_conflict = intervals.size();
     for (const auto &interval : intervals) {
         while (!active.empty() && (active.top()->track != interval.track || active.top()->end <= interval.start)) active.pop();

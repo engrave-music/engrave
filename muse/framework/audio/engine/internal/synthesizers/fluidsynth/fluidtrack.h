@@ -23,10 +23,10 @@
 #ifndef MUSE_AUDIO_FLUIDTRACK_H
 #define MUSE_AUDIO_FLUIDTRACK_H
 
-#include <memory>
-#include <optional>
-#include <span>
-#include <vector>
+#include <base/box.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/vec.h>
 
 #include "../../../offlinerendersettings.h"
 #include "../../midieventsink.h"
@@ -70,8 +70,8 @@ struct FluidTrack {
 
     Ret init(const OutputSpec &spec);
 
-    Ret add_sound_fonts(const std::vector<io::PathT> &sfonts);
-    void set_preset(const std::optional<midi::Program> &preset);
+    Ret add_sound_fonts(base::Span<const io::PathT> sfonts);
+    void set_preset(const base::Optional<midi::Program> &preset);
 
     std::string name() const;
     AudioSourceType type() const;
@@ -93,8 +93,8 @@ struct FluidTrack {
 
 private:
     struct KeyTuning {
-        std::vector<int> keys;
-        std::vector<double> pitches;
+        base::Vec<int> keys;
+        base::Vec<double> pitches;
 
         void add(int key, double tuning) {
             keys.push_back(key);
@@ -115,7 +115,7 @@ private:
 
     void do_flush_sound();
 
-    bool process_sequence(std::span<const engine::TimedMidiEvent> sequence, samples_t samples, float *buffer);
+    bool process_sequence(base::Span<const engine::TimedMidiEvent> sequence, samples_t samples, float *buffer);
     bool handle_event(const midi::Event &event);
 
     void update_expression_levels();
@@ -132,12 +132,12 @@ private:
     engine::AudioResources &resources_;
     OutputSpec output_spec_;
 
-    std::unique_ptr<Fluid> fluid_;
+    base::Box<Fluid> fluid_;
     engine::MidiEventSink midi_event_sink_ = nullptr;
 
     FluidSequencer sequencer_;
     muse::FlatSet<io::PathT> sfont_paths_;
-    std::optional<midi::Program> preset_;
+    base::Optional<midi::Program> preset_;
 
     KeyTuning tuning_;
 

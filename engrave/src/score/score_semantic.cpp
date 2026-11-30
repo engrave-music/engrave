@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_semantic.h"
 
-#include <algorithm>
 #include <cmath>
 #include <string>
-#include <tuple>
+
+#include <base/algo.h>
+#include <base/fmt.h>
+#include <base/string.h>
 
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
@@ -66,7 +68,10 @@ std::string plain(const muse::String &rich) {
     return TextBase::un_escape(text).to_std_string();
 }
 
-std::string fraction(const Fraction &f) { return std::to_string(f.numerator()) + "/" + std::to_string(f.denominator()); }
+std::string fraction(const Fraction &f) {
+    const base::String s = base::format("{}/{}", f.numerator(), f.denominator());
+    return std::string(s.data(), s.size());
+}
 
 // Same names as the MSCX grace tags parsed by scripts/test_roundtrip.py.
 const char *grace_kind(NoteType type) {
@@ -321,11 +326,14 @@ json part_json(const Part *part) {
 // reload does not preserve; order by position, then by content.
 void sort_items(json &items) {
     auto &values = items.get_array();
-    std::sort(values.begin(), values.end(), [](const json &a, const json &b) {
-        const auto key = [](const json &v) {
-            return std::make_tuple(json_value<int>(v, "tick", 0), json_value<int>(v, "track", 0), dump_json(v));
-        };
-        return key(a) < key(b);
+    base::sort(values.begin(), values.end(), [](const json &a, const json &b) {
+        const int tick_a = json_value<int>(a, "tick", 0);
+        const int tick_b = json_value<int>(b, "tick", 0);
+        if (tick_a != tick_b) return tick_a < tick_b;
+        const int track_a = json_value<int>(a, "track", 0);
+        const int track_b = json_value<int>(b, "track", 0);
+        if (track_a != track_b) return track_a < track_b;
+        return dump_json(a) < dump_json(b);
     });
 }
 

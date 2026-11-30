@@ -34,6 +34,7 @@
 #include <base/span.h>
 #include <base/traits.h>
 #include <base/utility.h>
+#include <base/vec.h>
 
 #include "global/flatmap.h"
 #include "sortedrange.h"
@@ -450,7 +451,7 @@ struct ArrangementPattern {
     }
 };
 
-using ArrangementPatternList = std::vector<ArrangementPattern>;
+using ArrangementPatternList = base::Vec<ArrangementPattern>;
 
 struct PitchPattern {
     using PitchOffsetMap = PitchCurve;
@@ -470,7 +471,7 @@ struct PitchPattern {
     bool operator==(const PitchPattern &other) const { return pitch_offset_map == other.pitch_offset_map; }
 };
 
-using PitchPatternList = std::vector<PitchPattern>;
+using PitchPatternList = base::Vec<PitchPattern>;
 
 using ExpressionCurve = ValuesCurve<dynamic_level_t>;
 
@@ -492,7 +493,7 @@ struct ExpressionPattern {
     bool operator==(const ExpressionPattern &other) const { return dynamic_offset_map == other.dynamic_offset_map; }
 };
 
-using ExpressionPatternList = std::vector<ExpressionPattern>;
+using ExpressionPatternList = base::Vec<ExpressionPattern>;
 
 struct ArticulationPatternSegment {
     ArrangementPattern arrangement_pattern;

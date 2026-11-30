@@ -24,6 +24,7 @@
 #include <cstring>
 
 #include "pugixml.hpp"
+#include <base/utility.h>
 
 #include "log.h"
 
@@ -37,10 +38,9 @@ struct XmlStreamReader::Xml {
     String custom_err;
 };
 
-XmlStreamReader::XmlStreamReader() { xml_ = new Xml(); }
+XmlStreamReader::XmlStreamReader() : xml_(base::make_box<Xml>()) {}
 
-XmlStreamReader::XmlStreamReader(IODevice *device) {
-    xml_ = new Xml();
+XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(base::make_box<Xml>()) {
     // Memory-backed devices already expose a stable synchronous input view.
     // pugi copies it before returning; do not copy a Buffer's entire payload.
     if (device->is_readable()) {
@@ -55,14 +55,11 @@ XmlStreamReader::XmlStreamReader(IODevice *device) {
     set_data(data);
 }
 
-XmlStreamReader::XmlStreamReader(const ByteArray &data) {
-    xml_ = new Xml();
-    set_data(data);
-}
+XmlStreamReader::XmlStreamReader(const ByteArray &data) : xml_(base::make_box<Xml>()) { set_data(data); }
 
 XmlStreamReader::XmlStreamReader(std::string_view data) : XmlStreamReader() { set_data(data); }
 
-XmlStreamReader::~XmlStreamReader() { delete xml_; }
+XmlStreamReader::~XmlStreamReader() = default;
 
 void XmlStreamReader::set_data(const ByteArray &data) { set_data(std::string_view(data.const_char(), data.size())); }
 
@@ -149,8 +146,8 @@ static XmlStreamReader::TokenType resolve_token(pugi::xml_node n, bool is_start_
     }
 }
 
-static std::pair<pugi::xml_node, XmlStreamReader::TokenType> resolve_node(pugi::xml_node current_node,
-                                                                          XmlStreamReader::TokenType current_token) {
+static base::Pair<pugi::xml_node, XmlStreamReader::TokenType> resolve_node(pugi::xml_node current_node,
+                                                                           XmlStreamReader::TokenType current_token) {
     if (current_token == XmlStreamReader::TokenType::START_ELEMENT) {
         pugi::xml_node child = current_node.first_child();
         if (child) {
@@ -202,13 +199,13 @@ XmlStreamReader::TokenType XmlStreamReader::read_next() {
         return token_;
     }
 
-    std::pair<pugi::xml_node, XmlStreamReader::TokenType> p = resolve_node(xml_->node, token_);
+    base::Pair<pugi::xml_node, XmlStreamReader::TokenType> p = resolve_node(xml_->node, token_);
 
     xml_->node = p.first;
     token_ = p.second;
 
     if (token_ == TokenType::DTD) {
-        try_parse_entity(xml_);
+        try_parse_entity(xml_.get());
     }
 
     return token_;
@@ -434,7 +431,7 @@ std::vector<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
         Attribute a;
         a.name = xa.name();
         a.value = String::from_utf8(xa.value());
-        attrs.push_back(std::move(a));
+        attrs.push_back(base::move(a));
     }
 
     return attrs;
@@ -467,7 +464,7 @@ String XmlStreamReader::text() const {
     if (xml_->node) {
         pugi::xml_node_type t = xml_->node.type();
         if (t == pugi::node_pcdata || t == pugi::node_cdata || t == pugi::node_comment) {
-            return node_value(xml_);
+            return node_value(xml_.get());
         }
     }
     return String();
@@ -488,7 +485,7 @@ String XmlStreamReader::read_text() {
         String result;
         while (1) {
             switch (read_next()) {
-                case CHARACTERS: result = node_value(xml_); break;
+                case CHARACTERS: result = node_value(xml_.get()); break;
                 case END_ELEMENT: return result;
                 case COMMENT: break;
                 case START_ELEMENT: break;

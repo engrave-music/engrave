@@ -24,7 +24,8 @@
 #define MUSE_AUDIO_SPARSEFIRFILTER_H
 
 #include <cassert>
-#include <vector>
+
+#include <base/vec.h>
 
 #include "circularsamplebuffer.h"
 
@@ -81,7 +82,7 @@ private:
         float gain_fact;
     };
 
-    std::vector<Impulse> impulses_;
+    base::Vec<Impulse> impulses_;
 
     int block_size_ = 0;
     int max_allowed_offset_ = 0;

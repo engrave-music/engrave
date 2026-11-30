@@ -28,22 +28,16 @@
 using namespace muse;
 
 struct ZipWriter::Impl {
-    ZipContainer *zip = nullptr;
+    base::Box<ZipContainer> zip;
     bool is_closed = false;
 };
 
-ZipWriter::ZipWriter(io::IODevice *device, Compression compression) {
-    device_ = device;
-    impl_ = new Impl();
-    impl_->zip = new ZipContainer(device_);
+ZipWriter::ZipWriter(io::IODevice *device, Compression compression) : impl_(base::make_box<Impl>()), device_(device) {
+    impl_->zip = base::make_box<ZipContainer>(device_);
     if (compression == Compression::STORE) impl_->zip->set_compression_policy(ZipContainer::NEVER_COMPRESS);
 }
 
-ZipWriter::~ZipWriter() {
-    close();
-    delete impl_->zip;
-    delete impl_;
-}
+ZipWriter::~ZipWriter() { close(); }
 
 void ZipWriter::flush() {}
 

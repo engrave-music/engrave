@@ -4,7 +4,6 @@
 #include <limits>
 #include <new>
 #include <stdexcept>
-#include <string_view>
 #include <variant>
 
 #include <base/algo.h>

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <memory>
-#include <optional>
 #include <string>
 #include <vector>
+
+#include <base/box.h>
+#include <base/optional.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/flatmap.h"
@@ -24,7 +25,7 @@ struct AudioResources {
 
     struct SoundFontResource {
         io::PathT path;
-        std::optional<midi::Program> preset = std::nullopt;
+        base::Optional<midi::Program> preset = base::nullopt;
         AudioResourceMeta meta;
     };
 
@@ -35,7 +36,7 @@ struct AudioResources {
     std::vector<AudioInputParams> font_inputs;
     std::string soundfont_uri;
     std::string soundfont_id;
-    std::unique_ptr<synth::SoundFontCache> cache;
+    base::Box<synth::SoundFontCache> cache;
     synth::SoundFontCache *previous_file_cache_bridge_ = nullptr;
 };
 

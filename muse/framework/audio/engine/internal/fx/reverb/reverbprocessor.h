@@ -25,8 +25,9 @@
 
 #include <cstdint>
 #include <string>
-#include <utility>
-#include <vector>
+
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "audio/common/audiotypes.h"
 
@@ -92,7 +93,7 @@ private:
 
     struct ParameterInfo {
         std::string name;
-        std::pair<float, float> range;
+        base::Pair<float, float> range;
     };
 
     void get_parameter_info(int32_t index, ParameterInfo &info);
@@ -111,14 +112,16 @@ private:
     struct Processor {
         struct Parameter {
             std::string name;
-            std::pair<float, float> value_range = {0.f, 1.f};
-            float current_value = 0.f;
+            base::Pair<float, float> value_range;
+            float current_value;
+
+            Parameter() : value_range{0.f, 1.f}, current_value(0.f) {}
         };
 
-        std::vector<Parameter> param;
+        base::Vec<Parameter> param;
 
         void allocate_parameters(int num);
-        void setup_parameter(int index, const std::string &name, std::pair<float, float> value_range, float initial_value);
+        void setup_parameter(int index, const std::string &name, base::Pair<float, float> value_range, float initial_value);
         bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, int32_t maximum_block_size);
 
         audioch_t audio_channels_count_value = 0;

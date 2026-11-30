@@ -21,6 +21,10 @@
  */
 #include "path.h"
 
+#include <base/array.h>
+#include <base/str_view.h>
+#include <base/utility.h>
+
 #include "fileinfo.h"
 #include "global/stringutils.h"
 
@@ -31,7 +35,7 @@ PathT::PathT(const String &s) : path_(s.to_std_string()) {}
 
 PathT::PathT(const std::string &s) : path_(s) {}
 
-PathT::PathT(std::string &&s) : path_(std::move(s)) {}
+PathT::PathT(std::string &&s) : path_(base::move(s)) {}
 
 PathT::PathT(const char *s) : path_(s ? s : "") {}
 
@@ -116,12 +120,13 @@ bool muse::io::is_allowed_file_name(const PathT &input_fn) {
     }
 
     // Check for device names in filenames
-    static const std::vector<std::string> devices = {"CON",  "PRN",  "AUX",  "NUL",  "COM0", "COM1", "COM2", "COM3",
-                                                     "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1",
-                                                     "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
+    static constexpr base::Array<base::StrView, 24> devices = {"CON",  "PRN",  "AUX",  "NUL",  "COM0", "COM1", "COM2", "COM3",
+                                                               "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1",
+                                                               "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
 
-    for (const std::string &s : devices) {
-        if (fn == s) {
+    const base::StrView fn_view(fn.data(), fn.size());
+    for (const base::StrView s : devices) {
+        if (fn_view == s) {
             return false;
         }
     }

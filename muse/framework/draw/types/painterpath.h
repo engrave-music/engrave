@@ -25,6 +25,8 @@
 
 #include <cmath>
 
+#include <base/vec.h>
+
 #include "bezier.h"
 #include "geometry.h"
 #include "global/realfn.h"
@@ -125,7 +127,7 @@ private:
     }
 
     inline bool is_closed() const {
-        const PainterPath::Element &first = elements_.at(c_start_);
+        const PainterPath::Element &first = elements_[c_start_];
         const PainterPath::Element &last = elements_.back();
         return first.x == last.x && first.y == last.y;
     }
@@ -144,7 +146,7 @@ private:
     bool convex_ = false;
     FillRule fill_rule_ = FillRule::ODD_EVEN_FILL;
 
-    std::vector<Element> elements_;
+    base::Vec<Element> elements_;
 
     friend struct Transform;
 };

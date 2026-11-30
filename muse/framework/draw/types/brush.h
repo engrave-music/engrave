@@ -22,9 +22,8 @@
 #ifndef MUSE_DRAW_BRUSH_H
 #define MUSE_DRAW_BRUSH_H
 
-#include <vector>
-
 #include <base/algo.h>
+#include <base/vec.h>
 
 #include "color.h"
 #include "drawtypes.h"
@@ -64,10 +63,10 @@ struct LinearGradient {
 
         auto it = base::lower_bound(color_stops_.begin(), color_stops_.end(), position,
                                     [](const ColorStop &stop, double pos) { return stop.position < pos; });
-        color_stops_.insert(it, {position, color});
+        color_stops_.insert(it, ColorStop{position, color});
     }
 
-    inline const std::vector<ColorStop> &color_stops() const { return color_stops_; }
+    inline const base::Vec<ColorStop> &color_stops() const { return color_stops_; }
 
     inline bool operator==(const LinearGradient &o) const {
         return start_ == o.start_ && final_stop_ == o.final_stop_ && color_stops_ == o.color_stops_;
@@ -78,7 +77,7 @@ struct LinearGradient {
 private:
     PointF start_;
     PointF final_stop_;
-    std::vector<ColorStop> color_stops_;
+    base::Vec<ColorStop> color_stops_;
 };
 
 struct Brush {

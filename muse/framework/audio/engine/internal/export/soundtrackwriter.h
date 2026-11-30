@@ -22,10 +22,9 @@
 
 #pragma once
 #include <atomic>
-#include <memory>
-#include <vector>
 
 #include <base/optional.h>
+#include <base/vec.h>
 
 #include "../offlinerendersession.h"
 #include "audio/common/audiotypes.h"
@@ -81,7 +80,7 @@ private:
     std::atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.
-    std::vector<float> interm_buffer_;
+    base::Vec<float> interm_buffer_;
     samples_t render_step_ = 0;
     samples_t leading_silence_samples_ = 0;
     samples_t data_samples_ = 0;

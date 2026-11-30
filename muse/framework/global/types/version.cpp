@@ -21,10 +21,9 @@
  */
 #include "version.h"
 
-#include <algorithm>
-#include <array>
-#include <utility>
-#include <vector>
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/utility.h>
 
 #include "log.h"
 
@@ -32,8 +31,8 @@ static const muse::Char suffix_delimiter = '-';
 
 using namespace muse;
 
-static std::array<int, 3> parse_version(const muse::String &version_string, bool &ok) {
-    std::array<int, 3> result{0, 0, 0};
+static base::Array<int, 3> parse_version(const muse::String &version_string, bool &ok) {
+    base::Array<int, 3> result{0, 0, 0};
 
     if (version_string.is_empty()) {
         ok = false;
@@ -46,7 +45,11 @@ static std::array<int, 3> parse_version(const muse::String &version_string, bool
     for (size_t i = 0; i < version_string.size(); ++i) {
         char ch = version_string[i];
         if (ch == '.' || ch == '\0') {
-            result.at(component_idx++) = cur_num;
+            if (component_idx >= result.size()) {
+                ok = false;
+                return result;
+            }
+            result[component_idx++] = cur_num;
             cur_num = 0;
         } else if ('0' <= ch && ch <= '9') {
             cur_num = cur_num * 10 + (ch - '0');
@@ -57,23 +60,23 @@ static std::array<int, 3> parse_version(const muse::String &version_string, bool
     }
 
     if (component_idx < result.size()) {
-        result.at(component_idx) = cur_num;
+        result[component_idx] = cur_num;
     }
 
     ok = true;
     return result;
 }
 
-static std::pair<String, int> parse_version_suffix(const String &suffix, bool &ok) {
+static base::Pair<String, int> parse_version_suffix(const String &suffix, bool &ok) {
     if (suffix.is_empty()) {
         ok = false;
-        return std::make_pair(String(), 0);
+        return {String(), 0};
     }
 
     StringList suffix_components = suffix.split('.');
 
     ok = true;
-    return std::make_pair(suffix_components.front(), (suffix_components.size() > 1 ? suffix_components[1].to_int() : 0));
+    return {suffix_components.front(), (suffix_components.size() > 1 ? suffix_components[1].to_int() : 0)};
 }
 
 Version::Version(int major, int minor, int patch, const String &suffix, int suffix_version)
@@ -83,7 +86,7 @@ Version::Version(const String &version_str) {
     String version = version_str.left(version_str.index_of(::suffix_delimiter));
 
     bool ok = true;
-    std::array<int, 3> version_components = parse_version(version, ok);
+    base::Array<int, 3> version_components = parse_version(version, ok);
     if (!ok) {
         return;
     }
@@ -113,7 +116,7 @@ int Version::suffix_version() const { return suffix_version_; }
 
 void Version::set_suffix(const String &suffix) {
     bool ok = true;
-    std::pair<String, int> version_suffix = parse_version_suffix(suffix, ok);
+    base::Pair<String, int> version_suffix = parse_version_suffix(suffix, ok);
     if (!ok) {
         return;
     }
@@ -159,11 +162,11 @@ bool Version::operator<(const Version &other) const {
 
                 static StringList suffixes{u"dev", u"alpha", u"beta", u"rc"};
 
-                auto current_it =
-                    std::find_if(suffixes.cbegin(), suffixes.cend(), [suffix = suffix_](const String &s) { return s.starts_with(suffix); });
+                auto current_it = base::find_if(suffixes.cbegin(), suffixes.cend(),
+                                                [suffix = suffix_](const String &s) { return s.starts_with(suffix); });
 
-                auto update_it = std::find_if(suffixes.cbegin(), suffixes.cend(),
-                                              [suffix = other.suffix()](const String &s) { return s.starts_with(suffix); });
+                auto update_it = base::find_if(suffixes.cbegin(), suffixes.cend(),
+                                               [suffix = other.suffix()](const String &s) { return s.starts_with(suffix); });
 
                 if (current_it == suffixes.cend() || update_it == suffixes.cend()) {
                     LOGE() << "Invalid version suffix; current " << suffix_ << ", update " << other.suffix();

@@ -26,6 +26,8 @@
 #include <string_view>
 #include <variant>
 
+#include <base/box.h>
+
 #include "global/io/iodevice.h"
 #include "global/types/string.h"
 
@@ -81,6 +83,6 @@ private:
     void write_value(const Value &v);
 
     struct Impl;
-    Impl *impl_ = nullptr;
+    base::Box<Impl> impl_;
 };
 } // namespace muse

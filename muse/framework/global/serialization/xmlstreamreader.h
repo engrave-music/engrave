@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include <base/box.h>
+
 #include "global/flatmap.h"
 #include "io/iodevice.h"
 #include "types/bytearray.h"
@@ -108,7 +110,7 @@ private:
     void try_parse_entity(Xml *xml);
     String node_value(Xml *xml) const;
 
-    Xml *xml_ = nullptr;
+    base::Box<Xml> xml_;
     TokenType token_ = TokenType::NO_TOKEN;
 
     muse::FlatMap<String, String> entities_;

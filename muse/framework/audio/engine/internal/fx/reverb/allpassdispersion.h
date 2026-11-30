@@ -23,6 +23,8 @@
 #ifndef MUSE_AUDIO_ALLPASSDISPERSION_H
 #define MUSE_AUDIO_ALLPASSDISPERSION_H
 
+#include <base/array.h>
+
 #include "iirbiquadfilter.h"
 
 namespace muse::audio::fx {
@@ -59,7 +61,7 @@ struct AllPassDispersion {
     }
 
 private:
-    std::array<IirBiquadFilter::DF1Processor<double>, 2> processor_;
+    base::Array<IirBiquadFilter::DF1Processor<double>, 2> processor_;
 };
 } // namespace muse::audio::fx
 

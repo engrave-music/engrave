@@ -21,8 +21,6 @@
  */
 #include "string.h"
 
-#include <algorithm>
-#include <array>
 #include <cctype>
 #include <charconv>
 #include <cstring>
@@ -30,8 +28,12 @@
 #include <iterator>
 #include <limits>
 #include <string_view>
-#include <utility>
 
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/fmt.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <utf8.h>
 
 #include "bytearray.h"
@@ -180,11 +182,11 @@ static double to_double_helper(std::string_view sv, bool *ok) {
 }
 
 static void ltrim_helper(std::u16string &s) {
-    s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](char16_t ch) { return !Char::is_space(ch); }));
+    s.erase(s.begin(), base::find_if(s.begin(), s.end(), [](char16_t ch) { return !Char::is_space(ch); }));
 }
 
 static void rtrim_helper(std::u16string &s) {
-    s.erase(std::find_if(s.rbegin(), s.rend(), [](char16_t ch) { return !Char::is_space(ch); }).base(), s.end());
+    s.erase(base::find_if(s.rbegin(), s.rend(), [](char16_t ch) { return !Char::is_space(ch); }).base(), s.end());
 }
 
 static void trim_helper(std::u16string &s) {
@@ -218,14 +220,15 @@ bool Char::is_space(char16_t c) noexcept {
     //! Mirrors the code points QChar::isSpace() accepts above ASCII; keeping the
     //! set here explicit avoids narrowing c to unsigned char, which would alias
     //! non-Latin1 code points onto ASCII ones (u'\u4f20' onto a space, for instance).
-    static constexpr char16_t non_ascii_spaces[]{u'\u0085', u'\u00A0', u'\u1680', u'\u2000', u'\u2001', u'\u2002', u'\u2003',
-                                                 u'\u2004', u'\u2005', u'\u2006', u'\u2007', u'\u2008', u'\u2009', u'\u200A',
-                                                 u'\u2028', u'\u2029', u'\u202F', u'\u205F', u'\u3000'};
+    static constexpr base::Array<char16_t, 19> non_ascii_spaces{u'\u0085', u'\u00A0', u'\u1680', u'\u2000', u'\u2001', u'\u2002', u'\u2003',
+                                                                u'\u2004', u'\u2005', u'\u2006', u'\u2007', u'\u2008', u'\u2009', u'\u200A',
+                                                                u'\u2028', u'\u2029', u'\u202F', u'\u205F', u'\u3000'};
 
     if (c <= 0x7F) {
         return c == u' ' || (c >= u'\t' && c <= u'\r');
     }
-    return std::binary_search(std::begin(non_ascii_spaces), std::end(non_ascii_spaces), c);
+    const auto *it = base::lower_bound(non_ascii_spaces.begin(), non_ascii_spaces.end(), c);
+    return it != non_ascii_spaces.end() && *it == c;
 }
 
 bool Char::is_digit(char16_t c) noexcept { return c >= u'0' && c <= u'9'; }
@@ -369,8 +372,8 @@ bool String::is_equal_ignore_case(const String &s) const noexcept {
         return false;
     }
 
-    return std::equal(a.begin(), a.end(), b.begin(),
-                      [](const char16_t c1, const char16_t c2) { return Char::to_lower(c1) == Char::to_lower(c2); });
+    return base::equal(a.begin(), a.end(), b.begin(),
+                       [](const char16_t c1, const char16_t c2) { return Char::to_lower(c1) == Char::to_lower(c2); });
 }
 
 bool String::operator==(const AsciiStringView &s) const {
@@ -645,9 +648,13 @@ bool String::contains(const String &str, CaseSensitivity cs) const {
         return const_str().find(str.const_str()) != std::u16string::npos;
     } else {
         std::u16string self = const_str();
-        std::transform(self.begin(), self.end(), self.begin(), [](char16_t c) { return Char::to_lower(c); });
+        for (char16_t &c : self) {
+            c = Char::to_lower(c);
+        }
         std::u16string other = str.const_str();
-        std::transform(other.begin(), other.end(), other.begin(), [](char16_t c) { return Char::to_lower(c); });
+        for (char16_t &c : other) {
+            c = Char::to_lower(c);
+        }
         return self.find(other) != std::u16string::npos;
     }
 }
@@ -687,7 +694,7 @@ size_t String::index_of(const String &str, size_t from) const { return const_str
 size_t String::index_of(const char16_t *str, size_t from) const { return const_str().find(str, from); }
 
 size_t String::last_index_of(const Char &ch, size_t from) const {
-    from = std::min(from, const_str().size() - 1);
+    from = base::min(from, const_str().size() - 1);
 
     for (int i = static_cast<int>(from); i >= 0; --i) {
         if (const_str().at(i) == ch.unicode()) {
@@ -787,7 +794,7 @@ StringList String::split(const Char &ch, SplitBehavior behavior) const {
         if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
             // skip
         } else {
-            out.push_back(std::move(sub));
+            out.push_back(base::move(sub));
         }
         previous = current + 1;
         current = const_str().find(ch.unicode(), previous);
@@ -796,7 +803,7 @@ StringList String::split(const Char &ch, SplitBehavior behavior) const {
     if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
         // skip
     } else {
-        out.push_back(std::move(sub));
+        out.push_back(base::move(sub));
     }
 
     return out;
@@ -811,7 +818,7 @@ StringList String::split(const String &str, SplitBehavior behavior) const {
         if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
             // skip
         } else {
-            out.push_back(std::move(sub));
+            out.push_back(base::move(sub));
         }
         previous = current + str.size();
         current = const_str().find(str.const_str(), previous);
@@ -820,7 +827,7 @@ StringList String::split(const String &str, SplitBehavior behavior) const {
     if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
         // skip
     } else {
-        out.push_back(std::move(sub));
+        out.push_back(base::move(sub));
     }
 
     return out;
@@ -881,7 +888,7 @@ void String::truncate(size_t position) { data_.resize(position); }
 
 static constexpr bool is1_to9(char16_t chr) { return u'1' <= chr && chr <= '9'; }
 
-void String::do_args(std::u16string &out, const std::vector<std::u16string_view> &args) const {
+void String::do_args(std::u16string &out, base::Span<const std::u16string_view> args) const {
     struct Part {
         std::u16string_view substr;
         size_t arg_idx_to_insert_after = muse::nidx;
@@ -889,7 +896,7 @@ void String::do_args(std::u16string &out, const std::vector<std::u16string_view>
 
     const std::u16string &str = const_str();
     const std::u16string_view view(str);
-    std::vector<Part> parts;
+    base::Vec<Part> parts;
 
     {
         std::size_t current_percent_idx = view.find(u'%'), part_start_idx = 0;
@@ -899,14 +906,14 @@ void String::do_args(std::u16string &out, const std::vector<std::u16string_view>
             std::size_t next_char_idx = current_percent_idx + 1;
             if (next_char_idx < view.size() && is1_to9(view.at(next_char_idx))) {
                 size_t arg_idx = view.at(next_char_idx) - u'1';
-                parts.push_back({std::move(sub), arg_idx});
+                parts.push_back({base::move(sub), arg_idx});
                 part_start_idx = next_char_idx + 1;
             }
             current_percent_idx = view.find(u'%', next_char_idx);
         }
 
         std::u16string_view sub = view.substr(part_start_idx);
-        parts.push_back({std::move(sub)});
+        parts.push_back({base::move(sub)});
     }
 
     {
@@ -917,7 +924,7 @@ void String::do_args(std::u16string &out, const std::vector<std::u16string_view>
 
             if (arg_idx_to_insert_after != muse::nidx) {
                 if (arg_idx_to_insert_after < args.size()) {
-                    out += args.at(arg_idx_to_insert_after);
+                    out += args[arg_idx_to_insert_after];
                 } else {
                     // When there are 5 args, %6 becomes %1
                     out.push_back(u'%');
@@ -930,33 +937,40 @@ void String::do_args(std::u16string &out, const std::vector<std::u16string_view>
 
 String String::arg(const String &val) const {
     String s;
-    do_args(s.data_, {std::u16string_view(val.const_str())});
+    const base::Array<std::u16string_view, 1> args{std::u16string_view(val.const_str())};
+    do_args(s.data_, args);
     return s;
 }
 
 String String::arg(const String &val1, const String &val2) const {
     String s;
-    do_args(s.data_, {std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str())});
+    const base::Array<std::u16string_view, 2> args{std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str())};
+    do_args(s.data_, args);
     return s;
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3) const {
     String s;
-    do_args(s.data_, {std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()), std::u16string_view(val3.const_str())});
+    const base::Array<std::u16string_view, 3> args{std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()),
+                                                   std::u16string_view(val3.const_str())};
+    do_args(s.data_, args);
     return s;
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3, const String &val4) const {
     String s;
-    do_args(s.data_, {std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()), std::u16string_view(val3.const_str()),
-                      std::u16string_view(val4.const_str())});
+    const base::Array<std::u16string_view, 4> args{std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()),
+                                                   std::u16string_view(val3.const_str()), std::u16string_view(val4.const_str())};
+    do_args(s.data_, args);
     return s;
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3, const String &val4, const String &val5) const {
     String s;
-    do_args(s.data_, {std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()), std::u16string_view(val3.const_str()),
-                      std::u16string_view(val4.const_str()), std::u16string_view(val5.const_str())});
+    const base::Array<std::u16string_view, 5> args{std::u16string_view(val1.const_str()), std::u16string_view(val2.const_str()),
+                                                   std::u16string_view(val3.const_str()), std::u16string_view(val4.const_str()),
+                                                   std::u16string_view(val5.const_str())};
+    do_args(s.data_, args);
     return s;
 }
 
@@ -1053,16 +1067,18 @@ String String::decode_xml_entities(const String &input_src) {
 String String::to_lower() const {
     //! TODO
     String s = *this;
-    std::u16string &us = s.data_;
-    std::transform(us.begin(), us.end(), us.begin(), [](char16_t c) { return Char::to_lower(c); });
+    for (char16_t &c : s.data_) {
+        c = Char::to_lower(c);
+    }
     return s;
 }
 
 String String::to_upper() const {
     //! TODO
     String s = *this;
-    std::u16string &us = s.data_;
-    std::transform(us.begin(), us.end(), us.begin(), [](char16_t c) { return Char::to_upper(c); });
+    for (char16_t &c : s.data_) {
+        c = Char::to_upper(c);
+    }
     return s;
 }
 
@@ -1078,7 +1094,7 @@ unsigned int String::to_u_int(bool *ok, int base) const {
 
 String String::number(int n, int base) {
     IF_ASSERT_FAILED(base >= 2 && base <= 36) { base = 10; }
-    std::array<char, 34> buf{};
+    base::Array<char, 34> buf{};
     std::to_chars_result res{};
     if (base == 16) {
         res = std::to_chars(buf.data(), buf.data() + buf.size(), static_cast<unsigned int>(n), 16);
@@ -1090,18 +1106,18 @@ String String::number(int n, int base) {
 }
 
 String String::number(int64_t n) {
-    std::string s = std::to_string(n);
-    return from_ascii(s.c_str());
+    const base::String s = base::format("{}", n);
+    return from_ascii(s.c_str(), s.size());
 }
 
 String String::number(size_t n) {
-    std::string s = std::to_string(n);
-    return from_ascii(s.c_str());
+    const base::String s = base::format("{}", n);
+    return from_ascii(s.c_str(), s.size());
 }
 
 String String::number(double n, int prec) {
     std::string s;
-    std::array<char, 64> stack_buf{};
+    base::Array<char, 64> stack_buf{};
     auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
     if (ec == std::errc{}) {
         s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
@@ -1196,11 +1212,7 @@ void StringList::insert(const_iterator it, const String &str) { std::vector<Stri
 
 void StringList::replace(size_t idx, const String &str) { this->operator[](idx) = str; }
 
-bool StringList::remove_all(const String &str) {
-    size_t orig_size = size();
-    erase(std::remove(begin(), end(), str), end());
-    return orig_size != size();
-}
+bool StringList::remove_all(const String &str) { return muse::remove<String>(*this, str); }
 
 void StringList::remove_at(size_t i) { erase(begin() + i); }
 

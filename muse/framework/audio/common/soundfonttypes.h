@@ -23,7 +23,8 @@
 #define MUSE_AUDIO_SOUNDFONTTYPES_H
 
 #include <string>
-#include <vector>
+
+#include <base/vec.h>
 
 #include "global/flatmap.h"
 #include "global/io/path.h"
@@ -47,7 +48,7 @@ struct SoundFontPreset {
 struct SoundFontMeta {
     std::string name;
     SoundFontPath path;
-    std::vector<SoundFontPreset> presets;
+    base::Vec<SoundFontPreset> presets;
 };
 
 using SoundFontsMap = FlatMap<SoundFontUri, SoundFontMeta>;

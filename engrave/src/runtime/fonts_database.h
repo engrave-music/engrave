@@ -4,6 +4,8 @@
 #include <memory>
 
 #include <base/algo.h>
+#include <base/box.h>
+#include <base/span.h>
 #include <base/traits.h>
 #include <base/utility.h>
 #include <base/vec.h>
@@ -65,7 +67,7 @@ struct RuntimeFontsDatabase {
         return database_->insert_substitution(f1, substitute_name);
     }
 
-    void remove_substitutions(const String &f1, const std::vector<String> &substitute_names) {
+    void remove_substitutions(const String &f1, base::Span<const String> substitute_names) {
         return database_->remove_substitutions(f1, substitute_names);
     }
 
@@ -147,7 +149,7 @@ struct RuntimeFontsDatabase {
     }
 
 private:
-    std::shared_ptr<muse::draw::FontsDatabase> database_ = std::make_shared<muse::draw::FontsDatabase>();
+    base::Box<muse::draw::FontsDatabase> database_ = base::make_box<muse::draw::FontsDatabase>();
     std::shared_ptr<const ActiveTable> active_;
 };
 } // namespace music

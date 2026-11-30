@@ -2,16 +2,12 @@
 // the generic Add that Factory::createItem and undoAddElement make of one
 // (table-driven; a pair the table does not list is not an operation).
 
-#include <memory>
-#include <string_view>
-#include <utility>
-
-#include <base/base.h>
 #include <base/expected.h>
 #include <base/fmt.h>
 #include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
+#include <base/traits.h>
 #include <base/utility.h>
 #include <base/vec.h>
 
@@ -54,9 +50,9 @@ using mu::engraving::Segment;
 using mu::engraving::TextBase;
 using mu::engraving::TextStyleType;
 
-base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
+base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::move(message)}); }
 
-base::Unexpected<Error> rejected(base::String message) { return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, std::move(message)}); }
+base::Unexpected<Error> rejected(base::String message) { return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, base::move(message)}); }
 
 // --- AddText ------------------------------------------------------------------
 
@@ -267,7 +263,7 @@ Result<Step> prepare(EditContext &context, const Add &op) {
     if (anchor->object) {
         if (auto pair = check_pair(*anchor->object, name); !pair) return base::Unexpected(pair.error());
     }
-    return [anchor = *anchor, type, name, props = std::move(*props)](EditContext &context) -> Result<void> {
+    return [anchor = *anchor, type, name, props = base::move(*props)](EditContext &context) -> Result<void> {
         EngravingObject *object = nullptr;
         mu::engraving::track_idx_t track;
         if (anchor.is_position() && type != ElementType::ARTICULATION) {
@@ -291,7 +287,8 @@ Result<Step> prepare(EditContext &context, const Add &op) {
             if (object->is_segment()) return invalid("anchor: a segment address is required to specify the track");
             track = mu::engraving::to_engraving_item(object)->track();
         }
-        std::unique_ptr<EngravingItem> created(mu::engraving::Factory::create_item(type, mu::engraving::to_engraving_item(object)));
+        EngravingItem *created = mu::engraving::Factory::create_item(type, mu::engraving::to_engraving_item(object));
+        auto guard = base::make_defer([created] { delete created; });
         if (!created) return invalid(base::format("the engine does not create a {}", name));
         created->set_track(track);
         if (type == ElementType::HARMONY) {
@@ -302,14 +299,14 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         for (const Setting &setting : props)
             if (type != ElementType::HARMONY || setting.pid != Pid::HARMONY_TYPE) set_setting(*created, setting);
         if (type == ElementType::HARMONY) {
-            const auto *harmony = mu::engraving::to_harmony(created.get());
+            const auto *harmony = mu::engraving::to_harmony(created);
             if (harmony->chords().empty() || harmony->xml_text().trimmed().empty())
                 return invalid("a harmony requires nonempty initial text");
         }
         Score *score = created->score();
-        EngravingItem *added = created.release();
-        score->undo_add_element(added);
-        context.created(added);
+        guard.dismiss();
+        score->undo_add_element(created);
+        context.created(created);
         return {};
     };
 }

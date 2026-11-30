@@ -21,6 +21,8 @@
  */
 #include "painter.h"
 
+#include <base/utility.h>
+
 #include "log.h"
 #include "types/brush.h"
 #include "types/painterpath.h"
@@ -47,7 +49,7 @@ void Painter::init() {
     st.transform = st.world_transform;
 
     states_ = std::stack<State>();
-    states_.push(std::move(st));
+    states_.push(base::move(st));
 }
 
 CairoPainterPtr Painter::provider() const { return provider_; }

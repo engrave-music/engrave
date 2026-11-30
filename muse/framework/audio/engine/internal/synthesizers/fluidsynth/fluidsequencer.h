@@ -25,12 +25,12 @@
 
 #include <cstdint>
 #include <optional>
-#include <span>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/array.h>
+#include <base/span.h>
 #include <base/utility.h>
+#include <base/vec.h>
 
 #include "../../miditimeline.h"
 #include "global/hashmap.h"
@@ -133,7 +133,7 @@ struct FluidSequencer {
         return chunk_plan_;
     }
 
-    std::span<const TimedMidiEvent> slice_events(const ChunkSlice &slice) const {
+    base::Span<const TimedMidiEvent> slice_events(const ChunkSlice &slice) const {
         if (!chunk_plan_valid_) {
             throw StoreLimit{"slice plan was invalidated by a sequencer state transition"};
         }
@@ -341,7 +341,7 @@ protected:
     Buf<mpe::DynamicLayer> dynamic_layers_; // ascending layer
     Buf<mpe::DynamicPoint> dynamic_points_;
 
-    std::span<const mpe::DynamicPoint> layer_points(const mpe::DynamicLayer &layer) const {
+    base::Span<const mpe::DynamicPoint> layer_points(const mpe::DynamicLayer &layer) const {
         return mpe::checked_span(dynamic_points_, layer.points);
     }
 
@@ -359,7 +359,7 @@ public:
     };
 
     bool uses_dynamic_events() const;
-    std::vector<ChannelExpressionLevel> current_expression_levels() const;
+    base::Vec<ChannelExpressionLevel> current_expression_levels() const;
     int natural_expression_level() const;
 
     const ChannelMap &channels() const;
@@ -384,14 +384,14 @@ private:
     void add_pedal_event(engine::MidiTimeline &destination, const mpe::ArticulationRecord &articulation, midi::channel_t channel_idx);
     void add_control_change(engine::MidiTimeline &destination, mpe::timestamp_t timestamp, int midi_control_idx,
                             midi::channel_t channel_idx, std::uint32_t value);
-    bool add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note, std::span<const mpe::CurvePoint> pitch_curve,
+    bool add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note, base::Span<const mpe::CurvePoint> pitch_curve,
                          const mpe::ArticulationRecord &articulation, midi::channel_t channel_idx);
     void add_pitch_bend(engine::MidiTimeline &destination, mpe::timestamp_t timestamp, midi::channel_t channel_idx, std::uint32_t value);
     bool add_sostenuto_events(engine::MidiTimeline &destination, const SostenutoTimeAndDurations &sostenuto_time_and_durations);
 
     midi::note_idx_t note_index(mpe::pitch_level_t pitch_level) const;
     midi::tuning_t note_tuning(mpe::pitch_level_t nominal_pitch_level, int note_idx) const;
-    midi::velocity_t note_velocity(const mpe::NoteRecord &note, std::span<const mpe::CurvePoint> expression_curve) const;
+    midi::velocity_t note_velocity(const mpe::NoteRecord &note, base::Span<const mpe::CurvePoint> expression_curve) const;
     int expression_level(mpe::dynamic_level_t dynamic_level) const;
     int pitch_bend_level(mpe::pitch_level_t pitch_level) const;
 

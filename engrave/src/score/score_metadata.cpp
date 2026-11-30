@@ -36,11 +36,10 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/array.h>
+#include <base/fmt.h>
 #include <base/str_view.h>
 #include <base/utility.h>
 #include <base/vec.h>
@@ -247,13 +246,13 @@ std::string timesig(const Score *score) {
 
     if (element && element->is_time_sig()) {
         const TimeSig *ts = to_time_sig(element);
-        time_sig = std::to_string(ts->numerator()) + "/" + std::to_string(ts->denominator());
+        time_sig = to_std_string(base::format("{}/{}", ts->numerator(), ts->denominator()));
     }
 
     return time_sig;
 }
 
-std::pair<int, std::string> tempo(const Score *score) {
+base::Pair<int, std::string> tempo(const Score *score) {
     int tempo = 0;
     muse::String tempo_text;
     for (const Segment *segment = score->first_segment(SegmentType::ALL); segment; segment = segment->next1()) {
@@ -325,7 +324,7 @@ SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack>
     for (const MetadataTrack &track : tracks) {
         base::u64 part_id_value = 0;
         if (!parse_part_id(track.part_id, part_id_value) || part_id_value == 0) {
-            throw std::invalid_argument("score_metadata: invalid part id '" + to_std_string(track.part_id) + "'");
+            throw std::invalid_argument(base::format("score_metadata: invalid part id '{}'", track.part_id).c_str());
         }
 
         const Part *part = nullptr;
@@ -336,26 +335,27 @@ SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack>
             }
         }
         if (!part) {
-            throw std::invalid_argument("score_metadata: unknown part id '" + to_std_string(track.part_id) + "'");
+            throw std::invalid_argument(base::format("score_metadata: unknown part id '{}'", track.part_id).c_str());
         }
 
         if (track.instrument_id.empty()) {
-            throw std::invalid_argument("score_metadata: empty instrument id for part '" + to_std_string(track.part_id) + "'");
+            throw std::invalid_argument(base::format("score_metadata: empty instrument id for part '{}'", track.part_id).c_str());
         }
 
         const InstrumentTrackIdSet ids = part->instrument_track_id_set();
         const auto match = base::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
-            return base::StrView(id.instrument_id.to_std_string()) == track.instrument_id.view();
+            return id.instrument_id.to_base_string() == track.instrument_id;
         });
         if (match == ids.end()) {
-            throw std::invalid_argument("score_metadata: unknown instrument id '" + to_std_string(track.instrument_id) + "' for part '" +
-                                        to_std_string(track.part_id) + "'");
+            throw std::invalid_argument(
+                base::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
         }
 
         const auto inserted = sorted_json_tracks.emplace(*match, make_object<SortedJson>());
         if (!inserted.second) {
-            throw std::invalid_argument("score_metadata: duplicate track for part '" + to_std_string(track.part_id) + "' and instrument '" +
-                                        to_std_string(track.instrument_id) + "'");
+            throw std::invalid_argument(
+                base::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)
+                    .c_str());
         }
         inserted.first->second = track_json(*match, track);
     }
@@ -400,7 +400,7 @@ SortedJson page_format_json(const MStyle &style) {
     return format;
 }
 
-void find_text_by_type(TextStyleType text_style_type, std::vector<muse::String> &strings, EngravingItem *element) {
+void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &strings, EngravingItem *element) {
     if (!element || !element->is_text_base()) {
         return;
     }
@@ -413,14 +413,16 @@ void find_text_by_type(TextStyleType text_style_type, std::vector<muse::String> 
 
 SortedJson type_data_json(Score *score) {
     SortedJson types_data = make_object<SortedJson>();
-    static const std::vector<std::pair<std::string, TextStyleType>> names_types_list{{"titles", TextStyleType::TITLE},
-                                                                                     {"subtitles", TextStyleType::SUBTITLE},
-                                                                                     {"composers", TextStyleType::COMPOSER},
-                                                                                     {"poets", TextStyleType::LYRICIST}};
+    static constexpr base::Array<base::Pair<const char *, TextStyleType>, 4> names_types_list{{
+        {"titles", TextStyleType::TITLE},
+        {"subtitles", TextStyleType::SUBTITLE},
+        {"composers", TextStyleType::COMPOSER},
+        {"poets", TextStyleType::LYRICIST},
+    }};
 
     for (const auto &name_type : names_types_list) {
         SortedJson type_data = make_array<SortedJson>();
-        std::vector<muse::String> type_text_strings;
+        base::Vec<muse::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
             array_push(type_data, type_str.to_std_string());
@@ -439,7 +441,7 @@ SortedJson excerpts_json_array(const Score *score) {
         return json_excerpts_array;
     }
 
-    const std::vector<Excerpt *> &excerpts = master->excerpts();
+    const auto &excerpts = master->excerpts();
     for (size_t i = 0; i < excerpts.size(); ++i) {
         const Excerpt *e = excerpts[i];
         if (!e) {
@@ -481,7 +483,7 @@ SortedJson metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> track
         json_track["solo"] = track.solo;
         json_track["muted"] = track.muted;
         json_track["forceMute"] = track.force_mute;
-        array_push(json_tracks_array, std::move(json_track));
+        array_push(json_tracks_array, base::move(json_track));
     }
     return json_tracks_array;
 }
@@ -512,7 +514,7 @@ SortedJson make_score_metadata_json(Score *score, SortedJson json_tracks) {
     json["parts"] = parts_json_array(score);
     json["pageFormat"] = page_format_json(score->style());
     json["textFramesData"] = type_data_json(score);
-    json["tracks"] = std::move(json_tracks);
+    json["tracks"] = base::move(json_tracks);
     json["excerpts"] = excerpts_json_array(score);
 
     return json;
@@ -537,7 +539,7 @@ SortedJson score_metadata(mu::engraving::Score *score, base::Span<const Metadata
     // Validate and build the tracks before doing any other work, so an invalid
     // descriptor cannot produce a partially populated result.
     SortedJson json_tracks = tracks_json_array(score, tracks);
-    return make_score_metadata_json(score, std::move(json_tracks));
+    return make_score_metadata_json(score, base::move(json_tracks));
 }
 
 SortedJson score_metadata(mu::engraving::Score *score) {
@@ -559,7 +561,7 @@ SortedJson score_metadata(mu::engraving::Score *score) {
         // No export mix is available here; chord playback is still off.
         t.muted = info.chord_symbols;
         t.force_mute = info.chord_symbols;
-        tracks.push_back(std::move(t));
+        tracks.push_back(base::move(t));
     }
     return score_metadata(score, base::Span<const ScoreMetadataTrack>(tracks));
 }
@@ -593,8 +595,7 @@ base::String score_title_filename_safe(const mu::engraving::Score *score) {
         return base::String();
     }
 
-    const std::string utf8 = muse::String::from_ucs4(output.data(), output.size()).to_std_string();
-    return base::String(utf8.data(), utf8.size());
+    return muse::String::from_ucs4(output.data(), output.size()).to_base_string();
 }
 
 base::String score_title(const mu::engraving::Score *score) {
@@ -602,7 +603,6 @@ base::String score_title(const mu::engraving::Score *score) {
         return base::String();
     }
 
-    const std::string utf8 = title(score);
-    return base::String(utf8.data(), utf8.size());
+    return title_string(score).to_base_string();
 }
 } // namespace music

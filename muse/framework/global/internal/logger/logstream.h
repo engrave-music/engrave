@@ -25,6 +25,7 @@ SOFTWARE.
 #include <string>
 #include <vector>
 
+#include <base/box.h>
 #include <base/str_view.h>
 
 namespace kors::logger {
@@ -67,6 +68,6 @@ public:
 
 private:
     struct Impl;
-    Impl *m_impl;
+    base::Box<Impl> m_impl;
 };
 } // namespace kors::logger

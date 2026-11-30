@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "flatevents.h"
 
-#include <algorithm>
 #include <cmath>
-#include <functional>
 #include <limits>
 #include <stdexcept>
+
+#include <base/algo.h>
+#include <base/fn.h>
+#include <base/span.h>
 
 #include "realfn.h"
 
@@ -22,11 +24,12 @@ std::uint32_t buffer_end(const Buf<T> &buf) {
     return checked_grow<T>(buf.size(), 0);
 }
 
-template <class Curve, class Scale = std::identity>
-Span append_curve(TrackEvents &track, const Curve &curve, FreezeProgress &progress, Scale scale = {}) {
+template <class Curve>
+Span append_curve(TrackEvents &track, const Curve &curve, FreezeProgress &progress,
+                  base::FnRef<percentage_t(percentage_t) const> scale = nullptr) {
     Span span{buffer_end(track.curve_points), 0};
     for (const auto &[at, value] : curve) {
-        emplace_checked(track.curve_points, CurvePoint{at, scale(value)});
+        emplace_checked(track.curve_points, CurvePoint{at, scale ? scale(value) : value});
         progress.advance();
     }
     span.count = buffer_end(track.curve_points) - span.first;
@@ -57,7 +60,7 @@ void append_note(TrackEvents &track, const NoteRecord &record, [[maybe_unused]] 
     progress.advance();
 }
 
-Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations, std::span<const CurvePoint> custom_pitch_curve,
+Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations, base::Span<const CurvePoint> custom_pitch_curve,
                         FreezeProgress &progress) {
     if (!custom_pitch_curve.empty()) {
         for (std::size_t i = 1; i < custom_pitch_curve.size(); ++i) {
@@ -67,8 +70,8 @@ Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations
         }
         const auto *begin = track.curve_points.data();
         const auto *end = begin + track.curve_points.size();
-        const bool aliases_pool = !track.curve_points.empty() && !std::less<const CurvePoint *>{}(custom_pitch_curve.data(), begin) &&
-                                  std::less<const CurvePoint *>{}(custom_pitch_curve.data(), end);
+        const bool aliases_pool =
+            !track.curve_points.empty() && !base::Less{}(custom_pitch_curve.data(), begin) && base::Less{}(custom_pitch_curve.data(), end);
         if (aliases_pool) {
             const std::size_t src_first = static_cast<std::size_t>(custom_pitch_curve.data() - begin);
             const std::size_t src_count = custom_pitch_curve.size();
@@ -94,10 +97,11 @@ Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations
     const float pattern_unit_ratio = pitch_level_step / static_cast<float>(one_percent);
     constexpr double min_level = std::numeric_limits<pitch_level_t>::min();
     constexpr double max_level = std::numeric_limits<pitch_level_t>::max();
-    return append_curve(track, curve, progress, [=](pitch_level_t value) {
+    const auto scale = [=](pitch_level_t value) {
         return static_cast<pitch_level_t>(
-            std::clamp(real_round(static_cast<float>(value) * ratio * pattern_unit_ratio, 0), min_level, max_level));
-    });
+            base::clamp(real_round(static_cast<float>(value) * ratio * pattern_unit_ratio, 0), min_level, max_level));
+    };
+    return append_curve(track, curve, progress, scale);
 }
 
 Span append_expression_curve(TrackEvents &track, const NoteEmitInput &input, const ArticulationMap &articulations,
@@ -109,7 +113,7 @@ Span append_expression_curve(TrackEvents &track, const NoteEmitInput &input, con
 
     const dynamic_level_t articulation_dynamic_level = articulations.average_max_amplitude_level();
     constexpr dynamic_level_t natural_dynamic_level = dynamic_level_from_type(DynamicType::NATURAL);
-    const auto dynamic_range = std::max(articulations.average_dynamic_range(), dynamic_level_step);
+    const auto dynamic_range = base::max(articulations.average_dynamic_range(), dynamic_level_step);
     const double amplitude_diff = static_cast<double>(articulation_dynamic_level) - natural_dynamic_level;
     const double amplification_diff = std::trunc(amplitude_diff * dynamic_range / dynamic_level_step);
     const double actual_dynamic_level = input.nominal_dynamic_level + amplification_diff;
@@ -121,9 +125,10 @@ Span append_expression_curve(TrackEvents &track, const NoteEmitInput &input, con
     const double ratio = actual_dynamic_level / articulation_dynamic_level;
     constexpr double min_level = std::numeric_limits<dynamic_level_t>::min();
     constexpr double max_level = std::numeric_limits<dynamic_level_t>::max();
-    return append_curve(track, curve, progress, [=](dynamic_level_t value) {
-        return static_cast<dynamic_level_t>(std::clamp(real_round(value * ratio, 0), min_level, max_level));
-    });
+    const auto scale = [=](dynamic_level_t value) {
+        return static_cast<dynamic_level_t>(base::clamp(real_round(value * ratio, 0), min_level, max_level));
+    };
+    return append_curve(track, curve, progress, scale);
 }
 
 template <typename T>
@@ -138,7 +143,7 @@ void freeze_cold(TrackEvents &track, const timestamp_t group_timestamp, const Ev
 }
 
 template <class Event>
-void freeze_cold_list(TrackEvents &track, const timestamp_t group_timestamp, std::span<const Event> events, FreezeProgress &progress) {
+void freeze_cold_list(TrackEvents &track, const timestamp_t group_timestamp, base::Span<const Event> events, FreezeProgress &progress) {
     if (events.empty()) {
         emit_empty_group(track, group_timestamp, progress);
         return;
@@ -165,7 +170,7 @@ NoteTiming compute_note_timing(const NoteEmitInput &input, const ArticulationMap
 }
 
 void emit_note(TrackEvents &track, const timestamp_t group_timestamp, const NoteEmitInput &input, const ArticulationMap &articulations,
-               std::span<const CurvePoint> custom_pitch_curve, FreezeProgress &progress) {
+               base::Span<const CurvePoint> custom_pitch_curve, FreezeProgress &progress) {
     NoteRecord record;
     record.group_timestamp = group_timestamp;
     record.seq = take_seq(track);
@@ -194,17 +199,17 @@ void emit_empty_group(TrackEvents &track, const timestamp_t group_timestamp, Fre
     progress.advance();
 }
 
-void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, std::span<const SoundPresetChangeEvent> events,
+void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, base::Span<const SoundPresetChangeEvent> events,
                         FreezeProgress &progress) {
     freeze_cold_list(track, group_timestamp, events, progress);
 }
 
-void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, std::span<const TextArticulationEvent> events,
+void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, base::Span<const TextArticulationEvent> events,
                         FreezeProgress &progress) {
     freeze_cold_list(track, group_timestamp, events, progress);
 }
 
-void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, std::span<const SyllableEvent> events,
+void freeze_cold_events(TrackEvents &track, const timestamp_t group_timestamp, base::Span<const SyllableEvent> events,
                         FreezeProgress &progress) {
     freeze_cold_list(track, group_timestamp, events, progress);
 }

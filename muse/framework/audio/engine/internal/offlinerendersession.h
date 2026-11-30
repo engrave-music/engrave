@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include <base/box.h>
 #include <base/optional.h>
 #include <base/time.h>
+#include <base/vec.h>
 
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
@@ -57,14 +59,14 @@ struct OfflineRenderSession {
     std::size_t track_count() const noexcept { return tracks_.size(); }
 private:
     struct Slot {
-        std::vector<float> buffer;
+        base::Vec<float> buffer;
         bool processed = false;
         bool silent = true;
     };
 
     struct Track {
-        std::unique_ptr<FluidTrackSource> source;
-        std::vector<std::unique_ptr<fx::ReverbProcessor>> effects;
+        base::Box<FluidTrackSource> source;
+        base::Vec<base::Box<fx::ReverbProcessor>> effects;
         OfflineControl control;
         OfflineSignal signal;
         AuxSendsParams sends;
@@ -86,7 +88,7 @@ private:
     OfflineRenderSettings config_;
     muse::UniqueFn<void(const midi::Event &) const> sink_;
     OutputSpec spec_;
-    std::vector<Track> tracks_;
+    base::Vec<Track> tracks_;
     Track reverb_;
     // Aux 2 has no input, effects or sends; retain its cancellation checkpoint.
     bool has_reverb_ = false;
@@ -97,7 +99,7 @@ private:
     WorkerPool *pool_ = nullptr;
     std::size_t threads_ = 1;
     base::Optional<std::size_t> granted_workers_;
-    std::vector<std::size_t> order_;
+    base::Vec<std::size_t> order_;
     // The slot the next process() mixes.
     int slot_ = 0;
     // Parameters of the block on the pool. Set before a block starts and read by its tasks.

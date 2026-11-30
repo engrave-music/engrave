@@ -21,11 +21,13 @@
  */
 #include "val.h"
 
-#include <array>
 #include <cctype>
 #include <charconv>
 #include <limits>
 #include <string_view>
+
+#include <base/array.h>
+#include <base/utility.h>
 
 #include "log.h"
 
@@ -212,7 +214,7 @@ float Val::to_float() const { return static_cast<float>(to_double()); }
 
 static std::string double_to_string(double n, int prec = 6) {
     std::string s;
-    std::array<char, 64> stack_buf{};
+    base::Array<char, 64> stack_buf{};
     auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
     if (ec == std::errc{}) {
         s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
@@ -400,9 +402,9 @@ static int hex_digit(char c) {
     return -1;
 }
 
-static std::optional<std::string> unquote(base::StrView token) {
+static base::Optional<std::string> unquote(base::StrView token) {
     if (token.size() < 2 || token.front() != '"') {
-        return std::nullopt;
+        return base::nullopt;
     }
 
     std::string result;
@@ -421,18 +423,18 @@ static std::optional<std::string> unquote(base::StrView token) {
                 case 't': result.push_back('\t'); break;
                 case 'u': {
                     if (i + 4 >= token.size()) {
-                        return std::nullopt;
+                        return base::nullopt;
                     }
                     int code = 0;
                     for (int h = 0; h < 4; ++h) {
                         const int digit = hex_digit(token[i + 1 + h]);
                         if (digit < 0) {
-                            return std::nullopt;
+                            return base::nullopt;
                         }
                         code = (code << 4) | digit;
                     }
                     if (code >= 0xd800 && code <= 0xdfff) {
-                        return std::nullopt;
+                        return base::nullopt;
                     }
                     if (code < 0x80) {
                         result.push_back(static_cast<char>(code));
@@ -447,7 +449,7 @@ static std::optional<std::string> unquote(base::StrView token) {
                     i += 4;
                     break;
                 }
-                default: return std::nullopt;
+                default: return base::nullopt;
             }
             escaped = false;
             continue;
@@ -458,13 +460,13 @@ static std::optional<std::string> unquote(base::StrView token) {
         }
         if (c == '"') {
             if (i != token.size() - 1) {
-                return std::nullopt;
+                return base::nullopt;
             }
             return result;
         }
         result.push_back(c);
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
 //! NOTE Quoted text is not structural: commas, colons and brackets inside it are data.
@@ -502,7 +504,7 @@ bool ValJson::to_string(const ValList &list, std::string &str) {
         }
     }
     out.push_back(']');
-    str = std::move(out);
+    str = base::move(out);
     return true;
 }
 
@@ -520,7 +522,7 @@ bool ValJson::to_string(const ValMap &map, std::string &str) {
         sep = ", ";
     }
     out.push_back('}');
-    str = std::move(out);
+    str = base::move(out);
     return true;
 }
 
@@ -574,7 +576,7 @@ bool ValJson::is_double_token(base::StrView str) {
     return has_dot && has_digit;
 }
 
-bool ValJson::split_top_level(base::StrView str, std::vector<base::StrView> &out) {
+bool ValJson::split_top_level(base::StrView str, base::Vec<base::StrView> &out) {
     out.clear();
     if (str.empty()) {
         return true;
@@ -633,16 +635,16 @@ size_t ValJson::top_level_colon(base::StrView str) {
     return base::StrView::npos;
 }
 
-std::optional<Val> ValJson::parse_value(base::StrView token) {
+base::Optional<Val> ValJson::parse_value(base::StrView token) {
     token = trim(token);
     if (token.empty()) {
-        return std::nullopt;
+        return base::nullopt;
     }
 
     if (token.front() == '"') {
         auto text = unquote(token);
         if (!text) {
-            return std::nullopt;
+            return base::nullopt;
         }
         return Val(*text);
     }
@@ -650,7 +652,7 @@ std::optional<Val> ValJson::parse_value(base::StrView token) {
     if (token.front() == '[') {
         ValList list;
         if (!parse_list(token, list)) {
-            return std::nullopt;
+            return base::nullopt;
         }
         return Val(list);
     }
@@ -658,7 +660,7 @@ std::optional<Val> ValJson::parse_value(base::StrView token) {
     if (token.front() == '{') {
         ValMap map;
         if (!parse_map(token, map)) {
-            return std::nullopt;
+            return base::nullopt;
         }
         return Val(map);
     }
@@ -676,7 +678,7 @@ std::optional<Val> ValJson::parse_value(base::StrView token) {
             size_t consumed = 0;
             const long long value = std::stoll(text, &consumed);
             if (consumed != text.size()) {
-                return std::nullopt;
+                return base::nullopt;
             }
             if (value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max()) {
                 return Val(static_cast<int>(value));
@@ -692,7 +694,7 @@ std::optional<Val> ValJson::parse_value(base::StrView token) {
             size_t consumed = 0;
             const double value = std::stod(text, &consumed);
             if (consumed != text.size()) {
-                return std::nullopt;
+                return base::nullopt;
             }
             return Val(value);
         } catch (const std::exception &) {
@@ -709,7 +711,7 @@ bool ValJson::parse_list(base::StrView str, ValList &list) {
         return false;
     }
 
-    std::vector<base::StrView> parts;
+    base::Vec<base::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
@@ -724,7 +726,7 @@ bool ValJson::parse_list(base::StrView str, ValList &list) {
         result.push_back(*value);
     }
 
-    list = std::move(result);
+    list = base::move(result);
     return true;
 }
 
@@ -734,7 +736,7 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
         return false;
     }
 
-    std::vector<base::StrView> parts;
+    base::Vec<base::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
@@ -757,7 +759,7 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
             if (!parsed_key) {
                 return false;
             }
-            key = std::move(*parsed_key);
+            key = base::move(*parsed_key);
         } else {
             key.assign(raw_key.data(), raw_key.size());
         }
@@ -766,9 +768,9 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
         if (!value) {
             return false;
         }
-        result[std::move(key)] = *value;
+        result[base::move(key)] = *value;
     }
 
-    map = std::move(result);
+    map = base::move(result);
     return true;
 }

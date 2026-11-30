@@ -23,11 +23,11 @@ SOFTWARE.
 */
 #include "logger.h"
 
-#include <algorithm>
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
 
+#include <base/box.h>
 #include <base/fmt.h>
 #include <base/sync.h>
 
@@ -61,7 +61,13 @@ void Logger::addDest(LogDest *dest) {
 
 void Logger::removeDest(LogDest *dest) {
     base::LockGuard lock(sinkMutex);
-    std::erase(m_dests, dest);
+    for (size_t i = 0; i < m_dests.size();) {
+        if (m_dests[i] == dest) {
+            m_dests.erase(m_dests.begin() + i);
+        } else {
+            ++i;
+        }
+    }
 }
 
 void Logger::clearDests() {
@@ -110,9 +116,9 @@ struct Stream::Impl {
     base::StrBuf buf;
 };
 
-Stream::Stream() : m_impl(new Impl) {}
+Stream::Stream() : m_impl(base::make_box<Impl>()) {}
 
-Stream::~Stream() { delete m_impl; }
+Stream::~Stream() = default;
 
 std::string Stream::str() const {
     const base::StrView v = m_impl->buf.view();

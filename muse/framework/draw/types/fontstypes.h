@@ -22,9 +22,9 @@
 #ifndef MUSE_DRAW_FONTSTYPES_H
 #define MUSE_DRAW_FONTSTYPES_H
 
-#include <span>
 #include <string>
-#include <tuple>
+
+#include <base/span.h>
 
 #include "font.h"
 #include "geometry.h"
@@ -77,8 +77,9 @@ private:
 
 struct FontDataKeyHash {
     size_t operator()(const FontDataKey &key) const {
-        auto parts = std::tuple{std::hash<String>{}(key.family().id()), key.bold(), key.italic()};
-        return muse::Hash<decltype(parts)>{}(parts);
+        const size_t h = key.family().id().hash();
+        const size_t flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
+        return muse::Hash<size_t>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
     }
 };
 
@@ -87,7 +88,7 @@ inline FontDataKey data_key_for_font(const Font &f) { return FontDataKey(f.famil
 struct FontData {
     FontDataKey key;
     // Borrowed immutable resource; the font registry must outlive its faces.
-    std::span<const uint8_t> data;
+    base::Span<const uint8_t> data;
 
     inline bool valid() const { return key.valid() && !data.empty(); }
 };
@@ -118,8 +119,10 @@ struct FaceKey {
 
 struct FaceKeyHash {
     size_t operator()(const FaceKey &key) const {
-        auto parts = std::tuple{FontDataKeyHash{}(key.data_key), key.type, key.pixel_size};
-        return muse::Hash<decltype(parts)>{}(parts);
+        size_t h = FontDataKeyHash{}(key.data_key);
+        h ^= muse::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        h ^= muse::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        return h;
     }
 };
 

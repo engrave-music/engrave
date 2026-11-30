@@ -21,8 +21,10 @@
  */
 #include "stringutils.h"
 
-#include <algorithm>
 #include <cctype>
+
+#include <base/algo.h>
+#include <base/vec.h>
 
 bool muse::strings::replace(std::string &str, const std::string &from, const std::string &to) {
     size_t start_pos = str.find(from);
@@ -145,11 +147,11 @@ std::string muse::strings::join(const std::vector<std::string> &strs, const std:
 }
 
 void muse::strings::ltrim(std::string &s) {
-    s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](unsigned char ch) { return !std::isspace(ch); }));
+    s.erase(s.begin(), base::find_if(s.begin(), s.end(), [](unsigned char ch) { return !std::isspace(ch); }));
 }
 
 void muse::strings::rtrim(std::string &s) {
-    s.erase(std::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
+    s.erase(base::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
 }
 
 void muse::strings::trim(std::string &s) {
@@ -159,13 +161,17 @@ void muse::strings::trim(std::string &s) {
 
 std::string muse::strings::to_lower(const std::string &source) {
     std::string str = source;
-    std::for_each(str.begin(), str.end(), [](char &c) { c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+    for (char &c : str) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
     return str;
 }
 
 std::string muse::strings::to_upper(const std::string &source) {
     std::string str = source;
-    std::for_each(str.begin(), str.end(), [](char &c) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); });
+    for (char &c : str) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
     return str;
 }
 
@@ -249,7 +255,8 @@ size_t muse::strings::levenshtein_distance(const std::string &s1, const std::str
     size_t N1 = s1.length();
     size_t N2 = s2.length();
     size_t i, j;
-    std::vector<size_t> V(N2 + 1);
+    base::Vec<size_t> V;
+    V.resize(N2 + 1);
 
     for (i = 0; i <= N2; i++) {
         V[i] = i;
@@ -263,7 +270,7 @@ size_t muse::strings::levenshtein_distance(const std::string &s1, const std::str
             if (s1[i] == s2[j]) {
                 V[j + 1] = corner;
             } else {
-                V[j + 1] = std::min(V[j], std::min(upper, corner)) + 1;
+                V[j + 1] = base::min(V[j], base::min(upper, corner)) + 1;
             }
             corner = upper;
         }

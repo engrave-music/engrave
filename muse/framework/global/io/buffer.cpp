@@ -21,9 +21,10 @@
  */
 #include "buffer.h"
 
-#include <algorithm>
 #include <cstring>
-#include <utility>
+
+#include <base/algo.h>
+#include <base/utility.h>
 
 #include "global/log.h"
 #include "writebudget.h"
@@ -39,7 +40,7 @@ Buffer Buffer::opened(const OpenMode mode, ByteArray *ba) {
 }
 
 Buffer Buffer::opened(const OpenMode mode, ByteArray &&ba) {
-    Buffer buf(std::move(ba));
+    Buffer buf(base::move(ba));
     DO_ASSERT(buf.open(mode));
 
     return buf;
@@ -64,7 +65,7 @@ Buffer::Buffer(ByteArray *ba) : ref_(ba) {
 }
 
 Buffer::Buffer(ByteArray &&ba) {
-    ba_ = std::move(ba);
+    ba_ = base::move(ba);
     ref_ = &ba_;
 }
 
@@ -99,7 +100,7 @@ size_t Buffer::write_data(const uint8_t *data, size_t len) {
     auto *dest = ref_->data() + pos();
     if (budget && budget->archive_entry && budget->cancelled) {
         for (size_t offset = 0; offset < len;) {
-            const auto count = std::min<size_t>(4096, len - offset);
+            const auto count = base::min<size_t>(4096, len - offset);
             if (!budget->poll()) return 0;
             std::memcpy(dest + offset, data + offset, count);
             offset += count;

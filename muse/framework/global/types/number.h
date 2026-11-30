@@ -5,6 +5,8 @@
 #include <cmath>
 #include <limits>
 
+#include <base/algo.h>
+
 #include "global/logstream.h"
 
 namespace muse {
@@ -36,7 +38,7 @@ inline constexpr bool is_equal(T v1, T v2) noexcept {
     if constexpr (std::numeric_limits<T>::is_integer) {
         return v1 == v2;
     } else {
-        return std::abs(v1 - v2) <= std::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
+        return std::abs(v1 - v2) <= base::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
     }
 }
 
@@ -194,32 +196,32 @@ using real_t = NumberT<double>;
 
 template <typename T>
 const T &min(const T &a, const T &b) {
-    return std::min(a, b);
+    return base::min(a, b);
 }
 
 template <typename T>
 const T &min(const NumberT<T> &a, const T &b) {
-    return std::min(a.raw(), b);
+    return base::min(a.raw(), b);
 }
 
 template <typename T>
 const T &min(const T &a, const NumberT<T> &b) {
-    return std::min(a, b.raw());
+    return base::min(a, b.raw());
 }
 
 template <typename T>
 const T &max(const T &a, const T &b) {
-    return std::max(a, b);
+    return base::max(a, b);
 }
 
 template <typename T>
 const T &max(const NumberT<T> &a, const T &b) {
-    return std::max(a.raw(), b);
+    return base::max(a.raw(), b);
 }
 
 template <typename T>
 const T &max(const T &a, const NumberT<T> &b) {
-    return std::max(a, b.raw());
+    return base::max(a, b.raw());
 }
 
 template <typename T>

@@ -3,6 +3,8 @@
 #include <cfenv>
 #include <cstdint>
 
+#include <base/utility.h>
+
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
 #include <xmmintrin.h>
 #endif
@@ -62,7 +64,7 @@ struct ScopedDenormalGuard {
         const Register current = read();
         if ((current & k_mode_mask) != desired) write((current & ~k_mode_mask) | desired);
 #else
-        (void) force_denormals;
+        base::ignore = force_denormals;
 #endif
     }
 

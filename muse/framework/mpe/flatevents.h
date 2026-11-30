@@ -9,13 +9,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <optional>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <variant>
-#include <vector>
 
+#include <base/optional.h>
+#include <base/span.h>
 #include <base/traits.h>
 #include <base/vec.h>
 
@@ -32,7 +31,7 @@ struct Span {
 
 //! The records of buf that span names; a span outside the buffer throws StoreLimit
 template <class T>
-std::span<const T> checked_span(const Buf<T> &buf, const Span span) {
+base::Span<const T> checked_span(const Buf<T> &buf, const Span span) {
     if (checked_grow<T>(span.first, span.count) > buf.size()) {
         throw StoreLimit{"flat record span exceeds its buffer"};
     }
@@ -54,7 +53,7 @@ struct ArticulationRecord {
 //! Selection helpers (select_articulation) read the type of a flat record as of an ArticulationMap entry
 inline ArticulationType articulation_type(const ArticulationRecord &record) { return record.type; }
 
-inline bool contains_articulation(std::span<const ArticulationRecord> articulations, const ArticulationType type) {
+inline bool contains_articulation(base::Span<const ArticulationRecord> articulations, const ArticulationType type) {
     for (const ArticulationRecord &record : articulations) {
         if (record.type == type) {
             return true;
@@ -102,7 +101,7 @@ struct NoteRecord {
     Span expression_curve; // key order
     pitch_level_t nominal_pitch_level = 0;
     dynamic_level_t nominal_dynamic_level = 0;
-    std::optional<float> velocity_override;
+    base::Optional<float> velocity_override;
     staff_layer_idx_t staff_layer = 0;
     voice_layer_idx_t voice_layer = 0;
 };
@@ -117,7 +116,7 @@ struct DynamicLayer {
     Span points;
 };
 
-//! Text, preset and syllable events, kept whole for full identity. Not trivially copyable: std::vector only
+//! Text, preset and syllable events, kept whole for full identity. Not trivially copyable: base::Vec only
 struct ColdEvent {
     timestamp_t group_timestamp = 0;
     std::uint32_t seq = 0;
@@ -145,9 +144,9 @@ static_assert(base::is_same_v<PitchCurve::key_type, decltype(CurvePoint::at)>);
 static_assert(base::is_same_v<PitchCurve::mapped_type, decltype(CurvePoint::value)>);
 static_assert(base::is_same_v<ExpressionCurve::key_type, decltype(CurvePoint::at)>);
 static_assert(base::is_same_v<ExpressionCurve::mapped_type, decltype(CurvePoint::value)>);
-static_assert(base::is_same_v<sorted_key_t<std::span<const CurvePoint>>, sorted_key_t<PitchCurve>>);
-static_assert(base::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<PitchCurve>>);
-static_assert(base::is_same_v<sorted_value_t<std::span<const CurvePoint>>, sorted_value_t<ExpressionCurve>>);
+static_assert(base::is_same_v<sorted_key_t<base::Span<const CurvePoint>>, sorted_key_t<PitchCurve>>);
+static_assert(base::is_same_v<sorted_value_t<base::Span<const CurvePoint>>, sorted_value_t<PitchCurve>>);
+static_assert(base::is_same_v<sorted_value_t<base::Span<const CurvePoint>>, sorted_value_t<ExpressionCurve>>);
 static_assert(sizeof(CurvePoint::value) == sizeof(percentage_t) && sizeof(CurvePoint::at) == sizeof(duration_percentage_t));
 
 struct TrackEvents;
@@ -183,40 +182,42 @@ struct TrackEvents {
     Buf<DynamicLayer> dynamic_layers; // ascending layer
     Buf<DynamicPoint> dynamic_points;
     Buf<EmptyGroup> empty_groups;
-    std::vector<ColdEvent> cold;
+    base::Vec<ColdEvent> cold;
     PlaybackSetupData setup; // deferred exception E3
     std::uint32_t next_seq = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     //! Test only: FreezeProgress::dump_note's text for notes[i], when set for the whole export
-    std::vector<std::string> note_dumps;
+    base::Vec<std::string> note_dumps;
 #endif
 
-    std::span<const ArticulationRecord> note_articulations(const NoteRecord &note) const { return view(articulations, note.articulations); }
+    base::Span<const ArticulationRecord> note_articulations(const NoteRecord &note) const {
+        return view(articulations, note.articulations);
+    }
 
-    std::span<const CurvePoint> pitch_curve(const NoteRecord &note) const { return view(curve_points, note.pitch_curve); }
+    base::Span<const CurvePoint> pitch_curve(const NoteRecord &note) const { return view(curve_points, note.pitch_curve); }
 
-    std::span<const CurvePoint> expression_curve(const NoteRecord &note) const { return view(curve_points, note.expression_curve); }
+    base::Span<const CurvePoint> expression_curve(const NoteRecord &note) const { return view(curve_points, note.expression_curve); }
 
-    std::span<const DynamicPoint> layer_points(const DynamicLayer &layer) const { return view(dynamic_points, layer.points); }
+    base::Span<const DynamicPoint> layer_points(const DynamicLayer &layer) const { return view(dynamic_points, layer.points); }
 
 private:
     template <class T>
-    static std::span<const T> view(const Buf<T> &buf, const Span span) {
+    static base::Span<const T> view(const Buf<T> &buf, const Span span) {
         return checked_span(buf, span);
     }
 };
 
 // Custom pitch points are supplied in ascending order with unique keys.
 void emit_note(TrackEvents &track, timestamp_t group_timestamp, const NoteEmitInput &input, const ArticulationMap &articulations,
-               std::span<const CurvePoint> custom_pitch_curve, FreezeProgress &progress);
+               base::Span<const CurvePoint> custom_pitch_curve, FreezeProgress &progress);
 void emit_empty_group(TrackEvents &track, timestamp_t group_timestamp, FreezeProgress &progress);
 
 //! Empty context lists preserve their group timestamp.
-void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, std::span<const SoundPresetChangeEvent> events,
+void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, base::Span<const SoundPresetChangeEvent> events,
                         FreezeProgress &progress);
-void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, std::span<const TextArticulationEvent> events,
+void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, base::Span<const TextArticulationEvent> events,
                         FreezeProgress &progress);
-void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, std::span<const SyllableEvent> events, FreezeProgress &progress);
+void freeze_cold_events(TrackEvents &track, timestamp_t group_timestamp, base::Span<const SyllableEvent> events, FreezeProgress &progress);
 
 //! Replaces the track's dynamics with a copy of the layers
 void freeze_dynamics(TrackEvents &track, const DynamicAutomationLayers &dynamics, FreezeProgress &progress);
