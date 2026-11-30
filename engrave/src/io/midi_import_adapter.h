@@ -1,6 +1,6 @@
 #pragma once
 
-#include <string>
+#include <base/str_view.h>
 
 #include "engraving/engravingerrors.h"
 
@@ -21,5 +21,5 @@ namespace music {
 //! of the call and removes its temporary entry before returning.  A non-NoError
 //! result must be treated as a failed import (the score may be partially
 //! populated).
-mu::engraving::Err import_midi_score(mu::engraving::MasterScore *score, const std::string &bytes);
+mu::engraving::Err import_midi_score(mu::engraving::MasterScore *score, base::StrView bytes);
 } // namespace music

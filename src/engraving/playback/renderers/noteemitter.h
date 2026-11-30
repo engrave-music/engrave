@@ -4,7 +4,7 @@
 #include <optional>
 #include <span>
 
-#include <amc/vector.hpp>
+#include <base/vec.h>
 
 #include "mpe/flatevents.h"
 
@@ -18,7 +18,7 @@ struct BendPoint {
 };
 
 struct BendCollector {
-    amc::vector<BendPoint> points;
+    base::Vec<BendPoint> points;
     std::optional<muse::mpe::ArticulationMap> start_articulations;
 };
 

@@ -3,14 +3,20 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
-#include <memory>
-#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <base/box.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <gtest/gtest.h>
 
 #include "engrave/src/api/state.h"
@@ -40,63 +46,68 @@ using engrave::harness::find_id;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::unique_ptr<engrave::Document> open(std::string_view name) {
+base::Box<engrave::Document> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return nullptr;
-    auto document = g_engine->open(utf8_path(*found));
-    EXPECT_TRUE(document) << name << ": " << document.error().message;
-    return document ? std::move(*document) : nullptr;
+    const std::string path = utf8_path(*found);
+    auto document = g_engine->open(base::StrView(path.data(), path.size()));
+    EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
-std::unique_ptr<engrave::Document> reopen(engrave::Document &document, Format format) {
+base::Box<engrave::Document> reopen(engrave::Document &document, Format format) {
     auto saved = document.export_score({.format = format});
-    EXPECT_TRUE(saved) << saved.error().message;
+    EXPECT_TRUE(saved) << saved.error().message.c_str();
     if (!saved) return nullptr;
-    auto reopened = g_engine->open(*saved, {.format = format});
-    EXPECT_TRUE(reopened) << reopened.error().message;
-    return reopened ? std::move(*reopened) : nullptr;
+    auto reopened = g_engine->open(saved->as_span(), {.format = format});
+    EXPECT_TRUE(reopened) << reopened.error().message.c_str();
+    return reopened ? base::move(*reopened) : nullptr;
 }
 
 std::string native_source(engrave::Document &document) {
-    return music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx",
-                                      music::ExportOptions{.standalone_score = true, .transaction_snapshot = true})
-        .value();
+    auto exported = music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document),
+                                               "mscx", music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+    EXPECT_TRUE(exported) << exported.error().message.c_str();
+    return exported ? engrave::harness::to_std(*exported) : std::string{};
 }
 
 std::string token(engrave::Document &document, const ElementId &id, const std::string &name) {
-    const auto read = document.get(id, {name});
-    if (!read) return "error: " + read.error().message;
+    const auto read = document.get(id, base::Vec<base::String>::of(base::String(name.data(), name.size())));
+    if (!read) return "error: " + engrave::harness::to_std(read.error().message);
     if (read->size() != 1) return "error: no single value";
     const auto *value = std::get_if<Enum>(&read->front().value);
-    return value ? value->token : "error: not an enum";
+    return value ? engrave::harness::to_std(value->token) : "error: not an enum";
 }
 
 // What layout draws of a spanner: its first segment. A query boxes the spanner itself.
-std::optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &id) {
+base::Optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &id) {
     const auto &source = static_cast<const mu::engraving::Spanner &>(engrave::harness::element(document, id));
     const auto *copy = engrave::harness::master_of(document).layout_copy(source);
     const auto *segment = static_cast<const mu::engraving::Spanner &>(copy ? *copy : source).front_segment();
-    if (!segment) return std::nullopt;
+    if (!segment) return base::nullopt;
     const auto box = segment->page_bounding_rect(mu::engraving::LdAccess::MAYBE_NOTINITED);
     return engrave::LayoutBox{0, box.x(), box.y(), box.width(), box.height()};
 }
 
 // The staff-0 elements of the given types with their page boxes.
-std::vector<ElementInfo> laid_out(engrave::Document &document, std::vector<std::string> types) {
-    types.push_back("Note");
-    auto result = document.query({.types = std::move(types), .staves = {0}, .props = {"placement"}, .layout_boxes = true});
-    EXPECT_TRUE(result) << result.error().message;
+base::Vec<ElementInfo> laid_out(engrave::Document &document, base::Vec<base::String> types) {
+    types.push_back(base::String("Note"));
+    auto result = document.query({.types = base::move(types),
+                                  .staves = base::Vec<base::i32>::of(0),
+                                  .props = base::Vec<base::String>::of("placement"),
+                                  .layout_boxes = true});
+    EXPECT_TRUE(result) << result.error().message.c_str();
     if (!result) return {};
     for (auto &element : result->elements)
         if (element.type == "HairPin") element.box = first_segment_box(document, element.id);
-    return std::move(result->elements);
+    return base::move(result->elements);
 }
 
 enum struct Side { ABOVE, BELOW, NEITHER };
 
 // Where an element sits against the notes of its own measure.
-Side side_of_notes(const std::vector<ElementInfo> &elements, const ElementId &id) {
+Side side_of_notes(const base::Vec<ElementInfo> &elements, const ElementId &id) {
     const auto item = std::ranges::find(elements, id, &ElementInfo::id);
     if (item == elements.end() || !item->box) return Side::NEITHER;
     double top = std::numeric_limits<double>::max();
@@ -115,13 +126,13 @@ Side side_of_notes(const std::vector<ElementInfo> &elements, const ElementId &id
 TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     auto document = open("layout_elements.mscx");
     ASSERT_TRUE(document);
-    const std::vector<std::string> types{"Dynamic", "Expression", "HairPin"};
+    const base::Vec<base::String> types = base::Vec<base::String>::of("Dynamic", "Expression", "HairPin");
     std::vector<ElementId> ids;
-    for (const auto &type : types) ids.push_back(find_id(*document, type));
+    for (const auto &type : types) ids.push_back(find_id(*document, std::string_view(type.data(), type.size())));
     const auto before = native_source(*document);
     const auto source_layout = laid_out(*document, types);
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "placement"), "below");
         EXPECT_EQ(side_of_notes(source_layout, ids[i]), Side::BELOW);
     }
@@ -130,20 +141,20 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     engrave::Batch above;
     for (const auto &id : ids) above.ops.push_back(SetProperty{id, "placement", Enum{"above"}});
     const auto edited = document->edit(above);
-    ASSERT_TRUE(edited) << edited.error().message;
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     EXPECT_FALSE(edited->rejection);
     EXPECT_EQ(edited->revision, 2u);
-    const auto edited_expression = document->get(ids[1], {"placement"});
+    const auto edited_expression = document->get(ids[1], base::Vec<base::String>::of("placement"));
     ASSERT_TRUE(edited_expression);
     EXPECT_FALSE(edited_expression->front().styled);
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "placement"), "above");
         EXPECT_EQ(token(*document, ids[i], "direction"), "up");
     }
     const auto edited_layout = laid_out(*document, types);
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "placement"), "above");
         EXPECT_EQ(side_of_notes(edited_layout, ids[i]), Side::ABOVE);
     }
@@ -153,19 +164,19 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
         auto reopened = reopen(*document, format);
         ASSERT_TRUE(reopened);
         for (std::size_t i = 0; i < ids.size(); ++i) {
-            SCOPED_TRACE(types[i]);
+            SCOPED_TRACE(types[i].c_str());
             EXPECT_EQ(token(*reopened, ids[i], "placement"), "above");
         }
         const auto reopened_layout = laid_out(*reopened, types);
         for (std::size_t i = 0; i < ids.size(); ++i) {
-            SCOPED_TRACE(types[i]);
+            SCOPED_TRACE(types[i].c_str());
             EXPECT_EQ(side_of_notes(reopened_layout, ids[i]), Side::ABOVE);
         }
     }
 
     ASSERT_TRUE(document->restore_checkpoint("source"));
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "placement"), "below");
         EXPECT_EQ(token(*document, ids[i], "direction"), "auto");
     }
@@ -175,17 +186,17 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     engrave::Batch reset;
     for (const auto &id : ids) reset.ops.push_back(ResetProperty{id, "placement"});
     ASSERT_TRUE(document->edit(reset));
-    const auto reset_expression = document->get(ids[1], {"placement"});
+    const auto reset_expression = document->get(ids[1], base::Vec<base::String>::of("placement"));
     ASSERT_TRUE(reset_expression);
     EXPECT_TRUE(reset_expression->front().styled);
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "direction"), "auto");
     }
     EXPECT_EQ(native_source(*document), before);
     const auto reset_layout = laid_out(*document, types);
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        SCOPED_TRACE(types[i]);
+        SCOPED_TRACE(types[i].c_str());
         EXPECT_EQ(token(*document, ids[i], "placement"), "below");
         EXPECT_EQ(side_of_notes(reset_layout, ids[i]), Side::BELOW);
     }
@@ -193,27 +204,32 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
 
 // Two notes, G_G and J_J, both pitch 60, joined by tie H_H; ties_mismatched.mscx
 // has J_J at pitch 62.
-std::unique_ptr<engrave::Document> open_ties(std::string_view name) {
-    auto document = g_engine->open(engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470"), name));
-    EXPECT_TRUE(document) << name << ": " << document.error().message;
-    return document ? std::move(*document) : nullptr;
+base::Box<engrave::Document> open_ties(std::string_view name) {
+    const base::String path = engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470"),
+                                                base::StrView(name.data(), name.size()));
+    auto document = g_engine->open(path.view());
+    EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
 ElementId id(std::string_view text) {
-    const auto parsed = engrave::element_id_from_string(text);
+    const auto parsed = engrave::element_id_from_string(base::StrView(text.data(), text.size()));
     if (!parsed) throw std::invalid_argument(std::string(text) + " is not an element id");
     return *parsed;
 }
 
 TEST(VoicePlacement, CreationAboveSurvivesLayoutAndNativeRoundTrip) {
+    using Prop = base::Pair<base::String, engrave::Value>;
+    using Props = base::Vec<Prop>;
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
     const engrave::Address at = engrave::SegmentAddress{id("C_C"), 0, 0, {0, 1}, "ChordRest"};
-    const auto result = document->edit({{engrave::Add{at, "Dynamic", {{"DYNAMIC_TYPE", Enum{"ff"}}, {"placement", Enum{"above"}}}},
-                                         engrave::Add{at, "Expression", {{"text", std::string("dolce")}, {"placement", Enum{"above"}}}},
-                                         engrave::AddSpanner{"HairPin", id("F_F"), id("I_I"), {{"placement", Enum{"above"}}}}}});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit({base::Vec<engrave::Op>::of(
+        engrave::Op{engrave::Add{at, "Dynamic", Props::of(Prop{"DYNAMIC_TYPE", Enum{"ff"}}, Prop{"placement", Enum{"above"}})}},
+        engrave::Op{engrave::Add{at, "Expression", Props::of(Prop{"text", base::String("dolce")}, Prop{"placement", Enum{"above"}})}},
+        engrave::Op{engrave::AddSpanner{"HairPin", id("F_F"), id("I_I"), Props::of(Prop{"placement", Enum{"above"}})}})});
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     ASSERT_EQ(result->applied, 3u);
     std::vector<ElementId> ids;
     for (const auto &operation : result->ops) {
@@ -224,11 +240,11 @@ TEST(VoicePlacement, CreationAboveSurvivesLayoutAndNativeRoundTrip) {
     }
 
     const auto verify = [&ids](engrave::Document &score) {
-        const auto layout = laid_out(score, {"Dynamic", "Expression", "HairPin"});
+        const auto layout = laid_out(score, base::Vec<base::String>::of("Dynamic", "Expression", "HairPin"));
         for (const ElementId &element_id : ids) {
             const auto found = std::ranges::find(layout, element_id, &ElementInfo::id);
             ASSERT_NE(found, layout.end());
-            SCOPED_TRACE(found->type);
+            SCOPED_TRACE(found->type.c_str());
             ASSERT_EQ(found->props.size(), 1u);
             EXPECT_EQ(std::get<Enum>(found->props.front().value).token, "above");
             EXPECT_FALSE(found->props.front().styled);
@@ -248,21 +264,22 @@ TEST(VoicePlacement, AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp) {
     auto document = open("layout_elements.mscx");
     ASSERT_TRUE(document);
     const auto dynamic = find_id(*document, "Dynamic");
-    const auto styled = document->edit({{engrave::SetStyle{{}, "dynamicsHairpinVoiceBasedPlacement", Enum{"up"}}}});
-    ASSERT_TRUE(styled) << styled.error().message;
-    ASSERT_FALSE(styled->rejection) << styled->rejection->error.message;
+    const auto styled = document->edit(
+        {base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "dynamicsHairpinVoiceBasedPlacement", Enum{"up"}}})});
+    ASSERT_TRUE(styled) << styled.error().message.c_str();
+    ASSERT_FALSE(styled->rejection) << styled->rejection->error.message.c_str();
     EXPECT_EQ(token(*document, dynamic, "direction"), "auto");
     EXPECT_EQ(token(*document, dynamic, "placement"), "above");
-    const auto dynamic_prop = document->get(dynamic, {"placement"});
+    const auto dynamic_prop = document->get(dynamic, base::Vec<base::String>::of("placement"));
     ASSERT_TRUE(dynamic_prop);
     EXPECT_FALSE(dynamic_prop->front().styled);
-    const auto layout = laid_out(*document, {"Dynamic"});
+    const auto layout = laid_out(*document, base::Vec<base::String>::of("Dynamic"));
     EXPECT_EQ(side_of_notes(layout, dynamic), Side::ABOVE);
     EXPECT_EQ(token(*document, dynamic, "placement"), "above");
 
     for (int i = 0; i < 2; ++i) {
-        const auto reset = document->edit({{ResetProperty{dynamic, "placement"}}});
-        ASSERT_TRUE(reset) << reset.error().message;
+        const auto reset = document->edit({base::Vec<engrave::Op>::of(engrave::Op{ResetProperty{dynamic, "placement"}})});
+        ASSERT_TRUE(reset) << reset.error().message.c_str();
         EXPECT_EQ(reset->applied, 1u);
         EXPECT_EQ(reset->revision, styled->revision);
         EXPECT_EQ(token(*document, dynamic, "placement"), "above");
@@ -270,17 +287,19 @@ TEST(VoicePlacement, AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp) {
 }
 
 TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
-    auto document = g_engine->open(
-        engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx"));
-    ASSERT_TRUE(document) << document.error().message;
+    const base::String path =
+        engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
+    auto document = g_engine->open(path.view());
+    ASSERT_TRUE(document) << document.error().message.c_str();
     const auto dynamic = id("l_l");
-    const auto before = (*document)->get(dynamic, {"placement"});
+    const auto before = (*document)->get(dynamic, base::Vec<base::String>::of("placement"));
     ASSERT_TRUE(before);
     EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
     EXPECT_FALSE(before->front().styled);
 
-    const auto after = (*document)->query({.types = {"Dynamic"}, .props = {"placement"}, .layout_boxes = true});
-    ASSERT_TRUE(after) << after.error().message;
+    const auto after = (*document)->query(
+        {.types = base::Vec<base::String>::of("Dynamic"), .props = base::Vec<base::String>::of("placement"), .layout_boxes = true});
+    ASSERT_TRUE(after) << after.error().message.c_str();
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
     ASSERT_EQ(found->props.size(), 1u);
@@ -290,17 +309,18 @@ TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
 
 std::vector<std::string> tie_warnings(const engrave::EditResult &result) {
     std::vector<std::string> warnings;
-    for (const auto &diagnostic : result.diagnostics)
-        if (diagnostic.severity == engrave::Severity::WARNING && diagnostic.message.contains("different pitches"))
-            warnings.push_back(diagnostic.message);
+    for (const auto &diagnostic : result.diagnostics) {
+        const std::string_view message(diagnostic.message.data(), diagnostic.message.size());
+        if (diagnostic.severity == engrave::Severity::WARNING && message.contains("different pitches")) warnings.emplace_back(message);
+    }
     return warnings;
 }
 
 TEST(MismatchedTie, PitchEditOfOneTiedNoteCommitsAndWarns) {
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
-    const auto result = document->edit({{SetPitch{id("G_G"), 62, 16}}});
-    ASSERT_TRUE(result) << result.error().message;
+    const auto result = document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}})});
+    ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 1u);
     EXPECT_FALSE(result->rejection);
     EXPECT_EQ(std::get<std::int64_t>(engrave::harness::property(*document, id("G_G"), "pitch")), 62);
@@ -312,8 +332,9 @@ TEST(MismatchedTie, PitchEditOfOneTiedNoteCommitsAndWarns) {
 TEST(MismatchedTie, PitchEditOfBothTiedNotesInOneBatchDoesNotWarn) {
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
-    const auto result = document->edit({{SetPitch{id("G_G"), 62, 16}, SetPitch{id("J_J"), 62, 16}}});
-    ASSERT_TRUE(result) << result.error().message;
+    const auto result =
+        document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}}, engrave::Op{SetPitch{id("J_J"), 62, 16}})});
+    ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 2u);
     EXPECT_TRUE(tie_warnings(*result).empty());
 }
@@ -322,8 +343,8 @@ TEST(MismatchedTie, NoOpPitchEditOfMismatchedTieDoesNotWarn) {
     auto document = open_ties("ties_mismatched.mscx");
     ASSERT_TRUE(document);
     const auto revision = document->revision();
-    const auto result = document->edit({{SetPitch{id("G_G"), 60, 14}}});
-    ASSERT_TRUE(result) << result.error().message;
+    const auto result = document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 60, 14}})});
+    ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 1u);
     EXPECT_EQ(result->revision, revision);
     EXPECT_TRUE(result->diagnostics.empty());
@@ -333,19 +354,21 @@ TEST(MismatchedTie, EditsThatLeaveNoMismatchedTieDoNotWarn) {
     {
         auto document = open_ties("ties_mismatched.mscx");
         ASSERT_TRUE(document);
-        const auto recolored = document->edit({{SetProperty{id("G_G"), "color", engrave::Color{255, 0, 0}}}});
-        ASSERT_TRUE(recolored) << recolored.error().message;
+        const auto recolored =
+            document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("G_G"), "color", engrave::Color{255, 0, 0}}})});
+        ASSERT_TRUE(recolored) << recolored.error().message.c_str();
         EXPECT_EQ(recolored->revision, 2u);
         EXPECT_TRUE(recolored->diagnostics.empty());
-        const auto repaired = document->edit({{SetPitch{id("J_J"), 60, 14}}});
-        ASSERT_TRUE(repaired) << repaired.error().message;
+        const auto repaired = document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("J_J"), 60, 14}})});
+        ASSERT_TRUE(repaired) << repaired.error().message.c_str();
         EXPECT_EQ(repaired->revision, 3u);
         EXPECT_TRUE(tie_warnings(*repaired).empty());
     }
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
-    const auto recolored = document->edit({{SetProperty{id("J_J"), "color", engrave::Color{0, 0, 255}}}});
-    ASSERT_TRUE(recolored) << recolored.error().message;
+    const auto recolored =
+        document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("J_J"), "color", engrave::Color{0, 0, 255}}})});
+    ASSERT_TRUE(recolored) << recolored.error().message.c_str();
     EXPECT_TRUE(recolored->diagnostics.empty());
 }
 
@@ -356,19 +379,15 @@ std::string read_file_text(const std::filesystem::path &path) {
     return out.str();
 }
 
-std::vector<std::byte> to_bytes(std::string_view text) {
-    std::vector<std::byte> bytes(text.size());
-    std::ranges::transform(text, bytes.begin(), [](char ch) { return static_cast<std::byte>(static_cast<unsigned char>(ch)); });
-    return bytes;
-}
+base::Span<const base::u8> to_bytes(std::string_view text) { return base::as_bytes(base::Span<const char>(text.data(), text.size())); }
 
 TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric) {
     // Symmetric linked tie: master + linked staff both have linked ties -> single deduplicated warning.
     {
         auto document = open("linked_parts.mscx");
         ASSERT_TRUE(document);
-        const auto result = document->edit({{SetPitch{id("I_I"), 74}}});
-        ASSERT_TRUE(result) << result.error().message;
+        const auto result = document->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
+        ASSERT_TRUE(result) << result.error().message.c_str();
         const auto warnings = tie_warnings(*result);
         ASSERT_EQ(warnings.size(), 1u);
         EXPECT_TRUE(warnings.front().contains("J_J")) << warnings.front();
@@ -401,9 +420,9 @@ TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric
     xml.erase(link_tag, std::string_view("<linkedTo>J_J</linkedTo>").size());
 
     auto document = g_engine->open(to_bytes(xml), {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message;
-    const auto result = (*document)->edit({{SetPitch{id("I_I"), 74}}});
-    ASSERT_TRUE(result) << result.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
+    const auto result = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
+    ASSERT_TRUE(result) << result.error().message.c_str();
     const auto warnings = tie_warnings(*result);
     ASSERT_EQ(warnings.size(), 1u);
     EXPECT_FALSE(warnings.front().contains("I_I")) << warnings.front();
@@ -441,16 +460,17 @@ TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
                 "<voiceAssignment>allInStaff</voiceAssignment>");
 
     auto document = g_engine->open(to_bytes(xml), {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
 
     // Pre-layout reflects score-wide Staff::show(); layout hides empty Staff 1 on system 1.
     const auto dynamic = id("l_l");
-    const auto before = (*document)->get(dynamic, {"placement"});
-    ASSERT_TRUE(before) << before.error().message;
+    const auto before = (*document)->get(dynamic, base::Vec<base::String>::of("placement"));
+    ASSERT_TRUE(before) << before.error().message.c_str();
     EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
 
-    const auto after = (*document)->query({.types = {"Dynamic"}, .props = {"placement"}, .layout_boxes = true});
-    ASSERT_TRUE(after) << after.error().message;
+    const auto after = (*document)->query(
+        {.types = base::Vec<base::String>::of("Dynamic"), .props = base::Vec<base::String>::of("placement"), .layout_boxes = true});
+    ASSERT_TRUE(after) << after.error().message.c_str();
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
     ASSERT_EQ(found->props.size(), 1u);
@@ -466,9 +486,9 @@ TEST(RestLayout, ZeroLineDistanceLaysOutWithoutUndefinedConversion) {
     xml.insert(staff_type + std::string_view("<name>stdNormal</name>").size(), "\n          <lineDistance>0</lineDistance>");
 
     auto document = g_engine->open(to_bytes(xml), {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message;
-    const auto laid_out_rests = (*document)->query({.types = {"Rest"}, .layout_boxes = true});
-    ASSERT_TRUE(laid_out_rests) << laid_out_rests.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
+    const auto laid_out_rests = (*document)->query({.types = base::Vec<base::String>::of("Rest"), .layout_boxes = true});
+    ASSERT_TRUE(laid_out_rests) << laid_out_rests.error().message.c_str();
     EXPECT_FALSE(laid_out_rests->elements.empty());
 }
 

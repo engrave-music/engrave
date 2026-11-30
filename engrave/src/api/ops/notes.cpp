@@ -1,9 +1,12 @@
-#include <algorithm>
-#include <format>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
@@ -49,7 +52,7 @@ using mu::engraving::Staff;
 using mu::engraving::TDuration;
 using mu::engraving::Transpose;
 
-std::unexpected<Error> invalid(std::string message) { return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
+base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::move(message)}); }
 
 ChordRest *rhythm_covering(mu::engraving::Measure &measure, const mu::engraving::Fraction &tick, mu::engraving::track_idx_t track) {
     EngravingItem *previous = nullptr;
@@ -62,21 +65,21 @@ ChordRest *rhythm_covering(mu::engraving::Measure &measure, const mu::engraving:
     return tick < rhythm->end_tick() ? rhythm : nullptr;
 }
 
-std::optional<mu::engraving::Fraction> split_duration(const mu::engraving::Fraction &length, const mu::engraving::Fraction &unit) {
+base::Optional<mu::engraving::Fraction> split_duration(const mu::engraving::Fraction &length, const mu::engraving::Fraction &unit) {
     const auto offset = to_reduced_engine_fraction({length.numerator64(), length.denominator64()});
-    if (!offset) return std::nullopt;
+    if (!offset) return base::nullopt;
     const auto local = *offset / unit;
     const auto duration = to_reduced_engine_fraction({local.numerator64(), local.denominator64()});
     // A rest can only be split at multiples of the shortest notated duration.
     const auto shortest = mu::engraving::TDuration(mu::engraving::DurationType::V_1024TH).fraction();
-    if (!duration || shortest.denominator() % duration->denominator() != 0) return std::nullopt;
+    if (!duration || shortest.denominator() % duration->denominator() != 0) return base::nullopt;
     return duration;
 }
 
 // The element a running operation works on.
 Result<EngravingItem *> edited_item(EditContext &context, const Target &target) {
     auto object = context.object(target);
-    if (!object) return std::unexpected(object.error());
+    if (!object) return base::Unexpected(object.error());
     if (!(*object)->is_engraving_item()) return invalid("this operation works on an element, not on a part or a score");
     return mu::engraving::to_engraving_item(*object);
 }
@@ -84,7 +87,7 @@ Result<EngravingItem *> edited_item(EditContext &context, const Target &target) 
 // The concert and the written spelling of a pitch at this note's position: the pitch's
 // tpc in the staff's concert key, then transposed into what the staff writes, as
 // Note::setTpcFromPitch spells a note that the score enters.
-std::pair<int, int> spell(const Note &note, int pitch, std::optional<int> tpc) {
+base::Pair<int, int> spell(const Note &note, int pitch, base::Optional<int> tpc) {
     const int tpc1 = tpc.value_or(note.tpc1default(pitch));
     mu::engraving::Interval interval = note.staff()->transpose(note.chord()->tick());
     int tpc2 = tpc1;
@@ -99,14 +102,14 @@ std::pair<int, int> spell(const Note &note, int pitch, std::optional<int> tpc) {
 // linked copies, so a tablature note (whose fret and string go with the pitch) and a
 // percussion note (whose drum the pitch names) need the engine's own edits for those.
 // A tied note changes alone, as it does when the score's own pitch keys move it.
-std::optional<std::string> unchangeable(const Note &note) {
+base::Optional<base::StrView> unchangeable(const Note &note) {
     const Chord *chord = note.chord();
     const Staff *staff = note.staff();
-    if (!chord || !staff) return "it is not in a chord of the score";
+    if (!chord || !staff) return base::StrView("it is not in a chord of the score");
     const mu::engraving::Fraction tick = chord->tick();
-    if (staff->is_tab_staff(tick)) return "a tablature note changes with its fret and string";
-    if (staff->is_drum_staff(tick)) return "a percussion note is chosen from the drum set";
-    return std::nullopt;
+    if (staff->is_tab_staff(tick)) return base::StrView("a tablature note changes with its fret and string");
+    if (staff->is_drum_staff(tick)) return base::StrView("a percussion note is chosen from the drum set");
+    return base::nullopt;
 }
 
 // The note value a Pitch asks for. Its tpc, when given, is the concert-pitch spelling:
@@ -117,12 +120,13 @@ NoteVal note_value(const Pitch &pitch) {
     return value;
 }
 
-Result<std::vector<NoteVal>> note_values(const std::vector<Pitch> &pitches) {
-    std::vector<NoteVal> values;
+Result<base::Vec<NoteVal>> note_values(const base::Vec<Pitch> &pitches) {
+    base::Vec<NoteVal> values;
     values.reserve(pitches.size());
     for (const auto &pitch : pitches) {
-        if (!mu::engraving::pitch_is_valid(pitch.pitch)) return invalid(std::format("{} is not a pitch", pitch.pitch));
-        if (pitch.tpc && !mu::engraving::tpc_is_valid(*pitch.tpc)) return invalid(std::format("{} is not a tonal pitch class", *pitch.tpc));
+        if (!mu::engraving::pitch_is_valid(pitch.pitch)) return invalid(base::format("{} is not a pitch", pitch.pitch));
+        if (pitch.tpc && !mu::engraving::tpc_is_valid(*pitch.tpc))
+            return invalid(base::format("{} is not a tonal pitch class", *pitch.tpc));
         values.push_back(note_value(pitch));
     }
     return values;
@@ -133,7 +137,7 @@ struct GraceStyle {
     int denominator;
 };
 
-std::optional<GraceStyle> grace_style(GraceKind kind) {
+base::Optional<GraceStyle> grace_style(GraceKind kind) {
     switch (kind) {
         case GraceKind::Appoggiatura: return GraceStyle{NoteType::APPOGGIATURA, 0};
         case GraceKind::Acciaccatura: return GraceStyle{NoteType::ACCIACCATURA, 0};
@@ -144,34 +148,36 @@ std::optional<GraceStyle> grace_style(GraceKind kind) {
         case GraceKind::Grace32: return GraceStyle{NoteType::GRACE32, 32};
         case GraceKind::Grace32After: return GraceStyle{NoteType::GRACE32_AFTER, 32};
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
-Result<void> validate_chord(const std::vector<NoteVal> &values) {
-    std::vector<int> keys;
+Result<void> validate_chord(const base::Vec<NoteVal> &values) {
+    base::Vec<int> keys;
     keys.reserve(values.size());
     for (const auto &value : values) keys.push_back(value.pitch);
-    std::ranges::sort(keys);
-    if (std::ranges::adjacent_find(keys) != keys.end()) return invalid("the pitches or drum keys of one chord must differ");
+    base::sort(keys.begin(), keys.end());
+    for (base::usize i = 1; i < keys.size(); ++i) {
+        if (keys[i - 1] == keys[i]) return invalid("the pitches or drum keys of one chord must differ");
+    }
     return {};
 }
 
-Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> values, bool percussion) {
+Result<Step> prepare_entry(Target target, Fraction length, base::Vec<NoteVal> values, bool percussion) {
     const auto duration = to_reduced_engine_fraction(length);
     if (!duration || length.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
-    if (auto valid = validate_chord(values); !valid) return std::unexpected(valid.error());
+    if (auto valid = validate_chord(values); !valid) return base::Unexpected(valid.error());
 
-    return [target = std::move(target), duration = *duration, values = std::move(values),
+    return [target = base::move(target), duration = *duration, values = base::move(values),
             percussion](EditContext &context) -> Result<void> {
         const auto location = context.position(target);
-        if (!location) return std::unexpected(location.error());
+        if (!location) return base::Unexpected(location.error());
         const auto &at = location->address;
         const auto tick = *to_reduced_engine_fraction(at.tick);
         auto *measure = location->measure;
         Score *score = measure->score();
         const bool relative = std::holds_alternative<RelativePosition>(target.ref);
         const auto found = context.segment(*location, target, true);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         Segment *start = *found;
         const auto track = mu::engraving::staff2track(at.staff, at.voice);
         const Staff *staff = score->staff(at.staff);
@@ -181,7 +187,7 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
             if (staff->is_drum_staff(tick)) kit = staff->origin_part(tick)->instrument(tick)->drumset();
             if (!kit) return invalid("EnterDrums requires a percussion staff with a drumset");
             for (const auto &value : values) {
-                if (!kit->is_valid(value.pitch)) return invalid(std::format("key {} is absent from the staff's drumset", value.pitch));
+                if (!kit->is_valid(value.pitch)) return invalid(base::format("key {} is absent from the staff's drumset", value.pitch));
             }
         } else if (staff->is_tab_staff(tick) || staff->is_drum_staff(tick)) {
             return invalid("EnterNotes requires a pitched staff");
@@ -196,7 +202,7 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
             auto error = missing_segment(at);
             error.message = "at: " + error.message;
             if (relative) error.code = ErrorCode::EDIT_REJECTED;
-            return std::unexpected(std::move(error));
+            return base::Unexpected(base::move(error));
         }
         auto *tuplet = covering ? covering->tuplet() : nullptr;
         if (const auto *item = start ? start->element(track) : nullptr; item && item->is_chord_rest())
@@ -207,7 +213,7 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
         if (kit) {
             const auto entry_end = tick + mu::engraving::actual_ticks(duration, tuplet, staff->time_stretch(tick));
             auto limit = measure->end_tick();
-            if (tuplet) limit = std::min(limit, tuplet->tick() + tuplet->actual_ticks());
+            if (tuplet) limit = base::min(limit, tuplet->tick() + tuplet->actual_ticks());
             if (entry_end > limit) return invalid("drum entry must fit within its measure and tuplet");
             // Gap creation can delete a later tuplet as a unit, even when only its first note overlaps.
             for (auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < entry_end;
@@ -259,9 +265,9 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
             const auto color = covering ? covering->get_property(mu::engraving::Pid::COLOR) : mu::engraving::PropertyValue{};
             if (covering) score->undo_remove_element(covering);
             const auto left = score->set_rests(begin, track, *leading, true, tuplet);
-            if (left.empty()) return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the leading rest"});
+            if (left.empty()) return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the leading rest"});
             const auto right = score->set_rests(tick, track, *trailing, true, tuplet);
-            if (right.empty()) return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the trailing rest"});
+            if (right.empty()) return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the trailing rest"});
             // Empty secondary voices normally start with implicit gaps. This split
             // authors the leading silence so normalization retains it as a rest.
             for (auto *rest : left) rest->set_gap(false);
@@ -291,11 +297,11 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
             return item && item->is_chord_rest() ? mu::engraving::to_chord_rest(item) : nullptr;
         };
         auto *piece = piece_at(tick);
-        if (!piece || !last) return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine left no chord or rest at this position"});
+        if (!piece || !last) return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine left no chord or rest at this position"});
 
         // Stop at the last piece produced by note entry, even if there is a pre-existing
         // chord at the following tick.
-        std::vector<Note *> previous(values.size());
+        base::Vec<Note *> previous(values.size());
         mu::engraving::Fraction remaining = duration;
         for (;;) {
             context.created(piece);
@@ -304,10 +310,10 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
                 auto *chord = piece->is_chord() ? mu::engraving::to_chord(piece) : nullptr;
                 Note *lead = chord ? chord->find_note(first.pitch) : nullptr;
                 if (!lead || (previous.front() && (!previous.front()->tie_for() || previous.front()->tie_for()->end_note() != lead)))
-                    return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not connect the entered chord pieces"});
+                    return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not connect the entered chord pieces"});
                 context.created(lead);
                 previous.front() = lead;
-                for (std::size_t i = 1; i < values.size(); ++i) {
+                for (base::usize i = 1; i < values.size(); ++i) {
                     Note *note = mu::engraving::NoteInput::add_note_to_chord(score, chord, mapped_value(values[i]));
                     if (previous[i]) {
                         auto *tie = mu::engraving::Factory::create_tie(previous[i]);
@@ -327,7 +333,7 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
             piece = piece_at(piece->end_tick());
             if (!piece) break;
         }
-        return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not fill the requested duration"});
+        return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not fill the requested duration"});
     };
 }
 
@@ -335,23 +341,23 @@ Result<Step> prepare_entry(Target target, Fraction length, std::vector<NoteVal> 
 
 Result<Step> prepare(EditContext &context, const EnterNotes &op) {
     auto at = context.position_target(op.at, true);
-    if (!at) return std::unexpected(at.error());
+    if (!at) return base::Unexpected(at.error());
     auto values = note_values(op.pitches);
-    if (!values) return std::unexpected(values.error());
-    return prepare_entry(std::move(*at), op.duration, std::move(*values), false);
+    if (!values) return base::Unexpected(values.error());
+    return prepare_entry(base::move(*at), op.duration, base::move(*values), false);
 }
 
 Result<Step> prepare(EditContext &context, const EnterDrums &op) {
-    std::vector<NoteVal> values;
+    base::Vec<NoteVal> values;
     values.reserve(op.keys.size());
     for (const auto key : op.keys) {
         if (key.key < 0 || key.key >= mu::engraving::drum_instruments)
-            return invalid(std::format("drum key {} must be between 0 and 127", key.key));
+            return invalid(base::format("drum key {} must be between 0 and 127", key.key));
         values.emplace_back(key.key);
     }
     auto at = context.position_target(op.at);
-    if (!at) return std::unexpected(at.error());
-    return prepare_entry(std::move(*at), op.duration, std::move(values), true);
+    if (!at) return base::Unexpected(at.error());
+    return prepare_entry(base::move(*at), op.duration, base::move(values), true);
 }
 
 Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
@@ -365,19 +371,19 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         return invalid("the written duration does not fit the grace kind");
     if (op.grace.pitches.empty()) return invalid("a grace chord needs at least one pitch");
     auto values = note_values(op.grace.pitches);
-    if (!values) return std::unexpected(values.error());
-    if (auto valid = validate_chord(*values); !valid) return std::unexpected(valid.error());
+    if (!values) return base::Unexpected(values.error());
+    if (auto valid = validate_chord(*values); !valid) return base::Unexpected(valid.error());
     auto target = context.target(op.principal, "principal");
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     const bool after = bool(style->type & (NoteType::GRACE8_AFTER | NoteType::GRACE16_AFTER | NoteType::GRACE32_AFTER));
-    const auto event_end = op.event_end ? to_reduced_engine_fraction(*op.event_end) : std::nullopt;
+    const auto event_end = op.event_end ? to_reduced_engine_fraction(*op.event_end) : base::nullopt;
     if (op.event_end && (!after || !event_end || event_end->numerator() <= 0))
         return invalid("an event end requires an after-grace and a positive score tick");
 
     return [target = *target, type = style->type, after, event_end, written,
-            values = std::move(*values)](EditContext &context) -> Result<void> {
+            values = base::move(*values)](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
-        if (!item) return std::unexpected(item.error());
+        if (!item) return base::Unexpected(item.error());
         if (!(*item)->is_chord()) return invalid("a grace chord requires a principal chord");
         auto *principal = mu::engraving::to_chord(*item);
         if (principal->is_grace()) return invalid("a grace chord requires a principal chord");
@@ -403,11 +409,11 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         Note *note = score->set_grace_note(principal, first.pitch, type, written, index);
         auto *chord = note->chord();
         const auto [tpc1, tpc2] =
-            spell(*note, first.pitch, first.tpc1 == mu::engraving::TPC_INVALID ? std::nullopt : std::optional{first.tpc1});
+            spell(*note, first.pitch, first.tpc1 == mu::engraving::TPC_INVALID ? base::nullopt : base::Optional<int>{first.tpc1});
         mu::engraving::EditNote::undo_change_pitch(score, note, first.pitch, tpc1, tpc2);
         context.created(chord);
         context.created(note);
-        for (std::size_t i = 1; i < values.size(); ++i) {
+        for (base::usize i = 1; i < values.size(); ++i) {
             context.created(mu::engraving::NoteInput::add_note_to_chord(score, chord, values[i]));
         }
         return {};
@@ -415,20 +421,20 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
 }
 
 Result<Step> prepare(EditContext &context, const SetPitch &op) {
-    if (!mu::engraving::pitch_is_valid(op.pitch)) return invalid(std::format("{} is not a pitch", op.pitch));
-    if (op.tpc && !mu::engraving::tpc_is_valid(*op.tpc)) return invalid(std::format("{} is not a tonal pitch class", *op.tpc));
+    if (!mu::engraving::pitch_is_valid(op.pitch)) return invalid(base::format("{} is not a pitch", op.pitch));
+    if (op.tpc && !mu::engraving::tpc_is_valid(*op.tpc)) return invalid(base::format("{} is not a tonal pitch class", *op.tpc));
     auto target = context.target(op.note, "note");
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     return [target = *target, pitch = op.pitch, tpc = op.tpc](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
-        if (!item) return std::unexpected(item.error());
+        if (!item) return base::Unexpected(item.error());
         if (!(*item)->is_note()) return invalid("SetPitch sets the pitch of a note");
         Note *note = mu::engraving::to_note(*item);
-        if (const auto why = unchangeable(*note)) return invalid(std::format("the note keeps its pitch: {}", *why));
+        if (const auto why = unchangeable(*note)) return invalid(base::format("the note keeps its pitch: {}", *why));
         const auto [tpc1, tpc2] = spell(*note, pitch, tpc);
         if (!mu::engraving::tpc_is_valid(tpc1) || !mu::engraving::tpc_is_valid(tpc2))
-            return invalid(std::format("the pitch cannot be spelled at this position as {}", pitch));
-        std::vector<Note *> changed_notes;
+            return invalid(base::format("the pitch cannot be spelled at this position as {}", pitch));
+        base::Vec<Note *> changed_notes;
         auto record_if_changed = [&](Note *candidate) {
             if (candidate && (candidate->pitch() != pitch || candidate->tpc1() != tpc1 || candidate->tpc2() != tpc2)) {
                 changed_notes.push_back(candidate);
@@ -449,10 +455,10 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
     const auto duration = to_reduced_engine_fraction(op.duration);
     if (!duration || op.duration.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
     auto target = context.target(op.chord_rest, "chord_rest");
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     return [target = *target, duration = *duration](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
-        if (!item) return std::unexpected(item.error());
+        if (!item) return base::Unexpected(item.error());
         if (!(*item)->is_chord_rest()) return invalid("SetDuration changes the length of a chord or of a rest");
         ChordRest *chord_rest = mu::engraving::to_chord_rest(*item);
         Score *score = chord_rest->score();
@@ -463,10 +469,10 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
 
 Result<Step> prepare(EditContext &context, const Remove &op) {
     auto target = context.target(op.target, "target");
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
-        if (!item) return std::unexpected(item.error());
+        if (!item) return base::Unexpected(item.error());
         EngravingItem *target_item = *item;
         Score *score = target_item->score();
         if (target_item->is_note()) {

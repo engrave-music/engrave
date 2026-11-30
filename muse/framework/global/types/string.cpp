@@ -505,12 +505,14 @@ String String::from_utf8(const char *str) {
     if (!str) {
         return String();
     }
-    return from_utf8(std::string_view(str));
+    return from_utf8(base::StrView(str));
 }
 
-String String::from_utf8(const std::string_view str) {
+String String::from_utf8(const base::StrView str) {
     String s;
-    UtfCodec::utf8to16(str, s.data_);
+    if (!str.empty()) {
+        UtfCodec::utf8to16(std::string_view(str.data(), str.size()), s.data_);
+    }
     return s;
 }
 
@@ -577,6 +579,23 @@ String String::from_std_string(const std::string &str) {
 std::string String::to_std_string() const {
     std::string s;
     UtfCodec::utf16to8(std::u16string_view(const_str()), s);
+    return s;
+}
+
+base::String String::to_base_string() const {
+    base::String s;
+    const std::u16string_view v(const_str());
+    if (v.empty()) {
+        return s;
+    }
+    if (v.size() > base::String::sso_capacity) {
+        s.reserve(v.size());
+    }
+    try {
+        utf8::utf16to8(v.begin(), v.end(), std::back_inserter(s));
+    } catch (const std::exception &e) {
+        LOGE() << e.what();
+    }
     return s;
 }
 

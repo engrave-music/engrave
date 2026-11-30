@@ -18,20 +18,16 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
-#include <optional>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -39,6 +35,16 @@
 #include <utility>
 #include <vector>
 
+#include <base/box.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/time.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <gtest/gtest.h>
 
 #include "draw/svgrenderer.h"
@@ -174,11 +180,16 @@ extern std::filesystem::path g_assets;
 extern std::vector<std::filesystem::path> g_corpus;
 extern engrave::Engine *g_engine;
 
+inline std::string to_std_string(base::StrView text) { return {text.data(), text.size()}; }
+
+inline std::string_view to_std_view(base::StrView text) { return {text.data(), text.size()}; }
+
 std::string read_text(const std::filesystem::path &path);
-std::vector<std::byte> as_bytes(std::string_view text);
-std::string_view as_text(const std::vector<std::byte> &bytes);
+base::Vec<base::u8> as_bytes(base::StrView text);
+std::string_view as_text(base::Span<const base::u8> bytes);
 std::string normalize_lf(std::string_view text);
-std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path);
+base::Box<engrave::Document> open_path(const std::filesystem::path &path);
+base::Box<engrave::Document> open_path(const base::String &path);
 MasterScore &master_of(engrave::Document &document);
 std::int64_t ticks_of(const engrave::Fraction &value);
 std::string write470_fixture();
@@ -208,7 +219,7 @@ void expect_code(const engrave::Result<T> &result, ErrorCode expected, std::stri
         ADD_FAILURE() << what << ": the call succeeded";
         return;
     }
-    EXPECT_EQ(result.error().code, expected) << what << ": " << result.error().message;
+    EXPECT_EQ(result.error().code, expected) << what << ": " << result.error().message.c_str();
 }
 
 /// One transaction on the score, so that an engine command may run (the batch API is
@@ -240,31 +251,31 @@ private:
 // One element of the comparison, as a line so that a difference prints readably.
 using Row = std::string;
 const char *type_name(const music::Json &kind);
-Row event_row(std::string_view type, int tick, std::size_t staff, std::size_t voice, int ticks);
+Row event_row(base::StrView type, int tick, std::size_t staff, std::size_t voice, int ticks);
 Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch);
 std::string value_text(const music::Json &value);
 // The rows the semantic dump reports for one score body.
 void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows);
-const PropertyRead *property(const engrave::ElementInfo &element, std::string_view name);
-std::int64_t int_property(const engrave::ElementInfo &element, std::string_view name);
+const PropertyRead *property(const engrave::ElementInfo &element, base::StrView name);
+std::int64_t int_property(const engrave::ElementInfo &element, base::StrView name);
 // The rows a query reports, in the same form as oracle_rows.
-void query_rows(const std::vector<engrave::ElementInfo> &elements, muse::BTreeMultiSet<Row> &rows);
+void query_rows(base::Span<const engrave::ElementInfo> elements, muse::BTreeMultiSet<Row> &rows);
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
 /// set.
-void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, std::string_view what);
+void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, base::StrView what);
 
-constexpr std::string_view compared_types[] = {"Chord", "Rest", "MeasureRepeat", "Note", "Clef", "KeySig", "TimeSig"};
+constexpr base::StrView compared_types[] = {"Chord", "Rest", "MeasureRepeat", "Note", "Clef", "KeySig", "TimeSig"};
 
-constexpr std::string_view compared_props[] = {"pitch", "timesig", "concertKey"};
-std::vector<std::string> names(std::span<const std::string_view> values);
+constexpr base::StrView compared_props[] = {"pitch", "timesig", "concertKey"};
+base::Vec<base::String> names(base::Span<const base::StrView> values);
 /// Every element of the comparison's types in one score, asked for measure window by
 /// measure window so that a large score stays under the result cap, and page by page
 /// so that paging is part of every corpus run.
-std::vector<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures);
+base::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures);
 
 std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions);
 /// The first corpus score that has an element of a type.
-std::unique_ptr<engrave::Document> open_with(std::string_view type);
+base::Box<engrave::Document> open_with(base::StrView type);
 
 std::uint64_t layout_count(const mu::engraving::Score &score);
 
@@ -283,8 +294,8 @@ std::string dynamics_musicxml(std::string_view direction, std::string_view notat
 std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document);
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-std::unique_ptr<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
-                                                             engrave::Format format = engrave::Format::MSCX);
+base::Box<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
+                                                       engrave::Format format = engrave::Format::MSCX);
 
 bool looks_like_score(const std::filesystem::path &path);
 void collect(const std::filesystem::path &path);
@@ -316,7 +327,7 @@ void check_s20_roundtrips(engrave::Document &document, const Check &check) {
         const auto saved = document.export_score({.format = format});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved, {.format = format});
-        ASSERT_TRUE(reopened) << reopened.error().message;
+        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         ASSERT_NO_FATAL_FAILURE(check(**reopened));
         ASSERT_NO_FATAL_FAILURE(render_s20_scores(**reopened));
         ASSERT_NO_FATAL_FAILURE(check(**reopened));

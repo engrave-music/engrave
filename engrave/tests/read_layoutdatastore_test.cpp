@@ -357,7 +357,8 @@ TEST(LayoutDataStore, DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput) {
     expect_discard_rebuild_parity(document, master_of(document), {}, true);
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
-    ASSERT_TRUE(document.edit({{engrave::GenerateExcerpts{{outline->parts.front().id}}}}));
+    ASSERT_TRUE(
+        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     const auto parts = document.outline();
     ASSERT_TRUE(parts);
     ASSERT_EQ(parts->excerpts.size(), 1u);
@@ -711,7 +712,8 @@ TEST(LayoutDataStore, GeneratedExcerptOutputIsDocumentOwnedBeforeRendering) {
     auto &document = **opened;
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
-    ASSERT_TRUE(document.edit({{engrave::GenerateExcerpts{{outline->parts.front().id}}}}));
+    ASSERT_TRUE(
+        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     auto &master = master_of(document);
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *part = master.excerpts().front()->excerpt_score();

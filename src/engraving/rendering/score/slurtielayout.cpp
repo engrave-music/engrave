@@ -21,7 +21,7 @@
  */
 #include "slurtielayout.h"
 
-#include <amc/smallvector.hpp>
+#include <base/small_vec.h>
 
 #include "chordlayout.h"
 #include "dom/chord.h"
@@ -2506,8 +2506,8 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const std::vector<TieSegment
         return;
     }
 
-    amc::SmallVector<TieSegment *, 8> downward_ties;
-    amc::SmallVector<TieSegment *, 8> upward_ties;
+    base::SmallVec<TieSegment *, 8> downward_ties;
+    base::SmallVec<TieSegment *, 8> upward_ties;
     for (TieSegment *tie_segment : stacked_ties) {
         if (!tie_segment->tie()->up()) {
             downward_ties.push_back(tie_segment);

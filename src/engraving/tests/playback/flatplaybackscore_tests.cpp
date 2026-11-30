@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <chrono>
 #include <limits>
 #include <memory>
 #include <span>
@@ -12,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include <base/time.h>
 #include <gtest/gtest.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
@@ -948,7 +948,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
                 if (cancel_at && polls == cancel_at) throw Cancelled{};
             });
         };
-        const auto start = std::chrono::steady_clock::now();
+        const base::TimePoint start = base::SteadyClock::now();
         if (cancel_at)
             EXPECT_THROW(release(), Cancelled);
         else {
@@ -958,7 +958,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
         EXPECT_TRUE(score.tracks.empty());
         EXPECT_FALSE(score.context);
         EXPECT_TRUE(owner.expired());
-        EXPECT_LT((std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()), 100.0);
+        EXPECT_LT((base::SteadyClock::now() - start).as_s_f64() * 1000.0, 100.0);
     }
 }
 
@@ -1021,8 +1021,7 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
 
     struct Cancelled {};
 
-    using Clock = std::chrono::steady_clock;
-    const auto milliseconds = [](auto duration) { return std::chrono::duration<double, std::milli>(duration).count(); };
+    const auto milliseconds = [](base::Duration duration) { return duration.as_s_f64() * 1000.0; };
     // Sanitizers add instrumentation overhead during materialization and unwind, so the latency budget belongs to the release lane.
 #if defined(__clang__)
     constexpr bool enforce_latency = !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer);
@@ -1040,10 +1039,10 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
         };
         std::size_t polls = 0, largest_at = 0;
         double maximum = 0;
-        auto previous = Clock::now();
+        base::TimePoint previous = base::SteadyClock::now();
         // Complete the populated pass, including every distinct curve transition.
         run([&] {
-            const auto now = Clock::now();
+            const base::TimePoint now = base::SteadyClock::now();
             const double interval = milliseconds(now - previous);
             if (polls && interval > maximum) {
                 maximum = interval;
@@ -1059,18 +1058,18 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
         double return_maximum = 0;
         for (std::size_t cancel_at : {largest_at, polls - 2}) {
             std::size_t current = 0;
-            Clock::time_point requested;
+            base::TimePoint requested{};
             bool pending = false;
             EXPECT_THROW(run([&] {
                              if (pending) throw Cancelled{};
                              if (current++ == cancel_at) {
-                                 requested = Clock::now();
+                                 requested = base::SteadyClock::now();
                                  pending = true;
                              }
                          }),
                          Cancelled);
             ASSERT_TRUE(pending);
-            return_maximum = std::max(return_maximum, milliseconds(Clock::now() - requested));
+            return_maximum = std::max(return_maximum, milliseconds(base::SteadyClock::now() - requested));
         }
         std::cout << "materialization pass " << pass << " max_checkpoint_interval_ms=" << maximum
                   << " request_to_return_including_unwind_ms=" << return_maximum << '\n';

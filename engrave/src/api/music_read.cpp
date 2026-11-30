@@ -1,11 +1,18 @@
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
-#include <optional>
+#include <string_view>
 #include <tuple>
-#include <type_traits>
-#include <utility>
+#include <variant>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/expected.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
@@ -58,15 +65,15 @@ namespace {
 struct ElementIdHash {
     using is_avalanching = void;
 
-    std::uint64_t operator()(const ElementId &id) const noexcept {
-        const auto h1 = muse::Hash<std::uint64_t>{}(id.hi);
-        const auto h2 = muse::Hash<std::uint64_t>{}(id.lo);
-        return muse::Hash<std::uint64_t>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
+    base::u64 operator()(const ElementId &id) const noexcept {
+        const auto h1 = muse::Hash<base::u64>{}(id.hi);
+        const auto h2 = muse::Hash<base::u64>{}(id.lo);
+        return muse::Hash<base::u64>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
     }
 };
 
 using ElementIdSet = muse::HashSet<ElementId, ElementIdHash>;
-using MeasureIndices = muse::HashMap<const mu::engraving::Measure *, std::int32_t>;
+using MeasureIndices = muse::HashMap<const mu::engraving::Measure *, base::i32>;
 
 using Tick = mu::engraving::Fraction;
 using mu::engraving::Chord;
@@ -86,26 +93,31 @@ using mu::engraving::Tie;
 using mu::engraving::VoiceAssignment;
 
 constexpr int max_measures = 128;
-constexpr std::size_t max_rows = 32768;
-constexpr std::size_t max_text_bytes = 8 * 1024 * 1024;
-constexpr std::size_t max_scan_work = 8 * 1024 * 1024;
+constexpr base::usize max_rows = 32768;
+constexpr base::usize max_text_bytes = 8 * 1024 * 1024;
+constexpr base::usize max_scan_work = 8 * 1024 * 1024;
 
 struct ReadBudget {
-    std::size_t rows = max_rows;
-    std::size_t text_bytes = max_text_bytes;
+    base::usize rows = max_rows;
+    base::usize text_bytes = max_text_bytes;
 };
 
-std::unexpected<Error> music_limit() {
-    return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "too much music in one window; narrow the measure, staff or voice range"});
+base::Unexpected<Error> music_limit() {
+    return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "too much music in one window; narrow the measure, staff or voice range"});
 }
 
-bool charge(std::size_t &remaining, std::size_t cost) {
+bool charge(base::usize &remaining, base::usize cost) {
     if (cost > remaining) return false;
     remaining -= cost;
     return true;
 }
 
-bool charge_text(ReadBudget &budget, std::string_view text) { return charge(budget.text_bytes, text.size()); }
+bool charge_text(ReadBudget &budget, base::StrView text) { return charge(budget.text_bytes, text.size()); }
+
+bool contains_sorted(const base::Vec<int> &values, int target) {
+    const auto it = base::lower_bound(values.begin(), values.end(), target);
+    return it != values.end() && *it == target;
+}
 
 Fraction written(Tick value) { return {value.numerator64(), value.denominator64()}; }
 
@@ -116,17 +128,20 @@ Fraction reduced(Tick value) {
 
 ElementId music_id(const EngravingObject &object) { return from_engine(object.eid()); }
 
-std::optional<ElementId> optional_id(const EngravingObject *object) {
+base::Optional<ElementId> optional_id(const EngravingObject *object) {
     if (object && object->eid().is_valid()) return music_id(*object);
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::optional<ElementId> persisted_id(const EngravingObject &object) {
+base::Optional<ElementId> persisted_id(const EngravingObject &object) {
     if (object.eid().is_valid() && takes_id(object)) return music_id(object);
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::string token(muse::AsciiStringView value) { return std::string(std::string_view(value)); }
+base::String token(muse::AsciiStringView value) {
+    const std::string_view sv(value);
+    return base::String(sv.data(), sv.size());
+}
 
 Position span_position(const Measure &measure, Tick tick, mu::engraving::track_idx_t track, const MeasureIndices &indices) {
     const auto found = indices.find(&measure);
@@ -135,23 +150,22 @@ Position span_position(const Measure &measure, Tick tick, mu::engraving::track_i
     return {music_id(measure), reduced(tick - measure.tick()), staff, voice, found == indices.end() ? -1 : found->second};
 }
 
-std::array<std::string_view, 2> mark_text(const MarkPayload &payload) {
+base::Array<base::StrView, 2> mark_text(const MarkPayload &payload) {
     return std::visit(
-        [](const auto &mark) -> std::array<std::string_view, 2> {
-            using Mark = std::remove_cvref_t<decltype(mark)>;
-            if constexpr (std::is_same_v<Mark, DynamicMark>) {
-                return {mark.value, mark.custom_text ? std::string_view(*mark.custom_text) : std::string_view{}};
-            } else if constexpr (std::is_same_v<Mark, LyricMark>) {
-                return {mark.text, mark.syllabic};
-            } else if constexpr (std::is_same_v<Mark, HarmonyMark> || std::is_same_v<Mark, TextMark>) {
-                return {mark.text};
-            } else if constexpr (std::is_same_v<Mark, FermataMark> || std::is_same_v<Mark, ArticulationMark>) {
-                return {mark.symbol};
-            } else if constexpr (std::is_same_v<Mark, ArpeggioMark> || std::is_same_v<Mark, TremoloMark> ||
-                                 std::is_same_v<Mark, BarlineMark>) {
-                return {mark.subtype};
-            } else if constexpr (std::is_same_v<Mark, ClefMark>) {
-                return {mark.clef};
+        [](const auto &mark) -> base::Array<base::StrView, 2> {
+            using Mark = base::remove_cvref_t<decltype(mark)>;
+            if constexpr (base::SameAs<Mark, DynamicMark>) {
+                return {mark.value.view(), mark.custom_text ? mark.custom_text->view() : base::StrView{}};
+            } else if constexpr (base::SameAs<Mark, LyricMark>) {
+                return {mark.text.view(), mark.syllabic.view()};
+            } else if constexpr (base::SameAs<Mark, HarmonyMark> || base::SameAs<Mark, TextMark>) {
+                return {mark.text.view(), base::StrView{}};
+            } else if constexpr (base::SameAs<Mark, FermataMark> || base::SameAs<Mark, ArticulationMark>) {
+                return {mark.symbol.view(), base::StrView{}};
+            } else if constexpr (base::SameAs<Mark, ArpeggioMark> || base::SameAs<Mark, TremoloMark> || base::SameAs<Mark, BarlineMark>) {
+                return {mark.subtype.view(), base::StrView{}};
+            } else if constexpr (base::SameAs<Mark, ClefMark>) {
+                return {mark.clef.view(), base::StrView{}};
             } else {
                 static_assert(false, "handle text for every MarkPayload alternative");
             }
@@ -161,27 +175,35 @@ std::array<std::string_view, 2> mark_text(const MarkPayload &payload) {
 
 bool mark_before(const MarkMusic &a, const MarkMusic &b) {
     if (a.offset != b.offset) return a.offset < b.offset;
-    const auto key = [](const MarkMusic &mark) {
-        const auto *text = std::get_if<TextMark>(&mark.payload);
-        return std::tuple{mark.scope, mark.staff, mark.voice, mark.payload.index(), text ? text->kind : TextMark::Kind::EXPRESSION,
-                          mark.id};
-    };
-    if (key(a) != key(b)) return key(a) < key(b);
-    return mark_text(a.payload) < mark_text(b.payload);
+    if (a.scope != b.scope) return a.scope < b.scope;
+    if (a.staff != b.staff) return a.staff < b.staff;
+    if (a.voice != b.voice) return a.voice < b.voice;
+    if (a.payload.index() != b.payload.index()) return a.payload.index() < b.payload.index();
+    const auto *ta = std::get_if<TextMark>(&a.payload);
+    const auto *tb = std::get_if<TextMark>(&b.payload);
+    const auto ka = ta ? ta->kind : TextMark::Kind::EXPRESSION;
+    const auto kb = tb ? tb->kind : TextMark::Kind::EXPRESSION;
+    if (ka != kb) return ka < kb;
+    if (a.id.has_value() != b.id.has_value()) return !a.id.has_value();
+    if (a.id && *a.id != *b.id) return *a.id < *b.id;
+    const auto ma = mark_text(a.payload);
+    const auto mb = mark_text(b.payload);
+    if (ma[0] != mb[0]) return ma[0] < mb[0];
+    return ma[1] < mb[1];
 }
 
 using LinkedMarkKey =
-    std::tuple<const mu::engraving::LinkedObjects *, mu::engraving::ElementType, const mu::engraving::Part *, std::int64_t, std::int64_t>;
+    std::tuple<const mu::engraving::LinkedObjects *, mu::engraving::ElementType, const mu::engraving::Part *, base::i64, base::i64>;
 using LinkedMarkSet = muse::HashSet<LinkedMarkKey>;
 
 struct MarkRead {
     MeasureMusic &bar;
-    const std::vector<int> &staves;
-    const std::vector<int> &voices;
+    const base::Vec<int> &staves;
+    const base::Vec<int> &voices;
     const MeasureIndices &measure_indices;
     LinkedMarkSet &seen_links;
     ReadBudget &budget;
-    std::size_t &work;
+    base::usize &work;
 };
 
 Result<void> append_mark(const EngravingItem &item, MarkMusic mark, MarkRead &read) {
@@ -190,16 +212,16 @@ Result<void> append_mark(const EngravingItem &item, MarkMusic mark, MarkRead &re
     for (auto text : mark_text(mark.payload)) {
         if (!charge_text(read.budget, text)) return music_limit();
     }
-    read.bar.markings.push_back(std::move(mark));
+    read.bar.markings.push_back(base::move(mark));
     return {};
 }
 
-std::string symbol_token(mu::engraving::SymId symbol) { return token(mu::engraving::SymNames::name_for_sym_id(symbol)); }
+base::String symbol_token(mu::engraving::SymId symbol) { return token(mu::engraving::SymNames::name_for_sym_id(symbol)); }
 
-bool applies_to_selection(const EngravingItem &item, const std::vector<int> &staves, const std::vector<int> &voices) {
-    return std::ranges::any_of(staves, [&](int staff) {
-        return std::ranges::any_of(voices,
-                                   [&](int voice) { return item.element_applies_to_track(mu::engraving::staff2track(staff, voice)); });
+bool applies_to_selection(const EngravingItem &item, const base::Vec<int> &staves, const base::Vec<int> &voices) {
+    return base::any_of(staves.begin(), staves.end(), [&](int staff) {
+        return base::any_of(voices.begin(), voices.end(),
+                            [&](int voice) { return item.element_applies_to_track(mu::engraving::staff2track(staff, voice)); });
     });
 }
 
@@ -243,30 +265,30 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
                     mark.voice = static_cast<int>(item.voice());
                     break;
             }
-        } else if (!std::ranges::binary_search(read.staves, mark.staff)) {
+        } else if (!contains_sorted(read.staves, mark.staff)) {
             return {};
         }
     }
     const auto first = first_linked_annotation(item, mark.scope, read);
-    if (!first) return std::unexpected(first.error());
+    if (!first) return base::Unexpected(first.error());
     if (!*first) return {};
     switch (type) {
         case ElementType::DYNAMIC: {
             const auto &dynamic = static_cast<const mu::engraving::Dynamic &>(item);
             if (dynamic.dynamic_type() == mu::engraving::DynamicType::OTHER) {
-                mark.payload = DynamicMark{dynamic.plain_text().to_std_string()};
+                mark.payload = DynamicMark{dynamic.plain_text().to_base_string()};
             } else {
                 DynamicMark value{token(TConv::to_xml(dynamic.dynamic_type()))};
                 if (dynamic.has_custom_text()) {
-                    auto text = dynamic.plain_text().to_std_string();
-                    if (text != value.value) value.custom_text = std::move(text);
+                    base::String text = dynamic.plain_text().to_base_string();
+                    if (text != value.value) value.custom_text = base::move(text);
                 }
-                mark.payload = std::move(value);
+                mark.payload = base::move(value);
             }
             break;
         }
         case ElementType::FERMATA: mark.payload = FermataMark{symbol_token(mu::engraving::to_fermata(&item)->sym_id())}; break;
-        case ElementType::HARMONY: mark.payload = HarmonyMark{mu::engraving::to_harmony(&item)->harmony_name().to_std_string()}; break;
+        case ElementType::HARMONY: mark.payload = HarmonyMark{mu::engraving::to_harmony(&item)->harmony_name().to_base_string()}; break;
         case ElementType::EXPRESSION:
         case ElementType::STAFF_TEXT:
         case ElementType::SYSTEM_TEXT:
@@ -275,17 +297,17 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
             if (type == ElementType::STAFF_TEXT) kind = TextMark::Kind::STAFF;
             if (type == ElementType::SYSTEM_TEXT) kind = TextMark::Kind::SYSTEM;
             if (type == ElementType::REHEARSAL_MARK) kind = TextMark::Kind::REHEARSAL;
-            mark.payload = TextMark{kind, static_cast<const TextBase &>(item).plain_text().to_std_string()};
+            mark.payload = TextMark{kind, static_cast<const TextBase &>(item).plain_text().to_base_string()};
             break;
         }
         default: return {};
     }
-    return append_mark(item, std::move(mark), read);
+    return append_mark(item, base::move(mark), read);
 }
 
 Result<void> read_structural_mark(const EngravingItem &item, const Segment &segment, MarkRead &read) {
     const auto staff = static_cast<int>(item.staff_idx());
-    if (item.generated() || !std::ranges::binary_search(read.staves, staff)) return {};
+    if (item.generated() || !contains_sorted(read.staves, staff)) return {};
     MarkMusic mark{.offset = reduced(segment.rtick()), .staff = staff};
     if (item.is_clef()) {
         const auto *clef = mu::engraving::to_clef(&item);
@@ -299,15 +321,17 @@ Result<void> read_structural_mark(const EngravingItem &item, const Segment &segm
             subtype == BarLineType::END_START_REPEAT)
             return {};
         auto name = token(TConv::to_xml(subtype));
-        std::ranges::replace(name, '-', '_');
-        mark.payload = BarlineMark{std::move(name)};
+        for (char &c : name) {
+            if (c == '-') c = '_';
+        }
+        mark.payload = BarlineMark{base::move(name)};
     } else {
         return {};
     }
-    return append_mark(item, std::move(mark), read);
+    return append_mark(item, base::move(mark), read);
 }
 
-std::string_view arpeggio_token(mu::engraving::ArpeggioType type) {
+base::StrView arpeggio_token(mu::engraving::ArpeggioType type) {
     using mu::engraving::ArpeggioType;
     switch (type) {
         case ArpeggioType::NORMAL: return "normal";
@@ -324,9 +348,9 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
     for (const auto *lyric : source.lyrics()) {
         if (!charge(read.work, 1)) return music_limit();
         if (lyric->generated()) continue;
-        LyricMark value{lyric->verse(), lyric->plain_text().to_std_string(), token(TConv::to_xml(lyric->syllabic()))};
+        LyricMark value{lyric->verse(), lyric->plain_text().to_base_string(), token(TConv::to_xml(lyric->syllabic()))};
         if (lyric->ticks() > Tick(0, 1)) value.melisma_ticks = reduced(lyric->ticks());
-        mark.payload = std::move(value);
+        mark.payload = base::move(value);
         if (auto result = append_mark(*lyric, mark, read); !result) return result;
     }
     if (!source.is_chord()) return {};
@@ -337,13 +361,13 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
         auto symbol = articulation->text_type() == mu::engraving::ArticulationTextType::NO_TEXT ?
                           symbol_token(articulation->sym_id()) :
                           token(TConv::to_xml(articulation->text_type()));
-        mark.payload = ArticulationMark{std::move(symbol), articulation->is_ornament()};
+        mark.payload = ArticulationMark{base::move(symbol), articulation->is_ornament()};
         if (auto result = append_mark(*articulation, mark, read); !result) return result;
     }
     if (const auto *arpeggio = chord.arpeggio()) {
         if (!charge(read.work, 1)) return music_limit();
         if (!arpeggio->generated()) {
-            mark.payload = ArpeggioMark{std::string(arpeggio_token(arpeggio->arpeggio_type()))};
+            mark.payload = ArpeggioMark{base::String(arpeggio_token(arpeggio->arpeggio_type()))};
             if (auto result = append_mark(*arpeggio, mark, read); !result) return result;
         }
     }
@@ -363,7 +387,7 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
                 if (const auto *measure = end->measure())
                     value.end = span_position(*measure, end->tick(), end->track(), read.measure_indices);
             }
-            mark.payload = std::move(value);
+            mark.payload = base::move(value);
             if (auto result = append_mark(*tremolo, mark, read); !result) return result;
         }
     }
@@ -396,18 +420,18 @@ SpelledPitch spelling(int pitch, int tpc) {
             (pitch - mu::engraving::tpc2pitch(tpc)) / mu::engraving::pitch_delta_octave - 1};
 }
 
-std::optional<TieLink> tie_link(const Tie *tie, bool incoming) {
+base::Optional<TieLink> tie_link(const Tie *tie, bool incoming) {
     const auto id = optional_id(tie);
-    if (!id) return std::nullopt;
+    if (!id) return base::nullopt;
     return TieLink{*id, optional_id(incoming ? tie->start_note() : tie->end_note())};
 }
 
-Result<std::vector<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, Tick tick, ReadBudget &budget) {
+Result<base::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, Tick tick, ReadBudget &budget) {
     if (!charge(budget.rows, chord.notes().size())) return music_limit();
     const bool drums = staff.is_drum_staff(tick);
     const auto *kit = drums ? staff.origin_part(tick)->instrument(tick)->drumset() : nullptr;
     const auto transpose = staff.transpose(tick);
-    std::vector<NoteMusic> notes;
+    base::Vec<NoteMusic> notes;
     notes.reserve(chord.notes().size());
     for (const auto *note : chord.notes()) {
         NoteMusic row{.id = music_id(*note), .incoming = tie_link(note->tie_back(), true), .outgoing = tie_link(note->tie_for(), false)};
@@ -415,15 +439,15 @@ Result<std::vector<NoteMusic>> read_notes(const Chord &chord, const Staff &staff
         if (drums) {
             DrumNote drum{pitch};
             if (kit && mu::engraving::pitch_is_valid(pitch) && kit->is_valid(pitch)) {
-                std::string name = kit->name(pitch).to_std_string();
+                base::String name = kit->name(pitch).to_base_string();
                 if (!charge_text(budget, name)) return music_limit();
-                drum.kit_name = std::move(name);
+                drum.kit_name = base::move(name);
             }
-            row.pitch = std::move(drum);
+            row.pitch = base::move(drum);
         } else {
             row.pitch = PitchedNote{pitch, spelling(pitch, note->tpc1()), spelling(pitch - transpose.chromatic, note->tpc2())};
         }
-        notes.push_back(std::move(row));
+        notes.push_back(base::move(row));
     }
     return notes;
 }
@@ -445,14 +469,13 @@ GraceKind grace_kind(NoteType kind) {
     return GraceKind::Appoggiatura;
 }
 
-Result<std::vector<GraceMusic>> read_graces(const mu::engraving::GraceNotesView &graces, const Staff &staff, Tick tick,
-                                            ReadBudget &budget) {
-    std::vector<GraceMusic> result;
+Result<base::Vec<GraceMusic>> read_graces(const mu::engraving::GraceNotesView &graces, const Staff &staff, Tick tick, ReadBudget &budget) {
+    base::Vec<GraceMusic> result;
     for (const auto *grace : graces) {
         if (!charge(budget.rows, 1)) return music_limit();
         auto notes = read_notes(*grace, staff, tick, budget);
-        if (!notes) return std::unexpected(std::move(notes.error()));
-        result.push_back({music_id(*grace), grace_kind(grace->note_type()), reduced(grace->ticks()), std::move(*notes)});
+        if (!notes) return base::Unexpected(base::move(notes.error()));
+        result.push_back({music_id(*grace), grace_kind(grace->note_type()), reduced(grace->ticks()), base::move(*notes)});
     }
     return result;
 }
@@ -471,7 +494,7 @@ Result<MusicEvent> read_event(const ChordRest &source, const Staff &staff, const
             window.tuplets.push_back({id, ratio.numerator(), ratio.denominator(), reduced(tuplet->base_len().fraction())});
         }
     }
-    std::ranges::reverse(event.tuplet_path);
+    base::reverse(event.tuplet_path.begin(), event.tuplet_path.end());
     if (source.is_measure_repeat()) {
         event.body = RestMusic{false, static_cast<const mu::engraving::MeasureRepeat &>(source).num_measures()};
         return event;
@@ -482,12 +505,12 @@ Result<MusicEvent> read_event(const ChordRest &source, const Staff &staff, const
     }
     const auto &chord = static_cast<const Chord &>(source);
     auto notes = read_notes(chord, staff, tick, budget);
-    if (!notes) return std::unexpected(std::move(notes.error()));
+    if (!notes) return base::Unexpected(base::move(notes.error()));
     auto before = read_graces(chord.grace_notes_before(), staff, tick, budget);
-    if (!before) return std::unexpected(std::move(before.error()));
+    if (!before) return base::Unexpected(base::move(before.error()));
     auto after = read_graces(chord.grace_notes_after(), staff, tick, budget);
-    if (!after) return std::unexpected(std::move(after.error()));
-    event.body = ChordMusic{std::move(*notes), std::move(*before), std::move(*after)};
+    if (!after) return base::Unexpected(base::move(after.error()));
+    event.body = ChordMusic{base::move(*notes), base::move(*before), base::move(*after)};
     return event;
 }
 
@@ -516,7 +539,7 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
             }
             if (!charge(read.budget.rows, 1)) return music_limit();
             signature.id = persisted_id(*item);
-            read.bar.signature_changes.push_back(std::move(signature));
+            read.bar.signature_changes.push_back(base::move(signature));
         }
     }
     if (segment.is_type(SegmentType::CLEF_TYPES | SegmentType::BAR_LINE_TYPES)) {
@@ -533,10 +556,10 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
         if (item->is_tempo_text()) {
             if (!charge(read.budget.rows, 1)) return music_limit();
             const auto *tempo = mu::engraving::to_tempo_text(item);
-            std::string text = tempo->plain_text().to_std_string();
+            base::String text = tempo->plain_text().to_base_string();
             if (!charge_text(read.budget, text)) return music_limit();
             read.bar.signature_changes.push_back(
-                {"Tempo", tick, -1, {}, 0, std::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, std::move(text), persisted_id(*tempo)});
+                {"Tempo", tick, -1, {}, 0, std::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, base::move(text), persisted_id(*tempo)});
         } else if (auto result = read_annotation(*item, offset, read); !result) {
             return result;
         }
@@ -544,15 +567,19 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
     return {};
 }
 
-Result<std::vector<int>> selection(std::vector<int> indices, int count, std::string_view label) {
+Result<base::Vec<int>> selection(base::Vec<int> indices, int count, base::StrView label) {
     if (indices.empty()) {
         if (count > static_cast<int>(max_rows)) return music_limit();
         for (int index = 0; index < count; ++index) indices.push_back(index);
     } else {
-        std::ranges::sort(indices);
-        indices.erase(std::ranges::unique(indices).begin(), indices.end());
+        base::sort(indices.begin(), indices.end());
+        base::usize write = 0;
+        for (base::usize read = 0; read < indices.size(); ++read) {
+            if (write == 0 || indices[read] != indices[write - 1]) indices[write++] = indices[read];
+        }
+        indices.resize(write);
         if (indices.front() < 0 || indices.back() >= count)
-            return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::string(label) + " selection is outside the score"});
+            return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::String(label) + " selection is outside the score"});
     }
     return indices;
 }
@@ -564,66 +591,65 @@ const Measure *source_measure(const Score &score, Tick tick) {
     return nullptr;
 }
 
-std::optional<ElementId> source_anchor(const Spanner &span, const Measure &measure, Tick tick, bool end) {
+base::Optional<ElementId> source_anchor(const Spanner &span, const Measure &measure, Tick tick, bool end) {
     const auto *attached = end ? span.end_element() : span.start_element();
     if (span.anchor() == Spanner::Anchor::NOTE) return optional_id(attached);
     if (span.anchor() == Spanner::Anchor::MEASURE) return music_id(measure);
-    if (span.system_flag()) return std::nullopt;
+    if (span.system_flag()) return base::nullopt;
     // The track and tick cannot distinguish a grace anchor from its principal.
     if (span.anchor() == Spanner::Anchor::CHORDREST && attached && attached->is_chord() && mu::engraving::to_chord(attached)->is_grace() &&
         attached->score() == measure.score() && attached->tick() == tick)
         return optional_id(attached);
     const auto track = end ? span.effective_track2() : span.track();
-    if (track == muse::nidx) return std::nullopt;
+    if (track == muse::nidx) return base::nullopt;
     const auto *segment = measure.find_segment(mu::engraving::SegmentType::CHORD_REST, tick);
-    if (!segment) return std::nullopt;
+    if (!segment) return base::nullopt;
     if (const auto id = optional_id(segment->element(track))) return id;
     if (span.anchor() == Spanner::Anchor::SEGMENT && !span.is_voice_specific())
         return optional_id(segment->first_element(mu::engraving::track2staff(track)));
-    return std::nullopt;
+    return base::nullopt;
 }
 
-bool span_selected(const Spanner &source, const std::vector<int> &staves, const std::vector<int> &voices) {
+bool span_selected(const Spanner &source, const base::Vec<int> &staves, const base::Vec<int> &voices) {
     if (source.system_flag() || source.is_volta()) return true;
     if (source.has_voice_assignment_properties()) return applies_to_selection(source, staves, voices);
     const bool staff_wide = source.anchor() == Spanner::Anchor::SEGMENT && !source.is_voice_specific();
     auto matches = [&](mu::engraving::track_idx_t track) {
-        return track == muse::nidx ||
-               (std::ranges::binary_search(staves, static_cast<int>(mu::engraving::track2staff(track))) &&
-                (staff_wide || std::ranges::binary_search(voices, static_cast<int>(mu::engraving::track2voice(track)))));
+        return track == muse::nidx || (contains_sorted(staves, static_cast<int>(mu::engraving::track2staff(track))) &&
+                                       (staff_wide || contains_sorted(voices, static_cast<int>(mu::engraving::track2voice(track)))));
     };
     return matches(source.track()) || matches(source.effective_track2());
 }
 
-std::optional<std::string> hook_token(mu::engraving::HookType hook) {
+base::Optional<base::String> hook_token(mu::engraving::HookType hook) {
     using mu::engraving::HookType;
     switch (hook) {
-        case HookType::NONE: return std::nullopt;
-        case HookType::HOOK_90: return "hook_90";
-        case HookType::HOOK_45: return "hook_45";
-        case HookType::HOOK_90T: return "hook_90t";
-        case HookType::ARROW: return "arrow";
-        case HookType::ARROW_FILLED: return "arrow_filled";
-        case HookType::ROSETTE: return "rosette";
+        case HookType::NONE: return base::nullopt;
+        case HookType::HOOK_90: return base::String("hook_90");
+        case HookType::HOOK_45: return base::String("hook_45");
+        case HookType::HOOK_90T: return base::String("hook_90t");
+        case HookType::ARROW: return base::String("arrow");
+        case HookType::ARROW_FILLED: return base::String("arrow_filled");
+        case HookType::ROSETTE: return base::String("rosette");
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::optional<std::string> line_text(const Spanner &source, muse::String text) {
-    if (text.empty()) return std::nullopt;
-    if (!text.contains(u'<')) return TextBase::un_escape(std::move(text)).to_std_string();
+base::Optional<base::String> line_text(const Spanner &source, muse::String text) {
+    if (text.empty()) return base::nullopt;
+    if (!text.contains(u'<')) return TextBase::un_escape(base::move(text)).to_base_string();
     // The engine's text parser handles formatting and escapes. Spell out the
     // pedal glyphs so they also read correctly without the engraving font.
     text.replace(u"<sym>keyboardPedalPed</sym>", u"Ped.");
     text.replace(u"<sym>keyboardPedalUp</sym>", u"*");
     mu::engraving::Text formatted(source.score()->dummy());
     formatted.set_xml_text(text);
-    auto plain = formatted.plain_text().to_std_string();
-    if (plain.empty()) return std::nullopt;
+    base::String plain = formatted.plain_text().to_base_string();
+    if (plain.empty()) return base::nullopt;
     return plain;
 }
 
-std::optional<SpanDetail> read_span_detail(const Spanner &source, std::optional<std::string> &subtype) {
+base::Optional<SpanDetail> read_span_detail(const Spanner &source, base::Optional<base::String> &subtype) {
     using mu::engraving::DirectionV;
     using mu::engraving::Pid;
     using mu::engraving::PropertyFlags;
@@ -631,16 +657,16 @@ std::optional<SpanDetail> read_span_detail(const Spanner &source, std::optional<
     SpanDetail detail;
     if (source.is_slur()) {
         const auto direction = mu::engraving::to_slur(&source)->slur_direction();
-        if (direction == DirectionV::UP) detail.direction = "up";
-        if (direction == DirectionV::DOWN) detail.direction = "down";
+        if (direction == DirectionV::UP) detail.direction = base::String("up");
+        if (direction == DirectionV::DOWN) detail.direction = base::String("down");
     } else if (source.is_hairpin()) {
         const auto &hairpin = *mu::engraving::to_hairpin(&source);
         using mu::engraving::HairpinType;
         switch (hairpin.hairpin_type()) {
-            case HairpinType::CRESC_HAIRPIN: subtype = "crescendo"; break;
-            case HairpinType::DIM_HAIRPIN: subtype = "diminuendo"; break;
-            case HairpinType::CRESC_LINE: subtype = "crescendo_line"; break;
-            case HairpinType::DIM_LINE: subtype = "diminuendo_line"; break;
+            case HairpinType::CRESC_HAIRPIN: subtype = base::String("crescendo"); break;
+            case HairpinType::DIM_HAIRPIN: subtype = base::String("diminuendo"); break;
+            case HairpinType::CRESC_LINE: subtype = base::String("crescendo_line"); break;
+            case HairpinType::DIM_LINE: subtype = base::String("diminuendo_line"); break;
             case HairpinType::INVALID: break;
         }
         detail.niente = hairpin.hairpin_circled_tip();
@@ -649,13 +675,13 @@ std::optional<SpanDetail> read_span_detail(const Spanner &source, std::optional<
             detail.continue_text = line_text(source, hairpin.continue_text());
     } else if (source.is_glissando()) {
         const auto &gliss = *mu::engraving::to_glissando(&source);
-        subtype = gliss.glissando_type() == mu::engraving::GlissandoType::WAVY ? "wavy" : "straight";
+        subtype = base::String(gliss.glissando_type() == mu::engraving::GlissandoType::WAVY ? "wavy" : "straight");
         if (gliss.property_flags(Pid::GLISS_TEXT) != PropertyFlags::STYLED) detail.text = line_text(source, gliss.text());
     } else if (source.is_trill()) {
         subtype = token(TConv::to_xml(mu::engraving::to_trill(&source)->trill_type()));
     } else if (source.is_ottava()) {
         const auto &ottava = *mu::engraving::to_ottava(&source);
-        subtype = mu::engraving::Ottava::ottava_type_name(ottava.ottava_type());
+        subtype = base::String(mu::engraving::Ottava::ottava_type_name(ottava.ottava_type()));
         if (ottava.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) detail.begin_text = line_text(source, ottava.begin_text());
         if (ottava.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)
             detail.continue_text = line_text(source, ottava.continue_text());
@@ -671,11 +697,11 @@ std::optional<SpanDetail> read_span_detail(const Spanner &source, std::optional<
     if (detail.direction || detail.niente || detail.text || detail.begin_text || detail.continue_text || detail.end_text ||
         detail.begin_hook || detail.end_hook)
         return detail;
-    return std::nullopt;
+    return base::nullopt;
 }
 
-Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vector<int> &staves, const std::vector<int> &voices,
-                        const MeasureIndices &indices, MusicWindow &window, ReadBudget &budget, std::size_t &work) {
+Result<void> read_spans(const Score &score, Tick begin, Tick end, const base::Vec<int> &staves, const base::Vec<int> &voices,
+                        const MeasureIndices &indices, MusicWindow &window, ReadBudget &budget, base::usize &work) {
     ElementIdSet seen;
     auto append = [&](const Spanner &source) -> Result<void> {
         if (!charge(work, 1)) return music_limit();
@@ -695,9 +721,9 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vec
         if (!finish && end_tick == score.last_measure()->end_tick()) finish = score.last_measure();
         if (!start || !finish) return {};
         if (!charge(budget.rows, 1)) return music_limit();
-        std::string type_name = source.type_name();
+        base::String type_name = source.type_name();
         if (!charge_text(budget, type_name)) return music_limit();
-        std::optional<std::string> subtype;
+        base::Optional<base::String> subtype;
         auto detail = read_span_detail(source, subtype);
         if (subtype && !charge_text(budget, *subtype)) return music_limit();
         if (detail) {
@@ -708,19 +734,21 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vec
         }
         seen.insert(*id);
         SpanMusic span{*id,
-                       std::move(type_name),
-                       std::move(subtype),
+                       base::move(type_name),
+                       base::move(subtype),
                        span_position(*start, start_tick, source.track(), indices),
                        span_position(*finish, end_tick, source.effective_track2(), indices),
                        source_anchor(source, *start, start_tick, false),
                        source_anchor(source, *finish, end_tick, true),
-                       std::move(detail)};
+                       base::move(detail)};
         if (source.is_volta()) {
             const auto &volta = static_cast<const mu::engraving::Volta &>(source);
-            if (!charge(budget.rows, volta.endings().size())) return music_limit();
-            window.voltas.push_back({std::move(span), volta.endings(), volta.volta_type() == mu::engraving::Volta::Type::CLOSED});
+            const auto &src_endings = volta.endings();
+            if (!charge(budget.rows, src_endings.size())) return music_limit();
+            base::Vec<int> endings(src_endings.data(), src_endings.data() + src_endings.size());
+            window.voltas.push_back({base::move(span), base::move(endings), volta.volta_type() == mu::engraving::Volta::Type::CLOSED});
         } else {
-            window.spanners.push_back(std::move(span));
+            window.spanners.push_back(base::move(span));
         }
         return {};
     };
@@ -746,7 +774,7 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vec
         }
         return {};
     };
-    const auto staff_selected = [&](int staff) { return std::ranges::binary_search(staves, staff); };
+    const auto staff_selected = [&](int staff) { return contains_sorted(staves, staff); };
     for (auto *measure = score.first_measure(); measure && measure->tick() < end; measure = measure->next_measure()) {
         if (!charge(work, 1)) return music_limit();
         for (auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < end;
@@ -754,8 +782,8 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vec
             if (!charge(work, 1)) return music_limit();
             // Scan every track so cross-staff note lines starting on an excluded staff
             // and ending on a selected staff are still discovered via spanner_for().
-            const std::size_t ntracks = score.ntracks();
-            for (std::size_t track = 0; track < ntracks; ++track) {
+            const base::usize ntracks = score.ntracks();
+            for (base::usize track = 0; track < ntracks; ++track) {
                 const auto *item = segment->element(track);
                 if (!item || !item->is_chord()) continue;
                 const auto &chord = *mu::engraving::to_chord(item);
@@ -775,32 +803,32 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const std::vec
 Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     impl_->engine->check_thread();
     auto selected = select_score(*impl_->project->master_score(), range.score);
-    if (!selected) return std::unexpected(std::move(selected.error()));
+    if (!selected) return base::Unexpected(base::move(selected.error()));
     const auto &score = **selected;
     if (range.first_measure < 0 || range.measure_count <= 0)
-        return std::unexpected(
+        return base::Unexpected(
             Error{ErrorCode::INVALID_ARGUMENT, "the music window needs a nonnegative measure index and a positive count"});
     if (range.measure_count > max_measures) return music_limit();
     auto staves = selection(range.staves, static_cast<int>(score.nstaves()), "staff");
-    if (!staves) return std::unexpected(std::move(staves.error()));
+    if (!staves) return base::Unexpected(base::move(staves.error()));
     auto voices = selection(range.voices, mu::engraving::voices, "voice");
-    if (!voices) return std::unexpected(std::move(voices.error()));
+    if (!voices) return base::Unexpected(base::move(voices.error()));
 
     auto work = max_scan_work;
     MeasureIndices indices;
     const Measure *measure = nullptr;
-    std::int32_t measure_count = 0;
+    base::i32 measure_count = 0;
     for (const auto *bar = score.first_measure(); bar; bar = bar->next_measure()) {
         if (!charge(work, 1)) return music_limit();
         if (measure_count == range.first_measure) measure = bar;
         indices.emplace(bar, measure_count++);
     }
-    if (!measure) return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, "measure: outside score; expected an existing bar"});
+    if (!measure) return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "measure: outside score; expected an existing bar"});
     const auto remaining = measure_count - range.first_measure;
     if (range.measure_count > remaining && !range.clamp_to_score_end)
-        return std::unexpected(
+        return base::Unexpected(
             Error{ErrorCode::INVALID_ARGUMENT, "count: window extends past score; expected a count within the remaining bars"});
-    const auto count = std::min(range.measure_count, remaining);
+    const auto count = base::min(range.measure_count, remaining);
 
     MusicWindow window{.score = range.score, .revision = impl_->revision};
     const auto begin = measure->tick();
@@ -812,18 +840,18 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         const auto *meter = staff.time_sig(begin);
         const auto transpose = staff.transpose(begin);
         const auto key = staff.concert_key(begin);
-        std::string part_name = staff.part()->part_name().to_std_string();
-        std::string instrument_id = staff.origin_part(begin)->instrument_id(begin).to_std_string();
-        std::string clef = token(TConv::to_xml(staff.clef(begin)));
+        base::String part_name = staff.part()->part_name().to_base_string();
+        base::String instrument_id = staff.origin_part(begin)->instrument_id(begin).to_base_string();
+        base::String clef = token(TConv::to_xml(staff.clef(begin)));
         if (!charge_text(budget, part_name) || !charge_text(budget, instrument_id) || !charge_text(budget, clef)) return music_limit();
         window.staves.push_back({staff_index,
-                                 std::move(part_name),
-                                 std::move(instrument_id),
+                                 base::move(part_name),
+                                 base::move(instrument_id),
                                  written(meter ? meter->sig() : measure->timesig()),
                                  key == mu::engraving::Key::INVALID ? 0 : static_cast<int>(key),
                                  {transpose.diatonic, transpose.chromatic},
                                  staff.is_drum_staff(begin),
-                                 std::move(clef)});
+                                 base::move(clef)});
     }
 
     ElementIdSet seen_tuplets;
@@ -836,7 +864,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         MarkRead marks{bar, *staves, *voices, indices, seen_links, budget, work};
         for (const auto *segment = measure->first(); segment; segment = segment->next()) {
             if (!charge(work, 1)) return music_limit();
-            if (auto result = read_segment_marks(*segment, marks); !result) return std::unexpected(std::move(result.error()));
+            if (auto result = read_segment_marks(*segment, marks); !result) return base::Unexpected(base::move(result.error()));
         }
         for (int staff : *staves) {
             for (int voice : *voices) {
@@ -850,20 +878,20 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
                     if (item->is_rest() && mu::engraving::to_rest(item)->is_gap()) continue;
                     auto event =
                         read_event(*mu::engraving::to_chord_rest(item), *score.staff(staff), *measure, window, seen_tuplets, budget);
-                    if (!event) return std::unexpected(std::move(event.error()));
+                    if (!event) return base::Unexpected(base::move(event.error()));
                     if (auto result = read_attached_marks(*mu::engraving::to_chord_rest(item), event->offset, staff, voice, marks); !result)
-                        return std::unexpected(std::move(result.error()));
-                    lane.events.push_back(std::move(*event));
+                        return base::Unexpected(base::move(result.error()));
+                    lane.events.push_back(base::move(*event));
                 }
-                if (!lane.events.empty()) bar.voices.push_back(std::move(lane));
+                if (!lane.events.empty()) bar.voices.push_back(base::move(lane));
             }
         }
-        std::stable_sort(bar.markings.begin(), bar.markings.end(), mark_before);
-        window.measures.push_back(std::move(bar));
+        base::stable_sort(bar.markings.begin(), bar.markings.end(), mark_before);
+        window.measures.push_back(base::move(bar));
         end = measure->end_tick();
     }
     if (auto result = read_spans(score, begin, end, *staves, *voices, indices, window, budget, work); !result)
-        return std::unexpected(std::move(result.error()));
+        return base::Unexpected(base::move(result.error()));
     return window;
 }
 

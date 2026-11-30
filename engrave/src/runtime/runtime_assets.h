@@ -3,9 +3,11 @@
 #pragma once
 
 #include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+
+#include <base/box.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/vec.h>
 
 namespace muse::draw {
 struct CairoFontCache;
@@ -18,18 +20,18 @@ struct RuntimeFontsEngine;
 
 struct RuntimeFontInfo {
     int id = 0;
-    std::string family;
+    base::String family;
     bool bold = false;
     bool italic = false;
-    std::string path;
+    base::String path;
     // crc32:<8 lowercase hex>:<byte size>; identity only, not a security hash.
-    std::string content_hash;
+    base::String content_hash;
 };
 
 struct RuntimeSoundFontInfo {
-    std::string path;
+    base::String path;
     // Same non-cryptographic identity format as RuntimeFontInfo.
-    std::string content_hash;
+    base::String content_hash;
 };
 
 // The engine's font database/engine/provider and its retained runtime fonts and
@@ -39,7 +41,7 @@ struct RuntimeSoundFontInfo {
 struct RuntimeAssets {
     // cacheRoot is the parent directory of the runtime cache directory; empty
     // selects the system temporary directory.
-    explicit RuntimeAssets(std::string_view cache_root = {});
+    explicit RuntimeAssets(base::StrView cache_root = {});
     ~RuntimeAssets();
 
     RuntimeAssets(const RuntimeAssets &) = delete;
@@ -64,18 +66,18 @@ struct RuntimeAssets {
     // A family whose only faces are not regular (e.g. a Medium face that FreeType
     // flags bold) also satisfies regular lookups when upstream has no such family.
     // The score layer owns relayout.
-    RuntimeFontInfo add_font(const std::string &source_path);
+    RuntimeFontInfo add_font(base::StrView source_path);
 
     // Returns an immutable snapshot of the currently selected fonts.
-    std::vector<RuntimeFontInfo> fonts() const;
+    base::Vec<RuntimeFontInfo> fonts() const;
 
     // Copies and validates a SoundFont. The immutable retained path remains valid
     // until shutdown and the last lease. Owner-thread only.
-    RuntimeSoundFontInfo freeze_sound_font(const std::string &source_path);
+    RuntimeSoundFontInfo freeze_sound_font(base::StrView source_path);
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> impl_;
+    base::Box<Impl> impl_;
 };
 
 } // namespace music

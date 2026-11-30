@@ -10,22 +10,23 @@
 // choice reach the renderer, the reverb switch changes the mix, options are
 // validated, and D4 holds: a second render in this process equals a fresh one.
 
-#include <array>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <memory>
-#include <optional>
-#include <span>
 #include <stdexcept>
-#include <string>
 #include <string_view>
-#include <tuple>
-#include <vector>
 
+#include <base/array.h>
+#include <base/box.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <gtest/gtest.h>
 
 #include "engrave/src/api/state.h"
@@ -36,25 +37,22 @@
 
 namespace music::test::detail {
 
-std::vector<std::byte> read_file(std::string_view path) { return engrave::fs::read_file_bytes(path).value_or(std::vector<std::byte>{}); }
+base::Vec<base::u8> read_file(base::StrView path) { return engrave::fs::read_file_bytes(path).value_or(base::Vec<base::u8>{}); }
 
-std::string text_of(std::span<const std::byte> bytes) { return std::string(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
+base::String text_of(base::Span<const base::u8> bytes) { return base::String(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
 
-std::uint32_t little32(const std::byte *bytes) {
-    return std::uint32_t(std::to_integer<std::uint8_t>(bytes[0])) | (std::uint32_t(std::to_integer<std::uint8_t>(bytes[1])) << 8) |
-           (std::uint32_t(std::to_integer<std::uint8_t>(bytes[2])) << 16) | (std::uint32_t(std::to_integer<std::uint8_t>(bytes[3])) << 24);
+base::u32 little32(const base::u8 *bytes) {
+    return base::u32(bytes[0]) | (base::u32(bytes[1]) << 8) | (base::u32(bytes[2]) << 16) | (base::u32(bytes[3]) << 24);
 }
 
-std::uint16_t little16(const std::byte *bytes) {
-    return std::uint16_t(std::to_integer<std::uint8_t>(bytes[0]) | (std::uint16_t(std::to_integer<std::uint8_t>(bytes[1])) << 8));
-}
+base::u16 little16(const base::u8 *bytes) { return base::u16(bytes[0] | (base::u16(bytes[1]) << 8)); }
 
 struct Wav {
-    std::uint16_t format = 0; // 3 = IEEE float
-    std::uint16_t channels = 0;
-    std::uint32_t sample_rate = 0;
-    std::uint16_t bits = 0;
-    std::vector<float> samples; // interleaved, float32 form only
+    base::u16 format = 0; // 3 = IEEE float
+    base::u16 channels = 0;
+    base::u32 sample_rate = 0;
+    base::u16 bits = 0;
+    base::Vec<float> samples; // interleaved, float32 form only
 
     double rms() const {
         if (samples.empty()) return 0.0;
@@ -64,19 +62,19 @@ struct Wav {
     }
 };
 
-std::optional<Wav> decode_wav(std::span<const std::byte> bytes, std::string &error) {
+base::Optional<Wav> decode_wav(base::Span<const base::u8> bytes, base::String &error) {
     if (bytes.size() < 12 || text_of(bytes.first(4)) != "RIFF" || text_of(bytes.subspan(8, 4)) != "WAVE") {
         error = "not a RIFF/WAVE file";
-        return std::nullopt;
+        return base::nullopt;
     }
     Wav wav;
-    std::span<const std::byte> data;
-    for (std::size_t offset = 12; offset + 8 <= bytes.size();) {
-        const std::string type = text_of(bytes.subspan(offset, 4));
-        const std::uint32_t size = little32(bytes.data() + offset + 4);
+    base::Span<const base::u8> data;
+    for (base::usize offset = 12; offset + 8 <= bytes.size();) {
+        const base::String type = text_of(bytes.subspan(offset, 4));
+        const base::u32 size = little32(bytes.data() + offset + 4);
         if (offset + 8 + size > bytes.size()) {
             error = "a truncated WAV chunk";
-            return std::nullopt;
+            return base::nullopt;
         }
         if (type == "fmt ") {
             wav.format = little16(bytes.data() + offset + 8);
@@ -90,7 +88,7 @@ std::optional<Wav> decode_wav(std::span<const std::byte> bytes, std::string &err
     }
     if (wav.channels == 0 || wav.sample_rate == 0 || data.empty()) {
         error = "a WAV without fmt or data";
-        return std::nullopt;
+        return base::nullopt;
     }
     if (wav.format != 3 || wav.bits != 32) {
         // Only the float32 form is decoded; the others are checked by header.
@@ -102,36 +100,36 @@ std::optional<Wav> decode_wav(std::span<const std::byte> bytes, std::string &err
 }
 
 struct Rendered {
-    std::vector<std::byte> bytes;
-    std::vector<std::size_t> chunks;
+    base::Vec<base::u8> bytes;
+    base::Vec<base::usize> chunks;
     engrave::AudioRenderResult result;
 };
 
 Rendered render_audio(engrave::Document &document, const engrave::AudioOptions &options) {
     Rendered rendered;
-    const auto result = document.render_audio(options, [&rendered](std::span<const std::byte> chunk) {
+    const auto result = document.render_audio(options, [&rendered](base::Span<const base::u8> chunk) {
         rendered.chunks.push_back(chunk.size());
-        rendered.bytes.insert(rendered.bytes.end(), chunk.begin(), chunk.end());
+        rendered.bytes.append_range(chunk);
     });
     if (result) rendered.result = *result;
     return rendered;
 }
 
-std::unique_ptr<engrave::Document> open_score(const std::string &name) {
-    const std::string path = corpus_file(name);
+base::Box<engrave::Document> open_score(base::StrView name) {
+    const base::String path = corpus_file(name);
     if (path.empty()) return nullptr;
     auto document = g_engine->open(path);
     if (!document) return nullptr;
-    return std::move(*document);
+    return base::move(*document);
 }
 
-std::string temp_file(const std::string &name) {
+base::String temp_file(base::StrView name) {
     static int counter = 0;
-    return engrave::fs::join(engrave::fs::temp_directory_path().value(), "engrave-audio-test-" + std::to_string(++counter) + "-" + name);
+    return engrave::fs::join(engrave::fs::temp_directory_path().value(), base::format("engrave-audio-test-{}-{}", ++counter, name));
 }
 
-const std::string &audio_score() {
-    static const std::string name = "ghost_note.mscx";
+const base::String &audio_score() {
+    static const base::String name = "ghost_note.mscx";
     return name;
 }
 
@@ -163,19 +161,20 @@ TEST(Audio, UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput) {
         ASSERT_TRUE(deferred);
         ASSERT_TRUE(eager->page_count());
         for (auto *document : {eager.get(), deferred.get()}) {
-            auto notes = document->query({.types = {"Note"}, .limit = 1});
+            auto notes = document->query({.types = base::Vec<base::String>::of(base::String("Note")), .limit = 1});
             ASSERT_TRUE(notes);
             ASSERT_FALSE(notes->elements.empty());
-            ASSERT_TRUE(document->edit({{engrave::SetPitch{notes->elements.front().id, 67}}}));
+            ASSERT_TRUE(document->edit(
+                engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::Op{engrave::SetPitch{notes->elements.front().id, 67}})}));
         }
         ASSERT_TRUE(eager->page_count());
         const auto eager_outline = eager->outline();
         ASSERT_TRUE(eager_outline);
-        std::array<std::vector<std::byte>, 2> midi;
+        base::Array<base::Vec<base::u8>, 2> midi;
         for (bool repeats : {false, true}) {
             auto output = eager->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = repeats});
             ASSERT_TRUE(output);
-            midi[repeats] = std::move(*output);
+            midi[repeats] = base::move(*output);
         }
         const auto eager_audio = detail::render_audio(*eager, {});
         ASSERT_FALSE(eager_audio.bytes.empty());
@@ -191,10 +190,11 @@ TEST(Audio, UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput) {
         EXPECT_EQ(outline->duration, eager_outline->duration);
         EXPECT_EQ(outline->measure_count, eager_outline->measure_count);
         ASSERT_TRUE(deferred->audio_tracks());
-        auto notes = deferred->query({.types = {"Note"}, .props = {"pitch"}});
+        auto notes = deferred->query(
+            {.types = base::Vec<base::String>::of(base::String("Note")), .props = base::Vec<base::String>::of(base::String("pitch"))});
         ASSERT_TRUE(notes);
         ASSERT_FALSE(notes->elements.empty());
-        ASSERT_TRUE(deferred->get(notes->elements.front().id, {"pitch"}));
+        ASSERT_TRUE(deferred->get(notes->elements.front().id, base::Vec<base::String>::of(base::String("pitch"))));
         for (bool repeats : {false, true}) {
             auto output = deferred->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = repeats});
             ASSERT_TRUE(output);
@@ -222,11 +222,12 @@ TEST(Audio, EditThenRenderInvalidatesPlayback) {
     ASSERT_TRUE(before_render);
     const auto before_audio = detail::render_audio(*document, {});
     ASSERT_FALSE(before_audio.bytes.empty());
-    const auto notes = document->query(engrave::Query{.types = {"Note"}, .limit = 1});
+    const auto notes = document->query(engrave::Query{.types = base::Vec<base::String>::of(base::String("Note")), .limit = 1});
     ASSERT_TRUE(notes);
     ASSERT_FALSE(notes->elements.empty());
-    const auto edited = document->edit(engrave::Batch{{engrave::SetPitch{notes->elements.front().id, 85, std::nullopt}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    const auto edited = document->edit(
+        engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::Op{engrave::SetPitch{notes->elements.front().id, 85, base::nullopt}})});
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     const auto after_render = document->render(render_options);
     ASSERT_TRUE(after_render);
     EXPECT_NE(before_render->pages, after_render->pages);
@@ -239,25 +240,24 @@ TEST(Audio, EditThenRenderInvalidatesPlayback) {
 
 TEST(Audio, EachEncoderWritesItsContainer) {
     auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document) << "the corpus has no " << detail::audio_score();
+    ASSERT_TRUE(document) << "the corpus has no " << detail::audio_score().c_str();
 
     struct Case {
         engrave::AudioFormat format;
-        bool (*magic)(std::span<const std::byte>);
+        bool (*magic)(base::Span<const base::u8>);
         const char *name;
     };
 
     const Case cases[] = {
-        {engrave::AudioFormat::WAV, [](std::span<const std::byte> b) { return b.size() > 12 && detail::text_of(b.first(4)) == "RIFF"; },
+        {engrave::AudioFormat::WAV, [](base::Span<const base::u8> b) { return b.size() > 12 && detail::text_of(b.first(4)) == "RIFF"; },
          "WAV"},
-        {engrave::AudioFormat::FLAC, [](std::span<const std::byte> b) { return b.size() > 4 && detail::text_of(b.first(4)) == "fLaC"; },
+        {engrave::AudioFormat::FLAC, [](base::Span<const base::u8> b) { return b.size() > 4 && detail::text_of(b.first(4)) == "fLaC"; },
          "FLAC"},
-        {engrave::AudioFormat::OPUS, [](std::span<const std::byte> b) { return b.size() > 4 && detail::text_of(b.first(4)) == "OggS"; },
+        {engrave::AudioFormat::OPUS, [](base::Span<const base::u8> b) { return b.size() > 4 && detail::text_of(b.first(4)) == "OggS"; },
          "Opus in Ogg"},
         {engrave::AudioFormat::MP3,
-         [](std::span<const std::byte> b) {
-             return b.size() > 4 && (detail::text_of(b.first(3)) == "ID3" ||
-                                     (std::to_integer<std::uint8_t>(b[0]) == 0xff && (std::to_integer<std::uint8_t>(b[1]) & 0xe0) == 0xe0));
+         [](base::Span<const base::u8> b) {
+             return b.size() > 4 && (detail::text_of(b.first(3)) == "ID3" || (b[0] == 0xff && (b[1] & 0xe0) == 0xe0));
          },
          "MP3"},
     };
@@ -272,9 +272,9 @@ TEST(Audio, EachEncoderWritesItsContainer) {
         EXPECT_GT(rendered.result.bytes, 0u) << entry.name;
         EXPECT_NEAR(rendered.result.seconds, double(rendered.result.frames) / 44100.0, 0.01) << entry.name;
         if (entry.format == engrave::AudioFormat::WAV) {
-            std::string error;
+            base::String error;
             const auto wav = detail::decode_wav(rendered.bytes, error);
-            ASSERT_TRUE(wav) << error;
+            ASSERT_TRUE(wav) << error.c_str();
             EXPECT_EQ(wav->channels, 2);
             EXPECT_EQ(wav->sample_rate, 44100u);
             EXPECT_EQ(wav->samples.size(), rendered.result.frames * 2);
@@ -292,8 +292,8 @@ TEST(Audio, TheSinkReceivesTheStreamInChunks) {
     ASSERT_GT(rendered.bytes.size(), 0u);
     // A 4.8 s float32 stereo WAV is about 1.7 MiB, so the 1 MiB chunk size shows.
     EXPECT_GE(rendered.chunks.size(), 2u) << "the sink saw one chunk for " << rendered.bytes.size() << " bytes";
-    std::size_t total = 0;
-    for (const std::size_t chunk : rendered.chunks) total += chunk;
+    base::usize total = 0;
+    for (const base::usize chunk : rendered.chunks) total += chunk;
     EXPECT_EQ(total, rendered.bytes.size());
     EXPECT_EQ(rendered.result.bytes, rendered.bytes.size());
 }
@@ -303,7 +303,8 @@ TEST(Audio, EncodedFileBudgetDoesNotPublishPartialAudio) {
     ASSERT_TRUE(document);
     for (const auto format :
          {engrave::AudioFormat::WAV, engrave::AudioFormat::FLAC, engrave::AudioFormat::OPUS, engrave::AudioFormat::MP3}) {
-        SCOPED_TRACE(engrave::to_string(format));
+        const auto fmt_sv = engrave::to_string(format);
+        SCOPED_TRACE(std::string_view(fmt_sv.data(), fmt_sv.size()));
         engrave::AudioOptions options;
         options.format = format;
         const auto original = detail::render_audio(*document, options);
@@ -313,11 +314,11 @@ TEST(Audio, EncodedFileBudgetDoesNotPublishPartialAudio) {
         EXPECT_EQ(bounded.bytes, original.bytes);
         EXPECT_EQ(bounded.result.bytes, original.bytes.size());
 
-        for (const std::size_t limit : {original.bytes.size() / 2, original.bytes.size() - 1}) {
+        for (const base::usize limit : {original.bytes.size() / 2, original.bytes.size() - 1}) {
             options.max_bytes = limit;
-            std::size_t delivered = 0;
+            base::usize delivered = 0;
             const auto failed =
-                document->render_audio(options, [&delivered](std::span<const std::byte> chunk) { delivered += chunk.size(); });
+                document->render_audio(options, [&delivered](base::Span<const base::u8> chunk) { delivered += chunk.size(); });
             ASSERT_FALSE(failed);
             EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
             EXPECT_EQ(delivered, 0u);
@@ -334,8 +335,8 @@ TEST(Audio, IntegerWavStopsAtTheByteLimit) {
         engrave::AudioOptions options;
         options.bit_depth = depth;
         options.max_bytes = 64;
-        std::size_t delivered = 0;
-        const auto failed = document->render_audio(options, [&delivered](std::span<const std::byte> bytes) { delivered += bytes.size(); });
+        base::usize delivered = 0;
+        const auto failed = document->render_audio(options, [&delivered](base::Span<const base::u8> bytes) { delivered += bytes.size(); });
         ASSERT_FALSE(failed);
         EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
         EXPECT_EQ(delivered, 0u);
@@ -355,8 +356,8 @@ TEST(Audio, TotalWriteBudgetIncludesWavHeaderPatches) {
     ASSERT_FALSE(original.bytes.empty());
     options.max_bytes = original.bytes.size();
     options.max_write_bytes = original.bytes.size();
-    std::size_t delivered = 0;
-    const auto failed = document->render_audio(options, [&delivered](std::span<const std::byte> bytes) { delivered += bytes.size(); });
+    base::usize delivered = 0;
+    const auto failed = document->render_audio(options, [&delivered](base::Span<const base::u8> bytes) { delivered += bytes.size(); });
     ASSERT_FALSE(failed);
     EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
     EXPECT_EQ(delivered, 0u);
@@ -374,8 +375,8 @@ TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
     options.format = engrave::AudioFormat::WAV;
     const auto expected = detail::render_audio(*document, options);
     ASSERT_FALSE(expected.bytes.empty());
-    EXPECT_THROW(std::ignore = document->render_audio(
-                     options, [](std::span<const std::byte>) { throw std::runtime_error("deliberate sink failure"); }),
+    EXPECT_THROW(base::ignore = document->render_audio(
+                     options, [](base::Span<const base::u8>) { throw std::runtime_error("deliberate sink failure"); }),
                  std::runtime_error);
     const auto recovered = detail::render_audio(*document, options);
     EXPECT_EQ(expected.bytes, recovered.bytes);
@@ -383,8 +384,9 @@ TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
 
 TEST(Audio, OutputOpenFailureReturnsIoAndNextRenderSucceeds) {
     const auto cache = detail::temp_file("blocked-output-cache");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
-                                          "--format=wav", "--out=" + cache, "--test-output-open-failure"};
+    auto arguments =
+        base::Vec<base::String>::of("--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
+                                    base::String("--format=wav"), "--out=" + cache, base::String("--test-output-open-failure"));
     for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
     EXPECT_EQ(music::test::run_probe(arguments), 0);
     EXPECT_FALSE(engrave::fs::exists(cache));
@@ -392,7 +394,7 @@ TEST(Audio, OutputOpenFailureReturnsIoAndNextRenderSucceeds) {
 
 TEST(Audio, SecondRenderEqualsAFreshProcess) {
     auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document) << "the corpus has no " << detail::audio_score();
+    ASSERT_TRUE(document) << "the corpus has no " << detail::audio_score().c_str();
     engrave::AudioOptions options;
     options.format = engrave::AudioFormat::WAV;
 
@@ -402,41 +404,42 @@ TEST(Audio, SecondRenderEqualsAFreshProcess) {
     ASSERT_EQ(second.bytes.size(), first.bytes.size());
     EXPECT_EQ(second.bytes, first.bytes) << "the second render in one process differs from the first";
 
-    ASSERT_TRUE(engrave::fs::is_regular_file(music::test::probe_binary())) << "no probe at " << music::test::probe_binary();
+    ASSERT_TRUE(engrave::fs::is_regular_file(music::test::probe_binary())) << "no probe at " << music::test::probe_binary().c_str();
     const auto out = detail::temp_file("fresh.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets};
+    auto arguments = base::Vec<base::String>::of("--assets=" + music::test::g_assets);
     for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
     arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
     arguments.push_back("--format=wav");
     arguments.push_back("--out=" + out);
     ASSERT_EQ(music::test::run_probe(arguments), 0) << "the probe failed";
-    const std::vector<std::byte> fresh = detail::read_file(out);
-    (void) engrave::fs::remove(out);
+    const base::Vec<base::u8> fresh = detail::read_file(out);
+    base::ignore = engrave::fs::remove(out);
     ASSERT_FALSE(fresh.empty());
     EXPECT_EQ(fresh, second.bytes) << "the second in-process render differs from a fresh-process render";
 }
 
 // Gate coverage without capture hooks: the process-wide Engine survives both orderings.
 TEST(Audio, MixedScoreOrdersEqualFreshProcesses) {
-    const std::string root = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/playback_dod");
-    const std::array<std::string, 2> paths{engrave::fs::join(root, "mixed_score_a.mscx"),
-                                           engrave::fs::join(root, "mixed_score_b.musicxml")};
-    std::array<std::vector<std::byte>, 2> fresh;
-    for (std::size_t i = 0; i < paths.size(); ++i) {
+    const base::String root = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/playback_dod");
+    const base::Array<base::String, 2> paths{engrave::fs::join(root, "mixed_score_a.mscx"),
+                                             engrave::fs::join(root, "mixed_score_b.musicxml")};
+    base::Array<base::Vec<base::u8>, 2> fresh;
+    for (base::usize i = 0; i < paths.size(); ++i) {
         const auto out = detail::temp_file("mixed-fresh.wav");
-        std::vector<std::string> args{"--assets=" + music::test::g_assets, "--audio=" + paths[i], "--format=wav", "--out=" + out};
+        auto args = base::Vec<base::String>::of("--assets=" + music::test::g_assets, "--audio=" + paths[i], base::String("--format=wav"),
+                                                "--out=" + out);
         for (const auto &font : g_soundfonts) args.push_back("--soundfont=" + font);
         ASSERT_EQ(music::test::run_probe(args), 0);
         fresh[i] = detail::read_file(out);
-        (void) engrave::fs::remove(out);
+        base::ignore = engrave::fs::remove(out);
         ASSERT_FALSE(fresh[i].empty());
     }
     ASSERT_NE(fresh[0], fresh[1]);
-    for (const auto &order : {std::array{0, 1, 0}, std::array{1, 0, 1}}) {
+    for (const auto &order : {base::Array<int, 3>{0, 1, 0}, base::Array<int, 3>{1, 0, 1}}) {
         for (const int i : order) {
-            SCOPED_TRACE(paths[i]);
+            SCOPED_TRACE(paths[i].c_str());
             auto opened = music::test::g_engine->open(paths[i]);
-            ASSERT_TRUE(opened) << opened.error().message;
+            ASSERT_TRUE(opened) << opened.error().message.c_str();
             const auto actual = detail::render_audio(**opened, {});
             ASSERT_FALSE(actual.bytes.empty());
             EXPECT_EQ(actual.bytes, fresh[i]);
@@ -449,9 +452,9 @@ TEST(Audio, TheSoundFontListSelectsTheDefaultAndPerTrack) {
     ASSERT_TRUE(document);
     ASSERT_GE(g_soundfonts.size(), 1u);
     const auto track_list = document->audio_tracks();
-    ASSERT_TRUE(track_list) << track_list.error().message;
+    ASSERT_TRUE(track_list) << track_list.error().message.c_str();
     ASSERT_FALSE(track_list->tracks.empty());
-    const std::int32_t track = track_list->tracks.front().track;
+    const base::i32 track = track_list->tracks.front().track;
 
     engrave::AudioOptions options;
     options.format = engrave::AudioFormat::WAV;
@@ -471,21 +474,21 @@ TEST(Audio, TheSoundFontListSelectsTheDefaultAndPerTrack) {
     EXPECT_NE(alternate.bytes, defaults.bytes) << "the per-track SoundFont did not reach the render";
 
     engrave::AudioTrackOptions by_name = choice;
-    by_name.soundfont = std::string(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
+    by_name.soundfont = base::String(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
     per_track.tracks.front() = by_name;
     const detail::Rendered named = detail::render_audio(*document, per_track);
     ASSERT_FALSE(named.bytes.empty());
     EXPECT_EQ(named.bytes, alternate.bytes) << "selecting the SoundFont by name differs from its index";
 
-    choice.soundfont = "no such font";
+    choice.soundfont = base::String("no such font");
     per_track.tracks.front() = choice;
-    const auto missing = document->render_audio(per_track, [](std::span<const std::byte>) {});
+    const auto missing = document->render_audio(per_track, [](base::Span<const base::u8>) {});
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, engrave::ErrorCode::NOT_FOUND);
 
     choice.soundfont = 7;
     per_track.tracks.front() = choice;
-    const auto out_of_range = document->render_audio(per_track, [](std::span<const std::byte>) {});
+    const auto out_of_range = document->render_audio(per_track, [](base::Span<const base::u8>) {});
     ASSERT_FALSE(out_of_range);
     EXPECT_EQ(out_of_range.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
 }
@@ -502,9 +505,9 @@ TEST(Audio, TheReverbSwitchChangesTheMix) {
     ASSERT_FALSE(reverb.bytes.empty());
     ASSERT_EQ(direct.bytes.size(), reverb.bytes.size());
     EXPECT_NE(direct.bytes, reverb.bytes) << "the reverb switch did not change the render";
-    std::string error;
+    base::String error;
     const auto wav = detail::decode_wav(direct.bytes, error);
-    ASSERT_TRUE(wav) << error;
+    ASSERT_TRUE(wav) << error.c_str();
     EXPECT_GT(wav->rms(), 1e-4) << "the dry render is silent";
 }
 
@@ -518,9 +521,9 @@ TEST(Audio, EncoderSettingsReachTheEncoder) {
     options.bit_depth = 16;
     const detail::Rendered int16 = detail::render_audio(*document, options);
     ASSERT_FALSE(int16.bytes.empty());
-    std::string error;
+    base::String error;
     const auto wav = detail::decode_wav(int16.bytes, error);
-    ASSERT_TRUE(wav) << error;
+    ASSERT_TRUE(wav) << error.c_str();
     EXPECT_EQ(wav->bits, 16);
     EXPECT_EQ(wav->format, 1) << "16-bit WAV is not integer PCM";
     EXPECT_LT(int16.bytes.size(), float32.bytes.size());
@@ -541,8 +544,8 @@ TEST(Audio, UnrecognizedFormatWritesNoBytes) {
     ASSERT_TRUE(document);
     engrave::AudioOptions options;
     options.format = static_cast<engrave::AudioFormat>(4);
-    std::size_t bytes_written = 0;
-    const auto result = document->render_audio(options, [&](std::span<const std::byte> bytes) { bytes_written += bytes.size(); });
+    base::usize bytes_written = 0;
+    const auto result = document->render_audio(options, [&](base::Span<const base::u8> bytes) { bytes_written += bytes.size(); });
     EXPECT_EQ(bytes_written, 0u);
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
@@ -551,17 +554,17 @@ TEST(Audio, UnrecognizedFormatWritesNoBytes) {
 TEST(Audio, OptionsAreValidated) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    const auto sink = [](std::span<const std::byte>) {};
-    const auto code_of = [&document, &sink](engrave::AudioOptions options) -> std::optional<engrave::ErrorCode> {
+    const auto sink = [](base::Span<const base::u8>) {};
+    const auto code_of = [&document, &sink](engrave::AudioOptions options) -> base::Optional<engrave::ErrorCode> {
         const auto result = document->render_audio(options, sink);
-        return result ? std::nullopt : std::optional<engrave::ErrorCode>(result.error().code);
+        return result ? base::nullopt : base::Optional<engrave::ErrorCode>(result.error().code);
     };
 
     engrave::AudioOptions options;
     options.sample_rate = 48000;
     EXPECT_EQ(code_of(options), engrave::ErrorCode::UNSUPPORTED) << "a sample rate other than the engine's";
     options.sample_rate = 44100;
-    EXPECT_EQ(code_of(options), std::nullopt) << "the engine's own sample rate";
+    EXPECT_EQ(code_of(options), base::nullopt) << "the engine's own sample rate";
 
     options = {};
     engrave::AudioTrackOptions track;
@@ -580,7 +583,7 @@ TEST(Audio, OptionsAreValidated) {
     options = {};
     options.bit_depth = 16;
     options.format = engrave::AudioFormat::FLAC;
-    EXPECT_EQ(code_of(options), std::nullopt) << "FLAC takes 16 bits";
+    EXPECT_EQ(code_of(options), base::nullopt) << "FLAC takes 16 bits";
     options.bit_depth = 32;
     EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "FLAC takes no float samples";
     options = {};
@@ -611,10 +614,10 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
     auto document = detail::open_score("custom_part_name.mscx");
     ASSERT_TRUE(document) << "the corpus has no custom_part_name.mscx";
     const auto tracks = document->audio_tracks();
-    ASSERT_TRUE(tracks) << tracks.error().message;
+    ASSERT_TRUE(tracks) << tracks.error().message.c_str();
     ASSERT_FALSE(tracks->tracks.empty());
-    for (std::size_t index = 0; index < tracks->tracks.size(); ++index) {
-        EXPECT_EQ(tracks->tracks[index].track, static_cast<std::int32_t>(index));
+    for (base::usize index = 0; index < tracks->tracks.size(); ++index) {
+        EXPECT_EQ(tracks->tracks[index].track, static_cast<base::i32>(index));
         EXPECT_FALSE(tracks->tracks[index].part_id.empty());
         EXPECT_GE(tracks->tracks[index].mix.volume_db, -120.0);
         EXPECT_LE(tracks->tracks[index].mix.volume_db, 24.0);
@@ -630,7 +633,7 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
         return;
     }
     const auto mix = mixed->audio_tracks();
-    ASSERT_TRUE(mix) << mix.error().message;
+    ASSERT_TRUE(mix) << mix.error().message.c_str();
     const auto violin = std::find_if(mix->tracks.begin(), mix->tracks.end(),
                                      [](const engrave::AudioTrackInfo &track) { return track.instrument_id == "violin"; });
     ASSERT_NE(violin, mix->tracks.end()) << "mix_parts.mscz has no violin track";
@@ -640,7 +643,7 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
     ASSERT_TRUE(outline);
     ASSERT_GE(outline->excerpts.size(), 2u);
     const auto excerpt_tracks = mixed->audio_tracks(engrave::ScoreSel{outline->excerpts.front().id});
-    ASSERT_TRUE(excerpt_tracks) << excerpt_tracks.error().message;
+    ASSERT_TRUE(excerpt_tracks) << excerpt_tracks.error().message.c_str();
     EXPECT_LT(excerpt_tracks->tracks.size(), mix->tracks.size()) << "an excerpt lists every part of the master";
     ASSERT_FALSE(excerpt_tracks->tracks.empty());
     EXPECT_FALSE(excerpt_tracks->tracks.front().mix.mute) << "the Violin excerpt kept the master's mute instead of its own audiosettings";
@@ -651,7 +654,7 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
 // duration as the 44100 Hz render here.
 TEST(Audio, TheEngineSampleRateReachesTheEncoder) {
     const auto out = detail::temp_file("48k.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets};
+    auto arguments = base::Vec<base::String>::of("--assets=" + music::test::g_assets);
     for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
     arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
     arguments.push_back("--format=wav");
@@ -659,10 +662,10 @@ TEST(Audio, TheEngineSampleRateReachesTheEncoder) {
     arguments.push_back("--out=" + out);
     ASSERT_EQ(music::test::run_probe(arguments), 0) << "the 48 kHz probe failed";
     const auto bytes = detail::read_file(out);
-    (void) engrave::fs::remove(out);
-    std::string error;
+    base::ignore = engrave::fs::remove(out);
+    base::String error;
     const auto wav = detail::decode_wav(bytes, error);
-    ASSERT_TRUE(wav) << error;
+    ASSERT_TRUE(wav) << error.c_str();
     EXPECT_EQ(wav->sample_rate, 48000u);
 
     auto document = detail::open_score(detail::audio_score());
@@ -698,10 +701,11 @@ TEST(Audio, AnExcerptRendersAsTheMasterWithItsOwnParts) {
 
 TEST(Audio, AnEngineWithoutSoundFontsCannotRender) {
     const auto out = detail::temp_file("nosf.wav");
-    std::vector<std::string> arguments = {"--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
-                                          "--format=wav", "--out=" + out};
+    auto arguments =
+        base::Vec<base::String>::of("--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
+                                    base::String("--format=wav"), "--out=" + out);
     EXPECT_EQ(music::test::run_probe(arguments), 2) << "a SoundFont-less Engine rendered audio";
-    (void) engrave::fs::remove(out);
+    base::ignore = engrave::fs::remove(out);
 }
 
 } // namespace
@@ -717,17 +721,17 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
 
     // This also exercises setting a font before the first audio render has
     // created the live audio services.
-    ASSERT_TRUE(g_engine->set_soundfonts({g_soundfonts[0]}));
+    ASSERT_TRUE(g_engine->set_soundfonts(base::Vec<base::String>::of(g_soundfonts[0])));
     const auto first = detail::render_audio(*document, {});
     ASSERT_FALSE(first.bytes.empty());
     const auto copy = detail::temp_file("replacement.sf2");
     ASSERT_TRUE(engrave::fs::copy_file(g_soundfonts[1], copy, true));
-    ASSERT_TRUE(g_engine->set_soundfonts({copy}));
+    ASSERT_TRUE(g_engine->set_soundfonts(base::Vec<base::String>::of(copy)));
     const auto selection = g_engine->capabilities().soundfonts;
     ASSERT_EQ(selection.size(), 1u);
     g_retained_for_cleanup = selection;
     EXPECT_NE(selection[0], copy);
-    (void) engrave::fs::remove(copy);
+    base::ignore = engrave::fs::remove(copy);
     const auto second = detail::render_audio(*document, {});
     ASSERT_FALSE(second.bytes.empty());
     EXPECT_NE(first.bytes, second.bytes);
@@ -738,19 +742,19 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     by_path.tracks.push_back(track);
     EXPECT_EQ(detail::render_audio(*document, by_path).bytes, second.bytes);
 
-    auto missing = g_engine->set_soundfonts({g_soundfonts[0], copy});
+    auto missing = g_engine->set_soundfonts(base::Vec<base::String>::of(g_soundfonts[0], copy));
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, engrave::ErrorCode::NOT_FOUND);
     const auto bad = detail::temp_file("malformed.sf2");
-    ASSERT_TRUE(engrave::fs::write_file_string(bad, std::string_view("RIFF\x04\0\0\0sfbk", 12)));
-    auto invalid = g_engine->set_soundfonts({bad});
-    (void) engrave::fs::remove(bad);
+    ASSERT_TRUE(engrave::fs::write_file_string(bad, base::StrView("RIFF\x04\0\0\0sfbk", 12)));
+    auto invalid = g_engine->set_soundfonts(base::Vec<base::String>::of(bad));
+    base::ignore = engrave::fs::remove(bad);
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
     EXPECT_EQ(g_engine->capabilities().soundfonts, selection);
     EXPECT_EQ(detail::render_audio(*document, {}).bytes, second.bytes);
     ASSERT_TRUE(g_engine->set_soundfonts({}));
-    auto disabled = document->render_audio({}, [](std::span<const std::byte>) {});
+    auto disabled = document->render_audio({}, [](base::Span<const base::u8>) {});
     ASSERT_FALSE(disabled);
     EXPECT_EQ(disabled.error().code, engrave::ErrorCode::UNSUPPORTED);
     ASSERT_TRUE(g_engine->set_soundfonts(g_soundfonts));
@@ -760,7 +764,7 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     ASSERT_EQ(mix_after->tracks.size(), mix_before->tracks.size());
     EXPECT_EQ(mix_after->master.volume_db, mix_before->master.volume_db);
     EXPECT_EQ(mix_after->master.balance, mix_before->master.balance);
-    for (std::size_t i = 0; i < mix_after->tracks.size(); ++i) {
+    for (base::usize i = 0; i < mix_after->tracks.size(); ++i) {
         EXPECT_EQ(mix_after->tracks[i].mix.volume_db, mix_before->tracks[i].mix.volume_db);
         EXPECT_EQ(mix_after->tracks[i].mix.balance, mix_before->tracks[i].mix.balance);
         EXPECT_EQ(mix_after->tracks[i].mix.mute, mix_before->tracks[i].mix.mute);
@@ -774,16 +778,16 @@ TEST(Audio, SoundFontABAIsByteIdentical) {
     ASSERT_TRUE(document);
 
     struct Restore {
-        ~Restore() { music::test::g_engine->set_soundfonts(g_soundfonts); }
+        ~Restore() { base::ignore = music::test::g_engine->set_soundfonts(g_soundfonts); }
     } restore;
 
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts({g_soundfonts[0]}));
+    ASSERT_TRUE(music::test::g_engine->set_soundfonts(base::Vec<base::String>::of(g_soundfonts[0])));
     const auto a = detail::render_audio(*document, {});
     ASSERT_FALSE(a.bytes.empty());
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts({g_soundfonts[1]}));
+    ASSERT_TRUE(music::test::g_engine->set_soundfonts(base::Vec<base::String>::of(g_soundfonts[1])));
     const auto b = detail::render_audio(*document, {});
     ASSERT_FALSE(b.bytes.empty());
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts({g_soundfonts[0]}));
+    ASSERT_TRUE(music::test::g_engine->set_soundfonts(base::Vec<base::String>::of(g_soundfonts[0])));
     const auto again = detail::render_audio(*document, {});
     EXPECT_EQ(a.bytes, again.bytes);
     EXPECT_NE(a.bytes, b.bytes);

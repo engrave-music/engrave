@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
-
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/vec.h>
 #include <pugixml.hpp>
 
 namespace mu::engraving {
@@ -18,7 +17,7 @@ namespace engrave::write470 {
 
 struct ConnectorIssue {
     pugi::xml_node node;
-    std::string detail;
+    base::String detail;
 };
 
 struct LegacyNote {
@@ -27,9 +26,9 @@ struct LegacyNote {
     int pitch, string, line;
 };
 
-std::vector<LegacyNote> legacy_notes(pugi::xml_node chord, const mu::engraving::Chord &dom, void (*poll)());
-bool sort_legacy_percussion_notes(std::vector<LegacyNote> &notes, const mu::engraving::Chord &dom, void (*poll)());
-bool is_legacy_connector(std::string_view type, std::string_view receiver);
-std::vector<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, std::span<mu::engraving::Score *const> scores, void (*poll)());
+base::Vec<LegacyNote> legacy_notes(pugi::xml_node chord, const mu::engraving::Chord &dom, void (*poll)());
+bool sort_legacy_percussion_notes(base::Vec<LegacyNote> &notes, const mu::engraving::Chord &dom, void (*poll)());
+bool is_legacy_connector(base::StrView type, base::StrView receiver);
+base::Vec<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, base::Span<mu::engraving::Score *const> scores, void (*poll)());
 
 } // namespace engrave::write470

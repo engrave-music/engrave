@@ -27,6 +27,9 @@
 #include <string_view>
 #include <vector>
 
+#include <base/str_view.h>
+#include <base/string.h>
+
 #include "bytearray.h"
 #include "containers.h"
 #include "global/logstream.h"
@@ -290,7 +293,7 @@ struct String {
     static String from_utf16_be(const ByteArray &data);
 
     static String from_utf8(const char *str);
-    static String from_utf8(std::string_view);
+    static String from_utf8(base::StrView str);
     static String from_utf8(const ByteArray &data);
     ByteArray to_utf8() const;
 
@@ -299,6 +302,7 @@ struct String {
 
     static String from_std_string(const std::string &str);
     std::string to_std_string() const;
+    base::String to_base_string() const;
     std::u16string to_std_u16_string() const;
 
     std::u16string_view view() const noexcept { return data_; }

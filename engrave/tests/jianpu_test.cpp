@@ -5,6 +5,12 @@
 // jianpudurationline and jianpuoctavedot) onto tests/data/inputs/jianpu-beam.mscx,
 // upstream's beam_data/jianpuBeam.mscx.
 
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/vec.h>
+
 #include "draw/fontmetrics.h"
 #include "engrave/src/score/score_semantic.h"
 #include "engraving/dom/beam.h"
@@ -48,36 +54,38 @@ std::string jianpu_source_with(std::string_view before_first_chord) {
     return xml;
 }
 
+std::string to_std(base::StrView text) { return std::string(text.data(), text.size()); }
+
 // The fixture's header and Jianpu staff around other measures.
-std::string jianpu_score(std::string_view measures) {
+std::string jianpu_score(base::StrView measures) {
     auto xml = read_text(jianpu_fixture());
     const auto first = xml.find("<Measure>");
     const auto end = xml.find("</Staff>", first);
     if (first == std::string::npos || end == std::string::npos) throw std::runtime_error("jianpu fixture has no measures");
-    return xml.replace(first, end - first, measures);
+    return xml.replace(first, end - first, measures.data(), measures.size());
 }
 
 // Starts a measure with a staff type change to the given <StaffType> markup.
-std::string staff_type_change(std::string_view type) { return std::format("<StaffTypeChange>{}</StaffTypeChange>", type); }
+std::string staff_type_change(base::StrView type) { return to_std(base::format("<StaffTypeChange>{}</StaffTypeChange>", type)); }
 
 constexpr std::string_view jianpu_type = "<StaffType group=\"jianpu\"><name>jianpu</name><lines>0</lines></StaffType>";
 constexpr std::string_view pitched_type = "<StaffType group=\"pitched\"><name>stdNormal</name></StaffType>";
 constexpr std::string_view four_four = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
 
 // Chord and rest tags such as <dots> go before <durationType>, as the writer puts them.
-std::string chord(std::string_view duration, int pitch, int tpc, std::string_view chord_tags = "", std::string_view note_tags = "") {
-    return std::format("<Chord>{}<durationType>{}</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>", chord_tags,
-                       duration, note_tags, pitch, tpc);
+std::string chord(base::StrView duration, int pitch, int tpc, base::StrView chord_tags = "", base::StrView note_tags = "") {
+    return to_std(base::format("<Chord>{}<durationType>{}</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>", chord_tags,
+                               duration, note_tags, pitch, tpc));
 }
 
-std::string rest(std::string_view duration, std::string_view tags = "") {
-    return std::format("<Rest>{}<durationType>{}</durationType></Rest>", tags, duration);
+std::string rest(base::StrView duration, base::StrView tags = "") {
+    return to_std(base::format("<Rest>{}<durationType>{}</durationType></Rest>", tags, duration));
 }
 
 ChordRest *chord_rest_at(Score &score, Fraction tick, track_idx_t track = 0) {
     Segment *segment = score.tick2segment(tick, true, SegmentType::CHORD_REST);
     EngravingItem *item = segment ? segment->element(track) : nullptr;
-    if (!item || !item->is_chord_rest()) throw std::runtime_error(std::format("no chord rest at {}", tick.ticks()));
+    if (!item || !item->is_chord_rest()) throw std::runtime_error(base::format("no chord rest at {}", tick.ticks()).c_str());
     return to_chord_rest(item);
 }
 
@@ -91,7 +99,7 @@ std::vector<ChordRest *> chord_rests(Score &score, track_idx_t track) {
 
 void render(engrave::Document &document) {
     const auto svg = document.render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(svg) << svg.error().message;
+    ASSERT_TRUE(svg) << svg.error().message.c_str();
     ASSERT_FALSE(svg->pages.empty());
 }
 
@@ -213,19 +221,19 @@ TEST(Jianpu, KeySignatureNumberingMapsTheTonicAndLabel) {
     EXPECT_EQ(jianpu_key_mapping(d_dorian).mode, KeyMode::LYDIAN);
     EXPECT_EQ(jianpu_key_mapping(d_dorian).tonic_tpc, Tpc::TPC_A_B);
 
-    const auto label = [](Key key, std::optional<KeyMode> mode) {
+    const auto label = [](Key key, base::Optional<KeyMode> mode) {
         KeySigEvent ks;
         ks.set_concert_key(key);
         if (mode) ks.set_mode(*mode);
         return jianpu_key_label(ks).to_std_string();
     };
-    EXPECT_EQ(label(Key::C, std::nullopt), "1=C");
-    EXPECT_EQ(label(Key::G, std::nullopt), "1=G");
+    EXPECT_EQ(label(Key::C, base::nullopt), "1=C");
+    EXPECT_EQ(label(Key::G, base::nullopt), "1=G");
     EXPECT_EQ(label(Key::C, KeyMode::NONE), "1=C");
     EXPECT_EQ(label(Key::C, KeyMode::MAJOR), "1=C");
     EXPECT_EQ(label(Key::C, KeyMode::MINOR), "6=A");
     EXPECT_EQ(label(Key::B_B, KeyMode::DORIAN), "2=C");
-    EXPECT_EQ(label(Key::E_B, std::nullopt), "1=E♭");
+    EXPECT_EQ(label(Key::E_B, base::nullopt), "1=E♭");
     KeySigEvent custom;
     custom.set_concert_key(Key::G);
     custom.set_jianpu_numbering(JianpuNumbering::CUSTOM);
@@ -292,20 +300,23 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
     EXPECT_TRUE(keysig->ldata()->key_symbols.empty());
 
     const auto id = engine_id(*keysig);
-    auto edited = document->edit({{engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"D"}},
-                                   engrave::SetProperty{id, "jianpuTonicMode", engrave::Enum{"major"}}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    auto edited = document->edit(
+        engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"D"}},
+                                                         engrave::SetProperty{id, "jianpuTonicMode", engrave::Enum{"major"}})});
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(*document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
     EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).jianpu_tonic_key(), Key::D);
-    edited = document->edit({{engrave::SetProperty{id, "jianpuNumbering", engrave::Enum{"followScoreKey"}}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    edited = document->edit(
+        engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuNumbering", engrave::Enum{"followScoreKey"}})});
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(*document);
     // Follow the signature: two sharps, D major.
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
     EXPECT_EQ(export_mscx(*document).find("<jianpuNumbering>"), std::string::npos);
 
-    const auto rejected = document->edit({{engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"invalid"}}}});
+    const auto rejected = document->edit(
+        engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"invalid"}})});
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::INVALID_ARGUMENT);
 }
@@ -552,21 +563,21 @@ TEST(Jianpu, SvgDrawsTheFreeSansDigitsAndRests) {
     EXPECT_NE(muse::draw::FontMetrics(serif).tight_bounding_rect(u"01234567").height(), type->jianpu_box_h());
 
     const auto svg = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(svg) << svg.error().message;
+    ASSERT_TRUE(svg) << svg.error().message.c_str();
     ASSERT_EQ(svg->pages.size(), 1u);
     EXPECT_GT(text_of(svg->pages.front()).size(), 1000u);
 
     const auto png = document->render({.format = engrave::RenderFormat::PNG, .dpi = 72});
-    ASSERT_TRUE(png) << png.error().message;
+    ASSERT_TRUE(png) << png.error().message.c_str();
     ASSERT_EQ(png->pages.size(), 1u);
     EXPECT_GT(png->pages.front().size(), 1000u);
 }
 
 TEST(Jianpu, RestsKeepTheDotsTheirLinesDoNotShow) {
     auto document =
-        open_text(jianpu_score(std::format("<Measure><voice>{}{}{}{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
-                                           four_four, rest("quarter", "<dots>1</dots>"), rest("eighth", "<dots>1</dots>"), rest("16th"),
-                                           rest("quarter"), rest("eighth"), rest("half", "<dots>2</dots>"), rest("eighth"))));
+        open_text(jianpu_score(base::format("<Measure><voice>{}{}{}{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
+                                            four_four, rest("quarter", "<dots>1</dots>"), rest("eighth", "<dots>1</dots>"), rest("16th"),
+                                            rest("quarter"), rest("eighth"), rest("half", "<dots>2</dots>"), rest("eighth"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -601,12 +612,12 @@ TEST(Jianpu, RestsKeepTheDotsTheirLinesDoNotShow) {
 TEST(Jianpu, ResidualDotsTakeTheOverridesOfTheirAuthoredDot) {
     constexpr std::string_view dots = "<NoteDot><visible>0</visible><color r=\"255\" g=\"0\" b=\"0\" a=\"255\"/></NoteDot>"
                                       "<NoteDot><color r=\"0\" g=\"0\" b=\"255\" a=\"255\"/></NoteDot>";
-    const auto note = std::format("<Chord><dots>2</dots><durationType>half</durationType>"
-                                  "<Note><pitch>67</pitch><tpc>15</tpc>{}</Note></Chord>",
-                                  dots);
-    const auto double_dotted_rest = std::format("<Rest><dots>2</dots><durationType>half</durationType>{}</Rest>", dots);
-    auto document = open_text(jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
-                                                       four_four, note, rest("eighth"), double_dotted_rest, rest("eighth"))));
+    const auto note = base::format("<Chord><dots>2</dots><durationType>half</durationType>"
+                                   "<Note><pitch>67</pitch><tpc>15</tpc>{}</Note></Chord>",
+                                   dots);
+    const auto double_dotted_rest = base::format("<Rest><dots>2</dots><durationType>half</durationType>{}</Rest>", dots);
+    auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
+                                                        four_four, note, rest("eighth"), double_dotted_rest, rest("eighth"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -622,8 +633,8 @@ TEST(Jianpu, ResidualDotsTakeTheOverridesOfTheirAuthoredDot) {
 }
 
 TEST(Jianpu, RestDotsFollowTheDrawnZeroOnAScaledStaff) {
-    auto xml = jianpu_score(std::format("<Measure><voice>{}{}{}{}</voice></Measure>", four_four, rest("quarter", "<dots>1</dots>"),
-                                        rest("eighth"), rest("half")));
+    auto xml = jianpu_score(base::format("<Measure><voice>{}{}{}{}</voice></Measure>", four_four, rest("quarter", "<dots>1</dots>"),
+                                         rest("eighth"), rest("half")));
     constexpr std::string_view lines = "<lines>0</lines>";
     xml.insert(xml.find(lines) + lines.size(), "<mag>1.5</mag>");
     auto document = open_text(xml);
@@ -645,7 +656,7 @@ TEST(Jianpu, RestsInABeamGroupKeepTheirOwnUnderlines) {
     constexpr std::string_view begin = "<BeamMode>begin</BeamMode>";
     constexpr std::string_view mid = "<BeamMode>mid</BeamMode>";
     // A sixteenth rest first, then one between a sixteenth and an eighth.
-    auto document = open_text(jianpu_score(std::format(
+    auto document = open_text(jianpu_score(base::format(
         "<Measure><voice>{}{}{}{}{}{}</voice></Measure><Measure><voice>{}{}{}{}{}</voice></Measure>", four_four, rest("16th", begin),
         chord("eighth", 62, 16, mid), chord("16th", 64, 18, mid), chord("quarter", 65, 13), chord("half", 67, 15),
         chord("16th", 62, 16, begin), rest("16th", mid), chord("eighth", 64, 18, mid), chord("quarter", 65, 13), chord("half", 67, 15))));
@@ -676,9 +687,9 @@ TEST(Jianpu, ARestBetweenEighthsUnderlinesItsOwnDigit) {
     constexpr std::string_view begin = "<BeamMode>begin</BeamMode>";
     constexpr std::string_view mid = "<BeamMode>mid</BeamMode>";
     // "1 0 2." with one line under all three and a second under the sixteenth rest alone.
-    auto document = open_text(jianpu_score(
-        std::format("<Measure><voice>{}{}{}{}{}{}</voice></Measure>", four_four, chord("eighth", 60, 14, begin), rest("16th", mid),
-                    chord("eighth", 62, 16, std::format("{}<dots>1</dots>", mid)), chord("eighth", 64, 18, begin), chord("half", 65, 13))));
+    auto document = open_text(jianpu_score(base::format(
+        "<Measure><voice>{}{}{}{}{}{}</voice></Measure>", four_four, chord("eighth", 60, 14, begin), rest("16th", mid),
+        chord("eighth", 62, 16, base::format("{}<dots>1</dots>", mid)), chord("eighth", 64, 18, begin), chord("half", 65, 13))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -697,12 +708,12 @@ TEST(Jianpu, ARestBetweenEighthsUnderlinesItsOwnDigit) {
 }
 
 TEST(Jianpu, VoiceBandsFollowTheStaffTypeOfEachMeasure) {
-    const auto voices = std::format("<voice>{}</voice><voice>{}</voice>", chord("whole", 67, 15), chord("whole", 60, 14));
+    const auto voices = base::format("<voice>{}</voice><voice>{}</voice>", chord("whole", 67, 15), chord("whole", 60, 14));
     const auto voices_after_time =
-        std::format("<voice>{}{}</voice><voice>{}</voice>", four_four, chord("whole", 67, 15), chord("whole", 60, 14));
+        base::format("<voice>{}{}</voice><voice>{}</voice>", four_four, chord("whole", 67, 15), chord("whole", 60, 14));
     const auto source = [&](bool jianpu_first, bool jianpu_second) {
         const auto change = jianpu_first == jianpu_second ? std::string() : staff_type_change(jianpu_second ? jianpu_type : pitched_type);
-        auto xml = jianpu_score(std::format("<Measure>{}</Measure><Measure>{}{}</Measure>", voices_after_time, change, voices));
+        auto xml = jianpu_score(base::format("<Measure>{}</Measure><Measure>{}{}</Measure>", voices_after_time, change, voices));
         if (!jianpu_first) {
             const auto start = xml.find("<StaffType group=\"jianpu\">");
             const auto end = xml.find("</StaffType>", start) + std::string_view("</StaffType>").size();
@@ -739,9 +750,9 @@ TEST(Jianpu, VoiceBandsFollowTheStaffTypeOfEachMeasure) {
 
 TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
     // Pitch 72 in C is "1" with two dots above, and a half has one line.
-    auto document = open_text(jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
-                                                       four_four, chord("half", 72, 14, "", "<visible>0</visible>"),
-                                                       rest("half", "<visible>0</visible>"), chord("half", 72, 14), rest("half"))));
+    auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
+                                                        four_four, chord("half", 72, 14, "", "<visible>0</visible>"),
+                                                        rest("half", "<visible>0</visible>"), chord("half", 72, 14), rest("half"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     const auto marks_of = [](ChordRest *cr) {
@@ -778,7 +789,7 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
 TEST(Jianpu, HiddenOverlappedNotesDrawNoMarks) {
     // Pitch 72 in C is "1" with two dots above, and a half has one line.
     auto document = open_text(
-        jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 72, 14), chord("half", 72, 14))));
+        jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 72, 14), chord("half", 72, 14))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     auto *hidden = to_chord(chord_rest_at(master, {0, 1}));
@@ -797,11 +808,11 @@ TEST(Jianpu, HiddenOverlappedNotesDrawNoMarks) {
 
 namespace {
 // A chord of C4 and G4, its G4 invisible or not; layout tests may mark it overlapped.
-std::string c_and_g(std::string_view duration, int dots, std::string_view top_tags) {
-    const auto dotted = dots ? std::format("<dots>{}</dots>", dots) : std::string();
-    return std::format("<Chord>{}<durationType>{}</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>"
-                       "<Note>{}<pitch>67</pitch><tpc>15</tpc></Note></Chord>",
-                       dotted, duration, top_tags);
+std::string c_and_g(base::StrView duration, int dots, base::StrView top_tags) {
+    const auto dotted = dots ? base::format("<dots>{}</dots>", dots) : base::String();
+    return to_std(base::format("<Chord>{}<durationType>{}</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>"
+                               "<Note>{}<pitch>67</pitch><tpc>15</tpc></Note></Chord>",
+                               dotted, duration, top_tags));
 }
 } // namespace
 
@@ -820,15 +831,16 @@ TEST(Jianpu, DurationMarksFollowTheTopDrawnDigit) {
     const Duration durations[] = {
         {"half", 0, 1, 0, rest("half")}, {"quarter", 1, 0, 1, rest("eighth") + rest("half")}, {"half", 2, 2, 1, rest("eighth")}};
     for (const auto &duration : durations) {
-        SCOPED_TRACE(std::format("{} with {} dots", duration.type, duration.dots));
-        const auto alone = std::format("<Chord>{}<durationType>{}</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>",
-                                       duration.dots ? std::format("<dots>{}</dots>", duration.dots) : std::string(), duration.type);
+        SCOPED_TRACE(base::format("{} with {} dots", duration.type, duration.dots).c_str());
+        const auto alone =
+            to_std(base::format("<Chord>{}<durationType>{}</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>",
+                                duration.dots ? base::format("<dots>{}</dots>", duration.dots) : base::String(), duration.type));
         // One measure each: the C4 alone, then the G4 invisible, then the G4 overlapped.
         std::string measures;
         for (const auto &chord :
              {alone, c_and_g(duration.type, duration.dots, "<visible>0</visible>"), c_and_g(duration.type, duration.dots, "")})
-            measures += std::format("<Measure><voice>{}{}{}</voice></Measure>", measures.empty() ? four_four : std::string_view(), chord,
-                                    duration.fill);
+            measures += to_std(base::format("<Measure><voice>{}{}{}</voice></Measure>", measures.empty() ? four_four : std::string_view(),
+                                            chord, duration.fill));
         auto document = open_text(jianpu_score(measures));
         ASSERT_TRUE(document);
         auto &master = master_of(*document);
@@ -873,8 +885,8 @@ TEST(Jianpu, DurationMarksFollowTheTopDrawnDigit) {
 // does; the chord shape holds it there for spacing and skylines.
 TEST(Jianpu, ResidualDotsFollowTheLastDurationLine) {
     const auto alone = "<Chord><dots>2</dots><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>";
-    auto document = open_text(jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
-                                                       four_four, alone, rest("eighth"), c_and_g("half", 2, ""), rest("eighth"))));
+    auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
+                                                        four_four, alone, rest("eighth"), c_and_g("half", 2, ""), rest("eighth"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -900,8 +912,8 @@ TEST(Jianpu, ResidualDotsFollowTheLastDurationLine) {
 // A chord with no digit drawn shows none of its marks, the dot its lines leave included.
 TEST(Jianpu, AnUndrawnDottedChordShowsNoResidualDot) {
     auto document = open_text(
-        jianpu_score(std::format("<Measure><voice>{}{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>", four_four,
-                                 c_and_g("quarter", 1, ""), rest("eighth"), rest("half"), c_and_g("half", 2, ""), rest("eighth"))));
+        jianpu_score(base::format("<Measure><voice>{}{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>", four_four,
+                                  c_and_g("quarter", 1, ""), rest("eighth"), rest("half"), c_and_g("half", 2, ""), rest("eighth"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     std::vector<Chord *> chords;
@@ -924,8 +936,8 @@ TEST(Jianpu, AnUndrawnDottedChordShowsNoResidualDot) {
 
 // Spacing and skylines read the chord shape, so it has to hold the lines where they end up.
 TEST(Jianpu, ChordShapeHoldsTheFinalDurationLines) {
-    auto document = open_text(jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, c_and_g("half", 0, ""),
-                                                       c_and_g("half", 0, "<visible>0</visible>"))));
+    auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, c_and_g("half", 0, ""),
+                                                        c_and_g("half", 0, "<visible>0</visible>"))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -949,7 +961,7 @@ TEST(Jianpu, ChordShapeHoldsTheFinalDurationLines) {
 // name, but its group makes it a Jianpu staff, as the writer and queries treat it.
 TEST(Jianpu, TheJianpuGroupAloneMakesAJianpuStaff) {
     auto xml =
-        jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 62, 16), chord("half", 62, 16)));
+        jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 62, 16), chord("half", 62, 16)));
     const auto start = xml.find("<StaffType group=\"jianpu\">");
     ASSERT_NE(start, std::string::npos);
     const auto end = xml.find("</StaffType>", start) + std::string_view("</StaffType>").size();
@@ -989,15 +1001,15 @@ TEST(Jianpu, GeometryScalesWithTheSpatiumAndTheNoteSize) {
     // Pitch 60 in C is "1" with a dot above, 64 "3" with a dot above, 36 "1" with a dot below.
     const auto pair = "<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>"
                       "<Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>";
-    const auto measure = std::format("<Measure><voice>{}{}{}{}{}</voice></Measure>", four_four, pair,
-                                     chord("eighth", 60, 14, "", "<small>1</small>"), chord("quarter", 36, 14), chord("half", 67, 15));
-    const auto geometry = [&](std::string_view spatium) -> std::optional<Geometry> {
+    const auto measure = base::format("<Measure><voice>{}{}{}{}{}</voice></Measure>", four_four, pair,
+                                      chord("eighth", 60, 14, "", "<small>1</small>"), chord("quarter", 36, 14), chord("half", 67, 15));
+    const auto geometry = [&](std::string_view spatium) -> base::Optional<Geometry> {
         auto xml = jianpu_score(measure);
         const auto at = xml.find("<spatium>");
-        if (at == std::string::npos) return std::nullopt;
-        xml.replace(at, xml.find("</spatium>", at) - at, std::format("<spatium>{}", spatium));
+        if (at == std::string::npos) return base::nullopt;
+        xml.replace(at, xml.find("</spatium>", at) - at, to_std(base::format("<spatium>{}", spatium)));
         auto document = open_text(xml);
-        if (!document) return std::nullopt;
+        if (!document) return base::nullopt;
         auto &master = master_of(*document);
         render(*document);
         const auto *beamed = to_chord(chord_rest_at(master, {0, 1}));
@@ -1008,10 +1020,10 @@ TEST(Jianpu, GeometryScalesWithTheSpatiumAndTheNoteSize) {
         const Beam *beam = beamed->beam();
         if (top->jianpu_octave_dots().size() != 1 || small->jianpu_octave_dots().size() != 1 || below->jianpu_octave_dots().size() != 1 ||
             !small->is_small() || !beam || beam->beam_segments().empty())
-            return std::nullopt;
+            return base::nullopt;
         const auto *keysig_segment = master.first_measure()->find_rendered_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
         const auto *keysig = keysig_segment ? to_key_sig(keysig_segment->effective_element(0)) : nullptr;
-        if (!keysig) return std::nullopt;
+        if (!keysig) return base::nullopt;
         const auto dot_y = [](const Note *note) { return note->jianpu_octave_dots().front()->pos().y(); };
         return Geometry{
             .box = top->ldata()->jianpu_digit_box.height(),
@@ -1056,7 +1068,7 @@ TEST(Jianpu, VoiceBandsClearGraceDigits) {
     const auto lower = "<Chord><acciaccatura/><durationType>eighth</durationType><Note><pitch>50</pitch><tpc>16</tpc></Note></Chord>" +
                        chord("whole", 48, 14);
     auto document = open_text(
-        jianpu_score(std::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four, chord("whole", 48, 14), lower)));
+        jianpu_score(base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four, chord("whole", 48, 14), lower)));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -1081,17 +1093,17 @@ std::string slurred_lower_voice_score(int measure_count) {
     std::string slurs;
     for (int i = 0; i < measure_count; ++i) {
         const auto lower =
-            std::format("<Chord><eid>S{0}_S{0}</eid><durationType>half</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord>"
-                        "<Chord><eid>E{0}_E{0}</eid><durationType>half</durationType><Note><pitch>50</pitch><tpc>16</tpc></Note></Chord>",
-                        i);
-        measures +=
-            std::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", i ? std::string_view() : four_four, upper, lower);
-        slurs += std::format("<Slur><startElement>S{0}_S{0}</startElement><endElement>E{0}_E{0}</endElement><eid>R{0}_R{0}</eid>"
-                             "<track>1</track></Slur>",
-                             i);
+            base::format("<Chord><eid>S{}_S{}</eid><durationType>half</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord>"
+                         "<Chord><eid>E{}_E{}</eid><durationType>half</durationType><Note><pitch>50</pitch><tpc>16</tpc></Note></Chord>",
+                         i, i, i, i);
+        measures += to_std(
+            base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", i ? std::string_view() : four_four, upper, lower));
+        slurs += to_std(base::format("<Slur><startElement>S{}_S{}</startElement><endElement>E{}_E{}</endElement><eid>R{}_R{}</eid>"
+                                     "<track>1</track></Slur>",
+                                     i, i, i, i, i, i));
     }
     auto xml = jianpu_score(measures);
-    xml.insert(xml.find("</Score>"), std::format("<SpannerMap>{}</SpannerMap>", slurs));
+    xml.insert(xml.find("</Score>"), to_std(base::format("<SpannerMap>{}</SpannerMap>", slurs)));
     return xml;
 }
 
@@ -1189,9 +1201,9 @@ TEST(Jianpu, RestsKeepTheirVoiceBandAndLines) {
     const auto measure_rest = "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>";
     std::string lower;
     for (int i = 0; i < 4; ++i) lower += chord("quarter", 72, 14); // "1" with two dots above
-    auto xml = jianpu_score(std::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>"
-                                        "<Measure><voice>{}{}{}</voice><voice>{}</voice></Measure>",
-                                        four_four, measure_rest, lower, rest("half"), rest("quarter"), rest("quarter"), lower));
+    auto xml = jianpu_score(base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>"
+                                         "<Measure><voice>{}{}{}</voice><voice>{}</voice></Measure>",
+                                         four_four, measure_rest, lower, rest("half"), rest("quarter"), rest("quarter"), lower));
     // Closer bands than the 0.75 sp clearance the full measure rest check asks for.
     xml.insert(xml.find("</Style>"), "<jianpuVoiceVerticalDistance>0.2</jianpuVoiceVerticalDistance>");
     auto document = open_text(xml);
@@ -1279,7 +1291,7 @@ TEST(Jianpu, DetachedKeySignatureTakesItsProperties) {
 TEST(Jianpu, ATieWithoutAStartNoteKeepsTheAccidental) {
     // F sharp in C is "♯4".
     auto document = open_text(
-        jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 66, 20))));
+        jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 66, 20))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -1301,7 +1313,7 @@ TEST(Jianpu, AccidentalsTakeTheirSpaceBeforeTheDigit) {
     std::string run;
     for (int i = 0; i < 4; ++i) run += chord("32nd", 60, 14) + chord("32nd", 66, 20); // C, then F sharp: "♯4"
     auto document = open_text(jianpu_score(
-        std::format("<Measure><voice>{}{}{}{}</voice></Measure>", four_four, run, chord("quarter", 64, 18), chord("half", 67, 15))));
+        base::format("<Measure><voice>{}{}{}{}</voice></Measure>", four_four, run, chord("quarter", 64, 18), chord("half", 67, 15))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -1356,7 +1368,7 @@ bool contains(const RectF &outer, const RectF &inner) {
 TEST(Jianpu, LargeDigitsTakeTheirInkIntoSpacing) {
     std::string run;
     for (int i = 0; i < 4; ++i) run += chord("16th", 64, 18) + chord("16th", 66, 20); // "3 ♯4"
-    auto xml = jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, run, chord("half", 67, 15)));
+    auto xml = jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, run, chord("half", 67, 15)));
     xml.insert(xml.find("</Style>"), "<jianpuNumberFontSize>30</jianpuNumberFontSize>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
@@ -1380,8 +1392,8 @@ TEST(Jianpu, LargeDigitsTakeTheirInkIntoSpacing) {
 // A large font draws digits wider than the notehead-wide digit box; the lines start
 // past the drawn digit, also under a hidden top digit.
 TEST(Jianpu, DurationLinesClearALargeDigit) {
-    auto xml = jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, c_and_g("half", 0, ""),
-                                        c_and_g("half", 0, "<visible>0</visible>")));
+    auto xml = jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, c_and_g("half", 0, ""),
+                                         c_and_g("half", 0, "<visible>0</visible>")));
     xml.insert(xml.find("</Style>"), "<jianpuNumberFontSize>30</jianpuNumberFontSize>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
@@ -1402,8 +1414,8 @@ TEST(Jianpu, DurationLinesClearALargeDigit) {
 
 TEST(Jianpu, VoiceBandsClearAnAccidentalAboveTheDigit) {
     // F sharp in C is "♯4"; the first voice's C3 has no dot below.
-    auto document = open_text(jianpu_score(
-        std::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four, chord("whole", 48, 14), chord("whole", 54, 20))));
+    auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four,
+                                                        chord("whole", 48, 14), chord("whole", 54, 20))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -1419,7 +1431,7 @@ TEST(Jianpu, VoiceBandsClearAnAccidentalAboveTheDigit) {
 
 TEST(Jianpu, PageQueriesFindANoteByItsAccidental) {
     auto document = open_text(
-        jianpu_score(std::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 67, 15))));
+        jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 67, 15))));
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
     render(*document);
@@ -1518,8 +1530,9 @@ TEST(Jianpu, KeyEditsKeepTheCustomNumbering) {
     const auto id = engine_id(*keysig);
     for (const auto &[property, key] : {std::pair{"concertKey", 3}, std::pair{"actualKey", 4}}) {
         SCOPED_TRACE(property);
-        const auto edited = document->edit({{engrave::SetProperty{id, property, std::int64_t(key)}}});
-        ASSERT_TRUE(edited) << edited.error().message;
+        const auto edited =
+            document->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_EQ(keysig->jianpu_numbering(), JianpuNumbering::CUSTOM);
         EXPECT_EQ(keysig->jianpu_tonic_key(), Key::E_B);
         EXPECT_EQ(keysig->jianpu_tonic_mode(), KeyMode::PHRYGIAN);
@@ -1549,8 +1562,9 @@ TEST(Jianpu, KeyEditsKeepTheScoreKeyMode) {
     // Three sharps are F# minor, four C# minor.
     for (const auto &[property, key, label] : {std::tuple{"concertKey", 3, "6=F♯"}, std::tuple{"actualKey", 4, "6=C♯"}}) {
         SCOPED_TRACE(property);
-        const auto edited = document->edit({{engrave::SetProperty{id, property, std::int64_t(key)}}});
-        ASSERT_TRUE(edited) << edited.error().message;
+        const auto edited =
+            document->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_EQ(keysig->mode(), KeyMode::MINOR);
         EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).mode(), KeyMode::MINOR);
         render(*document);
@@ -1594,27 +1608,28 @@ TEST(Jianpu, InactiveTonicIsSavedAndDefaultsWriteNothing) {
     EXPECT_EQ(master_of(*reopened).staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
 
     // Switching to a custom numbering picks up the kept tonic: Eb Phrygian numbers its tonic 3.
-    const auto edited = document->edit({{engrave::SetProperty{engine_id(*keysig), "jianpuNumbering", engrave::Enum{"custom"}}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    const auto edited = document->edit(engrave::Batch{
+        .ops = base::Vec<engrave::Op>::of(engrave::SetProperty{engine_id(*keysig), "jianpuNumbering", engrave::Enum{"custom"}})});
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(*document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
 }
 
 TEST(Jianpu, DescribeListsTheJianpuKeySignatureProperties) {
     const auto keysig = g_engine->describe("KeySig");
-    ASSERT_TRUE(keysig) << keysig.error().message;
+    ASSERT_TRUE(keysig) << keysig.error().message.c_str();
     const auto find = [&](std::string_view name) -> const engrave::PropInfo * {
-        const auto it = std::ranges::find(keysig->props, name, &engrave::PropInfo::name);
+        const auto it = std::ranges::find(keysig->props, base::String(base::StrView(name)), &engrave::PropInfo::name);
         return it == keysig->props.end() ? nullptr : &*it;
     };
     const auto *numbering = find("jianpuNumbering");
     ASSERT_NE(numbering, nullptr);
     EXPECT_TRUE(numbering->settable);
-    EXPECT_EQ(numbering->enum_tokens, (std::vector<std::string>{"followScoreKey", "custom"}));
+    EXPECT_EQ(numbering->enum_tokens, base::Vec<base::String>::of("followScoreKey", "custom"));
     const auto *tonic = find("jianpuTonicKey");
     ASSERT_NE(tonic, nullptr);
     EXPECT_EQ(tonic->enum_tokens.size(), 15u);
-    EXPECT_NE(std::ranges::find(tonic->enum_tokens, "F#"), tonic->enum_tokens.end());
+    EXPECT_NE(std::ranges::find(tonic->enum_tokens, base::String("F#")), tonic->enum_tokens.end());
     EXPECT_NE(find("jianpuTonicMode"), nullptr);
     for (const auto type : {"JianpuOctaveDot", "JianpuDurationLine"}) EXPECT_TRUE(g_engine->describe(type)) << type;
 }

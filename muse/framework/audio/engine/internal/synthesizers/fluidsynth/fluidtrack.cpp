@@ -23,8 +23,8 @@
 #include "fluidtrack.h"
 
 #include <atomic>
-#include <mutex>
 
+#include <base/sync.h>
 #include <fluidsynth.h>
 
 #include "audio/common/audioerrors.h"
@@ -89,8 +89,8 @@ FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRen
 bool FluidTrack::is_valid() const { return fluid_->synth != nullptr; }
 
 void muse::audio::synth::initialize_fluid_globals() {
-    static std::once_flag once;
-    std::call_once(once, [] {
+    static base::OnceFlag once;
+    base::call_once(once, [] {
         // The pinned default sink writes to stdout, which corrupts a JSON CLI's output.
         auto fluid_log_out = [](int level, const char *message, void *) {
 #undef LOG_TAG

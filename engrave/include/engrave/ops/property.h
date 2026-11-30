@@ -1,8 +1,9 @@
 #pragma once
 
-#include <optional>
-#include <string>
 #include <tuple>
+
+#include <base/optional.h>
+#include <base/string.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -15,7 +16,7 @@ namespace engrave {
 // link state; a styled property stops following its style.
 struct SetProperty {
     Ref target;
-    std::string property;
+    base::String property;
     Value value;
 };
 
@@ -23,14 +24,14 @@ struct SetProperty {
 // which then follows the style again.
 struct ResetProperty {
     Ref target;
-    std::string property;
+    base::String property;
 };
 
 // Sets a style of the master score or of one excerpt. style is the style's
 // name (StyleInfo::name) and value must have its kind.
 struct SetStyle {
-    std::optional<ScoreSel> score; // unset inherits the batch scope, or the master for an unscoped batch
-    std::string style;
+    base::Optional<ScoreSel> score; // unset inherits the batch scope, or the master for an unscoped batch
+    base::String style;
     Value value;
 };
 

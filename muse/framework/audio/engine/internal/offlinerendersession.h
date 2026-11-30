@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <chrono>
-#include <optional>
+#include <base/optional.h>
+#include <base/time.h>
 
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
@@ -96,7 +96,7 @@ private:
     TrackId last_id_ = ::muse::audio::master_track_id;
     WorkerPool *pool_ = nullptr;
     std::size_t threads_ = 1;
-    std::optional<std::size_t> granted_workers_;
+    base::Optional<std::size_t> granted_workers_;
     std::vector<std::size_t> order_;
     // The slot the next process() mixes.
     int slot_ = 0;
@@ -114,6 +114,6 @@ private:
     const BlockTask block_task_{this};
     // Non-zero while a prefetched block of that size has started and not been finished.
     samples_t prefetched_frames_ = 0;
-    std::chrono::steady_clock::time_point prefetch_start_;
+    base::TimePoint prefetch_start_{};
 };
 } // namespace muse::audio::engine

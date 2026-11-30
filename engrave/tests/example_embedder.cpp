@@ -8,7 +8,9 @@
 // Exits non-zero on the first failure.
 
 #include <cstdio>
-#include <string>
+
+#include <base/str_view.h>
+#include <base/string.h>
 
 #include <engrave/engine.h>
 #include <engrave/engrave.h>
@@ -16,23 +18,24 @@
 
 namespace {
 
-bool report(const engrave::Error &error, const std::string &what) {
-    std::fprintf(stderr, "FAIL %s: %.*s: %s\n", what.c_str(), static_cast<int>(to_string(error.code).size()), to_string(error.code).data(),
-                 error.message.c_str());
+bool report(const engrave::Error &error, base::StrView what) {
+    std::fprintf(stderr, "FAIL %.*s: %.*s: %s\n", static_cast<int>(what.size()), what.data(),
+                 static_cast<int>(to_string(error.code).size()), to_string(error.code).data(), error.message.c_str());
     return false;
 }
 
-bool exercise(engrave::Engine &engine, engrave::Document &document, const std::string &name) {
+bool exercise(engrave::Engine &engine, engrave::Document &document, base::StrView name) {
     for (const auto format : {engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
-        const std::string what = name + " -> " + std::string(to_string(format));
+        const base::String what = base::String(name) + " -> " + to_string(format);
         const auto bytes = document.export_score({.format = format});
-        if (!bytes) return report(bytes.error(), what);
-        const auto reopened = engine.open(*bytes);
-        if (!reopened) return report(reopened.error(), what + " -> open");
+        if (!bytes) return report(bytes.error(), what.view());
+        const auto reopened = engine.open(bytes->as_span());
+        if (!reopened) return report(reopened.error(), (what + " -> open").view());
         std::printf("ok %s (%zu bytes, reopened)\n", what.c_str(), bytes->size());
     }
     if (document.revision() != 1) {
-        std::fprintf(stderr, "FAIL %s: revision %llu after export\n", name.c_str(), static_cast<unsigned long long>(document.revision()));
+        std::fprintf(stderr, "FAIL %.*s: revision %llu after export\n", static_cast<int>(name.size()), name.data(),
+                     static_cast<unsigned long long>(document.revision()));
         return false;
     }
     return true;
@@ -59,14 +62,14 @@ int main(int argc, char **argv) {
 
     int failures = 0;
     for (int i = 2; i < argc; ++i) {
-        const std::string file = argv[i];
-        const auto document = (*engine)->open(file);
+        const base::String file = argv[i];
+        const auto document = (*engine)->open(file.view());
         if (!document) {
-            failures += !report(document.error(), file);
+            failures += !report(document.error(), file.view());
             continue;
         }
         for (const auto &diagnostic : (*document)->diagnostics()) std::printf("note %s: %s\n", file.c_str(), diagnostic.message.c_str());
-        failures += !exercise(**engine, **document, std::string(engrave::fs::filename(file)));
+        failures += !exercise(**engine, **document, engrave::fs::filename(file.view()));
     }
 
     const auto templates = (*engine)->templates();
@@ -77,10 +80,10 @@ int main(int argc, char **argv) {
     for (const auto &info : templates) {
         const auto document = (*engine)->create_document({.template_id = info.id, .title = info.title, .composer = "engrave"});
         if (!document) {
-            failures += !report(document.error(), "template " + info.id);
+            failures += !report(document.error(), ("template " + info.id).view());
             continue;
         }
-        failures += !exercise(**engine, **document, info.category + "/" + info.id);
+        failures += !exercise(**engine, **document, (info.category + "/" + info.id).view());
     }
 
     std::printf("%d failure(s)\n", failures);

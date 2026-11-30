@@ -1,7 +1,7 @@
 #pragma once
 
-#include <memory>
-#include <string>
+#include <base/box.h>
+#include <base/str_view.h>
 
 namespace muse::io {
 struct NativeFileSystem;
@@ -38,7 +38,7 @@ struct EngineContext {
     // before any process state changes; std::runtime_error for a second context
     // in the process or a failed initialisation. Failed initialisation tears
     // down the partial context so another attempt can proceed.
-    explicit EngineContext(const std::string &assets, const std::string &cache_root = {});
+    explicit EngineContext(base::StrView assets, base::StrView cache_root = {});
     ~EngineContext();
 
     EngineContext(const EngineContext &) = delete;
@@ -55,8 +55,9 @@ struct EngineContext {
     const mu::iex::musicxml::MusicXmlConfiguration &music_xml() const;
 
 private:
-    mutable std::unique_ptr<EngineAudio, void (*)(EngineAudio *)> audio_{nullptr, nullptr};
+    mutable EngineAudio *audio_ = nullptr;
+    mutable void (*audio_deleter_)(EngineAudio *) = nullptr;
     struct Impl;
-    std::unique_ptr<Impl> impl_;
+    base::Box<Impl> impl_;
 };
 } // namespace music

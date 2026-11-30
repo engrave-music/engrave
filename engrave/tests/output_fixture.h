@@ -4,28 +4,28 @@
 
 #pragma once
 
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <base/box.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/vec.h>
 
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
 namespace music::test {
 
-extern std::unique_ptr<engrave::Engine> g_engine;
-extern std::vector<std::string> g_corpus;
-extern std::vector<std::string> g_soundfonts;
-extern std::vector<std::string> g_retained_for_cleanup;
-extern std::string g_assets;
-extern std::string g_self;
+extern base::Box<engrave::Engine> g_engine;
+extern base::Vec<base::String> g_corpus;
+extern base::Vec<base::String> g_soundfonts;
+extern base::Vec<base::String> g_retained_for_cleanup;
+extern base::String g_assets;
+extern base::String g_self;
 
 // The corpus file with this name, or an empty path when the corpus has none.
-std::string corpus_file(std::string_view name);
+base::String corpus_file(base::StrView name);
 // The probe binary beside this test binary.
-std::string probe_binary();
+base::String probe_binary();
 // Runs the probe beside this binary with these arguments and returns its exit code.
-int run_probe(const std::vector<std::string> &arguments);
+int run_probe(const base::Vec<base::String> &arguments);
 
 } // namespace music::test

@@ -1,15 +1,21 @@
 #include "engrave/src/api/batch.h"
 
-#include <algorithm>
 #include <exception>
-#include <format>
 #include <limits>
 #include <new>
 #include <stdexcept>
-#include <string>
-#include <tuple>
-#include <utility>
+#include <string_view>
 #include <variant>
+
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -36,29 +42,29 @@
 #include "engraving/style/style.h"
 
 namespace engrave {
-Result<EditResult> Document::edit(const Batch &batch, std::optional<std::uint64_t> expected_revision) {
+Result<EditResult> Document::edit(const Batch &batch, base::Optional<base::u64> expected_revision) {
     return edit(batch, EditOptions{.expected_revision = expected_revision, .mode = EditMode::Prefix});
 }
 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
     impl_->engine->check_thread();
-    std::optional<Impl::RollbackSnapshot> rollback;
-    std::optional<api::EditDeltaLog> delta_log;
+    base::Optional<Impl::RollbackSnapshot> rollback;
+    base::Optional<api::EditDeltaLog> delta_log;
     const auto attempt = [&]() -> Result<EditResult> {
         api::BatchGuard guard(*this);
-        if (auto admitted = guard.admit(options.expected_revision); !admitted) return std::unexpected(admitted.error());
+        if (auto admitted = guard.admit(options.expected_revision); !admitted) return base::Unexpected(admitted.error());
         auto steps = guard.prepare_batch(batch);
-        if (!steps) return std::unexpected(steps.error());
+        if (!steps) return base::Unexpected(steps.error());
         if (steps->empty() || options.mode == EditMode::Prefix) {
-            if (options.cancelled && options.cancelled()) return std::unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+            if (options.cancelled && options.cancelled()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
         } else if (options.mode == EditMode::Atomic) {
-            if (impl_->revision == std::numeric_limits<std::uint64_t>::max())
-                return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
+            if (impl_->revision == std::numeric_limits<base::u64>::max())
+                return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
             auto &master = *impl_->project->master_score();
-            if (master.source_revision() == std::numeric_limits<std::uint64_t>::max())
-                return std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
+            if (master.source_revision() == std::numeric_limits<base::u64>::max())
+                return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
             if (guard.delta_rollback_eligible_) {
-                if (options.cancelled && options.cancelled()) return std::unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+                if (options.cancelled && options.cancelled()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
                 delta_log.emplace();
                 delta_log->source_revision = master.source_revision();
                 delta_log->saved_revision = master.saved_revision();
@@ -66,11 +72,11 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
                 guard.attach_delta_log(&*delta_log);
             } else {
                 auto captured = impl_->capture_rollback_snapshot(options.cancelled);
-                if (!captured) return std::unexpected(captured.error());
-                rollback.emplace(std::move(*captured));
+                if (!captured) return base::Unexpected(captured.error());
+                rollback.emplace(base::move(*captured));
             }
         }
-        return guard.execute(std::move(*steps), options.mode);
+        return guard.execute(base::move(*steps), options.mode);
     };
     if (options.mode == EditMode::Prefix) return attempt();
 
@@ -78,15 +84,15 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     try {
         result = attempt();
     } catch (const std::exception &exception) {
-        result = std::unexpected(Error{ErrorCode::EDIT_REJECTED, exception.what()});
+        result = base::Unexpected(Error{ErrorCode::EDIT_REJECTED, exception.what()});
     } catch (...) {
-        result = std::unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"});
+        result = base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"});
     }
     if (result || (!rollback && !delta_log)) return result;
 
     // The guard, its closures and the registry diff must be gone before rollback
     // restores or replaces the DOM they reference.
-    auto error = std::move(result.error());
+    auto error = base::move(result.error());
     if (delta_log) {
         try {
             delta_log->rollback(*impl_->project->master_score());
@@ -95,24 +101,26 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         } catch (const std::exception &rollback_error) {
             impl_->poisoned = true;
             error.poisoned = true;
-            error.message += "; rollback failed: " + std::string(rollback_error.what());
-            return std::unexpected(std::move(error));
+            error.message += "; rollback failed: ";
+            error.message += rollback_error.what();
+            return base::Unexpected(base::move(error));
         } catch (...) {
             impl_->poisoned = true;
             error.poisoned = true;
             error.message += "; rollback failed: unknown exception";
-            return std::unexpected(std::move(error));
+            return base::Unexpected(base::move(error));
         }
     } else if (auto restored = impl_->restore_rollback_snapshot(*rollback); !restored) {
         impl_->poisoned = true;
         error.poisoned = true;
-        error.message += "; rollback failed: " + restored.error().message;
-        return std::unexpected(std::move(error));
+        error.message += "; rollback failed: ";
+        error.message += restored.error().message;
+        return base::Unexpected(base::move(error));
     }
     error.poisoned = false;
     error.applied_ops.clear();
-    if (!error.op_index) return std::unexpected(std::move(error));
-    return EditResult{.rejection = BatchRejection{*error.op_index, std::move(error)}, .revision = impl_->revision};
+    if (!error.op_index) return base::Unexpected(base::move(error));
+    return EditResult{.rejection = BatchRejection{*error.op_index, base::move(error)}, .revision = impl_->revision};
 }
 
 namespace api {
@@ -124,10 +132,10 @@ using mu::engraving::MsError;
 using mu::engraving::Note;
 using mu::engraving::Tie;
 
-std::unexpected<Error> fail(ErrorCode code, std::string message, std::optional<std::size_t> op = {}) {
-    Error error{code, std::move(message), op};
+base::Unexpected<Error> fail(ErrorCode code, base::String message, base::Optional<base::usize> op = {}) {
+    Error error{code, base::move(message), op};
     error.poisoned = code == ErrorCode::POISONED;
-    return std::unexpected(std::move(error));
+    return base::Unexpected(base::move(error));
 }
 
 bool engine_failed(const MasterScore &master) {
@@ -226,7 +234,7 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
             return {};
     }
 
-    auto check_property_op = [&](const Ref &ref, const std::string &property) -> bool {
+    auto check_property_op = [&](const Ref &ref, base::StrView property) -> bool {
         const auto pid = pid_of(property);
         if (!is_delta_eligible_pid(pid)) return false;
         if (std::holds_alternative<OpRef>(ref)) {
@@ -245,14 +253,14 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
         return true;
     };
 
-    std::size_t layout_break_ops = 0;
+    base::usize layout_break_ops = 0;
     for (const auto &op : batch.ops) {
         if (const auto *set_prop = std::get_if<SetProperty>(&op)) {
             if (!check_property_op(set_prop->target, set_prop->property)) return {};
         } else if (const auto *reset_prop = std::get_if<ResetProperty>(&op)) {
             if (!check_property_op(reset_prop->target, reset_prop->property)) return {};
         } else if (const auto *set_style = std::get_if<SetStyle>(&op)) {
-            const auto sid = mu::engraving::MStyle::style_idx(muse::String::from_std_string(set_style->style));
+            const auto sid = mu::engraving::MStyle::style_idx(muse::String::from_utf8(set_style->style));
             if (!is_delta_eligible_sid(sid)) return {};
         } else if (const auto *brk = std::get_if<SetLayoutBreak>(&op)) {
             if (++layout_break_ops > 1 || !brk->on || brk->kind == "section") return {};
@@ -273,54 +281,58 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
     return {.delta_rollback = true, .defer_leaf_semantics = (layout_break_ops == 0)};
 }
 
-std::string id_text(const EngravingObject &object) { return object.eid().is_valid() ? to_string(from_engine(object.eid())) : "(no id)"; }
+base::String id_text(const EngravingObject &object) {
+    return object.eid().is_valid() ? to_string(from_engine(object.eid())) : base::String("(no id)");
+}
 
 // SetPitch moves only the note it names, so pairing a tie's ends is left to the
 // rest of the batch. A tie still joining two pitches when the batch ends stays
 // in the score, but MusicXML and 4.70 exports cannot keep it.
-void warn_mismatched_ties(MasterScore &master, const std::vector<mu::engraving::SourceHandle> &notes, std::vector<Diagnostic> &out) {
-    std::vector<const Tie *> reported;
+void warn_mismatched_ties(MasterScore &master, const base::Vec<mu::engraving::SourceHandle> &notes, base::Vec<Diagnostic> &out) {
+    base::Vec<const Tie *> reported;
     for (const auto handle : notes) {
         const EngravingObject *object = master.eid_register()->live_item(handle);
         if (!object || !object->is_note()) continue;
         const Note *note = mu::engraving::to_note(object);
         for (const Tie *tie : {note->tie_back(), note->tie_for()}) {
             if (!tie || !tie->start_note() || !tie->end_note() || tie->start_note()->ppitch() == tie->end_note()->ppitch()) continue;
-            const bool duplicate = std::ranges::any_of(
-                reported, [&](const Tie *prev) { return prev == tie || (prev->links() && prev->links() == tie->links()); });
+            const bool duplicate = base::any_of(reported.begin(), reported.end(), [&](const Tie *prev) {
+                return prev == tie || (prev->links() && prev->links() == tie->links());
+            });
             if (duplicate) continue;
             reported.push_back(tie);
             out.push_back({Severity::WARNING,
-                           std::format("tie {} now joins notes {} and {}, which have different pitches; MusicXML and 4.70 exports cannot "
-                                       "keep it",
-                                       id_text(*tie), id_text(*tie->start_note()), id_text(*tie->end_note()))});
+                           base::format("tie {} now joins notes {} and {}, which have different pitches; MusicXML and 4.70 exports cannot "
+                                        "keep it",
+                                        id_text(*tie), id_text(*tie->start_note()), id_text(*tie->end_note()))});
         }
     }
 }
+
 template <class Op>
 constexpr bool requires_master_score =
-    std::same_as<Op, InsertMeasures> || std::same_as<Op, RemoveMeasures> || std::same_as<Op, AddPart> || std::same_as<Op, RemovePart> ||
-    std::same_as<Op, GenerateExcerpts> || std::same_as<Op, SetTimeSig> || std::same_as<Op, SetRepeatBarlines>;
+    base::SameAs<Op, InsertMeasures> || base::SameAs<Op, RemoveMeasures> || base::SameAs<Op, AddPart> || base::SameAs<Op, RemovePart> ||
+    base::SameAs<Op, GenerateExcerpts> || base::SameAs<Op, SetTimeSig> || base::SameAs<Op, SetRepeatBarlines>;
 
 template <class T>
-Result<T> in_field(Result<T> result, std::string_view field) {
+Result<T> in_field(Result<T> result, base::StrView field) {
     if (result) return result;
     auto &error = result.error();
-    error.message = std::format("{}: {}", field, error.message);
+    error.message = base::format("{}: {}", field, error.message);
     if (error.position && error.position->field.empty()) error.position->field = field;
     return result;
 }
 
-std::unexpected<Error> past_end(PositionError::Kind kind, std::int32_t index, std::size_t count, ErrorCode code) {
-    std::string_view noun;
+base::Unexpected<Error> past_end(PositionError::Kind kind, base::i32 index, base::usize count, ErrorCode code) {
+    base::StrView noun;
     switch (kind) {
         case PositionError::Kind::MEASURE: noun = "measure"; break;
         case PositionError::Kind::STAFF: noun = "staff"; break;
         case PositionError::Kind::VOICE: noun = "voice"; break;
     }
-    Error error{code, std::format("the score has no {} at index {}", noun, index)};
+    Error error{code, base::format("the score has no {} at index {}", noun, index)};
     error.position = PositionError{kind, {}, index, count};
-    return std::unexpected(std::move(error));
+    return base::Unexpected(base::move(error));
 }
 } // namespace
 
@@ -340,7 +352,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     for (const auto *staff : master.staves())
         if (staff->links()) return false;
 
-    std::vector<const mu::engraving::Measure *> measures;
+    base::Vec<const mu::engraving::Measure *> measures;
     for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {
         if (measure->repeat_start() || measure->repeat_end()) return false;
         measures.push_back(measure);
@@ -362,18 +374,18 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
 
     struct EntrySpan {
         int staff;
-        std::int32_t measure;
+        base::i32 measure;
         Fraction begin;
         Fraction end;
     };
 
-    std::vector<EntrySpan> spans;
+    base::Vec<EntrySpan> spans;
     spans.reserve(batch.ops.size());
     for (const auto &op : batch.ops) {
         const auto &entry = std::get<EnterNotes>(op);
         const auto &at = std::get<RelativePosition>(entry.at);
-        if (at.measure.index < 0 || static_cast<std::size_t>(at.measure.index) >= measures.size() || at.staff < 0 ||
-            static_cast<std::size_t>(at.staff) >= master.nstaves() || at.voice != 0 || at.offset.num < 0 || entry.duration.num <= 0)
+        if (at.measure.index < 0 || static_cast<base::usize>(at.measure.index) >= measures.size() || at.staff < 0 ||
+            static_cast<base::usize>(at.staff) >= master.nstaves() || at.voice != 0 || at.offset.num < 0 || entry.duration.num <= 0)
             return false;
         const auto *measure = measures[at.measure.index];
         const auto offset = to_reduced_engine_fraction(at.offset);
@@ -408,19 +420,23 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
                          {offset->numerator64(), offset->denominator64()},
                          {rel_end->numerator64(), rel_end->denominator64()}});
     }
-    std::ranges::sort(spans, {}, [](const EntrySpan &span) { return std::tuple(span.staff, span.measure, span.begin); });
-    for (std::size_t i = 1; i < spans.size(); ++i)
+    base::sort(spans.begin(), spans.end(), [](const EntrySpan &a, const EntrySpan &b) {
+        if (a.staff != b.staff) return a.staff < b.staff;
+        if (a.measure != b.measure) return a.measure < b.measure;
+        return a.begin < b.begin;
+    });
+    for (base::usize i = 1; i < spans.size(); ++i)
         if (spans[i - 1].staff == spans[i].staff && spans[i - 1].measure == spans[i].measure && spans[i - 1].end > spans[i].begin)
             return false;
     return true;
 }
 
-Result<Target> EditContext::target(const Ref &ref, std::string_view field, Selector selector) const {
+Result<Target> EditContext::target(const Ref &ref, base::StrView field, Selector selector) const {
     const auto prepare = [&]() -> Result<Target> {
         if (const auto *made = std::get_if<OpRef>(&ref)) {
             if (made->op >= op_) {
                 return fail(ErrorCode::INVALID_ARGUMENT,
-                            std::format("an OpRef names operation {}, which does not run before this one", made->op));
+                            base::format("an OpRef names operation {}, which does not run before this one", made->op));
             }
             return Target{*made, field};
         }
@@ -449,23 +465,23 @@ Result<Target> EditContext::target(const Ref &ref, std::string_view field, Selec
             const auto *segment = std::get_if<SegmentAddress>(address);
             if (!segment) {
                 const auto found = resolve(master_, *address);
-                if (!found) return std::unexpected(found.error());
+                if (!found) return base::Unexpected(found.error());
                 return fail(ErrorCode::INVALID_ARGUMENT, "layout builds this element; it cannot be edited");
             }
-            if (auto valid = validate_segment_address(*segment); !valid) return std::unexpected(valid.error());
+            if (auto valid = validate_segment_address(*segment); !valid) return base::Unexpected(valid.error());
             if (segment->staff < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the staff index must be nonnegative");
             if (segment->voice < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the voice index must be nonnegative");
-            if (static_cast<std::size_t>(segment->voice) >= mu::engraving::voices)
+            if (static_cast<base::usize>(segment->voice) >= mu::engraving::voices)
                 return past_end(PositionError::Kind::VOICE, segment->voice, mu::engraving::voices, ErrorCode::INVALID_ARGUMENT);
             const auto measure = segment_measure(master_, *segment);
-            if (!measure) return std::unexpected(measure.error());
-            if (auto allowed = check_scope(**measure); !allowed) return std::unexpected(allowed.error());
+            if (!measure) return base::Unexpected(measure.error());
+            if (auto allowed = check_scope(**measure); !allowed) return base::Unexpected(allowed.error());
             return Target{*segment, field};
         }
         const auto id = std::get<ElementId>(ref);
         const auto found = resolve(master_, id);
-        if (!found) return std::unexpected(found.error());
-        if (auto allowed = check_scope(*found->object); !allowed) return std::unexpected(allowed.error());
+        if (!found) return base::Unexpected(found.error());
+        if (auto allowed = check_scope(*found->object); !allowed) return base::Unexpected(allowed.error());
         return Target{id, field, found->object, epoch_, master_.eid_register()->handle_of(found->object)};
     };
     return in_field(prepare(), field);
@@ -494,7 +510,7 @@ Result<void> EditContext::check_scope(const EngravingObject &object) const {
 Result<mu::engraving::Measure *> EditContext::measure_at(MeasureIndex index) const {
     auto &score = scoped_score_ ? *scoped_score_ : master_;
     auto *measure = score.first_measure();
-    for (std::int32_t i = 0; measure && i < index.index; ++i) measure = measure->next_measure();
+    for (base::i32 i = 0; measure && i < index.index; ++i) measure = measure->next_measure();
     if (measure) return measure;
     return past_end(PositionError::Kind::MEASURE, index.index, score.nmeasures(), ErrorCode::EDIT_REJECTED);
 }
@@ -503,21 +519,21 @@ Result<Position> EditContext::position(const Target &target) const {
     const auto locate = [&]() -> Result<Position> {
         if (const auto *address = std::get_if<SegmentAddress>(&target.ref)) {
             const auto measure = segment_measure(master_, *address);
-            if (!measure) return std::unexpected(measure.error());
-            if (auto allowed = check_scope(**measure); !allowed) return std::unexpected(allowed.error());
+            if (!measure) return base::Unexpected(measure.error());
+            if (auto allowed = check_scope(**measure); !allowed) return base::Unexpected(allowed.error());
             if ((*measure)->score()->read_only() || id_class(**measure) == IdClass::LAYOUT)
                 return fail(ErrorCode::INVALID_ARGUMENT, "the measure cannot be edited");
-            if (const auto staves = (*measure)->score()->nstaves(); static_cast<std::size_t>(address->staff) >= staves)
+            if (const auto staves = (*measure)->score()->nstaves(); static_cast<base::usize>(address->staff) >= staves)
                 return past_end(PositionError::Kind::STAFF, address->staff, staves, ErrorCode::INVALID_ARGUMENT);
             return Position{*address, *measure};
         }
 
         const auto &relative = std::get<RelativePosition>(target.ref);
         const auto measure = measure_at(relative.measure);
-        if (!measure) return std::unexpected(measure.error());
-        if (const auto staves = (*measure)->score()->nstaves(); static_cast<std::size_t>(relative.staff) >= staves)
+        if (!measure) return base::Unexpected(measure.error());
+        if (const auto staves = (*measure)->score()->nstaves(); static_cast<base::usize>(relative.staff) >= staves)
             return past_end(PositionError::Kind::STAFF, relative.staff, staves, ErrorCode::EDIT_REJECTED);
-        if (static_cast<std::size_t>(relative.voice) >= mu::engraving::voices)
+        if (static_cast<base::usize>(relative.voice) >= mu::engraving::voices)
             return past_end(PositionError::Kind::VOICE, relative.voice, mu::engraving::voices, ErrorCode::EDIT_REJECTED);
         const auto length = (*measure)->ticks();
         if (relative.offset >= Fraction{length.numerator64(), length.denominator64()})
@@ -542,12 +558,12 @@ Result<mu::engraving::Segment *> EditContext::segment(const Position &position, 
         bool ambiguous = false;
         auto *segment = find_segment(*position.measure, position.address, &ambiguous);
         if (ambiguous)
-            return fail(ErrorCode::EDIT_REJECTED, std::format("more than one {} segment matches this onset", position.address.kind));
+            return fail(ErrorCode::EDIT_REJECTED, base::format("more than one {} segment matches this onset", position.address.kind));
         if (!segment) {
             if (allow_missing) return nullptr;
             auto error = missing_segment(position.address);
             if (relative) error.code = ErrorCode::EDIT_REJECTED;
-            return std::unexpected(std::move(error));
+            return base::Unexpected(base::move(error));
         }
         if (id_class(*segment) == IdClass::LAYOUT)
             return fail(ErrorCode::INVALID_ARGUMENT, "layout builds this element; it cannot be edited");
@@ -558,9 +574,9 @@ Result<mu::engraving::Segment *> EditContext::segment(const Position &position, 
 
 Result<SegmentTrack> EditContext::segment_track(const Target &target) const {
     const auto at = position(target);
-    if (!at) return std::unexpected(at.error());
+    if (!at) return base::Unexpected(at.error());
     const auto found = segment(*at, target);
-    if (!found) return std::unexpected(found.error());
+    if (!found) return base::Unexpected(found.error());
     return SegmentTrack{*found, mu::engraving::staff2track(at->address.staff, at->address.voice)};
 }
 
@@ -568,34 +584,34 @@ Result<mu::engraving::ChordRest *> EditContext::chord_rest_at(const Target &targ
     EngravingObject *item = nullptr;
     if (target.is_position()) {
         const auto at = segment_track(target);
-        if (!at) return std::unexpected(at.error());
+        if (!at) return base::Unexpected(at.error());
         item = at->segment->element(at->track);
     } else {
         const auto found = object(target);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         item = *found;
         if (item->is_note()) item = mu::engraving::to_note(item)->chord();
     }
     if (item && item->is_chord_rest()) return mu::engraving::to_chord_rest(item);
     const auto code = target.is_position() ? ErrorCode::EDIT_REJECTED : ErrorCode::INVALID_ARGUMENT;
-    return fail(code, std::format("{}: a chord or rest is required at the requested position", target.field));
+    return fail(code, base::format("{}: a chord or rest is required at the requested position", target.field));
 }
 
 Result<EngravingObject *> EditContext::object(const Target &target) const {
     if (target.is_position()) {
         const auto found = segment_track(target);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         return found->segment;
     }
     const auto locate = [&]() -> Result<EngravingObject *> {
         if (const auto *measure = std::get_if<MeasureIndex>(&target.ref)) {
             const auto found = measure_at(*measure);
-            if (!found) return std::unexpected(found.error());
+            if (!found) return base::Unexpected(found.error());
             return *found;
         }
         if (const auto *staff = std::get_if<StaffIndex>(&target.ref)) {
             auto &score = scoped_score_ ? *scoped_score_ : master_;
-            if (static_cast<std::size_t>(staff->index) >= score.nstaves())
+            if (static_cast<base::usize>(staff->index) >= score.nstaves())
                 return past_end(PositionError::Kind::STAFF, staff->index, score.nstaves(), ErrorCode::EDIT_REJECTED);
             return score.staff(staff->index);
         }
@@ -603,12 +619,12 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
             const auto &list = created_[made->op];
             if (made->item >= list.size()) {
                 return fail(ErrorCode::INVALID_ARGUMENT,
-                            std::format("operation {} created {} element(s), not {}", made->op, list.size(), made->item + 1));
+                            base::format("operation {} created {} element(s), not {}", made->op, list.size(), made->item + 1));
             }
             EngravingObject *object = master_.eid_register()->live_item(list[made->item]);
             if (!object) {
                 return fail(ErrorCode::STALE_HANDLE,
-                            std::format("element {} of operation {} is no longer part of the score", made->item, made->op));
+                            base::format("element {} of operation {} is no longer part of the score", made->item, made->op));
             }
             return object;
         }
@@ -617,17 +633,17 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
             return fail(ErrorCode::STALE_HANDLE, "the prepared source element is no longer live");
         }
         const auto again = resolve(master_, std::get<ElementId>(target.ref));
-        if (!again) return std::unexpected(again.error());
+        if (!again) return base::Unexpected(again.error());
         return again->object;
     };
     auto found = locate();
     if (found) {
-        if (auto allowed = check_scope(**found); !allowed) found = std::unexpected(allowed.error());
+        if (auto allowed = check_scope(**found); !allowed) found = base::Unexpected(allowed.error());
     }
-    return in_field(std::move(found), target.field);
+    return in_field(base::move(found), target.field);
 }
 
-Result<ScoreSel> EditContext::style_selection(const std::optional<ScoreSel> &selection) const {
+Result<ScoreSel> EditContext::style_selection(const base::Optional<ScoreSel> &selection) const {
     if (scope_ && selection && selection->excerpt != scope_->excerpt)
         return fail(ErrorCode::INVALID_ARGUMENT, "score: the style selection conflicts with the batch scope");
     return selection ? *selection : scope_.value_or(ScoreSel{});
@@ -664,33 +680,34 @@ void EditContext::prepare_semantics() {
 
 BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocumentAccess::impl(document).project->master_score()) {}
 
-Result<void> BatchGuard::admit(std::optional<std::uint64_t> expected_revision) const {
+Result<void> BatchGuard::admit(base::Optional<base::u64> expected_revision) const {
     const auto &document = DocumentAccess::impl(document_);
     if (document.poisoned) return fail(ErrorCode::POISONED, "restore_checkpoint or reopen the document before editing");
     if (expected_revision && *expected_revision != document.revision)
         return fail(ErrorCode::REVISION_CONFLICT,
-                    std::format("the document is at revision {}, not {}", document.revision, *expected_revision));
+                    base::format("the document is at revision {}, not {}", document.revision, *expected_revision));
     const auto &master = context_.master();
     if (master.read_only() || master.cmd_state().locked() || master.transaction_manager()->current_transaction())
         return fail(ErrorCode::EDIT_REJECTED, "the score cannot be edited now");
     return {};
 }
 
-Result<std::vector<Step>> BatchGuard::prepare_batch(const Batch &batch) {
+Result<base::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     context_.scope_ = batch.scope;
     if (batch.scope) {
         auto selected = in_field(context_.score(*batch.scope), "scope");
-        if (!selected) return std::unexpected(selected.error());
+        if (!selected) return base::Unexpected(selected.error());
         context_.scoped_score_ = *selected;
     }
-    context_.created_.assign(batch.ops.size(), {});
-    std::vector<Step> steps;
+    context_.created_.clear();
+    context_.created_.resize(batch.ops.size());
+    base::Vec<Step> steps;
     steps.reserve(batch.ops.size());
-    for (std::size_t i = 0; i < batch.ops.size(); ++i) {
+    for (base::usize i = 0; i < batch.ops.size(); ++i) {
         context_.op_ = i;
         auto step = std::visit(
             [this](const auto &op) -> Result<Step> {
-                using Operation = std::remove_cvref_t<decltype(op)>;
+                using Operation = base::remove_cvref_t<decltype(op)>;
                 if constexpr (requires_master_score<Operation>) {
                     if (context_.scope_ && context_.scope_->excerpt)
                         return fail(ErrorCode::INVALID_ARGUMENT, "scope: this operation requires the master score");
@@ -699,11 +716,11 @@ Result<std::vector<Step>> BatchGuard::prepare_batch(const Batch &batch) {
             },
             batch.ops[i]);
         if (!step) {
-            auto error = std::move(step.error());
+            auto error = base::move(step.error());
             error.op_index = i;
-            return std::unexpected(std::move(error));
+            return base::Unexpected(base::move(error));
         }
-        steps.push_back(std::move(*step));
+        steps.push_back(base::move(*step));
     }
     defer_note_entry_ = can_defer_note_entry(context_.master(), batch);
     const auto delta = classify_delta_batch(context_.master(), batch);
@@ -713,10 +730,10 @@ Result<std::vector<Step>> BatchGuard::prepare_batch(const Batch &batch) {
 }
 
 void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target, mu::engraving::Pid pid) {
-    std::vector<EngravingObject *> affected;
+    base::Vec<EngravingObject *> affected;
     auto push_unique = [&](EngravingObject *obj) {
         if (!obj) return;
-        if (std::ranges::find(affected, obj) == affected.end()) affected.push_back(obj);
+        if (base::find(affected.begin(), affected.end(), obj) == affected.end()) affected.push_back(obj);
     };
     push_unique(&target);
     for (EngravingObject *linked : target.link_list_for_property_propagation()) push_unique(linked);
@@ -738,7 +755,7 @@ void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target,
             delta.old_pos_linked = item->is_position_linked_to_master();
             delta.old_app_linked = item->is_appearance_linked_to_master();
         }
-        entries.push_back(std::move(delta));
+        entries.push_back(base::move(delta));
     }
 }
 
@@ -752,13 +769,13 @@ void EditDeltaLog::record_added_break(MasterScore &master, mu::engraving::Measur
 }
 
 void EditDeltaLog::rollback(MasterScore &master) {
-    std::vector<mu::engraving::Score *> style_scores;
+    base::Vec<mu::engraving::Score *> style_scores;
     bool broke_automation = false;
-    for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
+    for (base::usize idx = entries.size(); idx > 0; --idx) {
         std::visit(
             [&](const auto &entry) {
-                using T = std::decay_t<decltype(entry)>;
-                if constexpr (std::is_same_v<T, PropertyDelta>) {
+                using T = base::decay_t<decltype(entry)>;
+                if constexpr (base::SameAs<T, PropertyDelta>) {
                     auto *obj = master.eid_register()->live_item(entry.handle);
                     if (!obj) return;
                     obj->set_property(entry.pid, entry.old_value);
@@ -770,7 +787,7 @@ void EditDeltaLog::rollback(MasterScore &master) {
                         item->set_appearance_linked_to_master(entry.old_app_linked);
                         item->trigger_layout();
                     }
-                } else if constexpr (std::is_same_v<T, StyleDelta>) {
+                } else if constexpr (base::SameAs<T, StyleDelta>) {
                     auto *obj = master.eid_register()->live_item(entry.score_handle);
                     if (!obj || !obj->is_score()) return;
                     auto *score = mu::engraving::to_score(obj);
@@ -778,8 +795,8 @@ void EditDeltaLog::rollback(MasterScore &master) {
                         score->style().set(entry.sid, entry.old_value);
                     else
                         score->style().clear(entry.sid);
-                    if (std::ranges::find(style_scores, score) == style_scores.end()) style_scores.push_back(score);
-                } else if constexpr (std::is_same_v<T, AddedBreakDelta>) {
+                    if (base::find(style_scores.begin(), style_scores.end(), score) == style_scores.end()) style_scores.push_back(score);
+                } else if constexpr (base::SameAs<T, AddedBreakDelta>) {
                     if (auto *lb_obj = master.eid_register()->live_item(entry.break_handle); lb_obj && lb_obj->is_engraving_item()) {
                         auto *lb = mu::engraving::to_engraving_item(lb_obj);
                         lb->score()->remove_element(lb);
@@ -790,7 +807,7 @@ void EditDeltaLog::rollback(MasterScore &master) {
                         mu::engraving::to_engraving_item(mb_obj)->trigger_layout();
                 }
             },
-            *it);
+            entries[idx - 1]);
     }
     for (auto *score : style_scores) score->style_changed();
     for (auto *score : master.score_list()) score->invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
@@ -801,18 +818,18 @@ void EditDeltaLog::rollback(MasterScore &master) {
     master.cmd_state().reset();
 }
 
-Result<EditResult> BatchGuard::run(std::vector<Step> steps) {
-    if (auto admitted = admit({}); !admitted) return std::unexpected(admitted.error());
-    context_.created_.assign(steps.size(), {});
-    return execute(std::move(steps), EditMode::Prefix);
+Result<EditResult> BatchGuard::run(base::Vec<Step> steps) {
+    if (auto admitted = admit({}); !admitted) return base::Unexpected(admitted.error());
+    context_.created_.clear();
+    context_.created_.resize(steps.size());
+    return execute(base::move(steps), EditMode::Prefix);
 }
 
-Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
+Result<EditResult> BatchGuard::execute(base::Vec<Step> steps, EditMode mode) {
     auto &document = DocumentAccess::impl(document_);
     EditResult result{.revision = document.revision};
     if (steps.empty()) return result;
-    if (document.revision == std::numeric_limits<std::uint64_t>::max())
-        return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
+    if (document.revision == std::numeric_limits<base::u64>::max()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
     auto &master = context_.master();
     auto *manager = master.transaction_manager();
     auto &registry = *master.eid_register();
@@ -824,10 +841,10 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
         ~DiffScope() { registry.end_id_diff(); }
     } diff_scope{registry};
 
-    std::vector<std::size_t> applied_ops;
+    base::Vec<base::usize> applied_ops;
     applied_ops.reserve(steps.size());
     result.ops.resize(steps.size());
-    std::optional<Error> failure;
+    base::Optional<Error> failure;
     const auto close_failed_batch = [&] {
         const bool changed = master.cmd_state().mutation_count != 0;
         document.poisoned = changed;
@@ -840,22 +857,22 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
     };
     const auto report_failure = [&](Error error) -> Result<EditResult> {
         error.poisoned = document.poisoned;
-        error.applied_ops = std::move(applied_ops);
-        return std::unexpected(std::move(error));
+        error.applied_ops = base::move(applied_ops);
+        return base::Unexpected(base::move(error));
     };
-    const auto check_engine = [&](std::optional<std::size_t> op) {
+    const auto check_engine = [&](base::Optional<base::usize> op) {
         if (engine_failed(master))
             failure = Error{ErrorCode::EDIT_REJECTED,
-                            std::format("the engine refused it: {}", MScore::error_to_string(master.cmd_state().error)), op};
+                            base::format("the engine refused it: {}", MScore::error_to_string(master.cmd_state().error)), op};
         else if (engine_warned(master))
-            result.diagnostics.push_back({Severity::WARNING, MScore::error_to_string(master.cmd_state().error)});
+            result.diagnostics.push_back({Severity::WARNING, base::String(MScore::error_to_string(master.cmd_state().error))});
         master.cmd_state().clear_error();
         return !failure;
     };
     std::exception_ptr outer_unknown;
     try {
         master.start_cmd(muse::TranslatableString::untranslatable("engrave edit"));
-        for (std::size_t i = 0; i < steps.size(); ++i) {
+        for (base::usize i = 0; i < steps.size(); ++i) {
             context_.op_ = i;
             if (!defer_leaf_semantics_ && (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map())) {
                 context_.prepare_semantics();
@@ -867,18 +884,18 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
                 if (context_.scope_) {
                     auto selected = in_field(context_.score(*context_.scope_), "scope");
                     if (!selected)
-                        failure = std::move(selected.error());
+                        failure = base::move(selected.error());
                     else
                         context_.scoped_score_ = *selected;
                 }
                 if (!failure) {
-                    if (auto applied = steps[i](context_); !applied) failure = std::move(applied.error());
+                    if (auto applied = steps[i](context_); !applied) failure = base::move(applied.error());
                 }
                 if (failure) {
                     failure->op_index = i;
                 }
             } catch (const std::exception &error) {
-                failure = Error{ErrorCode::EDIT_REJECTED, std::format("the engine failed: {}", error.what()), i};
+                failure = Error{ErrorCode::EDIT_REJECTED, base::format("the engine failed: {}", error.what()), i};
             } catch (...) {
                 if (mode == EditMode::Prefix) {
                     unknown = std::current_exception();
@@ -890,7 +907,7 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
             if (!failure) check_engine(i);
             if (failure) {
                 if (mode == EditMode::Prefix && master.cmd_state().mutation_count == marking) {
-                    result.rejection = BatchRejection{i, std::move(*failure)};
+                    result.rejection = BatchRejection{i, base::move(*failure)};
                     failure.reset();
                     master.cmd_state().clear_error();
                 }
@@ -906,15 +923,15 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
                 assign_missing_ids(master);
                 warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
                 auto diff = batch_id_diff(master);
-                result.created = std::move(diff.created);
-                result.removed = std::move(diff.removed);
-                result.replaced = std::move(diff.replaced);
-                for (std::size_t i = 0; i < steps.size(); ++i)
+                result.created = base::move(diff.created);
+                result.removed = base::move(diff.removed);
+                result.replaced = base::move(diff.replaced);
+                for (base::usize i = 0; i < steps.size(); ++i)
                     for (auto handle : context_.created_[i]) {
                         const auto *object = master.eid_register()->live_item(handle);
                         result.ops[i].created.push_back(object && takes_id(*object) && object->eid().is_valid() ?
-                                                            std::optional(from_engine(object->eid())) :
-                                                            std::nullopt);
+                                                            base::Optional<ElementId>(from_engine(object->eid())) :
+                                                            base::nullopt);
                     }
                 const bool changed = master.cmd_state().mutation_count != 0;
                 manager->commit_prepared();
@@ -927,18 +944,18 @@ Result<EditResult> BatchGuard::execute(std::vector<Step> steps, EditMode mode) {
         }
     } catch (const std::exception &error) {
         close_failed_batch();
-        return report_failure({ErrorCode::EDIT_REJECTED, std::format("the engine failed: {}", error.what()),
-                               context_.op_ < steps.size() ? std::optional(context_.op_) : std::nullopt});
+        return report_failure({ErrorCode::EDIT_REJECTED, base::format("the engine failed: {}", error.what()),
+                               context_.op_ < steps.size() ? base::Optional<base::usize>(context_.op_) : base::nullopt});
     } catch (...) {
         close_failed_batch();
         if (mode == EditMode::Atomic)
             return report_failure({ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception",
-                                   context_.op_ < steps.size() ? std::optional(context_.op_) : std::nullopt});
+                                   context_.op_ < steps.size() ? base::Optional<base::usize>(context_.op_) : base::nullopt});
         outer_unknown = std::current_exception();
     }
     if (outer_unknown) std::rethrow_exception(outer_unknown);
     close_failed_batch();
-    return report_failure(std::move(*failure));
+    return report_failure(base::move(*failure));
 }
 } // namespace api
 } // namespace engrave

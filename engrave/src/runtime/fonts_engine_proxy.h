@@ -1,30 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+
 #include <memory>
 #include <stdexcept>
-#include <thread>
-#include <utility>
+
+#include <base/box.h>
+#include <base/thread.h>
+#include <base/utility.h>
 
 #include "draw/internal/fontsengine.h"
 
 namespace music {
 struct RuntimeFontsOwner {
-    std::thread::id owner = std::this_thread::get_id();
+    base::ThreadId owner = base::this_thread::id();
     bool installed = true;
 
     void check() const {
         if (!installed) {
             throw std::runtime_error("Runtime font services are not installed");
         }
-        if (std::this_thread::get_id() != owner) {
+        if (base::this_thread::id() != owner) {
             throw std::runtime_error("Runtime font services called from a non-owner thread");
         }
     }
 };
 
 struct RuntimeFontsEngine {
-    RuntimeFontsEngine(const RuntimeFontsOwner &owner, std::shared_ptr<void> cache_store, std::unique_ptr<muse::draw::FontsEngine> engine)
-        : owner_(owner), cache_store_(std::move(cache_store)), engine_(std::move(engine)) {}
+    RuntimeFontsEngine(const RuntimeFontsOwner &owner, std::shared_ptr<void> cache_store, base::Box<muse::draw::FontsEngine> engine)
+        : owner_(owner), cache_store_(base::move(cache_store)), engine_(base::move(engine)) {}
 
     ~RuntimeFontsEngine() {
         engine_.reset();
@@ -34,7 +37,7 @@ struct RuntimeFontsEngine {
     // The caller has already checked ownership and prepared the new engine.
     // Replacing the engine drops every upstream cached face, so replacements
     // and reactivations cannot keep using the old face.
-    void set_engine(std::unique_ptr<muse::draw::FontsEngine> engine) noexcept { engine_ = std::move(engine); }
+    void set_engine(base::Box<muse::draw::FontsEngine> engine) noexcept { engine_ = base::move(engine); }
 
     // The render cache is optional (FontRenderCache is a no-op without a
     // directory); forward it so a caller can opt in.
@@ -100,6 +103,6 @@ private:
 
     const RuntimeFontsOwner &owner_;
     std::shared_ptr<void> cache_store_;
-    std::unique_ptr<muse::draw::FontsEngine> engine_;
+    base::Box<muse::draw::FontsEngine> engine_;
 };
 } // namespace music

@@ -14,12 +14,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <base/fmt.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/vec.h>
 #include <gtest/gtest.h>
 
 #include "core_test_env.h"
@@ -164,17 +167,17 @@ std::vector<PType> all_types() {
 Value sample(PType type) {
     switch (engrave::api::kind_of(type)) {
         case ValueKind::BOOL: return true;
-        case ValueKind::INT: return std::int64_t(42);
+        case ValueKind::INT: return base::i64(42);
         case ValueKind::REAL: return 1.5;
-        case ValueKind::STRING: return std::string("text");
+        case ValueKind::STRING: return base::String("text");
         case ValueKind::POINT: return Point{1.5, -2.5};
         case ValueKind::SIZE: return Size{3.5, 4.5};
         case ValueKind::COLOR: return engrave::Color{1, 2, 3, 4};
         case ValueKind::FRACTION: return engrave::Fraction{3, 4};
-        case ValueKind::INT_LIST: return std::vector<std::int64_t>{1, 2, 3};
+        case ValueKind::INT_LIST: return base::Vec<base::i64>::of(1, 2, 3);
         case ValueKind::ENUM: {
             const auto tokens = engrave::api::enum_tokens(type);
-            if (!tokens.empty()) return Enum{std::string(tokens.front())};
+            if (!tokens.empty()) return Enum{base::String(tokens.front())};
             switch (type) {
                 case PType::SYMID: return Enum{"noteheadBlack"};
                 case PType::ALIGN: return Enum{"left,top"};
@@ -200,13 +203,18 @@ PropertyValue opaque_sample(PType type) {
     }
 }
 
-ElementType element_type(std::string_view name) {
+ElementType element_type(base::StrView name) {
     return mu::engraving::TConv::from_xml(muse::AsciiStringView(name.data(), name.size()), ElementType::INVALID);
 }
 
-PType value_type(std::string_view name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
+PType value_type(base::StrView name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
 
-bool contains(const std::vector<std::string> &list, std::string_view text) { return std::ranges::find(list, text) != list.end(); }
+bool contains(const base::Vec<base::String> &list, base::StrView text) {
+    for (const auto &item : list) {
+        if (item == text) return true;
+    }
+    return false;
+}
 
 } // namespace
 
@@ -224,7 +232,7 @@ TEST(ValueCodec, RoundTripsEveryType) {
         }
         const Value value = sample(type);
         const auto property = engrave::api::from_value(type, value);
-        ASSERT_TRUE(property) << int(type) << ": " << property.error().message;
+        ASSERT_TRUE(property) << int(type) << ": " << property.error().message.c_str();
         EXPECT_EQ(engrave::api::to_value(type, *property), value) << int(type);
     }
     EXPECT_EQ(opaque, 4) << "DRAW_PATH, GROUPS, PITCH_VALUES and DURATION_TYPE_WITH_DOTS";
@@ -236,10 +244,11 @@ TEST(ValueCodec, RoundTripsEveryEnumToken) {
         if (engrave::api::kind_of(type) != ValueKind::ENUM) continue;
         const auto listed = engrave::api::enum_tokens(type);
         EXPECT_TRUE(!listed.empty() || is_enum_without_tokens(type)) << int(type) << " lists no tokens";
-        for (const std::string_view token : listed) {
-            const auto property = engrave::api::from_value(type, Enum{std::string(token)});
-            ASSERT_TRUE(property) << int(type) << " token '" << token << "': " << property.error().message;
-            EXPECT_EQ(engrave::api::to_value(type, *property), Value(Enum{std::string(token)})) << int(type);
+        for (const base::StrView token : listed) {
+            const auto property = engrave::api::from_value(type, Enum{base::String(token)});
+            ASSERT_TRUE(property) << int(type) << " token '" << std::string_view(token.data(), token.size())
+                                  << "': " << property.error().message.c_str();
+            EXPECT_EQ(engrave::api::to_value(type, *property), Value(Enum{base::String(token)})) << int(type);
             ++tokens;
         }
     }
@@ -251,7 +260,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
     ASSERT_FALSE(unknown);
     EXPECT_EQ(unknown.error().code, ErrorCode::INVALID_ARGUMENT);
 
-    const auto wrong_kind = engrave::api::from_value(PType::BOOL, std::int64_t(1));
+    const auto wrong_kind = engrave::api::from_value(PType::BOOL, base::i64(1));
     ASSERT_FALSE(wrong_kind);
     EXPECT_EQ(wrong_kind.error().code, ErrorCode::INVALID_ARGUMENT);
 
@@ -261,7 +270,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 
     // A caller's integer has to fit what the engine stores; the probe of finding 3 of
     // the edit validation set an int style to 4294967297 and got 1 back.
-    for (const std::int64_t too_big : {std::int64_t{4294967297LL}, std::int64_t{1} << 32, std::int64_t{-4294967295LL}}) {
+    for (const base::i64 too_big : {base::i64{4294967297LL}, base::i64{1} << 32, base::i64{-4294967295LL}}) {
         const auto overflow = engrave::api::from_value(PType::INT, too_big);
         ASSERT_FALSE(overflow) << too_big;
         EXPECT_EQ(overflow.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
@@ -269,15 +278,15 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
         ASSERT_FALSE(fraction) << too_big;
         EXPECT_EQ(fraction.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
     }
-    for (const std::int64_t negative : {std::int64_t{-1}, std::int64_t{-4294967295LL}}) {
+    for (const base::i64 negative : {base::i64{-1}, base::i64{-4294967295LL}}) {
         const auto size = engrave::api::from_value(PType::SIZE_T, negative);
         ASSERT_FALSE(size) << negative;
         EXPECT_EQ(size.error().code, ErrorCode::INVALID_ARGUMENT) << negative;
     }
-    const auto negative_size = engrave::api::from_value(PType::SIZE_T, std::int64_t{-1});
+    const auto negative_size = engrave::api::from_value(PType::SIZE_T, base::i64{-1});
     ASSERT_FALSE(negative_size);
     EXPECT_EQ(negative_size.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto list = engrave::api::from_value(PType::INT_VEC, std::vector<std::int64_t>{1, 4294967297LL, 3});
+    const auto list = engrave::api::from_value(PType::INT_VEC, base::Vec<base::i64>::of(1, 4294967297LL, 3));
     ASSERT_FALSE(list);
     EXPECT_EQ(list.error().code, ErrorCode::INVALID_ARGUMENT);
     const auto fraction = engrave::api::from_value(PType::FRACTION, engrave::Fraction{1, 4294967297LL});
@@ -296,16 +305,17 @@ TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     EXPECT_EQ(types.size(), 150u) << "the TConv element types that a class declares";
     muse::HashSet<std::string> names;
     for (const auto &type : types) {
-        EXPECT_TRUE(names.insert(type.type).second) << "duplicate type " << type.type;
-        EXPECT_NE(element_type(type.type), ElementType::INVALID) << type.type;
-        EXPECT_TRUE(std::ranges::is_sorted(type.props, {}, &engrave::PropInfo::name)) << type.type;
+        EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();
+        EXPECT_NE(element_type(type.type), ElementType::INVALID) << type.type.c_str();
+        EXPECT_TRUE(std::ranges::is_sorted(type.props, {}, &engrave::PropInfo::name)) << type.type.c_str();
         // Score's getProperty answers nothing: its properties are structural.
-        EXPECT_TRUE(!type.props.empty() || type.type == "Score") << type.type;
+        EXPECT_TRUE(!type.props.empty() || type.type == "Score") << type.type.c_str();
         for (const auto &prop : type.props) {
-            EXPECT_NE(engrave::api::pid_of(prop.name), Pid::END) << type.type << " / " << prop.name;
-            EXPECT_FALSE(prop.group.empty()) << prop.name;
+            EXPECT_NE(engrave::api::pid_of(prop.name), Pid::END) << type.type.c_str() << " / " << prop.name.c_str();
+            EXPECT_FALSE(prop.group.empty()) << prop.name.c_str();
             if (prop.kind == ValueKind::ENUM)
-                EXPECT_TRUE(!prop.enum_tokens.empty() || is_enum_without_tokens(value_type(prop.name))) << type.type << " / " << prop.name;
+                EXPECT_TRUE(!prop.enum_tokens.empty() || is_enum_without_tokens(value_type(prop.name)))
+                    << type.type.c_str() << " / " << prop.name.c_str();
         }
     }
     EXPECT_TRUE(names.contains("Note"));
@@ -316,10 +326,10 @@ TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
 
 TEST(Describe, NotesTheKindsAndUnits) {
     const auto note = g_engine->describe("Note");
-    ASSERT_TRUE(note) << note.error().message;
+    ASSERT_TRUE(note) << note.error().message.c_str();
     EXPECT_EQ(note->type, "Note");
-    const auto find = [&note](std::string_view name) -> const engrave::PropInfo * {
-        const auto it = std::ranges::find(note->props, name, &engrave::PropInfo::name);
+    const auto find = [&note](base::StrView name) -> const engrave::PropInfo * {
+        const auto it = std::ranges::find(note->props, base::String(name), &engrave::PropInfo::name);
         return it == note->props.end() ? nullptr : &*it;
     };
     const auto *pitch = find("pitch");
@@ -355,12 +365,12 @@ TEST(Describe, StylesCoverEveryStyleId) {
     int with_value = 0;
     for (size_t i = 0; i < styles.size(); ++i) {
         const auto &style = styles[i];
-        EXPECT_TRUE(names.insert(style.name).second) << "duplicate style " << style.name;
+        EXPECT_TRUE(names.insert(std::string(style.name.data(), style.name.size())).second) << "duplicate style " << style.name.c_str();
         EXPECT_FALSE(style.name.empty());
         if (std::holds_alternative<std::monostate>(style.default_value)) continue;
         ++with_value;
-        EXPECT_EQ(style.kind, engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name;
-        EXPECT_EQ(style.unit, engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name;
+        EXPECT_EQ(style.kind, engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
+        EXPECT_EQ(style.unit, engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
     }
     EXPECT_GT(with_value, 200) << "styles with a default value";
     EXPECT_TRUE(names.contains("spatium"));
@@ -394,8 +404,8 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     }
     ASSERT_FALSE(corpus.instances.empty());
 
-    std::vector<std::string> skipped;
-    std::vector<std::string> without_value;
+    base::Vec<base::String> skipped;
+    base::Vec<base::String> without_value;
     int checked = 0;
     int with_corpus = 0;
     for (const auto &type : g_engine->describe()) {
@@ -407,17 +417,17 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
         ++with_corpus;
         for (const auto &prop : type.props) {
             const Pid pid = engrave::api::pid_of(prop.name);
-            ASSERT_NE(pid, Pid::END) << type.type << " / " << prop.name;
+            ASSERT_NE(pid, Pid::END) << type.type.c_str() << " / " << prop.name.c_str();
             const PropertyValue value = instance->second->get_property(pid);
             if (!value.is_valid()) {
                 without_value.push_back(type.type + " / " + prop.name);
                 continue;
             }
             const Value mapped = engrave::api::to_value(mu::engraving::property_type(pid), value);
-            EXPECT_FALSE(std::holds_alternative<std::monostate>(mapped)) << type.type << " / " << prop.name;
+            EXPECT_FALSE(std::holds_alternative<std::monostate>(mapped)) << type.type.c_str() << " / " << prop.name.c_str();
             if (const auto *token = std::get_if<Enum>(&mapped); token && !prop.enum_tokens.empty()) {
                 EXPECT_TRUE(contains(prop.enum_tokens, token->token))
-                    << type.type << " / " << prop.name << ": token '" << token->token << "' is not in the table";
+                    << type.type.c_str() << " / " << prop.name.c_str() << ": token '" << token->token.c_str() << "' is not in the table";
             }
             ++checked;
         }
@@ -435,16 +445,16 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
 
 TEST(Generator, CheckedInTableIsCurrent) {
     if (g_python.empty()) GTEST_SKIP() << "pass --python=<interpreter> to run the generator check";
-    const std::string command =
-        std::format("\"{}\" \"{}\" --check --root \"{}\"", g_python.make_preferred().string(),
-                    (std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tools" / "gen_pid_support.py").make_preferred().string(),
-                    std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT).make_preferred().string());
+    const base::String command =
+        base::format("\"{}\" \"{}\" --check --root \"{}\"", g_python.make_preferred().string(),
+                     (std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tools" / "gen_pid_support.py").make_preferred().string(),
+                     std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT).make_preferred().string());
 #ifdef _WIN32
     // cmd.exe drops the first and the last quote of a command line that starts with
     // one; an extra pair keeps the inner quotes intact.
-    const std::string quoted = std::format("\"{}\"", command);
+    const base::String quoted = base::format("\"{}\"", command);
 #else
-    const std::string quoted = command;
+    const base::String quoted = command;
 #endif
-    EXPECT_EQ(std::system(quoted.c_str()), 0) << quoted;
+    EXPECT_EQ(std::system(quoted.c_str()), 0) << quoted.c_str();
 }

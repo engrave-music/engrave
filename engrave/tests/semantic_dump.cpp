@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
         music::EngineContext context(args[0]);
         auto project = music::load_native_score(context, bytes, format);
         if (!project) {
-            std::cerr << "semantic_dump: " << project.error().message << '\n';
+            std::cerr << "semantic_dump: " << project.error().message.c_str() << '\n';
             return 1;
         }
         auto *master = (*project)->master_score();

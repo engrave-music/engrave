@@ -1,7 +1,12 @@
 #include <cstdint>
-#include <format>
-#include <optional>
-#include <string>
+
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/value_codec.h"
@@ -45,28 +50,29 @@ using mu::engraving::TimeSig;
 using mu::engraving::TimeSigType;
 using mu::engraving::Transaction;
 
-std::unexpected<Error> invalid(std::string message) { return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
+base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::move(message)}); }
 
-std::unexpected<Error> refused(std::string message) { return std::unexpected(Error{ErrorCode::EDIT_REJECTED, std::move(message)}); }
+base::Unexpected<Error> refused(base::String message) { return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, base::move(message)}); }
 
 // The transaction the batch runs in; the guard has it open while a step runs.
 Transaction &transaction(EditContext &context) { return context.master().transaction_manager()->current_or_dummy_transaction(); }
 
-std::size_t pushed(EditContext &context) { return context.master().cmd_state().mutation_count; }
+base::usize pushed(EditContext &context) { return context.master().cmd_state().mutation_count; }
 
 // A token of one of the engine's xml tables, and nothing else: an unknown token and
 // the fallback's own token are refused, so a typo is never a silent default.
 template <typename T>
-std::optional<T> token(const std::string &text, T fallback) {
-    const T value = TConv::from_xml(muse::AsciiStringView(text), fallback);
-    if (muse::AsciiStringView(TConv::to_xml(value)) != muse::AsciiStringView(text)) return std::nullopt;
+base::Optional<T> token(base::StrView text, T fallback) {
+    const muse::AsciiStringView view(text.data(), text.size());
+    const T value = TConv::from_xml(view, fallback);
+    if (muse::AsciiStringView(TConv::to_xml(value)) != view) return base::nullopt;
     return value;
 }
 
 Result<Measure *> measure_of(const EditContext &context, const Target &target) {
     auto object = context.object(target);
-    if (!object) return std::unexpected(object.error());
-    if (!(*object)->is_measure()) return invalid(std::format("a {} is not a measure", (*object)->type_name()));
+    if (!object) return base::Unexpected(object.error());
+    if (!(*object)->is_measure()) return invalid(base::format("a {} is not a measure", (*object)->type_name()));
     return mu::engraving::to_measure(*object);
 }
 
@@ -86,30 +92,30 @@ Clef *clef_in_effect(Score *score, const mu::engraving::Fraction &tick, mu::engr
 } // namespace
 
 Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
-    std::optional<Target> before;
+    base::Optional<Target> before;
     if (op.before) {
         auto target = context.target(*op.before, "before", Selector::MEASURE);
-        if (!target) return std::unexpected(target.error());
+        if (!target) return base::Unexpected(target.error());
         if (target->object && !target->object->is_measure_base())
-            return invalid(std::format("a {} is not a measure or a frame", target->object->type_name()));
+            return invalid(base::format("a {} is not a measure or a frame", target->object->type_name()));
         if (target->object && target->object->score() != &context.master())
             return invalid("before: the measure or frame must belong to the master score");
         before = *target;
     }
     if (op.count < 1) return invalid("inserting needs at least one measure");
     const auto kind = token<ElementType>(op.kind, ElementType::INVALID);
-    if (!kind) return invalid(std::format("'{}' is not a measure or a frame type", op.kind));
+    if (!kind) return invalid(base::format("'{}' is not a measure or a frame type", op.kind));
     if (*kind != ElementType::MEASURE && *kind != ElementType::VBOX && *kind != ElementType::HBOX && *kind != ElementType::TBOX &&
         *kind != ElementType::FBOX) {
-        return invalid(std::format("'{}' is not a measure or a frame type", op.kind));
+        return invalid(base::format("'{}' is not a measure or a frame type", op.kind));
     }
     return [before, count = op.count, kind = *kind, name = op.kind](EditContext &context) -> Result<void> {
         MeasureBase *at = nullptr;
         if (before) {
             auto object = context.object(*before);
-            if (!object) return std::unexpected(object.error());
+            if (!object) return base::Unexpected(object.error());
             if (!(*object)->is_measure_base()) {
-                return invalid(std::format("a {} is not a measure or a frame", (*object)->type_name()));
+                return invalid(base::format("a {} is not a measure or a frame", (*object)->type_name()));
             }
             if ((*object)->score() != &context.master()) return invalid("before: the measure or frame must belong to the master score");
             at = mu::engraving::to_measure_base(*object);
@@ -120,7 +126,7 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
         if (at && at->is_measure()) {
             auto *measure = mu::engraving::to_measure(at);
             if (measure->is_mm_rest()) measure = measure->mm_rest_first();
-            for (std::size_t staff = 0; staff < score->nstaves(); ++staff)
+            for (base::usize staff = 0; staff < score->nstaves(); ++staff)
                 if (measure->is_measure_repeat_group_with_prev_m(staff)) return refused("a measure repeat group cannot be split");
         }
         Score::InsertMeasureOptions options;
@@ -128,7 +134,7 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
         for (int i = 0; i < count; ++i) {
             MeasureBase *made =
                 kind == ElementType::MEASURE ? score->insert_measure(kind, at, options) : score->insert_box(kind, at, options);
-            if (!made) return refused(std::format("the engine did not insert a {}", name));
+            if (!made) return refused(base::format("the engine did not insert a {}", name));
             context.created(made);
         }
         return {};
@@ -137,11 +143,11 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
 
 Result<Step> prepare(EditContext &context, const RemoveMeasures &op) {
     auto first = context.target(op.first, "first", Selector::MEASURE);
-    if (!first) return std::unexpected(first.error());
+    if (!first) return base::Unexpected(first.error());
     auto last = context.target(op.last, "last", Selector::MEASURE);
-    if (!last) return std::unexpected(last.error());
-    if (first->object && !first->object->is_measure()) return invalid(std::format("a {} is not a measure", first->object->type_name()));
-    if (last->object && !last->object->is_measure()) return invalid(std::format("a {} is not a measure", last->object->type_name()));
+    if (!last) return base::Unexpected(last.error());
+    if (first->object && !first->object->is_measure()) return invalid(base::format("a {} is not a measure", first->object->type_name()));
+    if (last->object && !last->object->is_measure()) return invalid(base::format("a {} is not a measure", last->object->type_name()));
     if (first->object && first->object->score() != &context.master()) return invalid("first: the measure must belong to the master score");
     if (last->object && last->object->score() != &context.master()) return invalid("last: the measure must belong to the master score");
     if (first->object && last->object) {
@@ -151,9 +157,9 @@ Result<Step> prepare(EditContext &context, const RemoveMeasures &op) {
     }
     return [first = *first, last = *last](EditContext &context) -> Result<void> {
         auto start = measure_of(context, first);
-        if (!start) return std::unexpected(start.error());
+        if (!start) return base::Unexpected(start.error());
         auto end = measure_of(context, last);
-        if (!end) return std::unexpected(end.error());
+        if (!end) return base::Unexpected(end.error());
         if ((*start)->score() != &context.master()) return invalid("first: the measure must belong to the master score");
         if ((*end)->score() != &context.master()) return invalid("last: the measure must belong to the master score");
         if ((*end)->tick() < (*start)->tick()) return invalid("the range ends before it starts");
@@ -166,12 +172,12 @@ Result<Step> prepare(EditContext &context, const RemoveMeasures &op) {
 
 Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
     auto target = context.target(op.measure, "measure", Selector::MEASURE);
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     if (target->object && !target->object->is_measure()) return invalid("repeat barlines belong to a measure");
     if (op.count && *op.count < 2) return invalid("a repeat must have at least two passes");
     return [target = *target, start = op.start, end = op.end, count = op.count](EditContext &context) -> Result<void> {
         auto measure = measure_of(context, target);
-        if (!measure) return std::unexpected(measure.error());
+        if (!measure) return base::Unexpected(measure.error());
         for (Score *score : (*measure)->score()->score_list()) {
             Measure *linked = score->tick2measure((*measure)->tick());
             if (!linked || linked->tick() != (*measure)->tick()) return refused("the linked measure could not be found");
@@ -192,20 +198,20 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
 
 Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
     auto measure = context.target(op.measure, "measure", Selector::MEASURE);
-    if (!measure) return std::unexpected(measure.error());
+    if (!measure) return base::Unexpected(measure.error());
     if (measure->object && !measure->object->is_measure()) return invalid("measure: a time signature belongs to a measure");
     if (op.sig.num <= 0 || op.sig.den <= 0) return invalid("a time signature is a positive fraction");
     if (op.sig.num > INT32_MAX || op.sig.den > INT32_MAX) return invalid("the time signature does not fit in an int");
     const mu::engraving::Fraction sig(int(op.sig.num), int(op.sig.den));
     return [measure = *measure, sig](EditContext &context) -> Result<void> {
         auto target = measure_of(context, measure);
-        if (!target) return std::unexpected(target.error());
+        if (!target) return base::Unexpected(target.error());
         Score *score = (*target)->score();
         // The engine's own measure rewrite: takes a temporary signature, applies it to
         // every score and staff, and rewrites the measures up to the next signature.
         TimeSig *temp = mu::engraving::Factory::create_time_sig(score->dummy());
         temp->set_sig(sig, TimeSigType::NORMAL);
-        const std::size_t before = pushed(context);
+        const base::usize before = pushed(context);
         mu::engraving::EditTimeSig::add_time_sig(transaction(context), score, *target, 0, temp, false);
         if (context.master().cmd_state().error != mu::engraving::MsError::MS_NO_ERROR) return {};
         if (pushed(context) <= before) return refused("the engine kept the existing time signature");
@@ -215,29 +221,29 @@ Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
 
 Result<Step> prepare(EditContext &context, const SetKeySig &op) {
     auto measure = context.target(op.measure, "measure", Selector::MEASURE);
-    if (!measure) return std::unexpected(measure.error());
+    if (!measure) return base::Unexpected(measure.error());
     if (measure->object && !measure->object->is_measure()) return invalid("measure: a key signature belongs to a measure");
-    std::optional<Target> staff;
+    base::Optional<Target> staff;
     if (op.staff) {
         auto target = context.target(*op.staff, "staff", Selector::STAFF);
-        if (!target) return std::unexpected(target.error());
+        if (!target) return base::Unexpected(target.error());
         if (target->object && !target->object->is_staff()) return invalid("staff: a staff is required");
         staff = *target;
     }
     if (op.key < int(Key::MIN) || op.key > int(Key::MAX)) {
-        return invalid(std::format("a key signature has {} to {} accidentals", int(Key::MIN), int(Key::MAX)));
+        return invalid(base::format("a key signature has {} to {} accidentals", int(Key::MIN), int(Key::MAX)));
     }
     KeySigEvent event;
     event.set_concert_key(static_cast<Key>(op.key));
     return [measure = *measure, staff, event](EditContext &context) -> Result<void> {
         auto target = measure_of(context, measure);
-        if (!target) return std::unexpected(target.error());
+        if (!target) return base::Unexpected(target.error());
         Score *score = (*target)->score();
         Transaction &tx = transaction(context);
         if (staff) {
             auto object = context.object(*staff);
-            if (!object) return std::unexpected(object.error());
-            if (!(*object)->is_staff()) return invalid(std::format("a {} is not a staff", (*object)->type_name()));
+            if (!object) return base::Unexpected(object.error());
+            if (!(*object)->is_staff()) return invalid(base::format("a {} is not a staff", (*object)->type_name()));
             Staff *one = mu::engraving::to_staff(*object);
             if (one->score() != score) return invalid("the staff is not in the measure's score");
             mu::engraving::EditKeySig::undo_change_key_sig(tx, score, one, (*target)->tick(), event);
@@ -250,15 +256,15 @@ Result<Step> prepare(EditContext &context, const SetKeySig &op) {
 
 Result<Step> prepare(EditContext &context, const InsertClef &op) {
     auto target = context.position_target(op.at, false);
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     auto value = from_value(mu::engraving::PType::CLEF_TYPE, Enum{op.clef});
-    if (!value) return std::unexpected(value.error());
+    if (!value) return base::Unexpected(value.error());
     const ClefType clef = value->value<ClefType>();
     return [target = *target, clef](EditContext &context) -> Result<void> {
         const auto at = context.position(target);
-        if (!at) return std::unexpected(at.error());
+        if (!at) return base::Unexpected(at.error());
         const auto found = context.segment(*at, target);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         Segment *segment = *found;
         Score *score = segment->score();
         const auto staff = at->address.staff;
@@ -281,15 +287,15 @@ Result<Step> prepare(EditContext &context, const InsertClef &op) {
 
 Result<Step> prepare(EditContext &context, const SetLayoutBreak &op) {
     auto measure = context.target(op.measure, "measure", Selector::MEASURE);
-    if (!measure) return std::unexpected(measure.error());
+    if (!measure) return base::Unexpected(measure.error());
     if (measure->object && !measure->object->is_measure_base()) return invalid("measure: a layout break belongs to a measure or frame");
     const auto kind = token<LayoutBreakType>(op.kind, LayoutBreakType::LINE);
-    if (!kind) return invalid(std::format("'{}' is not a layout break kind", op.kind));
+    if (!kind) return invalid(base::format("'{}' is not a layout break kind", op.kind));
     return [measure = *measure, kind = *kind, on = op.on](EditContext &context) -> Result<void> {
         auto object = context.object(measure);
-        if (!object) return std::unexpected(object.error());
+        if (!object) return base::Unexpected(object.error());
         if (!(*object)->is_measure_base()) {
-            return invalid(std::format("a {} is not a measure or a frame", (*object)->type_name()));
+            return invalid(base::format("a {} is not a measure or a frame", (*object)->type_name()));
         }
         auto *mb = mu::engraving::to_measure_base(*object);
         mb->undo_set_break(on, kind);

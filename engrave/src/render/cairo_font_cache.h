@@ -1,6 +1,6 @@
 #pragma once
 
-#include <memory>
+#include <base/box.h>
 
 namespace music {
 struct RuntimeFontsDatabase;
@@ -19,7 +19,7 @@ struct CairoFontCache {
 private:
     friend struct CairoPainter;
     struct Impl;
-    std::unique_ptr<Impl> impl_;
+    base::Box<Impl> impl_;
 };
 
 } // namespace muse::draw

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <optional>
 #include <tuple>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -14,7 +15,7 @@ namespace engrave {
 // position decides, as it does when the same pitch is played in.
 struct Pitch {
     int pitch = 0;
-    std::optional<int> tpc;
+    base::Optional<int> tpc;
 };
 
 // Enters a chord, or a rest when there are no pitches, on the pitched staff and
@@ -27,7 +28,7 @@ struct Pitch {
 struct EnterNotes {
     EditAddress at;
     Fraction duration; // of a whole note, e.g. {1, 4} for a quarter
-    std::vector<Pitch> pitches;
+    base::Vec<Pitch> pitches;
 };
 
 // Native grace spellings with fixed values carry the written denominator in their name.
@@ -37,7 +38,7 @@ enum class GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16,
 struct GraceEntry {
     GraceKind kind;
     Fraction written_duration;
-    std::vector<Pitch> pitches;
+    base::Vec<Pitch> pitches;
 };
 
 // Adds a grace chord to a principal chord. Before- and after-graces play in
@@ -46,7 +47,7 @@ struct AddGraceChord {
     Ref principal;
     GraceEntry grace;
     // For an after-grace on a held event, anchor to the piece ending at this score tick.
-    std::optional<Fraction> event_end;
+    base::Optional<Fraction> event_end;
 };
 
 struct DrumKey {
@@ -58,7 +59,7 @@ struct DrumKey {
 struct EnterDrums {
     EntryAddress at;
     Fraction duration;
-    std::vector<DrumKey> keys;
+    base::Vec<DrumKey> keys;
 };
 
 // Sets the pitch and the spelling of a note through the engine's own pitch change,
@@ -68,7 +69,7 @@ struct EnterDrums {
 struct SetPitch {
     Ref note;
     int pitch = 0;
-    std::optional<int> tpc;
+    base::Optional<int> tpc;
 };
 
 // Changes the length of a chord or of a rest: the freed time is filled with rests, and

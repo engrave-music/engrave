@@ -71,8 +71,8 @@ struct SoundMappingKey {
 using ArticulationMapping = mpe::FlatMap<mpe::ArticulationType, midi::Program>;
 using ProgramMapping = mpe::FlatMap<SoundMappingKey, midi::Programs>;
 
-static_assert(ArticulationMapping::is_amc_storage);
-static_assert(!ProgramMapping::is_amc_storage);
+static_assert(base::is_trivially_copyable_v<ArticulationMapping::value_type>);
+static_assert(base::is_trivially_relocatable_v<ProgramMapping>);
 
 static const ProgramMapping &mapping_by_category(const mpe::SoundCategory category) {
     static const ProgramMapping keyboards_mappings = {
@@ -1014,8 +1014,8 @@ struct ChannelMap {
     using LayerMappings = FlatMap<mpe::layer_idx_t, VoiceMappings>;
 
     static_assert(base::is_trivially_copyable_v<ChannelMapping>);
-    static_assert(VoiceMappings::is_amc_storage);
-    static_assert(!LayerMappings::is_amc_storage);
+    static_assert(base::is_trivially_copyable_v<VoiceMappings::value_type>);
+    static_assert(base::is_trivially_relocatable_v<LayerMappings::value_type>);
 
     void init(const mpe::PlaybackSetupData &setup_data, const std::optional<midi::Program> &program_override,
               const midi::channel_t max_channels) {

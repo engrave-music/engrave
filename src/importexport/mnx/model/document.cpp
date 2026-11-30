@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "document.h"
 
-#include <format>
-#include <tuple>
+#include <base/fmt.h>
+#include <base/utility.h>
 
 namespace mu::iex::mnxio::model {
 
@@ -20,7 +20,7 @@ std::expected<Root, ReadError> read_document(std::string_view text) {
 
 std::string write_document(const Root &root) {
     std::string out;
-    std::ignore = glz::write<glz::opts{.skip_null_members = true}>(root, out);
+    base::ignore = glz::write<glz::opts{.skip_null_members = true}>(root, out);
     return out;
 }
 
@@ -30,14 +30,17 @@ std::expected<Document, LoadError> load_document(std::string_view text, const In
     auto indexed = build_index(*root, options);
     if (!indexed) {
         constexpr std::size_t shown = 20;
-        std::string message;
+        base::StrBuf message;
         std::size_t errors = 0;
         for (const auto &diagnostic : indexed.error()) {
             if (diagnostic.severity != Severity::ERROR) continue;
-            if (errors++ < shown) message += std::format("{}{}: {}", message.empty() ? "" : "\n", diagnostic.pointer, diagnostic.message);
+            if (errors++ < shown) {
+                base::format_to(message, "{}{}: {}", message.empty() ? "" : "\n", diagnostic.pointer, diagnostic.message);
+            }
         }
-        if (errors > shown) message += std::format("\n(and {} more errors)", errors - shown);
-        return std::unexpected(LoadError{std::move(message)});
+        if (errors > shown) base::format_to(message, "\n(and {} more errors)", errors - shown);
+        const base::StrView view = message.view();
+        return std::unexpected(LoadError{std::string(view.data(), view.size())});
     }
     // The index points into the vectors of `root`, whose buffers survive these moves.
     return Document{std::move(*root), std::move(indexed->index), std::move(indexed->warnings)};

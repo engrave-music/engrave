@@ -17,12 +17,12 @@ std::string read_text(const std::filesystem::path &path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-std::vector<std::byte> as_bytes(std::string_view text) {
-    const auto *data = reinterpret_cast<const std::byte *>(text.data());
+base::Vec<base::u8> as_bytes(base::StrView text) {
+    const auto *data = reinterpret_cast<const base::u8 *>(text.data());
     return {data, data + text.size()};
 }
 
-std::string_view as_text(const std::vector<std::byte> &bytes) {
+std::string_view as_text(base::Span<const base::u8> bytes) {
     if (bytes.empty()) return {};
     return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
@@ -36,12 +36,19 @@ std::string normalize_lf(std::string_view text) {
     return normalized;
 }
 
-std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path) {
+base::Box<engrave::Document> open_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
-    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
-    EXPECT_TRUE(document) << path.string() << ": " << document.error().message;
+    auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
     if (document) EXPECT_TRUE((*document)->page_count());
-    return document ? std::move(*document) : nullptr;
+    return document ? base::move(*document) : nullptr;
+}
+
+base::Box<engrave::Document> open_path(const base::String &path) {
+    auto document = g_engine->open(path);
+    EXPECT_TRUE(document) << path.c_str() << ": " << document.error().message.c_str();
+    if (document) EXPECT_TRUE((*document)->page_count());
+    return document ? base::move(*document) : nullptr;
 }
 
 MasterScore &master_of(engrave::Document &document) {
@@ -116,12 +123,12 @@ const char *type_name(const music::Json &kind) {
     return "unknown";
 }
 
-Row event_row(std::string_view type, int tick, std::size_t staff, std::size_t voice, int ticks) {
-    return std::format("{} tick={} staff={} voice={} ticks={}", type, tick, staff, voice, ticks);
+Row event_row(base::StrView type, int tick, std::size_t staff, std::size_t voice, int ticks) {
+    return to_std_string(base::format("{} tick={} staff={} voice={} ticks={}", type, tick, staff, voice, ticks));
 }
 
 Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch) {
-    return std::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch);
+    return to_std_string(base::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch));
 }
 
 std::string value_text(const music::Json &value) { return value.is_string() ? value.get<std::string>() : music::dump_json(value); }
@@ -149,29 +156,29 @@ void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows) {
         if (type == "Clef") {
             // The clef token depends on the score's concert pitch setting; the tick and
             // the staff are what the walk has to agree on.
-            rows.insert(std::format("Clef tick={} staff={}", tick, staff));
+            rows.insert(to_std_string(base::format("Clef tick={} staff={}", tick, staff)));
             continue;
         }
-        rows.insert(std::format("{} tick={} staff={} value={}", type, tick, staff, value_text(signature.at("value"))));
+        rows.insert(to_std_string(base::format("{} tick={} staff={} value={}", type, tick, staff, value_text(signature.at("value")))));
     }
 }
 
-const PropertyRead *property(const engrave::ElementInfo &element, std::string_view name) {
+const PropertyRead *property(const engrave::ElementInfo &element, base::StrView name) {
     for (const PropertyRead &read : element.props) {
         if (read.name == name) return &read;
     }
     return nullptr;
 }
 
-std::int64_t int_property(const engrave::ElementInfo &element, std::string_view name) {
+std::int64_t int_property(const engrave::ElementInfo &element, base::StrView name) {
     const PropertyRead *read = property(element, name);
-    EXPECT_NE(read, nullptr) << element.type << " " << engrave::to_string(element.id) << " has no " << name;
+    EXPECT_NE(read, nullptr) << element.type.c_str() << " " << engrave::to_string(element.id).c_str() << " has no " << to_std_view(name);
     if (!read || !std::holds_alternative<std::int64_t>(read->value)) return -1;
     return std::get<std::int64_t>(read->value);
 }
 
 // The rows a query reports, in the same form as oracle_rows.
-void query_rows(const std::vector<engrave::ElementInfo> &elements, muse::BTreeMultiSet<Row> &rows) {
+void query_rows(base::Span<const engrave::ElementInfo> elements, muse::BTreeMultiSet<Row> &rows) {
     for (const engrave::ElementInfo &element : elements) {
         const auto tick = static_cast<int>(ticks_of(element.tick));
         const auto staff = static_cast<std::size_t>(element.staff);
@@ -181,25 +188,23 @@ void query_rows(const std::vector<engrave::ElementInfo> &elements, muse::BTreeMu
         } else if (element.type == "Chord" || element.type == "Rest" || element.type == "MeasureRepeat") {
             rows.insert(event_row(element.type, tick, staff, voice, static_cast<int>(ticks_of(element.duration))));
         } else if (element.type == "Clef") {
-            rows.insert(std::format("Clef tick={} staff={}", tick, staff));
+            rows.insert(to_std_string(base::format("Clef tick={} staff={}", tick, staff)));
         } else if (element.type == "KeySig") {
-            rows.insert(std::format("KeySig tick={} staff={} value={}", tick, staff, int_property(element, "concertKey")));
+            rows.insert(to_std_string(base::format("KeySig tick={} staff={} value={}", tick, staff, int_property(element, "concertKey"))));
         } else if (element.type == "TimeSig") {
             const PropertyRead *read = property(element, "timesig");
             EXPECT_NE(read, nullptr) << "a TimeSig has no timesig";
             const auto &sig = std::get<engrave::Fraction>(read->value);
-            rows.insert(std::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den));
-        } else if (element.type == "Clef") {
-            rows.insert(std::format("Clef tick={} staff={}", tick, staff));
+            rows.insert(to_std_string(base::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den)));
         } else {
-            ADD_FAILURE() << "the comparison covers no " << element.type;
+            ADD_FAILURE() << "the comparison covers no " << element.type.c_str();
         }
     }
 }
 
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
 /// set.
-void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, std::string_view what) {
+void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, base::StrView what) {
     muse::FlatMap<Row, int> wanted;
     for (const Row &row : expected) ++wanted[row];
     muse::FlatMap<Row, int> got;
@@ -210,27 +215,29 @@ void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTre
         const int mine = found == got.end() ? 0 : found->second;
         if (mine == count) continue;
         if (reported++ < 20) {
-            ADD_FAILURE() << what << ": " << row << " appears " << mine << " time(s) in the query, " << count << " in the oracle";
+            ADD_FAILURE() << to_std_view(what) << ": " << row << " appears " << mine << " time(s) in the query, " << count
+                          << " in the oracle";
         }
     }
     for (const auto &[row, count] : got) {
         if (wanted.contains(row)) continue;
-        if (reported++ < 20) ADD_FAILURE() << what << ": the query has " << row << " " << count << " time(s), the oracle none";
+        if (reported++ < 20) ADD_FAILURE() << to_std_view(what) << ": the query has " << row << " " << count << " time(s), the oracle none";
     }
-    if (reported > 20) ADD_FAILURE() << what << ": " << reported - 20 << " more row(s) differ";
+    if (reported > 20) ADD_FAILURE() << to_std_view(what) << ": " << reported - 20 << " more row(s) differ";
 }
 
-std::vector<std::string> names(std::span<const std::string_view> values) {
-    std::vector<std::string> result;
-    for (std::string_view value : values) result.emplace_back(value);
+base::Vec<base::String> names(base::Span<const base::StrView> values) {
+    base::Vec<base::String> result;
+    result.reserve(values.size());
+    for (base::StrView value : values) result.emplace_back(value);
     return result;
 }
 
 /// Every element of the comparison's types in one score, asked for measure window by
 /// measure window so that a large score stays under the result cap, and page by page
 /// so that paging is part of every corpus run.
-std::vector<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures) {
-    std::vector<engrave::ElementInfo> elements;
+base::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures) {
+    base::Vec<engrave::ElementInfo> elements;
     for (std::size_t first = 0; first < measures; first += engrave::max_query_measures) {
         engrave::Query request;
         request.score = score;
@@ -242,10 +249,10 @@ std::vector<engrave::ElementInfo> read_all(engrave::Document &document, const en
             request.cursor = cursor;
             auto page = document.query(request);
             if (!page) {
-                ADD_FAILURE() << "query: " << page.error().message;
+                ADD_FAILURE() << "query: " << page.error().message.c_str();
                 return elements;
             }
-            elements.insert(elements.end(), std::make_move_iterator(page->elements.begin()), std::make_move_iterator(page->elements.end()));
+            for (auto &el : page->elements) elements.push_back(base::move(el));
             if (!page->next_cursor) break;
             cursor = *page->next_cursor;
         }
@@ -264,15 +271,15 @@ std::filesystem::path corpus_file(std::initializer_list<std::string_view> extens
 }
 
 /// The first corpus score that has an element of a type.
-std::unique_ptr<engrave::Document> open_with(std::string_view type) {
+base::Box<engrave::Document> open_with(base::StrView type) {
     for (const auto &path : g_corpus) {
         const auto u8 = path.generic_u8string();
-        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
         if (!document) continue;
         engrave::Query request;
-        request.types = {std::string(type)};
+        request.types = base::Vec<base::String>::of(base::String(type));
         const auto found = (*document)->query(request);
-        if (found && !found->elements.empty()) return std::move(*document);
+        if (found && !found->elements.empty()) return base::move(*document);
     }
     return nullptr;
 }
@@ -280,18 +287,18 @@ std::unique_ptr<engrave::Document> open_with(std::string_view type) {
 std::uint64_t layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
 
 std::string dynamics_musicxml(std::string_view direction, std::string_view notations, std::string_view note_attributes) {
-    return std::format(R"xml(<score-partwise version="4.0">
+    return to_std_string(base::format(R"xml(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
 </attributes>{}<note {}><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>
 <type>whole</type><notations>{}</notations></note></measure></part></score-partwise>)xml",
-                       direction, note_attributes, notations);
+                                      direction, note_attributes, notations));
 }
 
 std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document) {
     engrave::Query query;
-    query.types = {"Dynamic"};
+    query.types = base::Vec<base::String>::of("Dynamic");
     const auto result = document.query(query);
     EXPECT_TRUE(result);
     std::vector<mu::engraving::Dynamic *> dynamics;
@@ -306,14 +313,14 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
 
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-std::unique_ptr<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
-                                                             engrave::Format format) {
+base::Box<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
+                                                       engrave::Format format) {
     const auto saved = document.export_score({.format = format});
     EXPECT_TRUE(saved);
     if (!saved) return nullptr;
     if (format == engrave::Format::MSCX && !expected_text.empty()) {
         const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-        EXPECT_NE(xml.find(std::format("<text>{}</text>", expected_text)), std::string::npos);
+        EXPECT_NE(xml.find(base::format("<text>{}</text>", expected_text).c_str()), std::string::npos);
     }
     if (format == engrave::Format::MSCX) {
         const muse::ByteArray bytes(reinterpret_cast<const char *>(saved->data()), saved->size());
@@ -323,7 +330,7 @@ std::unique_ptr<engrave::Document> dynamics_native_roundtrip(engrave::Document &
     }
     auto reopened = g_engine->open(*saved, {.format = format});
     EXPECT_TRUE(reopened);
-    return reopened ? std::move(*reopened) : nullptr;
+    return reopened ? base::move(*reopened) : nullptr;
 }
 
 std::string chordline_offset_fixture() {

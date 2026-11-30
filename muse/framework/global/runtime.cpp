@@ -53,7 +53,7 @@ void muse::runtime::set_thread_name(const std::string &name) {
 
 const std::string &muse::runtime::thread_name() {
     if (s_thread_name.empty()) {
-        static thread_local std::string id = to_string(std::this_thread::get_id());
+        static thread_local std::string id = to_string(base::this_thread::id());
         return id;
     }
     return s_thread_name;

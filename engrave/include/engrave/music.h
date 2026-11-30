@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
-#include <string>
 #include <variant>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/ops/notes.h>
@@ -29,38 +30,38 @@ struct PitchedNote {
 
 struct DrumNote {
     int key = 0;
-    std::optional<std::string> kit_name;
+    base::Optional<base::String> kit_name;
 };
 
 struct TieLink {
     ElementId tie;
-    std::optional<ElementId> other_note;
+    base::Optional<ElementId> other_note;
 };
 
 struct NoteMusic {
     ElementId id;
     std::variant<PitchedNote, DrumNote> pitch;
-    std::optional<TieLink> incoming;
-    std::optional<TieLink> outgoing;
+    base::Optional<TieLink> incoming;
+    base::Optional<TieLink> outgoing;
 };
 
 struct GraceMusic {
     ElementId chord;
     GraceKind kind;
     Fraction written_duration;
-    std::vector<NoteMusic> notes;
+    base::Vec<NoteMusic> notes;
 };
 
 struct RestMusic {
     bool measure_rest = false;
     // A measure-repeat symbol refers to this many preceding measures.
-    std::optional<int> measure_repeat_count;
+    base::Optional<int> measure_repeat_count;
 };
 
 struct ChordMusic {
-    std::vector<NoteMusic> notes;
-    std::vector<GraceMusic> before;
-    std::vector<GraceMusic> after;
+    base::Vec<NoteMusic> notes;
+    base::Vec<GraceMusic> before;
+    base::Vec<GraceMusic> after;
 };
 
 struct MusicEvent {
@@ -68,33 +69,33 @@ struct MusicEvent {
     Fraction offset; // From the start of the measure.
     Fraction written_duration;
     Fraction elapsed_duration;
-    std::vector<ElementId> tuplet_path; // Outermost group first.
+    base::Vec<ElementId> tuplet_path; // Outermost group first.
     std::variant<RestMusic, ChordMusic> body;
 };
 
 struct VoiceEvents {
     int staff = 0;
     int voice = 0;
-    std::vector<MusicEvent> events;
+    base::Vec<MusicEvent> events;
 };
 
 struct StaffContext {
     int staff = 0;
-    std::string part_name;
-    std::string instrument_id;
+    base::String part_name;
+    base::String instrument_id;
     Fraction time_sig;
     int key = 0;
     Transposition transpose;
     bool uses_drumset = false;
-    std::string clef;
+    base::String clef;
 };
 
 struct Position {
     ElementId measure;
     Fraction offset;
-    int staff = 0;                   // Zero-based; -1 when the endpoint has no track.
-    int voice = 0;                   // Zero-based; -1 when the endpoint has no track.
-    std::int32_t measure_index = -1; // Zero-based in the selected score; -1 when unknown.
+    int staff = 0;                // Zero-based; -1 when the endpoint has no track.
+    int voice = 0;                // Zero-based; -1 when the endpoint has no track.
+    base::i32 measure_index = -1; // Zero-based in the selected score; -1 when unknown.
 };
 
 enum class MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };
@@ -102,74 +103,74 @@ enum class MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };
 struct GraceAttachment {
     bool after = false;
     int ordinal = 0;
-    std::optional<ElementId> chord;
+    base::Optional<ElementId> chord;
 };
 
 struct MarkAttachment {
-    std::optional<ElementId> event;
-    std::optional<GraceAttachment> grace;
+    base::Optional<ElementId> event;
+    base::Optional<GraceAttachment> grace;
 };
 
 struct DynamicMark {
-    std::string value;
-    std::optional<std::string> custom_text;
+    base::String value;
+    base::Optional<base::String> custom_text;
 };
 
 struct FermataMark {
-    std::string symbol;
+    base::String symbol;
 };
 
 struct HarmonyMark {
-    std::string text;
+    base::String text;
 };
 
 struct TextMark {
     enum class Kind { EXPRESSION, STAFF, SYSTEM, REHEARSAL };
     Kind kind = Kind::EXPRESSION;
-    std::string text;
+    base::String text;
 };
 
 struct ArticulationMark {
-    std::string symbol;
+    base::String symbol;
     bool ornament = false;
 };
 
 struct LyricMark {
     int verse = 0;
-    std::string text;
-    std::string syllabic;
-    std::optional<Fraction> melisma_ticks;
+    base::String text;
+    base::String syllabic;
+    base::Optional<Fraction> melisma_ticks;
 };
 
 struct ArpeggioMark {
-    std::string subtype;
+    base::String subtype;
 };
 
 struct TremoloMark {
-    std::string subtype;
+    base::String subtype;
     bool two_chord = false;
-    std::optional<ElementId> end_event;
-    std::optional<Position> end;
+    base::Optional<ElementId> end_event;
+    base::Optional<Position> end;
 };
 
 struct ClefMark {
-    std::string clef;
+    base::String clef;
 };
 
 struct BarlineMark {
-    std::string subtype;
+    base::String subtype;
 };
 
 using MarkPayload = std::variant<DynamicMark, FermataMark, HarmonyMark, TextMark, ArticulationMark, LyricMark, ArpeggioMark, TremoloMark,
                                  ClefMark, BarlineMark>;
 
 struct MarkMusic {
-    std::optional<ElementId> id;
+    base::Optional<ElementId> id;
     Fraction offset;
     MarkScope scope = MarkScope::STAFF;
     int staff = -1; // Anchor staff for instrument-wide markings.
     int voice = -1;
-    std::optional<MarkAttachment> attachment;
+    base::Optional<MarkAttachment> attachment;
     MarkPayload payload;
 };
 
@@ -178,9 +179,9 @@ struct MeasureMusic {
     bool repeat_start = false;
     bool repeat_end = false;
     int repeat_count = 2;
-    std::vector<SignatureInfo> signature_changes;
-    std::vector<VoiceEvents> voices;
-    std::vector<MarkMusic> markings;
+    base::Vec<SignatureInfo> signature_changes;
+    base::Vec<VoiceEvents> voices;
+    base::Vec<MarkMusic> markings;
 };
 
 struct TupletMusic {
@@ -191,49 +192,49 @@ struct TupletMusic {
 };
 
 struct SpanDetail {
-    std::optional<std::string> direction;
+    base::Optional<base::String> direction;
     bool niente = false;
-    std::optional<std::string> text;
-    std::optional<std::string> begin_text;
-    std::optional<std::string> continue_text;
-    std::optional<std::string> end_text;
-    std::optional<std::string> begin_hook;
-    std::optional<std::string> end_hook;
+    base::Optional<base::String> text;
+    base::Optional<base::String> begin_text;
+    base::Optional<base::String> continue_text;
+    base::Optional<base::String> end_text;
+    base::Optional<base::String> begin_hook;
+    base::Optional<base::String> end_hook;
 };
 
 struct SpanMusic {
     ElementId id;
-    std::string type;
-    std::optional<std::string> subtype;
+    base::String type;
+    base::Optional<base::String> subtype;
     Position start;
     Position end;
-    std::optional<ElementId> start_element;
-    std::optional<ElementId> end_element;
-    std::optional<SpanDetail> detail;
+    base::Optional<ElementId> start_element;
+    base::Optional<ElementId> end_element;
+    base::Optional<SpanDetail> detail;
 };
 
 struct VoltaMusic {
     SpanMusic span;
-    std::vector<int> endings;
+    base::Vec<int> endings;
     bool closed = true;
 };
 
 struct MusicWindow {
     ScoreSel score;
-    std::uint64_t revision = 0;
-    std::vector<StaffContext> staves;
-    std::vector<MeasureMusic> measures;
-    std::vector<TupletMusic> tuplets;
-    std::vector<SpanMusic> spanners;
-    std::vector<VoltaMusic> voltas;
+    base::u64 revision = 0;
+    base::Vec<StaffContext> staves;
+    base::Vec<MeasureMusic> measures;
+    base::Vec<TupletMusic> tuplets;
+    base::Vec<SpanMusic> spanners;
+    base::Vec<VoltaMusic> voltas;
 };
 
 struct MusicRange {
     ScoreSel score;
     int first_measure = 0;
     int measure_count = 1;
-    std::vector<int> staves;         // Empty selects all staves.
-    std::vector<int> voices;         // Empty selects all voices.
+    base::Vec<int> staves;           // Empty selects all staves.
+    base::Vec<int> voices;           // Empty selects all voices.
     bool clamp_to_score_end = false; // Shorten the count if the starting bar exists but fewer bars remain.
 };
 
@@ -245,7 +246,7 @@ using EntryPitch = std::variant<SpelledPitch, DrumKey>;
 struct PhraseGrace {
     GraceKind kind;
     Fraction written_duration;
-    std::vector<EntryPitch> notes;
+    base::Vec<EntryPitch> notes;
 };
 
 struct PhraseNote {
@@ -255,15 +256,15 @@ struct PhraseNote {
 
 struct PhraseEvent {
     Fraction written_duration;
-    std::vector<PhraseNote> notes; // An empty chord enters a rest.
-    std::vector<PhraseGrace> before;
-    std::vector<PhraseGrace> after;
+    base::Vec<PhraseNote> notes; // An empty chord enters a rest.
+    base::Vec<PhraseGrace> before;
+    base::Vec<PhraseGrace> after;
 };
 
 struct TupletGroup {
     int actual = 3;
     int normal = 2;
-    std::vector<PhraseEvent> members;
+    base::Vec<PhraseEvent> members;
 };
 
 struct BarCheck {};
@@ -273,12 +274,12 @@ using PhraseItem = std::variant<PhraseEvent, TupletGroup, BarCheck>;
 struct PhraseLane {
     Position start;
     PitchDomain domain = PitchDomain::Concert;
-    std::vector<PhraseItem> items;
+    base::Vec<PhraseItem> items;
 };
 
 struct Phrase {
     ScoreSel score;
-    std::vector<PhraseLane> lanes;
+    base::Vec<PhraseLane> lanes;
 };
 
 } // namespace engrave

@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -25,6 +24,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/time.h>
+#include <base/vec.h>
 
 #include "engrave/src/audio/engine_audio.h"
 #include "engrave/src/runtime/engine_context.h"
@@ -161,18 +165,15 @@ std::uint64_t peak_working_set_bytes() {
 #endif
 }
 
-double seconds_since(const std::chrono::steady_clock::time_point &start) {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-}
+double seconds_since(base::TimePoint start) { return (base::SteadyClock::now() - start).as_s_f64(); }
+
+std::string to_std(base::StrView value) { return std::string(value.data(), value.size()); }
 
 Json track_json(const music::EngineAudioTrackInfo &track) {
     return Json{
-        {"partId", track.part_id},
-        {"instrumentId", track.instrument_id},
-        {"partName", track.part_name},
-        {"instrumentName", track.instrument_name},
-        {"chordSymbols", track.chord_symbols},
-        {"partIndex", track.part_index},
+        {"partId", to_std(track.part_id)},     {"instrumentId", to_std(track.instrument_id)},
+        {"partName", to_std(track.part_name)}, {"instrumentName", to_std(track.instrument_name)},
+        {"chordSymbols", track.chord_symbols}, {"partIndex", track.part_index},
     };
 }
 
@@ -263,32 +264,32 @@ int main(int argc, char **argv) {
         const std::string score_bytes = read_file(score_path);
         out["scoreFormat"] = score_format;
 
-        auto runtime_start = std::chrono::steady_clock::now();
+        auto runtime_start = base::SteadyClock::now();
         music::EngineContext context(assets);
         auto score = music::load_native_score(context, score_bytes, score_format);
-        if (!score) return report_failure(score.error().message);
+        if (!score) return report_failure(to_std(score.error().message));
         mu::engraving::MasterScore *master = (*score)->master_score();
         out["loadSeconds"] = seconds_since(runtime_start);
 
-        auto engine_start = std::chrono::steady_clock::now();
-        std::string bootstrap_error;
+        auto engine_start = base::SteadyClock::now();
+        base::String bootstrap_error;
         const bool engine_ready = music::initialize_engine_audio(context.audio(), soundfont, &bootstrap_error);
         out["engineSeconds"] = seconds_since(engine_start);
         out["soundfont"] = Json{
             {"path", soundfont},
-            {"resourceId", music::engine_soundfont_resource_id(context.audio())},
-            {"uri", music::engine_soundfont_uri(context.audio())},
+            {"resourceId", to_std(music::engine_soundfont_resource_id(context.audio()))},
+            {"uri", to_std(music::engine_soundfont_uri(context.audio()))},
             {"uriRoundTrip", false},
         };
         if (!engine_ready) {
-            throw std::runtime_error(bootstrap_error.empty() ? "engine initialisation failed" : bootstrap_error);
+            throw std::runtime_error(bootstrap_error.empty() ? "engine initialisation failed" : bootstrap_error.c_str());
         }
 
         {
             // Windows drive letters and non-ASCII names must survive
             // Uri::fromLocalFile()/toLocalFile() (fromLocalFile percent-encodes
             // ':' and non-safe bytes, uri.cpp:117-154).
-            const muse::Uri uri(music::engine_soundfont_uri(context.audio()));
+            const muse::Uri uri(to_std(music::engine_soundfont_uri(context.audio())));
             const std::string round_tripped = uri.to_local_file().to_std_string();
             std::error_code ec;
             const fs::path expected = fs::absolute(fs::u8path(soundfont), ec).lexically_normal();
@@ -301,15 +302,15 @@ int main(int argc, char **argv) {
             music::generate_score_excerpts(master);
         }
         out["excerptCount"] = master->excerpts().size();
-        const std::vector<music::EngineAudioTrackInfo> tracks = music::engine_audio_tracks(master, excerpt_id_value);
+        const base::Vec<music::EngineAudioTrackInfo> tracks = music::engine_audio_tracks(master, excerpt_id_value);
         out["trackCount"] = tracks.size();
 
         music::AudioRenderRequest request;
         request.format = parse_audio_format(out["format"].get<std::string>());
-        request.output_path = to_utf8(output_path_value);
+        request.output_path = base::String(to_utf8(output_path_value));
         request.excerpt_id = excerpt_id_value;
         request.use_repeats = use_repeats_value;
-        request.tracks.assign(tracks.size(), music::EngineAudioTrackParams{});
+        request.tracks.resize(tracks.size());
         for (const int mute_part : mute_parts) {
             if (mute_part < 0 || static_cast<std::size_t>(mute_part) >= master->parts().size()) {
                 throw std::invalid_argument("--mute-part index is out of range");
@@ -321,7 +322,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        auto export_start = std::chrono::steady_clock::now();
+        auto export_start = base::SteadyClock::now();
         std::size_t midi_event_count = 0;
         std::vector<Json> midi_events;
         if (capture_midi) {
@@ -348,7 +349,7 @@ int main(int argc, char **argv) {
         out["frames"] = result.frames;
         out["bytes"] = result.bytes;
         out["ok"] = result.ok;
-        out["error"] = result.error;
+        out["error"] = to_std(result.error);
         out["tracks"] = music::make_array<Json>();
         for (const music::EngineAudioTrackInfo &track : tracks) {
             music::array_push(out["tracks"], track_json(track));

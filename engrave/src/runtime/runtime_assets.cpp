@@ -2,22 +2,23 @@
 // Native runtime font services and retained asset storage.
 #include "runtime_assets.h"
 
-#include <algorithm>
 #include <atomic>
-#include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <random>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <thread>
-#include <utility>
-#include <vector>
 
+#include <base/box.h>
+#include <base/fmt.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <ft2build.h>
 
 #include "engrave/src/render/cairo_font_cache.h"
@@ -40,36 +41,37 @@ namespace {
 namespace draw = muse::draw;
 namespace efs = engrave::fs;
 
-constexpr std::uint64_t k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
-constexpr std::uint64_t k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
-constexpr std::size_t k_max_retained_fonts = 32;
-constexpr std::size_t k_max_retained_sound_fonts = 32;
-constexpr std::size_t k_max_retained_bytes = 256ull * 1024ull * 1024ull;
+constexpr base::u64 k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
+constexpr base::u64 k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
+constexpr base::usize k_max_retained_fonts = 32;
+constexpr base::usize k_max_retained_sound_fonts = 32;
+constexpr base::usize k_max_retained_bytes = 256ull * 1024ull * 1024ull;
 
 struct CacheStore {
-    explicit CacheStore(std::string root) : root_(std::move(root)) {}
+    explicit CacheStore(base::String root) : root_(base::move(root)) {}
 
     void ensure_directory() {
         if (owned_) return;
-        std::string base = root_;
-        if (base.empty()) {
+        base::String base_dir = root_;
+        if (base_dir.empty()) {
             auto temp = efs::temp_directory_path();
             if (!temp || temp->empty()) {
                 throw std::runtime_error("Failed to resolve the temporary directory for runtime fonts");
             }
-            base = std::move(*temp);
+            base_dir = base::move(*temp);
         }
 
         std::random_device random;
         for (int attempt = 0; attempt < 64; ++attempt) {
-            static std::atomic<std::uint64_t> sequence{0};
-            const std::string name = "musescore-runtime-fonts-" + std::to_string(random()) + "-" + std::to_string(random()) + "-" +
-                                     std::to_string(sequence.fetch_add(1, std::memory_order_relaxed));
-            const std::string candidate = efs::join(base, name);
+            static std::atomic<base::u64> sequence{0};
+            const base::String name =
+                base::format("musescore-runtime-fonts-{}-{}-{}", random(), random(), sequence.fetch_add(1, std::memory_order_relaxed));
+            const base::String candidate = efs::join(base_dir, name);
 
             auto created = efs::create_directory(candidate);
             if (!created) {
-                throw std::runtime_error("Failed to create runtime font cache directory '" + candidate + "': " + created.error().message);
+                throw std::runtime_error(
+                    base::format("Failed to create runtime font cache directory '{}': {}", candidate, created.error().message).c_str());
             }
             if (!*created) {
                 continue; // Never adopt a pre-existing path; try fresh randomness.
@@ -77,11 +79,11 @@ struct CacheStore {
 
             auto absolute = efs::absolute(candidate);
             if (!absolute || absolute->empty() || !efs::is_absolute(*absolute)) {
-                (void) efs::remove(candidate);
+                base::ignore = efs::remove(candidate);
                 throw std::runtime_error("Failed to resolve the runtime font cache directory path");
             }
 
-            dir_ = std::move(*absolute);
+            dir_ = base::move(*absolute);
             owned_ = true;
             return;
         }
@@ -93,7 +95,7 @@ struct CacheStore {
         if (!owned_ || dir_.empty()) {
             return;
         }
-        (void) efs::remove_all(dir_);
+        base::ignore = efs::remove_all(dir_);
     }
 
     void clear() {
@@ -127,21 +129,21 @@ struct CacheStore {
     CacheStore(CacheStore &&) = delete;
     CacheStore &operator=(CacheStore &&) = delete;
 
-    const std::string &dir() {
+    const base::String &dir() {
         ensure_directory();
         return dir_;
     }
 
 private:
-    std::string root_;
-    std::string dir_;
+    base::String root_;
+    base::String dir_;
     bool owned_ = false;
-    std::size_t leases_ = 0;
+    base::usize leases_ = 0;
     bool shutdown_pending_ = false;
 };
 
 struct ResourceLease {
-    explicit ResourceLease(std::shared_ptr<CacheStore> cache) : cache_(std::move(cache)) { cache_->retain(); }
+    explicit ResourceLease(std::shared_ptr<CacheStore> cache) : cache_(base::move(cache)) { cache_->retain(); }
 
     ~ResourceLease() { cache_->release(); }
 
@@ -153,13 +155,13 @@ private:
 };
 
 struct TempFileGuard {
-    explicit TempFileGuard(std::string path) : path_(std::move(path)) {}
+    explicit TempFileGuard(base::String path) : path_(base::move(path)) {}
 
     ~TempFileGuard() {
         if (committed_ || path_.empty()) {
             return;
         }
-        (void) efs::remove(path_);
+        base::ignore = efs::remove(path_);
     }
 
     TempFileGuard(const TempFileGuard &) = delete;
@@ -168,12 +170,12 @@ struct TempFileGuard {
     void commit() noexcept { committed_ = true; }
 
 private:
-    std::string path_;
+    base::String path_;
     bool committed_ = false;
 };
 
 struct ParsedFont {
-    std::string family;
+    base::String family;
     bool bold = false;
     bool italic = false;
 };
@@ -198,12 +200,12 @@ struct FreeTypeFaceGuard {
     }
 };
 
-ParsedFont validate_font(const std::vector<std::uint8_t> &bytes, const std::string &input_source_path) {
+ParsedFont validate_font(base::Span<const base::u8> bytes, base::StrView input_source_path) {
     FT_Library library = nullptr;
     const FT_Error init_error = FT_Init_FreeType(&library);
     FreeTypeLibraryGuard library_guard{library};
     if (init_error != 0) {
-        throw std::runtime_error("Failed to initialize FreeType for font validation: " + input_source_path);
+        throw std::runtime_error(base::format("Failed to initialize FreeType for font validation: {}", input_source_path).c_str());
     }
 
     FT_Face face = nullptr;
@@ -211,20 +213,20 @@ ParsedFont validate_font(const std::vector<std::uint8_t> &bytes, const std::stri
         FT_New_Memory_Face(library, reinterpret_cast<const FT_Byte *>(bytes.data()), static_cast<FT_Long>(bytes.size()), 0, &face);
     FreeTypeFaceGuard face_guard{face};
     if (face_error != 0 || !face) {
-        throw std::runtime_error("FreeType could not parse the font: " + input_source_path);
+        throw std::runtime_error(base::format("FreeType could not parse the font: {}", input_source_path).c_str());
     }
 
     if (face->num_faces != 1) {
-        throw std::runtime_error("Multi-face font files are not supported: " + input_source_path);
+        throw std::runtime_error(base::format("Multi-face font files are not supported: {}", input_source_path).c_str());
     }
     if (!FT_IS_SCALABLE(face)) {
-        throw std::runtime_error("Font is not scalable: " + input_source_path);
+        throw std::runtime_error(base::format("Font is not scalable: {}", input_source_path).c_str());
     }
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
-        throw std::runtime_error("Font has no Unicode character map: " + input_source_path);
+        throw std::runtime_error(base::format("Font has no Unicode character map: {}", input_source_path).c_str());
     }
     if (!face->family_name || face->family_name[0] == '\0') {
-        throw std::runtime_error("Font has no family name: " + input_source_path);
+        throw std::runtime_error(base::format("Font has no family name: {}", input_source_path).c_str());
     }
 
     ParsedFont parsed;
@@ -234,42 +236,42 @@ ParsedFont validate_font(const std::vector<std::uint8_t> &bytes, const std::stri
     return parsed;
 }
 
-std::vector<std::uint8_t> read_resource_file(const std::string &input_source_path, std::uint64_t limit, const std::string &kind) {
-    if (input_source_path.empty() || input_source_path.find('\0') != std::string::npos) {
-        throw std::runtime_error(kind + " path is empty or contains NUL");
+base::Vec<base::u8> read_resource_file(base::StrView input_source_path, base::u64 limit, base::StrView kind) {
+    if (input_source_path.empty() || input_source_path.find('\0') != base::StrView::npos) {
+        throw std::runtime_error(base::format("{} path is empty or contains NUL", kind).c_str());
     }
 
     if (!efs::is_regular_file(input_source_path)) {
-        throw std::runtime_error(kind + " path is not a regular file: " + input_source_path);
+        throw std::runtime_error(base::format("{} path is not a regular file: {}", kind, input_source_path).c_str());
     }
 
     auto size = efs::file_size(input_source_path);
     if (!size) {
-        throw std::runtime_error("Failed to read " + kind + " file size: " + input_source_path);
+        throw std::runtime_error(base::format("Failed to read {} file size: {}", kind, input_source_path).c_str());
     }
     if (*size == 0 || *size > limit) {
-        throw std::runtime_error(kind + " file is empty or exceeds " + std::to_string(limit) + " bytes: " + input_source_path);
+        throw std::runtime_error(base::format("{} file is empty or exceeds {} bytes: {}", kind, limit, input_source_path).c_str());
     }
 
     auto file = efs::File::open(input_source_path, efs::OpenMode::READ);
     if (!file) {
-        throw std::runtime_error("Failed to open " + kind + " file: " + input_source_path);
+        throw std::runtime_error(base::format("Failed to open {} file: {}", kind, input_source_path).c_str());
     }
 
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(*size));
-    std::size_t total = 0;
+    base::Vec<base::u8> bytes(static_cast<base::usize>(*size));
+    base::usize total = 0;
     while (total < bytes.size()) {
-        const std::span<std::byte> slice(reinterpret_cast<std::byte *>(bytes.data()) + total, bytes.size() - total);
+        const base::Span<base::u8> slice(bytes.data() + total, bytes.size() - total);
         auto n = file->read(slice);
         if (!n || *n == 0) {
-            throw std::runtime_error("Failed to read the complete " + kind + " file: " + input_source_path);
+            throw std::runtime_error(base::format("Failed to read the complete {} file: {}", kind, input_source_path).c_str());
         }
         total += *n;
     }
-    std::byte extra{};
-    auto trailing = file->read(std::span<std::byte>(&extra, 1));
+    base::u8 extra = 0;
+    auto trailing = file->read(base::Span<base::u8>(&extra, 1));
     if (!trailing || *trailing != 0) {
-        throw std::runtime_error("Failed to read the complete " + kind + " file: " + input_source_path);
+        throw std::runtime_error(base::format("Failed to read the complete {} file: {}", kind, input_source_path).c_str());
     }
     return bytes;
 }
@@ -277,27 +279,25 @@ std::vector<std::uint8_t> read_resource_file(const std::string &input_source_pat
 // SoundFont 2/3 files are RIFF containers with form type "sfbk". The host must
 // not initialise the audio engine just to validate runtime_set_soundfont, so
 // this is a structural check only; the worker's engine parses the font fully.
-void validate_sound_font_header(const std::vector<std::uint8_t> &bytes, const std::string &input_source_path) {
+void validate_sound_font_header(base::Span<const base::u8> bytes, base::StrView input_source_path) {
     if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) != 0 || std::memcmp(bytes.data() + 8, "sfbk", 4) != 0) {
-        throw std::runtime_error("Invalid SoundFont file: " + input_source_path);
+        throw std::runtime_error(base::format("Invalid SoundFont file: {}", input_source_path).c_str());
     }
 }
 
 struct SoundFontRecord {
     RuntimeSoundFontInfo info;
-    std::size_t size = 0;
+    base::usize size = 0;
 };
 
-std::string content_fingerprint(const std::vector<std::uint8_t> &bytes) {
+base::String content_fingerprint(base::Span<const base::u8> bytes) {
     uLong crc = crc32(0L, Z_NULL, 0);
     crc = crc32(crc, reinterpret_cast<const Bytef *>(bytes.data()), static_cast<uInt>(bytes.size()));
-    char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "crc32:%08x:%zu", static_cast<unsigned int>(crc), bytes.size());
-    return buffer;
+    return base::format("crc32:{:08x}:{}", static_cast<base::u32>(crc), bytes.size());
 }
 
-std::unique_ptr<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) {
-    auto engine = std::make_unique<draw::FontsEngine>(database);
+base::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) {
+    auto engine = base::make_box<draw::FontsEngine>(database);
     engine->init();
     return engine;
 }
@@ -307,16 +307,16 @@ std::unique_ptr<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &da
 struct RuntimeAssets::Impl {
     RuntimeFontsOwner owner;
     std::shared_ptr<CacheStore> cache_store;
-    std::unique_ptr<RuntimeFontsDatabase> database;
-    std::unique_ptr<draw::CairoFontCache> cairo_fonts;
-    std::unique_ptr<RuntimeFontsEngine> proxy_engine;
-    std::unique_ptr<draw::FontProvider> provider;
+    base::Box<RuntimeFontsDatabase> database;
+    base::Box<draw::CairoFontCache> cairo_fonts;
+    base::Box<RuntimeFontsEngine> proxy_engine;
+    base::Box<draw::FontProvider> provider;
     int next_font_id = 1;
-    std::vector<FontRecord> retained_fonts;
-    std::vector<SoundFontRecord> retained_sound_fonts;
+    base::Vec<FontRecord> retained_fonts;
+    base::Vec<SoundFontRecord> retained_sound_fonts;
 
-    std::size_t retained_resource_bytes() const {
-        std::size_t result = 0;
+    base::usize retained_resource_bytes() const {
+        base::usize result = 0;
         for (const auto &font : retained_fonts) result += font.bytes ? font.bytes->size() : 0;
         for (const auto &font : retained_sound_fonts) result += font.size;
         return result;
@@ -329,9 +329,9 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
     RuntimeFontInfo result = retained.info;
 
     const std::shared_ptr<const ActiveTable> current = database->active_table();
-    std::size_t index = current->size();
+    base::usize index = current->size();
     bool already_active = false;
-    for (std::size_t i = 0; i < current->size(); ++i) {
+    for (base::usize i = 0; i < current->size(); ++i) {
         if ((*current)[i].key == retained.key) {
             index = i;
             already_active = (*current)[i].info.id == retained.info.id;
@@ -352,21 +352,21 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
 
     auto new_engine = create_engine(*database);
 
-    std::shared_ptr<const ActiveTable> published = std::move(next);
-    proxy_engine->set_engine(std::move(new_engine));
+    std::shared_ptr<const ActiveTable> published = base::move(next);
+    proxy_engine->set_engine(base::move(new_engine));
     database->publish(published);
     return result;
 }
 
-RuntimeAssets::RuntimeAssets(std::string_view cache_root) : impl_(std::make_unique<Impl>()) {
+RuntimeAssets::RuntimeAssets(base::StrView cache_root) : impl_(base::make_box<Impl>()) {
     if (!cache_root.empty()) {
-        (void) efs::create_directories(cache_root);
+        base::ignore = efs::create_directories(cache_root);
     }
-    impl_->cache_store = std::make_shared<CacheStore>(std::string(cache_root));
-    impl_->database = std::make_unique<RuntimeFontsDatabase>(std::make_shared<ActiveTable>());
-    impl_->cairo_fonts = std::make_unique<draw::CairoFontCache>(*impl_->database);
-    impl_->proxy_engine = std::make_unique<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(*impl_->database));
-    impl_->provider = std::make_unique<draw::FontProvider>(*impl_->database, *impl_->proxy_engine);
+    impl_->cache_store = std::make_shared<CacheStore>(base::String(cache_root));
+    impl_->database = base::make_box<RuntimeFontsDatabase>(std::make_shared<ActiveTable>());
+    impl_->cairo_fonts = base::make_box<draw::CairoFontCache>(*impl_->database);
+    impl_->proxy_engine = base::make_box<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(*impl_->database));
+    impl_->provider = base::make_box<draw::FontProvider>(*impl_->database, *impl_->proxy_engine);
 }
 
 RuntimeAssets::~RuntimeAssets() {
@@ -404,11 +404,11 @@ std::shared_ptr<const void> RuntimeAssets::retain() {
     return std::make_shared<ResourceLease>(impl_->cache_store);
 }
 
-RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
+RuntimeFontInfo RuntimeAssets::add_font(base::StrView source_path) {
     Impl &d = *impl_;
     d.owner.check();
 
-    std::vector<std::uint8_t> bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
+    base::Vec<base::u8> bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
 
     for (const FontRecord &retained : d.retained_fonts) {
         if (retained.bytes && retained.bytes->size() == bytes.size() &&
@@ -419,7 +419,7 @@ RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
 
     const ParsedFont parsed = validate_font(bytes, source_path);
 
-    const std::size_t retained_bytes = d.retained_resource_bytes();
+    const base::usize retained_bytes = d.retained_resource_bytes();
     if (d.retained_fonts.size() >= ::music::k_max_retained_fonts) {
         throw std::runtime_error("Maximum number of retained runtime fonts (32) exceeded");
     }
@@ -427,28 +427,27 @@ RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
         throw std::runtime_error("Retained runtime resource bytes exceed the 256 MiB limit");
     }
 
-    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(parsed.family), parsed.bold, parsed.italic);
+    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(std::string(parsed.family.data(), parsed.family.size())), parsed.bold,
+                                      parsed.italic);
 
     // Non-cryptographic content identity only; this is not a security hash.
-    const std::string content_hash_value = content_fingerprint(bytes);
+    const base::String content_hash_value = content_fingerprint(bytes);
 
     const int font_id = d.next_font_id;
-    static std::atomic<std::uint64_t> file_sequence{0};
-    const std::string file_name =
-        "font_" + std::to_string(font_id) + "_" + std::to_string(file_sequence.fetch_add(1, std::memory_order_relaxed)) + ".ttf";
-    const std::string destination = efs::join(d.cache_store->dir(), file_name);
+    static std::atomic<base::u64> file_sequence{0};
+    const base::String file_name = base::format("font_{}_{}.ttf", font_id, file_sequence.fetch_add(1, std::memory_order_relaxed));
+    const base::String destination = efs::join(d.cache_store->dir(), file_name);
     TempFileGuard cache_file_guard(destination);
 
-    const std::span<const std::byte> data(reinterpret_cast<const std::byte *>(bytes.data()), bytes.size());
-    if (auto wrote = efs::write_file_bytes(destination, data); !wrote) {
-        throw std::runtime_error("Failed to write cached runtime font: " + destination);
+    if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
+        throw std::runtime_error(base::format("Failed to write cached runtime font: {}", destination).c_str());
     }
 
     auto absolute_destination = efs::absolute(destination);
     if (!absolute_destination || absolute_destination->empty() || !efs::is_absolute(*absolute_destination)) {
         throw std::runtime_error("Failed to resolve the cached runtime font path");
     }
-    const std::string retained_path = std::move(*absolute_destination);
+    const base::String retained_path = base::move(*absolute_destination);
 
     std::shared_ptr<const muse::ByteArray> shared_bytes = std::make_shared<muse::ByteArray>(bytes.data(), bytes.size());
 
@@ -460,7 +459,7 @@ RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
     record.info.path = retained_path;
     record.info.content_hash = content_hash_value;
     record.key = key;
-    record.bytes = std::move(shared_bytes);
+    record.bytes = base::move(shared_bytes);
 
     const std::shared_ptr<const ActiveTable> current = d.database->active_table();
     auto next_active = std::make_shared<ActiveTable>(*current);
@@ -476,14 +475,14 @@ RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
         next_active->push_back(record);
     }
 
-    std::vector<FontRecord> next_retained = d.retained_fonts;
+    base::Vec<FontRecord> next_retained = d.retained_fonts;
     next_retained.push_back(record);
 
     RuntimeFontInfo result = record.info;
     auto new_engine = create_engine(*d.database);
 
-    std::shared_ptr<const ActiveTable> published = std::move(next_active);
-    d.proxy_engine->set_engine(std::move(new_engine));
+    std::shared_ptr<const ActiveTable> published = base::move(next_active);
+    d.proxy_engine->set_engine(base::move(new_engine));
     d.database->publish(published);
     d.retained_fonts.swap(next_retained);
     d.next_font_id = font_id + 1;
@@ -491,12 +490,12 @@ RuntimeFontInfo RuntimeAssets::add_font(const std::string &source_path) {
     return result;
 }
 
-std::vector<RuntimeFontInfo> RuntimeAssets::fonts() const {
+base::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     const Impl &d = *impl_;
     d.owner.check();
 
     const std::shared_ptr<const ActiveTable> active = d.database->active_table();
-    std::vector<RuntimeFontInfo> result;
+    base::Vec<RuntimeFontInfo> result;
     result.reserve(active->size());
     for (const FontRecord &record : *active) {
         result.push_back(record.info);
@@ -504,7 +503,7 @@ std::vector<RuntimeFontInfo> RuntimeAssets::fonts() const {
     return result;
 }
 
-RuntimeSoundFontInfo RuntimeAssets::freeze_sound_font(const std::string &source_path) {
+RuntimeSoundFontInfo RuntimeAssets::freeze_sound_font(base::StrView source_path) {
     Impl &d = *impl_;
     d.owner.check();
     const auto bytes = read_resource_file(source_path, ::music::k_max_sound_font_file_bytes, "SoundFont");
@@ -522,10 +521,9 @@ RuntimeSoundFontInfo RuntimeAssets::freeze_sound_font(const std::string &source_
     if (d.retained_resource_bytes() > ::music::k_max_retained_bytes - bytes.size()) {
         throw std::runtime_error("Retained runtime resource bytes exceed the 256 MiB limit");
     }
-    const std::string destination = efs::join(d.cache_store->dir(), "soundfont_" + std::to_string(d.retained_sound_fonts.size()) + ".sf2");
+    const base::String destination = efs::join(d.cache_store->dir(), base::format("soundfont_{}.sf2", d.retained_sound_fonts.size()));
     TempFileGuard guard(destination);
-    const std::span<const std::byte> data(reinterpret_cast<const std::byte *>(bytes.data()), bytes.size());
-    if (auto wrote = efs::write_file_bytes(destination, data); !wrote) {
+    if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
         throw std::runtime_error("Failed to write retained SoundFont");
     }
     RuntimeSoundFontInfo result{destination, fingerprint};

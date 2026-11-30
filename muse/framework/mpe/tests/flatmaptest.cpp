@@ -76,14 +76,11 @@ TEST(MpeFlatMapTest, StorageSelectionAndSortedRangeTraits) {
 
     static_assert(std::is_trivially_copyable_v<FlatMapEntry<int, int>>);
     static_assert(std::is_trivially_copyable_v<ChannelMap::ChannelMapping>);
-    static_assert(TrivialMap::is_amc_storage);
-    static_assert(std::is_same_v<TrivialMap::Storage, amc::vector<FlatMapEntry<int, int>>>);
-
-    static_assert(!NonTrivialMap::is_amc_storage);
-    static_assert(std::is_same_v<NonTrivialMap::Storage, std::vector<FlatMapEntry<int, std::string>>>);
-
-    static_assert(!NestedMap::is_amc_storage);
-    static_assert(std::is_same_v<NestedMap::Storage, std::vector<FlatMapEntry<int, TrivialMap>>>);
+    static_assert(std::is_same_v<TrivialMap::Storage, base::Vec<FlatMapEntry<int, int>>>);
+    static_assert(base::is_trivially_relocatable_v<TrivialMap>);
+    static_assert(std::is_same_v<NonTrivialMap::Storage, base::Vec<FlatMapEntry<int, std::string>>>);
+    static_assert(std::is_same_v<NestedMap::Storage, base::Vec<FlatMapEntry<int, TrivialMap>>>);
+    static_assert(base::is_trivially_relocatable_v<NestedMap::value_type>);
 
     static_assert(std::is_same_v<sorted_key_t<TrivialMap>, int>);
     static_assert(std::is_same_v<sorted_value_t<TrivialMap>, int>);

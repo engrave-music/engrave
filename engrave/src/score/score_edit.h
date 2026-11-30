@@ -2,10 +2,11 @@
 // Native DOM pitch editing for the persistent engraving score.
 #pragma once
 
-#include <cstddef>
 #include <stdexcept>
-#include <string>
-#include <vector>
+
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 namespace mu::engraving {
 struct MasterScore;
@@ -19,34 +20,35 @@ namespace music {
 // affected because a linked note lives in another master region (for example
 // an excerpt) whose measure coordinates cannot be represented here.
 struct ScoreEditScope {
-    size_t part_index = 0;
-    size_t first_measure = 0;
-    size_t measure_count = 0;
+    base::usize part_index = 0;
+    base::usize first_measure = 0;
+    base::usize measure_count = 0;
     bool whole_part = false;
 };
 
 struct PitchChange {
-    std::string note_id;
+    base::String note_id;
     int pitch = 0;
 };
 
 struct NativePitchEdit {
-    std::vector<PitchChange> changes;
+    base::Vec<PitchChange> changes;
 };
 
 struct NativePitchResult {
     // Requested notes whose sounding MIDI pitch actually changed. Linked notes
     // may also have changed; they are covered by read_scopes/write_scopes.
-    size_t changed_notes = 0;
-    std::vector<ScoreEditScope> read_scopes;
-    std::vector<ScoreEditScope> write_scopes;
+    base::usize changed_notes = 0;
+    base::Vec<ScoreEditScope> read_scopes;
+    base::Vec<ScoreEditScope> write_scopes;
     bool requires_stable_structure = true;
 };
 
 struct NativeEditFailure : std::runtime_error {
-    NativeEditFailure(const std::string &message, bool poisoned) : std::runtime_error(message), poisoned_(poisoned) {}
+    NativeEditFailure(const base::String &message, bool poisoned) : std::runtime_error(message.c_str()), poisoned_(poisoned) {}
 
     bool poisoned() const noexcept { return poisoned_; }
+
 private:
     bool poisoned_;
 };

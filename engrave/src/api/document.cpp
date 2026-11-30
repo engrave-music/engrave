@@ -1,10 +1,20 @@
 #include <engrave/document.h>
 
 #include <exception>
-#include <format>
-#include <iterator>
 #include <limits>
+#include <memory>
 #include <span>
+
+#include <base/algo.h>
+#include <base/box.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
@@ -27,37 +37,39 @@ Document::Impl::~Impl() = default;
 mu::engraving::rendering::score::LayoutDataStore &Document::Impl::adopt_layout_output(mu::engraving::Score &score, LayoutOutputs &outputs) {
     using mu::engraving::rendering::score::LayoutDataStore;
     auto *existing = score.layout_data_store();
-    if (std::ranges::any_of(outputs, [existing](const auto &output) { return output.get() == existing; })) return *existing;
-    std::erase_if(outputs, [](const auto &output) { return output->score() == nullptr; });
+    if (base::any_of(outputs.begin(), outputs.end(), [existing](const auto &output) { return output.get() == existing; })) return *existing;
+    for (base::usize i = outputs.size(); i > 0; --i) {
+        if (outputs[i - 1]->score() == nullptr) outputs.erase(outputs.begin() + (i - 1));
+    }
     // reserve can fail; ownership and all live borrowers must be unchanged then.
     outputs.reserve(outputs.size() + 1);
     if (auto output = score.renderer()->take_layout_data_store(score)) {
-        outputs.push_back(std::move(output));
+        outputs.push_back(base::move(output));
         return *existing;
     }
     auto output = std::make_unique<LayoutDataStore>(score);
     auto *result = output.get();
-    outputs.push_back(std::move(output));
+    outputs.push_back(base::move(output));
     score.bind_layout_data_store(result);
     return *result;
 }
 
 Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &selection) {
     const Result<mu::engraving::Score *> selected = select_score(master, selection);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     if ((*selected)->is_master()) return -1;
     const std::vector<mu::engraving::Excerpt *> &excerpts = master.excerpts();
-    for (std::size_t index = 0; index < excerpts.size(); ++index) {
+    for (base::usize index = 0; index < excerpts.size(); ++index) {
         if (excerpts[index] && excerpts[index]->excerpt_score() == *selected) return static_cast<int>(index);
     }
-    return std::unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
+    return base::Unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
 }
 
-std::unique_ptr<Document> Document::Impl::make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
-                                               music::ScoreAudioMixDefaults audio_defaults, std::vector<Diagnostic> diagnostics) {
-    auto impl = std::make_unique<Impl>();
+base::Box<Document> Document::Impl::make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
+                                         music::ScoreAudioMixDefaults audio_defaults, base::Vec<Diagnostic> diagnostics) {
+    auto impl = base::make_box<Impl>();
     impl->engine = engine;
-    impl->project = std::move(project);
+    impl->project = base::move(project);
     impl->project->master_score()->invalidate_repeat_list();
     impl->project->master_score()->init_automation();
     impl->bind_layout_boundary(*impl->project->master_score(), impl->layout_outputs);
@@ -65,12 +77,12 @@ std::unique_ptr<Document> Document::Impl::make(const std::shared_ptr<EngineState
         score->layout_state.font_generation = engine->font_generation;
         score->layout_state.revision = impl->revision;
     }
-    impl->audio_defaults = std::move(audio_defaults);
-    impl->diagnostics = std::move(diagnostics);
+    impl->audio_defaults = base::move(audio_defaults);
+    impl->diagnostics = base::move(diagnostics);
     // Every path that produces a document (open, create, and later a restore) hands
     // out ids here, so that an element always has one before a caller can name it.
     assign_missing_ids(*impl->project->master_score());
-    return std::unique_ptr<Document>(new Document(std::move(impl)));
+    return base::make_box<Document>(Document::PrivateTag{}, base::move(impl));
 }
 
 void Document::Impl::bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs) {
@@ -117,7 +129,7 @@ void Document::Impl::discard_layout_output(mu::engraving::Score &score) {
         score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
 }
 
-Document::Document(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+Document::Document(PrivateTag, base::Box<Impl> impl) : impl_(base::move(impl)) {}
 
 mu::engraving::MasterScore *DocumentAccess::master_score(Document &document) { return document.impl_->project->master_score(); }
 
@@ -129,25 +141,25 @@ Document::~Document() {
     impl_->engine->check_thread();
     auto engine = impl_->engine;
     impl_.reset();
-    EngineState::release(std::move(engine));
+    EngineState::release(base::move(engine));
 }
 
-Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> cancelled, std::size_t byte_limit,
-                                                                  std::optional<std::size_t> checkpoint_name_size) const {
+Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> cancelled, base::usize byte_limit,
+                                                                  base::Optional<base::usize> checkpoint_name_size) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return cancelled(); };
     if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> std::unexpected<Error> {
+    const auto stopped = [&]() -> base::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return std::unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
-        return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
+            return base::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
+        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
     try {
         if (!budget.poll()) return stopped();
         auto &master = *project->master_score();
         auto remaining = byte_limit;
-        const auto reserve = [&](std::size_t count, std::size_t width = 1) {
+        const auto reserve = [&](base::usize count, base::usize width = 1) {
             if (count > remaining / width) return false;
             remaining -= count * width;
             return true;
@@ -168,23 +180,23 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> 
                 return stopped();
         }
         budget.output = remaining;
-        budget.archive_entry = std::min<std::size_t>(remaining, max_uncompressed_file_bytes);
+        budget.archive_entry = base::min<base::usize>(remaining, max_uncompressed_file_bytes);
         // XML escaping and temporary entry buffers also consume working memory.
-        budget.working = 16 * static_cast<std::uint64_t>(remaining);
+        budget.working = 16 * static_cast<base::u64>(remaining);
         Snapshot snapshot;
         auto exported = music::export_native_score(*engine->context, project, "mscz",
                                                    music::ExportOptions{.transaction_snapshot = true, .compress = false});
         if (!budget.poll()) return stopped();
         if (!exported)
-            return std::unexpected(Error{ErrorCode::IO, std::format("cannot capture the snapshot: {}", exported.error().message)});
-        snapshot.bytes = *std::move(exported);
+            return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", exported.error().message)});
+        snapshot.bytes = base::move(*exported);
         // Restore reads each snapshot entry at most once, so the central directory
         // bounds its decompression budget without inflating any entry.
-        muse::io::ByteView buffer(std::span(reinterpret_cast<const std::uint8_t *>(snapshot.bytes.data()), snapshot.bytes.size()));
+        muse::io::ByteView buffer(std::span(reinterpret_cast<const base::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
         buffer.open(muse::io::IODevice::READ_ONLY);
         muse::ZipReader zip(&buffer);
         if (zip.file_info_list().empty() || zip.has_error())
-            return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
+            return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
         if (!budget.poll()) return stopped();
         snapshot.meta.runtime_tempo = master.runtime_tempo_state();
         snapshot.meta.source_revision = master.source_revision();
@@ -202,25 +214,25 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(FnRef<bool()> 
         return stopped();
     } catch (const std::exception &error) {
         if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return std::unexpected(Error{ErrorCode::IO, std::format("cannot capture the snapshot: {}", error.what())});
+        return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", error.what())});
     }
 }
 
-Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(FnRef<bool()> cancelled, std::size_t byte_limit) const {
+Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(FnRef<bool()> cancelled, base::usize byte_limit) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return cancelled(); };
     if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> std::unexpected<Error> {
+    const auto stopped = [&]() -> base::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return std::unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
-        return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
+            return base::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
+        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
     try {
         if (!budget.poll()) return stopped();
         auto &master = *project->master_score();
         auto remaining = byte_limit;
-        const auto reserve = [&](std::size_t count, std::size_t width = 1) {
+        const auto reserve = [&](base::usize count, base::usize width = 1) {
             if (count > remaining / width) return false;
             remaining -= count * width;
             return true;
@@ -239,14 +251,14 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
                 return stopped();
         }
         budget.output = remaining;
-        budget.archive_entry = std::min<std::size_t>(remaining, max_uncompressed_file_bytes);
-        budget.working = 16 * static_cast<std::uint64_t>(remaining);
+        budget.archive_entry = base::min<base::usize>(remaining, max_uncompressed_file_bytes);
+        budget.working = 16 * static_cast<base::u64>(remaining);
         auto archived = music::capture_memory_snapshot(project);
         if (!budget.poll()) return stopped();
         if (!archived)
-            return std::unexpected(Error{ErrorCode::IO, std::format("cannot capture the snapshot: {}", archived.error().message)});
+            return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", archived.error().message)});
         RollbackSnapshot snapshot;
-        snapshot.archive = *std::move(archived);
+        snapshot.archive = base::move(*archived);
         snapshot.meta.runtime_tempo = master.runtime_tempo_state();
         snapshot.meta.source_revision = master.source_revision();
         snapshot.meta.saved_revision = master.saved_revision();
@@ -262,38 +274,40 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
         return stopped();
     } catch (const std::exception &error) {
         if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return std::unexpected(Error{ErrorCode::IO, std::format("cannot capture the snapshot: {}", error.what())});
+        return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", error.what())});
     }
 }
 
-Result<void> Document::checkpoint(std::string_view name, FnRef<bool()> cancelled) {
+Result<void> Document::checkpoint(base::StrView name, FnRef<bool()> cancelled) {
     impl_->engine->check_thread();
     if (impl_->poisoned)
-        return std::unexpected(Error{.code = ErrorCode::POISONED,
-                                     .message = "restore_checkpoint or reopen the document before taking a checkpoint",
-                                     .poisoned = true});
+        return base::Unexpected(Error{.code = ErrorCode::POISONED,
+                                      .message = "restore_checkpoint or reopen the document before taking a checkpoint",
+                                      .poisoned = true});
     auto available = impl_->checkpoint_byte_limit;
     for (const auto &entry : impl_->checkpoints) {
         if (entry.name == name) continue;
-        if (entry.byte_count > available) return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "checkpoint byte limit exceeded"});
+        if (entry.byte_count > available) return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "checkpoint byte limit exceeded"});
         available -= entry.byte_count;
     }
     auto captured = impl_->capture_snapshot(cancelled, available, name.size());
-    if (!captured) return std::unexpected(captured.error());
+    if (!captured) return base::Unexpected(captured.error());
     const auto byte_count = captured->byte_count;
-    Impl::Checkpoint saved{.name = std::string(name), .snapshot = std::move(*captured), .byte_count = byte_count};
-    auto found = std::ranges::find(impl_->checkpoints, name, &Impl::Checkpoint::name);
+    Impl::Checkpoint saved{.name = base::String(name), .snapshot = base::move(*captured), .byte_count = byte_count};
+    auto found =
+        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
     if (found == impl_->checkpoints.end())
-        impl_->checkpoints.push_back(std::move(saved));
+        impl_->checkpoints.push_back(base::move(saved));
     else
-        *found = std::move(saved);
+        *found = base::move(saved);
     return {};
 }
 
-Result<void> Document::restore_checkpoint(std::string_view name) {
+Result<void> Document::restore_checkpoint(base::StrView name) {
     impl_->engine->check_thread();
-    const auto found = std::ranges::find(impl_->checkpoints, name, &Impl::Checkpoint::name);
-    if (found == impl_->checkpoints.end()) return std::unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
+    const auto found =
+        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
+    if (found == impl_->checkpoints.end()) return base::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
     return impl_->restore_snapshot(found->snapshot, true);
 }
 
@@ -303,7 +317,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
     auto &master = *restored->master_score();
     const auto scores = master.score_list();
     if (scores.size() != meta.versions.size())
-        return std::unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
+        return base::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
     auto versions = meta.versions.begin();
     for (auto *score : scores) {
         score->set_mscore_version(muse::String(std::u16string_view(versions->version)));
@@ -326,7 +340,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
         score->invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
     }
     // The old project needs its layout stores throughout DOM teardown.
-    project = std::move(restored);
+    project = base::move(restored);
     layout_outputs.swap(restored_outputs);
     revision = restored_revision;
     poisoned = false;
@@ -334,65 +348,66 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
 }
 
 Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool advance_revision) try {
-    if (advance_revision && revision == std::numeric_limits<std::uint64_t>::max())
-        return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
+    if (advance_revision && revision == std::numeric_limits<base::u64>::max())
+        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
     auto restored = music::load_native_score(*engine->context, snapshot.bytes, "mscz", true);
-    if (!restored) return std::unexpected(Error{ErrorCode::IO, std::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(*std::move(restored), snapshot.meta, advance_revision);
+    if (!restored) return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", restored.error().message)});
+    return apply_restored_project(base::move(*restored), snapshot.meta, advance_revision);
 } catch (const std::exception &error) {
-    return std::unexpected(Error{ErrorCode::IO, std::format("cannot restore the snapshot: {}", error.what())});
+    return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {
-    return std::unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
+    return base::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
 }
 
 Result<void> Document::Impl::restore_rollback_snapshot(const RollbackSnapshot &snapshot) try {
     auto restored = music::load_memory_snapshot(*engine->context, snapshot.archive);
-    if (!restored) return std::unexpected(Error{ErrorCode::IO, std::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(*std::move(restored), snapshot.meta, false);
+    if (!restored) return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", restored.error().message)});
+    return apply_restored_project(base::move(*restored), snapshot.meta, false);
 } catch (const std::exception &error) {
-    return std::unexpected(Error{ErrorCode::IO, std::format("cannot restore the snapshot: {}", error.what())});
+    return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {
-    return std::unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
+    return base::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
 }
 
-Result<void> Document::drop_checkpoint(std::string_view name) {
+Result<void> Document::drop_checkpoint(base::StrView name) {
     impl_->engine->check_thread();
-    const auto found = std::ranges::find(impl_->checkpoints, name, &Impl::Checkpoint::name);
-    if (found == impl_->checkpoints.end()) return std::unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
+    const auto found =
+        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
+    if (found == impl_->checkpoints.end()) return base::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
     impl_->checkpoints.erase(found);
     return {};
 }
 
-std::uint64_t Document::revision() const {
+base::u64 Document::revision() const {
     impl_->engine->check_thread();
     return impl_->revision;
 }
 
-const std::vector<Diagnostic> &Document::diagnostics() const {
+const base::Vec<Diagnostic> &Document::diagnostics() const {
     impl_->engine->check_thread();
     return impl_->diagnostics;
 }
 
-Result<std::vector<std::byte>> Document::export_score(const ExportOptions &options) {
+Result<base::Vec<base::u8>> Document::export_score(const ExportOptions &options) {
     auto result = export_score_with_warnings(options);
-    if (!result) return std::unexpected(std::move(result.error()));
+    if (!result) return base::Unexpected(base::move(result.error()));
     if (!result->warnings.empty()) {
         Error error{ErrorCode::UNSUPPORTED, "this export has warnings; use export_score_with_warnings"};
-        error.export_warnings = std::move(result->warnings);
-        return std::unexpected(std::move(error));
+        error.export_warnings = base::move(result->warnings);
+        return base::Unexpected(base::move(error));
     }
-    return std::move(result->bytes);
+    return base::move(result->bytes);
 }
 
 Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &options) {
     impl_->engine->check_thread();
     const bool native = options.format == Format::MSCZ || options.format == Format::MSCX;
     if (native && impl_->poisoned)
-        return std::unexpected(
+        return base::Unexpected(
             Error{.code = ErrorCode::POISONED, .message = "restore_checkpoint or reopen the document before saving", .poisoned = true});
 
     if (options.capture.cancelled && options.capture.cancelled())
-        return std::unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
+        return base::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
     const char *name = nullptr;
     switch (options.format) {
         case Format::MSCZ: name = "mscz"; break;
@@ -403,19 +418,19 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         case Format::MNX:
         case Format::GUITAR_PRO:
         default:
-            return std::unexpected(Error{ErrorCode::UNSUPPORTED, std::format("the engine does not write {}", to_string(options.format))});
+            return base::Unexpected(Error{ErrorCode::UNSUPPORTED, base::format("the engine does not write {}", to_string(options.format))});
     }
     if (options.native_version != "5.00" && (!native || options.native_version != "4.70")) {
         Error error{ErrorCode::UNSUPPORTED,
-                    std::format("native score version '{}' is not supported for {}", options.native_version, to_string(options.format))};
+                    base::format("native score version '{}' is not supported for {}", options.native_version, to_string(options.format))};
         error.export_warnings.push_back({"B470_UNSUPPORTED_TARGET", "Cannot write the requested score version.",
                                          ExportWarningObject{"request", "version:" + options.native_version}});
-        return std::unexpected(std::move(error));
+        return base::Unexpected(base::move(error));
     }
     const auto excerpt = excerpt_id_of(*impl_->project->master_score(), options.score);
-    if (!excerpt) return std::unexpected(excerpt.error());
+    if (!excerpt) return base::Unexpected(excerpt.error());
     const auto selected = select_score(*impl_->project->master_score(), options.score);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     if (!native && options.format != Format::MIDI) impl_->ensure_layout(**selected);
     music::ExportOptions backend;
     backend.excerpt_id = *excerpt;
@@ -426,14 +441,14 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         if (options.native_version == "4.70")
             return write470::export_score(*impl_->engine->context, impl_->project, **selected, name, backend);
         auto data = music::export_native_score(*impl_->engine->context, impl_->project, name, backend);
-        if (!data) return std::unexpected(std::move(data.error()));
-        const auto *bytes = reinterpret_cast<const std::byte *>(data->data());
-        return ExportOutput{std::vector<std::byte>(bytes, bytes + data->size()), {}};
+        if (!data) return base::Unexpected(base::move(data.error()));
+        const auto *bytes = reinterpret_cast<const base::u8 *>(data->data());
+        return ExportOutput{base::Vec<base::u8>(bytes, bytes + data->size()), {}};
     }
     const auto cancelled_poll = [&]() -> bool { return options.capture.cancelled && options.capture.cancelled(); };
     muse::io::WriteBudget budget;
-    budget.output = options.capture.max_bytes;
-    budget.working = options.capture.max_working_bytes;
+    if (options.capture.max_bytes) budget.output = *options.capture.max_bytes;
+    if (options.capture.max_working_bytes) budget.working = *options.capture.max_working_bytes;
     if (options.capture.cancelled) {
         budget.cancelled = muse::FnRef<bool() const>(cancelled_poll);
     }
@@ -441,11 +456,11 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         budget.working = default_score_capture_working_bytes(*budget.output);
     }
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> std::unexpected<Error> {
+    const auto stopped = [&]() -> base::Unexpected<Error> {
         if (budget.callback_error) std::rethrow_exception(budget.callback_error);
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return std::unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
-        return std::unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
+            return base::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
+        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
     std::exception_ptr caught;
     try {
@@ -456,10 +471,10 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
             return result;
         }
         auto data = music::export_native_score(*impl_->engine->context, impl_->project, name, backend);
-        if (!data) return std::unexpected(std::move(data.error()));
+        if (!data) return base::Unexpected(base::move(data.error()));
         if (!budget.poll() || !budget.output_size(data->size())) return stopped();
-        const auto *bytes = reinterpret_cast<const std::byte *>(data->data());
-        return ExportOutput{std::vector<std::byte>(bytes, bytes + data->size()), {}};
+        const auto *bytes = reinterpret_cast<const base::u8 *>(data->data());
+        return ExportOutput{base::Vec<base::u8>(bytes, bytes + data->size()), {}};
     } catch (...) {
         caught = std::current_exception();
     }

@@ -62,9 +62,9 @@ static void remove_public_item(EngravingItem *item) {
     engrave::assign_missing_ids(master);
     engrave::api::EditContext context(master);
     auto prepared = engrave::api::prepare(context, engrave::Remove{engrave::from_engine(item->eid())});
-    ASSERT_TRUE(prepared) << prepared.error().message;
+    ASSERT_TRUE(prepared) << prepared.error().message.c_str();
     const auto result = (*prepared)(context);
-    ASSERT_TRUE(result) << result.error().message;
+    ASSERT_TRUE(result) << result.error().message.c_str();
 }
 
 struct EngravingPartsTests : ::testing::Test {

@@ -53,29 +53,29 @@ TEST(FlatIntervalIndex, EmptyAndSingleInterval) {
     EXPECT_TRUE(idx.find_overlapping(0, 100).empty());
     EXPECT_TRUE(idx.find_contained(0, 100).empty());
 
-    IntervalList single = {Interval(10, 20, 42)};
+    IntervalList single = IntervalList::of(Interval(10, 20, 42));
     idx.build(std::move(single));
     EXPECT_FALSE(idx.empty());
     EXPECT_EQ(idx.size(), 1u);
 
     // Point queries on boundaries and interior.
     EXPECT_TRUE(idx.find_overlapping(9, 9).empty());
-    EXPECT_EQ(idx.find_overlapping(10, 10), (IntervalList{Interval(10, 20, 42)}));
-    EXPECT_EQ(idx.find_overlapping(15, 15), (IntervalList{Interval(10, 20, 42)}));
-    EXPECT_EQ(idx.find_overlapping(20, 20), (IntervalList{Interval(10, 20, 42)}));
+    EXPECT_EQ(idx.find_overlapping(10, 10), IntervalList::of(Interval(10, 20, 42)));
+    EXPECT_EQ(idx.find_overlapping(15, 15), IntervalList::of(Interval(10, 20, 42)));
+    EXPECT_EQ(idx.find_overlapping(20, 20), IntervalList::of(Interval(10, 20, 42)));
     EXPECT_TRUE(idx.find_overlapping(21, 21).empty());
 
     // Touching and partial overlaps.
     EXPECT_TRUE(idx.find_overlapping(0, 9).empty());
-    EXPECT_EQ(idx.find_overlapping(0, 10), (IntervalList{Interval(10, 20, 42)}));
-    EXPECT_EQ(idx.find_overlapping(20, 30), (IntervalList{Interval(10, 20, 42)}));
+    EXPECT_EQ(idx.find_overlapping(0, 10), IntervalList::of(Interval(10, 20, 42)));
+    EXPECT_EQ(idx.find_overlapping(20, 30), IntervalList::of(Interval(10, 20, 42)));
     EXPECT_TRUE(idx.find_overlapping(21, 30).empty());
-    EXPECT_EQ(idx.find_overlapping(12, 18), (IntervalList{Interval(10, 20, 42)}));
-    EXPECT_EQ(idx.find_overlapping(5, 25), (IntervalList{Interval(10, 20, 42)}));
+    EXPECT_EQ(idx.find_overlapping(12, 18), IntervalList::of(Interval(10, 20, 42)));
+    EXPECT_EQ(idx.find_overlapping(5, 25), IntervalList::of(Interval(10, 20, 42)));
 
     // Containment checks.
-    EXPECT_EQ(idx.find_contained(10, 20), (IntervalList{Interval(10, 20, 42)}));
-    EXPECT_EQ(idx.find_contained(5, 25), (IntervalList{Interval(10, 20, 42)}));
+    EXPECT_EQ(idx.find_contained(10, 20), IntervalList::of(Interval(10, 20, 42)));
+    EXPECT_EQ(idx.find_contained(5, 25), IntervalList::of(Interval(10, 20, 42)));
     EXPECT_TRUE(idx.find_contained(11, 20).empty());
     EXPECT_TRUE(idx.find_contained(10, 19).empty());
 }
@@ -88,14 +88,14 @@ TEST(FlatIntervalIndex, ReversedConstructionAndZeroLengthIntervals) {
 
     Interval zero(15, 15, 2);
     Interval zero_dup(15, 15, 3);
-    Index idx({reversed, zero, zero_dup});
+    Index idx(IntervalList::of(reversed, zero, zero_dup));
 
-    EXPECT_EQ(idx.find_overlapping(15, 15), (IntervalList{reversed, zero, zero_dup}));
-    EXPECT_EQ(idx.find_overlapping(14, 14), (IntervalList{reversed}));
-    EXPECT_EQ(idx.find_overlapping(16, 16), (IntervalList{reversed}));
-    EXPECT_EQ(idx.find_contained(15, 15), (IntervalList{zero, zero_dup}));
-    EXPECT_EQ(idx.find_contained(10, 15), (IntervalList{zero, zero_dup}));
-    EXPECT_EQ(idx.find_contained(10, 20), (IntervalList{reversed, zero, zero_dup}));
+    EXPECT_EQ(idx.find_overlapping(15, 15), IntervalList::of(reversed, zero, zero_dup));
+    EXPECT_EQ(idx.find_overlapping(14, 14), IntervalList::of(reversed));
+    EXPECT_EQ(idx.find_overlapping(16, 16), IntervalList::of(reversed));
+    EXPECT_EQ(idx.find_contained(15, 15), IntervalList::of(zero, zero_dup));
+    EXPECT_EQ(idx.find_contained(10, 15), IntervalList::of(zero, zero_dup));
+    EXPECT_EQ(idx.find_contained(10, 20), IntervalList::of(reversed, zero, zero_dup));
 }
 
 TEST(FlatIntervalIndex, TrimmedInvertedIntervalsPreserveClosedSemantics) {
@@ -108,16 +108,16 @@ TEST(FlatIntervalIndex, TrimmedInvertedIntervalsPreserveClosedSemantics) {
 
     Interval early(0, 1, 6);
     Interval normal(100, 150, 8);
-    Index idx({early, trimmed, normal});
+    Index idx(IntervalList::of(early, trimmed, normal));
 
-    EXPECT_EQ(idx.find_overlapping(99, 100), (IntervalList{trimmed, normal}));
-    EXPECT_EQ(idx.find_overlapping(100, 120), (IntervalList{normal}));
+    EXPECT_EQ(idx.find_overlapping(99, 100), IntervalList::of(trimmed, normal));
+    EXPECT_EQ(idx.find_overlapping(100, 120), IntervalList::of(normal));
     EXPECT_EQ(idx.find_overlapping(90, 99), IntervalList{});
-    EXPECT_EQ(idx.find_contained(99, 99), (IntervalList{trimmed}));
-    EXPECT_EQ(idx.find_contained(90, 99), (IntervalList{trimmed}));
-    EXPECT_EQ(idx.find_contained(99, 100), (IntervalList{trimmed}));
+    EXPECT_EQ(idx.find_contained(99, 99), IntervalList::of(trimmed));
+    EXPECT_EQ(idx.find_contained(90, 99), IntervalList::of(trimmed));
+    EXPECT_EQ(idx.find_contained(99, 100), IntervalList::of(trimmed));
     EXPECT_EQ(idx.find_contained(101, 150), IntervalList{});
-    EXPECT_EQ(idx.find_contained(100, 150), (IntervalList{trimmed, normal}));
+    EXPECT_EQ(idx.find_contained(100, 150), IntervalList::of(trimmed, normal));
 
     // Overflow-safe bound near INT_MAX with a trimmed interval.
     constexpr int kMax = std::numeric_limits<int>::max();
@@ -125,9 +125,9 @@ TEST(FlatIntervalIndex, TrimmedInvertedIntervalsPreserveClosedSemantics) {
     near_max.start = kMax;
     near_max.stop = kMax - 1;
     near_max.value = 9;
-    Index max_idx({near_max});
-    EXPECT_EQ(max_idx.find_contained(kMax - 1, kMax - 1), (IntervalList{near_max}));
-    EXPECT_EQ(max_idx.find_contained(kMax - 2, kMax), (IntervalList{near_max}));
+    Index max_idx(IntervalList::of(near_max));
+    EXPECT_EQ(max_idx.find_contained(kMax - 1, kMax - 1), IntervalList::of(near_max));
+    EXPECT_EQ(max_idx.find_contained(kMax - 2, kMax), IntervalList::of(near_max));
 }
 
 TEST(FlatIntervalIndex, DeepOverlappingLongSpanPastManyShortSpans) {
@@ -143,15 +143,12 @@ TEST(FlatIntervalIndex, DeepOverlappingLongSpanPastManyShortSpans) {
     Index idx(IntervalList{items});
 
     const auto got_late = idx.find_overlapping(500'000, 500'010);
-    const IntervalList expected_late = {
-        Interval(0, 1'000'000, 999),
-        Interval(499'995, 500'005, 1000),
-        Interval(500'010, 500'020, 1001),
-    };
+    const IntervalList expected_late =
+        IntervalList::of(Interval(0, 1'000'000, 999), Interval(499'995, 500'005, 1000), Interval(500'010, 500'020, 1001));
     EXPECT_EQ(got_late, expected_late);
 
     const auto got_gap = idx.find_overlapping(600'000, 600'100);
-    EXPECT_EQ(got_gap, (IntervalList{Interval(0, 1'000'000, 999)}));
+    EXPECT_EQ(got_gap, IntervalList::of(Interval(0, 1'000'000, 999)));
 
     const auto got_mid = idx.find_overlapping(210, 232);
     EXPECT_EQ(got_mid, naive_overlapping(items, 210, 232));
@@ -186,7 +183,7 @@ TEST(FlatIntervalIndex, BlockBoundarySizesAndOutputBufferReuse) {
         }
     }
 
-    Index idx({Interval(1, 5, 1), Interval(6, 10, 2)});
+    Index idx(IntervalList::of(Interval(1, 5, 1), Interval(6, 10, 2)));
     idx.clear();
     EXPECT_TRUE(idx.empty());
     EXPECT_EQ(idx.size(), 0u);

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <atomic>
-#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <mutex>
-#include <thread>
-#include <vector>
+
+#include <base/sync.h>
+#include <base/thread.h>
+#include <base/vec.h>
 
 #include "global/fn.h"
 #include "global/pollwait.h"
@@ -60,10 +60,10 @@ private:
     void loop(std::size_t index);
     std::exception_ptr end_block_locked();
 
-    mutable std::mutex mutex_;
+    mutable base::Mutex mutex_;
     muse::PollWait drained_;
-    std::condition_variable work_cv_;
-    std::vector<std::thread> threads_;
+    base::CondVar work_cv_;
+    base::Vec<base::Thread> threads_;
     std::atomic<bool> stop_{false};
     // Coordinator-only.
     bool in_flight_ = false;

@@ -1,9 +1,7 @@
 // Evidence cases of EnterNotes, SetPitch, SetDuration and Remove.
 
 #include <algorithm>
-#include <format>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,7 +33,7 @@ using Matcher = muse::UniqueFn<bool(const EngravingObject &) const>;
 // What a removal needs to know about the element it took out.
 struct Removal {
     ElementId target;
-    std::optional<SegmentAddress> at; // where the chord or rest, or the note's chord, sat
+    base::Optional<SegmentAddress> at; // where the chord or rest, or the note's chord, sat
     Fraction length;
     std::vector<int> remaining;    // what the chord keeps when one of its notes goes
     std::vector<ElementId> linked; // the copies linked to the target
@@ -49,7 +47,7 @@ bool same(Fraction left, Fraction right) { return left.num * right.den == right.
 Measure &measure_of(Score &score, std::size_t index) {
     Measure *measure = score.first_measure();
     for (std::size_t i = 0; i < index && measure; ++i) measure = measure->next_measure();
-    if (!measure) throw std::invalid_argument(std::format("the score has no measure {}", index));
+    if (!measure) throw std::invalid_argument(to_std(base::format("the score has no measure {}", index)));
     return *measure;
 }
 
@@ -80,7 +78,7 @@ SegmentAddress address_of(const mu::engraving::ChordRest &cr) {
 
 Segment &segment_of(Document &document, const SegmentAddress &address) {
     const Result<Resolved> found = resolve(master_of(document), Address{address});
-    if (!found) throw std::invalid_argument(found.error().message);
+    if (!found) throw std::invalid_argument(found.error().message.c_str());
     return *mu::engraving::to_segment(found->object);
 }
 
@@ -122,18 +120,18 @@ std::string expect_entered(Document &document, const SegmentAddress &address, Fr
     return pitches_of(*item) == pitches ? std::string{} : "the entered chord has other pitches";
 }
 
-std::string expect_pitch(Document &document, const ElementId &id, int pitch, std::optional<int> tpc, const std::vector<int> others) {
+std::string expect_pitch(Document &document, const ElementId &id, int pitch, base::Optional<int> tpc, const std::vector<int> others) {
     EngravingObject *object = find(document, id);
     if (!object) return "the note is gone";
     if (!object->is_note()) return "the id no longer names a note";
     Note &note = *mu::engraving::to_note(object);
-    if (note.pitch() != pitch) return std::format("the pitch is {} and not {}", note.pitch(), pitch);
+    if (note.pitch() != pitch) return to_std(base::format("the pitch is {} and not {}", note.pitch(), pitch));
     // The engine's own spelling of that pitch at that position, unless the request gave one.
-    if (note.tpc1() != tpc.value_or(note.tpc1default(pitch))) return "the concert spelling is another one";
+    if (note.tpc1() != (tpc ? *tpc : note.tpc1default(pitch))) return "the concert spelling is another one";
     if (note.staff()->transpose(note.chord()->tick()).is_zero() && note.tpc2() != note.tpc1())
         return "the written spelling differs on a staff that does not transpose";
     for (const int other : others) {
-        if (!std::ranges::contains(pitches_of(note), other)) return std::format("the chord lost its pitch {}", other);
+        if (!std::ranges::contains(pitches_of(note), other)) return to_std(base::format("the chord lost its pitch {}", other));
     }
     // The engine changes the pitch of every linked note with the one it was given.
     for (const EngravingObject *linked : note.link_list()) {
@@ -146,7 +144,7 @@ std::string expect_pitch(Document &document, const ElementId &id, int pitch, std
 // --- the cases ------------------------------------------------------------------
 
 OpCase enter_case(std::string name, std::string fixture, std::size_t measure, std::int32_t staff, std::int32_t voice, Fraction offset,
-                  Fraction duration, std::vector<Pitch> pitches,
+                  Fraction duration, base::Vec<Pitch> pitches,
                   muse::UniqueFn<std::string(Document &, const SegmentAddress &) const> expect) {
     struct Shared {
         SegmentAddress at;
@@ -157,9 +155,9 @@ OpCase enter_case(std::string name, std::string fixture, std::size_t measure, st
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, measure, staff, voice, offset, duration, pitches](Document &document) {
+            [shared, measure, staff, voice, offset, duration, pitches = base::move(pitches)](Document &document) {
                 shared->at = address_in(master_of(document), measure, staff, voice, offset);
-                return Batch{{EnterNotes{shared->at, duration, pitches}}};
+                return Batch{base::Vec<Op>::of(Op{EnterNotes{shared->at, duration, pitches}})};
             },
         .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
                                                        const Fingerprint &) { return expect(document, shared->at); },
@@ -167,7 +165,7 @@ OpCase enter_case(std::string name, std::string fixture, std::size_t measure, st
 }
 
 // One pitch change of the first note that matches; the check reads the note and its links.
-OpCase pitch_case(std::string name, std::string fixture, int pitch, std::optional<int> tpc, Matcher match = {}) {
+OpCase pitch_case(std::string name, std::string fixture, int pitch, base::Optional<int> tpc, Matcher match = {}) {
     struct Shared {
         ElementId note;
         std::vector<int> others; // what the rest of the chord keeps
@@ -183,7 +181,7 @@ OpCase pitch_case(std::string name, std::string fixture, int pitch, std::optiona
                 const Note &note = *mu::engraving::to_note(&element(document, shared->note));
                 shared->others = pitches_of(note);
                 std::erase(shared->others, note.pitch());
-                return Batch{{SetPitch{shared->note, pitch, tpc}}};
+                return Batch{base::Vec<Op>::of(Op{SetPitch{shared->note, pitch, tpc}})};
             },
         .expect = [shared, pitch, tpc](Document &document, const Fingerprint &,
                                        const Fingerprint &) { return expect_pitch(document, shared->note, pitch, tpc, shared->others); },
@@ -205,7 +203,7 @@ OpCase duration_case(std::string name, std::string fixture, std::string type, Fr
             [shared, type, duration, match = std::move(match)](Document &document) {
                 shared->chord_rest = find_id(document, type, match);
                 shared->at = address_of(*mu::engraving::to_chord_rest(&element(document, shared->chord_rest)));
-                return Batch{{SetDuration{shared->chord_rest, duration}}};
+                return Batch{base::Vec<Op>::of(Op{SetDuration{shared->chord_rest, duration}})};
             },
         .expect =
             [shared, duration](Document &document, const Fingerprint &, const Fingerprint &) {
@@ -247,7 +245,7 @@ OpCase remove_case(std::string name, std::string fixture, std::string type, Matc
                     removal.remaining = pitches_of(*note.chord());
                     std::erase(removal.remaining, note.pitch());
                 }
-                return Batch{{Remove{removal.target}}};
+                return Batch{base::Vec<Op>::of(Op{Remove{removal.target}})};
             },
         .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
                                                        const Fingerprint &) { return expect(document, shared->removal); },
@@ -289,11 +287,12 @@ std::string expect_removed_note(Document &document, const Removal &removal) {
 const bool registered = register_cases({
     enter_case("EnterNotes rest replaces a chord", "chordline_path.mscx", 0, 0, 0, {0, 1}, {1, 4}, {},
                [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 4}, {}); }),
-    enter_case("EnterNotes chord replaces a rest", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 4}, {Pitch{60}, Pitch{64}, Pitch{67}},
+    enter_case("EnterNotes chord replaces a rest", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 4},
+               base::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67}),
                [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 4}, {60, 64, 67}); }),
-    enter_case("EnterNotes chord in a bar of rests", "chordline_path.mscx", 1, 0, 0, {0, 1}, {1, 2}, {Pitch{62}},
+    enter_case("EnterNotes chord in a bar of rests", "chordline_path.mscx", 1, 0, 0, {0, 1}, {1, 2}, base::Vec<Pitch>::of(Pitch{62}),
                [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 2}, {62}); }),
-    enter_case("EnterNotes tied across a barline", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 2}, {Pitch{65}},
+    enter_case("EnterNotes tied across a barline", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 2}, base::Vec<Pitch>::of(Pitch{65}),
                [](Document &document, const SegmentAddress &at) {
                    if (std::string problem = expect_entered(document, at, {1, 4}, {65}); !problem.empty()) return problem;
                    // The piece in the next bar is tied to the entry.
@@ -303,13 +302,14 @@ const bool registered = register_cases({
                    if (!next || next->pitch() != 65) return std::string("the tie ends on another pitch");
                    return std::string{};
                }),
-    enter_case("EnterNotes two-note chord", "hairpins_and_repeats.mscx", 1, 0, 0, {0, 1}, {1, 4}, {Pitch{60}, Pitch{63}},
+    enter_case("EnterNotes two-note chord", "hairpins_and_repeats.mscx", 1, 0, 0, {0, 1}, {1, 4},
+               base::Vec<Pitch>::of(Pitch{60}, Pitch{63}),
                [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 4}, {60, 63}); }),
 
-    pitch_case("SetPitch plain", "chordline_path.mscx", 74, std::nullopt),
+    pitch_case("SetPitch plain", "chordline_path.mscx", 74, base::nullopt),
     pitch_case("SetPitch with a spelling", "chordline_path.mscx", 63, 11),
-    pitch_case("SetPitch note of a chord", "layout_elements.mscx", 53, std::nullopt, is_pitch(52)),
-    pitch_case("SetPitch linked part", "linked_parts.mscx", 74, std::nullopt),
+    pitch_case("SetPitch note of a chord", "layout_elements.mscx", 53, base::nullopt, is_pitch(52)),
+    pitch_case("SetPitch linked part", "linked_parts.mscx", 74, base::nullopt),
 
     duration_case("SetDuration shorter", "chordline_path.mscx", "Chord", {1, 8}),
     duration_case("SetDuration longer", "chordline_path.mscx", "Chord", {1, 2}),

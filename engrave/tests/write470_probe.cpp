@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
         if (!outline || outline->excerpts.empty()) return 4;
         selection = {outline->excerpts.front().id};
     } else if (argc == 7) {
-        auto notes = (*document)->query({.types = {"Note"}});
+        auto notes = (*document)->query({.types = base::Vec<base::String>::of("Note")});
         if (!notes || notes->elements.size() != 2) return 4;
         const std::string mode(argv[6]);
         const int pitch = mode == "paired-sharp" ? 73 : 62;
@@ -57,14 +57,18 @@ int main(int argc, char **argv) {
     const auto &warnings = result ? result->warnings : result.error().export_warnings;
     music::SortedJson json = music::make_array<music::SortedJson>();
     for (const auto &warning : warnings) {
-        music::SortedJson value{{"code", warning.code}, {"message", warning.message}};
-        if (warning.object) value["object"] = music::SortedJson{{"kind", warning.object->kind}, {"id", warning.object->id}};
+        music::SortedJson value{{"code", std::string(warning.code.data(), warning.code.size())},
+                                {"message", std::string(warning.message.data(), warning.message.size())}};
+        if (warning.object)
+            value["object"] = music::SortedJson{{"kind", std::string(warning.object->kind.data(), warning.object->kind.size())},
+                                                {"id", std::string(warning.object->id.data(), warning.object->id.size())}};
         music::array_push(json, std::move(value));
     }
     std::fprintf(stdout, "%s\n", music::dump_json(json).c_str());
     if (!result) {
-        std::fprintf(stderr, "%s: %s\n", std::string(engrave::to_string(result.error().code)).c_str(), result.error().message.c_str());
+        const auto code_str = engrave::to_string(result.error().code);
+        std::fprintf(stderr, "%.*s: %s\n", static_cast<int>(code_str.size()), code_str.data(), result.error().message.c_str());
         return 2;
     }
-    return engrave::fs::write_file_bytes(argv[3], result->bytes) ? 0 : 3;
+    return engrave::fs::write_file_bytes(argv[3], result->bytes.as_span()) ? 0 : 3;
 }

@@ -4,10 +4,11 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <span>
 #include <string>
 
 #include <base/algo.h>
+#include <base/span.h>
+#include <base/traits.h>
 #include <base/utility.h>
 
 #include "global/unique_fn.h"
@@ -96,7 +97,7 @@ protected:
         for (size_t offset = 0; offset < len;) {
             if (offset && cancelled_ && cancelled_()) return 0;
             const size_t count = base::min<size_t>(4096, len - offset);
-            const std::span<const std::byte> slice(reinterpret_cast<const std::byte *>(data + offset), count);
+            const base::Span<const base::u8> slice(data + offset, count);
             if (auto wrote = file_.write_all(slice); !wrote) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot write output");
                 return 0;

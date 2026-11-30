@@ -2,8 +2,8 @@
 #pragma once
 
 //! NOTE: FlatMap (playback DoD design 4.3). Sorted contiguous (key, value) vector backed by
-//! amc::vector when FlatMapEntry<K, V> is trivially copyable and std::vector otherwise. Compatible
-//! with the sorted-range helpers in global/sortedrange.h via two-member aggregate destructuring
+//! base::Vec<FlatMapEntry<K, V>>. Compatible with the sorted-range helpers in global/sortedrange.h
+//! via two-member aggregate destructuring.
 
 #include <cstddef>
 #include <cstdint>
@@ -11,12 +11,11 @@
 #include <iterator>
 #include <limits>
 #include <stdexcept>
-#include <vector>
 
-#include <amc/vector.hpp>
 #include <base/algo.h>
 #include <base/traits.h>
 #include <base/utility.h>
+#include <base/vec.h>
 
 #include "sortedrange.h"
 
@@ -27,11 +26,9 @@ struct StoreLimit {
     const char *message = "playback buffer exceeds uint32 offset limit";
 };
 
-//! Trivially copyable payloads only: amc relocates by memcpy. Nothing on the playback path declares
-//! trivially_relocatable
 template <class T>
     requires base::is_trivially_copyable_v<T>
-using Buf = amc::vector<T>;
+using Buf = base::Vec<T>;
 
 template <class T = std::byte>
 constexpr std::uint32_t checked_grow(std::uint64_t size, std::uint64_t count) {
@@ -78,26 +75,13 @@ struct FlatMapEntry {
     }
 };
 
-namespace detail {
-template <class K, class V>
-consteval bool flat_map_is_amc_storage() {
-    if constexpr (base::is_trivially_copyable_v<K>) {
-        return base::is_trivially_copyable_v<V>;
-    } else {
-        return false;
-    }
-}
-} // namespace detail
-
 template <class K, class V, class Compare = base::Less>
 struct FlatMap {
     using key_type = K;
     using mapped_type = V;
     using value_type = FlatMapEntry<K, V>;
     using key_compare = Compare;
-    // A nontrivial key selects std::vector even when the mapped type is recursive.
-    static constexpr bool is_amc_storage = detail::flat_map_is_amc_storage<K, V>();
-    using Storage = base::conditional_t<is_amc_storage, amc::vector<value_type>, std::vector<value_type>>;
+    using Storage = base::Vec<value_type>;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
     using reference = value_type &;
@@ -157,13 +141,7 @@ struct FlatMap {
 
     key_compare key_comp() const { return comp_; }
 
-    void reserve(size_type count) {
-        if constexpr (is_amc_storage) {
-            data_.reserve(checked_grow<value_type>(0, count));
-        } else {
-            data_.reserve(count);
-        }
-    }
+    void reserve(size_type count) { data_.reserve(check_grow_total(0, count)); }
 
     iterator lower_bound(const K &key) {
         return base::lower_bound(data_.begin(), data_.end(), key,
@@ -323,11 +301,19 @@ struct FlatMap {
     bool operator>=(const FlatMap &other) const { return !(*this < other); }
 
 private:
-    void check_grow(std::uint64_t count = 1) const {
-        if constexpr (is_amc_storage) {
-            base::ignore = checked_grow<value_type>(data_.size(), count);
+    static std::uint32_t check_grow_total(std::uint64_t size, std::uint64_t count) {
+        constexpr std::uint64_t limit = std::numeric_limits<std::uint32_t>::max();
+        if (size > limit || count > limit - size) {
+            throw StoreLimit{};
         }
+        const std::uint64_t total = size + count;
+        if (total > std::numeric_limits<std::size_t>::max() / sizeof(value_type)) {
+            throw StoreLimit{};
+        }
+        return static_cast<std::uint32_t>(total);
     }
+
+    void check_grow(std::uint64_t count = 1) const { base::ignore = check_grow_total(data_.size(), count); }
 
     Storage data_;
 #if defined(_MSC_VER)
@@ -337,3 +323,11 @@ private:
 #endif
 };
 } // namespace muse
+
+namespace base {
+template <class K, class V>
+struct IsTriviallyRelocatable<muse::FlatMapEntry<K, V>> : bool_constant<is_trivially_relocatable_v<K> && is_trivially_relocatable_v<V>> {};
+
+template <class K, class V, class Compare>
+struct IsTriviallyRelocatable<muse::FlatMap<K, V, Compare>> : bool_constant<is_trivially_relocatable_v<Compare>> {};
+} // namespace base

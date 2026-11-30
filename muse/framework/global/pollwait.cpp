@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "pollwait.h"
 
-#include <chrono>
+#include <base/time.h>
+#include <base/utility.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -41,7 +42,7 @@ void PollWait::signal() {
     cv_.notify_all();
 }
 
-void PollWait::wait(std::unique_lock<std::mutex> &lock) {
+void PollWait::wait(base::UniqueLock<base::Mutex> &lock) {
 #ifdef _WIN32
     if (event_) {
         LARGE_INTEGER due;
@@ -58,5 +59,5 @@ void PollWait::wait(std::unique_lock<std::mutex> &lock) {
         return;
     }
 #endif
-    cv_.wait_for(lock, std::chrono::milliseconds(1));
+    base::ignore = cv_.wait_for(lock, base::Duration::ms(1));
 }

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <optional>
-#include <string>
 #include <tuple>
+
+#include <base/optional.h>
+#include <base/string.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -17,9 +18,9 @@ namespace engrave {
 // goes into every score of the document, a frame into the master only.  Every
 // inserted element is created in order, so OpRef{op, 0} is the first one.
 struct InsertMeasures {
-    std::optional<Ref> before;    // unset: after the last measure or frame
-    int count;                    // at least one
-    std::string kind = "Measure"; // "Measure", "VBox", "HBox", "TBox" or "FBox"
+    base::Optional<Ref> before;    // unset: after the last measure or frame
+    int count;                     // at least one
+    base::String kind = "Measure"; // "Measure", "VBox", "HBox", "TBox" or "FBox"
 };
 
 // Removes the measures from `first` to `last`, both included, and replaces their time
@@ -40,8 +41,8 @@ struct SetTimeSig {
 // when `staff` is unset.  Linked staves follow.
 struct SetKeySig {
     Ref measure;
-    int key;                  // accidentals, -7 (flats) to 7 (sharps)
-    std::optional<Ref> staff; // unset: every staff
+    int key;                   // accidentals, -7 (flats) to 7 (sharps)
+    base::Optional<Ref> staff; // unset: every staff
 };
 
 // Puts a clef before the element at `at`: a staff and voice select it within the
@@ -50,7 +51,7 @@ struct SetKeySig {
 // goes at the end of that measure, as it does when it is dropped there in the editor.
 struct InsertClef {
     EditAddress at;
-    std::string clef; // a clef type token: "G", "F", "C3", "PERC", ...
+    base::String clef; // a clef type token: "G", "F", "C3", "PERC", ...
 };
 
 // Turns one layout break of a measure or frame on or off: "line", "page", "section"
@@ -59,16 +60,16 @@ struct InsertClef {
 // for a part is set on the part's measure.
 struct SetLayoutBreak {
     Ref measure;
-    std::string kind;
+    base::String kind;
     bool on;
 };
 
 // Unset fields retain their values. A count of two restores the default pass count.
 struct SetRepeatBarlines {
     Ref measure;
-    std::optional<bool> start;
-    std::optional<bool> end;
-    std::optional<int> count;
+    base::Optional<bool> start;
+    base::Optional<bool> end;
+    base::Optional<int> count;
 };
 
 using MeasureOps = std::tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;

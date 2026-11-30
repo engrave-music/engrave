@@ -53,9 +53,9 @@ static void set_public_visibility(Part *part, bool visible) {
     engrave::assign_missing_ids(master);
     engrave::api::EditContext context(master);
     auto prepared = engrave::api::prepare(context, engrave::SetProperty{engrave::from_engine(part->eid()), "visible", visible});
-    ASSERT_TRUE(prepared) << prepared.error().message;
+    ASSERT_TRUE(prepared) << prepared.error().message.c_str();
     const auto result = (*prepared)(context);
-    ASSERT_TRUE(result) << result.error().message;
+    ASSERT_TRUE(result) << result.error().message.c_str();
 }
 
 struct EngravingSaveHiddenPartsTests : ::testing::Test {

@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+#include <base/traits.h>
+#include <base/vec.h>
 
 namespace music {
 
@@ -19,14 +18,14 @@ struct AudioOutputParams {
 };
 
 struct AudioTrackParams {
-    std::int64_t track_id = 0;
+    base::i64 track_id = 0;
     AudioOutputParams output;
     bool operator==(const AudioTrackParams &) const = default;
 };
 
 struct AudioMix {
     AudioOutputParams master;
-    std::vector<AudioTrackParams> tracks;
+    base::Vec<AudioTrackParams> tracks;
     bool operator==(const AudioMix &) const = default;
 };
 

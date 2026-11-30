@@ -22,7 +22,8 @@
 #pragma once
 
 #include <string>
-#include <thread>
+
+#include <base/thread.h>
 
 namespace muse::runtime {
 inline constexpr bool is_debug() {
@@ -33,12 +34,12 @@ inline constexpr bool is_debug() {
 #endif
 }
 
-inline std::thread::id main_thread_id() {
-    static std::thread::id main_id = std::this_thread::get_id();
+inline base::ThreadId main_thread_id() {
+    static const base::ThreadId main_id = base::this_thread::id();
     return main_id;
 }
 
-inline std::string to_string(const std::thread::id &id) { return std::to_string(std::hash<std::thread::id>{}(id)); }
+inline std::string to_string(base::ThreadId id) { return std::to_string(id.raw()); }
 
 void set_thread_name(const std::string &name);
 const std::string &thread_name();

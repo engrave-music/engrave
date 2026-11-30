@@ -7,9 +7,7 @@
 // the fingerprint, which is what a reopen has to reproduce.
 
 #include <algorithm>
-#include <format>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -71,7 +69,7 @@ Measure *measure_at(Score *score, int index) {
 }
 
 ElementId id_of(const mu::engraving::EngravingObject &object) {
-    if (!object.eid().is_valid()) throw std::invalid_argument(std::format("a {} has no id", object.type_name()));
+    if (!object.eid().is_valid()) throw std::invalid_argument(to_std(base::format("a {} has no id", object.type_name())));
     return from_engine(object.eid());
 }
 
@@ -87,7 +85,7 @@ std::size_t count_of(const Fingerprint &print, std::string_view type) {
 }
 
 bool has_id(const Fingerprint &print, const ElementId &id) {
-    const std::string prefix = to_string(id) + " ";
+    const std::string prefix = to_std(to_string(id)) + " ";
     return std::ranges::any_of(print.ids, [&prefix](const std::string &row) { return row.starts_with(prefix); });
 }
 
@@ -144,14 +142,14 @@ std::string expect_inserted(Document &document, const Fingerprint &before, const
                             int at, int count) {
     const std::vector<Score *> scores = scores_of(document);
     if (count_of(after, "Measure") != count_of(before, "Measure") + std::size_t(count) * scores.size()) {
-        return std::format("the score does not have {} more measures per part", count);
+        return to_std(base::format("the score does not have {} more measures per part", count));
     }
     for (std::size_t s = 0; s < scores.size(); ++s) {
         const Measure *moved = measure_at(scores[s], at + count);
-        if (!moved || id_of(*moved) != was[s]) return std::format("part {} lost the measure it had at {}", s, at);
+        if (!moved || id_of(*moved) != was[s]) return to_std(base::format("part {} lost the measure it had at {}", s, at));
         for (int i = 0; i < count; ++i) {
             const Measure *made = measure_at(scores[s], at + i);
-            if (!made) return std::format("part {} has no measure at {}", s, at + i);
+            if (!made) return to_std(base::format("part {} has no measure at {}", s, at + i));
             if (made->timesig() != moved->timesig()) return "an inserted measure took another time signature";
             if (has_id(before, id_of(*made))) return "an inserted measure holds an id that was taken already";
             if (!has_id(after, id_of(*made))) return "an inserted measure was given no id";
@@ -174,10 +172,10 @@ OpCase insert_case(std::string name, std::string fixture, int at, int count) {
                 shared->was.clear();
                 for (Score *score : scores_of(document)) {
                     Measure *target = measure_at(score, at);
-                    if (!target) throw std::invalid_argument(std::format("the fixture has no measure {}", at));
+                    if (!target) throw std::invalid_argument(to_std(base::format("the fixture has no measure {}", at)));
                     shared->was.push_back(id_of(*target));
                 }
-                return Batch{{InsertMeasures{.before = Ref{shared->was.front()}, .count = count}}};
+                return Batch{base::Vec<Op>::of(Op{InsertMeasures{.before = Ref{shared->was.front()}, .count = count}})};
             },
         .expect = [shared, at,
                    count](Document &document, const Fingerprint &before,
@@ -189,7 +187,8 @@ OpCase append_frame_case() {
     return {
         .name = "InsertMeasures a frame at the end",
         .fixture = "repeat_with_2_voltas.mscx",
-        .make = [](Document &) { return Batch{{InsertMeasures{.before = std::nullopt, .count = 1, .kind = "VBox"}}}; },
+        .make =
+            [](Document &) { return Batch{base::Vec<Op>::of(Op{InsertMeasures{.before = base::nullopt, .count = 1, .kind = "VBox"}})}; },
         .expect = [](Document &document, const Fingerprint &before, const Fingerprint &after) -> std::string {
             if (count_of(after, "VBox") != count_of(before, "VBox") + 1) return "the frame count is not one higher";
             MeasureBase *last = master_of(document).last();
@@ -231,7 +230,7 @@ OpCase remove_case(std::string name, std::string fixture, int from, int count) {
                     shared->left.push_back(std::move(left));
                 }
                 const std::vector<ElementId> &master = shared->removed.front();
-                return Batch{{RemoveMeasures{master.front(), master.back()}}};
+                return Batch{base::Vec<Op>::of(Op{RemoveMeasures{master.front(), master.back()}})};
             },
         .expect = [shared, count](Document &document, const Fingerprint &before, const Fingerprint &after) -> std::string {
             const std::vector<Score *> scores = scores_of(document);
@@ -241,7 +240,7 @@ OpCase remove_case(std::string name, std::string fixture, int from, int count) {
             for (std::size_t s = 0; s < scores.size(); ++s) {
                 std::vector<ElementId> now;
                 for (Measure *measure : measures_of(scores[s])) now.push_back(id_of(*measure));
-                if (now != shared->left[s]) return std::format("part {} does not keep the measures it had", s);
+                if (now != shared->left[s]) return to_std(base::format("part {} does not keep the measures it had", s));
                 for (const ElementId &id : shared->removed[s]) {
                     if (has_id(after, id)) return "a removed measure still has its id";
                 }
@@ -285,9 +284,9 @@ OpCase time_sig_case(std::string name, std::string fixture, int at, Fraction sig
         .make =
             [shared, at, sig](Document &document) {
                 Measure *target = measure_at(&master_of(document), at);
-                if (!target) throw std::invalid_argument(std::format("the fixture has no measure {}", at));
+                if (!target) throw std::invalid_argument(to_std(base::format("the fixture has no measure {}", at)));
                 shared->tick = target->tick();
-                return Batch{{SetTimeSig{.measure = id_of(*target), .sig = sig}}};
+                return Batch{base::Vec<Op>::of(Op{SetTimeSig{.measure = id_of(*target), .sig = sig}})};
             },
         .expect = [shared, sig](Document &document, const Fingerprint &,
                                 const Fingerprint &) { return expect_time_sig(document, shared->tick, sig); },
@@ -309,13 +308,13 @@ std::string expect_key(Document &document, const mu::engraving::Fraction &tick, 
         for (std::size_t i = 0; i < now[s].size(); ++i) {
             const bool changes = staff < 0 || std::ranges::find(group, scores[s]->staff(i)) != group.end();
             const Key wanted = changes ? static_cast<Key>(key) : was[s][i];
-            if (now[s][i] != wanted) return std::format("part {} staff {} has key {}", s, i, int(now[s][i]));
+            if (now[s][i] != wanted) return to_std(base::format("part {} staff {} has key {}", s, i, int(now[s][i])));
         }
     }
     return {};
 }
 
-OpCase key_case(std::string name, std::string fixture, int at, int key, std::optional<int> staff) {
+OpCase key_case(std::string name, std::string fixture, int at, int key, base::Optional<int> staff) {
     struct Shared {
         mu::engraving::Fraction tick;
         std::vector<std::vector<Key>> was;
@@ -328,15 +327,15 @@ OpCase key_case(std::string name, std::string fixture, int at, int key, std::opt
         .make =
             [shared, at, key, staff](Document &document) {
                 Measure *target = measure_at(&master_of(document), at);
-                if (!target) throw std::invalid_argument(std::format("the fixture has no measure {}", at));
+                if (!target) throw std::invalid_argument(to_std(base::format("the fixture has no measure {}", at)));
                 shared->tick = target->tick();
                 shared->was = keys_of(document, shared->tick);
-                std::optional<Ref> which;
+                base::Optional<Ref> which;
                 if (staff) {
                     if (std::size_t(*staff) >= master_of(document).nstaves()) throw std::invalid_argument("no such staff");
                     which = id_of(*master_of(document).staff(mu::engraving::staff_idx_t(*staff)));
                 }
-                return Batch{{SetKeySig{.measure = id_of(*target), .key = key, .staff = which}}};
+                return Batch{base::Vec<Op>::of(Op{SetKeySig{.measure = id_of(*target), .key = key, .staff = which}})};
             },
         .expect = [shared, key,
                    staff](Document &document, const Fingerprint &,
@@ -357,7 +356,7 @@ std::string expect_clef(Document &document, const mu::engraving::Fraction &tick,
         for (std::size_t i = 0; i < now[s].size(); ++i) {
             const ClefType wanted = std::ranges::find(group, scores[s]->staff(i)) != group.end() ? clef : was[s][i];
             if (now[s][i] != wanted) {
-                return std::format("part {} staff {} has clef {} instead of {}", s, i, int(now[s][i]), int(wanted));
+                return to_std(base::format("part {} staff {} has clef {} instead of {}", s, i, int(now[s][i]), int(wanted)));
             }
         }
     }
@@ -379,7 +378,7 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
             [shared, at, segment, staff, clef](Document &document) {
                 Score &master = master_of(document);
                 Measure *measure = measure_at(&master, at);
-                if (!measure) throw std::invalid_argument(std::format("the fixture has no measure {}", at));
+                if (!measure) throw std::invalid_argument(to_std(base::format("the fixture has no measure {}", at)));
                 Segment *where = measure->first(SegmentType::CHORD_REST);
                 for (int i = 0; i < segment && where; ++i) where = where->next(SegmentType::CHORD_REST);
                 if (!where) throw std::invalid_argument("the measure has no such segment");
@@ -387,7 +386,7 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
                 shared->was = clefs_of(document, shared->tick);
                 const SegmentAddress address{
                     .measure = id_of(*measure), .staff = staff, .voice = 0, .tick = fraction_of(where->tick()), .kind = "ChordRest"};
-                return Batch{{InsertClef{.at = address, .clef = TConv::to_xml(clef).ascii()}}};
+                return Batch{base::Vec<Op>::of(Op{InsertClef{.at = address, .clef = TConv::to_xml(clef).ascii()}})};
             },
         .expect = [shared, staff, clef](Document &document, const Fingerprint &,
                                         const Fingerprint &) { return expect_clef(document, shared->tick, staff, clef, shared->was); },
@@ -406,10 +405,10 @@ std::string expect_break(Document &document, int at, LayoutBreakType kind, bool 
         if (!measure) return "the measure is gone";
         const bool wanted = s == 0 ? on : was[s];
         if (break_on(*measure, kind) != wanted) {
-            return std::format("part {} measure {} has its break {}", s, at, wanted ? "off" : "on");
+            return to_std(base::format("part {} measure {} has its break {}", s, at, wanted ? "off" : "on"));
         }
         if (has_break_element(*measure, kind) != wanted) {
-            return std::format("part {}: the break element does not match the flag", s);
+            return to_std(base::format("part {}: the break element does not match the flag", s));
         }
         if (wanted && kind == LayoutBreakType::PAGE && measure->line_break()) return "a line break survived a page break";
     }
@@ -430,11 +429,12 @@ OpCase break_case(std::string name, std::string fixture, int at, LayoutBreakType
                 shared->was.clear();
                 for (Score *score : scores_of(document)) {
                     const Measure *measure = measure_at(score, at);
-                    if (!measure) throw std::invalid_argument(std::format("the fixture has no measure {}", at));
+                    if (!measure) throw std::invalid_argument(to_std(base::format("the fixture has no measure {}", at)));
                     shared->was.push_back(break_on(*measure, kind));
                 }
                 Measure *target = measure_at(&master_of(document), at);
-                return Batch{{SetLayoutBreak{.measure = id_of(*target), .kind = TConv::to_xml(kind).ascii(), .on = on}}};
+                return Batch{
+                    base::Vec<Op>::of(Op{SetLayoutBreak{.measure = id_of(*target), .kind = TConv::to_xml(kind).ascii(), .on = on}})};
             },
         .expect = [shared, at, kind, on](Document &document, const Fingerprint &,
                                          const Fingerprint &) { return expect_break(document, at, kind, on, shared->was); },
@@ -454,9 +454,9 @@ const bool registered = register_cases({
     time_sig_case("SetTimeSig 3/4 over three measures", "custom_part_name.mscx", 0, Fraction{3, 4}),
     time_sig_case("SetTimeSig 6/8 from the fifth measure", "pedal.mscx", 4, Fraction{6, 8}),
 
-    key_case("SetKeySig three sharps on every staff", "linked_parts.mscx", 0, 3, std::nullopt),
+    key_case("SetKeySig three sharps on every staff", "linked_parts.mscx", 0, 3, base::nullopt),
     key_case("SetKeySig two flats on one staff", "custom_part_name.mscx", 1, -2, 0),
-    key_case("SetKeySig four flats at the third measure", "repeat_with_2_voltas.mscx", 2, -4, std::nullopt),
+    key_case("SetKeySig four flats at the third measure", "repeat_with_2_voltas.mscx", 2, -4, base::nullopt),
     key_case("SetKeySig three flats on the second staff", "layout_elements.mscx", 1, -3, 1),
     key_case("SetKeySig two sharps on the second staff", "pedal.mscx", 1, 2, 1),
 

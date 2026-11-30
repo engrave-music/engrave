@@ -37,7 +37,10 @@ cc_library(
     srcs = ["engrave/src/runtime/fs.cpp"],
     copts = ENGINE_COPTS,
     defines = ENGINE_PLATFORM_DEFINES,
-    deps = [":public_headers"],
+    deps = [
+        ":public_headers",
+        "@base",
+    ],
 )
 
 cc_library(
@@ -261,6 +264,7 @@ cc_library(
     deps = [
         ":fn_ref",
         ":hashmap",
+        "@base",
         "@glaze",
     ],
 )
@@ -382,6 +386,7 @@ cc_library(
         ":muse_global",
         ":muse_mpe",
         ":public_headers",
+        "@base",
         "@glaze",
     ],
 )
@@ -399,6 +404,7 @@ cc_library(
     deps = [
         ":engrave_core_internal",
         ":muse_audio_engine",
+        "@base",
         "@fluidsynth",
         "@glaze",
     ],
@@ -452,6 +458,7 @@ cc_library(
         "engrave/tests",
         "src/engraving/tests",
     ],
+    deps = ["@base"],
 )
 
 cc_binary(
@@ -581,6 +588,8 @@ cc_library(
     visibility = ["//visibility:private"],
     deps = [
         ":btree",
+        ":public_headers",
+        "@base",
         "@glaze",
     ],
 )
@@ -787,6 +796,7 @@ cc_binary(
     }),
     deps = [
         "@amc",
+        "@base",
         "@dyn",
         "@unordered_dense",
     ],

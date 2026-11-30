@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <condition_variable>
-#include <mutex>
+#include <base/sync.h>
 
 namespace muse {
 // A coordinator's bounded wait for state guarded by an external mutex: it
@@ -17,7 +16,7 @@ struct PollWait {
     // Call with the guarding mutex held, or after releasing it.
     void signal();
     // `lock` must hold the guarding mutex; it is released during the wait.
-    void wait(std::unique_lock<std::mutex> &lock);
+    void wait(base::UniqueLock<base::Mutex> &lock);
 private:
 #ifdef _WIN32
     // Windows rounds condition-variable timeouts up to the scheduler tick (up to
@@ -26,6 +25,6 @@ private:
     // condition variable.
     void *event_ = nullptr, *timer_ = nullptr;
 #endif
-    std::condition_variable cv_;
+    base::CondVar cv_;
 };
 } // namespace muse

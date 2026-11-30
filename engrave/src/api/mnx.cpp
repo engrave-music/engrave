@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "mnx.h"
 
+#include <stdexcept>
+#include <string_view>
+
+#include <base/utility.h>
+
 #include "engrave/src/runtime/engine_context.h"
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/masterscore.h"
@@ -11,17 +16,17 @@
 #include "importexport/mnx/internal/import/mnximporter.h"
 
 namespace engrave {
-std::expected<music::ScoreProject, std::string> open_mnx(music::EngineContext &context, const std::string &bytes) {
+base::Expected<music::ScoreProject, base::String> open_mnx(music::EngineContext &context, base::StrView bytes) {
     // MuseScore cannot target grace notes or voices with ottavas.
     const mu::iex::mnxio::model::IndexOptions options{.ottavas_respect_grace_targets = false, .ottavas_respect_voice_targets = false};
-    auto doc = mu::iex::mnxio::model::load_document(bytes, options);
-    if (!doc) return std::unexpected(std::move(doc.error().message));
+    auto doc = mu::iex::mnxio::model::load_document(std::string_view(bytes.data(), bytes.size()), options);
+    if (!doc) return base::Unexpected(base::String(doc.error().message));
     if (doc->root.global.measures.empty() || doc->root.parts.empty())
-        return std::unexpected(std::string("the score has no measures or no parts"));
+        return base::Unexpected(base::String("the score has no measures or no parts"));
     mu::engraving::ScoreLoad loading;
     auto owned = mu::engraving::EngravingProject::create(context.engraving());
     owned->set_file_info_provider(std::make_shared<mu::engraving::LocalFileInfoProvider>("Untitled.mnx"));
-    mu::iex::mnxio::MnxImporter importer(owned->master_score(), *std::move(doc));
+    mu::iex::mnxio::MnxImporter importer(owned->master_score(), base::move(*doc));
     importer.import_mnx();
     auto &project = *owned;
 

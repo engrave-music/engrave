@@ -34,14 +34,14 @@ void expect(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
 
-void save(const std::filesystem::path &path, const std::string &bytes) {
+void save(const std::filesystem::path &path, base::StrView bytes) {
     std::ofstream stream(path, std::ios::binary);
-    stream.write(bytes.data(), bytes.size());
+    stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     stream.close();
     expect(bool(stream), "Cannot write test output");
 }
 
-std::string finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
+base::String finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
     engrave::assign_missing_ids(*project->master_score());
     return music::export_native_score(context, project, "mscz", 0).value();
 }
@@ -237,7 +237,7 @@ int main(int argc, char **argv) {
             selected->ensure_layout(); // The following assertions/export include geometry.
             expect(selected->parts().size() == 1 && selected->nstaves() == 1 && selected->npages() > 0,
                    "Excerpt staff/part/layout filter failed");
-            expect(records[i].part_ids.at(0) == master->parts()[i]->id().to_std_string(), "Excerpt part ID mismatch");
+            expect(records[i].part_ids[0] == master->parts()[i]->id().to_std_string(), "Excerpt part ID mismatch");
             save(out / ("part" + std::to_string(i) + ".musicxml"), export_selection(context, selected, false));
             save(out / ("part" + std::to_string(i) + ".mid"), export_selection(context, selected, true));
             save(out / ("part" + std::to_string(i) + ".svg"), music::render_score(context, selected, "svg", 0).value());
@@ -280,11 +280,13 @@ int main(int argc, char **argv) {
         binding.name = "Test preset";
         binding.sound_id = "test-resource-id";
         binding.vendor = "must be omitted for Fluid";
-        auto metadata = music::score_metadata(master, {binding});
+        const music::MetadataTrack single_binding[] = {binding};
+        auto metadata = music::score_metadata(master, single_binding);
         expect(metadata["tracks"].size() == 1 && !metadata["tracks"][0].contains("vendor"), "Track metadata incorrect");
         bool duplicate_rejected = false;
         try {
-            music::score_metadata(master, {binding, binding});
+            const music::MetadataTrack dup_bindings[] = {binding, binding};
+            music::score_metadata(master, dup_bindings);
         } catch (const std::invalid_argument &) {
             duplicate_rejected = true;
         }
@@ -303,7 +305,8 @@ int main(int argc, char **argv) {
         lower.vendor = "Actual test vendor";
         lower.sound_id = lower.name;
         lower.category = lower.name;
-        const auto sorted = music::score_metadata(tracks_score, {upper, lower})["tracks"];
+        const music::MetadataTrack two_tracks[] = {upper, lower};
+        const auto sorted = music::score_metadata(tracks_score, two_tracks)["tracks"];
         expect(sorted[0]["partId"].get<std::string>() == "2" && sorted[1]["partId"].get<std::string>() == "10",
                "Metadata track order is not numeric");
         expect(sorted[0]["vendor"].get<std::string>() == "Actual test vendor" && !sorted[0].contains("soundId") &&
@@ -314,7 +317,8 @@ int main(int argc, char **argv) {
             bad.part_id = bad_part;
             bool rejected = false;
             try {
-                music::score_metadata(tracks_score, {bad});
+                const music::MetadataTrack bad_tracks[] = {bad};
+                music::score_metadata(tracks_score, bad_tracks);
             } catch (const std::invalid_argument &) {
                 rejected = true;
             }
@@ -323,7 +327,8 @@ int main(int argc, char **argv) {
         lower.instrument_id = "not-an-instrument";
         bool instrument_rejected = false;
         try {
-            music::score_metadata(tracks_score, {lower});
+            const music::MetadataTrack bad_inst[] = {lower};
+            music::score_metadata(tracks_score, bad_inst);
         } catch (const std::invalid_argument &) {
             instrument_rejected = true;
         }

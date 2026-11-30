@@ -1,8 +1,7 @@
 #pragma once
 
-#include <optional>
-#include <string>
-
+#include <base/optional.h>
+#include <base/string.h>
 #include <base/utility.h>
 
 #include <engrave/handle.h>
@@ -26,28 +25,28 @@ inline constexpr auto &unsupported_style = unsupported_construct;
 } // namespace export_warning_code
 
 struct ExportWarningObject {
-    std::string kind;
+    base::String kind;
     // Source EID, documented composite key, or explicitly non-EID locator:...
     // (see docs/write470.md). B470 producers require both nonempty fields.
-    std::string id;
+    base::String id;
     bool operator==(const ExportWarningObject &) const = default;
 };
 
 // Retained as a convenience for callers displaying only the identifier.
 // Protocol serializers must emit both object.kind and object.id.
-inline const std::string &to_string(const ExportWarningObject &object) { return object.id; }
+inline const base::String &to_string(const ExportWarningObject &object) { return object.id; }
 
 struct ExportWarning {
-    std::string code;
-    std::string message;
-    std::optional<ExportWarningObject> object;
+    base::String code;
+    base::String message;
+    base::Optional<ExportWarningObject> object;
 
     ExportWarning() = default;
 
-    ExportWarning(std::string input_code, std::string input_message, std::optional<ElementId> source)
+    ExportWarning(base::String input_code, base::String input_message, base::Optional<ElementId> source)
         : code(base::move(input_code)), message(base::move(input_message)) {
         if (!source) return;
-        std::string kind = "score";
+        base::String kind = "score";
         if (code == export_warning_code::shared_part)
             kind = "shared_part";
         else if (code == export_warning_code::stave_sharing_label)
@@ -63,7 +62,7 @@ struct ExportWarning {
         object = ExportWarningObject{base::move(kind), to_string(*source)};
     }
 
-    ExportWarning(std::string input_code, std::string input_message, ExportWarningObject source)
+    ExportWarning(base::String input_code, base::String input_message, ExportWarningObject source)
         : code(base::move(input_code)), message(base::move(input_message)), object(base::move(source)) {}
 };
 

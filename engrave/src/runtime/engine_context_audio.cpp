@@ -1,11 +1,17 @@
+#include <base/box.h>
+
 #include "engine_context.h"
 #include "engrave/src/audio/engine_audio.h"
 
 namespace music {
 EngineAudio &EngineContext::audio() const {
     if (!audio_) {
-        auto audio = std::make_unique<EngineAudio>(articulation_profiles());
-        audio_ = {audio.release(), [](EngineAudio *value) { delete value; }};
+        auto audio = base::make_box<EngineAudio>(articulation_profiles());
+        audio_ = audio.release();
+        audio_deleter_ = [](EngineAudio *value) {
+            base::destroy_at(value);
+            base::free_bytes(value, sizeof(EngineAudio), alignof(EngineAudio));
+        };
     }
     return *audio_;
 }

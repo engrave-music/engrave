@@ -120,17 +120,17 @@ void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProv
 } // namespace
 
 struct EngineContext::Impl {
-    std::unique_ptr<NativeFileSystem> file_system;
-    std::unique_ptr<RuntimeAssets> assets;
-    std::unique_ptr<EngravingFontsProvider> engraving_fonts;
-    std::unique_ptr<EngravingConfiguration> configuration;
-    std::unique_ptr<rendering::score::ScoreRenderer> renderer;
-    std::unique_ptr<mpe::ArticulationProfilesRepository> articulation_profiles;
-    std::unique_ptr<mu::iex::musicxml::MusicXmlConfiguration> music_xml;
-    std::unique_ptr<EngravingContextConfiguration> context_configuration;
+    base::Box<NativeFileSystem> file_system;
+    base::Box<RuntimeAssets> assets;
+    base::Box<EngravingFontsProvider> engraving_fonts;
+    base::Box<EngravingConfiguration> configuration;
+    base::Box<rendering::score::ScoreRenderer> renderer;
+    base::Box<mpe::ArticulationProfilesRepository> articulation_profiles;
+    base::Box<mu::iex::musicxml::MusicXmlConfiguration> music_xml;
+    base::Box<EngravingContextConfiguration> context_configuration;
     EngravingServices engraving;
-    std::unique_ptr<InstrumentCatalog> catalog;
-    std::unique_ptr<ImageStore> images;
+    base::Box<InstrumentCatalog> catalog;
+    base::Box<ImageStore> images;
 
     void teardown() noexcept;
 };
@@ -164,9 +164,9 @@ void EngineContext::Impl::teardown() noexcept {
     }
 }
 
-EngineContext::EngineContext(const std::string &assets, const std::string &cache_root) : impl_(std::make_unique<Impl>()) {
+EngineContext::EngineContext(base::StrView assets, base::StrView cache_root) : impl_(base::make_box<Impl>()) {
     if (!engrave::fs::is_regular_file(engrave::fs::join(assets, "engraving/instruments/instruments.xml"))) {
-        throw std::invalid_argument("Missing native resources: " + assets);
+        throw std::invalid_argument((base::String("Missing native resources: ") + assets).c_str());
     }
     if (s_context_active.exchange(true)) {
         throw std::runtime_error("Only one active engine context per process is supported");
@@ -185,18 +185,18 @@ EngineContext::EngineContext(const std::string &assets, const std::string &cache
         }
     } guard{d};
 
-    d.file_system = std::make_unique<NativeFileSystem>(assets);
+    d.file_system = base::make_box<NativeFileSystem>(assets);
     io::set_file_system(d.file_system.get());
 
-    d.assets = std::make_unique<RuntimeAssets>(cache_root);
+    d.assets = base::make_box<RuntimeAssets>(cache_root);
     FontMetrics::set_provider(&d.assets->font_provider());
 
-    d.engraving_fonts = std::make_unique<EngravingFontsProvider>(d.assets->font_provider());
-    d.configuration = std::make_unique<EngravingConfiguration>();
-    d.renderer = std::make_unique<rendering::score::ScoreRenderer>();
-    d.articulation_profiles = std::make_unique<mpe::ArticulationProfilesRepository>(*d.file_system);
-    d.music_xml = std::make_unique<mu::iex::musicxml::MusicXmlConfiguration>();
-    d.context_configuration = std::make_unique<EngravingContextConfiguration>();
+    d.engraving_fonts = base::make_box<EngravingFontsProvider>(d.assets->font_provider());
+    d.configuration = base::make_box<EngravingConfiguration>();
+    d.renderer = base::make_box<rendering::score::ScoreRenderer>();
+    d.articulation_profiles = base::make_box<mpe::ArticulationProfilesRepository>(*d.file_system);
+    d.music_xml = base::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
+    d.context_configuration = base::make_box<EngravingContextConfiguration>();
     d.engraving.configuration = d.configuration.get();
     d.engraving.engraving_fonts = d.engraving_fonts.get();
     d.engraving.context_configuration = d.context_configuration.get();
@@ -216,14 +216,18 @@ EngineContext::EngineContext(const std::string &assets, const std::string &cache
 
     d.music_xml->init();
 
-    d.images = std::make_unique<ImageStore>();
-    d.catalog = std::make_unique<InstrumentCatalog>();
+    d.images = base::make_box<ImageStore>();
+    d.catalog = base::make_box<InstrumentCatalog>();
     load_instrument_templates(":/engraving/instruments/instruments.xml");
     guard.committed = true;
 }
 
 EngineContext::~EngineContext() {
-    audio_.reset();
+    if (audio_ && audio_deleter_) {
+        audio_deleter_(audio_);
+        audio_ = nullptr;
+        audio_deleter_ = nullptr;
+    }
     impl_->teardown();
     s_context_active = false;
 }

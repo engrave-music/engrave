@@ -2,11 +2,12 @@
 // Native structural score queries for the persistent engraving DOM.
 #pragma once
 
-#include <cstddef>
-#include <optional>
 #include <stdexcept>
-#include <string>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 namespace mu::engraving {
 struct MasterScore;
@@ -22,21 +23,21 @@ namespace music {
 // the engine to Constants::DIVISION == 480 ticks per quarter note. All staves
 // of the selected part are included; voice, when present, is 0..3.
 struct ScoreRegion {
-    size_t part_index = 0;
-    size_t first_measure = 0;
-    size_t measure_count = 0;
-    std::optional<unsigned> voice;
+    base::usize part_index = 0;
+    base::usize first_measure = 0;
+    base::usize measure_count = 0;
+    base::Optional<unsigned> voice;
 };
 
 // id is a stable EID assigned once on the owner thread. tied reports a tie
 // anchor on either side. spanned reports a non-tie spanner anchored to the
 // note or its chord. Grace notes are deliberately excluded from query results.
 struct NoteView {
-    std::string id;
-    std::string measure_id;
-    size_t part_index = 0;
-    size_t staff_index = 0;
-    size_t measure_index = 0;
+    base::String id;
+    base::String measure_id;
+    base::usize part_index = 0;
+    base::usize staff_index = 0;
+    base::usize measure_index = 0;
     unsigned voice = 0;
     int tick = 0;
     int duration_ticks = 0;
@@ -46,15 +47,15 @@ struct NoteView {
 };
 
 struct MeasureView {
-    std::string id;
-    size_t index = 0;
+    base::String id;
+    base::usize index = 0;
     int tick = 0;
     int duration_ticks = 0;
 };
 
 struct ScoreRegionView {
-    std::vector<NoteView> notes;
-    std::vector<MeasureView> measures;
+    base::Vec<NoteView> notes;
+    base::Vec<MeasureView> measures;
     // True when a tie or spanner crosses the requested part/measure window.
     bool has_cross_region_spanners = false;
 };
@@ -64,13 +65,13 @@ struct ScoreQueryLimit : std::runtime_error {
 };
 
 struct ScoreSpanEndpoint {
-    std::optional<size_t> part_index;
-    std::optional<size_t> measure_index;
-    std::optional<unsigned> voice;
+    base::Optional<base::usize> part_index;
+    base::Optional<base::usize> measure_index;
+    base::Optional<unsigned> voice;
 };
 
 struct ScoreSpanView {
-    std::optional<size_t> part_index;
+    base::Optional<base::usize> part_index;
     ScoreSpanEndpoint start, end;
     int first_tick = 0;
     int last_tick = 0;
@@ -79,11 +80,11 @@ struct ScoreSpanView {
 
 struct ScoreReadProjection {
     bool complete = false;
-    std::string unavailable_reason;
-    size_t part_count = 0;
-    std::vector<MeasureView> measures;
-    std::vector<NoteView> notes;
-    std::vector<ScoreSpanView> spans;
+    base::String unavailable_reason;
+    base::usize part_count = 0;
+    base::Vec<MeasureView> measures;
+    base::Vec<NoteView> notes;
+    base::Vec<ScoreSpanView> spans;
 };
 
 // Owner-thread capture, with no borrowed pointers in the result. Bounds are

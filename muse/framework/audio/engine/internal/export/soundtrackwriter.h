@@ -23,8 +23,9 @@
 #pragma once
 #include <atomic>
 #include <memory>
-#include <optional>
 #include <vector>
+
+#include <base/optional.h>
 
 #include "../offlinerendersession.h"
 #include "audio/common/audiotypes.h"
@@ -64,7 +65,7 @@ private:
     template <class Sink>
     Ret write_streaming(Sink &);
     // Empty when no encoder thread could start.
-    std::optional<Ret> write_async();
+    base::Optional<Ret> write_async();
     bool make_encoder(encode::AudioEncoder &) const;
     // Creates and begins the calling thread's encoder; leaves it empty on failure or cancellation.
     void create_encoder();

@@ -4,19 +4,21 @@
 // staves, the measures, the signatures - from the score code in
 // engrave/src/score/, so that a read says what the host's own tools said.
 
-#include <algorithm>
 #include <cmath>
-#include <format>
 #include <limits>
-#include <optional>
-#include <ranges>
 #include <string>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 #include <variant>
-#include <vector>
+
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -69,10 +71,10 @@ using mu::engraving::Staff;
 using mu::engraving::StaffGroup;
 using mu::engraving::StaffType;
 
-std::unexpected<Error> fail(ErrorCode code, std::string message) { return std::unexpected(Error{code, std::move(message)}); }
+base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
 
 // Ticks per whole note: the engine divides a quarter note into Constants::DIVISION.
-constexpr std::int64_t whole_note_ticks = 4 * mu::engraving::Constants::division;
+constexpr base::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
 
 // Outline positions retain their tick-grid representation.
 Fraction whole_notes(int ticks) { return {ticks, whole_note_ticks}; }
@@ -88,7 +90,7 @@ Fraction musical_time(mu::engraving::Fraction value) {
     return fraction_of(value);
 }
 
-std::string plain_text(const muse::String &text) { return text.to_std_string(); }
+base::String plain_text(const muse::String &text) { return text.to_base_string(); }
 
 // --- properties -----------------------------------------------------------
 
@@ -122,18 +124,18 @@ PropertyRead read_property(const EngravingObject &object, Pid pid) {
 
 // The Pids a list of catalogue names names.  NotFound for a name the catalogue does
 // not know, before anything is read.
-Result<std::vector<Pid>> named_pids(const std::vector<std::string> &names) {
-    std::vector<Pid> pids;
+Result<base::Vec<Pid>> named_pids(const base::Vec<base::String> &names) {
+    base::Vec<Pid> pids;
     pids.reserve(names.size());
-    for (const std::string &name : names) {
+    for (const base::String &name : names) {
         const Pid pid = api::pid_of(name);
-        if (pid == Pid::END) return fail(ErrorCode::NOT_FOUND, std::format("no property '{}'", name));
+        if (pid == Pid::END) return fail(ErrorCode::NOT_FOUND, base::format("no property '{}'", name));
         pids.push_back(pid);
     }
     return pids;
 }
 
-bool has_property(const std::vector<Pid> &pids, Pid pid) { return std::ranges::find(pids, pid) != pids.end(); }
+bool has_property(const base::Vec<Pid> &pids, Pid pid) { return base::find(pids.begin(), pids.end(), pid) != pids.end(); }
 
 // --- where an element is --------------------------------------------------
 
@@ -149,8 +151,8 @@ int score_index(MasterScore &master, const Score *score) {
 // The measures of one score in score order, with the start tick of each, so that the
 // measure an element sits in is one search rather than a walk per element.
 struct MeasureLookup {
-    std::vector<Measure *> measures;
-    std::vector<Fraction> ticks;
+    base::Vec<Measure *> measures;
+    base::Vec<Fraction> ticks;
 
     explicit MeasureLookup(Score &score) {
         for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
@@ -159,18 +161,18 @@ struct MeasureLookup {
         }
     }
 
-    std::int32_t index_of_tick(const Fraction &tick, bool end_barline) const {
+    base::i32 index_of_tick(const Fraction &tick, bool end_barline) const {
         const auto found =
-            end_barline ? std::lower_bound(ticks.begin(), ticks.end(), tick) : std::upper_bound(ticks.begin(), ticks.end(), tick);
+            end_barline ? base::lower_bound(ticks.begin(), ticks.end(), tick) : base::upper_bound(ticks.begin(), ticks.end(), tick);
         if (found == ticks.begin()) return -1;
-        const auto index = static_cast<std::size_t>(found - ticks.begin() - 1);
+        const auto index = static_cast<base::usize>(found - ticks.begin() - 1);
         const auto end = fraction_of(measures[index]->end_tick());
-        return (tick < end || (end_barline && tick == end)) ? static_cast<std::int32_t>(index) : -1;
+        return (tick < end || (end_barline && tick == end)) ? static_cast<base::i32>(index) : -1;
     }
 
-    std::int32_t index_of(const Measure *measure) const {
-        const auto found = std::ranges::find(measures, measure);
-        return found == measures.end() ? -1 : static_cast<std::int32_t>(found - measures.begin());
+    base::i32 index_of(const Measure *measure) const {
+        const auto found = base::find(measures.begin(), measures.end(), measure);
+        return found == measures.end() ? -1 : static_cast<base::i32>(found - measures.begin());
     }
 };
 
@@ -189,8 +191,8 @@ mu::engraving::Fraction duration_of(const EngravingItem &item) {
 struct Where {
     Fraction tick;
     Fraction duration;
-    std::int32_t measure_index = -1;
-    std::optional<ElementId> measure;
+    base::i32 measure_index = -1;
+    base::Optional<ElementId> measure;
 };
 
 Where where_of(const EngravingObject &object, const MeasureLookup &index) {
@@ -212,61 +214,61 @@ Where where_of(const EngravingObject &object, const MeasureLookup &index) {
         return where; // the score, a part or a staff: not at a position
     }
     if (where.measure_index >= 0) {
-        const Measure *measure = index.measures[static_cast<std::size_t>(where.measure_index)];
+        const Measure *measure = index.measures[static_cast<base::usize>(where.measure_index)];
         if (measure->eid().is_valid()) where.measure = from_engine(measure->eid());
     }
     return where;
 }
 
 // The staff and voice an element sits on; both -1 for an element that is not on one.
-std::pair<std::int32_t, std::int32_t> staff_and_voice(const EngravingObject &object) {
+base::Pair<base::i32, base::i32> staff_and_voice(const EngravingObject &object) {
     if (!object.is_engraving_item()) return {-1, -1};
     const auto track = static_cast<const EngravingItem &>(object).track();
     if (track == muse::nidx) return {-1, -1};
-    return {static_cast<std::int32_t>(track / mu::engraving::voices), static_cast<std::int32_t>(track % mu::engraving::voices)};
+    return {static_cast<base::i32>(track / mu::engraving::voices), static_cast<base::i32>(track % mu::engraving::voices)};
 }
 
 // The nearest element above this one that has an id.  The score itself is not one:
 // it is the document, not the element's parent.
-std::optional<ElementId> parent_of(const EngravingObject &object) {
+base::Optional<ElementId> parent_of(const EngravingObject &object) {
     for (EngravingObject *parent = object.ownership_parent(); parent; parent = parent->ownership_parent()) {
-        if (parent->type() == mu::engraving::ElementType::SCORE) return std::nullopt;
+        if (parent->type() == mu::engraving::ElementType::SCORE) return base::nullopt;
         if (parent->eid().is_valid()) return from_engine(parent->eid());
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
 // The ids of an element's link group, master first.  Empty when it has no links.
-std::vector<ElementId> links_of(const EngravingObject &object, MasterScore &master) {
-    std::vector<ElementId> links;
+base::Vec<ElementId> links_of(const EngravingObject &object, MasterScore &master) {
+    base::Vec<ElementId> links;
     const mu::engraving::LinkedObjects *group = object.links();
     if (!group) return links;
-    std::vector<std::pair<int, ElementId>> ordered;
+    base::Vec<base::Pair<int, ElementId>> ordered;
     for (const EngravingObject *member : *group) {
         if (!member || !member->eid().is_valid()) continue;
         ordered.emplace_back(score_index(master, member->score()), from_engine(member->eid()));
     }
-    std::ranges::sort(ordered);
+    base::sort(ordered.begin(), ordered.end());
     links.reserve(ordered.size());
     for (const auto &[index, id] : ordered) links.push_back(id);
     return links;
 }
 
-std::optional<LayoutBox> box_of(const EngravingItem &source, const Score &score) {
+base::Optional<LayoutBox> box_of(const EngravingItem &source, const Score &score) {
     const EngravingItem *copy = score.layout_copy(source);
     const EngravingItem &item = copy ? *copy : source;
     const MeasureBase *base = const_cast<EngravingItem &>(item).find_measure_base();
     const Page *page = base ? base->page() : nullptr;
-    if (!page) return std::nullopt;
+    if (!page) return base::nullopt;
     const mu::engraving::page_idx_t index = score.page_idx(page);
-    if (index == muse::nidx) return std::nullopt;
+    if (index == muse::nidx) return base::nullopt;
     const mu::engraving::RectF box = item.page_bounding_rect(mu::engraving::LdAccess::MAYBE_NOTINITED);
-    return LayoutBox{static_cast<std::int32_t>(index), box.x(), box.y(), box.width(), box.height()};
+    return LayoutBox{static_cast<base::i32>(index), box.x(), box.y(), box.width(), box.height()};
 }
 
 // --- the outline ----------------------------------------------------------
 
-std::string_view staff_group(StaffGroup group) {
+base::StrView staff_group(StaffGroup group) {
     switch (group) {
         case StaffGroup::STANDARD: return "pitched";
         case StaffGroup::PERCUSSION: return "percussion";
@@ -277,10 +279,10 @@ std::string_view staff_group(StaffGroup group) {
 }
 
 // A part's index in its score's part list, which is what StaffInfo::part means.
-std::int32_t part_index(const Score &score, const Part *part) {
+base::i32 part_index(const Score &score, const Part *part) {
     const std::vector<Part *> &parts = score.parts();
-    const auto found = std::ranges::find(parts, part);
-    return found == parts.end() ? -1 : static_cast<std::int32_t>(found - parts.begin());
+    const auto found = base::find(parts.begin(), parts.end(), part);
+    return found == parts.end() ? -1 : static_cast<base::i32>(found - parts.begin());
 }
 
 void fill_parts(Outline &outline, Score &score) {
@@ -288,11 +290,11 @@ void fill_parts(Outline &outline, Score &score) {
         PartInfo info;
         if (part->eid().is_valid()) info.id = from_engine(part->eid());
         info.name = plain_text(part->long_name());
-        info.instrument_id = part->instrument_id().to_std_string();
+        info.instrument_id = part->instrument_id().to_base_string();
         for (Staff *staff : part->staves()) {
             StaffInfo row;
             if (staff->eid().is_valid()) row.id = from_engine(staff->eid());
-            row.index = static_cast<std::int32_t>(staff->idx());
+            row.index = static_cast<base::i32>(staff->idx());
             row.part = part_index(score, part);
             const StaffType *type = staff->staff_type(mu::engraving::Fraction(0, 1));
             if (type) {
@@ -300,9 +302,9 @@ void fill_parts(Outline &outline, Score &score) {
                 row.lines = type->lines();
                 row.invisible = type->invisible();
             }
-            info.staves.push_back(std::move(row));
+            info.staves.push_back(base::move(row));
         }
-        outline.parts.push_back(std::move(info));
+        outline.parts.push_back(base::move(info));
     }
 }
 
@@ -310,10 +312,10 @@ void fill_measures(Outline &outline, Score &score) {
     for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
         MeasureInfo info;
         if (measure->eid().is_valid()) info.id = from_engine(measure->eid());
-        info.index = static_cast<std::int32_t>(outline.measures.size());
+        info.index = static_cast<base::i32>(outline.measures.size());
         info.tick = whole_notes(measure->tick().ticks());
         info.duration = whole_notes(measure->ticks().ticks());
-        outline.measures.push_back(std::move(info));
+        outline.measures.push_back(base::move(info));
     }
 }
 
@@ -335,14 +337,14 @@ void fill_signatures(Outline &outline, Score &score) {
                         const auto *key = mu::engraving::to_key_sig(item);
                         if (key->is_courtesy()) continue;
                         info.type = "KeySig";
-                        info.key = static_cast<std::int32_t>(key->concert_key());
+                        info.key = static_cast<base::i32>(key->concert_key());
                     } else {
                         continue;
                     }
                     info.tick = whole_notes(item->tick().ticks());
                     info.staff = staff_and_voice(*item).first;
                     if (takes_id(*item) && item->eid().is_valid()) info.id = from_engine(item->eid());
-                    outline.signatures.push_back(std::move(info));
+                    outline.signatures.push_back(base::move(info));
                 }
             }
             for (EngravingItem *item : segment->annotations()) {
@@ -354,24 +356,25 @@ void fill_signatures(Outline &outline, Score &score) {
                 info.bpm = std::round(tempo->tempo().val * 60.0 * 1e4) / 1e4;
                 info.text = plain_text(tempo->plain_text());
                 if (takes_id(*tempo) && tempo->eid().is_valid()) info.id = from_engine(tempo->eid());
-                outline.signatures.push_back(std::move(info));
+                outline.signatures.push_back(base::move(info));
             }
         }
     }
-    std::ranges::sort(outline.signatures, [](const SignatureInfo &a, const SignatureInfo &b) {
+    base::sort(outline.signatures.begin(), outline.signatures.end(), [](const SignatureInfo &a, const SignatureInfo &b) {
         if (before(a.tick, b.tick)) return true;
         if (before(b.tick, a.tick)) return false;
-        return std::tie(a.staff, a.type) < std::tie(b.staff, b.type);
+        if (a.staff != b.staff) return a.staff < b.staff;
+        return a.type < b.type;
     });
 }
 
-std::optional<std::int32_t> current_pages(const Score &score, std::uint64_t revision, std::uint64_t font_generation) {
+base::Optional<base::i32> current_pages(const Score &score, base::u64 revision, base::u64 font_generation) {
     const auto &state = score.layout_state;
-    if (state.dirty || state.revision != revision || state.font_generation != font_generation) return std::nullopt;
-    return static_cast<std::int32_t>(score.npages());
+    if (state.dirty || state.revision != revision || state.font_generation != font_generation) return base::nullopt;
+    return static_cast<base::i32>(score.npages());
 }
 
-void fill_excerpts(Outline &outline, MasterScore &master, std::uint64_t revision, std::uint64_t font_generation) {
+void fill_excerpts(Outline &outline, MasterScore &master, base::u64 revision, base::u64 font_generation) {
     for (const mu::engraving::Excerpt *excerpt : master.excerpts()) {
         Score *score = excerpt ? excerpt->excerpt_score() : nullptr;
         if (!score) continue;
@@ -379,7 +382,7 @@ void fill_excerpts(Outline &outline, MasterScore &master, std::uint64_t revision
         if (score->eid().is_valid()) info.id = from_engine(score->eid());
         info.name = plain_text(excerpt->name());
         info.pages = current_pages(*score, revision, font_generation);
-        outline.excerpts.push_back(std::move(info));
+        outline.excerpts.push_back(base::move(info));
     }
 }
 
@@ -387,14 +390,14 @@ void fill_excerpts(Outline &outline, MasterScore &master, std::uint64_t revision
 
 // The measure window a query asks for, as a half-open index range.
 struct MeasureWindow {
-    std::int32_t first = 0;
-    std::int32_t last = 0; // one past the last measure
+    base::i32 first = 0;
+    base::i32 last = 0; // one past the last measure
     bool given = false;
 };
 
 Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterScore &master) {
-    const std::size_t count = score.nmeasures();
-    const auto last_index = static_cast<std::int64_t>(count);
+    const base::usize count = score.nmeasures();
+    const auto last_index = static_cast<base::i64>(count);
     MeasureWindow window;
     if ((request.first_measure || request.measure_count) && (request.from_measure || request.to_measure)) {
         return fail(ErrorCode::INVALID_ARGUMENT, "a query names its measure window by index or by id, not both");
@@ -402,60 +405,70 @@ Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterS
     if (!request.first_measure && !request.measure_count && !request.from_measure && !request.to_measure) {
         return window; // the whole score
     }
-    const auto index_of = [&](const ElementId &id, std::string_view what) -> Result<std::int32_t> {
+    const auto index_of = [&](const ElementId &id, base::StrView what) -> Result<base::i32> {
         const Result<Resolved> found = resolve(master, id);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         if (found->object->type() != mu::engraving::ElementType::MEASURE) {
-            return fail(ErrorCode::INVALID_ARGUMENT, std::format("{} is not a measure", what));
+            return fail(ErrorCode::INVALID_ARGUMENT, base::format("{} is not a measure", what));
         }
         const MeasureLookup index(score);
         const auto position = index.index_of(mu::engraving::to_measure(found->object));
-        if (position < 0) return fail(ErrorCode::INVALID_ARGUMENT, std::format("{} is not a measure of the score", what));
+        if (position < 0) return fail(ErrorCode::INVALID_ARGUMENT, base::format("{} is not a measure of the score", what));
         return position;
     };
     if (request.from_measure) {
-        const Result<std::int32_t> first = index_of(*request.from_measure, "from_measure");
-        if (!first) return std::unexpected(first.error());
+        const Result<base::i32> first = index_of(*request.from_measure, "from_measure");
+        if (!first) return base::Unexpected(first.error());
         window.first = *first;
     } else {
         window.first = request.first_measure.value_or(0);
     }
-    std::int64_t last;
+    base::i64 last;
     if (request.to_measure) {
-        const Result<std::int32_t> end = index_of(*request.to_measure, "to_measure");
-        if (!end) return std::unexpected(end.error());
-        last = std::int64_t{*end} + 1;
+        const Result<base::i32> end = index_of(*request.to_measure, "to_measure");
+        if (!end) return base::Unexpected(end.error());
+        last = base::i64{*end} + 1;
     } else if (request.measure_count) {
-        last = std::int64_t{window.first} + *request.measure_count;
+        last = base::i64{window.first} + *request.measure_count;
     } else {
         last = last_index;
     }
     window.given = true;
-    if (window.first < 0 || last < window.first || last > last_index || last > std::numeric_limits<std::int32_t>::max()) {
+    if (window.first < 0 || last < window.first || last > last_index || last > std::numeric_limits<base::i32>::max()) {
         return fail(ErrorCode::INVALID_ARGUMENT,
-                    std::format("the measure window [{}, {}) is not inside the score's {} measure(s)", window.first, last, count));
+                    base::format("the measure window [{}, {}) is not inside the score's {} measure(s)", window.first, last, count));
     }
-    window.last = static_cast<std::int32_t>(last);
-    if (static_cast<std::size_t>(window.last - window.first) > max_query_measures) {
-        return fail(ErrorCode::INVALID_ARGUMENT, std::format("a measure window is at most {} measures wide", max_query_measures));
+    window.last = static_cast<base::i32>(last);
+    if (static_cast<base::usize>(window.last - window.first) > max_query_measures) {
+        return fail(ErrorCode::INVALID_ARGUMENT, base::format("a measure window is at most {} measures wide", max_query_measures));
     }
     return window;
 }
 
-bool contains(const std::vector<std::int32_t> &values, std::int32_t value) { return std::ranges::find(values, value) != values.end(); }
+bool contains(const base::Vec<base::i32> &values, base::i32 value) {
+    return base::find(values.begin(), values.end(), value) != values.end();
+}
 
 // The sort key of a result: score, measure, tick, staff, voice, type, id.  Every field
 // is a value of the element itself, so the order survives paging and repeated calls.
 struct Order {
     int score = 0;
-    std::int32_t measure = -1;
+    base::i32 measure = -1;
     Fraction tick;
-    std::int32_t staff = -1;
-    std::int32_t voice = -1;
-    std::string type;
+    base::i32 staff = -1;
+    base::i32 voice = -1;
+    base::String type;
     ElementId id;
 
-    auto operator<=>(const Order &) const = default;
+    friend bool operator<(const Order &a, const Order &b) {
+        if (a.score != b.score) return a.score < b.score;
+        if (a.measure != b.measure) return a.measure < b.measure;
+        if (a.tick != b.tick) return a.tick < b.tick;
+        if (a.staff != b.staff) return a.staff < b.staff;
+        if (a.voice != b.voice) return a.voice < b.voice;
+        if (a.type != b.type) return a.type < b.type;
+        return a.id < b.id;
+    }
 };
 
 Order order_of(const ElementInfo &element, int score) {
@@ -468,25 +481,25 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
     const Result<Score *> selected = select_score(master, selection);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     Score &score = **selected;
 
     Outline outline;
     // The metadata is the engine's own derivation (title recognition, the tempo and
     // time signature summary, the page and measure counts); only the track list is
     // left out, because it is the audio engine's.
-    const music::SortedJson metadata = music::score_metadata(&score, std::vector<music::ScoreMetadataTrack>{});
-    const auto text = [&metadata](const char *key) { return metadata.at(key).get<std::string>(); };
+    const music::SortedJson metadata = music::score_metadata(&score, base::Span<const music::ScoreMetadataTrack>{});
+    const auto text = [&metadata](const char *key) { return base::String(metadata.at(key).get<std::string>()); };
     outline.title = text("title");
     outline.subtitle = text("subtitle");
     outline.composer = text("composer");
     outline.poet = text("poet");
     outline.timesig = text("timesig");
     outline.mscore_version = text("mscoreVersion");
-    outline.file_version = metadata.at("fileVersion").as<std::int32_t>();
+    outline.file_version = metadata.at("fileVersion").as<base::i32>();
     outline.pages = current_pages(score, impl_->revision, impl_->engine->font_generation);
-    outline.measure_count = metadata.at("measures").as<std::int32_t>();
-    outline.key = metadata.at("keysig").as<std::int32_t>();
+    outline.measure_count = metadata.at("measures").as<base::i32>();
+    outline.key = metadata.at("keysig").as<base::i32>();
     outline.duration = metadata.at("duration").as<double>();
 
     fill_parts(outline, score);
@@ -500,28 +513,28 @@ Result<QueryResult> Document::query(const Query &request) {
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
     const Result<Score *> selected = select_score(master, request.score);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     Score &score = **selected;
     if (request.layout_boxes) impl_->ensure_layout(score);
 
     if (request.limit == 0) return fail(ErrorCode::INVALID_ARGUMENT, "a query limit is at least 1");
     if (request.limit > max_query_results) {
-        return fail(ErrorCode::RESOURCE_LIMIT, std::format("a query reports at most {} elements at a time", max_query_results));
+        return fail(ErrorCode::RESOURCE_LIMIT, base::format("a query reports at most {} elements at a time", max_query_results));
     }
-    for (const std::string &type : request.types) {
-        if (!api::has_type(type)) return fail(ErrorCode::INVALID_ARGUMENT, std::format("no element type '{}'", type));
+    for (const base::String &type : request.types) {
+        if (!api::has_type(type)) return fail(ErrorCode::INVALID_ARGUMENT, base::format("no element type '{}'", type));
     }
-    const Result<std::vector<Pid>> props = named_pids(request.props);
-    if (!props) return std::unexpected(props.error());
-    const auto nstaves = static_cast<std::int32_t>(score.nstaves());
-    for (const std::int32_t staff : request.staves) {
+    const Result<base::Vec<Pid>> props = named_pids(request.props);
+    if (!props) return base::Unexpected(props.error());
+    const auto nstaves = static_cast<base::i32>(score.nstaves());
+    for (const base::i32 staff : request.staves) {
         if (staff < 0 || staff >= nstaves) {
-            return fail(ErrorCode::INVALID_ARGUMENT, std::format("staff {} is not one of the score's {}", staff, nstaves));
+            return fail(ErrorCode::INVALID_ARGUMENT, base::format("staff {} is not one of the score's {}", staff, nstaves));
         }
     }
-    for (const std::int32_t voice : request.voices) {
-        if (voice < 0 || voice >= static_cast<std::int32_t>(mu::engraving::voices)) {
-            return fail(ErrorCode::INVALID_ARGUMENT, std::format("voice {} is not in 0..{}", voice, mu::engraving::voices - 1));
+    for (const base::i32 voice : request.voices) {
+        if (voice < 0 || voice >= static_cast<base::i32>(mu::engraving::voices)) {
+            return fail(ErrorCode::INVALID_ARGUMENT, base::format("voice {} is not in 0..{}", voice, mu::engraving::voices - 1));
         }
     }
     if ((request.from_tick && request.from_tick->den <= 0) || (request.to_tick && request.to_tick->den <= 0)) {
@@ -531,30 +544,31 @@ Result<QueryResult> Document::query(const Query &request) {
         return fail(ErrorCode::INVALID_ARGUMENT, "a tick range ends before it starts");
     }
     const Result<MeasureWindow> window = measure_window(request, score, master);
-    if (!window) return std::unexpected(window.error());
+    if (!window) return base::Unexpected(window.error());
 
     const int index = score_index(master, &score);
     const MeasureLookup measures(score);
     const ScoreSel selection = selection_of(score);
     // The properties of each type the query meets, so that a property an element does
     // not have is left out rather than read.
-    muse::HashMap<std::string, std::vector<Pid>> type_props;
+    muse::HashMap<std::string, base::Vec<Pid>> type_props;
 
-    const auto matches = [&](const LiveId &entry) -> std::optional<Where> {
+    const auto matches = [&](const LiveId &entry) -> base::Optional<Where> {
         const EngravingObject &object = *entry.object;
-        if (entry.placement.score != index) return std::nullopt;
-        const std::string type = object.type_name();
-        if (!request.types.empty() && std::ranges::find(request.types, type) == request.types.end()) return std::nullopt;
+        if (entry.placement.score != index) return base::nullopt;
+        const base::StrView type = object.type_name();
+        if (!request.types.empty() && base::find(request.types.begin(), request.types.end(), type) == request.types.end())
+            return base::nullopt;
         const auto [staff, voice] = staff_and_voice(object);
-        if (!request.staves.empty() && !contains(request.staves, staff)) return std::nullopt;
-        if (!request.voices.empty() && !contains(request.voices, voice)) return std::nullopt;
+        if (!request.staves.empty() && !contains(request.staves, staff)) return base::nullopt;
+        if (!request.voices.empty() && !contains(request.voices, voice)) return base::nullopt;
         const Where where = where_of(object, measures);
-        if (window->given && (where.measure_index < window->first || where.measure_index >= window->last)) return std::nullopt;
-        if (request.from_tick && before(where.tick, *request.from_tick)) return std::nullopt;
-        if (request.to_tick && !before(where.tick, *request.to_tick)) return std::nullopt;
+        if (window->given && (where.measure_index < window->first || where.measure_index >= window->last)) return base::nullopt;
+        if (request.from_tick && before(where.tick, *request.from_tick)) return base::nullopt;
+        if (request.to_tick && !before(where.tick, *request.to_tick)) return base::nullopt;
         return where;
     };
-    std::vector<std::pair<Order, ElementInfo>> rows;
+    base::Vec<base::Pair<Order, ElementInfo>> rows;
     for (const LiveId &entry : live_ids(master)) {
         const auto matched = matches(entry);
         if (!matched) continue;
@@ -565,7 +579,7 @@ Result<QueryResult> Document::query(const Query &request) {
 
         ElementInfo info;
         info.id = entry.id;
-        info.type = type;
+        info.type = base::String(type);
         info.score = selection;
         info.measure = where.measure;
         info.measure_index = where.measure_index;
@@ -586,49 +600,49 @@ Result<QueryResult> Document::query(const Query &request) {
                 if (has_property(known, pid)) info.props.push_back(read_property(object, pid));
             }
         }
-        rows.emplace_back(order_of(info, index), std::move(info));
+        rows.emplace_back(order_of(info, index), base::move(info));
     }
 
     if (rows.size() > max_query_results) {
         return fail(ErrorCode::RESOURCE_LIMIT,
-                    std::format("the query matches {} elements; one query reports at most {}", rows.size(), max_query_results));
+                    base::format("the query matches {} elements; one query reports at most {}", rows.size(), max_query_results));
     }
-    std::ranges::sort(rows, {}, &std::pair<Order, ElementInfo>::first);
+    base::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     if (request.cursor > rows.size()) {
         return fail(ErrorCode::INVALID_ARGUMENT,
-                    std::format("the cursor {} is past the {} element(s) the query matches", request.cursor, rows.size()));
+                    base::format("the cursor {} is past the {} element(s) the query matches", request.cursor, rows.size()));
     }
 
     QueryResult result;
     result.total = rows.size();
-    const std::size_t end = std::min(rows.size(), request.cursor + request.limit);
+    const base::usize end = base::min(rows.size(), request.cursor + request.limit);
     result.elements.reserve(end - request.cursor);
-    for (std::size_t i = request.cursor; i < end; ++i) result.elements.push_back(std::move(rows[i].second));
+    for (base::usize i = request.cursor; i < end; ++i) result.elements.push_back(base::move(rows[i].second));
     if (end < rows.size()) result.next_cursor = end;
     return result;
 }
 
-Result<std::vector<PropertyRead>> Document::get(const Ref &target, const std::vector<std::string> &props) {
+Result<base::Vec<PropertyRead>> Document::get(const Ref &target, const base::Vec<base::String> &props) {
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
     const auto read_target = [&]() -> Result<Resolved> {
         return std::visit(
             [&](const auto &value) -> Result<Resolved> {
-                using T = std::decay_t<decltype(value)>;
-                if constexpr (std::is_same_v<T, OpRef>) {
+                using T = base::decay_t<decltype(value)>;
+                if constexpr (base::SameAs<T, OpRef>) {
                     return fail(ErrorCode::INVALID_ARGUMENT, "an OpRef names an element of a batch, not of the document");
                 } else {
-                    if constexpr (std::is_same_v<T, Address>) {
+                    if constexpr (base::SameAs<T, Address>) {
                         const Result<void> prepared = std::visit(
                             [&](const auto &address) -> Result<void> {
-                                using A = std::decay_t<decltype(address)>;
-                                if constexpr (std::is_same_v<A, PageAddress> || std::is_same_v<A, SystemAddress>) {
+                                using A = base::decay_t<decltype(address)>;
+                                if constexpr (base::SameAs<A, PageAddress> || base::SameAs<A, SystemAddress>) {
                                     const auto selected = select_score(master, address.score);
                                     if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                                     impl_->ensure_layout(**selected);
-                                } else if constexpr (std::is_same_v<A, SpannerSegmentAddress>) {
+                                } else if constexpr (base::SameAs<A, SpannerSegmentAddress>) {
                                     const auto spanner = resolve(master, address.spanner);
-                                    if (!spanner) return std::unexpected(spanner.error());
+                                    if (!spanner) return base::Unexpected(spanner.error());
                                     if (!spanner->object->is_spanner())
                                         return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
                                     impl_->ensure_layout(*spanner->object->score());
@@ -636,9 +650,9 @@ Result<std::vector<PropertyRead>> Document::get(const Ref &target, const std::ve
                                 return {};
                             },
                             value);
-                        if (!prepared) return std::unexpected(prepared.error());
+                        if (!prepared) return base::Unexpected(prepared.error());
                     }
-                    if constexpr (std::is_same_v<T, ElementId> || std::is_same_v<T, Address>) {
+                    if constexpr (base::SameAs<T, ElementId> || base::SameAs<T, Address>) {
                         return resolve(master, value);
                     } else {
                         return fail(ErrorCode::INVALID_ARGUMENT, "ordinal and relative selectors are only available in edit batches");
@@ -648,15 +662,15 @@ Result<std::vector<PropertyRead>> Document::get(const Ref &target, const std::ve
             target);
     };
     Result<Resolved> resolved = read_target();
-    if (!resolved) return std::unexpected(resolved.error());
-    const std::vector<Pid> known = api::pids_of(resolved->object->type_name());
-    Result<std::vector<Pid>> named = props.empty() ? Result<std::vector<Pid>>(known) : named_pids(props);
-    if (!named) return std::unexpected(named.error());
-    for (std::size_t i = 0; i < named->size(); ++i) {
+    if (!resolved) return base::Unexpected(resolved.error());
+    const base::Vec<Pid> known = api::pids_of(resolved->object->type_name());
+    Result<base::Vec<Pid>> named = props.empty() ? Result<base::Vec<Pid>>(known) : named_pids(props);
+    if (!named) return base::Unexpected(named.error());
+    for (base::usize i = 0; i < named->size(); ++i) {
         if (!has_property(known, (*named)[i]))
-            return fail(ErrorCode::INVALID_ARGUMENT, std::format("a {} has no property '{}'", resolved->object->type_name(), props[i]));
+            return fail(ErrorCode::INVALID_ARGUMENT, base::format("a {} has no property '{}'", resolved->object->type_name(), props[i]));
     }
-    std::vector<PropertyRead> reads;
+    base::Vec<PropertyRead> reads;
     reads.reserve(named->size());
     for (const Pid pid : *named) reads.push_back(read_property(*resolved->object, pid));
     return reads;

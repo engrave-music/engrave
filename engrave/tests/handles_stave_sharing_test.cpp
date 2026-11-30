@@ -20,7 +20,7 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     for (int staff : {3, 4}) {
-        const auto start = xml.find(std::format("<Staff id=\"{}\">", staff));
+        const auto start = xml.find(to_std(base::format("<Staff id=\"{}\">", staff)));
         const auto at = xml.find("<voice>", start) + std::string("<voice>").size();
         xml.insert(at, "<KeySig><concertKey>2</concertKey></KeySig>");
     }
@@ -69,7 +69,7 @@ TEST(StaveSharingOutput, SharedJianpuDigitsCountFromTheMappedOriginKey) {
             "<jianpuTonicMode>minor</jianpuTonicMode></KeySig>"},
     };
     for (const auto &[staff, keysig] : keys) {
-        const auto start = xml.find(std::format("<Staff id=\"{}\">", staff));
+        const auto start = xml.find(to_std(base::format("<Staff id=\"{}\">", staff)));
         xml.insert(xml.find("<voice>", start) + std::string_view("<voice>").size(), keysig);
     }
     // Every measure plays D5 then E5.
@@ -111,7 +111,7 @@ TEST(StaveSharingOutput, SharedJianpuDigitsCountFromTheMappedOriginKey) {
             EXPECT_TRUE(part->rendered_state_at_tick(tick)->is_user_map_valid) << tick.ticks();
         }
         for (const auto &[tick, track, digit, dots_above] : expected) {
-            SCOPED_TRACE(std::format("tick {} on track {}", tick.ticks(), track));
+            SCOPED_TRACE(to_std(base::format("tick {} on track {}", tick.ticks(), track)));
             auto *segment = master.tick2segment(tick, true, SegmentType::CHORD_REST);
             ASSERT_NE(segment, nullptr);
             auto *shown = segment->effective_element(track);
@@ -176,7 +176,7 @@ TEST(StaveSharingOutput, SharedJianpuUnisonsKeepEachOriginsInheritedKey) {
             ASSERT_NE(segment, nullptr);
             const size_t half = tick.ticks() % Fraction(1, 1).ticks() == 0 ? 0 : 1;
             for (const auto &[track, expected] : digits) {
-                SCOPED_TRACE(std::format("tick {} from track {}", tick.ticks(), track));
+                SCOPED_TRACE(to_std(base::format("tick {} from track {}", tick.ticks(), track)));
                 const EngravingItem *origin = segment->element(track);
                 ASSERT_TRUE(origin && origin->is_chord());
                 const EngravingItem *shown = to_chord(origin)->up_note()->shared_item();
@@ -246,7 +246,7 @@ TEST(StaveSharingOutput, UnisonRenderingPreservesAuthoredSourceAndHandles) {
     EXPECT_NE(cold.find("<sharedPart>A_A</sharedPart>"), std::string::npos);
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto svg = document->render({.format = engrave::RenderFormat::SVG});
-        ASSERT_TRUE(svg) << svg.error().message;
+        ASSERT_TRUE(svg) << svg.error().message.c_str();
         ASSERT_EQ(svg->pages.size(), 1u);
         EXPECT_GT(svg->pages.front().size(), 1000u);
         auto *shown = segment->effective_element(0);
@@ -355,11 +355,11 @@ TEST(StaveSharingOutput, NestedTupletRangeRelayoutMatchesFullLayout) {
     const auto cold = source_native(master);
     auto *measure = master.first_measure();
     ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-    engrave::Result<engrave::RenderOutput> range;
+    engrave::Result<engrave::RenderOutput> range = engrave::RenderOutput{};
     for (int cycle = 0; cycle < 2; ++cycle) {
         master.invalidate_layout(measure->tick(), measure->end_tick());
         range = document->render({.format = engrave::RenderFormat::SVG});
-        ASSERT_TRUE(range) << range.error().message;
+        ASSERT_TRUE(range) << range.error().message.c_str();
         auto *shown = measure->find_segment_r(SegmentType::CHORD_REST, Fraction(1, 4))->effective_element(0);
         ASSERT_TRUE(shown && shown->is_chord());
         EXPECT_FALSE(source_object(*shown));
@@ -374,7 +374,7 @@ TEST(StaveSharingOutput, NestedTupletRangeRelayoutMatchesFullLayout) {
     EXPECT_EQ(source_native(master), cold);
     master.layout_data_store()->clear();
     auto full = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(full) << full.error().message;
+    ASSERT_TRUE(full) << full.error().message.c_str();
     EXPECT_EQ(range->pages, full->pages);
 }
 
@@ -628,8 +628,8 @@ TEST(StaveSharingOutput, HiddenSharedPartDoesNotBlockAnUnrelatedMultiMeasureRest
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     xml.insert(xml.find("<Staff id=\"1\">"), "<Part><Staff/><Instrument id=\"flute\"/></Part>");
-    constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
-    xml.insert(xml.find("</Score>"), std::format("<Staff id=\"5\">{}{}</Staff>", rest, rest));
+    constexpr base::StrView rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
+    xml.insert(xml.find("</Score>"), to_std(base::format("<Staff id=\"5\">{}{}</Staff>", rest, rest)));
     auto document = open_text(xml);
     ASSERT_TRUE(document);
     auto &master = master_of(*document);
@@ -660,7 +660,7 @@ TEST(StaveSharingOutput, OriginDynamicStartsANewMultiMeasureRestOnColdLayout) {
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing-mmr.mscx");
     constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (int staff = 1; staff <= 4; ++staff) {
-        const auto staff_start = xml.find(std::format("<Staff id=\"{}\">", staff));
+        const auto staff_start = xml.find(to_std(base::format("<Staff id=\"{}\">", staff)));
         xml.insert(xml.find("</Staff>", staff_start), rest);
         if (staff >= 3) {
             const auto first_end = xml.find("</Measure>", staff_start);
@@ -700,7 +700,7 @@ TEST(StaveSharingOutput, LocalKeyStartsANewMultiMeasureRestOnColdLayout) {
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing-mmr.mscx");
     constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (int staff = 1; staff <= 4; ++staff) {
-        const auto staff_start = xml.find(std::format("<Staff id=\"{}\">", staff));
+        const auto staff_start = xml.find(to_std(base::format("<Staff id=\"{}\">", staff)));
         xml.insert(xml.find("</Staff>", staff_start), rest);
         if (staff == 3) {
             const auto second_voice = xml.find("<voice>", xml.find("</Measure>", staff_start)) + std::string_view("<voice>").size();
@@ -738,14 +738,14 @@ TEST(StaveSharingOutput, LocalKeyStartsANewMultiMeasureRestOnColdLayout) {
 TEST(StaveSharingOutput, AuthoredRestsFollowTheDisplayedMeasureRange) {
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
-    constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
-    constexpr std::string_view break_rest = "<Measure><LayoutBreak><subtype>line</subtype></"
-                                            "LayoutBreak><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
+    constexpr base::StrView rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
+    constexpr base::StrView break_rest = "<Measure><LayoutBreak><subtype>line</subtype></"
+                                         "LayoutBreak><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (int staff = 1; staff <= 4; ++staff) {
-        const auto staff_start = xml.find(std::format("<Staff id=\"{}\">", staff));
+        const auto staff_start = xml.find(to_std(base::format("<Staff id=\"{}\">", staff)));
         const auto first_end = xml.find("</Measure>", staff_start) + std::string_view("</Measure>").size();
         xml.insert(first_end,
-                   std::format("{}{}{}", rest, staff == 1 ? break_rest : rest, staff == 1 ? "<HBox><width>5</width></HBox>" : ""));
+                   to_std(base::format("{}{}{}", rest, staff == 1 ? break_rest : rest, staff == 1 ? "<HBox><width>5</width></HBox>" : "")));
     }
     xml.insert(xml.find("</SharedPart>"),
                R"(<StaveSharingState tick="0/1"><trackMap origin="8" shared="0"/><trackMap origin="12" shared="4"/></StaveSharingState>)");
@@ -806,7 +806,7 @@ TEST(StaveSharingOutput, EditedUnisonRangeMatchesFullLayout) {
     note->set_tpc2(19);
     master.invalidate_layout(measure->tick(), measure->end_tick());
     auto range = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(range) << range.error().message;
+    ASSERT_TRUE(range) << range.error().message.c_str();
     EXPECT_GT(master.layout_state.range_count, 0u);
     auto *display = measure->first(SegmentType::CHORD_REST)->effective_element(0);
     ASSERT_TRUE(display && display->is_chord());
@@ -816,7 +816,7 @@ TEST(StaveSharingOutput, EditedUnisonRangeMatchesFullLayout) {
     const auto saved = source_native(master);
     master.layout_data_store()->clear();
     auto full = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(full) << full.error().message;
+    ASSERT_TRUE(full) << full.error().message.c_str();
     EXPECT_EQ(range->pages, full->pages);
     EXPECT_EQ(source_native(master), saved);
 }
@@ -827,9 +827,9 @@ TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
     ASSERT_TRUE(document);
     for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto saved = document->export_score({.format = format});
-        ASSERT_TRUE(saved) << saved.error().message;
-        auto reopened = g_engine->open(*saved, {.format = format});
-        ASSERT_TRUE(reopened) << reopened.error().message;
+        ASSERT_TRUE(saved) << saved.error().message.c_str();
+        auto reopened = g_engine->open(saved->as_span(), {.format = format});
+        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         auto &master = master_of(**reopened);
         ASSERT_EQ(master.shared_parts().size(), 1u);
         auto *part = master.shared_parts().front();
@@ -848,7 +848,7 @@ TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
         ASSERT_NE(segment, nullptr);
         for (int cycle = 0; cycle < 2; ++cycle) {
             auto rendered = (*reopened)->render({.format = engrave::RenderFormat::SVG});
-            ASSERT_TRUE(rendered) << rendered.error().message;
+            ASSERT_TRUE(rendered) << rendered.error().message.c_str();
             EXPECT_EQ(part->track_map_at_tick(tick), expected);
             auto *first_voice = segment->effective_element(0);
             auto *second_voice = segment->effective_element(1);
@@ -895,7 +895,7 @@ TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
     EXPECT_NE(cold.find("<isReset>1</isReset>"), std::string::npos);
     EXPECT_NE(cold.find("<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>"), std::string::npos);
     const auto rendered = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(rendered) << rendered.error().message;
+    ASSERT_TRUE(rendered) << rendered.error().message.c_str();
     EXPECT_EQ(part->track_map_at_tick(start_tick), (SharedTrackMap{{8, 4}, {12, 4}}));
     EXPECT_EQ(part->track_map_at_tick(reset_tick), (SharedTrackMap{{8, 0}, {12, 0}}));
     auto *rest = start->effective_element(0);
@@ -922,7 +922,7 @@ TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
 
     master.invalidate_layout(measure->tick(), measure->end_tick());
     auto range = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(range) << range.error().message;
+    ASSERT_TRUE(range) << range.error().message.c_str();
     EXPECT_EQ(range->pages, rendered->pages);
     EXPECT_EQ(source_native(master), cold);
 }
@@ -939,7 +939,7 @@ TEST(StaveSharingOutput, InvalidMapInLaterSystemFallsBackThere) {
     auto &master = master_of(*document);
     const auto cold = source_native(master);
     auto rendered = document->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(rendered) << rendered.error().message;
+    ASSERT_TRUE(rendered) << rendered.error().message.c_str();
     const auto *part = master.shared_parts().front();
     const auto *first_measure = master.first_measure();
     const auto *second_measure = first_measure->next_measure();
@@ -1002,7 +1002,7 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
     if (stop_at_second_measure) {
         // The explicit second signature stops the rewrite after the first 4/4 measure.
         for (int staff = 1; staff <= 4; ++staff) {
-            const auto first_end = xml.find("</Measure>", xml.find(std::format("<Staff id=\"{}\">", staff)));
+            const auto first_end = xml.find("</Measure>", xml.find(to_std(base::format("<Staff id=\"{}\">", staff))));
             constexpr std::string_view measure_voice = "<Measure><voice>";
             xml.insert(xml.find(measure_voice, first_end) + measure_voice.size(), "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>");
         }
@@ -1011,14 +1011,14 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
     const auto part_start = xml.find("<SharedPart>");
     auto excerpt = xml.substr(part_start, score_end - part_start);
     for (char id = 'A'; id <= 'G'; ++id) {
-        const auto old_eid = std::format("{}_{}", id, id);
-        const auto new_eid = std::format("{}_{}", id, static_cast<char>(id + ('a' - 'A')));
+        const auto old_eid = to_std(base::format("{}_{}", id, id));
+        const auto new_eid = to_std(base::format("{}_{}", id, static_cast<char>(id + ('a' - 'A'))));
         for (size_t pos = excerpt.find(old_eid); pos != std::string::npos; pos = excerpt.find(old_eid, pos + new_eid.size())) {
             excerpt.replace(pos, old_eid.size(), new_eid);
         }
         if (std::string_view("BCEG").find(id) != std::string_view::npos) {
             const auto eid_end = excerpt.find("</eid>", excerpt.find(new_eid)) + std::string_view("</eid>").size();
-            excerpt.insert(eid_end, std::format("<linkedTo>{}</linkedTo>", old_eid));
+            excerpt.insert(eid_end, to_std(base::format("<linkedTo>{}</linkedTo>", old_eid)));
         }
     }
     xml.insert(score_end, "<Score><name>Shared flutes</name><Division>480</Division>" + excerpt + "</Score>");
@@ -1086,7 +1086,7 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
 
     const auto saved = document->export_score({.format = engrave::Format::MSCZ});
     ASSERT_TRUE(saved);
-    auto reopened = g_engine->open(*saved);
+    auto reopened = g_engine->open(saved->as_span());
     ASSERT_TRUE(reopened);
     expect_rewritten_score(**reopened);
 }
@@ -1109,8 +1109,8 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     for (int id = 4; id >= 1; --id) {
-        const auto tag = std::format("<Staff id=\"{}\">", id);
-        xml.replace(xml.find(tag), tag.size(), std::format("<Staff id=\"{}\">", id + 1));
+        const auto tag = to_std(base::format("<Staff id=\"{}\">", id));
+        xml.replace(xml.find(tag), tag.size(), to_std(base::format("<Staff id=\"{}\">", id + 1)));
     }
     xml.insert(xml.find("<SharedPart>"), "<Part><Staff/><Instrument id=\"flute\"/></Part>");
     xml.insert(xml.find("<Staff id=\"2\">"),
@@ -1176,7 +1176,8 @@ TEST(StaveSharingOutput, InvalidAuthoredMapsKeepAllOriginNotesVisible) {
          }) {
         SCOPED_TRACE(entries);
         auto xml = source;
-        xml.insert(xml.find("</SharedPart>"), std::format(R"(<StaveSharingState tick="0/1">{}</StaveSharingState>)", entries));
+        xml.insert(xml.find("</SharedPart>"), to_std(base::format(R"(<StaveSharingState tick="0/1">{}</StaveSharingState>)",
+                                                                  base::StrView(entries.data(), entries.size()))));
         auto document = open_text(xml);
         ASSERT_TRUE(document);
         auto &master = master_of(*document);
@@ -1201,9 +1202,9 @@ TEST(StaveSharingOutput, AuthoredMapsMustIncludeActiveSecondaryOriginVoices) {
                    "<voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice>");
         xml.insert(
             xml.find("</SharedPart>"),
-            std::format(
+            to_std(base::format(
                 R"(<StaveSharingState tick="0/1"><trackMap origin="8" shared="0"/>{}<trackMap origin="12" shared="4"/></StaveSharingState>)",
-                complete ? R"(<trackMap origin="9" shared="1"/>)" : ""));
+                complete ? R"(<trackMap origin="9" shared="1"/>)" : "")));
         auto document = open_text(xml);
         ASSERT_TRUE(document);
         auto &master = master_of(*document);
@@ -1446,8 +1447,8 @@ TEST(StaveSharingOutput, RemovingSharedStaffKeepsIncompatibleOriginVoicesVisible
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     xml.insert(xml.find("</Style>"), "<allowVoiceCrossing>1</allowVoiceCrossing>");
     const auto voice = [](int pitch, int tpc) {
-        return std::format("<voice><Chord><durationType>whole</durationType><Note><pitch>{}</pitch><tpc>{}</tpc></Note></Chord></voice>",
-                           pitch, tpc);
+        return to_std(base::format(
+            "<voice><Chord><durationType>whole</durationType><Note><pitch>{}</pitch><tpc>{}</tpc></Note></Chord></voice>", pitch, tpc));
     };
     xml.insert(xml.find("</Measure>", xml.find("<Staff id=\"4\">")), voice(84, 14));
     xml.insert(xml.find("</Measure>", xml.find("<Staff id=\"3\">")), voice(77, 13) + voice(79, 15));
@@ -1559,11 +1560,11 @@ TEST(StaveSharingOutput, LateIncompatibleSystemRetiresOutputAndPreservesSourceQu
 
     for (bool suspended : {true, false}) {
         const auto semantic = music::semantic_dump(&master);
-        const auto metadata = music::score_metadata(&master, std::vector<music::ScoreMetadataTrack>{});
+        const auto metadata = music::score_metadata(&master, base::Span<const music::ScoreMetadataTrack>{});
         ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
         ASSERT_NE(first->system(), second->system());
         EXPECT_TRUE(music::json_equal(music::semantic_dump(&master), semantic));
-        EXPECT_TRUE(music::json_equal(music::score_metadata(&master, std::vector<music::ScoreMetadataTrack>{}), metadata));
+        EXPECT_TRUE(music::json_equal(music::score_metadata(&master, base::Span<const music::ScoreMetadataTrack>{}), metadata));
         for (auto *measure : {first, second}) {
             auto *system = measure->system();
             EXPECT_EQ(system->staff(0)->show(), !suspended);
@@ -1621,7 +1622,7 @@ TEST(StaveSharingOutput, LateSlurSplitPublishesSegmentsOnAllThreePages) {
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     for (int id : {1, 2, 3, 4}) {
-        const auto staff = xml.find(std::format(R"(<Staff id="{}">)", id));
+        const auto staff = xml.find(to_std(base::format(R"(<Staff id="{}">)", id)));
         const auto first = xml.find("<Measure>", staff);
         const auto second = xml.find("<Measure>", xml.find("</Measure>", first));
         const auto end = xml.find("</Measure>", second) + std::string_view("</Measure>").size();
@@ -1693,7 +1694,7 @@ TEST(StaveSharingOutput, LateTextLineExtensionRepairsEarlierSystemSegments) {
     using namespace mu::engraving;
     auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
     for (int id = 1; id <= 4; ++id) {
-        const auto staff = xml.find(std::format(R"(<Staff id="{}">)", id));
+        const auto staff = xml.find(to_std(base::format(R"(<Staff id="{}">)", id)));
         const auto second = xml.find("<Measure>", xml.find("</Measure>", staff));
         const auto end = xml.find("</Measure>", second) + std::string_view("</Measure>").size();
         const auto bar = xml.substr(second, end - second);

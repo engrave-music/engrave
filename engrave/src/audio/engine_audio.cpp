@@ -4,17 +4,17 @@
 
 #include "engine_audio.h"
 
-#include <algorithm>
-#include <array>
 #include <atomic>
-#include <cstdint>
 #include <cstdlib>
 #include <exception>
-#include <memory>
 #include <optional>
 #include <stdexcept>
-#include <thread>
-#include <utility>
+#include <string>
+#include <vector>
+
+#include <base/fmt.h>
+#include <base/thread.h>
+#include <base/utility.h>
 
 #include "audio/common/audioutils.h"
 #include "audio/common/soundfonttypes.h"
@@ -83,8 +83,17 @@ struct MidiCapture {
     }
 
     EngineAudioMidiEventHook hook;
-    std::uint64_t rendered_frames = 0;
+    base::u64 rendered_frames = 0;
 };
+
+std::string to_std_string(base::StrView text) { return std::string(text.data(), text.size()); }
+
+std::vector<std::string> to_std_string_vec(base::Span<const base::String> paths) {
+    std::vector<std::string> result;
+    result.reserve(paths.size());
+    for (const base::String &path : paths) result.emplace_back(path.data(), path.size());
+    return result;
+}
 
 } // namespace
 
@@ -95,12 +104,12 @@ struct EngineAudio::State {
     const muse::mpe::ArticulationProfilesRepository &profiles;
     MidiCapture midi_out_port;
     engine::AudioResources resources;
-    std::unique_ptr<engine::AudioServices> services;
+    base::Box<engine::AudioServices> services;
     bool services_initialized = false;
     int sample_rate_value = ::music::k_default_sample_rate;
     int audio_threads = 0;
     // Started by the first render that fans out; idle between renders.
-    std::unique_ptr<engine::WorkerPool> synthesis_pool;
+    base::Box<engine::WorkerPool> synthesis_pool;
     // Held from prepare_score_audio() until its render session is gone. The
     // release store publishes the teardown (FluidSynth sample unloads, shared
     // SoundFont reference counts, the pool) to the next acquirer.
@@ -125,15 +134,15 @@ struct PreparedAudioRender::Impl {
 
     EngineAudio::State &state;
     bool owns_lane = false;
-    std::unique_ptr<engine::OfflineRenderSession> session;
+    base::Box<engine::OfflineRenderSession> session;
     EngineAudioFormat format = EngineAudioFormat::WAV;
     SoundTrackFormat soundtrack_format;
     secs_t render_secs;
-    std::uint64_t total_frames = 0;
+    base::u64 total_frames = 0;
     double play_time = 0.0;
     double duration_secs = 0.0;
-    std::optional<std::uint64_t> max_bytes;
-    std::optional<std::uint64_t> max_write_bytes;
+    base::Optional<base::u64> max_bytes;
+    base::Optional<base::u64> max_write_bytes;
     bool async_encode = false;
     // The preparing thread's setup timings, carried to the run's report.
     OfflineTiming timing;
@@ -146,9 +155,9 @@ PreparedAudioRender::~PreparedAudioRender() = default;
 
 bool PreparedAudioRender::ready() const noexcept { return impl && impl->session; }
 
-std::size_t PreparedAudioRender::synth_track_count() const noexcept { return impl && impl->session ? impl->session->track_count() : 0; }
+base::usize PreparedAudioRender::synth_track_count() const noexcept { return impl && impl->session ? impl->session->track_count() : 0; }
 
-EngineAudio::EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles) : state_(std::make_unique<State>(profiles)) {}
+EngineAudio::EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles) : state_(base::make_box<State>(profiles)) {}
 
 EngineAudio::~EngineAudio() = default;
 
@@ -303,13 +312,13 @@ static_assert(::music::k_max_worker_threads == engine::WorkerPool::k_max_workers
 } // namespace
 
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook) {
-    audio.state().midi_out_port.hook = std::move(hook);
+    audio.state().midi_out_port.hook = base::move(hook);
 }
 
-bool validate_engine_soundfonts(const std::vector<std::string> &soundfont_paths, std::string *error) {
-    const auto fail = [error](std::string message) {
+bool validate_engine_soundfonts(base::Span<const base::String> soundfont_paths, base::String *error) {
+    const auto fail = [error](base::String message) {
         if (error) {
-            *error = std::move(message);
+            *error = base::move(message);
         }
         return false;
     };
@@ -317,9 +326,9 @@ bool validate_engine_soundfonts(const std::vector<std::string> &soundfont_paths,
     if (soundfont_paths.empty()) {
         return fail("no SoundFont was given (one .sf2 or .sf3 file is needed)");
     }
-    for (const std::string &path : soundfont_paths) {
-        if (path.empty() || !synth::is_sound_font(io::PathT(path))) {
-            return fail("SoundFont must be an existing .sf2 or .sf3 file: " + path);
+    for (const base::String &path : soundfont_paths) {
+        if (path.empty() || !synth::is_sound_font(io::PathT(to_std_string(path)))) {
+            return fail(base::format("SoundFont must be an existing .sf2 or .sf3 file: {}", path));
         }
     }
 
@@ -334,27 +343,29 @@ bool validate_engine_soundfonts(const std::vector<std::string> &soundfont_paths,
     // Parse every candidate before changing the live repository. The retained
     // files are immutable, so a later repository load reads the same bytes.
     FlatMap<std::string, std::string> names;
-    for (const std::string &path : soundfont_paths) {
-        const auto parsed = synth::FluidSoundFontParser::parse_sound_font(io::PathT(path));
-        if (!parsed.ret) return fail("failed to load SoundFont '" + path + "'");
-        const auto [it, inserted] = names.emplace(parsed.val.name, path);
-        if (!inserted && it->second != path) return fail("SoundFonts have the same resource name: " + parsed.val.name);
+    for (const base::String &path : soundfont_paths) {
+        const std::string path_std = to_std_string(path);
+        const auto parsed = synth::FluidSoundFontParser::parse_sound_font(io::PathT(path_std));
+        if (!parsed.ret) return fail(base::format("failed to load SoundFont '{}'", path));
+        const auto [it, inserted] = names.emplace(parsed.val.name, path_std);
+        if (!inserted && it->second != path_std) return fail(base::format("SoundFonts have the same resource name: {}", parsed.val.name));
     }
     return true;
 }
 
-bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, std::string *error) {
+bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, base::String *error) {
     EngineAudio::State &state = audio.state();
-    const auto fail = [error](std::string message) {
-        if (error) *error = std::move(message);
+    const auto fail = [error](base::String message) {
+        if (error) *error = base::move(message);
         return false;
     };
-    const std::vector<std::string> &soundfont_paths = setup.soundfonts;
+    const base::Span<const base::String> soundfont_paths = setup.soundfonts;
     // A live render session borrows the repository, its cached fonts and the configuration.
     if (state.render_active.load(std::memory_order_acquire)) return fail("cannot change the audio setup while an audio render is active");
-    if (setup.audio_threads < 0) return fail("audio thread count must not be negative: " + std::to_string(setup.audio_threads));
+    if (setup.audio_threads < 0) return fail(base::format("audio thread count must not be negative: {}", setup.audio_threads));
+    const std::vector<std::string> soundfont_paths_std = to_std_string_vec(soundfont_paths);
     if (state.services_initialized) {
-        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths &&
+        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_std &&
             state.sample_rate_value == setup.sample_rate) {
             state.audio_threads = setup.audio_threads;
             return true;
@@ -362,13 +373,13 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         if (state.sample_rate_value != setup.sample_rate) return fail("audio sample rate is fixed");
     }
     if (setup.sample_rate < 8000 || setup.sample_rate > 192000)
-        return fail("audio sample rate must be between 8000 and 192000 Hz: " + std::to_string(setup.sample_rate));
+        return fail(base::format("audio sample rate must be between 8000 and 192000 Hz: {}", setup.sample_rate));
     if (!validate_engine_soundfonts(soundfont_paths, error)) return false;
 
     if (!state.services_initialized) {
         // Configuration and effects services live with the engine; each render
         // creates concrete tracks borrowing its AudioResources.
-        state.services = std::make_unique<engine::AudioServices>();
+        state.services = base::make_box<engine::AudioServices>();
         state.services_initialized = true;
         AudioEngineConfig config;
         config.use_sound_font_low_pass_filter = true;
@@ -385,7 +396,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // load_sound_fonts replaces the repository and notifies AudioResources, which
     // clears and rebuilds its resource cache. If loading fails, restore the
     // previous repository before returning without publishing the new selection.
-    repository->load_sound_fonts(uris(soundfont_paths));
+    repository->load_sound_fonts(uris(soundfont_paths_std));
     const auto restore = [&]() {
         if (!state.resources.soundfont_paths_value.empty()) repository->load_sound_fonts(uris(state.resources.soundfont_paths_value));
     };
@@ -398,14 +409,14 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     const AudioResourceMetaList resources = engine::audio_resource_list(state.resources);
     std::vector<AudioInputParams> inputs;
     std::string default_id, default_uri;
-    for (std::size_t index = 0; index < soundfont_paths.size(); ++index) {
-        const std::string &path = soundfont_paths[index];
+    for (base::usize index = 0; index < soundfont_paths_std.size(); ++index) {
+        const std::string &path = soundfont_paths_std[index];
         const Uri uri = Uri::from_local_file(io::PathT(path));
         const synth::SoundFontsMap &soundfonts = repository->sound_fonts();
         auto it = soundfonts.find(uri);
         if (it == soundfonts.end()) {
             restore();
-            return fail("failed to load SoundFont '" + path + "'");
+            return fail(base::format("failed to load SoundFont '{}'", path));
         }
 
         const AudioResourceMeta *found = nullptr;
@@ -417,7 +428,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         }
         if (!found) {
             restore();
-            return fail("SoundFont '" + path + "' is not available as an audio input resource");
+            return fail(base::format("SoundFont '{}' is not available as an audio input resource", path));
         }
 
         AudioInputParams input;
@@ -429,17 +440,20 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         }
     }
 
-    state.resources.font_inputs = std::move(inputs);
-    state.resources.soundfont_paths_value = soundfont_paths;
-    state.resources.soundfont_uri = std::move(default_uri);
-    state.resources.soundfont_id = std::move(default_id);
+    state.resources.font_inputs = base::move(inputs);
+    state.resources.soundfont_paths_value = soundfont_paths_std;
+    state.resources.soundfont_uri = base::move(default_uri);
+    state.resources.soundfont_id = base::move(default_id);
     state.audio_threads = setup.audio_threads;
 
     return true;
 }
 
-bool initialize_engine_audio(EngineAudio &audio, const std::string &soundfont_path, std::string *error) {
-    return initialize_engine_audio(audio, EngineAudioSetup{{soundfont_path}, ::music::k_default_sample_rate}, error);
+bool initialize_engine_audio(EngineAudio &audio, base::StrView soundfont_path, base::String *error) {
+    EngineAudioSetup setup;
+    setup.soundfonts.push_back(base::String(soundfont_path));
+    setup.sample_rate = ::music::k_default_sample_rate;
+    return initialize_engine_audio(audio, setup, error);
 }
 
 bool engine_audio_initialized(const EngineAudio &audio) {
@@ -449,25 +463,27 @@ bool engine_audio_initialized(const EngineAudio &audio) {
 
 bool engine_audio_render_active(const EngineAudio &audio) { return audio.state().render_active.load(std::memory_order_acquire); }
 
-std::size_t engine_audio_worker_threads(const EngineAudio &audio) {
+base::usize engine_audio_worker_threads(const EngineAudio &audio) {
     const auto &pool = audio.state().synthesis_pool;
     return pool ? pool->started_threads() : 0;
 }
 
-std::string engine_soundfont_resource_id(const EngineAudio &audio) { return audio.state().resources.soundfont_id; }
+base::String engine_soundfont_resource_id(const EngineAudio &audio) {
+    return base::String(base::StrView(audio.state().resources.soundfont_id));
+}
 
-std::string engine_soundfont_uri(const EngineAudio &audio) { return audio.state().resources.soundfont_uri; }
+base::String engine_soundfont_uri(const EngineAudio &audio) { return base::String(base::StrView(audio.state().resources.soundfont_uri)); }
 
-std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, MasterScore *master,
-                                                                          const AudioRenderRequest &request) {
+base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, MasterScore *master,
+                                                                           const AudioRenderRequest &request) {
     ScopedDenormalGuard denormal_guard;
     // Setup timings start from zero here and travel with the render to the run's report.
     OfflineTiming::current() = {};
-    const auto fail = [](AudioRenderResult::Failure kind, std::string message) {
+    const auto fail = [](AudioRenderResult::Failure kind, base::String message) {
         AudioRenderResult result;
         result.failure = kind;
-        result.error = std::move(message);
-        return std::unexpected(std::move(result));
+        result.error = base::move(message);
+        return base::Unexpected(base::move(result));
     };
 
     EngineAudio::State &state = audio.state();
@@ -478,7 +494,7 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
         return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "score is null");
     }
     // Declared first so a failed setup releases the lane only after the partial session is gone.
-    auto render = std::make_unique<PreparedAudioRender::Impl>(state);
+    auto render = base::make_box<PreparedAudioRender::Impl>(state);
     if (!render->acquire_lane()) return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "another audio render is already active");
 
     bool cancelled = false;
@@ -502,7 +518,7 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     };
     if (poll()) return abort_setup();
 
-    auto setup_timer = std::make_unique<OfflineTimer>(OfflineTiming::current().setup);
+    auto setup_timer = base::make_box<OfflineTimer>(OfflineTiming::current().setup);
     MasterScore *master_score = master;
     // Excerpt selection mutes every master part that is absent from, or
     // invisible in, the excerpt (masternotation.cpp:748-770).
@@ -572,7 +588,7 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
         } catch (const engine::StoreLimit &limit) {
             // A flat buffer would leave the uint32 offset format
             if (callback_error) std::rethrow_exception(callback_error);
-            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, limit.message);
+            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, base::String(base::StrView(limit.message)));
         }
     }
     if (poll()) return abort_setup();
@@ -605,32 +621,32 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     // derives its frame count from a secs_t duration with llround()
     // (soundtrackwriter.cpp:66-72), so hand it the frame count converted back
     // to time: the render then has exactly the same length as before.
-    const std::uint64_t total_frames = static_cast<std::uint64_t>(total_duration_ms) * 1000ULL * state.sample_rate_value / 1000000ULL;
+    const base::u64 total_frames = static_cast<base::u64>(total_duration_ms) * 1000ULL * state.sample_rate_value / 1000000ULL;
     const secs_t render_secs = secs_t(static_cast<double>(total_frames) / static_cast<double>(state.sample_rate_value));
 
     // Refuse an oversized render before the encoder creates the file. The
     // parent applies the same projection before spawning a worker; this guard
     // also covers direct callers (engine_audio_probe, tests).
     const double duration_secs_value = static_cast<double>(total_duration_ms) / 1000.0;
-    const std::uint64_t projected_bytes =
+    const base::u64 projected_bytes =
         projected_audio_bytes(audio_output_codec_of(request.format), duration_secs_value, state.sample_rate_value);
     if (projected_bytes > ::music::k_audio_output_limit) {
         return fail(AudioRenderResult::Failure::RESOURCE_LIMIT,
-                    std::string("projected ") + audio_format_name(request.format) + " output of " +
-                        std::to_string(static_cast<int>(duration_secs_value / 60.0)) + " min (~" +
-                        std::to_string(projected_bytes / (1024 * 1024)) + " MiB) exceeds the 1 GiB audio export limit");
+                    base::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
+                                 audio_format_name(request.format), static_cast<int>(duration_secs_value / 60.0),
+                                 projected_bytes / (1024 * 1024)));
     }
 
     // Destroyed before `playback` on a failed setup, as the graph always was.
-    auto session = std::make_unique<engine::OfflineRenderSession>(
+    auto session = base::make_box<engine::OfflineRenderSession>(
         output_spec(state.sample_rate_value), state.resources, state.services->configuration().render_settings(),
         [&state](const midi::Event &event) { state.midi_out_port.send_event(event); });
     configure_master(*session, request);
     // A MIDI hook observes events in track order on this thread, and reads the frames encoded so far,
     // so it keeps synthesis and encoding serial.
-    const std::size_t threads = state.midi_out_port.hook ? 1 : render_worker_threads(state.audio_threads);
+    const base::usize threads = state.midi_out_port.hook ? 1 : render_worker_threads(state.audio_threads);
     if (threads > 1) {
-        if (!state.synthesis_pool) state.synthesis_pool = std::make_unique<engine::WorkerPool>();
+        if (!state.synthesis_pool) state.synthesis_pool = base::make_box<engine::WorkerPool>();
         session->set_parallelism(state.synthesis_pool.get(), threads);
     }
 
@@ -638,18 +654,18 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     // score_audio_tracks reports. Keep the list for the selected excerpt: for
     // a part export it contains only the excerpt's parts, while master tracks
     // outside it keep neutral values and are muted below.
-    const std::vector<EngineAudioTrackInfo> mix_tracks = engine_audio_tracks(master_score, request.excerpt_id);
-    muse::FlatMap<InstrumentTrackId, std::size_t> mix_index;
-    for (std::size_t index = 0; index < mix_tracks.size(); ++index) {
+    const base::Vec<EngineAudioTrackInfo> mix_tracks = engine_audio_tracks(master_score, request.excerpt_id);
+    muse::FlatMap<InstrumentTrackId, base::usize> mix_index;
+    for (base::usize index = 0; index < mix_tracks.size(); ++index) {
         mix_index.emplace(mix_tracks[index].id, index);
     }
-    const auto track_params = [&request](std::size_t index) {
+    const auto track_params = [&request](base::usize index) {
         return index < request.tracks.size() ? request.tracks[index] : EngineAudioTrackParams{};
     };
 
     // updateSoloMuteStates() derives forceMute from any non-metronome solo.
     bool has_solo = false;
-    for (std::size_t index = 0; index < mix_tracks.size(); ++index) {
+    for (base::usize index = 0; index < mix_tracks.size(); ++index) {
         if (mix_tracks[index].id == playback_metronome_track_id()) {
             continue;
         }
@@ -671,7 +687,7 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     if (test::PlaybackCapture::synth) *test::PlaybackCapture::synth << "total_frames " << total_frames << '\n';
     if (FlatPlaybackCapture::projection) FlatPlaybackCapture::projection(playback);
 #endif
-    auto tracks_timer = std::make_unique<OfflineTimer>(OfflineTiming::current().tracks);
+    auto tracks_timer = base::make_box<OfflineTimer>(OfflineTiming::current().tracks);
     for (const auto &[track_id, events] : playback.tracks) {
         if (poll()) return abort_setup();
         if (!events.setup.is_valid()) {
@@ -739,11 +755,11 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
             added = session->add_track(name, events, params);
         } catch (const engine::StoreLimit &limit) {
             if (callback_error) std::rethrow_exception(callback_error);
-            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, limit.message);
+            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, base::String(base::StrView(limit.message)));
         }
         if (poll()) return abort_setup();
         if (!added.ret) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "addTrack failed: " + added.ret.to_string());
+            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, base::format("addTrack failed: {}", added.ret.to_string()));
         }
     }
 
@@ -765,16 +781,16 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     // AUX_CHANNEL_NUM aux tracks, playbackcontroller.cpp:1717-1719, in
     // addAuxTrack (:1304-1360)).
     tracks_timer.reset();
-    auto aux_timer = std::make_unique<OfflineTimer>(OfflineTiming::current().aux);
+    auto aux_timer = base::make_box<OfflineTimer>(OfflineTiming::current().aux);
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
     RetVal2<TrackId, TrackParams> reverb = session->add_aux_track(::music::k_reverb_track_name, reverb_params);
     if (!reverb.ret) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "addAuxTrack(reverb) failed: " + reverb.ret.to_string());
+        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, base::format("addAuxTrack(reverb) failed: {}", reverb.ret.to_string()));
     }
     RetVal2<TrackId, TrackParams> aux2 = session->add_aux_track(::music::k_aux_track_name, TrackParams());
     if (!aux2.ret) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "addAuxTrack(aux 2) failed: " + aux2.ret.to_string());
+        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, base::format("addAuxTrack(aux 2) failed: {}", aux2.ret.to_string()));
     }
 
     aux_timer.reset();
@@ -783,7 +799,7 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     if (poll()) return abort_setup();
     setup_timer.reset();
 
-    render->session = std::move(session);
+    render->session = base::move(session);
     render->format = request.format;
     render->soundtrack_format = make_soundtrack_format(request.format, request, output_spec(state.sample_rate_value));
     render->render_secs = render_secs;
@@ -795,19 +811,19 @@ std::expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engine
     render->async_encode = threads > 1 && !engine::OfflineRenderSession::serial_only();
     render->timing = OfflineTiming::current();
     PreparedAudioRender prepared;
-    prepared.impl = std::move(render);
+    prepared.impl = base::move(render);
     return prepared;
 }
 
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::string &output_path, muse::UniqueFn<bool() const> cancel,
+AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrView output_path, muse::UniqueFn<bool() const> cancel,
                                      muse::FnRef<EncoderFactory> encoder_factory, bool remove_on_encoder_failure) {
     ScopedDenormalGuard denormal_guard;
     OfflineTimingReport timing_report;
     AudioRenderResult result;
-    const auto fail = [&result](AudioRenderResult::Failure kind, std::string message) {
+    const auto fail = [&result](AudioRenderResult::Failure kind, base::String message) {
         result.ok = false;
         result.failure = kind;
-        result.error = std::move(message);
+        result.error = base::move(message);
         return result;
     };
 
@@ -818,7 +834,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     OfflineTiming::current() = render.timing;
     // A render runs once: the session is torn down on this thread before the
     // report prints, and the EngineAudio stays held until `prepared` is destroyed.
-    const std::unique_ptr<engine::OfflineRenderSession> session = std::move(render.session);
+    const base::Box<engine::OfflineRenderSession> session = base::move(render.session);
 
     bool cancelled = false;
     std::exception_ptr callback_error;
@@ -844,19 +860,21 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     // An encoder thread writes the file in an async render and must not run the user callback; it
     // sees only the stop flag that the writer raises from this thread.
     std::atomic<bool> encoder_stop{false};
-    const auto caller = std::this_thread::get_id();
-    const auto device_cancelled = [&] {
-        return std::this_thread::get_id() == caller ? poll() : encoder_stop.load(std::memory_order_relaxed);
-    };
-    const auto remove_output = [&output_path]() -> std::optional<std::string> {
+    const auto caller = base::this_thread::id();
+    const auto device_cancelled = [&] { return base::this_thread::id() == caller ? poll() : encoder_stop.load(std::memory_order_relaxed); };
+    const auto remove_output = [output_path]() -> base::Optional<base::String> {
         auto removed = engrave::fs::remove(output_path);
         if (!removed) return removed.error().message;
-        return std::nullopt;
+        return base::nullopt;
     };
-    io::StreamingFileDevice device(output_path, render.max_bytes, render.max_write_bytes, device_cancelled);
+    const auto to_std_opt = [](base::Optional<base::u64> value) -> std::optional<std::uint64_t> {
+        return value ? std::optional<std::uint64_t>(*value) : std::nullopt;
+    };
+    io::StreamingFileDevice device(to_std_string(output_path), to_std_opt(render.max_bytes), to_std_opt(render.max_write_bytes),
+                                   device_cancelled);
     if (!device.open(io::IODevice::WRITE_ONLY)) {
         return fail(AudioRenderResult::Failure::IO,
-                    std::string("cannot write ") + audio_format_name(render.format) + " output: '" + output_path + "'");
+                    base::format("cannot write {} output: '{}'", audio_format_name(render.format), output_path));
     }
     bool cleanup_armed = true;
     DEFER {
@@ -875,7 +893,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         const ScopedDenormalGuard::RenderModePin render_fp_pin(denormal_guard);
         soundtrack::SoundTrackWriter writer(
             device, render.soundtrack_format, render.render_secs, session.get(),
-            [&state](uint64_t frames) { state.midi_out_port.rendered_frames = frames; }, encoder_factory, poll,
+            [&state](base::u64 frames) { state.midi_out_port.rendered_frames = frames; }, encoder_factory, poll,
             render.async_encode ? &encoder_stop : nullptr);
         write_ret = writer.write();
     } catch (const engine::StoreLimit &limit) {
@@ -883,13 +901,14 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         session->set_mode(ProcessMode::IDLE);
         cleanup_armed = false;
         if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO, "cannot remove over-budget audio output: '" + output_path + "': " + *remove_error);
+            return fail(AudioRenderResult::Failure::IO,
+                        base::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
         }
         if (poll()) {
             if (callback_error) std::rethrow_exception(callback_error);
             return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
         }
-        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, limit.message);
+        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, base::String(base::StrView(limit.message)));
     } catch (...) {
         write_error = std::current_exception();
     }
@@ -904,7 +923,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     if (poll()) {
         cleanup_armed = false;
         if (const auto remove_error = remove_output())
-            return fail(AudioRenderResult::Failure::IO, "cannot remove cancelled audio output: " + *remove_error);
+            return fail(AudioRenderResult::Failure::IO, base::format("cannot remove cancelled audio output: {}", *remove_error));
         if (callback_error) std::rethrow_exception(callback_error);
         return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
     }
@@ -912,7 +931,8 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     if (device.limit_exceeded()) {
         cleanup_armed = false;
         if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO, "cannot remove over-budget audio output: '" + output_path + "': " + *remove_error);
+            return fail(AudioRenderResult::Failure::IO,
+                        base::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
         }
         return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "audio intermediate byte limit exceeded");
     }
@@ -920,7 +940,8 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
     if (write_error) {
         cleanup_armed = false;
         if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO, "cannot remove failed audio output: '" + output_path + "': " + *remove_error);
+            return fail(AudioRenderResult::Failure::IO,
+                        base::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
         }
         std::rethrow_exception(write_error);
     }
@@ -929,7 +950,8 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         cleanup_armed = false;
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO, "cannot remove failed audio output: '" + output_path + "': " + *remove_error);
+                return fail(AudioRenderResult::Failure::IO,
+                            base::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
             }
         }
         // SoundTrackWriter returns Err::ErrorEncode when an encoder could not
@@ -938,7 +960,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         // instead of reporting the raw code.
         const std::string detail = device.has_error() ? device.error_string() : write_ret.to_string();
         return fail(device.has_error() ? AudioRenderResult::Failure::IO : AudioRenderResult::Failure::ENGINE_FAILURE,
-                    std::string(audio_format_name(render.format)) + " encoder failed (" + detail + "): '" + output_path + "'");
+                    base::format("{} encoder failed ({}): '{}'", audio_format_name(render.format), detail, output_path));
     }
 
     result.ok = true;
@@ -951,17 +973,19 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, const std::s
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(AudioRenderResult::Failure::IO,
-                            "cannot remove audio output after size error: '" + output_path + "': " + *remove_error);
+                            base::format("cannot remove audio output after size error: '{}': {}", output_path, *remove_error));
             }
         }
-        return fail(AudioRenderResult::Failure::IO, "cannot determine audio output size: '" + output_path + "': " + size.error().message);
+        return fail(AudioRenderResult::Failure::IO,
+                    base::format("cannot determine audio output size: '{}': {}", output_path, size.error().message));
     }
     result.bytes = *size;
     if (result.bytes == 0) {
         cleanup_armed = false;
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO, "cannot remove empty audio output: '" + output_path + "': " + *remove_error);
+                return fail(AudioRenderResult::Failure::IO,
+                            base::format("cannot remove empty audio output: '{}': {}", output_path, *remove_error));
             }
         }
         result.ok = false;
@@ -982,20 +1006,20 @@ AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, co
         return result;
     }
     auto prepared = prepare_score_audio(audio, master, request);
-    if (!prepared) return std::move(prepared.error());
+    if (!prepared) return base::move(prepared.error());
     muse::UniqueFn<bool() const> cancelled;
     if (request.cancelled) cancelled = [&request] { return request.cancelled(); };
-    return run_prepared_audio(*prepared, request.output_path, std::move(cancelled), request.encoder_factory,
+    return run_prepared_audio(*prepared, request.output_path, base::move(cancelled), request.encoder_factory,
                               /*remove_on_encoder_failure=*/false);
 }
 
-std::vector<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int excerpt_id) {
+base::Vec<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int excerpt_id) {
     if (!master) {
         throw std::invalid_argument("engine_audio_tracks: master score is null");
     }
 
     mu::engraving::Score *selected = nullptr;
-    std::optional<std::string> range_error;
+    base::Optional<std::string> range_error;
     try {
         selected = select_score(master, excerpt_id);
     } catch (const std::out_of_range &error) {
@@ -1003,7 +1027,7 @@ std::vector<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int e
     }
     if (range_error) throw std::invalid_argument(*range_error);
 
-    std::vector<EngineAudioTrackInfo> result;
+    base::Vec<EngineAudioTrackInfo> result;
     for (const ScoreAudioTrackInfo &description : score_audio_track_info(selected)) {
         EngineAudioTrackInfo info;
         info.id = description.id;
@@ -1013,7 +1037,7 @@ std::vector<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int e
         info.instrument_name = description.instrument_name;
         info.chord_symbols = description.chord_symbols;
         info.part_index = description.part_index;
-        result.push_back(std::move(info));
+        result.push_back(base::move(info));
     }
 
     return result;

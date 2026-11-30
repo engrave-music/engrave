@@ -32,15 +32,20 @@ using f32 = float;
 using f64 = double;
 ```
 
-Use `base::StrView`, `base::Span`, `base::Array`, `base::Optional`, `base::Expected`, and `base::FnRef` from `engrave-music/base` (`@base`, `<base/...>`) in headers to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`) into every translation unit; use `std::string` / `std::vector` / `amc::vector` for owned buffers. Public `engrave/include/engrave/` headers stay minimal and C++-standard-compatible plus `@base` (`<engrave/fn.h>`, `<engrave/export_warning.h>`) and `<engrave/fs.h>` with no JSON, container, or engine-internal leaks.
+Use `engrave-music/base` (`@base`, `<base/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<vector>`, `<string>`, `<memory>`, `<format>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
+
+- Views & sum types: `base::StrView`, `base::Span`, `base::Array`, `base::Optional`, `base::Expected`, `base::FnRef`, `base::Pair`, `base::Defer`.
+- Owned containers & pointers: `base::Vec<T>` (1.5× growth, `realloc`/`memmove` fast paths via `base::TriviallyRelocatable<T>`), `base::SmallVec<T, N>` (non-self-referential inline storage), `base::String` (24-byte non-self-referential SSO), `base::Box<T>`, backed by the centralized link-time allocator seam (`<base/alloc.h>`).
+- Formatting & concurrency: `base::format` / `base::format_to` / `base::StrBuf` (`consteval`-checked `<base/fmt.h>`), `base::Mutex`, `base::LockGuard`, `base::UniqueLock`, `base::CondVar`, `base::OnceFlag`/`base::call_once`, auto-joining `base::Thread` with built-in `base::StopToken`, and `base::Duration`/`base::SteadyClock`/`base::SystemClock`.
+- Public `engrave/include/engrave/` headers use `@base` (`base::String`, `base::StrView`, `base::Vec`, `base::Span`, `base::u8`, `base::Optional`, `base::Expected`, `base::Box`, `<engrave/fn.h>`, `<engrave/fs.h>`) with no JSON, third-party container, or engine-internal leaks.
 
 ## Structs and Data Layout
 
 Always use `struct`, do not use `class` for custom types. This avoids `public:` boilerplate in struct definitions and inheritance lists.
 
 - **Separate data from behavior**: Keep data as plain `struct` definitions with free functions or focused systems rather than monolithic stateful OOP hierarchies.
-- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership or flat storage works. Avoid copies on hot paths by passing views (`base::StrView`, `base::Span`, `std::string_view`, `std::span`) or references.
-- **Data-oriented layout and typed pools**: Prefer homogeneous contiguous typed pools (`amc::vector`, `std::vector`, or segmented slab pools when pointer stability is required) referenced by compact integer indices, spans, or tagged handles — over both pointer-chasing node graphs and heterogeneous polymorphic arrays (`std::vector<std::variant<...>>` or `std::vector<dyn::Box<...>>`). Typed pools eliminate cross-type padding, keep per-type passes cache-dense, cut allocator fragmentation, and keep consumer headers decoupled from concrete entity definitions.
+- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership (`base::Box<T>`) or flat storage works. Avoid copies on hot paths by passing views (`base::StrView`, `base::Span`) or references.
+- **Data-oriented layout, relocatability, and typed pools**: Prefer homogeneous contiguous typed pools (`base::Vec<T>`, `base::SmallVec<T, N>`, or `muse::SlabPool` when pointer stability is required) referenced by compact integer indices, spans, or tagged handles — over both pointer-chasing node graphs and heterogeneous polymorphic arrays (`std::vector<std::variant<...>>` or `std::vector<dyn::Box<...>>`). Plain Rule-of-Zero aggregates automatically propagate `base::TriviallyRelocatable<T>` from their fields; custom non-self-referential owning types can opt in safely via `using trivially_relocatable_self = MyType;` or specializing `base::IsTriviallyRelocatable<MyType>`.
 
 ## Polymorphism and Callables
 
@@ -52,15 +57,15 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
 - **Single-signature callables**:
   - **Non-storing inline callbacks**: When a callback does not cross a compilation boundary and is not stored, prefer a template parameter (`template <class Fn>`).
   - **Non-owning synchronous callbacks**: Use `muse::FnRef<Sig>` (`"global/fn.h"`) internally or `engrave::FnRef<Sig>` (`<engrave/fn.h>`) in public APIs — a 16-byte trivially copyable view with zero heap allocation and no `<dyn/dyn.h>` include.
-  - **Owning stored callbacks**: Use `muse::UniqueFn<Sig>` (`"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers rely only on lean standard C++ headers, `@base` (re-exported via `<engrave/fn.h>`), and `<engrave/fs.h>` — never `std::function`, `<filesystem>`, JSON, or third-party container headers.
+  - **Owning stored callbacks**: Use `base::UniqueFn<Sig>` (`<base/unique_fn.h>`, aliased as `muse::UniqueFn<Sig>` in `"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers rely only on `@base` (including `<engrave/fn.h>`), `<engrave/fs.h>` (with Windows UTF-16 helpers isolated in `<engrave/fs_win32.h>`), and minimal standard vocabulary (`std::variant`, `std::tuple`, `std::error_code`) — never `std::function`, `<filesystem>`, JSON, or third-party container headers.
 
 ## Containers and JSON
 
 - **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use the thin internal vocabulary headers under `muse/framework/global/` instead of including third-party container headers directly:
-  - `muse::HashMap`, `muse::HashSet`, `muse::SegmentedHashMap`, `muse::SegmentedHashSet`, and `muse::Hash` (`"global/hashmap.h"`, backed by `ankerl::unordered_dense`) for lookup-only data (`std::string` keys support transparent `std::string_view` lookup; use `Segmented*` when references or pointers must survive insertion).
+  - `muse::HashMap`, `muse::HashSet`, `muse::SegmentedHashMap`, `muse::SegmentedHashSet`, and `muse::Hash` (`"global/hashmap.h"`, backed by `ankerl::unordered_dense`) for lookup-only data (`base::String` and `std::string` keys support transparent `base::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
   - `muse::BTreeMap`, `muse::BTreeSet`, `muse::BTreeMultiMap`, `muse::BTreeMultiSet` (`"global/btree.h"`, backed by `gtl::btree_*` with `gtl::Less<Key>` default comparator for transparent lookup and three-way comparisons) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign`).
-  - `muse::FlatMap` (`"global/flatmap.h"`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
-  - `muse::SlabPool` (`"global/slab_pool.h"`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
+  - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `base::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
+  - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `base::Vec<base::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
 - **JSON via typed `glaze` structs**: Define plain C++ structs and read/write JSON directly with `glaze` compile-time reflection rather than building or walking untyped dynamic DOM maps. Public `engrave/include/engrave/` headers must not expose any JSON library.
 - **No Boost**: Do not introduce Boost dependencies.
 
@@ -92,7 +97,7 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 - **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `base::ignore = expr;` (or `std::ignore = expr;` when `<tuple>` is already included), never `(void)` casts.
 - **Assertions and panic**: Use `<cassert>` `assert(...)` for internal preconditions checked in debug builds, `std::unreachable()` for impossible branches, and small local `check(condition, message)` / `panic(message)` helpers for invariants that must stay checked in release builds.
 - **Error handling**: Distinguish the 3 kinds of failures by asking who can act on the failure:
-  - **Expected failures** (invalid arguments, malformed score/JSON input, unknown IDs, resource limits): the immediate caller acts on it — return `std::expected` (`Result<T>`), never throw.
+  - **Expected failures** (invalid arguments, malformed score/JSON input, unknown IDs, resource limits): the immediate caller acts on it — return `base::Expected` (`Result<T>`), never throw.
   - **Rare failures** (unexpected OS failures or internal store limits whose only sensible handler is a distant recovery boundary): throw a runtime exception.
   - **Fatal failures** (owner-thread or global-invariant corruption): no caller can recover — terminate or panic.
 

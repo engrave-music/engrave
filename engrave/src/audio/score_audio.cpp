@@ -7,14 +7,18 @@
 
 #include "score_audio.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/part.h"
@@ -34,8 +38,8 @@ using mu::engraving::Part;
 using mu::engraving::Score;
 
 // audiosettings.json is tiny; reject pathological archives before parsing.
-constexpr std::size_t max_audio_settings_bytes = 1024 * 1024;
-constexpr std::size_t max_audio_settings_tracks = 4096;
+constexpr base::usize max_audio_settings_bytes = 1024 * 1024;
+constexpr base::usize max_audio_settings_tracks = 4096;
 
 namespace json = muse::json;
 
@@ -61,19 +65,19 @@ void for_each_track(const glz::generic &settings, Fn apply) {
     for (const auto &track : tracks) {
         const auto *part = json::member(track, "partId").get_if<std::string>();
         const auto *instrument = json::member(track, "instrumentId").get_if<std::string>();
-        if (part && instrument) apply(std::make_pair(*part, *instrument), track);
+        if (part && instrument) apply(TrackIdentityKey{base::String(*part), base::String(*instrument)}, track);
     }
 }
 
 } // namespace
 
-std::vector<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
+base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
     if (!score) {
         throw std::invalid_argument("score_audio: score must not be null");
     }
 
-    std::vector<ScoreAudioTrackInfo> result;
-    std::size_t part_index = 0;
+    base::Vec<ScoreAudioTrackInfo> result;
+    base::usize part_index = 0;
     for (const Part *part : score->parts()) {
         if (!part) {
             ++part_index;
@@ -95,26 +99,26 @@ std::vector<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
 
             ScoreAudioTrackInfo info;
             info.id = id;
-            info.part_id = part->id().to_std_string();
-            info.instrument_id = id.instrument_id.to_std_string();
-            info.part_name = part->part_name().to_std_string();
-            info.instrument_name = instrument->track_name().to_std_string();
+            info.part_id = base::String(part->id().to_std_string());
+            info.instrument_id = base::String(id.instrument_id.to_std_string());
+            info.part_name = base::String(part->part_name().to_std_string());
+            info.instrument_name = base::String(instrument->track_name().to_std_string());
             info.chord_symbols = false;
             info.part_index = part_index;
-            result.push_back(std::move(info));
+            result.push_back(base::move(info));
         }
 
         if (part->has_chord_symbol()) {
             ScoreAudioTrackInfo info;
             info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
-            info.part_id = part->id().to_std_string();
-            info.instrument_id = info.id.instrument_id.to_std_string();
-            info.part_name = part->part_name().to_std_string();
+            info.part_id = base::String(part->id().to_std_string());
+            info.instrument_id = base::String(info.id.instrument_id.to_std_string());
+            info.part_name = base::String(part->part_name().to_std_string());
             // Mirror PlaybackController's mixer title for the pseudo track.
             info.instrument_name = "Chords." + info.part_name;
             info.chord_symbols = true;
             info.part_index = part_index;
-            result.push_back(std::move(info));
+            result.push_back(base::move(info));
         }
 
         ++part_index;
@@ -123,8 +127,8 @@ std::vector<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
     return result;
 }
 
-bool json_nesting_ok(std::string_view text, std::size_t max_depth = 64) {
-    std::size_t depth = 0;
+bool json_nesting_ok(base::StrView text, base::usize max_depth = 64) {
+    base::usize depth = 0;
     bool in_string = false;
     bool escape = false;
     for (char c : text) {
@@ -156,37 +160,37 @@ bool json_nesting_ok(std::string_view text, std::size_t max_depth = 64) {
 
 namespace {
 
-const muse::ZipReader::FileInfo *find_zip_entry(const std::vector<muse::ZipReader::FileInfo> &entries, std::string_view name) {
+const muse::ZipReader::FileInfo *find_zip_entry(const std::vector<muse::ZipReader::FileInfo> &entries, base::StrView name) {
     for (const auto &entry : entries) {
-        if (entry.file_path.to_std_string() == name) {
+        if (base::StrView(entry.file_path.to_std_string()) == name) {
             return &entry;
         }
     }
     return nullptr;
 }
 
-std::optional<glz::generic> read_audio_settings(muse::ZipReader &zip, const std::vector<muse::ZipReader::FileInfo> &entries,
-                                                std::string_view file_path) {
+base::Optional<glz::generic> read_audio_settings(muse::ZipReader &zip, const std::vector<muse::ZipReader::FileInfo> &entries,
+                                                 base::StrView file_path) {
     const auto *entry = find_zip_entry(entries, file_path);
-    if (!entry || entry->size > max_audio_settings_bytes) return std::nullopt;
+    if (!entry || entry->size > max_audio_settings_bytes) return base::nullopt;
 
-    const muse::ByteArray bytes = zip.file_data(std::string(file_path));
-    if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return std::nullopt;
+    const muse::ByteArray bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
+    if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return base::nullopt;
     const auto text = json::text(bytes);
-    if (!json_nesting_ok(text)) return std::nullopt;
+    if (!json_nesting_ok(text)) return base::nullopt;
 
     auto settings = glz::read_json<glz::generic>(text);
-    if (!settings || !settings->is_object()) return std::nullopt;
-    return std::move(*settings);
+    if (!settings || !settings->is_object()) return base::nullopt;
+    return base::move(*settings);
 }
 
 } // namespace
 
-ScoreAudioMixDefaults score_audio_mix_defaults(const std::string &mscz_bytes) {
+ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
     ScoreAudioMixDefaults result;
     if (mscz_bytes.size() < 4) return result;
     try {
-        muse::io::ByteView buffer(std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(mscz_bytes.data()), mscz_bytes.size()));
+        muse::io::ByteView buffer(base::Span<const base::u8>(reinterpret_cast<const base::u8 *>(mscz_bytes.data()), mscz_bytes.size()));
         if (!buffer.open(muse::io::IODevice::READ_ONLY)) return result;
         muse::ZipReader zip(&buffer);
         if (zip.has_error()) return result;
@@ -200,37 +204,37 @@ ScoreAudioMixDefaults score_audio_mix_defaults(const std::string &mscz_bytes) {
                 AudioOutputParams output;
                 apply_settings_output(output, json::member(track, "out"));
                 apply_solo_mute(output, json::member(track, "soloMuteState"));
-                result.tracks.emplace(std::move(key), output);
+                result.tracks.emplace(base::move(key), output);
             });
         }
 
-        std::vector<std::string> excerpt_names;
+        base::Vec<base::String> excerpt_names;
         for (const auto &entry : file_infos) {
-            const std::string path = entry.file_path.to_std_string();
+            const base::String path(entry.file_path.to_std_string());
             if (path.starts_with("Excerpts/") && (path.ends_with(".mscx") || path.ends_with(".MSCX"))) {
-                const std::size_t slash = path.find('/', 9);
-                if (slash != std::string::npos) {
-                    std::string name = path.substr(9, slash - 9);
-                    if (!name.empty() && std::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                        excerpt_names.push_back(std::move(name));
+                const base::usize slash = path.find('/', 9);
+                if (slash != base::String::npos) {
+                    base::String name = path.substr(9, slash - 9);
+                    if (!name.empty() && base::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
+                        excerpt_names.push_back(base::move(name));
                     }
                 }
             }
         }
         for (const auto &entry : file_infos) {
-            const std::string path = entry.file_path.to_std_string();
+            const base::String path(entry.file_path.to_std_string());
             if (path.starts_with("Excerpts/") && path.ends_with("/audiosettings.json")) {
-                std::string name = path.substr(9, path.size() - 9 - 18);
-                if (!name.empty() && std::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                    excerpt_names.push_back(std::move(name));
+                base::String name = path.substr(9, path.size() - 9 - 18);
+                if (!name.empty() && base::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
+                    excerpt_names.push_back(base::move(name));
                 }
             }
         }
 
         result.excerpt_tracks_by_index.resize(excerpt_names.size());
-        for (std::size_t i = 0; i < excerpt_names.size(); ++i) {
-            const std::string &name = excerpt_names[i];
-            const std::string file_path = "Excerpts/" + name + "/audiosettings.json";
+        for (base::usize i = 0; i < excerpt_names.size(); ++i) {
+            const base::String &name = excerpt_names[i];
+            const base::String file_path = "Excerpts/" + name + "/audiosettings.json";
             const auto settings = read_audio_settings(zip, file_infos, file_path);
             if (!settings) continue;
             const auto *tracks = json::member(*settings, "tracks").get_if<glz::generic::array_t>();
@@ -240,10 +244,10 @@ ScoreAudioMixDefaults score_audio_mix_defaults(const std::string &mscz_bytes) {
             for_each_track(*settings, [&](auto key, const glz::generic &track) {
                 TrackSoloMute state;
                 apply_solo_mute(state, json::member(track, "soloMuteState"));
-                solo_mute_map.emplace(std::move(key), state);
+                solo_mute_map.emplace(base::move(key), state);
             });
             result.excerpt_tracks_by_index[i] = solo_mute_map;
-            result.excerpt_tracks_by_name[name] = std::move(solo_mute_map);
+            result.excerpt_tracks_by_name[name] = base::move(solo_mute_map);
         }
     } catch (...) {
         // A damaged archive or unexpected JSON shape is not a score-open error.
@@ -252,17 +256,17 @@ ScoreAudioMixDefaults score_audio_mix_defaults(const std::string &mscz_bytes) {
     return result;
 }
 
-AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, const std::vector<ScoreAudioTrackInfo> &tracks, int excerpt_id,
-                                 const std::string &excerpt_name) {
+AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, base::Span<const ScoreAudioTrackInfo> tracks, int excerpt_id,
+                                 base::StrView excerpt_name) {
     const TrackSoloMuteMap *excerpt_solo_mute = excerpt_id >= 0 ? defaults.get_excerpt_map(excerpt_id, excerpt_name) : nullptr;
 
     AudioMix mix;
     mix.master = defaults.master;
     mix.tracks.reserve(tracks.size());
-    for (std::size_t index = 0; index < tracks.size(); ++index) {
+    for (base::usize index = 0; index < tracks.size(); ++index) {
         const ScoreAudioTrackInfo &track = tracks[index];
         AudioOutputParams output;
-        const auto key = std::make_pair(track.part_id, track.instrument_id);
+        const TrackIdentityKey key{track.part_id, track.instrument_id};
         if (const auto found = defaults.tracks.find(key); found != defaults.tracks.end()) {
             output.volume_db = found->second.volume_db;
             output.balance = found->second.balance;
@@ -282,11 +286,11 @@ AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, const st
                 }
             }
         }
-        mix.tracks.push_back(AudioTrackParams{static_cast<std::int64_t>(index), output});
+        mix.tracks.push_back(AudioTrackParams{static_cast<base::i64>(index), output});
     }
 
     derive_force_mute(mix);
-    for (std::size_t index = 0; index < tracks.size(); ++index) {
+    for (base::usize index = 0; index < tracks.size(); ++index) {
         if (tracks[index].chord_symbols) {
             mix.tracks[index].output.muted = true;
             mix.tracks[index].output.force_mute = true;

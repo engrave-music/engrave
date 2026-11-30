@@ -4,7 +4,6 @@
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -13,6 +12,7 @@
 #include <stdexcept>
 
 #include <windows.h>
+#include <base/time.h>
 #include <malloc.h>
 
 #include <engrave/engrave.h>
@@ -228,7 +228,7 @@ int main(int argc, char **argv) {
         install_allocation_hooks();
 #endif
         auto engine = engrave::Engine::create({.resources = argv[1]});
-        if (!engine) throw std::runtime_error(engine.error().message);
+        if (!engine) throw std::runtime_error(engine.error().message.c_str());
         constexpr const char *files[] = {"golden/layout_elements.mscx",
                                          "golden/tab_grace_prebend.mscx",
                                          "golden/repeat_with_2_voltas.mscx",
@@ -252,16 +252,16 @@ int main(int argc, char **argv) {
                 const auto path = std::filesystem::path(argv[2]) / file;
                 for (auto &n : Metrics::counts[0]) n = 0;
                 Metrics::bytes = 0;
-                const auto start = std::chrono::steady_clock::now();
+                const auto start = base::SteadyClock::now();
                 Metrics::enabled = true;
                 {
                     auto doc = (*engine)->open(path.string());
-                    if (!doc) throw std::runtime_error(doc.error().message);
+                    if (!doc) throw std::runtime_error(doc.error().message.c_str());
                     auto rendered = (*doc)->render({.format = engrave::RenderFormat::SVG});
-                    if (!rendered) throw std::runtime_error(rendered.error().message);
+                    if (!rendered) throw std::runtime_error(rendered.error().message.c_str());
                 }
                 Metrics::enabled = false;
-                times[run] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                times[run] = (base::SteadyClock::now() - start).as_s_f64() * 1000.0;
                 counts[run] = Metrics::counts[0][Metrics::OP_MALLOC] + Metrics::counts[0][Metrics::OP_REALLOC] +
                               Metrics::counts[0][Metrics::OP_CALLOC] + Metrics::counts[0][Metrics::OP_ALIGNED_NEW];
                 bytes[run] = Metrics::bytes;

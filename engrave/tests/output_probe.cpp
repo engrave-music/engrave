@@ -19,9 +19,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <variant>
+
+#include <base/fmt.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/score/json.h"
 #include <engrave/engrave.h>
@@ -36,7 +42,7 @@
 namespace {
 namespace efs = engrave::fs;
 
-std::string_view extension_of(engrave::AudioFormat format) {
+const char *extension_of(engrave::AudioFormat format) {
     switch (format) {
         case engrave::AudioFormat::WAV: return "wav";
         case engrave::AudioFormat::FLAC: return "flac";
@@ -46,33 +52,32 @@ std::string_view extension_of(engrave::AudioFormat format) {
     return "bin";
 }
 
-void write(std::string_view path, const std::vector<std::byte> &data) {
+void write(base::StrView path, base::Span<const base::u8> data) {
     if (auto ok = efs::write_file_bytes(path, data); !ok) {
-        throw std::runtime_error("cannot write '" + std::string(path) + "': " + ok.error().message);
+        throw std::runtime_error(base::format("cannot write '{}': {}", path, ok.error().message).c_str());
     }
 }
 
-void write_audio(std::string_view path, const std::vector<std::byte> &data) { write(path, data); }
+void write_audio(base::StrView path, base::Span<const base::u8> data) { write(path, data); }
 
-std::vector<std::string> notes(engrave::Document &doc) {
+base::Vec<base::String> notes(engrave::Document &doc) {
     auto outline = doc.outline();
     if (!outline) throw std::runtime_error("outline failed");
-    std::vector<std::string> result;
+    base::Vec<base::String> result;
     for (int first = 0; first < outline->measure_count; first += 128) {
         engrave::Query q;
-        q.types = {"Note"};
-        q.props = {"pitch"};
+        q.types = base::Vec<base::String>::of(base::String("Note"));
+        q.props = base::Vec<base::String>::of(base::String("pitch"));
         q.first_measure = first;
         q.measure_count = std::min(128, outline->measure_count - first);
         auto found = doc.query(q);
         if (!found || found->next_cursor) throw std::runtime_error("note query incomplete");
         for (const auto &n : found->elements) {
-            std::string row = std::to_string(n.staff) + ":" + std::to_string(n.voice) + ":" + std::to_string(n.tick.num) + "/" +
-                              std::to_string(n.tick.den);
+            base::String row = base::format("{}:{}:{}/{}", n.staff, n.voice, n.tick.num, n.tick.den);
             for (const auto &p : n.props) {
-                if (auto v = std::get_if<std::int64_t>(&p.value)) row += ":" + std::to_string(*v);
+                if (auto v = std::get_if<base::i64>(&p.value)) row += base::format(":{}", *v);
             }
-            result.push_back(std::move(row));
+            result.push_back(base::move(row));
         }
     }
     std::sort(result.begin(), result.end());
@@ -80,7 +85,8 @@ std::vector<std::string> notes(engrave::Document &doc) {
 }
 
 int report_error(const engrave::Error &err) {
-    std::fprintf(stderr, "error: %s: %s\n", std::string(engrave::to_string(err.code)).c_str(), err.message.c_str());
+    const base::String code_str(engrave::to_string(err.code));
+    std::fprintf(stderr, "error: %s: %s\n", code_str.c_str(), err.message.c_str());
     return 2;
 }
 
@@ -93,24 +99,24 @@ int usage() {
     return 1;
 }
 
-int run_export(engrave::Engine &engine, std::string_view score, std::string_view out) {
+int run_export(engrave::Engine &engine, base::StrView score, base::StrView out) {
     auto document = engine.open(score);
     if (!document) return report_error(document.error());
-    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message);
+    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
     const auto before = notes(**document);
-    const std::pair<engrave::Format, const char *> formats[] = {{engrave::Format::MUSIC_XML, "score.musicxml"},
-                                                                {engrave::Format::MSCZ, "score.mscz"},
-                                                                {engrave::Format::MXL, "score.mxl"},
-                                                                {engrave::Format::MIDI, "score.mid"}};
+    const base::Pair<engrave::Format, const char *> formats[] = {{engrave::Format::MUSIC_XML, "score.musicxml"},
+                                                                 {engrave::Format::MSCZ, "score.mscz"},
+                                                                 {engrave::Format::MXL, "score.mxl"},
+                                                                 {engrave::Format::MIDI, "score.mid"}};
     for (auto [kind, name] : formats) {
         engrave::ExportOptions ex;
         ex.format = kind;
         auto bytes = (*document)->export_score(ex);
-        if (!bytes) throw std::runtime_error(bytes.error().message);
-        const std::string target = efs::join(out, name);
+        if (!bytes) throw std::runtime_error(bytes.error().message.c_str());
+        const base::String target = efs::join(out, name);
         write(target, *bytes);
         auto reopened = engine.open(target);
-        if (!reopened) throw std::runtime_error(reopened.error().message);
+        if (!reopened) throw std::runtime_error(reopened.error().message.c_str());
         // Native serialization must preserve note placement and pitch exactly.
         // Interchange import normalizes voices/staves; the captured oracle owns it.
         if ((kind == engrave::Format::MSCZ || kind == engrave::Format::MSCX) && notes(**reopened) != before)
@@ -119,23 +125,21 @@ int run_export(engrave::Engine &engine, std::string_view score, std::string_view
     return 0;
 }
 
-int run_render(engrave::Engine &engine, std::string_view score, std::string_view out, std::size_t *out_pages, int png_dpi = 144) {
+int run_render(engrave::Engine &engine, base::StrView score, base::StrView out, base::usize *out_pages, int png_dpi = 144) {
     auto document = engine.open(score);
     if (!document) return report_error(document.error());
     engrave::RenderOptions render;
     render.format = engrave::RenderFormat::SVG;
     const auto svg = (*document)->render(render);
     if (!svg) return report_error(svg.error());
-    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message);
-    for (std::size_t page = 0; page < svg->pages.size(); ++page)
-        write(efs::join(out, "page-" + std::to_string(page) + ".svg"), svg->pages[page]);
+    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
+    for (base::usize page = 0; page < svg->pages.size(); ++page) write(efs::join(out, base::format("page-{}.svg", page)), svg->pages[page]);
 
     render.format = engrave::RenderFormat::PNG;
     render.dpi = png_dpi;
     const auto png = (*document)->render(render);
     if (!png) return report_error(png.error());
-    for (std::size_t page = 0; page < png->pages.size(); ++page)
-        write(efs::join(out, "page-" + std::to_string(page) + ".png"), png->pages[page]);
+    for (base::usize page = 0; page < png->pages.size(); ++page) write(efs::join(out, base::format("page-{}.png", page)), png->pages[page]);
 
     render.format = engrave::RenderFormat::PDF;
     render.dpi = 144;
@@ -146,8 +150,8 @@ int run_render(engrave::Engine &engine, std::string_view score, std::string_view
     return 0;
 }
 
-int run_audio(engrave::Engine &engine, std::string_view score, std::string_view out_file, std::string_view format, bool repeats,
-              int sample_rate, bool test_output_open_failure, bool print_summary) {
+int run_audio(engrave::Engine &engine, base::StrView score, base::StrView out_file, base::StrView format, bool repeats, int sample_rate,
+              bool test_output_open_failure, bool print_summary) {
     engrave::AudioOptions audio;
     audio.use_repeats = repeats;
     if (format == "wav")
@@ -165,14 +169,12 @@ int run_audio(engrave::Engine &engine, std::string_view score, std::string_view 
     auto document = engine.open(score);
     if (!document) return report_error(document.error());
 
-    std::vector<std::byte> bytes;
-    const auto rendered = (*document)->render_audio(
-        audio, [&bytes](std::span<const std::byte> chunk) { bytes.insert(bytes.end(), chunk.begin(), chunk.end()); });
+    base::Vec<base::u8> bytes;
+    const auto rendered = (*document)->render_audio(audio, [&bytes](base::Span<const base::u8> chunk) { bytes.append_range(chunk); });
     if (test_output_open_failure) {
         if (rendered || rendered.error().code != engrave::ErrorCode::IO || !bytes.empty())
             throw std::runtime_error("output open failure did not return Io without calling the sink");
-        const auto recovered = (*document)->render_audio(
-            audio, [&bytes](std::span<const std::byte> chunk) { bytes.insert(bytes.end(), chunk.begin(), chunk.end()); });
+        const auto recovered = (*document)->render_audio(audio, [&bytes](base::Span<const base::u8> chunk) { bytes.append_range(chunk); });
         if (!recovered || bytes.empty()) throw std::runtime_error("render after output failure did not recover");
         return 0;
     }
@@ -181,7 +183,7 @@ int run_audio(engrave::Engine &engine, std::string_view score, std::string_view 
     if (print_summary) {
         std::printf("{\"bytes\": %llu, \"frames\": %llu, \"seconds\": %.3f, \"extension\": \"%s\"}\n",
                     static_cast<unsigned long long>(rendered->bytes), static_cast<unsigned long long>(rendered->frames), rendered->seconds,
-                    std::string(extension_of(audio.format)).c_str());
+                    extension_of(audio.format));
     }
     return 0;
 }
@@ -189,17 +191,17 @@ int run_audio(engrave::Engine &engine, std::string_view score, std::string_view 
 } // namespace
 
 int main(int argc, char **argv) {
-    std::string assets, out, score, test_startup_font;
-    std::vector<std::string> soundfonts;
-    std::string mode, format = "wav";
+    base::String assets, out, score, test_startup_font;
+    base::Vec<base::String> soundfonts;
+    base::String mode, format = "wav";
     bool repeats = true;
     bool no_audio = false;
     bool test_output_open_failure = false;
     int sample_rate = 44100;
     int png_dpi = 144;
     for (int i = 1; i < argc; ++i) {
-        const std::string_view argument = argv[i];
-        const auto value = [&argument](std::size_t prefix) { return std::string(argument.substr(prefix)); };
+        const base::StrView argument = argv[i];
+        const auto value = [&argument](base::usize prefix) { return base::String(argument.substr(prefix)); };
         if (argument.starts_with("--assets="))
             assets = value(9);
         else if (argument.starts_with("--soundfont="))
@@ -245,12 +247,12 @@ int main(int argc, char **argv) {
         // This test-only mode runs in a fresh process, so the first render's
         // temporary path is predictable without exposing engine internals.
         struct CacheCleanup {
-            std::string path;
-            std::string blocked;
+            base::String path;
+            base::String blocked;
 
             ~CacheCleanup() {
-                if (!blocked.empty()) (void) efs::remove(blocked);
-                if (!path.empty()) (void) efs::remove(path);
+                if (!blocked.empty()) base::ignore = efs::remove(blocked);
+                if (!path.empty()) base::ignore = efs::remove(path);
             }
         } cache_cleanup;
 
@@ -270,7 +272,7 @@ int main(int argc, char **argv) {
 #else
             const int process = getpid();
 #endif
-            const std::string blocked = efs::join(out, "engrave-audio-" + std::to_string(process) + "-1.wav");
+            const base::String blocked = efs::join(out, base::format("engrave-audio-{}-1.wav", process));
             auto blocked_ok = efs::create_directory(blocked);
             if (!blocked_ok || !*blocked_ok) throw std::runtime_error("cannot block test output path");
             cache_cleanup.blocked = blocked;
@@ -295,11 +297,11 @@ int main(int argc, char **argv) {
         if (mode == "positions") {
             auto document = (*engine)->open(score);
             if (!document) return report_error(document.error());
-            if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message);
-            for (const auto [kind, filename] : {std::pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
-                                                std::pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
+            if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
+            for (const auto [kind, filename] : {base::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
+                                                base::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
                 const auto positions = (*document)->positions(kind);
-                if (!positions) throw std::runtime_error(positions.error().message);
+                if (!positions) throw std::runtime_error(positions.error().message.c_str());
                 music::SortedJson result = music::make_object<music::SortedJson>();
                 result["page_size"] = music::SortedJson{{"width", positions->page_width}, {"height", positions->page_height}};
                 result["elements"] = music::make_array<music::SortedJson>();
@@ -322,7 +324,7 @@ int main(int argc, char **argv) {
         if (mode == "export") return run_export(**engine, score, out);
 
         if (mode == "render") {
-            std::size_t pages = 0;
+            base::usize pages = 0;
             const int rc = run_render(**engine, score, out, &pages, png_dpi);
             if (rc != 0) return rc;
             std::printf("{\"pages\": %zu}\n", pages);
@@ -331,7 +333,7 @@ int main(int argc, char **argv) {
 
         if (mode == "capture") {
             if (const int rc = run_export(**engine, score, out); rc != 0) return rc;
-            std::size_t pages = 0;
+            base::usize pages = 0;
             if (const int rc = run_render(**engine, score, out, &pages); rc != 0) return rc;
             if (!no_audio) {
                 if (const int rc = run_audio(**engine, score, efs::join(out, "score.wav"), "wav", repeats, sample_rate, false, false);

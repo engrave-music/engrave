@@ -26,9 +26,10 @@
 #include <compare>
 #include <cstdint>
 #include <limits>
-#include <mutex>
 #include <optional>
 #include <string_view>
+
+#include <base/sync.h>
 
 using namespace muse;
 using namespace mu::engraving;
@@ -3830,7 +3831,7 @@ constexpr auto symbol_labels = [] {
 }();
 
 struct LabelSlot {
-    std::once_flag ready;
+    base::OnceFlag ready;
     std::optional<TranslatableString> value;
 };
 
@@ -4127,7 +4128,7 @@ const TranslatableString &SymNames::user_name_for_sym_id(SymId id) {
     const auto descriptor = symbol_labels.descriptors.at(index);
     static constinit std::array<LabelSlot, symbol_count> slots;
     auto &slot = slots[index];
-    std::call_once(slot.ready, [&slot, descriptor] {
+    base::call_once(slot.ready, [&slot, descriptor] {
         const char *context = (descriptor & context_bit) ? "engraving/sym" : nullptr;
         const char *text = symbol_labels.text.data() + (descriptor & ~context_bit);
         slot.value.emplace(context, text);

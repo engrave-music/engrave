@@ -2,7 +2,6 @@
 // GenerateExcerpts.
 
 #include <cstddef>
-#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,7 +68,7 @@ void observe(Document &document, State &state) {
 
 std::string expect_part_added(Document &document, const State &state, std::string_view instrument, bool before) {
     MasterScore &master = master_of(document);
-    if (master.parts().size() != state.parts + 1) return std::format("the master has {} part(s)", master.parts().size());
+    if (master.parts().size() != state.parts + 1) return to_std(base::format("the master has {} part(s)", master.parts().size()));
     const InstrumentTemplate *templ = template_of(instrument);
     if (!templ) return "the instrument template is gone";
     const std::size_t index = before ? state.index : state.parts;
@@ -86,7 +85,7 @@ std::string expect_part_added(Document &document, const State &state, std::strin
     return {};
 }
 
-OpCase add_part(std::string name, std::string fixture, std::string instrument, std::optional<std::size_t> before) {
+OpCase add_part(std::string name, std::string fixture, std::string instrument, base::Optional<std::size_t> before) {
     struct Shared : State {
         std::string instrument;
     };
@@ -99,13 +98,13 @@ OpCase add_part(std::string name, std::string fixture, std::string instrument, s
         .make =
             [shared, before](Document &document) {
                 observe(document, *shared);
-                std::optional<Ref> at;
+                base::Optional<Ref> at;
                 if (before) {
                     shared->index = *before;
                     shared->target = nth_id(document, "Part", shared->index);
                     at = shared->target;
                 }
-                return Batch{{AddPart{shared->instrument, at}}};
+                return Batch{base::Vec<Op>::of(Op{AddPart{base::String(shared->instrument.data(), shared->instrument.size()), at}})};
             },
         .expect = [shared, before](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             return expect_part_added(document, *shared, shared->instrument, before.has_value());
@@ -130,7 +129,7 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
                 const EngravingObject &object = element(document, shared->target);
                 shared->operand_staves = object.is_part() ? mu::engraving::to_part(&object)->nstaves() : 0;
                 shared->excerpt_part = object.is_part() && !mu::engraving::to_part(&object)->score()->is_master();
-                return Batch{{RemovePart{shared->target}}};
+                return Batch{base::Vec<Op>::of(Op{RemovePart{shared->target}})};
             },
         .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
@@ -141,7 +140,7 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
                 if (master.parts().size() != shared->parts) return "the master lost a part";
                 return std::string{};
             }
-            if (master.parts().size() != shared->parts - 1) return std::format("the master has {} part(s)", master.parts().size());
+            if (master.parts().size() != shared->parts - 1) return to_std(base::format("the master has {} part(s)", master.parts().size()));
             if (master.staves().size() != shared->staves - shared->operand_staves) return "the staves did not go with it";
             if (master.excerpts().size() != shared->excerpts) return "an excerpt came or went";
             return std::string{};
@@ -162,7 +161,7 @@ OpCase add_staff(std::string name, std::string fixture) {
                 shared->target = nth_id(document, "Part", 0);
                 const EngravingObject &object = element(document, shared->target);
                 shared->operand_staves = mu::engraving::to_part(&object)->nstaves();
-                return Batch{{AddStaff{shared->target}}};
+                return Batch{base::Vec<Op>::of(Op{AddStaff{shared->target}})};
             },
         .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
@@ -196,7 +195,7 @@ OpCase remove_staff(std::string name, std::string fixture, std::size_t index) {
                 observe(document, *shared);
                 shared->index = index;
                 shared->target = nth_id(document, "Staff", index);
-                return Batch{{RemoveStaff{shared->target}}};
+                return Batch{base::Vec<Op>::of(Op{RemoveStaff{shared->target}})};
             },
         .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
@@ -225,9 +224,9 @@ OpCase excerpts(std::string name, std::string fixture, std::size_t parts) {
             [shared, parts](Document &document) {
                 observe(document, *shared);
                 shared->made = parts;
-                std::vector<Ref> refs;
+                base::Vec<Ref> refs;
                 for (std::size_t i = 0; i < parts; ++i) refs.push_back(nth_id(document, "Part", i));
-                return Batch{{GenerateExcerpts{refs}}};
+                return Batch{base::Vec<Op>::of(Op{GenerateExcerpts{refs}})};
             },
         .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
@@ -246,7 +245,7 @@ OpCase excerpts(std::string name, std::string fixture, std::size_t parts) {
 }
 
 const bool registered = register_cases({
-    add_part("AddPart flute appended", "ghost_note.mscx", "flute", std::nullopt),
+    add_part("AddPart flute appended", "ghost_note.mscx", "flute", base::nullopt),
     add_part("AddPart piano before the first part", "lyrics.mscx", "piano", 0),
     remove_part("RemovePart of the second of two parts", "chordline_path.mscx", 1),
     remove_part("RemovePart of the first of two parts", "chordline_path.mscx", 0),

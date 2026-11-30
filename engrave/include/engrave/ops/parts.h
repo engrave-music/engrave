@@ -1,9 +1,10 @@
 #pragma once
 
-#include <optional>
-#include <string>
 #include <tuple>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/string.h>
+#include <base/vec.h>
 
 #include <engrave/handle.h>
 
@@ -14,8 +15,8 @@ namespace engrave {
 // Adds a part from an instrument template (its id in instruments.xml) to the
 // master score, before the part the ref names, or at the end.
 struct AddPart {
-    std::string instrument_id;
-    std::optional<Ref> before;
+    base::String instrument_id;
+    base::Optional<Ref> before;
 };
 
 // Removes a part of the master score and its staves. The excerpts that exist for
@@ -39,7 +40,7 @@ struct RemoveStaff {
 };
 
 struct GenerateExcerpts {
-    std::vector<Ref> parts;
+    base::Vec<Ref> parts;
 };
 
 using PartOps = std::tuple<AddPart, RemovePart, AddStaff, RemoveStaff, GenerateExcerpts>;

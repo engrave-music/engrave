@@ -1,11 +1,12 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
 #include <variant>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engraving/dom/property.h"
 #include "engraving/infrastructure/sourcehandle.h"
@@ -36,9 +37,9 @@ enum struct Selector { NONE, MEASURE, STAFF, POSITION };
 // what preceding operations leave in the score.
 struct Target {
     std::variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition> ref;
-    std::string_view field;
+    base::StrView field;
     mu::engraving::EngravingObject *object = nullptr;
-    std::size_t epoch = 0;
+    base::usize epoch = 0;
     mu::engraving::SourceHandle handle;
 
     bool is_position() const { return std::holds_alternative<SegmentAddress>(ref) || std::holds_alternative<RelativePosition>(ref); }
@@ -82,10 +83,10 @@ struct EditDeltaLog {
 
     using Entry = std::variant<PropertyDelta, StyleDelta, AddedBreakDelta>;
 
-    std::vector<Entry> entries;
-    std::uint64_t source_revision = 0;
-    std::uint64_t saved_revision = 0;
-    std::uint64_t document_revision = 0;
+    base::Vec<Entry> entries;
+    base::u64 source_revision = 0;
+    base::u64 saved_revision = 0;
+    base::u64 document_revision = 0;
 
     void record_property(mu::engraving::MasterScore &master, mu::engraving::EngravingObject &target, mu::engraving::Pid pid);
     void record_style(mu::engraving::MasterScore &master, mu::engraving::Score &score, mu::engraving::Sid sid);
@@ -103,9 +104,9 @@ struct EditContext {
     EditDeltaLog *delta_log() const { return delta_log_; }
 
     // The operation being prepared or run.
-    std::size_t op() const { return op_; }
+    base::usize op() const { return op_; }
 
-    Result<Target> target(const Ref &ref, std::string_view field, Selector selector = Selector::NONE) const;
+    Result<Target> target(const Ref &ref, base::StrView field, Selector selector = Selector::NONE) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
     Result<Target> position_target(const EntryAddress &at) const;
     Result<Position> position(const Target &target) const;
@@ -115,7 +116,7 @@ struct EditContext {
     // While running: the live element. A target is resolved again when an earlier
     // operation changed more than properties, since it may have removed it.
     Result<mu::engraving::EngravingObject *> object(const Target &target) const;
-    Result<ScoreSel> style_selection(const std::optional<ScoreSel> &selection) const;
+    Result<ScoreSel> style_selection(const base::Optional<ScoreSel> &selection) const;
     Result<mu::engraving::Score *> score(const ScoreSel &selection) const;
 
     // Records an element the running operation created, for OpRef and OpResult.
@@ -134,19 +135,19 @@ private:
 
     mu::engraving::MasterScore &master_;
     EditDeltaLog *delta_log_ = nullptr;
-    std::optional<ScoreSel> scope_;
+    base::Optional<ScoreSel> scope_;
     mu::engraving::Score *scoped_score_ = nullptr;
-    std::size_t op_ = 0;
-    std::size_t epoch_ = 0; // advanced by every operation that changed more than properties
-    std::vector<std::vector<mu::engraving::SourceHandle>> created_;
-    std::vector<mu::engraving::SourceHandle> repitched_;
+    base::usize op_ = 0;
+    base::usize epoch_ = 0; // advanced by every operation that changed more than properties
+    base::Vec<base::Vec<mu::engraving::SourceHandle>> created_;
+    base::Vec<mu::engraving::SourceHandle> repitched_;
 };
 
 // Applies an operation after all independent inputs have been prepared.
 struct Step {
     template <class F>
-        requires(!std::same_as<std::remove_cvref_t<F>, Step> && std::invocable<F &, EditContext &>)
-    Step(F &&fn) : apply_(std::forward<F>(fn)) {}
+        requires(!base::SameAs<base::remove_cvref_t<F>, Step> && base::Invocable<F &, EditContext &>)
+    Step(F &&fn) : apply_(base::forward<F>(fn)) {}
 
     Result<void> operator()(EditContext &context) { return apply_(context); }
 
@@ -187,14 +188,14 @@ Result<Step> prepare(EditContext &context, const Add &op);
 struct BatchGuard {
     explicit BatchGuard(Document &document);
 
-    Result<EditResult> run(std::vector<Step> steps);
+    Result<EditResult> run(base::Vec<Step> steps);
 
 private:
     friend struct ::engrave::Document;
 
-    Result<void> admit(std::optional<std::uint64_t> expected_revision) const;
-    Result<std::vector<Step>> prepare_batch(const Batch &batch);
-    Result<EditResult> execute(std::vector<Step> steps, EditMode mode);
+    Result<void> admit(base::Optional<base::u64> expected_revision) const;
+    Result<base::Vec<Step>> prepare_batch(const Batch &batch);
+    Result<EditResult> execute(base::Vec<Step> steps, EditMode mode);
 
     void attach_delta_log(EditDeltaLog *log) { context_.delta_log_ = log; }
 

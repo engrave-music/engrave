@@ -1,8 +1,8 @@
 #pragma once
 
-#include <optional>
-#include <string_view>
-#include <vector>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/vec.h>
 
 #include "engraving/dom/property.h"
 
@@ -10,20 +10,20 @@ namespace engrave::api {
 
 // The catalogue's name of a property: its xml name, or its Pid name when the xml
 // name is empty or already claimed by another Pid (see tools/gen_pid_support.py).
-std::string_view name_of(mu::engraving::Pid pid);
+base::StrView name_of(mu::engraving::Pid pid);
 
 // The inverse; Pid::END for a name the catalogue does not know.
-mu::engraving::Pid pid_of(std::string_view name);
+mu::engraving::Pid pid_of(base::StrView name);
 
 // Whether the catalogue lists this element type.
-bool has_type(std::string_view type);
+bool has_type(base::StrView type);
 
 // The properties of an element type, in the catalogue's order (sorted by name).
 // Empty for a type the catalogue does not list.
-std::vector<mu::engraving::Pid> pids_of(std::string_view type);
+base::Vec<mu::engraving::Pid> pids_of(base::StrView type);
 
 // Whether an edit may set the property on an element of the type (its MSCX type
 // name); nothing when the catalogue does not list it for the type.
-std::optional<bool> settable(std::string_view type, mu::engraving::Pid pid);
+base::Optional<bool> settable(base::StrView type, mu::engraving::Pid pid);
 
 } // namespace engrave::api

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <algorithm>
+
 #include <memory>
-#include <utility>
-#include <vector>
+
+#include <base/algo.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "draw/internal/fontsdatabase.h"
 #include "runtime_assets.h"
@@ -15,7 +18,7 @@ struct FontRecord {
     std::shared_ptr<const muse::ByteArray> bytes;
 };
 
-using ActiveTable = std::vector<FontRecord>;
+using ActiveTable = base::Vec<FontRecord>;
 
 inline const FontRecord *find_record(const ActiveTable &table, const muse::draw::FontDataKey &key) {
     for (const FontRecord &record : table) {
@@ -52,7 +55,6 @@ inline const FontRecord *find_regular_family_fallback(const ActiveTable &table, 
 }
 
 struct RuntimeFontsDatabase {
-
     using Font = muse::draw::Font;
     using FontDataKey = muse::draw::FontDataKey;
     using String = muse::String;
@@ -73,9 +75,9 @@ struct RuntimeFontsDatabase {
 
     void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
 
-    uint64_t revision() const { return database_->revision(); }
+    base::u64 revision() const { return database_->revision(); }
 
-    explicit RuntimeFontsDatabase(std::shared_ptr<const ActiveTable> active) : active_(std::move(active)) {}
+    explicit RuntimeFontsDatabase(std::shared_ptr<const ActiveTable> active) : active_(base::move(active)) {}
 
     ~RuntimeFontsDatabase() = default;
 
@@ -118,7 +120,7 @@ struct RuntimeFontsDatabase {
         // that names a Latin-only family).
         result.reserve(result.size() + active_->size());
         for (const FontRecord &record : *active_) {
-            if (std::find(result.begin(), result.end(), record.key) == result.end()) {
+            if (base::find(result.begin(), result.end(), record.key) == result.end()) {
                 result.push_back(record.key);
             }
         }

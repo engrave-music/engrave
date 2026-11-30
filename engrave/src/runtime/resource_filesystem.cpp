@@ -1,17 +1,22 @@
 #include "resource_filesystem.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
 #include <ctime>
 #include <limits>
 #include <new>
-#include <span>
 #include <string>
-#include <string_view>
 #include <system_error>
-#include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/box.h>
+#include <base/fmt.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/sync.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "io/ioretcodes.h"
 #include <engrave/fs.h>
@@ -22,45 +27,47 @@ using muse::io::NativeFileSystem;
 namespace efs = engrave::fs;
 
 namespace {
-constexpr uint64_t k_max_read_file_size = 256ull * 1024ull * 1024ull;
+constexpr base::u64 k_max_read_file_size = 256ull * 1024ull * 1024ull;
 
-bool has_embedded_nul(std::string_view value) { return value.find('\0') != std::string_view::npos; }
+std::string to_std(base::StrView sv) { return std::string(sv.data(), sv.size()); }
 
-Ret failure(io::Err code, std::string text) { return Ret(static_cast<int>(code), std::move(text)); }
+bool has_embedded_nul(base::StrView value) { return value.find('\0') != base::StrView::npos; }
 
-Ret fs_failure(io::Err code, const char *operation, std::string_view path, const efs::Error &err) {
-    std::string text = std::string(operation) + ": " + std::string(path);
+Ret failure(io::Err code, base::StrView text) { return Ret(static_cast<int>(code), to_std(text)); }
+
+Ret fs_failure(io::Err code, const char *operation, base::StrView path, const efs::Error &err) {
+    base::String text = base::format("{}: {}", operation, path);
     if (!err.message.empty()) {
         text += ": ";
         text += err.message;
     }
-    return failure(code, std::move(text));
+    return failure(code, text);
 }
 
 Ret read_only_failure(io::Err code, const char *operation, const io::PathT &path) {
-    return failure(code, std::string(operation) + ": protected by the read-only resource root: " + path.to_std_string());
+    return failure(code, base::format("{}: protected by the read-only resource root: {}", operation, path.to_std_string()));
 }
 
 char ascii_lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
-std::string_view strip_trailing_slash(std::string_view path) noexcept {
+base::StrView strip_trailing_slash(base::StrView path) noexcept {
     if (!path.empty() && path.back() == '/') {
         return efs::parent_path(path);
     }
     return path;
 }
 
-bool is_strict_path_prefix(std::string_view prefix, std::string_view path) {
+bool is_strict_path_prefix(base::StrView prefix, base::StrView path) {
     return efs::is_path_prefix(prefix, path) && !efs::path_equal(prefix, path);
 }
 
-std::string absolute_normalized(std::string_view path) {
+base::String absolute_normalized(base::StrView path) {
     auto abs = efs::absolute(path);
-    return efs::lexically_normal(abs ? std::string_view(*abs) : path);
+    return efs::lexically_normal(abs ? abs->view() : path);
 }
 
-io::PathT append_name(const io::PathT &directory, std::string_view name) {
-    std::string path = directory.to_std_string();
+io::PathT append_name(const io::PathT &directory, base::StrView name) {
+    base::String path(directory.to_std_string());
     while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) {
         path.pop_back();
     }
@@ -71,13 +78,14 @@ io::PathT append_name(const io::PathT &directory, std::string_view name) {
         path.push_back('/');
     }
     path.append(name);
-    return io::PathT(std::move(path));
+    return io::PathT(to_std(path));
 }
 
 // Uses '/' separators and drops redundant separators and '.', with
 // '..' resolved lexically (never above the root, drive or UNC share), symlinks
 // untouched, no trailing separator. Resource paths keep their ":/" form.
-std::string clean_path_string(std::string path) {
+base::String clean_path_string(base::StrView raw_path) {
+    base::String path(raw_path);
 #ifdef _WIN32
     for (char &c : path) {
         if (c == '\\') {
@@ -86,18 +94,19 @@ std::string clean_path_string(std::string path) {
     }
 #endif
     // Resource marker (":/x") or drive ("C:/x") prefix, kept verbatim.
-    std::string drive;
-    if (!path.empty() && path[0] == ':') {
-        drive = ":";
-        path.erase(0, 1);
-    } else if (path.size() >= 2 && path[1] == ':') {
-        drive = path.substr(0, 2);
-        path.erase(0, 2);
+    base::StrView body = path.view();
+    base::StrView drive;
+    if (!body.empty() && body[0] == ':') {
+        drive = body.substr(0, 1);
+        body.remove_prefix(1);
+    } else if (body.size() >= 2 && body[1] == ':') {
+        drive = body.substr(0, 2);
+        body.remove_prefix(2);
     }
 
-    std::size_t index = 0;
-    std::size_t leading_slashes = 0;
-    while (index < path.size() && path[index] == '/') {
+    base::usize index = 0;
+    base::usize leading_slashes = 0;
+    while (index < body.size() && body[index] == '/') {
         ++index;
         ++leading_slashes;
     }
@@ -105,14 +114,14 @@ std::string clean_path_string(std::string path) {
     // A UNC root ("//host/share") keeps two slashes and cannot be cancelled by "..".
     const bool unc = absolute && leading_slashes > 1 && drive.empty();
 
-    std::vector<std::string> components;
-    for (std::size_t split = index; split <= path.size();) {
-        const std::size_t slash = path.find('/', split);
-        const std::string component = path.substr(split, slash == std::string::npos ? std::string::npos : slash - split);
+    base::Vec<base::StrView> components;
+    for (base::usize split = index; split <= body.size();) {
+        const base::usize slash = body.find('/', split);
+        const base::StrView component = body.substr(split, slash == base::StrView::npos ? base::StrView::npos : slash - split);
         if (component.empty() || component == ".") {
             // Redundant separator or current directory.
         } else if (component == "..") {
-            const std::size_t protected_count = unc ? 2 : 0;
+            const base::usize protected_count = unc ? 2 : 0;
             if (components.size() > protected_count && components.back() != "..") {
                 components.pop_back();
             } else if (!absolute) {
@@ -121,15 +130,15 @@ std::string clean_path_string(std::string path) {
         } else {
             components.push_back(component);
         }
-        if (slash == std::string::npos) {
+        if (slash == base::StrView::npos) {
             break;
         }
         split = slash + 1;
     }
 
-    std::string result = drive;
+    base::String result(drive);
     result += unc ? "//" : (absolute ? "/" : "");
-    for (std::size_t i = 0; i < components.size(); ++i) {
+    for (base::usize i = 0; i < components.size(); ++i) {
         if (!result.empty() && result.back() != '/' && (absolute || i > 0)) {
             result.push_back('/');
         }
@@ -138,14 +147,14 @@ std::string clean_path_string(std::string path) {
     return result;
 }
 
-bool unsafe_virtual_component(std::string_view component) {
+bool unsafe_virtual_component(base::StrView component) {
     if (component.empty()) {
         return false;
     }
 #ifdef _WIN32
     // Win32 strips trailing spaces/dots before resolving a component, so ".. " is also "..".
-    const std::size_t last = component.find_last_not_of(" .");
-    if (last == std::string_view::npos) {
+    const base::usize last = component.find_last_not_of(" .");
+    if (last == base::StrView::npos) {
         return component != ".";
     }
     component = component.substr(0, last + 1);
@@ -161,11 +170,11 @@ bool glob_char_equal(char lhs, char rhs) {
 #endif
 }
 
-bool glob_match(std::string_view name, std::string_view pattern) {
-    size_t name_index = 0;
-    size_t pattern_index = 0;
-    size_t star_index = std::string_view::npos;
-    size_t star_name_index = 0;
+bool glob_match(base::StrView name, base::StrView pattern) {
+    base::usize name_index = 0;
+    base::usize pattern_index = 0;
+    base::usize star_index = base::StrView::npos;
+    base::usize star_name_index = 0;
 
     while (name_index < name.size()) {
         if (pattern_index < pattern.size() && pattern[pattern_index] == '*') {
@@ -175,7 +184,7 @@ bool glob_match(std::string_view name, std::string_view pattern) {
                    (pattern[pattern_index] == '?' || glob_char_equal(pattern[pattern_index], name[name_index]))) {
             ++pattern_index;
             ++name_index;
-        } else if (star_index != std::string_view::npos) {
+        } else if (star_index != base::StrView::npos) {
             pattern_index = star_index + 1;
             name_index = ++star_name_index;
         } else {
@@ -189,7 +198,7 @@ bool glob_match(std::string_view name, std::string_view pattern) {
     return pattern_index == pattern.size();
 }
 
-bool matches_any_filter(std::string_view name, const std::vector<std::string> &filters) {
+bool matches_any_filter(base::StrView name, const std::vector<std::string> &filters) {
     if (filters.empty()) {
         return true;
     }
@@ -201,7 +210,7 @@ bool matches_any_filter(std::string_view name, const std::vector<std::string> &f
     return false;
 }
 
-DateTime date_time_from_unix_sec(std::int64_t unix_sec) {
+DateTime date_time_from_unix_sec(base::i64 unix_sec) {
     const std::time_t seconds = static_cast<std::time_t>(unix_sec);
     std::tm tm = {};
 #ifdef _WIN32
@@ -216,7 +225,7 @@ DateTime date_time_from_unix_sec(std::int64_t unix_sec) {
     return DateTime(Date(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday), Time(tm.tm_hour, tm.tm_min, tm.tm_sec));
 }
 
-Ret copy_entry(std::string_view source, std::string_view destination) {
+Ret copy_entry(base::StrView source, base::StrView destination) {
     auto source_status = efs::symlink_status(source);
     if (!source_status) {
         return fs_failure(io::Err::FS_COPY_ERROR, "Failed to stat copy source", source, source_status.error());
@@ -232,7 +241,7 @@ Ret copy_entry(std::string_view source, std::string_view destination) {
             auto created = efs::create_directories(destination);
             if (!created) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to create copy destination", destination, created.error());
             if (!efs::is_directory(destination)) {
-                return failure(io::Err::FS_COPY_ERROR, "Copy destination is not a directory: " + std::string(destination));
+                return failure(io::Err::FS_COPY_ERROR, base::format("Copy destination is not a directory: {}", destination));
             }
             auto entries = efs::list_directory(source);
             if (!entries) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to list copy source", source, entries.error());
@@ -249,12 +258,12 @@ Ret copy_entry(std::string_view source, std::string_view destination) {
             if (!linked) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to copy symlink", source, linked.error());
             return make_ok();
         }
-        case efs::FileType::NOT_FOUND: return failure(io::Err::FS_NOT_EXIST, "Copy source does not exist: " + std::string(source));
-        default: return failure(io::Err::FS_COPY_ERROR, "Unsupported copy source type: " + std::string(source));
+        case efs::FileType::NOT_FOUND: return failure(io::Err::FS_NOT_EXIST, base::format("Copy source does not exist: {}", source));
+        default: return failure(io::Err::FS_COPY_ERROR, base::format("Unsupported copy source type: {}", source));
     }
 }
 
-void scan_directory(std::string_view directory, const io::PathT &output_directory, bool recursive, bool want_files, bool want_folders,
+void scan_directory(base::StrView directory, const io::PathT &output_directory, bool recursive, bool want_files, bool want_folders,
                     const std::vector<std::string> &filters, io::paths_t &output, Ret &result) {
     auto entries = efs::list_directory(directory);
     if (!entries) {
@@ -288,35 +297,35 @@ void scan_directory(std::string_view directory, const io::PathT &output_director
     }
 }
 
-std::string resolved_path(std::string_view path) {
+base::String resolved_path(base::StrView path) {
     auto canonical = efs::weakly_canonical(path);
     return canonical ? efs::lexically_normal(*canonical) : absolute_normalized(path);
 }
 
-bool paths_overlap(std::string_view lhs, std::string_view rhs) {
-    const std::string first = resolved_path(lhs);
-    const std::string second = resolved_path(rhs);
+bool paths_overlap(base::StrView lhs, base::StrView rhs) {
+    const base::String first = resolved_path(lhs);
+    const base::String second = resolved_path(rhs);
     return efs::is_path_prefix(first, second) || efs::is_path_prefix(second, first);
 }
 
-efs::Result<void> remove_once_with_retry(std::string_view path) {
+efs::Result<void> remove_once_with_retry(base::StrView path) {
     auto removed = efs::remove(path);
     if (removed) return {};
     if (removed.error().code != std::errc::permission_denied) {
-        return std::unexpected(std::move(removed.error()));
+        return base::Unexpected(base::move(removed.error()));
     }
     // Windows read-only attribute (and some POSIX ACLs) prevent deletion; match upstream retry.
     if (auto perm = efs::set_read_only(path, false); !perm) {
-        return std::unexpected(std::move(removed.error()));
+        return base::Unexpected(base::move(removed.error()));
     }
     auto retried = efs::remove(path);
-    if (!retried) return std::unexpected(std::move(retried.error()));
+    if (!retried) return base::Unexpected(base::move(retried.error()));
     return {};
 }
 
-efs::Result<void> remove_tree(std::string_view path) {
+efs::Result<void> remove_tree(base::StrView path) {
     auto entries = efs::list_directory(path);
-    if (!entries) return std::unexpected(std::move(entries.error()));
+    if (!entries) return base::Unexpected(base::move(entries.error()));
     for (const auto &entry : *entries) {
         if (entry.symlink_type == efs::FileType::DIRECTORY) {
             if (auto sub = remove_tree(entry.path); !sub) return sub;
@@ -333,15 +342,15 @@ struct NativeFileSystem::Stream {
     efs::File file;
 };
 
-NativeFileSystem::NativeFileSystem(std::string_view resource_root) {
+NativeFileSystem::NativeFileSystem(base::StrView resource_root) {
     if (resource_root.empty()) {
         return;
     }
 
     auto abs = efs::absolute(resource_root);
-    std::string candidate = abs ? std::move(*abs) : std::string(resource_root);
+    base::String candidate = abs ? base::move(*abs) : base::String(resource_root);
     if (auto canonical = efs::weakly_canonical(candidate)) {
-        candidate = std::move(*canonical);
+        candidate = base::move(*canonical);
     }
     resource_root_ = efs::lexically_normal(candidate);
     if (!efs::is_absolute(resource_root_)) {
@@ -352,10 +361,10 @@ NativeFileSystem::NativeFileSystem(std::string_view resource_root) {
 }
 
 NativeFileSystem::~NativeFileSystem() {
-    std::lock_guard<std::mutex> lock(streams_mutex_);
+    base::LockGuard<base::Mutex> lock(streams_mutex_);
     for (auto &item : streams_) {
         if (item.second && item.second->file.is_open()) {
-            (void) item.second->file.close();
+            base::ignore = item.second->file.close();
         }
     }
     streams_.clear();
@@ -364,24 +373,25 @@ NativeFileSystem::~NativeFileSystem() {
 NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const {
     Target target;
     const std::string &raw = path.to_std_string();
-    if (has_embedded_nul(raw)) {
+    const base::StrView raw_sv(raw);
+    if (has_embedded_nul(raw_sv)) {
         return target;
     }
 
-    if (raw.size() >= 2 && raw[0] == ':' && raw[1] == '/') {
+    if (raw_sv.size() >= 2 && raw_sv[0] == ':' && raw_sv[1] == '/') {
         if (!has_resource_root_) {
             return target;
         }
 
         // ":/" and "://" name the same resource root. Fret diagrams use "://data/...".
-        const std::size_t start = raw.find_first_not_of('/', 1);
-        const std::string_view rel_raw = start == std::string::npos ? std::string_view{} : std::string_view(raw).substr(start);
+        const base::usize start = raw_sv.find_first_not_of('/', 1);
+        const base::StrView rel_raw = start == base::StrView::npos ? base::StrView{} : raw_sv.substr(start);
         if (efs::is_absolute(rel_raw) || efs::has_root_name(rel_raw) || efs::has_root_directory(rel_raw)) {
             return target;
         }
 
         // Validate every lexical component before normalizing so ".." cannot escape resource_root_.
-        std::size_t i = 0;
+        base::usize i = 0;
         while (i < rel_raw.size()) {
             while (i < rel_raw.size() && (rel_raw[i] == '/'
 #ifdef _WIN32
@@ -391,7 +401,7 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
                 ++i;
             }
             if (i >= rel_raw.size()) break;
-            std::size_t j = i;
+            base::usize j = i;
             while (j < rel_raw.size() && rel_raw[j] != '/'
 #ifdef _WIN32
                    && rel_raw[j] != '\\'
@@ -399,35 +409,35 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
             ) {
                 ++j;
             }
-            const std::string_view comp = rel_raw.substr(i, j - i);
+            const base::StrView comp = rel_raw.substr(i, j - i);
             if (unsafe_virtual_component(comp) || efs::has_root_name(comp) || efs::has_root_directory(comp)) {
                 return target;
             }
             i = j;
         }
 
-        std::string relative = rel_raw.empty() ? std::string() : efs::lexically_normal(rel_raw);
+        base::String relative = rel_raw.empty() ? base::String() : efs::lexically_normal(rel_raw);
         if (relative == ".") {
             relative.clear();
         }
-        target.path = efs::lexically_normal(relative.empty() ? std::string_view(resource_root_) : efs::join(resource_root_, relative));
+        target.path = efs::lexically_normal(relative.empty() ? resource_root_.view() : base::StrView(efs::join(resource_root_, relative)));
         if (!efs::is_path_prefix(resource_root_, target.path)) {
             return target;
         }
-        target.virtual_rel = std::move(relative);
+        target.virtual_rel = base::move(relative);
         target.valid = true;
         target.resource = true;
         target.virtual_path = true;
         return target;
     }
 
-    target.path = efs::to_generic(raw);
+    target.path = efs::to_generic(raw_sv);
     target.valid = true;
     target.resource = is_protected_path(target.path);
     return target;
 }
 
-bool NativeFileSystem::is_inside_resource_root(std::string_view path) const {
+bool NativeFileSystem::is_inside_resource_root(base::StrView path) const {
     if (!has_resource_root_) {
         return false;
     }
@@ -438,13 +448,13 @@ bool NativeFileSystem::is_inside_resource_root(std::string_view path) const {
     return canonical && efs::is_path_prefix(resource_root_, efs::lexically_normal(*canonical));
 }
 
-bool NativeFileSystem::is_protected_path(std::string_view path) const {
+bool NativeFileSystem::is_protected_path(base::StrView path) const {
     if (is_inside_resource_root(path)) {
         return true;
     }
 
     // weakly_canonical cannot resolve a dangling final symlink, so follow it explicitly.
-    std::string current(strip_trailing_slash(path));
+    base::String current(strip_trailing_slash(path));
     for (int depth = 0; depth < 16; ++depth) {
         auto st = efs::symlink_status(current);
         if (!st || !st->is_symlink()) {
@@ -465,7 +475,7 @@ bool NativeFileSystem::is_protected_path(std::string_view path) const {
     return false;
 }
 
-bool NativeFileSystem::is_resource_ancestor(std::string_view path) const {
+bool NativeFileSystem::is_resource_ancestor(base::StrView path) const {
     if (!has_resource_root_) {
         return false;
     }
@@ -479,7 +489,7 @@ bool NativeFileSystem::is_resource_ancestor(std::string_view path) const {
 Ret NativeFileSystem::exists(const io::PathT &path) const {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_NOT_EXIST, "Invalid path: " + path.to_std_string());
+        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
     }
 
     auto st = efs::status(target.path);
@@ -495,13 +505,13 @@ Ret NativeFileSystem::exists(const io::PathT &path) const {
 Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_REMOVE_ERROR, "Invalid path: " + path.to_std_string());
+        return failure(io::Err::FS_REMOVE_ERROR, base::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource || is_resource_ancestor(target.path)) {
         return read_only_failure(io::Err::FS_REMOVE_ERROR, "Cannot remove", path);
     }
 
-    const std::string_view target_path = strip_trailing_slash(target.path);
+    const base::StrView target_path = strip_trailing_slash(target.path);
     auto st = efs::symlink_status(target_path);
     if (!st) {
         return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to stat", target_path, st.error());
@@ -537,13 +547,13 @@ Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
 Ret NativeFileSystem::clear(const io::PathT &path) {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_CLEAR_ERROR, "Invalid path: " + path.to_std_string());
+        return failure(io::Err::FS_CLEAR_ERROR, base::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource || is_resource_ancestor(target.path)) {
         return read_only_failure(io::Err::FS_CLEAR_ERROR, "Cannot clear", path);
     }
 
-    const std::string_view target_path = strip_trailing_slash(target.path);
+    const base::StrView target_path = strip_trailing_slash(target.path);
     auto st = efs::symlink_status(target_path);
     if (!st) {
         return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to stat", target_path, st.error());
@@ -552,10 +562,10 @@ Ret NativeFileSystem::clear(const io::PathT &path) {
         return make_ok();
     }
     if (st->is_symlink()) {
-        return failure(io::Err::FS_CLEAR_ERROR, "Refusing to clear a symlinked directory: " + std::string(target_path));
+        return failure(io::Err::FS_CLEAR_ERROR, base::format("Refusing to clear a symlinked directory: {}", target_path));
     }
     if (!st->is_directory()) {
-        return failure(io::Err::FS_CLEAR_ERROR, "Not a directory: " + std::string(target_path));
+        return failure(io::Err::FS_CLEAR_ERROR, base::format("Not a directory: {}", target_path));
     }
 
     auto entries = efs::list_directory(target_path);
@@ -576,10 +586,10 @@ Ret NativeFileSystem::copy(const io::PathT &src, const io::PathT &dst, bool repl
     const Target source = resolve(src);
     const Target destination = resolve(dst);
     if (!source.valid) {
-        return failure(io::Err::FS_NOT_EXIST, "Invalid copy source: " + src.to_std_string());
+        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid copy source: {}", src.to_std_string()));
     }
     if (!destination.valid) {
-        return failure(io::Err::FS_COPY_ERROR, "Invalid copy destination: " + dst.to_std_string());
+        return failure(io::Err::FS_COPY_ERROR, base::format("Invalid copy destination: {}", dst.to_std_string()));
     }
     if (destination.resource || (replace && is_resource_ancestor(destination.path))) {
         return read_only_failure(io::Err::FS_COPY_ERROR, "Cannot copy to", dst);
@@ -599,7 +609,7 @@ Ret NativeFileSystem::copy(const io::PathT &src, const io::PathT &dst, bool repl
     }
     if (paths_overlap(source.path, destination.path)) {
         return failure(io::Err::FS_COPY_ERROR,
-                       "Copy source and destination overlap: " + src.to_std_string() + " -> " + dst.to_std_string());
+                       base::format("Copy source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
     }
     if (destination_exists) {
         const Ret removed = remove(dst);
@@ -613,10 +623,10 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
     const Target source = resolve(src);
     const Target destination = resolve(dst);
     if (!source.valid) {
-        return failure(io::Err::FS_NOT_EXIST, "Invalid move source: " + src.to_std_string());
+        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid move source: {}", src.to_std_string()));
     }
     if (!destination.valid) {
-        return failure(io::Err::FS_MOVE_ERRORS, "Invalid move destination: " + dst.to_std_string());
+        return failure(io::Err::FS_MOVE_ERRORS, base::format("Invalid move destination: {}", dst.to_std_string()));
     }
     if (source.resource || is_resource_ancestor(source.path)) {
         return read_only_failure(io::Err::FS_MOVE_ERRORS, "Cannot move", src);
@@ -639,7 +649,7 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
     }
     if (paths_overlap(source.path, destination.path)) {
         return failure(io::Err::FS_MOVE_ERRORS,
-                       "Move source and destination overlap: " + src.to_std_string() + " -> " + dst.to_std_string());
+                       base::format("Move source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
     }
     if (destination_exists) {
         const Ret removed = remove(dst);
@@ -656,7 +666,7 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
 Ret NativeFileSystem::make_path(const io::PathT &path) const {
     const Target target = resolve(path);
     if (!target.valid || target.path.empty()) {
-        return failure(io::Err::FS_MAKING_ERROR, "Invalid path: " + path.to_std_string());
+        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_MAKING_ERROR, "Cannot create resource path", path);
@@ -667,7 +677,7 @@ Ret NativeFileSystem::make_path(const io::PathT &path) const {
         return fs_failure(io::Err::FS_MAKING_ERROR, "Failed to create directory", target.path, created.error());
     }
     if (!efs::is_directory(target.path)) {
-        return failure(io::Err::FS_MAKING_ERROR, "Not a directory: " + target.path);
+        return failure(io::Err::FS_MAKING_ERROR, base::format("Not a directory: {}", target.path));
     }
     return make_ok();
 }
@@ -676,16 +686,16 @@ Ret NativeFileSystem::make_link(const io::PathT &target_path, const io::PathT &l
     const Target target = resolve(target_path);
     const Target link = resolve(link_path);
     if (!target.valid) {
-        return failure(io::Err::FS_MAKING_ERROR, "Invalid link target: " + target_path.to_std_string());
+        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid link target: {}", target_path.to_std_string()));
     }
     if (!link.valid || link.path.empty()) {
-        return failure(io::Err::FS_MAKING_ERROR, "Invalid link path: " + link_path.to_std_string());
+        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid link path: {}", link_path.to_std_string()));
     }
     if (link.resource) {
         return read_only_failure(io::Err::FS_MAKING_ERROR, "Cannot create link in", link_path);
     }
 
-    const std::string link_target = efs::lexically_normal(target.path);
+    const base::String link_target = efs::lexically_normal(target.path);
     auto st = efs::status(link_target);
     if (!st) {
         return fs_failure(io::Err::FS_MAKING_ERROR, "Failed to inspect link target", link_target, st.error());
@@ -710,11 +720,11 @@ EntryType NativeFileSystem::entry_type(const io::PathT &path) const {
     return EntryType::UNDEFINED;
 }
 
-RetVal<uint64_t> NativeFileSystem::file_size(const io::PathT &path) const {
-    RetVal<uint64_t> result;
+RetVal<base::u64> NativeFileSystem::file_size(const io::PathT &path) const {
+    RetVal<base::u64> result;
     const Target target = resolve(path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, "Invalid path: " + path.to_std_string());
+        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
         return result;
     }
 
@@ -734,11 +744,11 @@ RetVal<uint64_t> NativeFileSystem::file_size(const io::PathT &path) const {
     return result;
 }
 
-RetVal<uint64_t> NativeFileSystem::available_space(const io::PathT &path) const {
-    RetVal<uint64_t> result;
+RetVal<base::u64> NativeFileSystem::available_space(const io::PathT &path) const {
+    RetVal<base::u64> result;
     const Target target = resolve(path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, "Invalid path: " + path.to_std_string());
+        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
         return result;
     }
 
@@ -756,7 +766,7 @@ RetVal<io::paths_t> NativeFileSystem::scan_files(const io::PathT &root_dir, cons
     RetVal<io::paths_t> result;
     const Target root = resolve(root_dir);
     if (!root.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, "Invalid path: " + root_dir.to_std_string());
+        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", root_dir.to_std_string()));
         return result;
     }
 
@@ -792,15 +802,16 @@ RetVal<io::paths_t> NativeFileSystem::scan_files(const io::PathT &root_dir, cons
             break;
     }
 
-    const io::PathT output_root =
-        root.virtual_path ? io::PathT(root.virtual_rel.empty() ? ":/" : ":/" + root.virtual_rel) : io::PathT(root.path);
+    const io::PathT output_root = root.virtual_path ?
+                                      io::PathT(root.virtual_rel.empty() ? std::string(":/") : to_std(":/" + root.virtual_rel)) :
+                                      io::PathT(to_std(root.path));
     result.ret = make_ok();
     scan_directory(root.path, output_root, recursive, want_files, want_folders, filters, result.val, result.ret);
     if (!result.ret) {
         result.val.clear();
         return result;
     }
-    std::sort(result.val.begin(), result.val.end());
+    base::sort(result.val.begin(), result.val.end());
     return result;
 }
 
@@ -819,12 +830,12 @@ bool NativeFileSystem::set_permissions_allowed_for_all(const io::PathT &path) co
 Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) const {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_READ_ERROR, "Invalid path: " + file_path.to_std_string());
+        return failure(io::Err::FS_READ_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
     }
 
     auto file = efs::File::open(target.path, efs::OpenMode::READ);
     if (!file) {
-        return failure(io::Err::FS_READ_ERROR, "Failed to open file: " + target.path);
+        return failure(io::Err::FS_READ_ERROR, base::format("Failed to open file: {}", target.path));
     }
 
     auto size = efs::file_size(target.path);
@@ -832,27 +843,27 @@ Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) con
         return fs_failure(io::Err::FS_READ_ERROR, "Failed to get file size", target.path, size.error());
     }
     if (*size > ::k_max_read_file_size) {
-        return failure(io::Err::FS_READ_ERROR, "File exceeds the 256 MiB read limit: " + target.path);
+        return failure(io::Err::FS_READ_ERROR, base::format("File exceeds the 256 MiB read limit: {}", target.path));
     }
 
     ByteArray buffer;
     try {
-        buffer = ByteArray(static_cast<size_t>(*size));
+        buffer = ByteArray(static_cast<base::usize>(*size));
     } catch (const std::bad_alloc &) {
-        return failure(io::Err::FS_READ_ERROR, "Out of memory reading file: " + target.path);
+        return failure(io::Err::FS_READ_ERROR, base::format("Out of memory reading file: {}", target.path));
     }
     if (*size > 0) {
-        std::size_t total = 0;
+        base::usize total = 0;
         while (total < *size) {
-            const std::span<std::byte> slice(reinterpret_cast<std::byte *>(buffer.data()) + total, static_cast<std::size_t>(*size) - total);
+            const base::Span<base::u8> slice(buffer.data() + total, static_cast<base::usize>(*size) - total);
             auto n = file->read(slice);
             if (!n || *n == 0) {
-                return failure(io::Err::FS_READ_ERROR, "Unexpected end of file: " + target.path);
+                return failure(io::Err::FS_READ_ERROR, base::format("Unexpected end of file: {}", target.path));
             }
             total += *n;
         }
     }
-    data = std::move(buffer);
+    data = base::move(buffer);
     return make_ok();
 }
 
@@ -868,7 +879,7 @@ RetVal<ByteArray> NativeFileSystem::read_file(const io::PathT &file_path) const 
     const Ret read_ret = read_file(file_path, data);
     result.ret = read_ret;
     if (read_ret) {
-        result.val = std::move(data);
+        result.val = base::move(data);
     }
     return result;
 }
@@ -876,13 +887,13 @@ RetVal<ByteArray> NativeFileSystem::read_file(const io::PathT &file_path) const 
 Ret NativeFileSystem::write_file(const io::PathT &file_path, const ByteArray &data) {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_WRITE_ERROR, "Invalid path: " + file_path.to_std_string());
+        return failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_WRITE_ERROR, "Cannot write", file_path);
     }
 
-    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte *>(data.const_data()), data.size());
+    const base::Span<const base::u8> bytes(data.const_data(), data.size());
     if (auto written = efs::write_file_bytes(target.path, bytes); !written) {
         return fs_failure(io::Err::FS_WRITE_ERROR, "Failed to write file", target.path, written.error());
     }
@@ -893,7 +904,7 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     RetVal<StreamId> result;
     const Target target = resolve(file_path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_WRITE_ERROR, "Invalid path: " + file_path.to_std_string());
+        result.ret = failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
         return result;
     }
     if (target.resource) {
@@ -904,14 +915,14 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     const efs::OpenMode fs_mode = (mode == OpenMode::APPEND) ? efs::OpenMode::WRITE_APPEND : efs::OpenMode::WRITE_TRUNCATE;
     auto opened = efs::File::open(target.path, fs_mode);
     if (!opened) {
-        result.ret = failure(io::Err::FS_WRITE_ERROR, "Failed to open stream: " + target.path);
+        result.ret = failure(io::Err::FS_WRITE_ERROR, base::format("Failed to open stream: {}", target.path));
         return result;
     }
 
-    auto stream = std::make_unique<Stream>();
-    stream->file = std::move(*opened);
+    auto stream = base::make_box<Stream>();
+    stream->file = base::move(*opened);
 
-    std::lock_guard<std::mutex> lock(streams_mutex_);
+    base::LockGuard<base::Mutex> lock(streams_mutex_);
     while (streams_.find(next_stream_id_) != streams_.end()) {
         if (next_stream_id_ == std::numeric_limits<StreamId>::max()) {
             next_stream_id_ = 0;
@@ -926,15 +937,15 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     } else {
         ++next_stream_id_;
     }
-    streams_.emplace(id, std::move(stream));
+    streams_.emplace(id, base::move(stream));
 
     result.ret = make_ok();
     result.val = id;
     return result;
 }
 
-Ret NativeFileSystem::write_to_stream(StreamId file_id, std::span<const uint8_t> data, uint64_t offset) {
-    std::lock_guard<std::mutex> lock(streams_mutex_);
+Ret NativeFileSystem::write_to_stream(StreamId file_id, base::Span<const base::u8> data, base::u64 offset) {
+    base::LockGuard<base::Mutex> lock(streams_mutex_);
     auto it = streams_.find(file_id);
     if (it == streams_.end() || !it->second) {
         return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
@@ -948,8 +959,7 @@ Ret NativeFileSystem::write_to_stream(StreamId file_id, std::span<const uint8_t>
     }
 
     if (!data.empty()) {
-        const std::span<const std::byte> bytes(reinterpret_cast<const std::byte *>(data.data()), data.size());
-        if (auto wrote = file.write_all(bytes); !wrote) {
+        if (auto wrote = file.write_all(data); !wrote) {
             return failure(io::Err::FS_WRITE_ERROR, "Failed to write stream");
         }
     }
@@ -957,14 +967,14 @@ Ret NativeFileSystem::write_to_stream(StreamId file_id, std::span<const uint8_t>
 }
 
 Ret NativeFileSystem::close_stream(StreamId file_id) {
-    std::unique_ptr<Stream> stream;
+    base::Box<Stream> stream;
     {
-        std::lock_guard<std::mutex> lock(streams_mutex_);
+        base::LockGuard<base::Mutex> lock(streams_mutex_);
         auto it = streams_.find(file_id);
         if (it == streams_.end() || !it->second) {
             return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
         }
-        stream = std::move(it->second);
+        stream = base::move(it->second);
         streams_.erase(it);
     }
 
@@ -986,7 +996,7 @@ io::PathT NativeFileSystem::canonical_file_path(const io::PathT &file_path) cons
     if (!canonical) {
         return {};
     }
-    return io::PathT(std::move(*canonical));
+    return io::PathT(to_std(*canonical));
 }
 
 io::PathT NativeFileSystem::absolute_path(const io::PathT &file_path) const {
@@ -998,8 +1008,8 @@ io::PathT NativeFileSystem::absolute_path(const io::PathT &file_path) const {
     if (!abs) {
         return {};
     }
-    const std::string normalized = efs::lexically_normal(*abs);
-    return io::PathT(std::string(efs::parent_path(normalized)));
+    const base::String normalized = efs::lexically_normal(*abs);
+    return io::PathT(to_std(efs::parent_path(normalized)));
 }
 
 io::PathT NativeFileSystem::absolute_file_path(const io::PathT &file_path) const {
@@ -1011,12 +1021,12 @@ io::PathT NativeFileSystem::absolute_file_path(const io::PathT &file_path) const
     if (!abs) {
         return {};
     }
-    return io::PathT(efs::lexically_normal(*abs));
+    return io::PathT(to_std(efs::lexically_normal(*abs)));
 }
 
 io::PathT NativeFileSystem::clean_path(const io::PathT &file_path) const {
     // Lexical cleanup also works for invalid paths and paths that do not exist.
-    return io::PathT(clean_path_string(file_path.to_std_string()));
+    return io::PathT(to_std(clean_path_string(file_path.to_std_string())));
 }
 
 bool NativeFileSystem::is_sym_link(const io::PathT &file_path) const {
@@ -1039,7 +1049,7 @@ io::PathT NativeFileSystem::sym_link_target(const io::PathT &file_path) const {
     if (!efs::is_absolute(*link)) {
         *link = efs::join(efs::parent_path(target.path), *link);
     }
-    return io::PathT(efs::lexically_normal(*link));
+    return io::PathT(to_std(efs::lexically_normal(*link)));
 }
 
 io::PathT NativeFileSystem::temporary_directory_path() const {
@@ -1047,7 +1057,7 @@ io::PathT NativeFileSystem::temporary_directory_path() const {
     if (!dir) {
         return {};
     }
-    return io::PathT(std::move(*dir));
+    return io::PathT(to_std(*dir));
 }
 
 DateTime NativeFileSystem::birth_time([[maybe_unused]] const io::PathT &file_path) const {
@@ -1070,7 +1080,7 @@ DateTime NativeFileSystem::last_modified(const io::PathT &file_path) const {
 Ret NativeFileSystem::is_writable(const io::PathT &file_path) const {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_WRITE_ERROR, "Invalid path: " + file_path.to_std_string());
+        return failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_WRITE_ERROR, "Cannot write", file_path);
@@ -1087,20 +1097,20 @@ Ret NativeFileSystem::is_writable(const io::PathT &file_path) const {
         if (st->is_writable_perm()) {
             return make_ok();
         }
-        return failure(io::Err::FS_WRITE_ERROR, "Directory is not writable: " + target.path);
+        return failure(io::Err::FS_WRITE_ERROR, base::format("Directory is not writable: {}", target.path));
     }
 
     auto opened = efs::File::open(target.path, efs::OpenMode::WRITE_APPEND);
     if (!opened) {
-        return failure(io::Err::FS_WRITE_ERROR, "Path is not writable: " + target.path);
+        return failure(io::Err::FS_WRITE_ERROR, base::format("Path is not writable: {}", target.path));
     }
     auto closed = opened->close();
 
     if (!existed) {
-        (void) efs::remove(target.path);
+        base::ignore = efs::remove(target.path);
     }
     if (!closed) {
-        return failure(io::Err::FS_WRITE_ERROR, "Failed to close file: " + target.path);
+        return failure(io::Err::FS_WRITE_ERROR, base::format("Failed to close file: {}", target.path));
     }
     return make_ok();
 }

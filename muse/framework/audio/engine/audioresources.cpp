@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "audioresources.h"
 
-#include <mutex>
-
+#include <base/sync.h>
 #include <fluidsynth/engrave_hooks.h>
 
 #include "internal/codecs/vorbisdecoder.h"
@@ -26,12 +25,12 @@ static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int le
 }
 } // extern "C"
 
-static std::mutex s_fluid_hook_mutex;
+static base::Mutex s_fluid_hook_mutex;
 static int s_fluid_hook_users = 0;
 
 AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
     {
-        std::lock_guard<std::mutex> lock(s_fluid_hook_mutex);
+        base::LockGuard lock(s_fluid_hook_mutex);
         if (s_fluid_hook_users++ == 0) {
             fluid_set_cancel_callback(&engrave_fluid_cancelled);
             fluid_set_vorbis_decoder(&engrave_fluid_vorbis_decode);
@@ -47,7 +46,7 @@ AudioResources::~AudioResources() {
     // All render graphs and synthesizers, then the services/resolvers, are already gone.
     // Detach the FluidSynth hooks only when the last live AudioResources instance exits.
     {
-        std::lock_guard<std::mutex> lock(s_fluid_hook_mutex);
+        base::LockGuard lock(s_fluid_hook_mutex);
         if (--s_fluid_hook_users == 0) {
             fluid_set_vorbis_decoder(nullptr);
             fluid_set_cancel_callback(nullptr);

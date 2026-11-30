@@ -19,15 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_VAL_H
-#define MUSE_GLOBAL_VAL_H
+#pragma once
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include <base/box.h>
 #include <base/str_view.h>
 #include <base/traits.h>
 
@@ -42,10 +41,10 @@ using ValMap = muse::FlatMap<std::string, Val>;
 
 // Indirection keeps ValMap uninstantiated while Val is incomplete.
 struct ValMapBox {
-    std::unique_ptr<ValMap> ptr;
+    base::Box<ValMap> ptr;
 
     ValMapBox();
-    explicit ValMapBox(const ValMap &map);
+    static ValMapBox from_map(const ValMap &map);
     ValMapBox(const ValMapBox &other);
     ValMapBox(ValMapBox &&) noexcept;
     ValMapBox &operator=(const ValMapBox &other);
@@ -257,5 +256,3 @@ private:
     static bool parse_map(base::StrView str, ValMap &map);
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_VAL_H

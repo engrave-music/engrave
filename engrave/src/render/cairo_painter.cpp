@@ -477,7 +477,7 @@ private:
     muse::FlatMap<CacheKey, std::shared_ptr<CachedFont>> by_request_;
 };
 
-CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(std::make_unique<Impl>(fonts)) {}
+CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(base::make_box<Impl>(fonts)) {}
 
 CairoFontCache::~CairoFontCache() = default;
 
@@ -556,10 +556,10 @@ struct CairoPainter::Impl {
     ~Impl();
 
     bool is_active() const;
-    void begin_target(const std::string &name);
+    void begin_target(base::StrView name);
     void before_end_target_hook(Painter *painter);
     bool end_target(bool end_draw);
-    void begin_object(const std::string &name);
+    void begin_object(base::StrView name);
     void end_object();
 
     void set_antialiasing(bool arg);
@@ -584,7 +584,7 @@ struct CairoPainter::Impl {
 
     bool has_clipping() const;
     void set_clip_rect(const RectF &rect);
-    void set_mask(const RectF &background, const std::vector<RectF> &mask_rects);
+    void set_mask(const RectF &background, base::Span<const RectF> mask_rects);
     void set_clipping(bool enable);
 
 private:
@@ -688,7 +688,7 @@ void CairoPainter::Impl::ensure_ok(const char *what) const {
 
 bool CairoPainter::Impl::is_active() const { return active; }
 
-void CairoPainter::Impl::begin_target(const std::string &) {}
+void CairoPainter::Impl::begin_target(base::StrView) {}
 
 void CairoPainter::Impl::before_end_target_hook(Painter *) {}
 
@@ -702,7 +702,7 @@ bool CairoPainter::Impl::end_target(bool end_draw) {
     return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 }
 
-void CairoPainter::Impl::begin_object(const std::string &) {}
+void CairoPainter::Impl::begin_object(base::StrView) {}
 
 void CairoPainter::Impl::end_object() {}
 
@@ -1219,7 +1219,7 @@ void CairoPainter::Impl::set_clip_rect(const RectF &rect) {
     state.has_user_clip = true;
 }
 
-void CairoPainter::Impl::set_mask(const RectF &background, const std::vector<RectF> &mask_rects) {
+void CairoPainter::Impl::set_mask(const RectF &background, base::Span<const RectF> mask_rects) {
     if (!active) {
         return;
     }
@@ -1975,7 +1975,7 @@ void CairoPainter::Impl::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, 
 // -------------------------------------------------------- CairoPainter glue
 
 CairoPainter::CairoPainter(cairo_t *context, CairoFontCache &font_cache, double device_dpi)
-    : impl_(std::make_unique<Impl>(context, font_cache, device_dpi)) {}
+    : impl_(base::make_box<Impl>(context, font_cache, device_dpi)) {}
 
 CairoPainter::~CairoPainter() = default;
 
@@ -1983,13 +1983,13 @@ cairo_t *CairoPainter::cairo_context() const { return impl_->cr; }
 
 bool CairoPainter::is_active() const { return impl_->is_active(); }
 
-void CairoPainter::begin_target(const std::string &name) { impl_->begin_target(name); }
+void CairoPainter::begin_target(base::StrView name) { impl_->begin_target(name); }
 
 void CairoPainter::before_end_target_hook(Painter *painter) { impl_->before_end_target_hook(painter); }
 
 bool CairoPainter::end_target(bool end_draw) { return impl_->end_target(end_draw); }
 
-void CairoPainter::begin_object(const std::string &name) { impl_->begin_object(name); }
+void CairoPainter::begin_object(base::StrView name) { impl_->begin_object(name); }
 
 void CairoPainter::end_object() { impl_->end_object(); }
 
@@ -2031,7 +2031,7 @@ const Transform &CairoPainter::transform() const {
 
 void CairoPainter::draw_path(const PainterPath &path) { impl_->draw_path(path); }
 
-void CairoPainter::draw_polygon(const PointF *points, size_t point_count, PolygonMode mode) {
+void CairoPainter::draw_polygon(const PointF *points, base::usize point_count, PolygonMode mode) {
     impl_->draw_polygon(points, point_count, mode);
 }
 
@@ -2053,7 +2053,7 @@ bool CairoPainter::has_clipping() const { return impl_->has_clipping(); }
 
 void CairoPainter::set_clip_rect(const RectF &rect) { impl_->set_clip_rect(rect); }
 
-void CairoPainter::set_mask(const RectF &background, const std::vector<RectF> &mask_rects) { impl_->set_mask(background, mask_rects); }
+void CairoPainter::set_mask(const RectF &background, base::Span<const RectF> mask_rects) { impl_->set_mask(background, mask_rects); }
 
 void CairoPainter::set_clipping(bool enable) { impl_->set_clipping(enable); }
 } // namespace muse::draw

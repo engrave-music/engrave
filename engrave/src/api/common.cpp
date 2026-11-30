@@ -1,6 +1,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <base/str_view.h>
+
 #include "engrave/src/api/state.h"
 #include <engrave/audio.h>
 #include <engrave/error.h>
@@ -8,7 +10,7 @@
 
 namespace engrave {
 
-void check(bool condition, std::string_view message) noexcept {
+void check(bool condition, base::StrView message) noexcept {
     if (condition) [[likely]]
         return;
     std::fprintf(stderr, "engrave: contract violation: %.*s\n", static_cast<int>(message.size()), message.data());
@@ -16,7 +18,7 @@ void check(bool condition, std::string_view message) noexcept {
     std::abort();
 }
 
-std::string_view to_string(ErrorCode code) noexcept {
+base::StrView to_string(ErrorCode code) noexcept {
     switch (code) {
         case ErrorCode::INVALID_ARGUMENT: return "InvalidArgument";
         case ErrorCode::INVALID_INPUT: return "InvalidInput";
@@ -34,7 +36,7 @@ std::string_view to_string(ErrorCode code) noexcept {
     return "Unknown";
 }
 
-std::string_view to_string(Format format) noexcept {
+base::StrView to_string(Format format) noexcept {
     switch (format) {
         case Format::MSCZ: return "MSCZ";
         case Format::MSCX: return "MSCX";
@@ -47,7 +49,7 @@ std::string_view to_string(Format format) noexcept {
     return "Unknown";
 }
 
-std::string_view to_string(RenderFormat format) noexcept {
+base::StrView to_string(RenderFormat format) noexcept {
     switch (format) {
         case RenderFormat::PDF: return "PDF";
         case RenderFormat::PNG: return "PNG";
@@ -56,7 +58,7 @@ std::string_view to_string(RenderFormat format) noexcept {
     return "Unknown";
 }
 
-std::string_view to_string(AudioFormat format) noexcept {
+base::StrView to_string(AudioFormat format) noexcept {
     switch (format) {
         case AudioFormat::WAV: return "WAV";
         case AudioFormat::FLAC: return "FLAC";

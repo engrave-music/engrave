@@ -16,8 +16,8 @@
 #include <variant>
 #include <vector>
 
-#include <amc/vector.hpp>
 #include <base/traits.h>
+#include <base/vec.h>
 
 #include "events.h"
 #include "flatmap.h"

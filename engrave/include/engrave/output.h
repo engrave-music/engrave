@@ -1,12 +1,10 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include <engrave/export_warning.h>
 #include <engrave/fn.h>
@@ -26,14 +24,14 @@ enum struct Format {
     MNX,        // MNX JSON, schema 27; import only (.mnx or recognised JSON content)
 };
 
-std::string_view to_string(Format format) noexcept;
+base::StrView to_string(Format format) noexcept;
 
 // Default cumulative score-writer allowance when max_bytes is set without an
 // explicit max_working_bytes. Saturates instead of wrapping on large inputs.
-inline constexpr std::uint64_t default_score_capture_working_bytes(std::uint64_t max_bytes) noexcept {
-    constexpr std::uint64_t base = 1024 * 1024;
-    constexpr auto maximum = std::numeric_limits<std::uint64_t>::max();
-    return max_bytes > (maximum - base) / 128 ? maximum : base + max_bytes * 128;
+inline constexpr base::u64 default_score_capture_working_bytes(base::u64 max_bytes) noexcept {
+    constexpr base::u64 base_bytes = 1024 * 1024;
+    constexpr base::u64 maximum = ~base::u64{0};
+    return max_bytes > (maximum - base_bytes) / 128 ? maximum : base_bytes + max_bytes * 128;
 }
 
 // Limits for a capture. max_bytes counts the returned score bytes or the
@@ -42,14 +40,14 @@ inline constexpr std::uint64_t default_score_capture_working_bytes(std::uint64_t
 // its target must outlive the call and must not call back into the engine.
 // Exceptions from it reach the caller.
 struct CaptureOptions {
-    std::optional<std::uint64_t> max_bytes;
+    base::Optional<base::u64> max_bytes;
     FnRef<bool()> cancelled;
     // Optional cumulative working-buffer allowance for score exports. When a
     // score byte limit is set and this is unset, the default is 1 MiB plus 128
     // times that limit (saturated at UINT64_MAX). It may reject an export whose
     // final compressed bytes would fit. See Document::export_score for what is
     // and is not covered by the workspace estimate.
-    std::optional<std::uint64_t> max_working_bytes;
+    base::Optional<base::u64> max_working_bytes;
 };
 
 struct ExportOptions {
@@ -61,12 +59,12 @@ struct ExportOptions {
     CaptureOptions capture;
     // Native MSCX/MSCZ only. 5.00 is the current writer; 4.70 requests the
     // restricted compatibility writer. Unknown versions are Unsupported.
-    std::string native_version = "5.00";
+    base::String native_version = "5.00";
 };
 
 struct ExportOutput {
-    std::vector<std::byte> bytes;
-    std::vector<ExportWarning> warnings;
+    base::Vec<base::u8> bytes;
+    base::Vec<ExportWarning> warnings;
 };
 
 // Exact position export in raw 1200-DPI layout units. Coordinates are page-local;
@@ -76,35 +74,35 @@ struct ExportOutput {
 enum struct PositionKind { MEASURE, SEGMENT };
 
 struct PositionElement {
-    std::int32_t id = 0;
+    base::i32 id = 0;
     double x = 0, y = 0, sx = 0, sy = 0;
-    std::int32_t page = 0;
+    base::i32 page = 0;
 };
 
 struct PositionEvent {
-    std::int32_t elid = 0;
+    base::i32 elid = 0;
     // Repeat-expanded playback time in milliseconds, rounded as the legacy writer.
-    std::int32_t position = 0;
+    base::i32 position = 0;
 };
 
 struct Positions {
     // Size of the first page, matching the legacy pageSize field.
     double page_width = 0, page_height = 0;
-    std::vector<PositionElement> elements;
-    std::vector<PositionEvent> events;
+    base::Vec<PositionElement> elements;
+    base::Vec<PositionEvent> events;
 };
 
 // Dynamic result payload (not allocator overhead or the fixed Positions
 // object). The same accounting is used by CaptureOptions::max_bytes.
-inline std::uint64_t position_payload_bytes(const Positions &positions) noexcept {
-    return static_cast<std::uint64_t>(positions.elements.size()) * sizeof(PositionElement) +
-           static_cast<std::uint64_t>(positions.events.size()) * sizeof(PositionEvent);
+inline base::u64 position_payload_bytes(const Positions &positions) noexcept {
+    return static_cast<base::u64>(positions.elements.size()) * sizeof(PositionElement) +
+           static_cast<base::u64>(positions.events.size()) * sizeof(PositionEvent);
 }
 
 // Index storage used by a bounded position capture; see Document::positions
 // for the platform and allocator assumptions behind this estimate.
-inline constexpr std::uint64_t position_capture_index_bound(std::uint64_t max_bytes) noexcept {
-    return (max_bytes / sizeof(PositionElement)) * (sizeof(void *) + sizeof(std::size_t));
+inline constexpr base::u64 position_capture_index_bound(base::u64 max_bytes) noexcept {
+    return (max_bytes / sizeof(PositionElement)) * (sizeof(void *) + sizeof(base::usize));
 }
 
 // What render() draws.
@@ -114,24 +112,24 @@ enum struct RenderFormat {
     SVG, // one drawing per page
 };
 
-std::string_view to_string(RenderFormat format) noexcept;
+base::StrView to_string(RenderFormat format) noexcept;
 
 // The renderer's own bounds, the same ones the host enforced: PNG takes 36 to
 // 1200 dpi, no page side may exceed 32767 pixels and no page more than 64e6
 // pixels. A page beyond them is a ResourceLimit.
-inline constexpr std::int32_t min_render_dpi = 36;
-inline constexpr std::int32_t max_render_dpi = 1200;
-inline constexpr std::int64_t max_render_pixels = 64'000'000;
+inline constexpr base::i32 min_render_dpi = 36;
+inline constexpr base::i32 max_render_dpi = 1200;
+inline constexpr base::i64 max_render_pixels = 64'000'000;
 
 struct RenderOptions {
     ScoreSel score;
     RenderFormat format = RenderFormat::PDF;
     // Inclusive, 0-based page range. Any negative last_page means the last page.
-    std::int32_t first_page = 0;
-    std::int32_t last_page = -1;
+    base::i32 first_page = 0;
+    base::i32 last_page = -1;
     // PNG: 36 to 1200 dpi. PDF and SVG draw at 72 dpi and accept only the
     // default 144 sentinel (which is ignored).
-    std::int32_t dpi = 144;
+    base::i32 dpi = 144;
     // Draw the page's own background (its colour from the score's style) in PNG
     // and SVG; a PDF always prints it. Off by default, like the export.
     bool background = false;
@@ -144,14 +142,14 @@ struct RenderOptions {
     // Optional cumulative encoded byte cap across all output in this render()
     // call. When exceeded, render() stops without keeping excess pages and
     // returns RESOURCE_LIMIT.
-    std::optional<std::uint64_t> max_bytes;
+    base::Optional<base::u64> max_bytes;
 };
 
 // What render() produced: exactly one of the two is filled, according to the
 // requested format.
 struct RenderOutput {
-    std::vector<std::byte> document;           // Pdf: the whole document
-    std::vector<std::vector<std::byte>> pages; // Png, Svg: one per page, in page order
+    base::Vec<base::u8> document;         // Pdf: the whole document
+    base::Vec<base::Vec<base::u8>> pages; // Png, Svg: one per page, in page order
 };
 
 } // namespace engrave

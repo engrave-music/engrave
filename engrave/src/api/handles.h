@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <optional>
-#include <span>
-#include <vector>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/vec.h>
 
 #include "engraving/infrastructure/eidregister.h"
 #include <engrave/error.h>
@@ -65,11 +65,11 @@ struct LiveId {
 };
 
 // The objects of the document that carry an id of their own, sorted by id.
-std::vector<LiveId> live_ids(mu::engraving::MasterScore &score);
+base::Vec<LiveId> live_ids(mu::engraving::MasterScore &score);
 // Every object of the document, in one stable order: per score (master first, then
 // the excerpts) the score, its parts, its staves, then the elements. Layout objects
 // and segments are included; each object appears once.
-std::vector<mu::engraving::EngravingObject *> document_objects(mu::engraving::MasterScore &score);
+base::Vec<mu::engraving::EngravingObject *> document_objects(mu::engraving::MasterScore &score);
 
 // The score a selection names: the master, or one of its excerpts. NotFound when no
 // excerpt has the id, InvalidArgument when the id names something else.
@@ -80,13 +80,13 @@ ScoreSel selection_of(const mu::engraving::Score &score);
 
 // The ids an edit created, dropped, and dropped in place of a new one.
 struct IdDiff {
-    std::vector<ElementId> created;
-    std::vector<ElementId> removed;  // gone, with nothing new where it was
-    std::vector<ElementId> replaced; // gone, and a new id sits at the same place
+    base::Vec<ElementId> created;
+    base::Vec<ElementId> removed;  // gone, with nothing new where it was
+    base::Vec<ElementId> replaced; // gone, and a new id sits at the same place
 };
 
 IdDiff batch_id_diff(mu::engraving::MasterScore &score);
-IdDiff diff_ids(std::span<const LiveId> before, std::span<const LiveId> after);
+IdDiff diff_ids(base::Span<const LiveId> before, base::Span<const LiveId> after);
 
 // The object an id or an address names, and whether it may be edited. Pages,
 // systems and spanner segments may not: layout rebuilds them.
@@ -102,7 +102,7 @@ struct Resolved {
 Result<Resolved> resolve(mu::engraving::MasterScore &score, const ElementId &id);
 Result<Resolved> resolve(mu::engraving::MasterScore &score, const Address &address);
 
-std::optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value);
+base::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value);
 Result<void> validate_segment_address(const SegmentAddress &address);
 Result<mu::engraving::Measure *> segment_measure(mu::engraving::MasterScore &master, const SegmentAddress &address);
 mu::engraving::Segment *find_segment(mu::engraving::Measure &measure, const SegmentAddress &address, bool *ambiguous = nullptr);
@@ -114,10 +114,10 @@ Error missing_segment(const SegmentAddress &address);
 bool in_score(mu::engraving::MasterScore &score, const mu::engraving::EngravingObject *object);
 
 // The id or the address that names this object, when it has one.
-std::optional<Address> address_of(const mu::engraving::EngravingObject &object);
+base::Optional<Address> address_of(const mu::engraving::EngravingObject &object);
 
 // The warnings the reader's id repairs deserve: a malformed id was ignored, or a
 // duplicate was given a fresh one. Empty when the input had neither.
-std::vector<Diagnostic> id_repairs(mu::engraving::MasterScore &score);
+base::Vec<Diagnostic> id_repairs(mu::engraving::MasterScore &score);
 
 } // namespace engrave

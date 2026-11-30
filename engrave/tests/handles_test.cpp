@@ -83,7 +83,8 @@ TEST(Handles, H1Inventory) {
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
         if (std::filesystem::is_regular_file(g_inventory)) {
-            const auto old = music::parse_json<music::SortedJson>(read_text(g_inventory));
+            const std::string old_text = read_text(g_inventory);
+            const auto old = music::parse_json<music::SortedJson>(base::StrView(old_text.data(), old_text.size()));
             if (old && old->contains("types")) {
                 int kept = 0;
                 for (const auto &[type, value] : old->at("types").get_object()) {
@@ -108,7 +109,8 @@ TEST(Handles, H1Inventory) {
     }
 
     ASSERT_TRUE(std::filesystem::is_regular_file(g_inventory)) << "no " << g_inventory.string() << "; run --update-inventory";
-    const auto inventory = music::parse_json<music::SortedJson>(read_text(g_inventory));
+    const std::string inventory_text = read_text(g_inventory);
+    const auto inventory = music::parse_json<music::SortedJson>(base::StrView(inventory_text.data(), inventory_text.size()));
     ASSERT_TRUE(inventory) << g_inventory.string() << " is not JSON";
     const auto &declared = inventory->at("types");
     for (const auto &[type, value] : observed) {
@@ -133,8 +135,8 @@ TEST(Handles, H2IdsBeforeTheFirstSave) {
     ASSERT_GE(templates.size(), 40u);
     for (const auto &info : templates) {
         auto document = g_engine->create_document({.template_path = info.path});
-        ASSERT_TRUE(document) << info.id << ": " << document.error().message;
-        SCOPED_TRACE("template " + info.id);
+        ASSERT_TRUE(document) << info.id.c_str() << ": " << document.error().message.c_str();
+        SCOPED_TRACE(("template " + info.id).c_str());
         expect_first_ids(**document);
     }
 }
@@ -229,7 +231,7 @@ TEST(Handles, H5aLinksAcrossExcerpts) {
         EXPECT_EQ(excerpt_note->color(), red) << "the property did not reach the linked element";
         EXPECT_TRUE(live(master, master_id)) << "a property edit lost the element's id";
 
-        ASSERT_TRUE(document->edit({{engrave::Remove{master_id}}}));
+        ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Remove{master_id}})}));
         EXPECT_FALSE(live(master, master_id)) << "the removed element still resolves";
         EXPECT_FALSE(live(master, excerpt_id)) << "the linked clone survived the removal";
         expect_inv(*document);
@@ -247,7 +249,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
     expect_inv(*document);
 
     muse::HashSet<std::string> seen;
-    for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(engrave::to_string(entry.id));
+    for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(to_std(engrave::to_string(entry.id)));
 
     const mu::engraving::InstrumentIndex index = mu::engraving::search_template_index_for_id(muse::String(u"piano"));
     ASSERT_NE(index.instr_template, nullptr);
@@ -257,7 +259,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
         Part *part = master.parts().back();
         engrave::assign_missing_ids(master);
         const ElementId part_id = engine_id(*part);
-        EXPECT_TRUE(seen.insert(engrave::to_string(part_id)).second) << "a new part inherited an id";
+        EXPECT_TRUE(seen.insert(to_std(engrave::to_string(part_id))).second) << "a new part inherited an id";
         for (Staff *staff : part->staves()) {
             if (!staff->eid().is_valid()) continue;
             EXPECT_TRUE(seen.insert(id_text(*staff)).second) << "a new staff inherited an id";
@@ -286,19 +288,19 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
     // The same round through the edit API: a part and its staves get fresh ids and
     // leave none behind.
     for (int round = 0; round < 3; ++round) {
-        auto added = document->edit(engrave::Batch{{engrave::AddPart{"piano", std::nullopt}}});
-        ASSERT_TRUE(added) << added.error().message;
+        auto added = document->edit(engrave::Batch{base::Vec<engrave::Op>::of(engrave::Op{engrave::AddPart{"piano", base::nullopt}})});
+        ASSERT_TRUE(added) << added.error().message.c_str();
         ASSERT_FALSE(added->ops.empty());
         ASSERT_FALSE(added->ops.front().created.empty());
         const ElementId part_id = *added->ops.front().created.front();
         for (const auto &id : added->ops.front().created) {
             ASSERT_TRUE(id) << "a created part or staff has no id";
-            EXPECT_TRUE(seen.insert(engrave::to_string(*id)).second) << "a new part or staff inherited an id";
+            EXPECT_TRUE(seen.insert(to_std(engrave::to_string(*id))).second) << "a new part or staff inherited an id";
         }
         expect_inv(*document);
 
-        auto removed = document->edit(engrave::Batch{{engrave::RemovePart{part_id}}});
-        ASSERT_TRUE(removed) << removed.error().message;
+        auto removed = document->edit(engrave::Batch{base::Vec<engrave::Op>::of(engrave::Op{engrave::RemovePart{part_id}})});
+        ASSERT_TRUE(removed) << removed.error().message.c_str();
         expect_inv(*document);
         EXPECT_FALSE(live(master, part_id)) << "the removed part still resolves";
     }
@@ -332,7 +334,7 @@ TEST(Handles, H8ReplacedElementsLoseTheirId) {
         replacement->set_track(clef->track());
         master.apply_element_replace(clef, replacement);
     });
-    const engrave::IdDiff diff = engrave::diff_ids(before, engrave::live_ids(master));
+    const engrave::IdDiff diff = engrave::diff_ids(before.as_span(), engrave::live_ids(master).as_span());
     EXPECT_FALSE(diff.replaced.empty()) << "the replaced clef kept its id";
     EXPECT_FALSE(diff.created.empty());
     for (const ElementId &id : diff.replaced) {
@@ -349,7 +351,7 @@ TEST(Handles, H8ReplacedElementsLoseTheirId) {
     const ElementId chord_id = engine_id(*chord_rest);
     const auto before_change = engrave::live_ids(master);
     commit(master, [&](MasterScore &) { master.change_c_rlen(chord_rest, mu::engraving::Fraction(1, 2)); });
-    const engrave::IdDiff change = engrave::diff_ids(before_change, engrave::live_ids(master));
+    const engrave::IdDiff change = engrave::diff_ids(before_change.as_span(), engrave::live_ids(master).as_span());
     const bool dropped = std::ranges::contains(change.replaced, chord_id) || std::ranges::contains(change.removed, chord_id);
     EXPECT_NE(live(master, chord_id), dropped) << "the diff and the resolver disagree about the chord";
     expect_inv(*document);
@@ -574,10 +576,10 @@ TEST(Handles, H11StaleHandles) {
     ASSERT_TRUE(other);
     MasterScore &other_master = master_of(*other);
     muse::HashSet<std::string> other_texts;
-    for (const engrave::LiveId &entry : engrave::live_ids(other_master)) other_texts.insert(engrave::to_string(entry.id));
+    for (const engrave::LiveId &entry : engrave::live_ids(other_master)) other_texts.insert(to_std(engrave::to_string(entry.id)));
     int checked = 0;
     for (const engrave::LiveId &entry : same_ids) {
-        if (other_texts.contains(engrave::to_string(entry.id))) continue;
+        if (other_texts.contains(to_std(engrave::to_string(entry.id)))) continue;
         const auto resolved = engrave::resolve(other_master, entry.id);
         ASSERT_FALSE(resolved) << "another document's id resolves";
         EXPECT_EQ(resolved.error().code, ErrorCode::NOT_FOUND);
@@ -616,7 +618,7 @@ TEST(Handles, H12Addresses) {
     const auto address = engrave::address_of(*segment);
     ASSERT_TRUE(address) << "a chord-rest segment has no address";
     const auto first = engrave::resolve(master, *address);
-    ASSERT_TRUE(first) << first.error().message;
+    ASSERT_TRUE(first) << first.error().message.c_str();
     EXPECT_EQ(first->object, segment);
     EXPECT_TRUE(first->writable);
 
@@ -627,7 +629,7 @@ TEST(Handles, H12Addresses) {
         note->undo_change_property(mu::engraving::Pid::COLOR, muse::draw::Color(0, 0, 255), mu::engraving::PropertyFlags::NOSTYLE);
     });
     const auto second = engrave::resolve(master, *address);
-    ASSERT_TRUE(second) << second.error().message;
+    ASSERT_TRUE(second) << second.error().message.c_str();
     EXPECT_EQ(second->object, segment);
 
     // The address fails once its measure is gone.
@@ -646,7 +648,7 @@ TEST(Handles, H12Addresses) {
     // lay out, so this direct resolve requests geometry the way get() does.
     master.ensure_layout();
     const auto page = engrave::resolve(master, engrave::PageAddress{.score = {}, .index = 0});
-    ASSERT_TRUE(page) << page.error().message;
+    ASSERT_TRUE(page) << page.error().message.c_str();
     EXPECT_FALSE(page->writable);
     ASSERT_EQ(page->object->type(), ElementType::PAGE);
     const auto page_address = engrave::address_of(*page->object);
@@ -656,7 +658,7 @@ TEST(Handles, H12Addresses) {
     EXPECT_EQ(page_again->object, page->object);
 
     const auto system = engrave::resolve(master, engrave::SystemAddress{.score = {}, .page = 0, .index = 0});
-    ASSERT_TRUE(system) << system.error().message;
+    ASSERT_TRUE(system) << system.error().message.c_str();
     EXPECT_FALSE(system->writable);
     ASSERT_EQ(system->object->type(), ElementType::SYSTEM);
     const auto system_address = engrave::address_of(*system->object);
@@ -695,7 +697,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     for (const auto tick : {engrave::Fraction{0, 1}, {0, high - 1}, {0, high}}) {
         address.tick = tick;
         const auto found = engrave::resolve(master, engrave::Address{address});
-        ASSERT_TRUE(found) << tick.num << '/' << tick.den << ": " << found.error().message;
+        ASSERT_TRUE(found) << tick.num << '/' << tick.den << ": " << found.error().message.c_str();
         EXPECT_EQ(found->object, segment);
         EXPECT_TRUE(document->get(engrave::Ref{engrave::Address{address}}));
     }
@@ -720,7 +722,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     equivalent.tick.num *= scale;
     equivalent.tick.den *= scale;
     const auto same_position = engrave::resolve(master, engrave::Address{equivalent});
-    ASSERT_TRUE(same_position) << same_position.error().message;
+    ASSERT_TRUE(same_position) << same_position.error().message.c_str();
     EXPECT_EQ(same_position->object, later_segment);
 
     // Adding two int fractions can leave 64-bit engine terms. The exact
@@ -743,7 +745,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     const auto written_tick = std::get<engrave::SegmentAddress>(*wide_address).tick;
     EXPECT_EQ(written_tick.num, 2);
     EXPECT_EQ(written_tick.den, 1);
-    ASSERT_TRUE(wide_position) << wide_position.error().message;
+    ASSERT_TRUE(wide_position) << wide_position.error().message.c_str();
     EXPECT_EQ(wide_position->object, later_segment);
     ASSERT_FALSE(wrapped_position);
     EXPECT_EQ(wrapped_position.error().code, ErrorCode::STALE_HANDLE);
@@ -770,7 +772,8 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     const auto before = document->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(before);
     const auto revision = document->revision();
-    const auto edit = document->edit({{engrave::AddText{engrave::Address{address}, "staff", "wrong position"}}});
+    const auto edit =
+        document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::AddText{engrave::Address{address}, "staff", "wrong position"}})});
     ASSERT_FALSE(edit);
     EXPECT_EQ(edit.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ(document->revision(), revision);
@@ -1004,7 +1007,7 @@ TEST(Handles, HandlesRejectForcedObjectAddressReuse) {
     auto &master = master_of(*document);
     ASSERT_FALSE(master.parts().empty());
     auto &registry = *master.eid_register();
-    alignas(Part) std::array<std::byte, sizeof(Part)> storage;
+    alignas(Part) std::array<base::u8, sizeof(Part)> storage;
     auto *first = std::construct_at(reinterpret_cast<Part *>(storage.data()), &master);
     first->assign_new_eid();
     const auto old = registry.handle_of(first);
@@ -1144,7 +1147,7 @@ TEST(Handles, RewrittenPartKeepsSlightBendIdentity) {
     engrave::assign_missing_ids(master);
     const auto original_id = engine_id(*bend);
     const auto original_handle = master.eid_register()->handle_of(bend);
-    ASSERT_TRUE(document->edit({{engrave::SetTimeSig{engine_id(*master.first_measure()), {3, 4}}}}));
+    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetTimeSig{engine_id(*master.first_measure()), {3, 4}}})}));
     EXPECT_EQ(master.eid_register()->live_item(original_handle), nullptr);
     EXPECT_FALSE(engrave::resolve(master, original_id));
     GuitarBend *part_bend = nullptr;
@@ -1294,7 +1297,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
     auto *chord = note->chord();
     const auto old_id = engine_id(*note);
     ElementId new_id;
-    std::vector<engrave::api::Step> steps;
+    base::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         auto *replacement = note->clone();
         master.apply_element_remove(note);
@@ -1304,7 +1307,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
         new_id = engine_id(*replacement);
         return {};
     });
-    auto result = engrave::api::BatchGuard(*document).run(std::move(steps));
+    auto result = engrave::api::BatchGuard(*document).run(base::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->created, new_id));
     EXPECT_TRUE(std::ranges::contains(result->replaced, old_id));
@@ -1325,7 +1328,8 @@ TEST(Handles, InsertBeforeRemovalUsesTheOriginalReplacementPosition) {
     engrave::assign_missing_ids(master);
     const auto id = engine_id(*note);
     const auto measure = engine_id(*note->chord()->measure());
-    const auto result = document->edit({{engrave::InsertMeasures{measure, 1}, engrave::Remove{id}}});
+    const auto result =
+        document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::InsertMeasures{measure, 1}}, engrave::Op{engrave::Remove{id}})});
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->replaced, id));
     EXPECT_FALSE(std::ranges::contains(result->removed, id));
@@ -1354,7 +1358,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
     engrave::assign_missing_ids(master);
     const auto id = engine_id(*beam);
     ASSERT_TRUE(engrave::resolve(master, id));
-    std::vector<engrave::api::Step> steps;
+    base::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         master.apply_excerpt(excerpt, false);
         return {};
@@ -1363,7 +1367,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
         EXPECT_FALSE(engrave::resolve(master, id));
         return {};
     });
-    auto result = engrave::api::BatchGuard(*document).run(std::move(steps));
+    auto result = engrave::api::BatchGuard(*document).run(base::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->removed, id));
     EXPECT_FALSE(engrave::resolve(master, id));
@@ -1385,7 +1389,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
             break;
         }
     ASSERT_TRUE(engrave::resolve(master, old_id));
-    std::vector<engrave::api::Step> steps;
+    base::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         master.apply_excerpt(excerpt, false);
         return {};
@@ -1394,7 +1398,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
         music::generate_score_excerpts(&master);
         return {};
     });
-    auto result = engrave::api::BatchGuard(*document).run(std::move(steps));
+    auto result = engrave::api::BatchGuard(*document).run(base::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->replaced, old_id));
     EXPECT_FALSE(std::ranges::contains(result->removed, old_id));
@@ -1408,11 +1412,12 @@ TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
     auto *text = first_live(master, ElementType::TEXT);
     ASSERT_NE(text, nullptr);
     const auto id = engine_id(*text);
-    const auto cleared = document->edit({{engrave::SetProperty{id, "text", std::string{}}}});
+    const auto cleared = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", base::String{}}})});
     ASSERT_TRUE(cleared);
     EXPECT_TRUE(std::ranges::contains(cleared->removed, id));
     EXPECT_TRUE(engrave::resolve(master, id));
-    const auto filled = document->edit({{engrave::SetProperty{id, "text", std::string{"Restored title"}}}});
+    const auto filled =
+        document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", base::String{"Restored title"}}})});
     ASSERT_TRUE(filled);
     EXPECT_TRUE(std::ranges::contains(filled->created, id));
     expect_inv(*document);
@@ -1429,13 +1434,13 @@ TEST(Handles, HiddenStaffSpacersLeaveTheDiffWhileTheirHandlesStillResolve) {
     auto *measure = master.first_measure();
     const std::array ids{engine_id(*measure->vspacer_up(0)), engine_id(*measure->vspacer_down(0))};
     for (auto target : {engine_id(*master.staff(0)), engine_id(*master.staff(0)->part())}) {
-        const auto hidden = document->edit({{engrave::SetProperty{target, "visible", false}}});
+        const auto hidden = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", false}})});
         ASSERT_TRUE(hidden);
         for (auto id : ids) {
             EXPECT_TRUE(std::ranges::contains(hidden->removed, id));
             EXPECT_TRUE(engrave::resolve(master, id));
         }
-        const auto shown = document->edit({{engrave::SetProperty{target, "visible", true}}});
+        const auto shown = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", true}})});
         ASSERT_TRUE(shown);
         for (auto id : ids) EXPECT_TRUE(std::ranges::contains(shown->created, id));
     }

@@ -1,17 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
-#include <new>
 #include <stdexcept>
-#include <vector>
 
+#include <base/box.h>
 #include <base/traits.h>
 #include <base/utility.h>
+#include <base/vec.h>
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -38,7 +36,7 @@ struct SlabPool {
             for (std::size_t i = 0; i < chunks_.size(); ++i) {
                 auto &chunk = *chunks_[i];
                 while (chunk.live_mask != 0) {
-                    const auto slot = static_cast<std::uint32_t>(i * ChunkSize + std::countr_zero(chunk.live_mask));
+                    const auto slot = static_cast<std::uint32_t>(i * ChunkSize + ctz64(chunk.live_mask));
                     finish_destroy(slot, detach(slot));
                 }
             }
@@ -73,7 +71,7 @@ struct SlabPool {
             }
         } guard{*this, chunk, local, slot, storage};
 
-        T *ptr = std::construct_at(reinterpret_cast<T *>(storage.bytes), base::forward<Args>(args)...);
+        T *ptr = base::construct_at(reinterpret_cast<T *>(storage.bytes), base::forward<Args>(args)...);
         guard.constructed = true;
         chunk.meta[local].owner = owner;
         chunk.live_mask |= bit(local);
@@ -97,7 +95,7 @@ struct SlabPool {
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
         assert(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
-        std::destroy_at(ptr);
+        base::destroy_at(ptr);
         assert(in_flight_count_ > 0);
         --in_flight_count_;
         auto &storage = chunk.storage[local];
@@ -114,7 +112,7 @@ struct SlabPool {
         for (std::size_t i = 0; i < chunks_.size(); ++i) {
             while (i < chunks_.size() && chunks_[i]->live_mask != 0) {
                 auto &chunk = *chunks_[i];
-                fn(*chunk.meta[std::countr_zero(chunk.live_mask)].owner);
+                fn(*chunk.meta[ctz64(chunk.live_mask)].owner);
             }
         }
     }
@@ -157,10 +155,12 @@ private:
     };
 
     struct alignas(T) SlotStorage {
-        std::byte bytes[sizeof(T)];
+        base::u8 bytes[sizeof(T)];
     };
 
     struct Chunk {
+        Chunk() noexcept {}
+
         std::uint64_t live_mask = 0;
 
         union Meta {
@@ -173,9 +173,15 @@ private:
 
     static constexpr std::uint32_t invalid_slot = ~std::uint32_t{0};
 
+    static constexpr std::size_t ctz64(std::uint64_t mask) noexcept {
+        return static_cast<std::size_t>(__builtin_ctzll(static_cast<unsigned long long>(mask)));
+    }
+
     static constexpr std::uint64_t bit(std::size_t local) noexcept { return std::uint64_t{1} << local; }
 
-    static T *payload(Chunk &chunk, std::size_t local) noexcept { return std::launder(reinterpret_cast<T *>(chunk.storage[local].bytes)); }
+    static T *payload(Chunk &chunk, std::size_t local) noexcept {
+        return __builtin_launder(reinterpret_cast<T *>(chunk.storage[local].bytes));
+    }
 
     static void poison([[maybe_unused]] const void *address, [[maybe_unused]] std::size_t size) noexcept {
 #if defined(__SANITIZE_ADDRESS__) || defined(MUSE_SLAB_POOL_ASAN)
@@ -197,7 +203,7 @@ private:
         }
         if (next_fresh_ == invalid_slot) throw std::length_error("slab pool slot limit");
         if (next_fresh_ / ChunkSize == chunks_.size()) {
-            chunks_.push_back(std::make_unique_for_overwrite<Chunk>());
+            chunks_.push_back(base::make_box<Chunk>());
             auto &chunk = *chunks_.back();
             poison(chunk.storage, sizeof(chunk.storage));
         }
@@ -214,12 +220,12 @@ private:
         if (empty()) return;
         for (const auto &chunk : chunks_) {
             for (auto live = chunk->live_mask; live != 0; live &= live - 1) {
-                fn(*chunk, std::countr_zero(live));
+                fn(*chunk, ctz64(live));
             }
         }
     }
 
-    std::vector<std::unique_ptr<Chunk>> chunks_;
+    base::Vec<base::Box<Chunk>> chunks_;
     std::uint32_t live_count_ = 0;
     std::uint32_t in_flight_count_ = 0;
     std::uint32_t next_fresh_ = 0;

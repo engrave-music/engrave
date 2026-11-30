@@ -25,7 +25,7 @@
 #include <variant>
 #include <vector>
 
-#include <amc/smallvector.hpp>
+#include <base/small_vec.h>
 
 #include "../types/types.h"
 #include "draw/fontmetrics.h"
@@ -182,7 +182,7 @@ private:
     void resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const;
 };
 
-using TextFragments = amc::SmallVector<TextFragment, 1>;
+using TextFragments = base::SmallVec<TextFragment, 1>;
 
 //    represents a block of formatted text
 

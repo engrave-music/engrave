@@ -1,9 +1,10 @@
 #pragma once
 
-#include <string>
 #include <tuple>
-#include <utility>
-#include <vector>
+
+#include <base/string.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -16,8 +17,8 @@ namespace engrave {
 // markup (<sym>...</sym>, <b>, ...) and must be nonempty to receive a persistent ID.
 struct AddText {
     EditAddress at;
-    std::string style;
-    std::string text;
+    base::String style;
+    base::String text;
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
@@ -30,8 +31,8 @@ struct AddText {
 // A Harmony requires nonempty initial text in props.
 struct Add {
     Ref anchor;
-    std::string type;
-    std::vector<std::pair<std::string, Value>> props;
+    base::String type;
+    base::Vec<base::Pair<base::String, Value>> props;
 };
 
 using TextOps = std::tuple<AddText, Add>;

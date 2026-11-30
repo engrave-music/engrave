@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+
+#include <base/time.h>
 
 #include "playbackmetrics.h"
 
@@ -34,9 +35,8 @@ struct OfflineTiming {
 
 struct OfflineTimer {
 private:
-    using Clock = std::chrono::steady_clock;
     double &total_;
-    Clock::time_point start_;
+    base::TimePoint start_{};
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     unsigned previous_phase_ = 0;
 #endif
@@ -51,14 +51,14 @@ public:
             if (&total == fields[i]) phase = i;
         previous_phase_ = test::AllocationMetrics::phase.exchange(phase);
 #endif
-        if (OfflineTiming::enabled()) start_ = Clock::now();
+        if (OfflineTiming::enabled()) start_ = base::SteadyClock::now();
     }
 
     ~OfflineTimer() {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         test::AllocationMetrics::phase.store(previous_phase_);
 #endif
-        if (OfflineTiming::enabled()) total_ += std::chrono::duration<double>(Clock::now() - start_).count();
+        if (OfflineTiming::enabled()) total_ += (base::SteadyClock::now() - start_).as_s_f64();
     }
 };
 

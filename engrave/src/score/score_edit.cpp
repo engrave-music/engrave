@@ -2,15 +2,19 @@
 // Bounded, transactional DOM pitch editing for the live engraving score.
 #include "score_edit.h"
 
-#include <algorithm>
-#include <cstddef>
 #include <exception>
 #include <functional>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingobject.h"
@@ -43,14 +47,14 @@ using namespace mu::engraving;
 
 namespace {
 
-constexpr size_t max_pitch_changes = 256;
+constexpr base::usize max_pitch_changes = 256;
 
 bool is_base64_char(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'; }
 
-EID parse_note_eid(const std::string &text) {
+EID parse_note_eid(base::StrView text) {
     if (text.empty() || text.size() > EID::max_str_size) throw std::invalid_argument("Malformed note id length");
 
-    size_t separators = 0;
+    base::usize separators = 0;
     for (const char c : text) {
         if (c == '_') {
             ++separators;
@@ -59,20 +63,21 @@ EID parse_note_eid(const std::string &text) {
         if (!is_base64_char(c)) throw std::invalid_argument("Malformed note id characters");
     }
     if (separators != 1) throw std::invalid_argument("Malformed note id separator");
-    const size_t separator = text.find('_');
-    if (separator == std::string::npos || separator == 0 || separator + 1 == text.size())
+    const base::usize separator = text.find('_');
+    if (separator == base::StrView::npos || separator == 0 || separator + 1 == text.size())
         throw std::invalid_argument("Malformed note id fields");
 
-    const EID eid = EID::from_std_string(text);
+    const std::string std_text(text.data(), text.size());
+    const EID eid = EID::from_std_string(std_text);
     // fromStdString accepts non-canonical base64 such as leading zero digits;
     // require an exact canonical round trip before it reaches the registry.
-    if (!eid.is_valid() || eid.to_std_string() != text) throw std::invalid_argument("Malformed note id encoding");
+    if (!eid.is_valid() || eid.to_std_string() != std_text) throw std::invalid_argument("Malformed note id encoding");
     return eid;
 }
 
-bool find_part_index(const Score *score, const Part *part, size_t &index) {
+bool find_part_index(const Score *score, const Part *part, base::usize &index) {
     const std::vector<Part *> &parts = score->parts();
-    for (size_t i = 0; i < parts.size(); ++i) {
+    for (base::usize i = 0; i < parts.size(); ++i) {
         if (parts[i] == part) {
             index = i;
             return true;
@@ -81,8 +86,8 @@ bool find_part_index(const Score *score, const Part *part, size_t &index) {
     return false;
 }
 
-std::vector<Measure *> standard_measures(Score *score) {
-    std::vector<Measure *> measures;
+base::Vec<Measure *> standard_measures(Score *score) {
+    base::Vec<Measure *> measures;
     for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
         measures.push_back(measure);
     }
@@ -151,8 +156,8 @@ struct ValidatedChange {
     int tpc1 = 0;
     int tpc2 = 0;
     int old_pitch = 0;
-    size_t part_index_value = 0;
-    size_t measure_index = 0;
+    base::usize part_index_value = 0;
+    base::usize measure_index = 0;
 };
 
 struct ScoreCommandGuard {
@@ -177,20 +182,24 @@ struct ScoreCommandGuard {
         score_->end_cmd(failed);
         active_ = false;
     }
+
 private:
     MasterScore *score_;
     bool active_ = false;
 };
 
-std::string engine_error_message(const MasterScore &score) {
-    std::string message = "Pitch edit was rejected by the engraving engine";
+base::String engine_error_message(const MasterScore &score) {
+    base::String message = "Pitch edit was rejected by the engraving engine";
     const MsError err = score.cmd_state().error;
-    if (err != MsError::MS_NO_ERROR) message += ": " + MScore::error_to_string(err);
+    if (err != MsError::MS_NO_ERROR) {
+        message += ": ";
+        message += MScore::error_to_string(err);
+    }
     return message;
 }
 
 struct PreparedPitchEdit {
-    std::vector<ValidatedChange> changes;
+    base::Vec<ValidatedChange> changes;
     NativePitchResult result;
 };
 
@@ -202,18 +211,19 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     if (score->cmd_state().locked()) throw std::runtime_error("Score is locked");
     if (score->transaction_manager()->current_transaction()) throw std::runtime_error("Score already has an active batch");
 
-    const std::vector<Measure *> measures = standard_measures(score);
-    muse::HashMap<const Measure *, size_t> measure_indices;
+    const base::Vec<Measure *> measures = standard_measures(score);
+    muse::HashMap<const Measure *, base::usize> measure_indices;
     measure_indices.reserve(measures.size());
-    for (size_t i = 0; i < measures.size(); ++i) measure_indices.emplace(measures[i], i);
+    for (base::usize i = 0; i < measures.size(); ++i) measure_indices.emplace(measures[i], i);
 
     muse::HashSet<std::string> seen_ids;
-    std::vector<EID> requested_eids;
+    base::Vec<EID> requested_eids;
     requested_eids.reserve(edit.changes.size());
     for (const PitchChange &request : edit.changes) {
         if (request.pitch < ::mu::engraving::min_pitch || request.pitch > ::mu::engraving::max_pitch)
             throw std::invalid_argument("Pitch must be in 0..127");
-        if (!seen_ids.insert(request.note_id).second) throw std::invalid_argument("Pitch edit contains a duplicate note id");
+        if (!seen_ids.emplace(request.note_id.data(), request.note_id.size()).second)
+            throw std::invalid_argument("Pitch edit contains a duplicate note id");
         requested_eids.push_back(parse_note_eid(request.note_id));
     }
 
@@ -236,11 +246,11 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
         }
     }
 
-    std::vector<ValidatedChange> changes;
+    base::Vec<ValidatedChange> changes;
     changes.reserve(edit.changes.size());
     muse::HashMap<Note *, int> linked_targets;
 
-    for (size_t i = 0; i < edit.changes.size(); ++i) {
+    for (base::usize i = 0; i < edit.changes.size(); ++i) {
         const PitchChange &request = edit.changes[i];
         const auto resolved = live_notes.find(requested_eids[i]);
         if (resolved == live_notes.end()) throw std::invalid_argument("Note id does not identify a live master-score note");
@@ -250,7 +260,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
 
         Chord *chord = note->chord();
         Part *part = note->staff()->part();
-        size_t part_index = 0;
+        base::usize part_index = 0;
         if (!part || !find_part_index(score, part, part_index)) throw std::invalid_argument("Note does not belong to a master-score part");
         const auto measure_pos = measure_indices.find(chord->measure());
         if (measure_pos == measure_indices.end()) throw std::invalid_argument("Note measure is not in the master score");
@@ -287,8 +297,8 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     // contribute their own measures; notes in another master region (an
     // excerpt) cannot be expressed in master measure coordinates and therefore
     // expand the footprint to the whole requested part.
-    muse::FlatMap<size_t, std::vector<std::pair<size_t, size_t>>> intervals;
-    muse::FlatSet<size_t> whole_parts;
+    muse::FlatMap<base::usize, base::Vec<base::Pair<base::usize, base::usize>>> intervals;
+    muse::FlatSet<base::usize> whole_parts;
     for (const ValidatedChange &change : changes) {
         intervals[change.part_index_value].push_back({change.measure_index, change.measure_index});
         Note *note = change.note;
@@ -307,7 +317,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
                 continue;
             }
             Part *linked_part = linked_note->staff() ? linked_note->staff()->part() : nullptr;
-            size_t linked_part_index = 0;
+            base::usize linked_part_index = 0;
             if (!linked_part || !find_part_index(score, linked_part, linked_part_index)) {
                 whole_parts.insert(change.part_index_value);
                 continue;
@@ -327,9 +337,9 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     result.requires_stable_structure = true;
     for (const auto &[part_index, ranges] : intervals) {
         if (whole_parts.count(part_index)) continue;
-        std::vector<std::pair<size_t, size_t>> merged;
-        std::vector<std::pair<size_t, size_t>> sorted = ranges;
-        std::sort(sorted.begin(), sorted.end());
+        base::Vec<base::Pair<base::usize, base::usize>> merged;
+        base::Vec<base::Pair<base::usize, base::usize>> sorted = ranges;
+        base::sort(sorted.begin(), sorted.end());
         for (const auto &range : sorted) {
             if (merged.empty() || range.first > merged.back().second + 1) {
                 merged.push_back(range);
@@ -341,10 +351,10 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
             result.write_scopes.push_back({part_index, range.first, range.second - range.first + 1, false});
         }
     }
-    for (const size_t part_index : whole_parts) {
+    for (const base::usize part_index : whole_parts) {
         result.write_scopes.push_back({part_index, 0, measures.size(), true});
     }
-    std::sort(result.write_scopes.begin(), result.write_scopes.end(), [](const ScoreEditScope &left, const ScoreEditScope &right) {
+    base::sort(result.write_scopes.begin(), result.write_scopes.end(), [](const ScoreEditScope &left, const ScoreEditScope &right) {
         if (left.part_index != right.part_index) return left.part_index < right.part_index;
         if (left.whole_part != right.whole_part) return left.whole_part < right.whole_part;
         return left.first_measure < right.first_measure;
@@ -355,7 +365,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
         if (change.old_pitch != change.pitch) ++result.changed_notes;
     }
 
-    return {std::move(changes), std::move(result)};
+    return {base::move(changes), base::move(result)};
 }
 } // namespace
 
@@ -371,7 +381,7 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
     const auto before_revision = score->source_revision();
     ScoreCommandGuard command(score);
     std::exception_ptr native_failure;
-    std::optional<std::string> wrapped_error;
+    base::Optional<base::String> wrapped_error;
     try {
         command.begin();
         for (const auto &change : changes) {
@@ -380,7 +390,7 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
         }
         const auto &cmd_state = score->cmd_state();
         const bool engine_failed = cmd_state.error != MsError::MS_NO_ERROR && !cmd_state.error_is_warning;
-        const auto message = engine_failed ? engine_error_message(*score) : std::string{};
+        const auto message = engine_failed ? engine_error_message(*score) : base::String{};
         command.finish(engine_failed);
         if (engine_failed) {
             throw NativeEditFailure(message, true);
@@ -391,9 +401,9 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
     } catch (const NativeEditFailure &) {
         native_failure = std::current_exception();
     } catch (const std::exception &e) {
-        wrapped_error = e.what();
+        wrapped_error = base::String(e.what());
     } catch (...) {
-        wrapped_error = "Unknown engraving transaction failure";
+        wrapped_error = base::String("Unknown engraving transaction failure");
     }
     if (native_failure) std::rethrow_exception(native_failure);
     if (wrapped_error) throw NativeEditFailure(*wrapped_error, true);

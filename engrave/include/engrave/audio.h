@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
 #include <variant>
-#include <vector>
+
+#include <base/box.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include <engrave/error.h>
 #include <engrave/fn.h>
@@ -26,7 +26,7 @@ enum struct AudioFormat {
     MP3,  // 128 kbps
 };
 
-std::string_view to_string(AudioFormat format) noexcept;
+base::StrView to_string(AudioFormat format) noexcept;
 
 // One track's mix values, in the score's audiosettings.json representation.
 struct AudioMix {
@@ -39,36 +39,36 @@ struct AudioMix {
 // One playback track of the selected score, in the order the engine plays and
 // AudioOptions names them.
 struct AudioTrackInfo {
-    std::int32_t track = 0; // the value AudioTrackOptions::track uses
-    std::string part_id;
-    std::string instrument_id;
-    std::string part_name;
-    std::string instrument_name;
+    base::i32 track = 0; // the value AudioTrackOptions::track uses
+    base::String part_id;
+    base::String instrument_id;
+    base::String part_name;
+    base::String instrument_name;
     bool chord_symbols = false; // the part's chord-symbol pseudo track, always muted
     AudioMix mix;               // the document's default for this track
 };
 
 struct AudioTracks {
-    std::vector<AudioTrackInfo> tracks;
+    base::Vec<AudioTrackInfo> tracks;
     AudioMix master; // the document's default master volume and balance
 };
 
 // Which SoundFont a track plays: nothing for the Engine's default (the first of
 // current SoundFont list), an index into that list, a current file's stem, or
 // its path from Engine::capabilities() encoded as UTF-8 with '/' separators.
-using SoundFontSelection = std::variant<std::monostate, std::int32_t, std::string>;
+using SoundFontSelection = std::variant<std::monostate, base::i32, base::String>;
 
 // One track's overrides. A field that is unset keeps the document's default, as
 // audio_tracks reports it.
 struct AudioTrackOptions {
-    std::int32_t track = 0;
-    std::optional<double> volume_db;
-    std::optional<double> balance;
-    std::optional<bool> mute;
-    std::optional<bool> solo;
+    base::i32 track = 0;
+    base::Optional<double> volume_db;
+    base::Optional<double> balance;
+    base::Optional<bool> mute;
+    base::Optional<bool> solo;
     SoundFontSelection soundfont;
     // Reserved: selecting a preset is not supported and answers Unsupported.
-    std::string preset;
+    base::String preset;
 };
 
 struct AudioOptions {
@@ -77,19 +77,19 @@ struct AudioOptions {
     // Encoder settings; 0 keeps the format's default. bitrate_kbps applies to
     // Opus and MP3 (32..512); bit_depth to WAV (16, 24 or 32) and FLAC
     // (16 or 24).
-    std::int32_t bitrate_kbps = 0;
-    std::int32_t bit_depth = 0;
+    base::i32 bitrate_kbps = 0;
+    base::i32 bit_depth = 0;
     bool use_repeats = true;
-    std::optional<double> master_volume_db;
-    std::optional<double> master_balance;
-    std::vector<AudioTrackOptions> tracks;
+    base::Optional<double> master_volume_db;
+    base::Optional<double> master_balance;
+    base::Vec<AudioTrackOptions> tracks;
     // The Muse Reverb aux return; the send is 0..1 and defaults to the 0.30
     // desktop mixes use. With the reverb off the render is the dry mix.
     bool reverb = true;
     double reverb_send = 0.30;
     // 0 takes the Engine's rate, which EngineOptions::audio_sample_rate fixed;
     // any other value must equal it, and is Unsupported when it does not.
-    std::int32_t sample_rate = 0;
+    base::i32 sample_rate = 0;
     // Hard limits on the seekable intermediate encoded file. max_bytes limits
     // its final extent (and therefore bytes sent to the sink); max_write_bytes
     // separately counts every successful write, including header rewrites.
@@ -99,8 +99,8 @@ struct AudioOptions {
     // tail. The engine renders stereo at sample_rate: WAV grows with rate and
     // bit depth; FLAC also depends on compressibility; lossy formats depend on
     // bitrate, packet/container overhead and the encoder's final flush.
-    std::optional<std::uint64_t> max_bytes;
-    std::optional<std::uint64_t> max_write_bytes;
+    base::Optional<base::u64> max_bytes;
+    base::Optional<base::u64> max_write_bytes;
     // Same callback contract as CaptureOptions: owner thread, no reentry;
     // exceptions propagate. Polled during setup, then per synthesis block (and
     // about every millisecond while tracks synthesize in parallel) and
@@ -112,12 +112,12 @@ struct AudioOptions {
 
 // Receives the finished encoded stream in chunks after the intermediate file has
 // been finalized. An exception thrown by the sink reaches the caller.
-using ByteSink = FnRef<void(std::span<const std::byte> chunk)>;
+using ByteSink = FnRef<void(base::Span<const base::u8> chunk)>;
 
 struct AudioRenderResult {
-    std::uint64_t bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
-    std::uint64_t frames = 0; // sample frames the engine rendered
-    double seconds = 0.0;     // the encoded span: play time plus the 3 s tail
+    base::u64 bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
+    base::u64 frames = 0; // sample frames the engine rendered
+    double seconds = 0.0; // the encoded span: play time plus the 3 s tail
 };
 
 // An audio render that Document::prepare_audio set up on the Engine's thread:
@@ -146,16 +146,16 @@ struct PreparedAudio {
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
     // Document; its exceptions propagate after cleanup.
-    Result<AudioRenderResult> run(std::string_view output_path, FnRef<bool()> cancelled = {});
+    Result<AudioRenderResult> run(base::StrView output_path, FnRef<bool()> cancelled = {});
 
     // Document::revision() when prepare_audio ran.
-    std::uint64_t source_revision() const noexcept;
+    base::u64 source_revision() const noexcept;
 
 private:
     friend struct Document;
     struct Impl;
-    explicit PreparedAudio(std::unique_ptr<Impl> impl) noexcept;
-    std::unique_ptr<Impl> impl_;
+    explicit PreparedAudio(base::Box<Impl> impl) noexcept;
+    base::Box<Impl> impl_;
 };
 
 } // namespace engrave

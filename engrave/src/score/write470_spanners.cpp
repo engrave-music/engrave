@@ -5,9 +5,16 @@
 #include <array>
 #include <charconv>
 #include <climits>
-#include <optional>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
+#include <vector>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/utility.h>
 
 #include "engraving/dom/authoredoverride.h"
 #include "engraving/dom/chord.h"
@@ -32,11 +39,12 @@ namespace {
 using namespace mu::engraving;
 using namespace std::literals;
 
-constexpr std::array note_types{"Tie"sv, "Glissando"sv, "NoteLine"sv, "GuitarBend"sv, "TextLine"sv};
-constexpr std::array chord_rest_types{"Slur"sv, "HammerOnPullOff"sv};
-constexpr std::array voice_types{"HairPin"sv,      "Pedal"sv,     "Ottava"sv,  "Trill"sv,     "TextLine"sv,   "GradualTempoChange"sv,
-                                 "LetRing"sv,      "PalmMute"sv,  "Vibrato"sv, "WhammyBar"sv, "PickScrape"sv, "PartialLyricsLine"sv,
-                                 "HarmonicMark"sv, "Rasgueado"sv, "Volta"sv};
+constexpr base::Array<base::StrView, 5> note_types{"Tie", "Glissando", "NoteLine", "GuitarBend", "TextLine"};
+constexpr base::Array<base::StrView, 2> chord_rest_types{"Slur", "HammerOnPullOff"};
+constexpr base::Array<base::StrView, 15> voice_types{
+    "HairPin",      "Pedal",     "Ottava",  "Trill",     "TextLine",   "GradualTempoChange",
+    "LetRing",      "PalmMute",  "Vibrato", "WhammyBar", "PickScrape", "PartialLyricsLine",
+    "HarmonicMark", "Rasgueado", "Volta"};
 
 using Poll = void (*)();
 
@@ -179,9 +187,9 @@ void index_owner(ScoreIndex &index, const EngravingItem *item, pugi::xml_node xm
 
 } // namespace
 
-std::vector<LegacyNote> legacy_notes(pugi::xml_node chord, const Chord &dom, void (*poll)()) {
+base::Vec<LegacyNote> legacy_notes(pugi::xml_node chord, const Chord &dom, void (*poll)()) {
     charge(dom.notes().size() * (sizeof(LegacyNote) + 2 * sizeof(void *)));
-    std::vector<LegacyNote> notes;
+    base::Vec<LegacyNote> notes;
     notes.reserve(dom.notes().size());
     // 4.7.6 adds the notes while the chord is still on the tick-zero dummy segment.
     const bool tab = dom.staff()->staff_type(Fraction(0, 1))->is_tab_staff();
@@ -194,7 +202,7 @@ std::vector<LegacyNote> legacy_notes(pugi::xml_node chord, const Chord &dom, voi
                                xml.child("fixed").text().as_bool() ? xml.child("fixedLine").text().as_int() :
                                                                      xml.child("line").text().as_int(invalid_line)};
         // The legacy reader inserts after the first matching pitch/line, even if more unisons follow it.
-        auto insert = std::find_if(notes.begin(), notes.end(), [&](const LegacyNote &other) {
+        auto insert = base::find_if(notes.begin(), notes.end(), [&](const LegacyNote &other) {
             poll();
             return tab ? entry.string > other.string : entry.pitch <= other.pitch;
         });
@@ -204,7 +212,7 @@ std::vector<LegacyNote> legacy_notes(pugi::xml_node chord, const Chord &dom, voi
     return notes;
 }
 
-bool sort_legacy_percussion_notes(std::vector<LegacyNote> &notes, const Chord &dom, void (*poll)()) {
+bool sort_legacy_percussion_notes(base::Vec<LegacyNote> &notes, const Chord &dom, void (*poll)()) {
     // 4.7.6 resolves the group while the chord is still on the tick-zero dummy segment.
     const Fraction initial_tick(0, 1);
     if (dom.staff()->staff_type(initial_tick)->group() != StaffGroup::PERCUSSION) return true;
@@ -327,15 +335,15 @@ void index_score(ScoreIndex &index, pugi::xml_node xml) {
     }
 }
 
-std::optional<Endpoint> voice_endpoint(ScoreIndex &index, Fraction tick, track_idx_t track) {
-    if (track / voices >= index.staves.size() || index.measures.empty()) return std::nullopt;
+base::Optional<Endpoint> voice_endpoint(ScoreIndex &index, Fraction tick, track_idx_t track) {
+    if (track / voices >= index.staves.size() || index.measures.empty()) return base::nullopt;
     // An interior barline belongs to the following measure. The final barline has no following row.
     const auto next = std::upper_bound(index.measures.begin(), index.measures.end(), tick,
                                        [](const Fraction &value, const Measure *measure) { return value < measure->tick(); });
-    if (next == index.measures.begin()) return std::nullopt;
+    if (next == index.measures.begin()) return base::nullopt;
     const auto ordinal = static_cast<std::size_t>(next - index.measures.begin() - 1);
     auto &rows = index.staves[track / voices];
-    if (ordinal >= rows.size() || tick > rows[ordinal].measure->end_tick()) return std::nullopt;
+    if (ordinal >= rows.size() || tick > rows[ordinal].measure->end_tick()) return base::nullopt;
     auto &row = rows[ordinal];
     const auto lane = track % voices;
     for (std::size_t i = 0; i <= lane; ++i) {
@@ -349,9 +357,9 @@ std::optional<Endpoint> voice_endpoint(ScoreIndex &index, Fraction tick, track_i
     return Endpoint{position({tick, static_cast<int>(track)}, row, static_cast<int>(ordinal)), row.lanes[lane].xml, &row.lanes[lane]};
 }
 
-std::optional<Endpoint> item_endpoint(const ScoreIndex &index, const EngravingItem *item, std::string_view type) {
+base::Optional<Endpoint> item_endpoint(const ScoreIndex &index, const EngravingItem *item, base::StrView type) {
     const auto found = index.owners.find(item);
-    if (found == index.owners.end() || !is_legacy_connector(type, tag(found->second.xml))) return std::nullopt;
+    if (found == index.owners.end() || !is_legacy_connector(type, tag(found->second.xml))) return base::nullopt;
     return Endpoint{found->second.key, found->second.xml};
 }
 
@@ -368,7 +376,7 @@ bool clean_line_segments(pugi::xml_node body, const Spanner &dom, AuthoredChildR
             if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || ordinal < next || !table) return false;
             const AuthoredChildKey key{role, static_cast<std::uint32_t>(ordinal), 0, role == AuthoredChildRole::HOLD_LINE ? 1u : 0u};
             if (ordinal > UINT32_MAX || !table->carrier(key)) return false;
-            const auto segments = line ? std::span(line->spanner_segments()) : std::span<SpannerSegment *const>{};
+            const auto segments = line ? base::Span<SpannerSegment *const>(line->spanner_segments()) : base::Span<SpannerSegment *const>{};
             if (ordinal > next) {
                 if (!segments.empty()) {
                     if (ordinal >= segments.size()) return false;
@@ -397,11 +405,11 @@ bool clean_line_segments(pugi::xml_node body, const Spanner &dom, AuthoredChildR
     return true;
 }
 
-std::string clean_body(pugi::xml_node body, const Spanner &spanner, int receiver_track, const ScoreIndex &index) {
+base::String clean_body(pugi::xml_node body, const Spanner &spanner, int receiver_track, const ScoreIndex &index) {
     // 4.7.6 reads this property only through these spanners' styled-property readers.
     constexpr std::array styled_text_size_types{"HairPin"sv, "Ottava"sv, "Pedal"sv, "Volta"sv};
     if (body.child("textSizeIsSpatiumDependent") && !std::ranges::contains(styled_text_size_types, tag(body)))
-        return std::string(body.name()) + "/textSizeIsSpatiumDependent";
+        return base::format("{}/textSizeIsSpatiumDependent", body.name());
     for (const char *field : {"startTick", "track2", "startElement", "endElement", "ticks", "ticks_f"}) body.remove_child(field);
     if (auto track = body.child("track"); track && track.text().as_int(-1) == receiver_track) body.remove_child(track);
     if (spanner.is_guitar_bend()) {
@@ -415,7 +423,7 @@ std::string clean_body(pugi::xml_node body, const Spanner &spanner, int receiver
             return "GuitarBendHold/Segment ordinal";
     }
     if (!clean_line_segments(body, spanner, AuthoredChildRole::SPANNER_SEGMENT, index))
-        return std::string(body.name()) + "/Segment ordinal";
+        return base::format("{}/Segment ordinal", body.name());
     return {};
 }
 
@@ -426,17 +434,17 @@ const Spanner *note_back_spanner(const Note &owner, pugi::xml_node body) {
     return found == back.end() ? nullptr : *found;
 }
 
-std::optional<Pair> plan_pair(ScoreIndex &index, pugi::xml_node body, const Spanner &spanner, const Note *note) {
+base::Optional<Pair> plan_pair(ScoreIndex &index, pugi::xml_node body, const Spanner &spanner, const Note *note) {
     const auto type = tag(body);
     const auto *start = spanner.start_element();
     const auto *end = spanner.end_element();
     if (const auto anchor = spanner.anchor(); anchor == Spanner::Anchor::NOTE || anchor == Spanner::Anchor::CHORDREST) {
-        if (!names_element(body.child("startElement"), start) || !names_element(body.child("endElement"), end)) return std::nullopt;
+        if (!names_element(body.child("startElement"), start) || !names_element(body.child("endElement"), end)) return base::nullopt;
         if (note) {
-            if (end != note || !start->is_note()) return std::nullopt;
+            if (end != note || !start->is_note()) return base::nullopt;
             const auto *first = to_note(start);
             if (spanner.is_tie() ? first->tie_for_non_partial() != &spanner : !std::ranges::contains(first->spanner_for(), &spanner))
-                return std::nullopt;
+                return base::nullopt;
         }
         auto from = item_endpoint(index, start, type);
         auto to = item_endpoint(index, end, type);
@@ -449,7 +457,7 @@ std::optional<Pair> plan_pair(ScoreIndex &index, pugi::xml_node body, const Span
         auto to = voice_endpoint(index, end_tick, spanner.effective_track2());
         if (from && to) return Pair{body, &spanner, *from, *to, {}, {}};
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
 bool discarded_slur(const Spanner &spanner) {
@@ -460,7 +468,7 @@ bool discarded_slur(const Spanner &spanner) {
 }
 
 void plan_body(ScoreIndex &index, pugi::xml_node body, const Spanner *spanner, const Note *note, std::vector<Pair> &pairs,
-               std::vector<ConnectorIssue> &issues) {
+               base::Vec<ConnectorIssue> &issues) {
     index.poll();
     if (spanner && spanner->score() == &index.score && tag(body) == spanner->type_name() && names_element(body.child("eid"), spanner)) {
         if (discarded_slur(*spanner)) {
@@ -472,15 +480,15 @@ void plan_body(ScoreIndex &index, pugi::xml_node body, const Spanner *spanner, c
                 charge(2 * sizeof(Pair) + 8 * 192);
                 pairs.push_back(*pair);
             } else {
-                issues.push_back({body, std::move(detail)});
+                issues.push_back({body, base::move(detail)});
             }
             return;
         }
     }
-    issues.push_back({body, std::string(body.name()) + " endpoint mapping"});
+    issues.push_back({body, base::format("{} endpoint mapping", body.name())});
 }
 
-void plan_score(ScoreIndex &index, pugi::xml_node xml, std::vector<Pair> &pairs, std::vector<ConnectorIssue> &issues) {
+void plan_score(ScoreIndex &index, pugi::xml_node xml, std::vector<Pair> &pairs, base::Vec<ConnectorIssue> &issues) {
     for (auto map : xml.children("SpannerMap")) {
         for (auto body = map.first_child(); body;) {
             const auto next = body.next_sibling();
@@ -507,12 +515,12 @@ void plan_score(ScoreIndex &index, pugi::xml_node xml, std::vector<Pair> &pairs,
         index.poll();
         const auto *item = source_object(line, index.score);
         if (!item || !item->is_lyrics_line()) {
-            issues.push_back({line, "LyricsLine owner"});
+            issues.push_back({line, base::String("LyricsLine owner")});
             continue;
         }
         const auto *spanner = to_spanner(item);
         auto issue = clean_body(line, *spanner, static_cast<int>(spanner->track()), index);
-        if (!issue.empty()) issues.push_back({line, std::move(issue)});
+        if (!issue.empty()) issues.push_back({line, base::move(issue)});
     }
 }
 
@@ -603,13 +611,13 @@ void emit_voice(Voice &voice, const Row &row, std::vector<Pair> &pairs, Poll pol
         poll();
         const auto &slot = voice.slots[i];
         require(cursor == slot.before, "4.70 connector insertion changed an original voice checkpoint");
-        std::optional<Cursor> previous;
+        base::Optional<Cursor> previous;
         while (event < voice.events.size() && voice.events[event].slot == i) {
             poll();
             const auto &entry = voice.events[event++];
             const auto target = properties(entry);
             const bool anchored = slot.chord_rest && target == slot.before;
-            if (target != previous) emit_move(voice, slot, cursor, target, !anchored);
+            if (!previous || *previous != target) emit_move(voice, slot, cursor, target, !anchored);
             emit_endpoint(pairs[entry.pair], entry.start, slot.next);
             previous = target;
         }
@@ -687,14 +695,15 @@ void rebase_links(pugi::xml_node root, const std::vector<EmittedBody> &bodies, P
 }
 } // namespace
 
-bool is_legacy_connector(std::string_view type, std::string_view receiver) {
-    if (receiver == "Note") return std::ranges::contains(note_types, type);
-    if (receiver == "Chord" || receiver == "Rest") return std::ranges::contains(chord_rest_types, type);
-    return receiver == "voice" && std::ranges::contains(voice_types, type);
+bool is_legacy_connector(base::StrView type, base::StrView receiver) {
+    if (receiver == "Note") return base::find(note_types.begin(), note_types.end(), type) != note_types.end();
+    if (receiver == "Chord" || receiver == "Rest")
+        return base::find(chord_rest_types.begin(), chord_rest_types.end(), type) != chord_rest_types.end();
+    return receiver == "voice" && base::find(voice_types.begin(), voice_types.end(), type) != voice_types.end();
 }
 
-std::vector<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, std::span<Score *const> scores, Poll poll) {
-    std::vector<ConnectorIssue> issues;
+base::Vec<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, base::Span<Score *const> scores, Poll poll) {
+    base::Vec<ConnectorIssue> issues;
     std::vector<EmittedBody> bodies;
     std::vector<pugi::xml_node> nodes{root.child("Score")};
     for (std::size_t i = 0; i < nodes.size(); ++i) {
@@ -702,7 +711,7 @@ std::vector<ConnectorIssue> reconstruct_connectors(pugi::xml_node root, std::spa
         poll();
         auto xml = nodes[i];
         const auto eid = EID::from_std_string(std::string_view(xml.child_value("eid")));
-        const auto found = std::ranges::find_if(scores, [&](const Score *score) { return score->eid() == eid; });
+        const auto found = base::find_if(scores.begin(), scores.end(), [&](const Score *score) { return score->eid() == eid; });
         require(eid.is_valid() && found != scores.end(), "Missing 5.00 score identity");
         ScoreIndex index{**found, poll, {}, {}, {}, {}, {}};
         index_score(index, xml);

@@ -1,12 +1,14 @@
 #pragma once
 
-#include <cstdint>
-#include <memory>
-#include <mutex>
-#include <span>
 #include <string>
-#include <string_view>
 #include <vector>
+
+#include <base/box.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/sync.h>
+#include <base/traits.h>
 
 #include "global/hashmap.h"
 #include "global/types/bytearray.h"
@@ -20,7 +22,7 @@ namespace muse::io {
 // are read-only. The hidden attribute cannot be set portably, so setAttribute is a no-op.
 struct NativeFileSystem {
     enum class Attribute { HIDDEN };
-    explicit NativeFileSystem(std::string_view resource_root);
+    explicit NativeFileSystem(base::StrView resource_root);
     ~NativeFileSystem();
 
     muse::Ret exists(const muse::io::PathT &path) const;
@@ -34,8 +36,8 @@ struct NativeFileSystem {
 
     muse::io::EntryType entry_type(const muse::io::PathT &path) const;
 
-    muse::RetVal<uint64_t> file_size(const muse::io::PathT &path) const;
-    muse::RetVal<uint64_t> available_space(const muse::io::PathT &path) const;
+    muse::RetVal<base::u64> file_size(const muse::io::PathT &path) const;
+    muse::RetVal<base::u64> available_space(const muse::io::PathT &path) const;
 
     muse::RetVal<muse::io::paths_t> scan_files(const muse::io::PathT &root_dir, const std::vector<std::string> &filters,
                                                muse::io::ScanMode mode = muse::io::ScanMode::FILES_IN_CURRENT_DIR_AND_SUBDIRS) const;
@@ -48,7 +50,7 @@ struct NativeFileSystem {
     muse::Ret write_file(const muse::io::PathT &file_path, const muse::ByteArray &data);
 
     muse::RetVal<muse::io::StreamId> open_stream(const muse::io::PathT &file_path, muse::io::OpenMode mode);
-    muse::Ret write_to_stream(muse::io::StreamId file_id, std::span<const uint8_t> data, uint64_t offset = muse::io::stream_pos_current);
+    muse::Ret write_to_stream(muse::io::StreamId file_id, base::Span<const base::u8> data, base::u64 offset = muse::io::stream_pos_current);
     muse::Ret close_stream(muse::io::StreamId file_id);
 
     muse::io::PathT canonical_file_path(const muse::io::PathT &file_path) const;
@@ -66,22 +68,22 @@ private:
     struct Stream;
 
     struct Target {
-        std::string path;
-        std::string virtual_rel;
+        base::String path;
+        base::String virtual_rel;
         bool valid = false;
         bool resource = false; // read-only: a ":/" path or resolves inside the resource root
         bool virtual_path = false;
     };
 
     Target resolve(const muse::io::PathT &path) const;
-    bool is_inside_resource_root(std::string_view path) const;
-    bool is_protected_path(std::string_view path) const;
-    bool is_resource_ancestor(std::string_view path) const;
+    bool is_inside_resource_root(base::StrView path) const;
+    bool is_protected_path(base::StrView path) const;
+    bool is_resource_ancestor(base::StrView path) const;
 
-    std::string resource_root_;
+    base::String resource_root_;
     bool has_resource_root_ = false;
-    mutable std::mutex streams_mutex_;
-    muse::HashMap<muse::io::StreamId, std::unique_ptr<Stream>> streams_;
+    mutable base::Mutex streams_mutex_;
+    muse::HashMap<muse::io::StreamId, base::Box<Stream>> streams_;
     muse::io::StreamId next_stream_id_ = 0;
 };
 

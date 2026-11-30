@@ -3,10 +3,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/score/json.h"
@@ -28,6 +36,10 @@ using music::json_equal;
 using music::make_array;
 using music::make_object;
 using music::parse_json;
+
+inline std::string to_std(base::StrView text) { return std::string(text.data(), text.size()); }
+
+inline std::string to_std(const base::String &text) { return std::string(text.data(), text.size()); }
 
 // Native interop observations around a committed edit.
 struct Fingerprint {
@@ -60,11 +72,11 @@ struct OpCase {
 };
 
 // Registers a group's cases; call it from a namespace-scope initializer.
-bool register_cases(std::span<OpCase> cases);
+bool register_cases(base::Span<OpCase> cases);
 
 template <size_t N>
 bool register_cases(OpCase (&&cases)[N]) {
-    return register_cases(std::span<OpCase>(cases));
+    return register_cases(base::Span<OpCase>(cases, N));
 }
 
 const std::vector<OpCase> &registered_cases();

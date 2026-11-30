@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
+#include <base/optional.h>
+#include <base/traits.h>
 
 #include "global/unique_fn.h"
 
@@ -25,7 +25,7 @@ struct ExportOptions {
     bool draw_page_background = false;
     bool transparent = true;
     muse::UniqueFn<bool() const> cancelled;
-    std::optional<std::uint64_t> max_bytes;
+    base::Optional<base::u64> max_bytes;
     bool midi_expand_repeats = true;
     bool midi_export_rpns = true;
 };

@@ -28,12 +28,9 @@ std::string read_text(const std::filesystem::path &path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-std::vector<std::byte> as_bytes(std::string_view text) {
-    const auto *data = reinterpret_cast<const std::byte *>(text.data());
-    return {data, data + text.size()};
-}
+base::Span<const base::u8> as_bytes(std::string_view text) { return base::as_bytes(base::Span<const char>(text.data(), text.size())); }
 
-std::string text_of(const std::vector<std::byte> &bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
+std::string text_of(const base::Vec<base::u8> &bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
 
 const char *class_name(IdClass value) {
     switch (value) {
@@ -56,7 +53,7 @@ bool live(MasterScore &master, const ElementId &id) { return engrave::resolve(ma
 
 ElementId engine_id(const EngravingObject &object) { return engrave::from_engine(object.eid()); }
 
-std::string id_text(const EngravingObject &object) { return engrave::to_string(engine_id(object)); }
+std::string id_text(const EngravingObject &object) { return to_std(engrave::to_string(engine_id(object))); }
 
 std::string object_name(const EngravingObject &object) { return std::string(object.type_name()); }
 
@@ -64,8 +61,8 @@ std::string object_name(const EngravingObject &object) { return std::string(obje
 std::string detail(const EngravingObject &object) {
     if (!object.is_engraving_item()) return object_name(object);
     const auto &item = static_cast<const EngravingItem &>(object);
-    return std::format("tick={} track={} parent={}", item.tick().ticks(), static_cast<long long>(item.track()),
-                       item.parent() ? item.parent()->type_name() : "null");
+    return to_std(base::format("tick={} track={} parent={}", item.tick().ticks(), static_cast<long long>(item.track()),
+                               item.parent() ? item.parent()->type_name() : "null"));
 }
 
 Note *first_note(Score &score) {
@@ -107,22 +104,22 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
     return nullptr;
 }
 
-std::unique_ptr<engrave::Document> open_path(const std::filesystem::path &path) {
+base::Box<engrave::Document> open_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
-    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
-    EXPECT_TRUE(document) << path.string() << ": " << document.error().message;
-    return document ? std::move(*document) : nullptr;
+    auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
-std::unique_ptr<engrave::Document> open_text(std::string_view text, engrave::OpenOptions options) {
+base::Box<engrave::Document> open_text(std::string_view text, engrave::OpenOptions options) {
     auto document = g_engine->open(as_bytes(text), options);
-    EXPECT_TRUE(document) << document.error().message;
-    return document ? std::move(*document) : nullptr;
+    EXPECT_TRUE(document) << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
 std::string export_mscz(engrave::Document &document) {
     auto bytes = document.export_score({.format = engrave::Format::MSCZ});
-    EXPECT_TRUE(bytes) << bytes.error().message;
+    EXPECT_TRUE(bytes) << bytes.error().message.c_str();
     return bytes ? text_of(*bytes) : std::string{};
 }
 
@@ -147,18 +144,19 @@ muse::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_byte
 std::string export_mscx(engrave::Document &document, int excerpt_id) {
     music::ExportOptions options;
     options.excerpt_id = excerpt_id;
-    return music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx",
-                                      options)
-        .value();
+    auto exported =
+        music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx", options);
+    EXPECT_TRUE(exported) << exported.error().message.c_str();
+    return exported ? to_std(*exported) : std::string{};
 }
 
 /// The snapshot path: write the score and read it back into a new document.
-std::unique_ptr<engrave::Document> reopen(engrave::Document &document) {
+base::Box<engrave::Document> reopen(engrave::Document &document) {
     const std::string mscz = export_mscz(document);
     if (mscz.empty()) return nullptr;
     auto copy = g_engine->open(as_bytes(mscz));
-    EXPECT_TRUE(copy) << copy.error().message;
-    return copy ? std::move(*copy) : nullptr;
+    EXPECT_TRUE(copy) << copy.error().message.c_str();
+    return copy ? base::move(*copy) : nullptr;
 }
 
 /// A corpus file with one of these extensions (any, when none is given).
@@ -181,7 +179,8 @@ bool written_by_engine(const std::filesystem::path &path) {
 
 // Translate the historical composition input, including its part/instrument metadata.
 std::string composition_input() {
-    const auto score = music::parse_json<music::Json>(read_text(g_source_root / "tests/data/inputs/golden/created.json"));
+    const std::string raw = read_text(g_source_root / "tests/data/inputs/golden/created.json");
+    const auto score = music::parse_json<music::Json>(base::StrView(raw.data(), raw.size()));
     if (!score) throw std::runtime_error("invalid created.json");
     const auto escaped = [](const music::Json &value) {
         return muse::String::from_std_string(value.as<std::string>()).to_xml_escaped().to_std_string();
@@ -191,26 +190,28 @@ std::string composition_input() {
     for (size_t i = 0; i < parts.size(); ++i) {
         const auto id = "P" + std::to_string(i + 1);
         const auto name = escaped(parts[i]["name"]);
-        xml += std::format("<score-part id=\"{0}\"><part-name>{1}</part-name><score-instrument id=\"{0}-I1\">"
-                           "<instrument-name>{1}</instrument-name></score-instrument><midi-instrument id=\"{0}-I1\">"
-                           "<midi-channel>{2}</midi-channel><midi-program>{3}</midi-program></midi-instrument></score-part>",
-                           id, name, i < 9 ? i + 1 : i + 2, parts[i]["midiProgram"].as<int>());
+        xml += to_std(base::format("<score-part id=\"{}\"><part-name>{}</part-name><score-instrument id=\"{}-I1\">"
+                                   "<instrument-name>{}</instrument-name></score-instrument><midi-instrument id=\"{}-I1\">"
+                                   "<midi-channel>{}</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
+                                   id, name, id, name, id, i < 9 ? i + 1 : i + 2, parts[i]["midiProgram"].as<int>()));
     }
     xml += "</part-list>";
-    const muse::HashMap<int, std::string_view> types{{120, "16th"}, {240, "eighth"}, {480, "quarter"}, {960, "half"}, {1920, "whole"}};
+    const muse::HashMap<int, base::StrView> types{{120, "16th"}, {240, "eighth"}, {480, "quarter"}, {960, "half"}, {1920, "whole"}};
     constexpr std::string_view steps = "CCDDEFFGGAAB";
     for (size_t i = 0; i < parts.size(); ++i) {
-        xml += std::format("<part id=\"P{}\">", i + 1);
+        xml += to_std(base::format("<part id=\"P{}\">", i + 1));
         int number = 0;
         for (const auto &measure : parts[i]["measures"].get_array()) {
-            xml += std::format("<measure number=\"{}\">", ++number);
+            xml += to_std(base::format("<measure number=\"{}\">", ++number));
             if (number == 1) {
                 xml += "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
                        "<clef><sign>G</sign><line>2</line></clef></attributes>";
-                if (i == 0)
-                    xml += std::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{0}"
-                                       "</per-minute></metronome></direction-type><sound tempo=\"{0}\"/></direction>",
-                                       (*score)["tempo"].as<int>());
+                if (i == 0) {
+                    const int tempo = (*score)["tempo"].as<int>();
+                    xml += to_std(base::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{}"
+                                               "</per-minute></metronome></direction-type><sound tempo=\"{}\"/></direction>",
+                                               tempo, tempo));
+                }
             }
             for (const auto &note : measure["notes"].get_array()) {
                 const auto &pitches = note["pitches"].get_array();
@@ -221,13 +222,14 @@ std::string composition_input() {
                         xml += "<rest/>";
                     else {
                         const int pitch = pitches[n].as<int>();
-                        xml += std::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
-                                           pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?
-                                               "<alter>1</alter>" :
-                                               "",
-                                           pitch / 12 - 1);
+                        xml += to_std(
+                            base::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
+                                         pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?
+                                             "<alter>1</alter>" :
+                                             "",
+                                         pitch / 12 - 1));
                     }
-                    xml += std::format("<duration>{}</duration><voice>1</voice><type>{}</type></note>", ticks, types.at(ticks));
+                    xml += to_std(base::format("<duration>{}</duration><voice>1</voice><type>{}</type></note>", ticks, types.at(ticks)));
                 }
             }
             xml += "</measure>";
@@ -259,10 +261,11 @@ muse::BTreeMap<std::string, std::string> native_captures(engrave::Document &docu
                 if (!legacy && version == std::string_view("4.70")) continue;
                 engrave::ExportOptions options{.format = format, .native_version = version};
                 if (!score->is_master()) options.score.excerpt = engine_id(*score);
-                const auto key = std::format("{}/{}/{}", id_text(*score), version, format == engrave::Format::MSCX ? "mscx" : "mscz");
+                const auto key =
+                    to_std(base::format("{}/{}/{}", id_text(*score), version, format == engrave::Format::MSCX ? "mscx" : "mscz"));
                 SCOPED_TRACE(key);
                 const auto output = document.export_score(options);
-                EXPECT_TRUE(output) << output.error().message;
+                EXPECT_TRUE(output) << output.error().message.c_str();
                 if (!output) continue;
                 const auto data = text_of(*output);
                 if (format == engrave::Format::MSCX) {
@@ -294,14 +297,14 @@ std::string source_native(Score &score) {
 std::string payload(const EngravingObject &object) {
     if (object.type() == ElementType::NOTE) {
         const auto &note = static_cast<const Note &>(object);
-        return std::format("pitch={} tpc={}", note.pitch(), note.tpc1());
+        return to_std(base::format("pitch={} tpc={}", note.pitch(), note.tpc1()));
     }
     if (object.type() == ElementType::MEASURE) {
-        return std::format("ticks={}", static_cast<const Measure &>(object).ticks().ticks());
+        return to_std(base::format("ticks={}", static_cast<const Measure &>(object).ticks().ticks()));
     }
     if (object.is_chord_rest()) {
         const auto &element = static_cast<const mu::engraving::ChordRest &>(object);
-        return std::format("ticks={}", element.duration_type().ticks().ticks());
+        return to_std(base::format("ticks={}", element.duration_type().ticks().ticks()));
     }
     if (object.is_text_base()) {
         return "text=" + static_cast<const mu::engraving::TextBase &>(object).plain_text().to_std_string();
@@ -311,8 +314,8 @@ std::string payload(const EngravingObject &object) {
 
 std::string describe(const engrave::LiveId &entry) {
     const EngravingObject &object = *entry.object;
-    return std::format("{} score={} tick={} track={} {}", object.type_name(), entry.placement.score, entry.placement.tick,
-                       entry.placement.track, payload(object));
+    return to_std(base::format("{} score={} tick={} track={} {}", object.type_name(), entry.placement.score, entry.placement.tick,
+                               entry.placement.track, payload(object)));
 }
 
 /// Every id of the document and what it names, keyed by the id's text so that a
@@ -320,7 +323,7 @@ std::string describe(const engrave::LiveId &entry) {
 muse::BTreeMap<std::string, std::string> element_map(engrave::Document &document) {
     muse::BTreeMap<std::string, std::string> elements;
     for (const engrave::LiveId &entry : engrave::live_ids(master_of(document))) {
-        elements.emplace(engrave::to_string(entry.id), describe(entry));
+        elements.emplace(to_std(engrave::to_string(entry.id)), describe(entry));
     }
     return elements;
 }
@@ -342,13 +345,13 @@ void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, con
 }
 
 /// The first corpus score that has an element of this type with an id.
-std::unique_ptr<engrave::Document> open_with(ElementType type) {
+base::Box<engrave::Document> open_with(ElementType type) {
     for (const auto &path : g_corpus) {
         if (!written_by_engine(path)) continue;
         const auto u8 = path.generic_u8string();
-        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
         if (!document) continue;
-        if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return std::move(*document);
+        if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return base::move(*document);
     }
     return nullptr;
 }
@@ -376,10 +379,9 @@ void expect_inv(engrave::Document &document) {
 
     // Every element that should have an id has one, and the register maps it back to it.
     for (const engrave::LiveId &entry : engrave::live_ids(master)) {
-        EXPECT_TRUE(registered.contains(engrave::to_string(entry.id)))
-            << object_name(*entry.object) << " " << engrave::to_string(entry.id) << " is not registered";
-        EXPECT_EQ(master.eid_register()->item_from_eid(engrave::to_engine(entry.id)), entry.object)
-            << engrave::to_string(entry.id) << " names another element";
+        const std::string entry_id = to_std(engrave::to_string(entry.id));
+        EXPECT_TRUE(registered.contains(entry_id)) << object_name(*entry.object) << " " << entry_id << " is not registered";
+        EXPECT_EQ(master.eid_register()->item_from_eid(engrave::to_engine(entry.id)), entry.object) << entry_id << " names another element";
         EXPECT_EQ(master.eid_register()->live_item(master.eid_register()->handle_of(entry.object)), entry.object)
             << object_name(*entry.object) << " is absent from source membership";
     }
@@ -455,13 +457,13 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-std::unique_ptr<engrave::Document> created_types_document(muse::HashSet<std::string> &types) {
+base::Box<engrave::Document> created_types_document(muse::HashSet<std::string> &types) {
     auto created = g_engine->create_document({.template_id = "Treble_Clef"});
     if (!created) {
-        ADD_FAILURE() << "the Treble_Clef template: " << created.error().message;
+        ADD_FAILURE() << "the Treble_Clef template: " << created.error().message.c_str();
         return nullptr;
     }
-    std::unique_ptr<engrave::Document> document = std::move(*created);
+    base::Box<engrave::Document> document = base::move(*created);
     engrave::Document &doc = *document;
     const auto outline = doc.outline();
     if (!outline || outline->measures.empty() || outline->parts.empty()) {
@@ -481,30 +483,35 @@ std::unique_ptr<engrave::Document> created_types_document(muse::HashSet<std::str
     };
     // What the operations before this one made, for the operations that name an element
     // of their own batch or of an earlier one.
-    std::vector<std::optional<ElementId>> chords;
-    std::optional<ElementId> note;
-    const auto apply = [&doc, &types](std::string_view what, const engrave::Op &op) -> std::optional<engrave::EditResult> {
+    std::vector<base::Optional<ElementId>> chords;
+    base::Optional<ElementId> note;
+    const auto apply = [&doc, &types](std::string_view what, const engrave::Op &op) -> base::Optional<engrave::EditResult> {
         muse::HashSet<const EngravingObject *> before;
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) before.insert(object);
-        auto result = doc.edit(engrave::Batch{{op}});
+        auto result = doc.edit(engrave::Batch{base::Vec<engrave::Op>::of(op)});
         if (!result) {
-            ADD_FAILURE() << what << ": " << std::string(engrave::to_string(result.error().code)) << ": " << result.error().message;
-            return std::nullopt;
+            ADD_FAILURE() << what << ": " << to_std(engrave::to_string(result.error().code)) << ": " << result.error().message.c_str();
+            return base::nullopt;
         }
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) {
             if (!before.contains(object)) types.insert(object_name(*object));
         }
-        return std::move(*result);
+        return base::move(*result);
     };
     const auto enter = [&](std::string_view what, std::int64_t num, std::int64_t den,
-                           std::vector<engrave::Pitch> pitches) -> std::optional<ElementId> {
-        const auto result = apply(what, engrave::EnterNotes{address(num, den), {1, 4}, std::move(pitches)});
-        if (!result || result->ops.empty() || result->ops[0].created.empty()) return std::nullopt;
+                           base::Vec<engrave::Pitch> pitches) -> base::Optional<ElementId> {
+        const auto result = apply(what, engrave::EnterNotes{address(num, den), {1, 4}, base::move(pitches)});
+        if (!result || result->ops.empty() || result->ops[0].created.empty()) return base::nullopt;
         return result->ops[0].created.front();
     };
 
-    const std::optional<ElementId> first = enter("EnterNotes a chord", 0, 1, {{60, std::nullopt}, {64, std::nullopt}});
-    const std::optional<ElementId> second = enter("EnterNotes a second chord", 1, 4, {{60, std::nullopt}});
+    using Prop = base::Pair<base::String, engrave::Value>;
+    using Props = base::Vec<Prop>;
+
+    const base::Optional<ElementId> first = enter(
+        "EnterNotes a chord", 0, 1, base::Vec<engrave::Pitch>::of(engrave::Pitch{60, base::nullopt}, engrave::Pitch{64, base::nullopt}));
+    const base::Optional<ElementId> second =
+        enter("EnterNotes a second chord", 1, 4, base::Vec<engrave::Pitch>::of(engrave::Pitch{60, base::nullopt}));
     enter("EnterNotes a rest", 2, 4, {});
     if (!first || !second) return document;
     // The first note of the first chord, for AddTie.
@@ -516,12 +523,13 @@ std::unique_ptr<engrave::Document> created_types_document(muse::HashSet<std::str
         }
     }
 
-    apply("Add an articulation", engrave::Add{*first, "Articulation", {{"symbol", engrave::Enum{"articStaccatoAbove"}}}});
-    apply("Add a fermata", engrave::Add{address(0, 1), "Fermata", {{"symbol", engrave::Enum{"fermataAbove"}}}});
+    apply("Add an articulation", engrave::Add{*first, "Articulation", Props::of(Prop{"symbol", engrave::Enum{"articStaccatoAbove"}})});
+    apply("Add a fermata", engrave::Add{address(0, 1), "Fermata", Props::of(Prop{"symbol", engrave::Enum{"fermataAbove"}})});
     apply("Add a dynamic",
-          engrave::Add{address(0, 1), "Dynamic", {{"DYNAMIC_TYPE", engrave::Enum{"ff"}}, {"text", std::string("<sym>dynamicFF</sym>")}}});
-    apply("Add a staff text", engrave::Add{address(0, 1), "StaffText", {{"text", std::string("dolce")}}});
-    apply("Add a tempo", engrave::Add{address(0, 1), "Tempo", {{"text", std::string("Allegro")}}});
+          engrave::Add{address(0, 1), "Dynamic",
+                       Props::of(Prop{"DYNAMIC_TYPE", engrave::Enum{"ff"}}, Prop{"text", base::String("<sym>dynamicFF</sym>")})});
+    apply("Add a staff text", engrave::Add{address(0, 1), "StaffText", Props::of(Prop{"text", base::String("dolce")})});
+    apply("Add a tempo", engrave::Add{address(0, 1), "Tempo", Props::of(Prop{"text", base::String("Allegro")})});
     apply("AddText lyrics", engrave::AddText{address(0, 1), "lyrics_odd", "la"});
     apply("AddText system text", engrave::AddText{address(0, 1), "system", "solo"});
     apply("AddSpanner a slur", engrave::AddSpanner{"Slur", *first, *second, {}});
@@ -529,12 +537,12 @@ std::unique_ptr<engrave::Document> created_types_document(muse::HashSet<std::str
     if (note) apply("AddTie", engrave::AddTie{*note});
     apply("AddTuplet", engrave::AddTuplet{*second, *second, 3, 2});
     apply("InsertClef", engrave::InsertClef{.at = address(0, 1), .clef = "F"});
-    apply("InsertMeasures a measure", engrave::InsertMeasures{.before = std::nullopt, .count = 1, .kind = "Measure"});
-    apply("InsertMeasures a frame", engrave::InsertMeasures{.before = std::nullopt, .count = 1, .kind = "VBox"});
+    apply("InsertMeasures a measure", engrave::InsertMeasures{.before = base::nullopt, .count = 1, .kind = "Measure"});
+    apply("InsertMeasures a frame", engrave::InsertMeasures{.before = base::nullopt, .count = 1, .kind = "VBox"});
     apply("SetLayoutBreak", engrave::SetLayoutBreak{first_measure, "line", true});
-    apply("AddPart", engrave::AddPart{"flute", std::nullopt});
+    apply("AddPart", engrave::AddPart{"flute", base::nullopt});
     apply("AddStaff", engrave::AddStaff{first_part});
-    apply("GenerateExcerpts", engrave::GenerateExcerpts{{first_part}});
+    apply("GenerateExcerpts", engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{first_part})});
     return document;
 }
 
@@ -547,7 +555,7 @@ void expect_first_ids(engrave::Document &document) {
         const mu::engraving::EID eid = object->eid();
         ASSERT_TRUE(eid.is_valid()) << object_name(*object) << " has no id";
         // The public text form is the engine's, byte for byte.
-        EXPECT_EQ(engrave::to_string(engrave::from_engine(eid)), eid.to_std_string());
+        EXPECT_EQ(to_std(engrave::to_string(engrave::from_engine(eid))), eid.to_std_string());
         const auto [entry, inserted] = by_text.emplace(eid.to_std_string(), object_name(*object));
         EXPECT_TRUE(inserted) << "id " << entry->first << " names both " << entry->second << " and " << object_name(*object);
         ++exposed;
@@ -626,14 +634,16 @@ muse::BTreeMap<std::string, std::string> id_types(const std::string &text) {
     auto document = open_text(text);
     if (!document) return types;
     for (const engrave::LiveId &entry : engrave::live_ids(master_of(*document))) {
-        types.emplace(engrave::to_string(entry.id), object_name(*entry.object));
+        types.emplace(to_std(engrave::to_string(entry.id)), object_name(*entry.object));
     }
     return types;
 }
 
 bool warned_about(engrave::Document &document, std::string_view text) {
     for (const auto &diagnostic : document.diagnostics()) {
-        if (diagnostic.severity == engrave::Severity::WARNING && diagnostic.message.find(text) != std::string::npos) return true;
+        if (diagnostic.severity == engrave::Severity::WARNING &&
+            std::string_view(diagnostic.message.data(), diagnostic.message.size()).find(text) != std::string_view::npos)
+            return true;
     }
     return false;
 }

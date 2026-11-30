@@ -27,12 +27,16 @@ SOFTWARE.
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
-#include <mutex>
+
+#include <base/fmt.h>
+#include <base/sync.h>
+
+#include "logstream.h"
 
 namespace kors::logger {
 namespace {
 std::atomic<Level> threshold{Level::Normal};
-std::mutex sinkMutex;
+base::Mutex sinkMutex;
 } // namespace
 
 bool enabled(Level value) { return value != Level::Off && value <= threshold.load(std::memory_order_relaxed); }
@@ -51,23 +55,23 @@ Level Logger::level() const { return threshold.load(std::memory_order_relaxed); 
 bool Logger::isLevel(Level value) const { return enabled(value); }
 
 void Logger::addDest(LogDest *dest) {
-    std::lock_guard lock(sinkMutex);
+    base::LockGuard lock(sinkMutex);
     m_dests.push_back(dest);
 }
 
 void Logger::removeDest(LogDest *dest) {
-    std::lock_guard lock(sinkMutex);
+    base::LockGuard lock(sinkMutex);
     std::erase(m_dests, dest);
 }
 
 void Logger::clearDests() {
-    std::lock_guard lock(sinkMutex);
+    base::LockGuard lock(sinkMutex);
     for (auto *dest : m_dests) delete dest;
     m_dests.clear();
 }
 
 void Logger::write(const LogMsg &msg) {
-    std::lock_guard lock(sinkMutex);
+    base::LockGuard lock(sinkMutex);
     if (m_dests.empty()) {
         std::fprintf(stderr, "%.*s: %s\n", int(msg.type.size()), msg.type.data(), msg.message.c_str());
     } else
@@ -77,12 +81,10 @@ void Logger::write(const LogMsg &msg) {
 std::string LogLayout::output(const LogMsg &msg) const {
     std::string result = m_format;
     auto replace = [&](base::StrView key, base::StrView value) {
-        const std::string_view k(key.data(), key.size());
-        const std::string_view v(value.data(), value.size());
         size_t pos = 0;
-        while ((pos = result.find(k, pos)) != std::string::npos) {
-            result.replace(pos, k.size(), v);
-            pos += v.size();
+        while ((pos = result.find(key.data(), pos, key.size())) != std::string::npos) {
+            result.replace(pos, key.size(), value.data(), value.size());
+            pos += value.size();
         }
     };
     replace("${type}", msg.type);
@@ -103,110 +105,107 @@ Stream &LogInput::stream(const char *format, ...) {
     va_end(args);
     return m_stream << buffer;
 }
-} // namespace kors::logger
 
-#include <sstream>
-
-#include "logstream.h"
-
-namespace kors::logger {
 struct Stream::Impl {
-    std::ostringstream stream;
+    base::StrBuf buf;
 };
 
 Stream::Stream() : m_impl(new Impl) {}
 
 Stream::~Stream() { delete m_impl; }
 
-std::string Stream::str() const { return m_impl->stream.str(); }
+std::string Stream::str() const {
+    const base::StrView v = m_impl->buf.view();
+    return std::string(v.data(), v.size());
+}
 
 Stream &Stream::operator<<(bool value) {
-    m_impl->stream << value;
+    m_impl->buf.push_back(value ? '1' : '0');
     return *this;
 }
 
 Stream &Stream::operator<<(char value) {
-    m_impl->stream << value;
+    m_impl->buf.push_back(value);
     return *this;
 }
 
 Stream &Stream::operator<<(short value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned short value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(char16_t value) {
-    m_impl->stream << static_cast<unsigned int>(value);
+    base::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
     return *this;
 }
 
 Stream &Stream::operator<<(char32_t value) {
-    m_impl->stream << static_cast<unsigned int>(value);
+    base::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
     return *this;
 }
 
 Stream &Stream::operator<<(int value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned int value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(long value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned long value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(long long value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned long long value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(float value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(double value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(const void *value) {
-    m_impl->stream << value;
+    base::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(const char *value) {
-    m_impl->stream << value;
+    if (value) m_impl->buf.append(base::StrView(value));
     return *this;
 }
 
 Stream &Stream::operator<<(const std::string &value) {
-    m_impl->stream << value;
+    m_impl->buf.append(value.data(), value.size());
     return *this;
 }
 
 Stream &Stream::operator<<(base::StrView value) {
-    m_impl->stream.write(value.data(), static_cast<std::streamsize>(value.size()));
+    m_impl->buf.append(value);
     return *this;
 }
 } // namespace kors::logger

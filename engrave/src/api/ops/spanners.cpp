@@ -1,11 +1,16 @@
-#include <algorithm>
-#include <format>
 #include <memory>
-#include <optional>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/pid_support.h"
@@ -54,23 +59,23 @@ using mu::engraving::Tuplet;
 using mu::engraving::TupletBracketType;
 using mu::engraving::TupletNumberType;
 
-std::unexpected<Error> invalid(std::string message) { return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
+base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::move(message)}); }
 
-std::unexpected<Error> rejected(std::string message) { return std::unexpected(Error{ErrorCode::EDIT_REJECTED, std::move(message)}); }
+base::Unexpected<Error> rejected(base::String message) { return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, base::move(message)}); }
 
 Result<mu::engraving::Measure *> measure_endpoint(const EditContext &context, const Target &target) {
     auto object = context.object(target);
-    if (!object) return std::unexpected(object.error());
-    if (!(*object)->is_measure()) return invalid(std::format("{}: a measure is required", target.field));
+    if (!object) return base::Unexpected(object.error());
+    if (!(*object)->is_measure()) return invalid(base::format("{}: a measure is required", target.field));
     return mu::engraving::to_measure(*object);
 }
 
 Result<SegmentTrack> line_endpoint(const EditContext &context, const Target &target) {
     if (target.is_position()) return context.segment_track(target);
     const auto rest = context.chord_rest_at(target);
-    if (!rest) return std::unexpected(rest.error());
+    if (!rest) return base::Unexpected(rest.error());
     auto *segment = (*rest)->segment();
-    if (!segment) return invalid(std::format("{}: the chord or rest must occupy a segment", target.field));
+    if (!segment) return invalid(base::format("{}: the chord or rest must occupy a segment", target.field));
     return SegmentTrack{segment, (*rest)->track()};
 }
 
@@ -104,33 +109,33 @@ void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::
 }
 
 // The properties of an operation, checked against the catalogue's kinds.
-Result<std::vector<std::pair<Pid, PropertyValue>>> properties(const std::vector<std::pair<std::string, Value>> &props) {
-    std::vector<std::pair<Pid, PropertyValue>> resolved;
+Result<base::Vec<base::Pair<Pid, PropertyValue>>> properties(const base::Vec<base::Pair<base::String, Value>> &props) {
+    base::Vec<base::Pair<Pid, PropertyValue>> resolved;
     resolved.reserve(props.size());
     for (const auto &[name, value] : props) {
         const Pid pid = pid_of(name);
-        if (pid == Pid::END) return invalid(std::format("no property '{}'", name));
+        if (pid == Pid::END) return invalid(base::format("no property '{}'", name));
         auto checked = from_value(mu::engraving::property_type(pid), value);
-        if (!checked) return std::unexpected(checked.error());
+        if (!checked) return base::Unexpected(checked.error());
         resolved.emplace_back(pid, *checked);
     }
     return resolved;
 }
 
-Result<void> validate_properties(std::string_view type, const std::vector<std::pair<Pid, PropertyValue>> &props) {
+Result<void> validate_properties(base::StrView type, const base::Vec<base::Pair<Pid, PropertyValue>> &props) {
     for (const auto &property : props) {
         const Pid pid = property.first;
-        const std::optional<bool> listed = settable(type, pid);
-        if (!listed) return invalid(std::format("a {} has no property '{}'", type, name_of(pid)));
+        const base::Optional<bool> listed = settable(type, pid);
+        if (!listed) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
         if (!*listed) {
-            return invalid(std::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
+            return invalid(base::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
         }
     }
     return {};
 }
 
 // Apply through the attached item so changes also reach its linked copies.
-void set_properties(EngravingItem &object, const std::vector<std::pair<Pid, PropertyValue>> &props) {
+void set_properties(EngravingItem &object, const base::Vec<base::Pair<Pid, PropertyValue>> &props) {
     for (const auto &[pid, value] : props) {
         const PropertyFlags flags = object.property_flags(pid);
         object.undo_change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
@@ -141,21 +146,22 @@ void set_properties(EngravingItem &object, const std::vector<std::pair<Pid, Prop
 
 Result<Step> prepare(EditContext &context, const AddSpanner &op) {
     auto start = context.target(op.start, "start", Selector::POSITION);
-    if (!start) return std::unexpected(start.error());
+    if (!start) return base::Unexpected(start.error());
     auto end = context.target(op.end, "end", Selector::POSITION);
-    if (!end) return std::unexpected(end.error());
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type), ElementType::INVALID);
-    if (type != ElementType::SLUR && !segment_line(type)) return invalid(std::format("'{}' is not an addable spanner type", op.type));
+    if (!end) return base::Unexpected(end.error());
+    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    if (type != ElementType::SLUR && !segment_line(type)) return invalid(base::format("'{}' is not an addable spanner type", op.type));
     auto props = properties(op.props);
-    if (!props) return std::unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid) return std::unexpected(valid.error());
-    return [start = *start, end = *end, type, props = std::move(*props)](EditContext &context) -> Result<void> {
+    if (!props) return base::Unexpected(props.error());
+    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid)
+        return base::Unexpected(valid.error());
+    return [start = *start, end = *end, type, props = base::move(*props)](EditContext &context) -> Result<void> {
         Spanner *spanner = nullptr;
         if (type == ElementType::SLUR) {
             auto first = context.chord_rest_at(start);
-            if (!first) return std::unexpected(first.error());
+            if (!first) return base::Unexpected(first.error());
             auto last = context.chord_rest_at(end);
-            if (!last) return std::unexpected(last.error());
+            if (!last) return base::Unexpected(last.error());
             Score *score = (*first)->score();
             if ((*last)->score() != score) return invalid("a spanner starts and ends in one score");
             if ((*last)->is_before(*first)) return rejected("end: the slur end precedes the start");
@@ -163,9 +169,9 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             if (!spanner) return rejected("the engine did not make the slur");
         } else {
             auto first = line_endpoint(context, start);
-            if (!first) return std::unexpected(first.error());
+            if (!first) return base::Unexpected(first.error());
             auto last = line_endpoint(context, end);
-            if (!last) return std::unexpected(last.error());
+            if (!last) return base::Unexpected(last.error());
             Score *score = first->segment->score();
             if (last->segment->score() != score) return invalid("a spanner starts and ends in one score");
             const auto from = first->segment->tick();
@@ -186,20 +192,21 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
 
 Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
     auto start = context.target(op.start, "start", Selector::POSITION);
-    if (!start) return std::unexpected(start.error());
+    if (!start) return base::Unexpected(start.error());
     auto end = context.target(op.end.measure, "end", Selector::MEASURE);
-    if (!end) return std::unexpected(end.error());
+    if (!end) return base::Unexpected(end.error());
     if (end->object && !end->object->is_measure()) return invalid("end: a measure is required");
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type), ElementType::INVALID);
-    if (!segment_line(type)) return invalid(std::format("'{}' is not an addable segment spanner type", op.type));
+    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    if (!segment_line(type)) return invalid(base::format("'{}' is not an addable segment spanner type", op.type));
     auto props = properties(op.props);
-    if (!props) return std::unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid) return std::unexpected(valid.error());
-    return [start = *start, end = *end, type, props = std::move(*props)](EditContext &context) -> Result<void> {
+    if (!props) return base::Unexpected(props.error());
+    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid)
+        return base::Unexpected(valid.error());
+    return [start = *start, end = *end, type, props = base::move(*props)](EditContext &context) -> Result<void> {
         auto first = line_endpoint(context, start);
-        if (!first) return std::unexpected(first.error());
+        if (!first) return base::Unexpected(first.error());
         auto measure = measure_endpoint(context, end);
-        if (!measure) return std::unexpected(measure.error());
+        if (!measure) return base::Unexpected(measure.error());
         Score *score = first->segment->score();
         if ((*measure)->score() != score) return invalid("a spanner starts and ends in one score");
         const auto from = first->segment->tick();
@@ -220,26 +227,32 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
 
 Result<Step> prepare(EditContext &context, const AddVolta &op) {
     auto first = context.target(op.first_measure, "first_measure", Selector::MEASURE);
-    if (!first) return std::unexpected(first.error());
+    if (!first) return base::Unexpected(first.error());
     auto last = context.target(op.last_measure, "last_measure", Selector::MEASURE);
-    if (!last) return std::unexpected(last.error());
+    if (!last) return base::Unexpected(last.error());
     if ((first->object && !first->object->is_measure()) || (last->object && !last->object->is_measure()))
         return invalid("a volta spans measures");
     auto endings = op.endings;
-    std::ranges::sort(endings);
-    if (endings.empty() || endings.front() < 1 || std::ranges::adjacent_find(endings) != endings.end())
-        return invalid("volta endings must be distinct positive pass numbers");
-    std::string text;
+    base::sort(endings.begin(), endings.end());
+    bool has_duplicate = false;
+    for (base::usize i = 1; i < endings.size(); ++i) {
+        if (endings[i - 1] == endings[i]) {
+            has_duplicate = true;
+            break;
+        }
+    }
+    if (endings.empty() || endings.front() < 1 || has_duplicate) return invalid("volta endings must be distinct positive pass numbers");
+    base::String text;
     for (int ending : endings) {
         if (!text.empty()) text += ", ";
-        text += std::format("{}.", ending);
+        base::format_to(text, "{}.", ending);
     }
-    return [first = *first, last = *last, endings = std::move(endings), text = std::move(text),
+    return [first = *first, last = *last, endings = base::move(endings), text = base::move(text),
             closed = op.closed](EditContext &context) -> Result<void> {
         auto start = measure_endpoint(context, first);
-        if (!start) return std::unexpected(start.error());
+        if (!start) return base::Unexpected(start.error());
         auto end = measure_endpoint(context, last);
-        if (!end) return std::unexpected(end.error());
+        if (!end) return base::Unexpected(end.error());
         Score *score = (*start)->score();
         if ((*end)->score() != score) return invalid("a volta begins and ends in one score");
         if ((*end)->tick() < (*start)->tick()) return invalid("the last measure precedes the first");
@@ -250,8 +263,8 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
             if (measure == *end) break;
         }
         auto *volta = mu::engraving::Factory::create_volta(score->dummy());
-        volta->set_endings(endings);
-        volta->set_text(muse::String::from_std_string(text));
+        volta->set_endings(std::vector<int>(endings.begin(), endings.end()));
+        volta->set_text(muse::String::from_utf8(text));
         volta->set_volta_type(closed ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
         add_at_ticks(volta, 0, (*start)->tick(), (*end)->end_tick());
         score->invalidate_repeat_list();
@@ -262,22 +275,22 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
 
 Result<Step> prepare(EditContext &context, const AddTie &op) {
     auto target = context.target(op.note, "note");
-    if (!target) return std::unexpected(target.error());
-    std::optional<Target> end_target;
+    if (!target) return base::Unexpected(target.error());
+    base::Optional<Target> end_target;
     if (op.end_note) {
         auto end = context.target(*op.end_note, "end_note");
-        if (!end) return std::unexpected(end.error());
+        if (!end) return base::Unexpected(end.error());
         end_target = *end;
     }
     return [target = *target, end_target](EditContext &context) -> Result<void> {
         auto object = context.object(target);
-        if (!object) return std::unexpected(object.error());
-        if (!(*object)->is_note()) return invalid(std::format("{} is not a note", (*object)->type_name()));
+        if (!object) return base::Unexpected(object.error());
+        if (!(*object)->is_note()) return invalid(base::format("{} is not a note", (*object)->type_name()));
         Note *note = mu::engraving::to_note(*object);
         Note *end = nullptr;
         if (end_target) {
             auto destination = context.object(*end_target);
-            if (!destination) return std::unexpected(destination.error());
+            if (!destination) return base::Unexpected(destination.error());
             if (!(*destination)->is_note()) return invalid("the tie destination must be a note");
             end = mu::engraving::to_note(*destination);
             const auto matches = [note](const Note *other) {
@@ -318,16 +331,16 @@ Result<Step> prepare(EditContext &context, const AddTie &op) {
 }
 
 Result<Step> prepare(EditContext &context, const AddTuplet &op) {
-    if (op.actual <= 0 || op.normal <= 0) return invalid(std::format("{}:{} is not a tuplet ratio", op.actual, op.normal));
+    if (op.actual <= 0 || op.normal <= 0) return invalid(base::format("{}:{} is not a tuplet ratio", op.actual, op.normal));
     auto first = context.target(op.first, "first");
-    if (!first) return std::unexpected(first.error());
+    if (!first) return base::Unexpected(first.error());
     auto last = context.target(op.last, "last");
-    if (!last) return std::unexpected(last.error());
+    if (!last) return base::Unexpected(last.error());
     return [first = *first, last = *last, actual = op.actual, normal = op.normal](EditContext &context) -> Result<void> {
         auto first_rest = context.chord_rest_at(first);
-        if (!first_rest) return std::unexpected(first_rest.error());
+        if (!first_rest) return base::Unexpected(first_rest.error());
         auto last_rest = context.chord_rest_at(last);
-        if (!last_rest) return std::unexpected(last_rest.error());
+        if (!last_rest) return base::Unexpected(last_rest.error());
         Score *score = (*first_rest)->score();
         const mu::engraving::track_idx_t track = (*first_rest)->track();
         if ((*last_rest)->score() != score || (*last_rest)->track() != track) {
@@ -339,7 +352,7 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
 
         // The ticks are collected first: making a tuplet replaces the chord rest it
         // starts with, and its rests are not to be tupleted again.
-        std::vector<mu::engraving::Fraction> ticks;
+        base::Vec<mu::engraving::Fraction> ticks;
         for (Segment *segment = (*first_rest)->segment(); segment && segment->tick() <= to;
              segment = segment->next1(SegmentType::CHORD_REST)) {
             const EngravingItem *element = segment->element(track);
@@ -356,15 +369,15 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
             static_cast<TupletBracketType>(score->style().style_i(mu::engraving::Sid::TUPLET_BRACKET_TYPE));
         for (const mu::engraving::Fraction &tick : ticks) {
             ChordRest *rest = score->find_cr(tick, track);
-            if (!rest) return rejected(std::format("the chord rest at tick {} went away", tick.to_string().to_std_string()));
+            if (!rest) return rejected(base::format("the chord rest at tick {} went away", tick.to_string().to_base_string()));
             // Score::addTuplet's own ratio check: the base length is the chord rest's
             // reduced duration divided by the normal count.
             const mu::engraving::Fraction base = rest->ticks().reduced() * mu::engraving::Fraction(1, normal);
             if ((rest->duration_type() < mu::engraving::TDuration(mu::engraving::DurationType::V_512TH) &&
                  rest->duration_type() != mu::engraving::TDuration(mu::engraving::DurationType::V_MEASURE)) ||
                 !mu::engraving::TDuration::is_valid(base) || !score->can_add_tuplet(rest, ratio, mu::engraving::TDuration(base))) {
-                return rejected(std::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(),
-                                            tick.to_string().to_std_string()));
+                return rejected(base::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(),
+                                             tick.to_string().to_base_string()));
             }
         }
         for (const mu::engraving::Fraction &tick : ticks) {

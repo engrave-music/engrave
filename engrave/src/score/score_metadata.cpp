@@ -31,16 +31,19 @@
 
 #include "score_metadata.h"
 
-#include <algorithm>
 #include <cfloat>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/str_view.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/audio/score_audio.h"
 #include "engraving/dom/engravingitem.h"
@@ -65,6 +68,8 @@ namespace {
 using namespace mu::engraving;
 
 std::string bool_to_string(bool b) { return b ? "true" : "false"; }
+
+std::string to_std_string(base::StrView text) { return std::string(text.data(), text.size()); }
 
 bool should_try_recognize_text(const Text *text) {
     const TextStyleType type = text->text_style_type();
@@ -265,19 +270,19 @@ std::pair<int, std::string> tempo(const Score *score) {
     return {tempo, tempo_text.to_std_string()};
 }
 
-bool parse_part_id(const std::string &text, std::uint64_t &value) {
+bool parse_part_id(base::StrView text, base::u64 &value) {
     if (text.empty()) {
         return false;
     }
 
-    std::uint64_t parsed = 0;
+    base::u64 parsed = 0;
     for (const char ch : text) {
         if (ch < '0' || ch > '9') {
             return false;
         }
 
-        const std::uint64_t digit = static_cast<std::uint64_t>(ch - '0');
-        if (parsed > (std::numeric_limits<std::uint64_t>::max() - digit) / 10) {
+        const base::u64 digit = static_cast<base::u64>(ch - '0');
+        if (parsed > (std::numeric_limits<base::u64>::max() - digit) / 10) {
             return false;
         }
         parsed = parsed * 10 + digit;
@@ -291,36 +296,36 @@ SortedJson track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
     SortedJson json_track = make_object<SortedJson>();
     json_track["instrumentId"] = id.instrument_id.to_std_string();
     json_track["partId"] = id.part_id.to_std_string();
-    json_track["type"] = track.type;
+    json_track["type"] = to_std_string(track.type);
 
     // Upstream inserts vendor only for non-Fluid sources. The descriptor
     // carries the actual vendor value; the type check preserves the upstream
     // omission without inventing a vendor for Fluid.
     if (track.vendor && track.type != "fluid_soundfont") {
-        json_track["vendor"] = *track.vendor;
+        json_track["vendor"] = to_std_string(*track.vendor);
     }
 
-    json_track["name"] = track.name;
+    json_track["name"] = to_std_string(track.name);
 
     // Upstream only adds these keys when they differ from the display name.
     if (track.sound_id && *track.sound_id != track.name) {
-        json_track["soundId"] = *track.sound_id;
+        json_track["soundId"] = to_std_string(*track.sound_id);
     }
     if (track.category && *track.category != track.name) {
-        json_track["category"] = *track.category;
+        json_track["category"] = to_std_string(*track.category);
     }
 
     return json_track;
 }
 
-SortedJson tracks_json_array(const Score *score, const std::vector<MetadataTrack> &tracks) {
+SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack> tracks) {
     SortedJson json_tracks_array = make_array<SortedJson>();
     muse::FlatMap<InstrumentTrackId, SortedJson> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
-        std::uint64_t part_id_value = 0;
+        base::u64 part_id_value = 0;
         if (!parse_part_id(track.part_id, part_id_value) || part_id_value == 0) {
-            throw std::invalid_argument("score_metadata: invalid part id '" + track.part_id + "'");
+            throw std::invalid_argument("score_metadata: invalid part id '" + to_std_string(track.part_id) + "'");
         }
 
         const Part *part = nullptr;
@@ -331,26 +336,26 @@ SortedJson tracks_json_array(const Score *score, const std::vector<MetadataTrack
             }
         }
         if (!part) {
-            throw std::invalid_argument("score_metadata: unknown part id '" + track.part_id + "'");
+            throw std::invalid_argument("score_metadata: unknown part id '" + to_std_string(track.part_id) + "'");
         }
 
         if (track.instrument_id.empty()) {
-            throw std::invalid_argument("score_metadata: empty instrument id for part '" + track.part_id + "'");
+            throw std::invalid_argument("score_metadata: empty instrument id for part '" + to_std_string(track.part_id) + "'");
         }
 
         const InstrumentTrackIdSet ids = part->instrument_track_id_set();
-        const auto match = std::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
-            return id.instrument_id.to_std_string() == track.instrument_id;
+        const auto match = base::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
+            return base::StrView(id.instrument_id.to_std_string()) == track.instrument_id.view();
         });
         if (match == ids.end()) {
-            throw std::invalid_argument("score_metadata: unknown instrument id '" + track.instrument_id + "' for part '" + track.part_id +
-                                        "'");
+            throw std::invalid_argument("score_metadata: unknown instrument id '" + to_std_string(track.instrument_id) + "' for part '" +
+                                        to_std_string(track.part_id) + "'");
         }
 
         const auto inserted = sorted_json_tracks.emplace(*match, make_object<SortedJson>());
         if (!inserted.second) {
-            throw std::invalid_argument("score_metadata: duplicate track for part '" + track.part_id + "' and instrument '" +
-                                        track.instrument_id + "'");
+            throw std::invalid_argument("score_metadata: duplicate track for part '" + to_std_string(track.part_id) + "' and instrument '" +
+                                        to_std_string(track.instrument_id) + "'");
         }
         inserted.first->second = track_json(*match, track);
     }
@@ -460,15 +465,15 @@ SortedJson excerpts_json_array(const Score *score) {
     return json_excerpts_array;
 }
 
-SortedJson metadata_tracks_json_array(const std::vector<ScoreMetadataTrack> &tracks) {
+SortedJson metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
     SortedJson json_tracks_array = make_array<SortedJson>();
     for (const ScoreMetadataTrack &track : tracks) {
         SortedJson json_track = make_object<SortedJson>();
         json_track["trackId"] = track.track_id;
-        json_track["partId"] = track.part_id;
-        json_track["instrumentId"] = track.instrument_id;
-        json_track["partName"] = track.part_name;
-        json_track["name"] = track.name;
+        json_track["partId"] = to_std_string(track.part_id);
+        json_track["instrumentId"] = to_std_string(track.instrument_id);
+        json_track["partName"] = to_std_string(track.part_name);
+        json_track["name"] = to_std_string(track.name);
         json_track["chordSymbols"] = track.chord_symbols;
         json_track["volumeDb"] = track.volume_db;
         json_track["volume"] = track.volume_db;
@@ -514,14 +519,14 @@ SortedJson make_score_metadata_json(Score *score, SortedJson json_tracks) {
 }
 } // namespace
 
-SortedJson score_metadata(mu::engraving::Score *score, const std::vector<ScoreMetadataTrack> &tracks) {
+SortedJson score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks) {
     if (!score) {
         return make_object<SortedJson>();
     }
     return make_score_metadata_json(score, metadata_tracks_json_array(tracks));
 }
 
-SortedJson score_metadata(mu::engraving::Score *score, const std::vector<MetadataTrack> &tracks) {
+SortedJson score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks) {
     if (!score) {
         if (!tracks.empty()) {
             throw std::invalid_argument("score_metadata: cannot validate tracks without a score");
@@ -539,13 +544,13 @@ SortedJson score_metadata(mu::engraving::Score *score) {
     if (!score) {
         return make_object<SortedJson>();
     }
-    std::vector<ScoreMetadataTrack> tracks;
+    base::Vec<ScoreMetadataTrack> tracks;
     const auto infos = score_audio_track_info(score);
     tracks.reserve(infos.size());
-    for (std::size_t index = 0; index < infos.size(); ++index) {
+    for (base::usize index = 0; index < infos.size(); ++index) {
         const auto &info = infos[index];
         ScoreMetadataTrack t;
-        t.track_id = static_cast<std::int64_t>(index);
+        t.track_id = static_cast<base::i64>(index);
         t.part_id = info.part_id;
         t.instrument_id = info.instrument_id;
         t.part_name = info.part_name;
@@ -556,12 +561,12 @@ SortedJson score_metadata(mu::engraving::Score *score) {
         t.force_mute = info.chord_symbols;
         tracks.push_back(std::move(t));
     }
-    return score_metadata(score, tracks);
+    return score_metadata(score, base::Span<const ScoreMetadataTrack>(tracks));
 }
 
-std::string score_title_filename_safe(const mu::engraving::Score *score) {
+base::String score_title_filename_safe(const mu::engraving::Score *score) {
     if (!score) {
-        return std::string();
+        return base::String();
     }
 
     // Work on Unicode code points. UTF-8 is not a fixed-width encoding, so a
@@ -585,17 +590,19 @@ std::string score_title_filename_safe(const mu::engraving::Score *score) {
     }
 
     if (output.empty()) {
-        return std::string();
+        return base::String();
     }
 
-    return muse::String::from_ucs4(output.data(), output.size()).to_std_string();
+    const std::string utf8 = muse::String::from_ucs4(output.data(), output.size()).to_std_string();
+    return base::String(utf8.data(), utf8.size());
 }
 
-std::string score_title(const mu::engraving::Score *score) {
+base::String score_title(const mu::engraving::Score *score) {
     if (!score) {
-        return std::string();
+        return base::String();
     }
 
-    return title(score);
+    const std::string utf8 = title(score);
+    return base::String(utf8.data(), utf8.size());
 }
 } // namespace music

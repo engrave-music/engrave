@@ -72,7 +72,7 @@ The flat MPE store (`muse::mpe::TrackEvents` in `flatevents.h`) separates perfor
 
 ### Hot Playback Events
 
-Trivially copyable structures stored in contiguous buffers (`Buf<T>`, backed by `amc::vector<T>`):
+Trivially copyable structures stored in contiguous buffers (`Buf<T>`, backed by `base::Vec<T>`):
 
 - `NoteRecord`: Represents a note execution with nominal and actual timestamps, duration, nominal dynamic level, velocity override, and `Span` descriptors pointing into auxiliary buffers.
 - `ArticulationRecord`: Articulation metadata (type, duration, timestamps) stored in ascending `ArticulationType` order.

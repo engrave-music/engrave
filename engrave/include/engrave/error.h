@@ -1,12 +1,11 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <base/expected.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include <engrave/export_warning.h>
 
@@ -31,31 +30,31 @@ enum struct ErrorCode {
     CANCELLED,          // the caller interrupted an in-progress capture
 };
 
-std::string_view to_string(ErrorCode code) noexcept;
+base::StrView to_string(ErrorCode code) noexcept;
 
 // Lets a caller report an invalid measure, staff or voice index in its own numbering.
 struct PositionError {
     enum struct Kind { MEASURE, STAFF, VOICE };
     Kind kind = Kind::MEASURE;
-    std::string field; // the request field, e.g. "measure", "at" or "end"
-    std::int32_t index = 0;
-    std::size_t count = 0; // number of available measures, staves or voices
+    base::String field; // the request field, e.g. "measure", "at" or "end"
+    base::i32 index = 0;
+    base::usize count = 0; // number of available measures, staves or voices
 };
 
 struct Error {
     ErrorCode code = ErrorCode::INVALID_ARGUMENT;
-    std::string message;
-    std::optional<std::size_t> op_index; // the failing operation of an edit batch
-    std::optional<PositionError> position;
+    base::String message;
+    base::Optional<base::usize> op_index; // the failing operation of an edit batch
+    base::Optional<PositionError> position;
     // Present when an export is refused to prevent unreported loss.
-    std::vector<ExportWarning> export_warnings;
+    base::Vec<ExportWarning> export_warnings;
     bool poisoned = false;
     // Operations completed before an edit failed; op_index may have partially written.
-    std::vector<std::size_t> applied_ops;
+    base::Vec<base::usize> applied_ops;
 };
 
 template <typename T>
-using Result = std::expected<T, Error>;
+using Result = base::Expected<T, Error>;
 
 enum struct Severity {
     INFO,
@@ -66,7 +65,7 @@ enum struct Severity {
 // sanity check on load.
 struct Diagnostic {
     Severity severity = Severity::INFO;
-    std::string message;
+    base::String message;
 };
 
 } // namespace engrave

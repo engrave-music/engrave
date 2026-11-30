@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
 #include <tuple>
 #include <variant>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include <engrave/error.h>
 #include <engrave/handle.h>
@@ -36,8 +37,8 @@ using Op = detail::OpVariant<PropertyOps, NoteOps, MeasureOps, PartOps, SpannerO
 
 // Operations prepared together and applied in order.
 struct Batch {
-    std::vector<Op> ops;
-    std::optional<ScoreSel> scope; // unset allows document-wide IDs and resolves ordinals in the master
+    base::Vec<Op> ops;
+    base::Optional<ScoreSel> scope; // unset allows document-wide IDs and resolves ordinals in the master
 };
 
 // What one operation of a committed batch did.
@@ -45,26 +46,26 @@ struct OpResult {
     // The elements it created, in the order an OpRef{op, item} names them. An
     // element that takes no id (see handle.h), or that a later operation of the
     // batch removed, has none.
-    std::vector<std::optional<ElementId>> created;
+    base::Vec<base::Optional<ElementId>> created;
 };
 
 struct BatchRejection {
-    std::size_t op_index;
+    base::usize op_index;
     Error error;
 };
 
 struct EditResult {
-    std::size_t applied = 0;
-    std::optional<BatchRejection> rejection;
-    std::uint64_t revision = 0; // the document's revision after the batch
-    std::vector<OpResult> ops;  // one per operation
+    base::usize applied = 0;
+    base::Optional<BatchRejection> rejection;
+    base::u64 revision = 0;  // the document's revision after the batch
+    base::Vec<OpResult> ops; // one per operation
     // The ids the batch handed out and dropped, sorted. A dropped id is replaced
     // when a new element took its place: a duration change rebuilds a chord.
-    std::vector<ElementId> created;
-    std::vector<ElementId> removed;
-    std::vector<ElementId> replaced;
+    base::Vec<ElementId> created;
+    base::Vec<ElementId> removed;
+    base::Vec<ElementId> replaced;
     // Warnings the engine gave while it ran the batch.
-    std::vector<Diagnostic> diagnostics;
+    base::Vec<Diagnostic> diagnostics;
 };
 
 } // namespace engrave

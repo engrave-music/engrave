@@ -1,18 +1,21 @@
 #include <atomic>
-#include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <exception>
-#include <format>
 #include <limits>
-#include <mutex>
-#include <optional>
-#include <string>
-#include <system_error>
-#include <thread>
-#include <utility>
-#include <vector>
+
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/sync.h>
+#include <base/thread.h>
+#include <base/time.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
@@ -29,11 +32,11 @@
 namespace engrave {
 namespace {
 
-std::unexpected<Error> fail(ErrorCode code, std::string message) { return std::unexpected(Error{code, std::move(message)}); }
+base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
 
-std::vector<std::byte> bytes_of(const std::string &data) {
-    const auto *first = reinterpret_cast<const std::byte *>(data.data());
-    return std::vector<std::byte>(first, first + data.size());
+base::Vec<base::u8> bytes_of(base::StrView data) {
+    const auto *first = reinterpret_cast<const base::u8 *>(data.data());
+    return base::Vec<base::u8>(first, first + data.size());
 }
 
 const char *backend_name(RenderFormat format) {
@@ -47,14 +50,14 @@ const char *backend_name(RenderFormat format) {
 
 // Raw ARGB32 surfaces handed to encoders at once, beyond the page being drawn;
 // a single page larger than this still encodes alone.
-constexpr std::size_t k_max_queued_png_bytes = 256u << 20;
+constexpr base::usize k_max_queued_png_bytes = 256u << 20;
 
 // Deflate threads for one multi-page PNG render. Pages are drawn in order on
 // the calling thread, which alone polls cancellation; workers only encode the
 // surfaces handed to them and see the stop flag. The destructor stops and joins
 // the workers and frees every surface not yet encoded.
 struct PngEncoders {
-    explicit PngEncoders(std::size_t pages, std::optional<std::uint64_t> max_bytes)
+    explicit PngEncoders(base::usize pages, base::Optional<base::u64> max_bytes)
         : encoded(pages), encode_seconds(pages), max_bytes(max_bytes) {}
 
     ~PngEncoders() { stop_and_join(); }
@@ -62,20 +65,18 @@ struct PngEncoders {
     PngEncoders(const PngEncoders &) = delete;
     PngEncoders &operator=(const PngEncoders &) = delete;
 
-    std::size_t start(std::size_t count, int first) {
-        for (std::size_t i = 0; i < count; ++i) {
-            try {
-                threads.emplace_back([this, first] { loop(first); });
-            } catch (const std::system_error &) {
-                break;
-            }
+    base::usize start(base::usize count, int first) {
+        for (base::usize i = 0; i < count; ++i) {
+            auto thread = base::Thread::try_spawn([this, first] { loop(first); });
+            if (!thread) break;
+            threads.push_back(base::move(*thread));
         }
         return threads.size();
     }
 
     void stop_and_join() {
         stop.store(true, std::memory_order_relaxed);
-        { const std::scoped_lock lock(mutex); }
+        { const base::LockGuard lock(mutex); }
         work.notify_all();
         for (auto &thread : threads) thread.join();
         threads.clear();
@@ -86,15 +87,15 @@ struct PngEncoders {
         for (;;) {
             music::PngRaster raster;
             {
-                std::unique_lock lock(mutex);
+                base::UniqueLock lock(mutex);
                 work.wait(lock, [&] { return stop.load(std::memory_order_relaxed) || closed || !queue.empty(); });
                 if (stop.load(std::memory_order_relaxed) || queue.empty()) return;
-                raster = std::move(queue.front());
+                raster = base::move(queue.front());
                 queue.pop_front();
             }
-            const std::size_t bytes = raster.bytes();
-            const auto index = static_cast<std::size_t>(raster.page - first);
-            std::vector<std::byte> page_bytes;
+            const base::usize bytes = raster.bytes();
+            const auto index = static_cast<base::usize>(raster.page - first);
+            base::Vec<base::u8> page_bytes;
             auto status = music::PngRaster::EncodeStatus::OK;
             double seconds = 0.0;
             std::exception_ptr failure;
@@ -109,17 +110,17 @@ struct PngEncoders {
                 failure = std::current_exception();
             }
             {
-                const std::scoped_lock lock(mutex);
+                const base::LockGuard lock(mutex);
                 --in_flight;
                 in_flight_bytes -= bytes;
                 if (failure) {
-                    if (!error) error = std::move(failure);
+                    if (!error) error = base::move(failure);
                     stop.store(true, std::memory_order_relaxed);
                 } else if (status == music::PngRaster::EncodeStatus::LIMIT_EXCEEDED) {
                     limit_exceeded = true;
                     stop.store(true, std::memory_order_relaxed);
                 } else if (status == music::PngRaster::EncodeStatus::OK && !stop.load(std::memory_order_relaxed)) {
-                    encoded[index] = std::move(page_bytes);
+                    encoded[index] = base::move(page_bytes);
                     encode_seconds[index] = seconds;
                 }
             }
@@ -128,38 +129,38 @@ struct PngEncoders {
     }
 
     // Written under mutex while workers run; read after the workers have joined.
-    std::vector<std::vector<std::byte>> encoded;
-    std::vector<double> encode_seconds;
-    std::optional<std::uint64_t> max_bytes;
-    std::mutex mutex;
-    std::condition_variable work;
+    base::Vec<base::Vec<base::u8>> encoded;
+    base::Vec<double> encode_seconds;
+    base::Optional<base::u64> max_bytes;
+    base::Mutex mutex;
+    base::CondVar work;
     muse::PollWait progress;
-    std::vector<std::thread> threads;
+    base::Vec<base::Thread> threads;
     std::atomic<bool> stop{false};
-    std::atomic<std::uint64_t> encoded_bytes{0};
+    std::atomic<base::u64> encoded_bytes{0};
     // Guarded by mutex. in_flight counts surfaces queued or being encoded.
     std::deque<music::PngRaster> queue;
-    std::size_t in_flight = 0, in_flight_bytes = 0;
+    base::usize in_flight = 0, in_flight_bytes = 0;
     bool closed = false;
     bool limit_exceeded = false;
     std::exception_ptr error;
 };
 
 // Empty when no worker thread could start.
-std::optional<Result<RenderOutput>> render_png_pages(const music::EngineContext &context, mu::engraving::Score &score,
-                                                     music::ExportOptions &backend, std::int32_t first, std::int32_t last,
-                                                     std::size_t workers, std::optional<std::uint64_t> max_bytes) {
-    const auto count = static_cast<std::size_t>(last - first + 1);
+base::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext &context, mu::engraving::Score &score,
+                                                      music::ExportOptions &backend, base::i32 first, base::i32 last, base::usize workers,
+                                                      base::Optional<base::u64> max_bytes) {
+    const auto count = static_cast<base::usize>(last - first + 1);
     PngEncoders encoders(count, max_bytes);
     workers = encoders.start(workers, first);
-    if (workers == 0) return std::nullopt;
+    if (workers == 0) return base::nullopt;
     const auto poll = [&] { return backend.cancelled && backend.cancelled(); };
     const auto cancelled = [] { return fail(ErrorCode::CANCELLED, "render cancelled"); };
-    std::vector<double> raster_seconds(count);
-    std::vector<int> dpis(count);
+    base::Vec<double> raster_seconds(count);
+    base::Vec<int> dpis(count);
     // Waits, polling cancellation, until `ready` holds or an encoder stopped;
     // false when the render was cancelled.
-    const auto wait_until = [&](std::unique_lock<std::mutex> &lock, const auto &ready) {
+    const auto wait_until = [&](base::UniqueLock<base::Mutex> &lock, const auto &ready) {
         while (!encoders.error && !encoders.limit_exceeded && !ready()) {
             encoders.progress.wait(lock);
             if (encoders.error || encoders.limit_exceeded || ready()) break;
@@ -170,16 +171,16 @@ std::optional<Result<RenderOutput>> render_png_pages(const music::EngineContext 
         }
         return true;
     };
-    for (std::int32_t page = first; page <= last; ++page) {
+    for (base::i32 page = first; page <= last; ++page) {
         if (encoders.stop.load(std::memory_order_relaxed)) break;
         backend.page = page;
         auto raster = music::rasterize_png(context, &score, backend);
-        if (!raster) return std::unexpected(std::move(raster.error()));
-        const auto index = static_cast<std::size_t>(page - first);
+        if (!raster) return base::Unexpected(base::move(raster.error()));
+        const auto index = static_cast<base::usize>(page - first);
         raster_seconds[index] = raster->raster_seconds;
         dpis[index] = raster->dpi;
-        const std::size_t bytes = raster->bytes();
-        std::unique_lock lock(encoders.mutex);
+        const base::usize bytes = raster->bytes();
+        base::UniqueLock lock(encoders.mutex);
         const bool proceed = wait_until(lock, [&] {
             return encoders.in_flight < workers && (encoders.in_flight == 0 || encoders.in_flight_bytes + bytes <= k_max_queued_png_bytes);
         });
@@ -187,12 +188,12 @@ std::optional<Result<RenderOutput>> render_png_pages(const music::EngineContext 
         if (encoders.error || encoders.limit_exceeded) break;
         ++encoders.in_flight;
         encoders.in_flight_bytes += bytes;
-        encoders.queue.push_back(std::move(*raster));
+        encoders.queue.push_back(base::move(*raster));
         lock.unlock();
         encoders.work.notify_one();
     }
     {
-        std::unique_lock lock(encoders.mutex);
+        base::UniqueLock lock(encoders.mutex);
         encoders.closed = true;
         lock.unlock();
         encoders.work.notify_all();
@@ -205,9 +206,9 @@ std::optional<Result<RenderOutput>> render_png_pages(const music::EngineContext 
     if (encoders.error) std::rethrow_exception(encoders.error);
     if (encoders.limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit");
     RenderOutput output;
-    output.pages = std::move(encoders.encoded);
+    output.pages = base::move(encoders.encoded);
     if (music::render_timing_enabled()) {
-        for (std::size_t i = 0; i < count; ++i)
+        for (base::usize i = 0; i < count; ++i)
             std::fprintf(stderr, "render_seconds format=png page=%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n",
                          first + static_cast<int>(i), dpis[i], raster_seconds[i], encoders.encode_seconds[i],
                          static_cast<unsigned long long>(output.pages[i].size()));
@@ -224,12 +225,12 @@ muse::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
 }
 } // namespace api
 
-Result<std::int32_t> Document::page_count(const ScoreSel &selection) {
+Result<base::i32> Document::page_count(const ScoreSel &selection) {
     impl_->engine->check_thread();
     const Result<mu::engraving::Score *> selected = select_score(*impl_->project->master_score(), selection);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     impl_->ensure_layout(**selected);
-    return static_cast<std::int32_t>((*selected)->npages());
+    return static_cast<base::i32>((*selected)->npages());
 }
 
 Result<RenderOutput> Document::render(const RenderOptions &options) {
@@ -237,25 +238,25 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     const char *format_name = backend_name(options.format);
     if (!format_name) return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
     const Result<mu::engraving::Score *> selected = select_score(*impl_->project->master_score(), options.score);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     mu::engraving::Score &score = **selected;
     impl_->ensure_layout(score);
 
     if (options.dpi < min_render_dpi || options.dpi > max_render_dpi) {
         return fail(ErrorCode::INVALID_ARGUMENT,
-                    std::format("the dpi must be between {} and {}, not {}", min_render_dpi, max_render_dpi, options.dpi));
+                    base::format("the dpi must be between {} and {}, not {}", min_render_dpi, max_render_dpi, options.dpi));
     }
     // the other renderers draw at 72 dpi (PDF points, SVG units) and take no dpi.
     if (options.format != RenderFormat::PNG && options.dpi != RenderOptions{}.dpi) {
-        return fail(ErrorCode::INVALID_ARGUMENT, std::format("dpi applies to PNG, not to {}", to_string(options.format)));
+        return fail(ErrorCode::INVALID_ARGUMENT, base::format("dpi applies to PNG, not to {}", to_string(options.format)));
     }
-    const auto npages = static_cast<std::int32_t>(score.npages());
+    const auto npages = static_cast<base::i32>(score.npages());
     if (npages == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");
-    const std::int32_t first = options.first_page;
-    const std::int32_t last = options.last_page < 0 ? npages - 1 : options.last_page;
+    const base::i32 first = options.first_page;
+    const base::i32 last = options.last_page < 0 ? npages - 1 : options.last_page;
     if (first < 0 || last < first || last >= npages) {
         return fail(ErrorCode::INVALID_ARGUMENT,
-                    std::format("the page range {}..{} is outside the score's 0..{}", first, last, npages - 1));
+                    base::format("the page range {}..{} is outside the score's 0..{}", first, last, npages - 1));
     }
 
     music::ExportOptions backend;
@@ -265,40 +266,39 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     if (options.cancelled) backend.cancelled = [cancelled = options.cancelled] { return cancelled(); };
     backend.first_page = first;
     backend.last_page = last;
-    const std::string format = format_name;
+    const base::StrView format = format_name;
     RenderOutput output;
     if (options.format == RenderFormat::PDF) {
         backend.max_bytes = options.max_bytes;
         auto data = music::render_score(*impl_->engine->context, &score, format, backend);
-        if (!data) return std::unexpected(std::move(data.error()));
+        if (!data) return base::Unexpected(base::move(data.error()));
         output.document = bytes_of(*data);
         return output;
     }
-    const auto started = std::chrono::steady_clock::now();
-    std::size_t workers = 1;
+    const auto started = base::SteadyClock::now();
+    base::usize workers = 1;
     const auto report_wall = [&] {
         if (options.format != RenderFormat::PNG || last == first || !music::render_timing_enabled()) return;
         std::fprintf(stderr, "render_wall format=png pages=%d-%d dpi=%d workers=%llu seconds=%.9f\n", first, last, options.dpi,
-                     static_cast<unsigned long long>(workers),
-                     std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+                     static_cast<unsigned long long>(workers), (base::SteadyClock::now() - started).as_s_f64());
     };
     if (options.format == RenderFormat::PNG && last > first) {
-        workers = std::min(music::render_worker_threads(impl_->engine->audio_threads), static_cast<std::size_t>(last - first + 1));
+        workers = base::min(music::render_worker_threads(impl_->engine->audio_threads), static_cast<base::usize>(last - first + 1));
         if (workers > 1) {
             if (auto encoded = render_png_pages(*impl_->engine->context, score, backend, first, last, workers, options.max_bytes)) {
                 if (*encoded) report_wall();
-                return std::move(*encoded);
+                return base::move(*encoded);
             }
             workers = 1;
         }
     }
-    output.pages.reserve(static_cast<std::size_t>(last - first + 1));
-    std::uint64_t total_bytes = 0;
-    for (std::int32_t page = first; page <= last; ++page) {
+    output.pages.reserve(static_cast<base::usize>(last - first + 1));
+    base::u64 total_bytes = 0;
+    for (base::i32 page = first; page <= last; ++page) {
         backend.page = page;
         if (options.max_bytes) backend.max_bytes = *options.max_bytes - total_bytes;
         auto data = music::render_score(*impl_->engine->context, &score, format, backend);
-        if (!data) return std::unexpected(std::move(data.error()));
+        if (!data) return base::Unexpected(base::move(data.error()));
         total_bytes += data->size();
         output.pages.push_back(bytes_of(*data));
     }
@@ -314,17 +314,17 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
     const auto cancelled = [&] { return capture.cancelled && capture.cancelled(); };
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     const auto selected = select_score(*impl_->project->master_score(), selection);
-    if (!selected) return std::unexpected(selected.error());
+    if (!selected) return base::Unexpected(selected.error());
     impl_->ensure_layout(**selected);
     if ((*selected)->npages() == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");
 
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
-    std::size_t element_count = 0, event_count = 0;
-    std::uint64_t bytes = 0;
+    base::usize element_count = 0, event_count = 0;
+    base::u64 bytes = 0;
     bool limit_exceeded = false;
-    const auto count = [&](std::size_t amount, std::size_t &items) {
+    const auto count = [&](base::usize amount, base::usize &items) {
         if (cancelled()) return false;
-        const auto limit = capture.max_bytes.value_or(std::numeric_limits<std::uint64_t>::max());
+        const auto limit = capture.max_bytes.value_or(std::numeric_limits<base::u64>::max());
         if (bytes > limit || amount > limit - bytes) {
             limit_exceeded = true;
             return false;

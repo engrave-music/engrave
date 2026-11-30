@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <optional>
+#include <base/optional.h>
 
 #include "audio/common/audiotypes.h"
 #include "audio/common/timeposition.h"
@@ -62,7 +62,7 @@ private:
     AutomatableValue<volume_db_t> volume_;
     AutomatableValue<balance_t> pan_;
     std::vector<dsp::SmoothLinearValue<float>> channel_gains_;
-    std::optional<secs_t> last_gains_pos_;
+    base::Optional<secs_t> last_gains_pos_;
 };
 
 } // namespace muse::audio::engine

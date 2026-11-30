@@ -1,13 +1,16 @@
 #pragma once
 
 #include <atomic>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <string>
-#include <string_view>
-#include <thread>
-#include <vector>
+
+#include <base/box.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/thread.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/audio/score_audio.h"
@@ -30,34 +33,32 @@ namespace engrave {
 
 // Contract checks stay on in release builds: they guard process-global engine
 // state that a violation would corrupt.
-void check(bool condition, std::string_view message) noexcept;
+void check(bool condition, base::StrView message) noexcept;
 
 struct EngineState {
-    std::thread::id owner = std::this_thread::get_id();
-    std::string resources;
+    base::ThreadId owner = base::this_thread::id();
+    base::String resources;
     // Where a render_audio writes its temporary file. Set by Engine::create.
-    std::string cache_dir;
-    std::vector<std::string> soundfonts;
-    std::int32_t audio_sample_rate = 44100;
-    std::int32_t audio_threads = 0;
-    std::uint64_t font_generation = 0;
+    base::String cache_dir;
+    base::Vec<base::String> soundfonts;
+    base::i32 audio_sample_rate = 44100;
+    base::i32 audio_threads = 0;
+    base::u64 font_generation = 0;
     unsigned audio_render_index = 0;
     // Set by prepare_audio and cleared, possibly on another thread, by the
     // PreparedAudio once its render graph is gone. A PreparedAudio borrows
     // this state without owning it, so the final release must find it clear.
     std::atomic<bool> audio_job_active{false};
-    std::unique_ptr<music::EngineContext> context;
+    base::Box<music::EngineContext> context;
 
     static void release(std::shared_ptr<EngineState> state) noexcept;
 
-    void check_thread() const noexcept {
-        check(std::this_thread::get_id() == owner, "engrave called from a thread other than the Engine's");
-    }
+    void check_thread() const noexcept { check(base::this_thread::id() == owner, "engrave called from a thread other than the Engine's"); }
 };
 
 struct Engine::Impl {
     std::shared_ptr<EngineState> state;
-    Result<std::unique_ptr<Document>> open_input(const std::string &bytes, const OpenOptions &options);
+    Result<base::Box<Document>> open_input(base::StrView bytes, const OpenOptions &options);
 };
 
 struct Document::Impl {
@@ -68,19 +69,19 @@ struct Document::Impl {
             int msc_version = 0;
         };
 
-        std::vector<Versions> versions;
+        base::Vec<Versions> versions;
         mu::engraving::RuntimeTempoState runtime_tempo;
-        std::uint64_t source_revision = 0;
-        std::uint64_t saved_revision = 0;
-        std::uint64_t revision = 0;
+        base::u64 source_revision = 0;
+        base::u64 saved_revision = 0;
+        base::u64 revision = 0;
     };
 
     struct Snapshot {
         using Versions = SnapshotMeta::Versions;
 
-        std::string bytes;
+        base::String bytes;
         SnapshotMeta meta;
-        std::size_t byte_count = 0;
+        base::usize byte_count = 0;
     };
 
     // Zero-ZIP in-memory entries used for structural atomic rollback.
@@ -90,31 +91,31 @@ struct Document::Impl {
     };
 
     struct Checkpoint {
-        std::string name;
+        base::String name;
         Snapshot snapshot;
-        std::size_t byte_count = 0;
+        base::usize byte_count = 0;
     };
 
-    Result<Snapshot> capture_snapshot(FnRef<bool()> cancelled = {}, std::size_t byte_limit = 128 * 1024 * 1024,
-                                      std::optional<std::size_t> checkpoint_name_size = {}) const;
+    Result<Snapshot> capture_snapshot(FnRef<bool()> cancelled = {}, base::usize byte_limit = 128 * 1024 * 1024,
+                                      base::Optional<base::usize> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    Result<RollbackSnapshot> capture_rollback_snapshot(FnRef<bool()> cancelled = {}, std::size_t byte_limit = 128 * 1024 * 1024) const;
+    Result<RollbackSnapshot> capture_rollback_snapshot(FnRef<bool()> cancelled = {}, base::usize byte_limit = 128 * 1024 * 1024) const;
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 
-    std::vector<Checkpoint> checkpoints;
-    std::size_t checkpoint_byte_limit = 64 * 1024 * 1024;
+    base::Vec<Checkpoint> checkpoints;
+    base::usize checkpoint_byte_limit = 64 * 1024 * 1024;
     ~Impl();
     std::shared_ptr<EngineState> engine;
     // Declared before project: payloads remain available throughout DOM teardown.
-    using LayoutOutputs = std::vector<std::unique_ptr<mu::engraving::rendering::score::LayoutDataStore>>;
+    using LayoutOutputs = base::Vec<std::unique_ptr<mu::engraving::rendering::score::LayoutDataStore>>;
     LayoutOutputs layout_outputs;
     music::ScoreProject project;
     // The source MSCZ's audiosettings.json, read before the DOM exists; a
     // document from any other format, or from a template, has neutral values.
     music::ScoreAudioMixDefaults audio_defaults;
-    std::uint64_t revision = 1;
-    std::vector<Diagnostic> diagnostics;
+    base::u64 revision = 1;
+    base::Vec<Diagnostic> diagnostics;
     // Source mutation failed after writing; reads remain available.
     bool poisoned = false;
     void bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs);
@@ -127,8 +128,8 @@ struct Document::Impl {
     void ensure_layout(mu::engraving::Score &score);
     void discard_layout_output(mu::engraving::Score &score);
 
-    static std::unique_ptr<Document> make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
-                                          music::ScoreAudioMixDefaults audio_defaults, std::vector<Diagnostic> diagnostics);
+    static base::Box<Document> make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
+                                    music::ScoreAudioMixDefaults audio_defaults, base::Vec<Diagnostic> diagnostics);
 };
 
 // Internal access for engine integration and tests.

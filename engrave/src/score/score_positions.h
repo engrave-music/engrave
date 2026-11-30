@@ -3,9 +3,9 @@
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).
 #pragma once
 
-#include <cstddef>
-#include <optional>
-#include <utility>
+#include <base/optional.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "engrave/src/score/json.h"
 #include "global/fn.h"
@@ -26,6 +26,6 @@ struct PositionVisitor {
 
 // The counting pass does not build an id index. The emitting pass can reserve
 // the exact count before the shared traversal begins.
-std::optional<std::pair<double, double>> visit_score_positions(mu::engraving::Score *score, bool segments, const PositionVisitor &visitor,
-                                                               bool resolve_ids, std::size_t element_count = 0);
+base::Optional<base::Pair<double, double>> visit_score_positions(mu::engraving::Score *score, bool segments, const PositionVisitor &visitor,
+                                                                 bool resolve_ids, base::usize element_count = 0);
 } // namespace music

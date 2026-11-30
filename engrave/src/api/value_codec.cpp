@@ -1,8 +1,17 @@
 #include "engrave/src/api/value_codec.h"
 
-#include <format>
 #include <limits>
-#include <string>
+#include <string_view>
+#include <vector>
+
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engraving/types/bps.h"
 #include "engraving/types/fraction.h"
@@ -16,12 +25,12 @@ using namespace mu::engraving;
 namespace engrave::api {
 namespace {
 
-std::string token_of(const muse::AsciiStringView &text) { return text.ascii(); }
+base::String token_of(const muse::AsciiStringView &text) { return base::String(text.ascii()); }
 
-std::string token_of(const muse::String &text) { return text.to_std_string(); }
+base::String token_of(const muse::String &text) { return text.to_base_string(); }
 
 // The name of a property value type whose value is opaque to the API.
-std::string_view opaque_name(PType type) {
+base::StrView opaque_name(PType type) {
     switch (type) {
         case PType::DRAW_PATH: return "draw_path";
         case PType::GROUPS: return "groups";
@@ -31,7 +40,7 @@ std::string_view opaque_name(PType type) {
     }
 }
 
-std::string_view kind_name(ValueKind kind) {
+base::StrView kind_name(ValueKind kind) {
     switch (kind) {
         case ValueKind::BOOL: return "bool";
         case ValueKind::INT: return "int";
@@ -49,34 +58,34 @@ std::string_view kind_name(ValueKind kind) {
 }
 
 Result<PropertyValue> fail(ValueKind expected) {
-    return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::format("expected a {} value", kind_name(expected))});
+    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("expected a {} value", kind_name(expected))});
 }
 
 // A caller's integer has to fit what the engine stores: a narrowing conversion that
 // wraps or truncates is a value the caller did not ask for.
-bool fits_int(std::int64_t value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
+bool fits_int(base::i64 value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
 
-Result<PropertyValue> out_of_range(std::string_view what) {
-    return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::format("{} is out of range", what)});
+Result<PropertyValue> out_of_range(base::StrView what) {
+    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("{} is out of range", what)});
 }
 
 // A stored value of the type the pid declares, including the engine's own
 // int-to-enum and enum-to-int tolerances (PropertyValue::value).
 template <typename T>
-Result<PropertyValue> enum_value(std::string_view token, T fallback) {
+Result<PropertyValue> enum_value(base::StrView token, T fallback) {
     const T parsed = TConv::from_xml(muse::AsciiStringView(token.data(), token.size()), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
-        return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::format("unknown token '{}'", token)});
+        return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("unknown token '{}'", token)});
     }
     return PropertyValue(parsed);
 }
 
 // Align and OrnamentInterval take their token as a String.
 template <typename T>
-Result<PropertyValue> enum_value_text(std::string_view token, T fallback) {
+Result<PropertyValue> enum_value_text(base::StrView token, T fallback) {
     const T parsed = TConv::from_xml(muse::String::from_utf8(token), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
-        return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::format("unknown token '{}'", token)});
+        return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("unknown token '{}'", token)});
     }
     return PropertyValue(parsed);
 }
@@ -88,7 +97,12 @@ double real_of(const PropertyValue &value) {
     return value.to_double();
 }
 
-std::vector<std::int64_t> int_list(const std::vector<int> &values) { return {values.begin(), values.end()}; }
+base::Vec<base::i64> int_list(const std::vector<int> &values) {
+    base::Vec<base::i64> out;
+    out.reserve(values.size());
+    for (int v : values) out.push_back(v);
+    return out;
+}
 
 } // namespace
 
@@ -189,39 +203,39 @@ Unit unit_of(PType type) noexcept {
     }
 }
 
-std::span<const std::string_view> enum_tokens(PType type) noexcept {
+base::Span<const base::StrView> enum_tokens(PType type) noexcept {
     switch (type) {
         case PType::ALIGN_H: {
-            static constexpr std::string_view tokens[] = {"left", "right", "center", "justify"};
+            static constexpr base::StrView tokens[] = {"left", "right", "center", "justify"};
             return tokens;
         }
         case PType::AUTO_CUSTOM_HIDE: {
-            static constexpr std::string_view tokens[] = {"auto", "custom", "hide"};
+            static constexpr base::StrView tokens[] = {"auto", "custom", "hide"};
             return tokens;
         }
         case PType::AUTO_ON_OFF: {
-            static constexpr std::string_view tokens[] = {"auto", "on", "off"};
+            static constexpr base::StrView tokens[] = {"auto", "on", "off"};
             return tokens;
         }
         case PType::BARLINE_TYPE: {
-            static constexpr std::string_view tokens[] = {"normal",           "double", "start-repeat", "end-repeat", "dashed",      "end",
-                                                          "end-start-repeat", "dotted", "reverse-end",  "heavy",      "double-heavy"};
+            static constexpr base::StrView tokens[] = {"normal",           "double", "start-repeat", "end-repeat", "dashed",      "end",
+                                                       "end-start-repeat", "dotted", "reverse-end",  "heavy",      "double-heavy"};
             return tokens;
         }
         case PType::BEAM_MODE: {
-            static constexpr std::string_view tokens[] = {"auto", "begin", "mid", "end", "no", "begin16", "begin32", "invalid"};
+            static constexpr base::StrView tokens[] = {"auto", "begin", "mid", "end", "no", "begin16", "begin32", "invalid"};
             return tokens;
         }
         case PType::CHANGE_METHOD: {
-            static constexpr std::string_view tokens[] = {"normal", "ease-in", "ease-out", "ease-in-out", "exponential"};
+            static constexpr base::StrView tokens[] = {"normal", "ease-in", "ease-out", "ease-in-out", "exponential"};
             return tokens;
         }
         case PType::CHORD_PRESET_TYPE: {
-            static constexpr std::string_view tokens[] = {"std", "jazz", "legacy", "custom"};
+            static constexpr base::StrView tokens[] = {"std", "jazz", "legacy", "custom"};
             return tokens;
         }
         case PType::CLEF_TYPE: {
-            static constexpr std::string_view tokens[] = {
+            static constexpr base::StrView tokens[] = {
                 "G",     "G15mb", "G8vb", "G8va",  "G15ma",      "G8vbo",   "G8vbp",   "G1",      "C1",      "C2",
                 "C3",    "C4",    "C5",   "C_19C", "C1_F18C",    "C3_F18C", "C4_F18C", "C1_F20C", "C3_F20C", "C4_F20C",
                 "F",     "F15mb", "F8vb", "F8va",  "F15ma",      "F3",      "F5",      "F_F18C",  "F_19C",   "PERC",
@@ -229,411 +243,409 @@ std::span<const std::string_view> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::DIRECTION_H: {
-            static constexpr std::string_view tokens[] = {"auto", "right", "left"};
+            static constexpr base::StrView tokens[] = {"auto", "right", "left"};
             return tokens;
         }
         case PType::DIRECTION_V: {
-            static constexpr std::string_view tokens[] = {"auto", "up", "down"};
+            static constexpr base::StrView tokens[] = {"auto", "up", "down"};
             return tokens;
         }
         case PType::DYNAMIC_SPEED: {
-            static constexpr std::string_view tokens[] = {"normal", "slow", "fast"};
+            static constexpr base::StrView tokens[] = {"normal", "slow", "fast"};
             return tokens;
         }
         case PType::DYNAMIC_TYPE: {
-            static constexpr std::string_view tokens[] = {
+            static constexpr base::StrView tokens[] = {
                 "other-dynamics", "pppppp", "ppppp",  "pppp", "ppp", "pp", "p",   "mp",  "mf",   "f",    "ff",    "fff",
                 "ffff",           "fffff",  "ffffff", "fp",   "pf",  "sf", "sfz", "sff", "sffz", "sfff", "sfffz", "sfp",
                 "sfpp",           "rfz",    "rf",     "fz",   "m",   "r",  "s",   "z",   "n"};
             return tokens;
         }
         case PType::GLISS_STYLE: {
-            static constexpr std::string_view tokens[] = {"blackkeys", "whitekeys", "diatonic", "portamento", "chromatic"};
+            static constexpr base::StrView tokens[] = {"blackkeys", "whitekeys", "diatonic", "portamento", "chromatic"};
             return tokens;
         }
         case PType::GLISS_TYPE: {
-            static constexpr std::string_view tokens[] = {"0", "1"};
+            static constexpr base::StrView tokens[] = {"0", "1"};
             return tokens;
         }
         case PType::INSTRUMENT_LABEL_VISIBILITY: {
-            static constexpr std::string_view tokens[] = {"auto", "long", "short", "hide"};
+            static constexpr base::StrView tokens[] = {"auto", "long", "short", "hide"};
             return tokens;
         }
         case PType::INSTRUMENT_NAMES_ALIGN: {
-            static constexpr std::string_view tokens[] = {"right-right", "center-right", "center-center", "left-right"};
+            static constexpr base::StrView tokens[] = {"right-right", "center-right", "center-center", "left-right"};
             return tokens;
         }
         case PType::INSTRUMENT_NAMES_FORMAT: {
-            static constexpr std::string_view tokens[] = {"name-in-transp-num", "name-num-in-transp", "transp-name-num", "custom"};
+            static constexpr base::StrView tokens[] = {"name-in-transp-num", "name-num-in-transp", "transp-name-num", "custom"};
             return tokens;
         }
         case PType::KEY_MODE: {
-            static constexpr std::string_view tokens[] = {"unknown", "none",       "major",   "minor",  "dorian", "phrygian",
-                                                          "lydian",  "mixolydian", "aeolian", "ionian", "locrian"};
+            static constexpr base::StrView tokens[] = {"unknown", "none",       "major",   "minor",  "dorian", "phrygian",
+                                                       "lydian",  "mixolydian", "aeolian", "ionian", "locrian"};
             return tokens;
         }
         case PType::KEY: {
-            static constexpr std::string_view tokens[] = {"Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C",
-                                                          "G",  "D",  "A",  "E",  "B",  "F#", "C#"};
+            static constexpr base::StrView tokens[] = {"Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"};
             return tokens;
         }
         case PType::JIANPU_NUMBERING: {
-            static constexpr std::string_view tokens[] = {"followScoreKey", "custom"};
+            static constexpr base::StrView tokens[] = {"followScoreKey", "custom"};
             return tokens;
         }
         case PType::LAYOUTBREAK_TYPE: {
-            static constexpr std::string_view tokens[] = {"line", "page", "section", "nobreak"};
+            static constexpr base::StrView tokens[] = {"line", "page", "section", "nobreak"};
             return tokens;
         }
         case PType::LINE_TYPE: {
-            static constexpr std::string_view tokens[] = {"solid", "dashed", "dotted"};
+            static constexpr base::StrView tokens[] = {"solid", "dashed", "dotted"};
             return tokens;
         }
         case PType::LH_TAPPING_SYMBOL: {
-            static constexpr std::string_view tokens[] = {"dot", "circledT"};
+            static constexpr base::StrView tokens[] = {"dot", "circledT"};
             return tokens;
         }
         case PType::LYRICS_DASH_SYSTEM_START_TYPE: {
-            static constexpr std::string_view tokens[] = {"standard", "underHeader", "underFirstNote"};
+            static constexpr base::StrView tokens[] = {"standard", "underHeader", "underFirstNote"};
             return tokens;
         }
         case PType::MARKER_TYPE: {
-            static constexpr std::string_view tokens[] = {"segno", "varsegno", "codab",  "varcoda",   "codetta", "fine",
-                                                          "coda",  "codasym",  "dacoda", "dadblcoda", "user"};
+            static constexpr base::StrView tokens[] = {"segno", "varsegno", "codab",  "varcoda",   "codetta", "fine",
+                                                       "coda",  "codasym",  "dacoda", "dadblcoda", "user"};
             return tokens;
         }
         case PType::MEASURE_NUMBER_PLACEMENT: {
-            static constexpr std::string_view tokens[] = {"above-system", "below-system", "on-so-staves", "on-all-staves"};
+            static constexpr base::StrView tokens[] = {"above-system", "below-system", "on-so-staves", "on-all-staves"};
             return tokens;
         }
         case PType::NOTEHEAD_GROUP: {
-            static constexpr std::string_view tokens[] = {"normal",
-                                                          "cross",
-                                                          "plus",
-                                                          "xcircle",
-                                                          "withx",
-                                                          "triangle-up",
-                                                          "triangle-down",
-                                                          "slashed1",
-                                                          "slashed2",
-                                                          "diamond",
-                                                          "diamond-old",
-                                                          "circled",
-                                                          "circled-large",
-                                                          "large-arrow",
-                                                          "altbrevis",
-                                                          "slash",
-                                                          "large-diamond",
-                                                          "heavy-cross",
-                                                          "heavy-cross-hat",
-                                                          "sol",
-                                                          "la",
-                                                          "fa",
-                                                          "mi",
-                                                          "do",
-                                                          "re",
-                                                          "ti",
-                                                          "do-walker",
-                                                          "re-walker",
-                                                          "ti-walker",
-                                                          "do-funk",
-                                                          "re-funk",
-                                                          "ti-funk",
-                                                          "do-name",
-                                                          "di-name",
-                                                          "ra-name",
-                                                          "re-name",
-                                                          "ri-name",
-                                                          "me-name",
-                                                          "mi-name",
-                                                          "fa-name",
-                                                          "fi-name",
-                                                          "se-name",
-                                                          "sol-name",
-                                                          "le-name",
-                                                          "la-name",
-                                                          "li-name",
-                                                          "te-name",
-                                                          "ti-name",
-                                                          "si-name",
-                                                          "a-sharp-name",
-                                                          "a-name",
-                                                          "a-flat-name",
-                                                          "b-sharp-name",
-                                                          "b-name",
-                                                          "b-flat-name",
-                                                          "c-sharp-name",
-                                                          "c-name",
-                                                          "c-flat-name",
-                                                          "d-sharp-name",
-                                                          "d-name",
-                                                          "d-flat-name",
-                                                          "e-sharp-name",
-                                                          "e-name",
-                                                          "e-flat-name",
-                                                          "f-sharp-name",
-                                                          "f-name",
-                                                          "f-flat-name",
-                                                          "g-sharp-name",
-                                                          "g-name",
-                                                          "g-flat-name",
-                                                          "h-name",
-                                                          "h-sharp-name",
-                                                          "swiss-rudiments-flam",
-                                                          "swiss-rudiments-double",
-                                                          "custom"};
+            static constexpr base::StrView tokens[] = {"normal",
+                                                       "cross",
+                                                       "plus",
+                                                       "xcircle",
+                                                       "withx",
+                                                       "triangle-up",
+                                                       "triangle-down",
+                                                       "slashed1",
+                                                       "slashed2",
+                                                       "diamond",
+                                                       "diamond-old",
+                                                       "circled",
+                                                       "circled-large",
+                                                       "large-arrow",
+                                                       "altbrevis",
+                                                       "slash",
+                                                       "large-diamond",
+                                                       "heavy-cross",
+                                                       "heavy-cross-hat",
+                                                       "sol",
+                                                       "la",
+                                                       "fa",
+                                                       "mi",
+                                                       "do",
+                                                       "re",
+                                                       "ti",
+                                                       "do-walker",
+                                                       "re-walker",
+                                                       "ti-walker",
+                                                       "do-funk",
+                                                       "re-funk",
+                                                       "ti-funk",
+                                                       "do-name",
+                                                       "di-name",
+                                                       "ra-name",
+                                                       "re-name",
+                                                       "ri-name",
+                                                       "me-name",
+                                                       "mi-name",
+                                                       "fa-name",
+                                                       "fi-name",
+                                                       "se-name",
+                                                       "sol-name",
+                                                       "le-name",
+                                                       "la-name",
+                                                       "li-name",
+                                                       "te-name",
+                                                       "ti-name",
+                                                       "si-name",
+                                                       "a-sharp-name",
+                                                       "a-name",
+                                                       "a-flat-name",
+                                                       "b-sharp-name",
+                                                       "b-name",
+                                                       "b-flat-name",
+                                                       "c-sharp-name",
+                                                       "c-name",
+                                                       "c-flat-name",
+                                                       "d-sharp-name",
+                                                       "d-name",
+                                                       "d-flat-name",
+                                                       "e-sharp-name",
+                                                       "e-name",
+                                                       "e-flat-name",
+                                                       "f-sharp-name",
+                                                       "f-name",
+                                                       "f-flat-name",
+                                                       "g-sharp-name",
+                                                       "g-name",
+                                                       "g-flat-name",
+                                                       "h-name",
+                                                       "h-sharp-name",
+                                                       "swiss-rudiments-flam",
+                                                       "swiss-rudiments-double",
+                                                       "custom"};
             return tokens;
         }
         case PType::NOTEHEAD_SCHEME: {
-            static constexpr std::string_view tokens[] = {"auto",
-                                                          "normal",
-                                                          "name-pitch",
-                                                          "name-pitch-no-acc",
-                                                          "name-pitch-german",
-                                                          "name-pitch-german-no-acc",
-                                                          "solfege-movable",
-                                                          "solfege-fixed",
-                                                          "shape-4",
-                                                          "shape-7-aikin",
-                                                          "shape-7-funk",
-                                                          "shape-7-walker"};
+            static constexpr base::StrView tokens[] = {"auto",
+                                                       "normal",
+                                                       "name-pitch",
+                                                       "name-pitch-no-acc",
+                                                       "name-pitch-german",
+                                                       "name-pitch-german-no-acc",
+                                                       "solfege-movable",
+                                                       "solfege-fixed",
+                                                       "shape-4",
+                                                       "shape-7-aikin",
+                                                       "shape-7-funk",
+                                                       "shape-7-walker"};
             return tokens;
         }
         case PType::NOTEHEAD_TYPE: {
-            static constexpr std::string_view tokens[] = {"auto", "whole", "half", "quarter", "breve"};
+            static constexpr base::StrView tokens[] = {"auto", "whole", "half", "quarter", "breve"};
             return tokens;
         }
         case PType::NOTE_SPELLING_TYPE: {
-            static constexpr std::string_view tokens[] = {"standard", "german", "germanPure", "solfeggio", "french"};
+            static constexpr base::StrView tokens[] = {"standard", "german", "germanPure", "solfeggio", "french"};
             return tokens;
         }
         case PType::ORIENTATION: {
-            static constexpr std::string_view tokens[] = {"vertical", "horizontal"};
+            static constexpr base::StrView tokens[] = {"vertical", "horizontal"};
             return tokens;
         }
         case PType::ORNAMENT_STYLE: {
-            static constexpr std::string_view tokens[] = {"baroque", "default"};
+            static constexpr base::StrView tokens[] = {"baroque", "default"};
             return tokens;
         }
         case PType::PARENTHESES_MODE: {
-            static constexpr std::string_view tokens[] = {"none", "both", "left", "right"};
+            static constexpr base::StrView tokens[] = {"none", "both", "left", "right"};
             return tokens;
         }
         case PType::PARTIAL_SPANNER_DIRECTION: {
-            static constexpr std::string_view tokens[] = {"none", "outgoing", "incoming", "both"};
+            static constexpr base::StrView tokens[] = {"none", "outgoing", "incoming", "both"};
             return tokens;
         }
         case PType::PLACEMENT_H: {
-            static constexpr std::string_view tokens[] = {"left", "center", "right"};
+            static constexpr base::StrView tokens[] = {"left", "center", "right"};
             return tokens;
         }
         case PType::PLACEMENT_V: {
-            static constexpr std::string_view tokens[] = {"above", "below"};
+            static constexpr base::StrView tokens[] = {"above", "below"};
             return tokens;
         }
         case PType::PLAYTECH_TYPE: {
-            static constexpr std::string_view tokens[] = {"undefined",
-                                                          "natural",
-                                                          "pizzicato",
-                                                          "open",
-                                                          "mute",
-                                                          "tremolo",
-                                                          "detache",
-                                                          "martele",
-                                                          "col_legno",
-                                                          "sul_ponticello",
-                                                          "sul_tasto",
-                                                          "vibrato",
-                                                          "legato",
-                                                          "distortion",
-                                                          "overdrive",
-                                                          "harmonics",
-                                                          "jazz_tone",
-                                                          "handbells_swing",
-                                                          "handbells_swing_up",
-                                                          "handbells_swing_down",
-                                                          "handbells_echo_1",
-                                                          "handbells_echo_2",
-                                                          "handbells_damp",
-                                                          "handbells_lv",
-                                                          "handbells_r"};
+            static constexpr base::StrView tokens[] = {"undefined",
+                                                       "natural",
+                                                       "pizzicato",
+                                                       "open",
+                                                       "mute",
+                                                       "tremolo",
+                                                       "detache",
+                                                       "martele",
+                                                       "col_legno",
+                                                       "sul_ponticello",
+                                                       "sul_tasto",
+                                                       "vibrato",
+                                                       "legato",
+                                                       "distortion",
+                                                       "overdrive",
+                                                       "harmonics",
+                                                       "jazz_tone",
+                                                       "handbells_swing",
+                                                       "handbells_swing_up",
+                                                       "handbells_swing_down",
+                                                       "handbells_echo_1",
+                                                       "handbells_echo_2",
+                                                       "handbells_damp",
+                                                       "handbells_lv",
+                                                       "handbells_r"};
             return tokens;
         }
         case PType::PLAY_COUNT_PRESET: {
-            static constexpr std::string_view tokens[] = {"xn", "nx", "playntimes", "nrepeats"};
+            static constexpr base::StrView tokens[] = {"xn", "nx", "playntimes", "nrepeats"};
             return tokens;
         }
         case PType::RH_TAPPING_SYMBOL: {
-            static constexpr std::string_view tokens[] = {"T", "plus"};
+            static constexpr base::StrView tokens[] = {"T", "plus"};
             return tokens;
         }
         case PType::SHARED_LABEL_ORIENTATION: {
-            static constexpr std::string_view tokens[] = {"vertical", "horizontal", "voice"};
+            static constexpr base::StrView tokens[] = {"vertical", "horizontal", "voice"};
             return tokens;
         }
         case PType::TEMPOCHANGE_TYPE: {
-            static constexpr std::string_view tokens[] = {"undefined",  "accelerando", "allargando",   "calando",
-                                                          "lentando",   "morendo",     "precipitando", "rallentando",
-                                                          "ritardando", "smorzando",   "sostenuto",    "stringendo"};
+            static constexpr base::StrView tokens[] = {"undefined",    "accelerando", "allargando", "calando",   "lentando",  "morendo",
+                                                       "precipitando", "rallentando", "ritardando", "smorzando", "sostenuto", "stringendo"};
             return tokens;
         }
         case PType::TEXT_PLACE: {
-            static constexpr std::string_view tokens[] = {"auto", "above", "below", "left"};
+            static constexpr base::StrView tokens[] = {"auto", "above", "below", "left"};
             return tokens;
         }
         case PType::TEXT_STYLE: {
-            static constexpr std::string_view tokens[] = {"default",
-                                                          "title",
-                                                          "subtitle",
-                                                          "composer",
-                                                          "poet",
-                                                          "translator",
-                                                          "frame",
-                                                          "instrument_excerpt",
-                                                          "instrument_long",
-                                                          "instrument_short",
-                                                          "instrument_change",
-                                                          "group_bracket",
-                                                          "header",
-                                                          "footer",
-                                                          "copyright",
-                                                          "page_number",
-                                                          "measure_number",
-                                                          "measure_number_alternate",
-                                                          "mmrest_range",
-                                                          "tempo",
-                                                          "tempo change",
-                                                          "metronome",
-                                                          "repeat_play_count",
-                                                          "repeat_left",
-                                                          "repeat_right",
-                                                          "rehearsal_mark",
-                                                          "system",
-                                                          "staff",
-                                                          "stave_sharing",
-                                                          "expression",
-                                                          "dynamics",
-                                                          "hairpin",
-                                                          "lyrics_odd",
-                                                          "lyrics_even",
-                                                          "harmony_a",
-                                                          "harmony_b",
-                                                          "harmony_roman",
-                                                          "harmony_nashville",
-                                                          "tuplet",
-                                                          "sticking",
-                                                          "fingering",
-                                                          "tab_fret_number",
-                                                          "guitar_fingering_lh",
-                                                          "guitar_fingering_rh",
-                                                          "hammer_on_pull_off",
-                                                          "string_number",
-                                                          "string_tunings",
-                                                          "fret_diagram_fingering",
-                                                          "fret_diagram_fret_number",
-                                                          "harp_pedal_diagram",
-                                                          "harp_pedal_text_diagram",
-                                                          "articulation",
-                                                          "jianpu_number",
-                                                          "textline",
-                                                          "system_textline",
-                                                          "noteline",
-                                                          "volta",
-                                                          "ottava",
-                                                          "glissando",
-                                                          "pedal",
-                                                          "bend",
-                                                          "let_ring",
-                                                          "whammy_bar",
-                                                          "palm_mute",
-                                                          "user_1",
-                                                          "user_2",
-                                                          "user_3",
-                                                          "user_4",
-                                                          "user_5",
-                                                          "user_6",
-                                                          "user_7",
-                                                          "user_8",
-                                                          "user_9",
-                                                          "user_10",
-                                                          "user_11",
-                                                          "user_12"};
+            static constexpr base::StrView tokens[] = {"default",
+                                                       "title",
+                                                       "subtitle",
+                                                       "composer",
+                                                       "poet",
+                                                       "translator",
+                                                       "frame",
+                                                       "instrument_excerpt",
+                                                       "instrument_long",
+                                                       "instrument_short",
+                                                       "instrument_change",
+                                                       "group_bracket",
+                                                       "header",
+                                                       "footer",
+                                                       "copyright",
+                                                       "page_number",
+                                                       "measure_number",
+                                                       "measure_number_alternate",
+                                                       "mmrest_range",
+                                                       "tempo",
+                                                       "tempo change",
+                                                       "metronome",
+                                                       "repeat_play_count",
+                                                       "repeat_left",
+                                                       "repeat_right",
+                                                       "rehearsal_mark",
+                                                       "system",
+                                                       "staff",
+                                                       "stave_sharing",
+                                                       "expression",
+                                                       "dynamics",
+                                                       "hairpin",
+                                                       "lyrics_odd",
+                                                       "lyrics_even",
+                                                       "harmony_a",
+                                                       "harmony_b",
+                                                       "harmony_roman",
+                                                       "harmony_nashville",
+                                                       "tuplet",
+                                                       "sticking",
+                                                       "fingering",
+                                                       "tab_fret_number",
+                                                       "guitar_fingering_lh",
+                                                       "guitar_fingering_rh",
+                                                       "hammer_on_pull_off",
+                                                       "string_number",
+                                                       "string_tunings",
+                                                       "fret_diagram_fingering",
+                                                       "fret_diagram_fret_number",
+                                                       "harp_pedal_diagram",
+                                                       "harp_pedal_text_diagram",
+                                                       "articulation",
+                                                       "jianpu_number",
+                                                       "textline",
+                                                       "system_textline",
+                                                       "noteline",
+                                                       "volta",
+                                                       "ottava",
+                                                       "glissando",
+                                                       "pedal",
+                                                       "bend",
+                                                       "let_ring",
+                                                       "whammy_bar",
+                                                       "palm_mute",
+                                                       "user_1",
+                                                       "user_2",
+                                                       "user_3",
+                                                       "user_4",
+                                                       "user_5",
+                                                       "user_6",
+                                                       "user_7",
+                                                       "user_8",
+                                                       "user_9",
+                                                       "user_10",
+                                                       "user_11",
+                                                       "user_12"};
             return tokens;
         }
         case PType::TIE_DOTS_PLACEMENT: {
-            static constexpr std::string_view tokens[] = {"auto", "before", "after"};
+            static constexpr base::StrView tokens[] = {"auto", "before", "after"};
             return tokens;
         }
         case PType::TIE_PLACEMENT: {
-            static constexpr std::string_view tokens[] = {"auto", "inside", "outside"};
+            static constexpr base::StrView tokens[] = {"auto", "inside", "outside"};
             return tokens;
         }
         case PType::TIMESIG_MARGIN: {
-            static constexpr std::string_view tokens[] = {"hangIntoMargin", "rightAlignToBarline", "createSpace"};
+            static constexpr base::StrView tokens[] = {"hangIntoMargin", "rightAlignToBarline", "createSpace"};
             return tokens;
         }
         case PType::TIMESIG_PLACEMENT: {
-            static constexpr std::string_view tokens[] = {"normal", "aboveStaves", "acrossStaves"};
+            static constexpr base::StrView tokens[] = {"normal", "aboveStaves", "acrossStaves"};
             return tokens;
         }
         case PType::TIMESIG_STYLE: {
-            static constexpr std::string_view tokens[] = {"normal", "narrow", "large"};
+            static constexpr base::StrView tokens[] = {"normal", "narrow", "large"};
             return tokens;
         }
         case PType::VELO_TYPE: {
-            static constexpr std::string_view tokens[] = {"offset", "user"};
+            static constexpr base::StrView tokens[] = {"offset", "user"};
             return tokens;
         }
         case PType::VIBRATO_LINE_TYPE: {
-            static constexpr std::string_view tokens[] = {"none", "guitarVibrato", "guitarVibratoWide", "vibratoSawtooth",
-                                                          "vibratoSawtoothWide"};
+            static constexpr base::StrView tokens[] = {"none", "guitarVibrato", "guitarVibratoWide", "vibratoSawtooth",
+                                                       "vibratoSawtoothWide"};
             return tokens;
         }
         case PType::VOICE_ASSIGNMENT: {
-            static constexpr std::string_view tokens[] = {"allInInstrument", "allInStaff", "currentVoiceOnly"};
+            static constexpr base::StrView tokens[] = {"allInInstrument", "allInStaff", "currentVoiceOnly"};
             return tokens;
         }
         case PType::ACTION_TYPE: {
-            static constexpr std::string_view tokens[] = {"undefined",
-                                                          "acciaccatura",
-                                                          "appoggiatura",
-                                                          "grace4",
-                                                          "grace16",
-                                                          "grace32",
-                                                          "grace8after",
-                                                          "grace16after",
-                                                          "grace32after",
-                                                          "beam-auto",
-                                                          "beam-none",
-                                                          "beam-break-left",
-                                                          "beam-join",
-                                                          "beam-break-inner-8th",
-                                                          "beam-break-inner-16th",
-                                                          "beam-feathered-accelerate",
-                                                          "beam-feathered-decelerate",
-                                                          "add-parentheses",
-                                                          "add-brackets",
-                                                          "insert-vbox",
-                                                          "insert-hbox",
-                                                          "insert-textframe",
-                                                          "insert-fretframe",
-                                                          "insert-staff-type-change",
-                                                          "insert-measure",
-                                                          "standard-bend",
-                                                          "pre-bend",
-                                                          "grace-note-bend",
-                                                          "slight-bend",
-                                                          "dive",
-                                                          "pre-dive",
-                                                          "dip",
-                                                          "scoop",
-                                                          "add-noteline",
-                                                          "toggle-system-lock",
-                                                          "toggle-page-lock"};
+            static constexpr base::StrView tokens[] = {"undefined",
+                                                       "acciaccatura",
+                                                       "appoggiatura",
+                                                       "grace4",
+                                                       "grace16",
+                                                       "grace32",
+                                                       "grace8after",
+                                                       "grace16after",
+                                                       "grace32after",
+                                                       "beam-auto",
+                                                       "beam-none",
+                                                       "beam-break-left",
+                                                       "beam-join",
+                                                       "beam-break-inner-8th",
+                                                       "beam-break-inner-16th",
+                                                       "beam-feathered-accelerate",
+                                                       "beam-feathered-decelerate",
+                                                       "add-parentheses",
+                                                       "add-brackets",
+                                                       "insert-vbox",
+                                                       "insert-hbox",
+                                                       "insert-textframe",
+                                                       "insert-fretframe",
+                                                       "insert-staff-type-change",
+                                                       "insert-measure",
+                                                       "standard-bend",
+                                                       "pre-bend",
+                                                       "grace-note-bend",
+                                                       "slight-bend",
+                                                       "dive",
+                                                       "pre-dive",
+                                                       "dip",
+                                                       "scoop",
+                                                       "add-noteline",
+                                                       "toggle-system-lock",
+                                                       "toggle-page-lock"};
             return tokens;
         }
         case PType::CAPO_TRANSPOSE_MODE: {
-            static constexpr std::string_view tokens[] = {"playback", "standard", "tab"};
+            static constexpr base::StrView tokens[] = {"playback", "standard", "tab"};
             return tokens;
         }
 
@@ -645,14 +657,14 @@ Value to_value(PType type, const PropertyValue &value) {
     switch (type) {
         case PType::UNDEFINED: return {};
         case PType::BOOL: return value.to_bool();
-        case PType::INT: return std::int64_t(value.to_int());
-        case PType::SIZE_T: return std::int64_t(value.value<size_t>());
+        case PType::INT: return base::i64(value.to_int());
+        case PType::SIZE_T: return base::i64(value.value<size_t>());
         case PType::INT_VEC: return int_list(value.value<std::vector<int>>());
         case PType::REAL: return value.to_double();
         case PType::SPATIUM: return value.value<Spatium>().val();
         case PType::ABSOLUTE: return value.to_double();
         case PType::TEMPO: return real_of(value);
-        case PType::STRING: return value.value<String>().to_std_string();
+        case PType::STRING: return value.value<String>().to_base_string();
         case PType::POINT: {
             const PointF point = value.value<PointF>();
             return Point{point.x(), point.y()};
@@ -671,7 +683,7 @@ Value to_value(PType type, const PropertyValue &value) {
         }
         case PType::COLOR: {
             const mu::engraving::Color color = value.value<mu::engraving::Color>();
-            return Color{std::uint8_t(color.red()), std::uint8_t(color.green()), std::uint8_t(color.blue()), std::uint8_t(color.alpha())};
+            return Color{base::u8(color.red()), base::u8(color.green()), base::u8(color.blue()), base::u8(color.alpha())};
         }
         case PType::FRACTION: {
             const mu::engraving::Fraction fraction = value.value<mu::engraving::Fraction>();
@@ -736,14 +748,14 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::ALIGN: return Enum{token_of(TConv::to_xml(value.value<Align>()))};
         case PType::ACCIDENTAL_ROLE: return Enum{token_of(TConv::to_xml(value.value<AccidentalRole>()))};
         case PType::HOOK_TYPE: return Enum{token_of(TConv::to_xml(value.value<HookType>()))};
-        case PType::ORNAMENT_SHOW_ACCIDENTAL: return std::int64_t(value.value<int>());
-        case PType::CLEF_TO_BARLINE_POS: return std::int64_t(value.value<int>());
-        case PType::SLUR_STYLE_TYPE: return std::int64_t(value.value<int>());
-        case PType::NOTELINE_PLACEMENT_TYPE: return std::int64_t(value.value<int>());
+        case PType::ORNAMENT_SHOW_ACCIDENTAL: return base::i64(value.value<int>());
+        case PType::CLEF_TO_BARLINE_POS: return base::i64(value.value<int>());
+        case PType::SLUR_STYLE_TYPE: return base::i64(value.value<int>());
+        case PType::NOTELINE_PLACEMENT_TYPE: return base::i64(value.value<int>());
         case PType::DRAW_PATH:
         case PType::GROUPS:
         case PType::PITCH_VALUES:
-        case PType::DURATION_TYPE_WITH_DOTS: return Opaque{std::string(opaque_name(type))};
+        case PType::DURATION_TYPE_WITH_DOTS: return Opaque{base::String(opaque_name(type))};
     }
     return {};
 }
@@ -754,25 +766,25 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *v = std::get_if<bool>(&value)) return PropertyValue(*v);
             return fail(ValueKind::BOOL);
         case PType::INT:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) {
-                if (!fits_int(*v)) return out_of_range(std::format("the int {}", *v));
+            if (const auto *v = std::get_if<base::i64>(&value)) {
+                if (!fits_int(*v)) return out_of_range(base::format("the int {}", *v));
                 return PropertyValue(int(*v));
             }
             return fail(ValueKind::INT);
         case PType::SIZE_T:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) {
-                if (*v < 0 || static_cast<std::uint64_t>(*v) > std::numeric_limits<std::size_t>::max()) {
-                    return out_of_range(std::format("the size {}", *v));
+            if (const auto *v = std::get_if<base::i64>(&value)) {
+                if (*v < 0 || static_cast<base::u64>(*v) > std::numeric_limits<base::usize>::max()) {
+                    return out_of_range(base::format("the size {}", *v));
                 }
                 return PropertyValue(size_t(*v));
             }
             return fail(ValueKind::INT);
         case PType::INT_VEC:
-            if (const auto *v = std::get_if<std::vector<std::int64_t>>(&value)) {
+            if (const auto *v = std::get_if<base::Vec<base::i64>>(&value)) {
                 std::vector<int> ints;
                 ints.reserve(v->size());
-                for (const std::int64_t entry : *v) {
-                    if (!fits_int(entry)) return out_of_range(std::format("the int {} in the list", entry));
+                for (const base::i64 entry : *v) {
+                    if (!fits_int(entry)) return out_of_range(base::format("the int {} in the list", entry));
                     ints.push_back(int(entry));
                 }
                 return PropertyValue(std::move(ints));
@@ -791,7 +803,9 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *v = std::get_if<double>(&value)) return PropertyValue(BeatsPerSecond(*v));
             return fail(ValueKind::REAL);
         case PType::STRING:
-            if (const auto *v = std::get_if<std::string>(&value)) return PropertyValue(muse::String::from_utf8(*v));
+            if (const auto *v = std::get_if<base::String>(&value)) {
+                return PropertyValue(muse::String::from_utf8(*v));
+            }
             return fail(ValueKind::STRING);
         case PType::POINT:
             if (const auto *v = std::get_if<Point>(&value)) return PropertyValue(PointF(v->x, v->y));
@@ -875,7 +889,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
         case PType::KEY:
             if (const auto *token = std::get_if<Enum>(&value)) {
                 // TConv names the engine's unset sentinel "invalid"; it is not a key a caller can pick.
-                if (token->token == "invalid") return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown token 'invalid'"});
+                if (token->token == "invalid") return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown token 'invalid'"});
                 return enum_value<Key>(token->token, Key::C);
             }
             return fail(ValueKind::ENUM);
@@ -1010,25 +1024,25 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *token = std::get_if<Enum>(&value)) return enum_value<HookType>(token->token, HookType::NONE);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_SHOW_ACCIDENTAL:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
+            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
             return fail(ValueKind::INT);
         case PType::CLEF_TO_BARLINE_POS:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
+            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
             return fail(ValueKind::INT);
         case PType::SLUR_STYLE_TYPE:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) return PropertyValue(SlurStyleType(*v));
+            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(SlurStyleType(*v));
             return fail(ValueKind::INT);
         case PType::NOTELINE_PLACEMENT_TYPE:
-            if (const auto *v = std::get_if<std::int64_t>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
+            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
             return fail(ValueKind::INT);
         case PType::DRAW_PATH:
         case PType::GROUPS:
         case PType::PITCH_VALUES:
         case PType::DURATION_TYPE_WITH_DOTS:
         case PType::UNDEFINED:
-            return std::unexpected(Error{ErrorCode::UNSUPPORTED, std::format("a {} value is read-only", opaque_name(type))});
+            return base::Unexpected(Error{ErrorCode::UNSUPPORTED, base::format("a {} value is read-only", opaque_name(type))});
     }
-    return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown property value type"});
+    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown property value type"});
 }
 
 } // namespace engrave::api

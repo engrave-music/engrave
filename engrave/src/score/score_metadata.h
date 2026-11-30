@@ -27,9 +27,10 @@
 
 #pragma once
 
-#include <optional>
-#include <string>
-#include <vector>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/string.h>
+#include <base/traits.h>
 
 #include "engrave/src/score/json.h"
 
@@ -42,26 +43,26 @@ namespace music {
 // an existing InstrumentTrackId in the score; this layer never derives names
 // or resource metadata from the score's Parts.
 struct MetadataTrack {
-    std::string part_id;
-    std::string instrument_id;
-    std::string type;
-    std::string name;
-    std::optional<std::string> sound_id;
-    std::optional<std::string> category;
-    std::optional<std::string> vendor;
+    base::String part_id;
+    base::String instrument_id;
+    base::String type;
+    base::String name;
+    base::Optional<base::String> sound_id;
+    base::Optional<base::String> category;
+    base::Optional<base::String> vendor;
 };
 
 // Audio stem descriptor and mix state for metadata track export.
 // Fields match upstream TrackAudioOutputParams; volumeDb is the upstream
 // volume_db_t value in decibels [-120..24].
 struct ScoreMetadataTrack {
-    std::int64_t track_id = 0;
-    std::string part_id;
-    std::string instrument_id;
+    base::i64 track_id = 0;
+    base::String part_id;
+    base::String instrument_id;
     // Part name and instrument/track name; a chord-symbol pseudo track has
     // chord_symbols == true and its mixer title as name.
-    std::string part_name;
-    std::string name;
+    base::String part_name;
+    base::String name;
     bool chord_symbols = false;
     double volume_db = 0.0;
     double balance = 0.0;
@@ -79,7 +80,7 @@ SortedJson score_metadata(mu::engraving::Score *score);
 
 // Emits score metadata with "tracks" populated from explicit track descriptors and
 // mix parameters. Returns an empty object when score is null.
-SortedJson score_metadata(mu::engraving::Score *score, const std::vector<ScoreMetadataTrack> &tracks);
+SortedJson score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks);
 
 // Same JSON as score_metadata(score), with "tracks" built from the supplied
 // descriptors. Every descriptor must reference an existing part in score and
@@ -95,17 +96,17 @@ SortedJson score_metadata(mu::engraving::Score *score, const std::vector<ScoreMe
 // Throws std::invalid_argument for a malformed/unknown part ID, an unknown
 // instrument ID, a duplicate pair, or non-empty tracks with a null score.
 // Excerpts are handled as documented for the base overload.
-SortedJson score_metadata(mu::engraving::Score *score, const std::vector<MetadataTrack> &tracks);
+SortedJson score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks);
 
-// Upstream webmscore titleFilenameSafe(), converted to UTF-8 std::string:
+// Upstream webmscore titleFilenameSafe(), converted to UTF-8 base::String:
 //   title.replace(/[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g, '_')
 // Runs of matching characters become one '_'. JS whitespace covers ASCII
 // whitespace plus U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
 // U+205F, U+3000 and U+FEFF. Matching is by Unicode code point, not UTF-8
 // byte. Returns an empty string when score is null.
-std::string score_title_filename_safe(const mu::engraving::Score *score);
+base::String score_title_filename_safe(const mu::engraving::Score *score);
 
-// Upstream NotationMeta::title(), converted to std::string. Returns an empty
+// Upstream NotationMeta::title(), converted to base::String. Returns an empty
 // string when score is null.
-std::string score_title(const mu::engraving::Score *score);
+base::String score_title(const mu::engraving::Score *score);
 } // namespace music

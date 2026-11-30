@@ -4,7 +4,6 @@
 //
 #include <algorithm>
 #include <barrier>
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -12,13 +11,21 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <span>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <tuple>
 #include <vector>
 
+#include <base/box.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/thread.h>
+#include <base/time.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <cairo/cairo.h>
 #include <gtest/gtest.h>
 
@@ -72,34 +79,48 @@ static_assert(F{max_fraction_term - 1, max_fraction_term} < F{1, 1});
 auto &g_resources = engrave::test::core_env().assets;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::vector<std::byte> bytes_of(std::string_view text) {
-    const auto *data = reinterpret_cast<const std::byte *>(text.data());
-    return {data, data + text.size()};
+using Prop = base::Pair<base::String, engrave::Value>;
+
+template <typename... Args>
+engrave::Batch make_batch(Args &&...ops) {
+    return engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::Op(base::forward<Args>(ops))...)};
 }
 
-std::string text_of(const std::vector<std::byte> &bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
+template <typename... Args>
+base::Vec<Prop> make_props(Args &&...props) {
+    return base::Vec<Prop>::of(base::forward<Args>(props)...);
+}
 
-std::string utf8_path(const std::filesystem::path &path) {
+base::Vec<base::u8> bytes_of(std::string_view text) {
+    return base::Vec<base::u8>::from_span(base::as_bytes(base::Span<const char>(text.data(), text.size())));
+}
+
+std::string text_of(base::Span<const base::u8> bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
+
+base::String utf8_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
     return {reinterpret_cast<const char *>(u8.data()), u8.size()};
 }
 
-std::string read_file(std::string_view path) { return engrave::fs::read_file_string(path).value_or(std::string{}); }
+std::string read_file(base::StrView path) {
+    const auto text = engrave::fs::read_file_string(path).value_or(base::String{});
+    return {text.data(), text.size()};
+}
 
 const std::filesystem::path &gp_data() {
     static const std::filesystem::path dir = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/guitarpro/tests/data";
     return dir;
 }
 
-std::unique_ptr<engrave::Document> treble_clef(const std::string &title = {}) {
-    auto document = g_engine->create_document({.template_id = "Treble_Clef", .title = title});
-    EXPECT_TRUE(document) << document.error().message;
-    return document ? std::move(*document) : nullptr;
+base::Box<engrave::Document> treble_clef(base::StrView title = {}) {
+    auto document = g_engine->create_document({.template_id = "Treble_Clef", .title = base::String(title)});
+    EXPECT_TRUE(document) << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
 std::string exported(engrave::Document &document, Format format) {
     auto bytes = document.export_score({.format = format});
-    EXPECT_TRUE(bytes) << bytes.error().message;
+    EXPECT_TRUE(bytes) << bytes.error().message.c_str();
     return bytes ? text_of(*bytes) : std::string{};
 }
 
@@ -194,7 +215,7 @@ std::vector<ExportedMidiNote> exported_midi_notes(const std::string &chords, Mid
     if (swing) xml += "<SystemText><swing unit=\"eighth\" ratio=\"75\"/><style>tempo</style><text>Swing</text></SystemText>";
     xml += chords + "</voice></Measure></Staff></Score></museScore>";
     auto document = g_engine->open(bytes_of(xml), {.format = Format::MSCX});
-    EXPECT_TRUE(document) << document.error().message;
+    EXPECT_TRUE(document) << document.error().message.c_str();
     if (!document) return {};
     const std::string midi = exported(**document, Format::MIDI);
 
@@ -283,7 +304,7 @@ TEST(Open, RejectsPreMuseScore4) {
         ASSERT_FALSE(result) << version;
         EXPECT_EQ(result.error().code, ErrorCode::UNSUPPORTED);
         EXPECT_NE(result.error().message.find("written by MuseScore " + version + "; scores from before MuseScore 4.6 are not supported"),
-                  std::string::npos);
+                  base::String::npos);
     }
 }
 
@@ -302,11 +323,11 @@ TEST(Open, StackingOrderSurvivesSaveAndReopen) {
     };
     const auto saved_twice = [&](int z) {
         auto first = g_engine->open(bytes_of(chord_score(z)), {.format = Format::MSCX});
-        EXPECT_TRUE(first) << first.error().message;
+        EXPECT_TRUE(first) << first.error().message.c_str();
         if (!first) return std::string{};
         const std::string once = exported(**first, Format::MSCX);
         auto second = g_engine->open(bytes_of(once), {.format = Format::MSCX});
-        EXPECT_TRUE(second) << second.error().message;
+        EXPECT_TRUE(second) << second.error().message.c_str();
         return second ? exported(**second, Format::MSCX) : std::string{};
     };
     EXPECT_NE(saved_twice(12600).find("<z>12600</z>"), std::string::npos);
@@ -319,7 +340,7 @@ TEST(Capabilities, ListsFormatsAndVersion) {
     const auto capabilities = g_engine->capabilities();
     EXPECT_FALSE(capabilities.engine_version.empty());
     EXPECT_EQ(capabilities.import_formats.size(), 7u);
-    EXPECT_EQ(capabilities.export_formats, (std::vector<Format>{Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI}));
+    EXPECT_EQ(capabilities.export_formats, base::Vec<Format>::of(Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI));
 }
 
 TEST(Templates, ListsCategoriesJsonInOrder) {
@@ -330,8 +351,8 @@ TEST(Templates, ListsCategoriesJsonInOrder) {
     EXPECT_EQ(templates.front().category, "General");
     muse::HashSet<std::string> ids;
     for (const auto &info : templates) {
-        EXPECT_TRUE(ids.insert(info.id).second) << "duplicate template id " << info.id;
-        EXPECT_TRUE(engrave::fs::is_regular_file(info.path)) << info.path;
+        EXPECT_TRUE(ids.insert(std::string(info.id.data(), info.id.size())).second) << "duplicate template id " << info.id.c_str();
+        EXPECT_TRUE(engrave::fs::is_regular_file(info.path)) << info.path.c_str();
         EXPECT_FALSE(info.category.empty());
     }
     EXPECT_TRUE(ids.contains("SATB_+_Organ"));
@@ -351,7 +372,7 @@ TEST(Create, FromTemplatePath) {
     const auto templates = g_engine->templates();
     ASSERT_FALSE(templates.empty());
     auto document = g_engine->create_document({.template_path = templates.back().path});
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
     EXPECT_EQ((*document)->revision(), 1u);
 }
 
@@ -514,11 +535,11 @@ TEST(Sniff, LooksPastByteOrderMarkAndProlog) {
 }
 
 TEST(Sniff, RejectsUnknownContent) {
-    EXPECT_EQ(engrave::sniff_format(""), std::nullopt);
-    EXPECT_EQ(engrave::sniff_format("hello"), std::nullopt);
-    EXPECT_EQ(engrave::sniff_format("<html><body/></html>"), std::nullopt);
-    EXPECT_EQ(engrave::sniff_format("<museScore"), std::nullopt) << "malformed XML";
-    EXPECT_EQ(engrave::sniff_format(std::string("PK\x03\x04", 4) + "not a zip"), std::nullopt);
+    EXPECT_EQ(engrave::sniff_format(""), base::nullopt);
+    EXPECT_EQ(engrave::sniff_format("hello"), base::nullopt);
+    EXPECT_EQ(engrave::sniff_format("<html><body/></html>"), base::nullopt);
+    EXPECT_EQ(engrave::sniff_format("<museScore"), base::nullopt) << "malformed XML";
+    EXPECT_EQ(engrave::sniff_format(std::string("PK\x03\x04", 4) + "not a zip"), base::nullopt);
     EXPECT_EQ(engrave::sniff_format("\x10"
                                     "FICHIER GUITAR"),
               Format::GUITAR_PRO)
@@ -530,24 +551,26 @@ TEST(Sniff, MapsExtensions) {
     EXPECT_EQ(engrave::format_from_extension("a.xml"), Format::MUSIC_XML);
     EXPECT_EQ(engrave::format_from_extension("a.kar"), Format::MIDI);
     EXPECT_EQ(engrave::format_from_extension("a.gtp"), Format::GUITAR_PRO);
-    EXPECT_EQ(engrave::format_from_extension("a.pdf"), std::nullopt);
-    EXPECT_EQ(engrave::format_from_extension("mscz"), std::nullopt);
+    EXPECT_EQ(engrave::format_from_extension("a.pdf"), base::nullopt);
+    EXPECT_EQ(engrave::format_from_extension("mscz"), base::nullopt);
 }
 
 TEST(Open, ReadsEveryImportFormatAtRevisionOne) {
     auto source = treble_clef("Round trip");
     ASSERT_TRUE(source);
     for (const auto format : {Format::MSCZ, Format::MXL, Format::MUSIC_XML, Format::MIDI}) {
+        const auto name = engrave::to_string(format);
+        const std::string_view name_sv(name.data(), name.size());
         auto document = g_engine->open(bytes_of(exported(*source, format)));
-        ASSERT_TRUE(document) << to_string(format) << ": " << document.error().message;
+        ASSERT_TRUE(document) << name_sv << ": " << document.error().message.c_str();
         EXPECT_EQ((*document)->revision(), 1u);
-        EXPECT_TRUE((*document)->diagnostics().empty()) << to_string(format);
+        EXPECT_TRUE((*document)->diagnostics().empty()) << name_sv;
     }
     auto mscx = g_engine->open(g_engine->templates().front().path);
-    ASSERT_TRUE(mscx) << mscx.error().message;
+    ASSERT_TRUE(mscx) << mscx.error().message.c_str();
     for (const char *name : {"bend.gp3", "heavy-accent.gp5", "sforzato.gpx", "sforzato.gp", "ptb-baseline.ptb"}) {
         auto document = g_engine->open(utf8_path(gp_data() / name));
-        EXPECT_TRUE(document) << name << ": " << document.error().message;
+        EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
     }
 }
 
@@ -565,7 +588,7 @@ TEST(Open, FallsBackToTheExtension) {
     auto document = g_engine->open(bytes_of("not xml"), {.filename_hint = "score.musicxml"});
     ASSERT_FALSE(document);
     EXPECT_EQ(document.error().code, ErrorCode::INVALID_INPUT);
-    EXPECT_NE(document.error().message.find("MusicXML"), std::string::npos) << document.error().message;
+    EXPECT_NE(document.error().message.find("MusicXML"), base::String::npos) << document.error().message.c_str();
 }
 
 TEST(Open, MusicXmlPartGroupsOnlyApplyWhenClosed) {
@@ -583,22 +606,24 @@ TEST(Open, MusicXmlPartGroupsOnlyApplyWhenClosed) {
         if (closed) xml += R"(<part-group number="1" type="stop"/>)";
         xml += body;
         auto document = g_engine->open(bytes_of(xml), {.format = Format::MUSIC_XML});
-        ASSERT_TRUE(document) << document.error().message;
+        ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = exported(**document, Format::MUSIC_XML);
         EXPECT_EQ(result.find("<group-symbol>bracket</group-symbol>") != std::string::npos, closed);
     }
 }
 
 TEST(Open, ReportsCallerErrors) {
-    const auto expect_error = [](const engrave::Result<std::unique_ptr<engrave::Document>> &result, ErrorCode code) {
+    const auto expect_error = [](const engrave::Result<base::Box<engrave::Document>> &result, ErrorCode code) {
         ASSERT_FALSE(result);
-        EXPECT_EQ(result.error().code, code) << result.error().message;
+        EXPECT_EQ(result.error().code, code) << result.error().message.c_str();
         EXPECT_FALSE(result.error().message.empty());
     };
-    expect_error(g_engine->open(std::span<const std::byte>{}), ErrorCode::INVALID_INPUT);
+    expect_error(g_engine->open(base::Span<const base::u8>{}), ErrorCode::INVALID_INPUT);
     expect_error(g_engine->open(bytes_of("hello")), ErrorCode::UNSUPPORTED_FORMAT);
     expect_error(g_engine->open(bytes_of("hello"), {.filename_hint = "notes.txt"}), ErrorCode::UNSUPPORTED_FORMAT);
-    expect_error(g_engine->open(std::vector<std::byte>(engrave::max_input_bytes + 1)), ErrorCode::RESOURCE_LIMIT);
+    base::Vec<base::u8> oversized_input;
+    oversized_input.resize(engrave::max_input_bytes + 1);
+    expect_error(g_engine->open(oversized_input), ErrorCode::RESOURCE_LIMIT);
     // Malformed XML has no root to sniff; only a file name makes it MusicXML.
     expect_error(g_engine->open(bytes_of("<score-partwise><part")), ErrorCode::UNSUPPORTED_FORMAT);
     expect_error(g_engine->open(bytes_of("<score-partwise><part"), {.filename_hint = "a.xml"}), ErrorCode::INVALID_INPUT);
@@ -608,7 +633,7 @@ TEST(Open, ReportsCallerErrors) {
 }
 
 TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
     const auto base = std::filesystem::temp_directory_path() / ("engrave-input-ceiling-" + std::to_string(stamp));
 
     struct Files {
@@ -630,9 +655,9 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
     ASSERT_TRUE(std::ofstream(files.xml, std::ios::binary).write(xml.data(), xml.size()));
 
     const auto opened = g_engine->open(utf8_path(files.xml));
-    ASSERT_TRUE(opened) << opened.error().message;
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
     EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
-    const auto bytes = g_engine->open(std::as_bytes(std::span(xml)));
+    const auto bytes = g_engine->open(base::as_bytes(base::Span<const char>(xml.data(), xml.size())));
     ASSERT_FALSE(bytes);
     EXPECT_EQ(bytes.error().code, ErrorCode::RESOURCE_LIMIT);
 
@@ -651,11 +676,11 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
     const auto oversized = g_engine->open(utf8_path(files.xml));
     ASSERT_FALSE(oversized);
     EXPECT_EQ(oversized.error().code, ErrorCode::RESOURCE_LIMIT);
-    EXPECT_NE(oversized.error().message.find(std::to_string(engrave::max_uncompressed_file_bytes)), std::string::npos);
+    EXPECT_NE(oversized.error().message.find(std::to_string(engrave::max_uncompressed_file_bytes)), base::String::npos);
 }
 
 TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
     auto path = std::filesystem::temp_directory_path() / ("engrave-musicxml-" + std::to_string(stamp) + ".musicxml");
 
     struct Cleanup {
@@ -675,7 +700,7 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
     ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(xml.data(), xml.size()));
     const auto check = [&](const engrave::OpenOptions &options) {
         const auto opened = g_engine->open(utf8_path(path), options);
-        ASSERT_TRUE(opened) << opened.error().message;
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
         EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
     };
     check({});
@@ -693,7 +718,7 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
 }
 
 TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
     const auto path = std::filesystem::temp_directory_path() / ("engrave-utf16-" + std::to_string(stamp) + ".mscx");
 
     struct Cleanup {
@@ -723,7 +748,7 @@ TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
         }
         ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(encoded.data(), encoded.size()));
         const auto opened = g_engine->open(utf8_path(path));
-        ASSERT_TRUE(opened) << opened.error().message;
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
         EXPECT_EQ((*opened)->outline()->measures.size(), original->outline()->measures.size());
     }
 }
@@ -738,7 +763,7 @@ TEST(Contract, ActiveEngineRejectsAnotherCreateAfterValidatingOptions) {
 }
 
 TEST(Contract, CallFromAnotherThreadAborts) {
-    EXPECT_DEATH(std::thread([] { std::ignore = g_engine->templates(); }).join(), "thread other than");
+    EXPECT_DEATH(base::Thread([] { base::ignore = g_engine->templates(); }).join(), "thread other than");
 }
 
 struct EngineLifecycle : ::testing::Test {
@@ -747,14 +772,14 @@ struct EngineLifecycle : ::testing::Test {
     void TearDown() override {
         auto &env = engrave::test::core_env();
         auto created = engrave::Engine::create({.resources = utf8_path(env.assets), .deterministic_ids = env.deterministic});
-        ASSERT_TRUE(created) << created.error().message;
-        env.set_engine(std::move(*created));
+        ASSERT_TRUE(created) << created.error().message.c_str();
+        env.set_engine(base::move(*created));
     }
 };
 
 using EngineLifecycleDeathTest = EngineLifecycle;
-constinit std::unique_ptr<engrave::Engine> engine_until_exit;
-constinit std::unique_ptr<engrave::Document> document_until_exit;
+constinit base::Box<engrave::Engine> engine_until_exit;
+constinit base::Box<engrave::Document> document_until_exit;
 
 TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessExit) {
     EXPECT_EXIT(
@@ -763,8 +788,8 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
             if (!engine) std::exit(EXIT_FAILURE);
             auto document = (*engine)->create_document({.template_id = "Treble_Clef"});
             if (!document) std::exit(EXIT_FAILURE);
-            document_until_exit = std::move(*document);
-            engine_until_exit = std::move(*engine);
+            document_until_exit = base::move(*document);
+            engine_until_exit = base::move(*engine);
             muse::settings()->begin_transaction();
             std::exit(EXIT_SUCCESS);
         },
@@ -774,8 +799,8 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
 TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
     const engrave::EngineOptions options{.resources = utf8_path(g_resources)};
     std::barrier rendezvous(2);
-    std::optional<ErrorCode> worker_error;
-    std::jthread worker([&] {
+    base::Optional<ErrorCode> worker_error;
+    base::Thread worker([&] {
         rendezvous.arrive_and_wait();
         auto result = engrave::Engine::create(options);
         if (!result) worker_error = result.error().code;
@@ -793,19 +818,20 @@ TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
 
 TEST_F(EngineLifecycle, FontFailureReleasesInitializedRuntime) {
     const auto bad_font = utf8_path(g_resources / "engraving/instruments/instruments.xml");
-    const auto failed = engrave::Engine::create({.resources = utf8_path(g_resources), .fonts = {bad_font}, .deterministic_ids = true});
+    const auto failed = engrave::Engine::create(
+        {.resources = utf8_path(g_resources), .fonts = base::Vec<base::String>::of(bad_font), .deterministic_ids = true});
     ASSERT_FALSE(failed);
     EXPECT_EQ(failed.error().code, ErrorCode::INVALID_INPUT);
     EXPECT_FALSE(mu::engraving::MScore::test_mode);
 
     const auto retried = engrave::Engine::create({.resources = utf8_path(g_resources)});
-    ASSERT_TRUE(retried) << retried.error().message;
+    ASSERT_TRUE(retried) << retried.error().message.c_str();
     EXPECT_TRUE((*retried)->runtime_fonts().empty());
 }
 
 TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
     namespace fs = std::filesystem;
-    const auto id = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto id = base::SteadyClock::now().since_epoch().as_ns();
     const auto alternate = fs::temp_directory_path() / ("engrave-cairo-restart-" + std::to_string(id));
     ASSERT_TRUE(fs::create_directory(alternate));
 
@@ -824,17 +850,17 @@ TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
     fs::copy_file(g_resources / "fonts/FreeSerif.ttf", alternate / roman, fs::copy_options::overwrite_existing);
     const auto render = [](const engrave::EngineOptions &options, std::string_view postscript_name) {
         auto engine = engrave::Engine::create(options);
-        ASSERT_TRUE(engine) << engine.error().message;
+        ASSERT_TRUE(engine) << engine.error().message.c_str();
         auto document = (*engine)->create_document({.template_id = "Treble_Clef", .title = "Cairo font restart"});
-        ASSERT_TRUE(document) << document.error().message;
+        ASSERT_TRUE(document) << document.error().message.c_str();
         const auto pdf = (*document)->render({.format = engrave::RenderFormat::PDF});
-        ASSERT_TRUE(pdf) << pdf.error().message;
+        ASSERT_TRUE(pdf) << pdf.error().message.c_str();
         EXPECT_NE(text_of(pdf->document).find(postscript_name), std::string::npos);
     };
 
     render({.resources = utf8_path(g_resources)}, "Edwin-Roman");
     render({.resources = utf8_path(alternate)}, "FreeSerif");
-    render({.resources = utf8_path(alternate), .fonts = {utf8_path(g_resources / roman)}}, "Edwin-Roman");
+    render({.resources = utf8_path(alternate), .fonts = base::Vec<base::String>::of(utf8_path(g_resources / roman))}, "Edwin-Roman");
 }
 
 TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
@@ -863,25 +889,25 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     using mu::engraving::sm_drumset;
 
     auto first = engrave::Engine::create({.resources = utf8_path(g_resources)});
-    ASSERT_TRUE(first) << first.error().message;
+    ASSERT_TRUE(first) << first.error().message.c_str();
     auto document = (*first)->create_document({.template_id = "Treble_Clef"});
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
     auto other = (*first)->create_document({.template_id = "Treble_Clef"});
-    ASSERT_TRUE(other) << other.error().message;
+    ASSERT_TRUE(other) << other.error().message.c_str();
     ASSERT_TRUE((*document)->page_count());
     first->reset();
 
     const auto before = (*document)->outline();
-    ASSERT_TRUE(before) << before.error().message;
-    const auto edited = (*document)->edit({.ops = {engrave::InsertMeasures{.count = 2}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    ASSERT_TRUE(before) << before.error().message.c_str();
+    const auto edited = (*document)->edit(make_batch(engrave::InsertMeasures{.count = 2}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection);
-    const auto measures = (*document)->query({.types = {"Measure"}});
-    ASSERT_TRUE(measures) << measures.error().message;
+    const auto measures = (*document)->query({.types = base::Vec<base::String>::of("Measure")});
+    ASSERT_TRUE(measures) << measures.error().message.c_str();
     EXPECT_EQ(measures->total, static_cast<std::size_t>(before->measure_count + 2));
     const auto saved = (*document)->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
-    EXPECT_DEATH(std::thread([&] { std::ignore = (*document)->outline(); }).join(), "thread other than");
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
+    EXPECT_DEATH(base::Thread([&] { base::ignore = (*document)->outline(); }).join(), "thread other than");
 
     document->reset();
     const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
@@ -897,26 +923,26 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     EXPECT_FALSE(MScore::test_mode);
 
     const auto second = engrave::Engine::create({.resources = utf8_path(g_resources)});
-    ASSERT_TRUE(second) << second.error().message;
+    ASSERT_TRUE(second) << second.error().message.c_str();
     EXPECT_FALSE(muse::settings()->items().contains(key));
     EXPECT_NO_THROW(muse::settings()->begin_transaction());
     muse::settings()->rollback_transaction();
     EXPECT_EQ(sm_drumset->percussion_panel_columns(), 8u);
     const auto reopened = (*second)->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto after = (*reopened)->outline();
-    ASSERT_TRUE(after) << after.error().message;
+    ASSERT_TRUE(after) << after.error().message.c_str();
     EXPECT_EQ(after->measure_count, before->measure_count + 2);
-    const auto edit_again = (*reopened)->edit({.ops = {engrave::InsertMeasures{.count = 1}}});
-    ASSERT_TRUE(edit_again) << edit_again.error().message;
+    const auto edit_again = (*reopened)->edit(make_batch(engrave::InsertMeasures{.count = 1}));
+    ASSERT_TRUE(edit_again) << edit_again.error().message.c_str();
     ASSERT_FALSE(edit_again->rejection);
     const auto render = (*reopened)->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(render) << render.error().message;
+    ASSERT_TRUE(render) << render.error().message.c_str();
     ASSERT_FALSE(render->pages.empty());
     EXPECT_NE(text_of(render->pages.front()).find("<svg"), std::string::npos);
 }
 
-std::unique_ptr<engrave::Document> notation_score(int bars, bool pickup = false, std::string_view part = {}) {
+base::Box<engrave::Document> notation_score(int bars, bool pickup = false, std::string_view part = {}) {
     constexpr std::string_view piano = R"(<Part id="1"><Staff/><trackName>Piano</trackName><Instrument id="piano">
 <instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel></Instrument></Part>)";
     std::string xml = R"(<museScore version="4.70"><Score><Division>480</Division>)";
@@ -930,8 +956,8 @@ std::unique_ptr<engrave::Document> notation_score(int bars, bool pickup = false,
     }
     xml += "</Staff></Score></museScore>";
     auto opened = g_engine->open(bytes_of(xml));
-    EXPECT_TRUE(opened) << opened.error().message;
-    return opened ? std::move(*opened) : nullptr;
+    EXPECT_TRUE(opened) << opened.error().message.c_str();
+    return opened ? base::move(*opened) : nullptr;
 }
 
 TEST(LiveEdit, InsertionShiftsOrdinalsAndSpannerEndpoints) {
@@ -940,14 +966,12 @@ TEST(LiveEdit, InsertionShiftsOrdinalsAndSpannerEndpoints) {
     ASSERT_TRUE(document);
     auto &score = harness::master_of(*document);
     const auto original_second = from_engine(score.last_measure()->eid());
-    const auto edited = document->edit({{
-        InsertMeasures{MeasureIndex{1}, 1},
-        EnterNotes{RelativePosition{{1}}, {1, 4}, {{62}}},
-        EnterNotes{RelativePosition{{2}}, {1, 4}, {{64}}},
-        AddSpanner{"HairPin", RelativePosition{{1}}, RelativePosition{{2}}, {}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited = document->edit(make_batch(InsertMeasures{MeasureIndex{1}, 1},
+                                                  EnterNotes{RelativePosition{{1}}, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
+                                                  EnterNotes{RelativePosition{{2}}, {1, 4}, base::Vec<Pitch>::of(Pitch{64})},
+                                                  AddSpanner{"HairPin", RelativePosition{{1}}, RelativePosition{{2}}, {}}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     EXPECT_EQ(edited->applied, 4u);
     EXPECT_EQ(from_engine(score.last_measure()->eid()), original_second);
     const auto *inserted = score.find_cr({1, 1}, 0);
@@ -969,12 +993,11 @@ TEST(LiveEdit, DeletingOrdinalRangeRetargetsTheFollowingEntry) {
     ASSERT_TRUE(document);
     auto &score = harness::master_of(*document);
     const auto original_last = from_engine(score.last_measure()->eid());
-    const auto edited = document->edit({{
-        RemoveMeasures{MeasureIndex{1}, MeasureIndex{2}},
-        EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, {{67}}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited =
+        document->edit(make_batch(RemoveMeasures{MeasureIndex{1}, MeasureIndex{2}},
+                                  EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{67})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     EXPECT_EQ(score.first_measure()->next_measure(), score.last_measure());
     EXPECT_EQ(from_engine(score.last_measure()->eid()), original_last);
     const auto *entered = score.find_cr({5, 4}, 0);
@@ -986,12 +1009,10 @@ TEST(LiveEdit, ExpandingMeterMakesNewOffsetsWritable) {
     using namespace engrave;
     auto document = notation_score(1);
     ASSERT_TRUE(document);
-    const auto edited = document->edit({{
-        SetTimeSig{MeasureIndex{0}, {5, 4}},
-        EnterNotes{RelativePosition{{0}, 0, 0, {1, 1}}, {1, 4}, {{70}}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited = document->edit(make_batch(
+        SetTimeSig{MeasureIndex{0}, {5, 4}}, EnterNotes{RelativePosition{{0}, 0, 0, {1, 1}}, {1, 4}, base::Vec<Pitch>::of(Pitch{70})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(*document);
     EXPECT_EQ(score.first_measure()->ticks(), mu::engraving::Fraction(5, 4));
     const auto *entered = score.find_cr({1, 1}, 0);
@@ -1005,25 +1026,25 @@ TEST(LiveEdit, ShrinkingMeterRejectsAFormerOnsetWithAtomicAndPrefixSemantics) {
         auto document = notation_score(1);
         ASSERT_TRUE(document);
         const auto revision = document->revision();
-        const auto edited = document->edit({{
-                                               SetTimeSig{MeasureIndex{0}, {3, 4}},
-                                               EnterNotes{RelativePosition{{0}, 0, 0, {3, 4}}, {1, 4}, {{62}}},
-                                           }},
-                                           {.mode = mode});
-        ASSERT_TRUE(edited) << edited.error().message;
+        const auto edited =
+            document->edit(make_batch(SetTimeSig{MeasureIndex{0}, {3, 4}},
+                                      EnterNotes{RelativePosition{{0}, 0, 0, {3, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}),
+                           {.mode = mode});
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
         ASSERT_TRUE(edited->rejection);
         EXPECT_EQ(edited->rejection->op_index, 1u);
         EXPECT_EQ(edited->rejection->error.code, ErrorCode::EDIT_REJECTED);
         EXPECT_TRUE(edited->rejection->error.message.starts_with("at:"));
-        EXPECT_NE(edited->rejection->error.message.find("offset"), std::string::npos);
+        EXPECT_NE(edited->rejection->error.message.find("offset"), base::String::npos);
         EXPECT_FALSE(edited->rejection->error.poisoned);
         const bool prefix = mode == EditMode::Prefix;
         EXPECT_EQ(edited->applied, prefix ? 1u : 0u);
         EXPECT_EQ(document->revision(), revision + prefix);
         auto &score = harness::master_of(*document);
         EXPECT_EQ(score.first_measure()->ticks(), prefix ? mu::engraving::Fraction(3, 4) : mu::engraving::Fraction(1, 1));
-        const auto retry = document->edit({{EnterNotes{RelativePosition{{0}, 0, 0, {1, 4}}, {1, 4}, {{65}}}}});
-        ASSERT_TRUE(retry) << retry.error().message;
+        const auto retry =
+            document->edit(make_batch(EnterNotes{RelativePosition{{0}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}));
+        ASSERT_TRUE(retry) << retry.error().message.c_str();
         EXPECT_FALSE(retry->rejection);
         const auto *entered = score.find_cr({1, 4}, 0);
         ASSERT_TRUE(entered && entered->is_chord());
@@ -1038,15 +1059,12 @@ TEST(LiveEdit, AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry) {
     auto &score = harness::master_of(*document);
     const auto original_part = harness::find_id(*document, "Part");
     const auto *original_staff = score.staff(0);
-    const auto edited = document->edit({{
-        AddPart{"violin", original_part},
-        AddStaff{OpRef{0, 0}},
-        SetKeySig{MeasureIndex{0}, 2, StaffIndex{2}},
-        EnterNotes{RelativePosition{{0}, 2}, {1, 4}, {{68}}},
-        EnterNotes{RelativePosition{{0}, 1}, {1, 4}, {{72}}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited =
+        document->edit(make_batch(AddPart{"violin", original_part}, AddStaff{OpRef{0, 0}}, SetKeySig{MeasureIndex{0}, 2, StaffIndex{2}},
+                                  EnterNotes{RelativePosition{{0}, 2}, {1, 4}, base::Vec<Pitch>::of(Pitch{68})},
+                                  EnterNotes{RelativePosition{{0}, 1}, {1, 4}, base::Vec<Pitch>::of(Pitch{72})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     ASSERT_EQ(score.nstaves(), 3u);
     EXPECT_EQ(score.staff(2), original_staff);
     EXPECT_EQ(static_cast<int>(score.staff(2)->key({0, 1})), 2);
@@ -1056,8 +1074,8 @@ TEST(LiveEdit, AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry) {
         ASSERT_TRUE(entered && entered->is_chord());
         EXPECT_EQ(mu::engraving::to_chord(entered)->notes().front()->pitch(), pitch);
     }
-    const auto removed = document->edit({{RemoveStaff{StaffIndex{1}}}});
-    ASSERT_TRUE(removed) << removed.error().message;
+    const auto removed = document->edit(make_batch(RemoveStaff{StaffIndex{1}}));
+    ASSERT_TRUE(removed) << removed.error().message.c_str();
     EXPECT_FALSE(removed->rejection);
     ASSERT_EQ(score.nstaves(), 2u);
     EXPECT_EQ(score.staff(1), original_staff);
@@ -1067,9 +1085,9 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     using namespace engrave;
     auto document = notation_score(2);
     ASSERT_TRUE(document);
-    const auto setup = document->edit({{AddPart{"violin"}, GenerateExcerpts{{OpRef{0, 0}}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel excerpt_scope{setup->ops[1].created[0]};
     ASSERT_TRUE(excerpt_scope.excerpt);
     auto &master = harness::master_of(*document);
@@ -1082,11 +1100,12 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     using mu::engraving::Sid;
     const auto master_width = master.style().style_d(Sid::PAGE_WIDTH);
     const auto edited = document->edit({
-        .ops = {EnterNotes{RelativePosition{{0}}, {1, 4}, {{69}}}, SetStyle{std::nullopt, "pageWidth", 9.0}},
+        .ops = base::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}}, {1, 4}, base::Vec<Pitch>::of(Pitch{69})}),
+                                 Op(SetStyle{base::nullopt, "pageWidth", 9.0})),
         .scope = excerpt_scope,
     });
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     for (const auto *chord : {excerpt->find_cr({0, 1}, 0), master.find_cr({0, 1}, 4)}) {
         ASSERT_TRUE(chord && chord->is_chord());
         EXPECT_EQ(mu::engraving::to_chord(chord)->notes().front()->pitch(), 69);
@@ -1096,19 +1115,15 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     EXPECT_EQ(master.style().style_d(Sid::PAGE_WIDTH), master_width);
     const auto revision = document->revision();
     const auto part = harness::find_id(*document, "Part", [&](const auto &object) { return object.score() == &master; });
-    for (const Op &op : std::vector<Op>{
-             SetProperty{master_rest, "visible", false},
-             EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, {{70}}},
-             InsertMeasures{{}, 1},
-             RemoveMeasures{MeasureIndex{0}, MeasureIndex{0}},
-             AddPart{"violin"},
-             RemovePart{part},
-             GenerateExcerpts{{part}},
-             SetStyle{ScoreSel{}, "pageWidth", 12.0},
-         }) {
+    const auto foreign_ops = base::Vec<Op>::of(
+        Op(SetProperty{master_rest, "visible", false}),
+        Op(EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{70})}),
+        Op(InsertMeasures{{}, 1}), Op(RemoveMeasures{MeasureIndex{0}, MeasureIndex{0}}), Op(AddPart{"violin"}), Op(RemovePart{part}),
+        Op(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}), Op(SetStyle{ScoreSel{}, "pageWidth", 12.0}));
+    for (const Op &op : foreign_ops) {
         const auto refused = document->edit(
             {
-                .ops = {SetStyle{std::nullopt, "pageWidth", 10.0}, op},
+                .ops = base::Vec<Op>::of(Op(SetStyle{base::nullopt, "pageWidth", 10.0}), op),
                 .scope = excerpt_scope,
             },
             {.mode = EditMode::Prefix});
@@ -1120,15 +1135,15 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     }
     const auto foreign_result = document->edit(
         {
-            .ops = {GenerateExcerpts{{part}}, SetProperty{OpRef{0, 0}, "visible", false}},
+            .ops = base::Vec<Op>::of(Op(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}), Op(SetProperty{OpRef{0, 0}, "visible", false})),
             .scope = ScoreSel{},
         },
         {.mode = EditMode::Prefix});
-    ASSERT_TRUE(foreign_result) << foreign_result.error().message;
+    ASSERT_TRUE(foreign_result) << foreign_result.error().message.c_str();
     ASSERT_TRUE(foreign_result->rejection);
     EXPECT_EQ(foreign_result->applied, 1u);
     EXPECT_EQ(foreign_result->rejection->op_index, 1u);
-    EXPECT_NE(foreign_result->rejection->error.message.find("different score"), std::string::npos);
+    EXPECT_NE(foreign_result->rejection->error.message.find("different score"), base::String::npos);
 
     const auto invalid_scope = document->edit({.ops = {}, .scope = ScoreSel{master_bar}});
     ASSERT_FALSE(invalid_scope);
@@ -1139,9 +1154,9 @@ TEST(LiveEdit, ForeignInsertBeforeLeavesBothScoresIntact) {
     using namespace engrave;
     auto document = notation_score(3);
     ASSERT_TRUE(document);
-    const auto setup = document->edit({{AddPart{"violin"}, GenerateExcerpts{{OpRef{0, 0}}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
 
     const auto score_shape = [](const mu::engraving::Score &score) {
         std::vector<ElementId> bars;
@@ -1166,7 +1181,7 @@ TEST(LiveEdit, ForeignInsertBeforeLeavesBothScoresIntact) {
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
         for (const auto *kind : {"VBox", "Measure"}) {
             SCOPED_TRACE(kind);
-            const auto edited = document->edit({{InsertMeasures{excerpt_before.first[1], 1, kind}}}, {.mode = mode});
+            const auto edited = document->edit(make_batch(InsertMeasures{excerpt_before.first[1], 1, kind}), {.mode = mode});
             ASSERT_FALSE(edited);
             EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
             EXPECT_EQ(edited.error().op_index, 0u);
@@ -1184,9 +1199,9 @@ TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
     using mu::engraving::Sid;
     auto document = notation_score(3);
     ASSERT_TRUE(document);
-    const auto setup = document->edit({{AddPart{"violin"}, GenerateExcerpts{{OpRef{0, 0}}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel scope{setup->ops[1].created[0]};
     ASSERT_TRUE(scope.excerpt);
     auto &master = harness::master_of(*document);
@@ -1196,9 +1211,10 @@ TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
     const auto revision = document->revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        for (const auto &op : std::vector<Op>{SetTimeSig{MeasureIndex{1}, {3, 4}}, SetRepeatBarlines{MeasureIndex{1}, true}}) {
-            const auto edited =
-                document->edit({.ops = {SetStyle{std::nullopt, "pageWidth", width + 1}, op}, .scope = scope}, {.mode = mode});
+        const auto ops = base::Vec<Op>::of(Op(SetTimeSig{MeasureIndex{1}, {3, 4}}), Op(SetRepeatBarlines{MeasureIndex{1}, true}));
+        for (const auto &op : ops) {
+            const auto edited = document->edit(
+                {.ops = base::Vec<Op>::of(Op(SetStyle{base::nullopt, "pageWidth", width + 1}), op), .scope = scope}, {.mode = mode});
             ASSERT_FALSE(edited);
             EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
             EXPECT_EQ(edited.error().op_index, 1u);
@@ -1219,9 +1235,9 @@ TEST(LiveEdit, ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard) {
     auto document = notation_score(2);
     ASSERT_TRUE(document);
     const auto master_part = harness::find_id(*document, "Part");
-    const auto setup = document->edit({{GenerateExcerpts{{master_part}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{master_part})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel scope{setup->ops[0].created[0]};
     ASSERT_TRUE(scope.excerpt);
     auto &master = harness::master_of(*document);
@@ -1229,29 +1245,29 @@ TEST(LiveEdit, ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard) {
     auto *excerpt = master.score_list().back();
     const auto excerpt_part = harness::find_id(*document, "Part", [&](const auto &object) { return object.score() == excerpt; });
 
-    const auto added = document->edit({.ops = {AddStaff{excerpt_part}}, .scope = scope});
-    ASSERT_TRUE(added) << added.error().message;
-    ASSERT_FALSE(added->rejection) << added->rejection->error.message;
+    const auto added = document->edit({.ops = base::Vec<Op>::of(Op(AddStaff{excerpt_part})), .scope = scope});
+    ASSERT_TRUE(added) << added.error().message.c_str();
+    ASSERT_FALSE(added->rejection) << added->rejection->error.message.c_str();
     EXPECT_EQ(excerpt->nstaves(), 2u);
     EXPECT_EQ(master.nstaves(), 1u);
 
-    const auto removed = document->edit({.ops = {RemoveStaff{StaffIndex{1}}}, .scope = scope});
-    ASSERT_TRUE(removed) << removed.error().message;
-    ASSERT_FALSE(removed->rejection) << removed->rejection->error.message;
+    const auto removed = document->edit({.ops = base::Vec<Op>::of(Op(RemoveStaff{StaffIndex{1}})), .scope = scope});
+    ASSERT_TRUE(removed) << removed.error().message.c_str();
+    ASSERT_FALSE(removed->rejection) << removed->rejection->error.message.c_str();
     EXPECT_EQ(excerpt->nstaves(), 1u);
     EXPECT_EQ(master.nstaves(), 1u);
 
-    const auto guarded = document->edit({{AddStaff{master_part}}});
-    ASSERT_TRUE(guarded) << guarded.error().message;
+    const auto guarded = document->edit(make_batch(AddStaff{master_part}));
+    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
     ASSERT_TRUE(guarded->rejection);
     EXPECT_EQ(guarded->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
-    EXPECT_NE(guarded->rejection->error.message.find("does not survive a save"), std::string::npos);
+    EXPECT_NE(guarded->rejection->error.message.find("does not survive a save"), base::String::npos);
     EXPECT_EQ(guarded->applied, 0u);
 
     const auto saved = document->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
     const auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto scores = harness::master_of(**reopened).score_list();
     ASSERT_EQ(scores.size(), 2u);
     for (auto *score : scores) EXPECT_EQ(score->nstaves(), 1u);
@@ -1272,7 +1288,7 @@ TEST(LiveEdit, MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRest
 <Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
 </Staff></Score></museScore>)";
     const auto document = g_engine->open(bytes_of(source));
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
     auto &score = harness::master_of(**document);
     ASSERT_TRUE((*document)->render({.format = RenderFormat::SVG}));
     auto *first = score.first_measure();
@@ -1282,12 +1298,11 @@ TEST(LiveEdit, MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRest
     ASSERT_NE(rest_run, nullptr);
     ASSERT_EQ(rest_run->mm_rest_count(), 3);
 
-    const auto edited = (*document)->edit({{
-        EnterNotes{RelativePosition{{2}, 0, 0, {1, 4}}, {1, 4}, {{67}}},
-        SetLayoutBreak{MeasureIndex{3}, "line", true},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited =
+        (*document)->edit(make_batch(EnterNotes{RelativePosition{{2}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{67})},
+                                     SetLayoutBreak{MeasureIndex{3}, "line", true}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     const auto *second = first->next_measure();
     const auto *third = second->next_measure();
     ASSERT_EQ(third->tick(), Tick(2, 1));
@@ -1309,26 +1324,20 @@ TEST(LiveEdit, MarkingsAndLinesUseTheRequestedOnsetAndTrack) {
     const RelativePosition second{{0}, 0, 0, {1, 4}};
     const RelativePosition line_start{{0}, 0, 1, {0, 1}};
     const RelativePosition line_end{{0}, 0, 1, {1, 4}};
-    const auto edited = document->edit({{
-        EnterNotes{first, {1, 4}, {{60}}},
-        EnterNotes{second, {1, 4}, {{62}}},
-        Add{first, "Articulation", {{"symbol", Enum{"articStaccatoAbove"}}}},
-        Add{line_start, "Dynamic", {{"DYNAMIC_TYPE", Enum{"ff"}}}},
-        Add{first, "Fermata", {{"symbol", Enum{"fermataAbove"}}}},
-        Add{first, "Harmony", {{"text", "Dm"}}},
-        Add{first, "StaffText", {{"text", "dolce"}}},
-        Add{first, "Tempo", {{"text", "Vivace"}}},
-        Add{first, "Expression", {{"text", "sempre"}}},
-        AddText{second, "staff", "second beat"},
-        InsertClef{second, "F"},
-        AddSpanner{"Slur", first, second, {}},
-        AddSpanner{"HairPin", line_start, line_end, {}},
-        InsertMeasures{{}, 1},
-        AddSpannerToBarEnd{"TextLine", line_start, {MeasureIndex{1}}, {}},
-        AddSpannerToBarEnd{"Pedal", first, {OpRef{13, 0}}, {}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message;
+    const auto edited = document->edit(
+        make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
+                   Add{first, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})},
+                   Add{line_start, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})},
+                   Add{first, "Fermata", make_props(Prop{"symbol", Enum{"fermataAbove"}})},
+                   Add{first, "Harmony", make_props(Prop{"text", base::String("Dm")})},
+                   Add{first, "StaffText", make_props(Prop{"text", base::String("dolce")})},
+                   Add{first, "Tempo", make_props(Prop{"text", base::String("Vivace")})},
+                   Add{first, "Expression", make_props(Prop{"text", base::String("sempre")})}, AddText{second, "staff", "second beat"},
+                   InsertClef{second, "F"}, AddSpanner{"Slur", first, second, {}}, AddSpanner{"HairPin", line_start, line_end, {}},
+                   InsertMeasures{{}, 1}, AddSpannerToBarEnd{"TextLine", line_start, {MeasureIndex{1}}, {}},
+                   AddSpannerToBarEnd{"Pedal", first, {OpRef{13, 0}}, {}}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(*document);
     const auto *chord = mu::engraving::to_chord(score.find_cr({0, 1}, 0));
     EXPECT_EQ(chord->articulations().size(), 1u);
@@ -1356,9 +1365,10 @@ TEST(LiveEdit, ExplicitSegmentAnchorsWorkWithOtherReferenceTypes) {
     ASSERT_TRUE(document);
     const RelativePosition first{{0}, 0, 1, {0, 1}};
     const RelativePosition second{{0}, 0, 1, {1, 4}};
-    const auto setup = document->edit({{EnterNotes{first, {1, 4}, {{60}}}, EnterNotes{second, {1, 4}, {{62}}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+                                                 EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     ASSERT_TRUE(setup->ops[1].created[0]);
 
     auto &score = harness::master_of(*document);
@@ -1366,18 +1376,14 @@ TEST(LiveEdit, ExplicitSegmentAnchorsWorkWithOtherReferenceTypes) {
     const Address first_segment = SegmentAddress{bar_id, 0, 1, {0, 1}, "ChordRest"};
     const Address second_segment = SegmentAddress{bar_id, 0, 1, {1, 4}, "ChordRest"};
     const ElementId second_chord = *setup->ops[1].created[0];
-    const auto edited = document->edit({{
-        Add{first_segment, "Articulation", {{"symbol", Enum{"articStaccatoAbove"}}}},
-        Add{first_segment, "Dynamic", {{"DYNAMIC_TYPE", Enum{"ff"}}}},
-        AddSpanner{"Slur", first_segment, second_chord, {}},
-        AddSpanner{"Slur", first, second_segment, {}},
-        AddSpanner{"HairPin", first_segment, second, {}},
-        AddSpanner{"HairPin", first, second_segment, {}},
-        AddSpanner{"HairPin", first_segment, second_chord, {}},
-        AddSpannerToBarEnd{"TextLine", first_segment, {MeasureIndex{1}}, {}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message;
+    const auto edited = document->edit(make_batch(
+        Add{first_segment, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})},
+        Add{first_segment, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})}, AddSpanner{"Slur", first_segment, second_chord, {}},
+        AddSpanner{"Slur", first, second_segment, {}}, AddSpanner{"HairPin", first_segment, second, {}},
+        AddSpanner{"HairPin", first, second_segment, {}}, AddSpanner{"HairPin", first_segment, second_chord, {}},
+        AddSpannerToBarEnd{"TextLine", first_segment, {MeasureIndex{1}}, {}}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message.c_str();
     const auto *first_chord = score.find_cr({0, 1}, 1);
     ASSERT_TRUE(first_chord && first_chord->is_chord());
     EXPECT_EQ(mu::engraving::to_chord(first_chord)->articulations().size(), 1u);
@@ -1408,19 +1414,21 @@ TEST(NotationEdits, ReversedSlursRejectWithoutMutation) {
     ASSERT_TRUE(document);
     const RelativePosition first{{0}};
     const RelativePosition second{{0}, 0, 0, {1, 4}};
-    const auto setup = document->edit({{EnterNotes{first, {1, 4}, {{60}}}, EnterNotes{second, {1, 4}, {{62}}}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+                                                 EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     ASSERT_TRUE(setup->ops[0].created[0] && setup->ops[1].created[0]);
     const auto bar_id = from_engine(harness::master_of(*document).first_measure()->eid());
     const Address explicit_second = SegmentAddress{bar_id, 0, 0, {1, 4}, "ChordRest"};
     const auto revision = document->revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        for (const auto &op : {AddSpanner{"Slur", second, first, {}}, AddSpanner{"Slur", explicit_second, first, {}},
-                               AddSpanner{"Slur", *setup->ops[1].created[0], *setup->ops[0].created[0], {}}}) {
-            const auto edited = document->edit({{op}}, {.mode = mode});
-            ASSERT_TRUE(edited) << edited.error().message;
+        const auto ops = base::Vec<AddSpanner>::of(AddSpanner{"Slur", second, first, {}}, AddSpanner{"Slur", explicit_second, first, {}},
+                                                   AddSpanner{"Slur", *setup->ops[1].created[0], *setup->ops[0].created[0], {}});
+        for (const auto &op : ops) {
+            const auto edited = document->edit(make_batch(op), {.mode = mode});
+            ASSERT_TRUE(edited) << edited.error().message.c_str();
             ASSERT_TRUE(edited->rejection);
             EXPECT_EQ(edited->rejection->error.code, ErrorCode::EDIT_REJECTED);
             EXPECT_EQ(edited->rejection->op_index, 0u);
@@ -1444,17 +1452,14 @@ TEST(LiveEdit, FailedAnchorLookupsLeaveTheSegmentListIntact) {
     const RelativePosition first{{0}};
     const RelativePosition absent{{0}, 0, 0, {1, 2}};
     const RelativePosition empty_voice{{1}, 0, 1};
-    for (const Op &op : std::vector<Op>{
-             Add{absent, "Dynamic", {{"DYNAMIC_TYPE", Enum{"ff"}}}},
-             Add{first, "Articulation", {{"symbol", Enum{"articStaccatoAbove"}}}},
-             AddSpanner{"Slur", first, empty_voice, {}},
-             AddSpanner{"HairPin", first, absent, {}},
-             AddSpannerToBarEnd{"HairPin", absent, {MeasureIndex{1}}, {}},
-             InsertClef{absent, "F"},
-             AddText{absent, "staff", "missing"},
-         }) {
-        const auto edited = document->edit({{op}});
-        ASSERT_TRUE(edited) << edited.error().message;
+    const auto failed_ops = base::Vec<Op>::of(Op(Add{absent, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})}),
+                                              Op(Add{first, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})}),
+                                              Op(AddSpanner{"Slur", first, empty_voice, {}}), Op(AddSpanner{"HairPin", first, absent, {}}),
+                                              Op(AddSpannerToBarEnd{"HairPin", absent, {MeasureIndex{1}}, {}}), Op(InsertClef{absent, "F"}),
+                                              Op(AddText{absent, "staff", "missing"}));
+    for (const Op &op : failed_ops) {
+        const auto edited = document->edit(make_batch(op));
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
         ASSERT_TRUE(edited->rejection);
         EXPECT_EQ(edited->applied, 0u);
         EXPECT_EQ(edited->rejection->op_index, 0u);
@@ -1467,10 +1472,10 @@ TEST(LiveEdit, FailedAnchorLookupsLeaveTheSegmentListIntact) {
     // Two ChordRest segments can share an onset. The edit must not choose by list order.
     auto *duplicate = mu::engraving::Factory::create_segment(first_bar, SegmentType::CHORD_REST, {0, 1});
     first_bar->add(duplicate);
-    const auto edited = document->edit({{Add{first, "StaffText", {{"text", "ambiguous"}}}}});
-    ASSERT_TRUE(edited) << edited.error().message;
+    const auto edited = document->edit(make_batch(Add{first, "StaffText", make_props(Prop{"text", base::String("ambiguous")})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_TRUE(edited->rejection);
-    EXPECT_NE(edited->rejection->error.message.find("more than one"), std::string::npos);
+    EXPECT_NE(edited->rejection->error.message.find("more than one"), base::String::npos);
     EXPECT_TRUE(duplicate->annotations().empty());
     EXPECT_TRUE(first_bar->first(SegmentType::CHORD_REST)->annotations().empty());
 }
@@ -1479,13 +1484,14 @@ TEST(LiveEdit, AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch) {
     using namespace engrave;
     using mu::engraving::SegmentType;
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        for (const Op &op :
-             std::vector<Op>{EnterNotes{RelativePosition{{0}, 0}, {1, 4}, {{65}}}, EnterDrums{RelativePosition{{0}, 1}, {1, 4}, {{38}}}}) {
+        const auto ops = base::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}, 0}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}),
+                                           Op(EnterDrums{RelativePosition{{0}, 1}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+        for (const Op &op : ops) {
             auto document = notation_score(2);
             ASSERT_TRUE(document);
-            const auto setup = document->edit({{AddPart{"drumset"}}});
-            ASSERT_TRUE(setup) << setup.error().message;
-            ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+            const auto setup = document->edit(make_batch(AddPart{"drumset"}));
+            ASSERT_TRUE(setup) << setup.error().message.c_str();
+            ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
             auto *bar = harness::master_of(*document).first_measure();
             auto *original = bar->first(SegmentType::CHORD_REST);
             ASSERT_TRUE(original->element(0) && original->element(0)->is_rest());
@@ -1495,8 +1501,8 @@ TEST(LiveEdit, AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch) {
             auto *duplicate = mu::engraving::Factory::create_segment(bar, SegmentType::CHORD_REST, {0, 1});
             bar->add(duplicate);
             const auto revision = document->revision();
-            const auto result = document->edit({{op}}, {.mode = mode});
-            ASSERT_TRUE(result) << result.error().message;
+            const auto result = document->edit(make_batch(op), {.mode = mode});
+            ASSERT_TRUE(result) << result.error().message.c_str();
             ASSERT_TRUE(result->rejection);
             EXPECT_EQ(result->rejection->error.code, ErrorCode::EDIT_REJECTED);
             EXPECT_EQ(result->rejection->error.message, "at: more than one ChordRest segment matches this onset");
@@ -1518,9 +1524,10 @@ TEST(LiveEdit, AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch) {
                 EXPECT_EQ(duplicate->element(4), nullptr);
             }
             EXPECT_EQ(score.first_measure()->find_segment(SegmentType::CHORD_REST, {1, 4}), nullptr);
-            const auto retry = document->edit({{EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, {{65}}}}}, {.mode = mode});
-            ASSERT_TRUE(retry) << retry.error().message;
-            ASSERT_FALSE(retry->rejection) << retry->rejection->error.message;
+            const auto retry = document->edit(
+                make_batch(EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}), {.mode = mode});
+            ASSERT_TRUE(retry) << retry.error().message.c_str();
+            ASSERT_FALSE(retry->rejection) << retry->rejection->error.message.c_str();
             const auto *chord = score.find_cr({5, 4}, 0);
             ASSERT_TRUE(chord && chord->is_chord());
             EXPECT_EQ(mu::engraving::to_chord(chord)->notes().front()->pitch(), 65);
@@ -1539,31 +1546,32 @@ TEST(LiveEdit, OutOfRangeOrdinalsAndUnrepresentableTicksRejectTheStep) {
     struct Case {
         Op op;
         std::string_view field;
-        std::optional<PositionError> position;
+        base::Optional<PositionError> position;
     };
 
     // The fixture has three measures and one staff.
-    for (const auto &[op, field, position] : std::vector<Case>{
-             {SetLayoutBreak{MeasureIndex{3}, "line", true}, "measure:", PositionError{Kind::MEASURE, "measure", 3, 3}},
-             {SetKeySig{MeasureIndex{0}, 2, StaffIndex{1}}, "staff:", PositionError{Kind::STAFF, "staff", 1, 1}},
-             {EnterNotes{RelativePosition{{7}}, {1, 4}, {{65}}}, "at:", PositionError{Kind::MEASURE, "at", 7, 3}},
-             {EnterNotes{RelativePosition{{0}, 1}, {1, 4}, {{65}}}, "at:", PositionError{Kind::STAFF, "at", 1, 1}},
-             {AddSpannerToBarEnd{"HairPin", RelativePosition{}, {MeasureIndex{4}}, {}}, "end:", PositionError{Kind::MEASURE, "end", 4, 3}},
-             {EnterNotes{RelativePosition{{0}, 0, 4}, {1, 4}, {{65}}}, "at:", PositionError{Kind::VOICE, "at", 4, 4}},
-             {EnterNotes{RelativePosition{{2}, 0, 0, {1, max_term}}, {1, 4}, {{65}}}, "at:", std::nullopt},
-         }) {
-        const auto edited = document->edit({{op}});
-        ASSERT_TRUE(edited) << edited.error().message;
+    const auto cases = base::Vec<Case>::of(
+        Case{SetLayoutBreak{MeasureIndex{3}, "line", true}, "measure:", PositionError{Kind::MEASURE, "measure", 3, 3}},
+        Case{SetKeySig{MeasureIndex{0}, 2, StaffIndex{1}}, "staff:", PositionError{Kind::STAFF, "staff", 1, 1}},
+        Case{EnterNotes{RelativePosition{{7}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::MEASURE, "at", 7, 3}},
+        Case{EnterNotes{RelativePosition{{0}, 1}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::STAFF, "at", 1, 1}},
+        Case{AddSpannerToBarEnd{"HairPin", RelativePosition{}, {MeasureIndex{4}}, {}}, "end:", PositionError{Kind::MEASURE, "end", 4, 3}},
+        Case{EnterNotes{RelativePosition{{0}, 0, 4}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})},
+             "at:", PositionError{Kind::VOICE, "at", 4, 4}},
+        Case{EnterNotes{RelativePosition{{2}, 0, 0, {1, max_term}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", base::nullopt});
+    for (const auto &[op, field, position] : cases) {
+        const auto edited = document->edit(make_batch(op));
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
         ASSERT_TRUE(edited->rejection);
         const auto &error = edited->rejection->error;
         EXPECT_EQ(error.code, ErrorCode::EDIT_REJECTED);
-        EXPECT_TRUE(error.message.starts_with(field)) << error.message;
-        ASSERT_EQ(error.position.has_value(), position.has_value()) << error.message;
+        EXPECT_TRUE(error.message.starts_with(field)) << error.message.c_str();
+        ASSERT_EQ(error.position.has_value(), position.has_value()) << error.message.c_str();
         if (position) {
-            EXPECT_EQ(error.position->kind, position->kind) << error.message;
-            EXPECT_EQ(error.position->field, position->field) << error.message;
-            EXPECT_EQ(error.position->index, position->index) << error.message;
-            EXPECT_EQ(error.position->count, position->count) << error.message;
+            EXPECT_EQ(error.position->kind, position->kind) << error.message.c_str();
+            EXPECT_EQ(error.position->field, position->field) << error.message.c_str();
+            EXPECT_EQ(error.position->index, position->index) << error.message.c_str();
+            EXPECT_EQ(error.position->count, position->count) << error.message.c_str();
         }
         EXPECT_EQ(edited->applied, 0u);
         EXPECT_EQ(document->revision(), revision);
@@ -1574,12 +1582,10 @@ TEST(LiveEdit, DrumEntryUsesTheNewPercussionStaffAtAMeasureOffset) {
     using namespace engrave;
     auto document = notation_score(2);
     ASSERT_TRUE(document);
-    const auto edited = document->edit({{
-        AddPart{"drumset"},
-        EnterDrums{RelativePosition{{1}, 1, 0, {1, 2}}, {1, 4}, {{38}}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message;
+    const auto edited = document->edit(
+        make_batch(AddPart{"drumset"}, EnterDrums{RelativePosition{{1}, 1, 0, {1, 2}}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(*document);
     ASSERT_EQ(score.nstaves(), 2u);
     const auto *entered = score.find_cr({3, 2}, 4);
@@ -1592,21 +1598,15 @@ TEST(LiveEdit, StaticSelectorErrorsDoNotStartABatch) {
     auto document = notation_score(1);
     ASSERT_TRUE(document);
     const auto revision = document->revision();
-    for (const Op &op : std::vector<Op>{
-             SetTimeSig{MeasureIndex{-1}, {3, 4}},
-             RemoveStaff{StaffIndex{-1}},
-             Remove{MeasureIndex{0}},
-             Remove{StaffIndex{0}},
-             Remove{RelativePosition{}},
-             EnterNotes{RelativePosition{{-1}}, {1, 4}, {}},
-             EnterNotes{RelativePosition{{0}, -1}, {1, 4}, {}},
-             EnterNotes{RelativePosition{{0}, 0, -1}, {1, 4}, {}},
-             EnterNotes{RelativePosition{{0}, 0, 0, {1, 0}}, {1, 4}, {}},
-             EnterNotes{RelativePosition{{0}, 0, 0, {-1, 4}}, {1, 4}, {}},
-             EnterNotes{RelativePosition{{0}, 0, 0, {1, max_fraction_term}}, {1, 4}, {}},
-             AddSpannerToBarEnd{"HairPin", RelativePosition{}, {OpRef{3, 0}}, {}},
-         }) {
-        const auto edited = document->edit({{InsertMeasures{{}, 1}, op}}, {.mode = EditMode::Prefix});
+    const auto invalid_ops = base::Vec<Op>::of(
+        Op(SetTimeSig{MeasureIndex{-1}, {3, 4}}), Op(RemoveStaff{StaffIndex{-1}}), Op(Remove{MeasureIndex{0}}), Op(Remove{StaffIndex{0}}),
+        Op(Remove{RelativePosition{}}), Op(EnterNotes{RelativePosition{{-1}}, {1, 4}, {}}),
+        Op(EnterNotes{RelativePosition{{0}, -1}, {1, 4}, {}}), Op(EnterNotes{RelativePosition{{0}, 0, -1}, {1, 4}, {}}),
+        Op(EnterNotes{RelativePosition{{0}, 0, 0, {1, 0}}, {1, 4}, {}}), Op(EnterNotes{RelativePosition{{0}, 0, 0, {-1, 4}}, {1, 4}, {}}),
+        Op(EnterNotes{RelativePosition{{0}, 0, 0, {1, max_fraction_term}}, {1, 4}, {}}),
+        Op(AddSpannerToBarEnd{"HairPin", RelativePosition{}, {OpRef{3, 0}}, {}}));
+    for (const Op &op : invalid_ops) {
+        const auto edited = document->edit(make_batch(InsertMeasures{{}, 1}, op), {.mode = EditMode::Prefix});
         ASSERT_FALSE(edited);
         EXPECT_EQ(edited.error().op_index, 1u);
         EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
@@ -1618,7 +1618,7 @@ TEST(LiveEdit, MasterOnlyDeletionAndChordRestAnchorsRejectInvalidTargets) {
     using namespace engrave;
     auto document = notation_score(2);
     ASSERT_TRUE(document);
-    ASSERT_TRUE(document->edit({{AddPart{"violin"}, GenerateExcerpts{{OpRef{0, 0}}}}}));
+    ASSERT_TRUE(document->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})})));
     const auto outline = document->outline();
     ASSERT_TRUE(outline);
     ASSERT_EQ(outline->excerpts.size(), 1u);
@@ -1631,19 +1631,21 @@ TEST(LiveEdit, MasterOnlyDeletionAndChordRestAnchorsRejectInvalidTargets) {
     const auto revision = document->revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        const auto removed = document->edit({{RemoveMeasures{excerpt_m0, excerpt_m1}}}, {.mode = mode});
+        const auto removed = document->edit(make_batch(RemoveMeasures{excerpt_m0, excerpt_m1}), {.mode = mode});
         ASSERT_FALSE(removed);
         EXPECT_EQ(removed.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_FALSE(removed.error().poisoned);
         EXPECT_EQ(document->revision(), revision);
     }
 
-    const auto non_cr = document->edit({{Add{SegmentAddress{master_m0, 0, 0, {0, 1}, "TimeSig"}, "Dynamic", {{"DYNAMIC_TYPE", "p"}}}}});
+    const auto non_cr = document->edit(make_batch(
+        Add{SegmentAddress{master_m0, 0, 0, {0, 1}, "TimeSig"}, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", base::String("p")})}));
     ASSERT_FALSE(non_cr);
     EXPECT_EQ(non_cr.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ(document->revision(), revision);
 
-    const auto neg_voice = document->edit({{EnterNotes{SegmentAddress{master_m0, 0, -1, {0, 1}, "ChordRest"}, {1, 4}, {{60}}}}});
+    const auto neg_voice = document->edit(
+        make_batch(EnterNotes{SegmentAddress{master_m0, 0, -1, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}));
     ASSERT_FALSE(neg_voice);
     EXPECT_EQ(neg_voice.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_FALSE(neg_voice.error().position.has_value());
@@ -1658,13 +1660,11 @@ TEST(NotationEdits, SegmentLinesReachPickupAndFinalBarlines) {
     const auto pickup = harness::find_id(*document, "Measure");
     const auto final =
         harness::find_id(*document, "Measure", [](const auto &object) { return mu::engraving::to_measure(&object)->tick() == Tick(1, 4); });
-    const auto result = document->edit({{
-        EnterNotes{SegmentAddress{pickup, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, {{60}}},
-        AddSpannerToBarEnd{"HairPin", OpRef{0, 0}, {final}, {}},
-        AddSpannerToBarEnd{"TextLine", OpRef{0, 0}, {pickup}, {}},
-    }});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(
+        make_batch(EnterNotes{SegmentAddress{pickup, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+                   AddSpannerToBarEnd{"HairPin", OpRef{0, 0}, {final}, {}}, AddSpannerToBarEnd{"TextLine", OpRef{0, 0}, {pickup}, {}}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     auto check = [](mu::engraving::Score &score) {
         const auto lines = score.spanner_list();
         ASSERT_EQ(lines.size(), 2u);
@@ -1680,18 +1680,18 @@ TEST(NotationEdits, SegmentLinesReachPickupAndFinalBarlines) {
         }
     };
     auto render = document->render({.format = RenderFormat::SVG});
-    ASSERT_TRUE(render) << render.error().message;
+    ASSERT_TRUE(render) << render.error().message.c_str();
     check(score);
     auto saved = document->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
     auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     render = (*reopened)->render({.format = RenderFormat::SVG});
-    ASSERT_TRUE(render) << render.error().message;
+    ASSERT_TRUE(render) << render.error().message.c_str();
     check(harness::master_of(**reopened));
 
     const auto start = *result->ops[0].created[0];
-    const auto rejected = document->edit({{AddSpannerToBarEnd{"Slur", start, {final}, {}}}});
+    const auto rejected = document->edit(make_batch(AddSpannerToBarEnd{"Slur", start, {final}, {}}));
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::INVALID_ARGUMENT);
 }
@@ -1705,18 +1705,13 @@ TEST(NotationEdits, MixedLineEndpointsKeepBothTracksOnTheStartStaffInLinkedScore
     const RelativePosition second_voice{{0}, 1, 1};
     const RelativePosition other_staff{{0}, 0, 0, {1, 4}};
     const RelativePosition end{{0}, 1, 0, {1, 4}};
-    const auto edited = document->edit({{
-        AddPart{"violin"},
-        EnterNotes{lead, {1, 4}, {{67}}},
-        EnterNotes{second_voice, {1, 4}, {{62}}},
-        EnterNotes{other_staff, {1, 4}, {{60}}},
-        EnterNotes{end, {1, 4}, {{69}}},
-        GenerateExcerpts{{OpRef{0, 0}}},
-        AddSpanner{"HairPin", OpRef{1, 0}, other_staff, {}},
-        AddSpanner{"TextLine", second_voice, OpRef{4, 0}, {}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message;
+    const auto edited = document->edit(make_batch(
+        AddPart{"violin"}, EnterNotes{lead, {1, 4}, base::Vec<Pitch>::of(Pitch{67})},
+        EnterNotes{second_voice, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}, EnterNotes{other_staff, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+        EnterNotes{end, {1, 4}, base::Vec<Pitch>::of(Pitch{69})}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})},
+        AddSpanner{"HairPin", OpRef{1, 0}, other_staff, {}}, AddSpanner{"TextLine", second_voice, OpRef{4, 0}, {}}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message.c_str();
     auto check = [](mu::engraving::MasterScore &master) {
         const auto scores = master.score_list();
         ASSERT_EQ(scores.size(), 2u);
@@ -1747,9 +1742,9 @@ TEST(NotationEdits, MixedLineEndpointsKeepBothTracksOnTheStartStaffInLinkedScore
     };
     check(harness::master_of(*document));
     const auto saved = document->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
     const auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     ASSERT_TRUE((*reopened)->render({.format = RenderFormat::SVG}));
     check(harness::master_of(**reopened));
 }
@@ -1760,13 +1755,14 @@ TEST(NotationEdits, LyricsLineRequiresAnOwnerForEitherSpannerOperation) {
     ASSERT_TRUE(document);
     const auto revision = document->revision();
     const RelativePosition first{{0}};
-    for (const Op &op : std::vector<Op>{AddSpanner{"LyricsLine", first, RelativePosition{{1}}, {}},
-                                        AddSpannerToBarEnd{"LyricsLine", first, {MeasureIndex{1}}, {}}}) {
-        const auto result = document->edit({{op}});
+    const auto ops = base::Vec<Op>::of(Op(AddSpanner{"LyricsLine", first, RelativePosition{{1}}, {}}),
+                                       Op(AddSpannerToBarEnd{"LyricsLine", first, {MeasureIndex{1}}, {}}));
+    for (const Op &op : ops) {
+        const auto result = document->edit(make_batch(op));
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_EQ(result.error().op_index, 0u);
-        EXPECT_NE(result.error().message.find("LyricsLine"), std::string::npos);
+        EXPECT_NE(result.error().message.find("LyricsLine"), base::String::npos);
         EXPECT_EQ(document->revision(), revision);
         EXPECT_TRUE(harness::master_of(*document).spanner_list().empty());
     }
@@ -1779,17 +1775,14 @@ TEST(NotationEdits, PositionalAnchorsUsePrincipalChordsAtGraceOnsets) {
     ASSERT_TRUE(document);
     const RelativePosition first{{0}};
     const RelativePosition second{{0}, 0, 0, {1, 4}};
-    const auto edited = document->edit({{
-        EnterNotes{first, {1, 4}, {{60}}},
-        EnterNotes{second, {1, 4}, {{62}}},
-        AddGraceChord{OpRef{0, 0}, {GraceKind::Acciaccatura, {1, 8}, {{65}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, {{67}}}},
-        AddSpanner{"Slur", first, second, {}},
-        AddSpanner{"TextLine", OpRef{2, 1}, second, {}},
-        Add{second, "Articulation", {{"symbol", Enum{"articStaccatoAbove"}}}},
-    }});
-    ASSERT_TRUE(edited) << edited.error().message;
-    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message;
+    const auto edited = document->edit(
+        make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
+                   AddGraceChord{OpRef{0, 0}, {GraceKind::Acciaccatura, {1, 8}, base::Vec<Pitch>::of(Pitch{65})}},
+                   AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, base::Vec<Pitch>::of(Pitch{67})}},
+                   AddSpanner{"Slur", first, second, {}}, AddSpanner{"TextLine", OpRef{2, 1}, second, {}},
+                   Add{second, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})}));
+    ASSERT_TRUE(edited) << edited.error().message.c_str();
+    ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(*document);
     auto *from = score.find_cr(Tick(0, 1), 0);
     auto *to = score.find_cr(Tick(1, 4), 0);
@@ -1831,21 +1824,20 @@ TEST(NotationEdits, UnsupportedSpannerPropertiesRejectTheBatchBeforeMutation) {
     const auto last = harness::find_id(*document, "Rest", [&](const auto &object) { return &object == score.find_cr({1, 1}, 0); });
     const auto final = harness::find_id(*document, "Measure", [&](const auto &object) { return &object == score.last_measure(); });
 
-    const std::vector<Op> invalid{
-        AddSpannerToBarEnd{"HairPin", first, {final}, {{"visible", false}, {"pitch", 60}}},
-        AddSpanner{"HairPin", first, last, {{"pitch", 60}}},
-        AddSpanner{"Slur", first, last, {{"pitch", 60}}},
-    };
+    const auto invalid =
+        base::Vec<Op>::of(Op(AddSpannerToBarEnd{"HairPin", first, {final}, make_props(Prop{"visible", false}, Prop{"pitch", 60})}),
+                          Op(AddSpanner{"HairPin", first, last, make_props(Prop{"pitch", 60})}),
+                          Op(AddSpanner{"Slur", first, last, make_props(Prop{"pitch", 60})}));
     for (const auto &op : invalid) {
-        const auto result = document->edit({{SetProperty{first, "visible", false}, op}}, {.mode = EditMode::Prefix});
+        const auto result = document->edit(make_batch(SetProperty{first, "visible", false}, op), {.mode = EditMode::Prefix});
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().op_index, 1u);
         EXPECT_EQ(result.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_EQ(harness::property(*document, first, "visible"), Value{true});
         EXPECT_TRUE(score.spanner_list().empty());
     }
-    const auto result = document->edit({{AddSpannerToBarEnd{"HairPin", first, {final}, {}}}}, {.mode = EditMode::Prefix});
-    ASSERT_TRUE(result) << result.error().message;
+    const auto result = document->edit(make_batch(AddSpannerToBarEnd{"HairPin", first, {final}, {}}), {.mode = EditMode::Prefix});
+    ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_FALSE(result->rejection);
     EXPECT_EQ(score.spanner_list().size(), 1u);
 }
@@ -1857,9 +1849,9 @@ TEST(NotationEdits, ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
     ASSERT_TRUE(document);
     auto &master = harness::master_of(*document);
     const auto part = harness::find_id(*document, "Part");
-    const auto generated = document->edit({{GenerateExcerpts{{part}}}});
-    ASSERT_TRUE(generated) << generated.error().message;
-    ASSERT_FALSE(generated->rejection) << generated->rejection->error.message;
+    const auto generated = document->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}));
+    ASSERT_TRUE(generated) << generated.error().message.c_str();
+    ASSERT_FALSE(generated->rejection) << generated->rejection->error.message.c_str();
     const auto scores = master.score_list();
     ASSERT_EQ(scores.size(), 2u);
     auto *excerpt = scores.back();
@@ -1869,15 +1861,13 @@ TEST(NotationEdits, ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
     const auto rest = [&](mu::engraving::Score *score) {
         return harness::find_id(*document, "Rest", [&](const auto &object) { return &object == score->find_cr({1, 1}, 0); });
     };
-    const auto result = document->edit({{
-        AddVolta{bar(excerpt), bar(excerpt), {1}},
-        AddSpannerToBarEnd{"GradualTempoChange", rest(excerpt), {bar(excerpt)}, {}},
-        AddSpannerToBarEnd{"Rasgueado", rest(&master), {bar(&master)}, {}},
-        AddSpannerToBarEnd{"HarmonicMark", rest(&master), {bar(&master)}, {}},
-        AddSpannerToBarEnd{"PickScrape", rest(&master), {bar(&master)}, {}},
-    }});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(make_batch(AddVolta{bar(excerpt), bar(excerpt), base::Vec<int>::of(1)},
+                                                  AddSpannerToBarEnd{"GradualTempoChange", rest(excerpt), {bar(excerpt)}, {}},
+                                                  AddSpannerToBarEnd{"Rasgueado", rest(&master), {bar(&master)}, {}},
+                                                  AddSpannerToBarEnd{"HarmonicMark", rest(&master), {bar(&master)}, {}},
+                                                  AddSpannerToBarEnd{"PickScrape", rest(&master), {bar(&master)}, {}}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
 
     const std::vector<std::string_view> types{"Volta", "GradualTempoChange", "Rasgueado", "HarmonicMark", "PickScrape"};
     ASSERT_EQ(result->ops.size(), types.size());
@@ -1917,14 +1907,11 @@ TEST(NotationEdits, ShortEntryPreservesBothSidesOfAColoredInvisibleRest) {
     const auto bar = harness::find_id(*document, "Measure");
     const auto rest = harness::find_id(*document, "Rest");
     const Color color{42, 82, 120, 255};
-    const auto result = document->edit({{
-        GenerateExcerpts{{part}},
-        SetProperty{rest, "visible", false},
-        SetProperty{rest, "color", color},
-        EnterNotes{SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"}, {1, 4}, {{60}}},
-    }});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(
+        make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, SetProperty{rest, "visible", false}, SetProperty{rest, "color", color},
+                   EnterNotes{SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     for (auto *copy : score.score_list()) {
         for (const auto &[start, end] : {std::pair{Tick(0, 1), Tick(1, 4)}, std::pair{Tick(1, 2), Tick(1, 1)}}) {
             const auto *split = copy->find_cr(start, 0);
@@ -1942,7 +1929,7 @@ TEST(NotationEdits, ShortEntryPreservesBothSidesOfAColoredInvisibleRest) {
 TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
     using namespace engrave;
     using Tick = mu::engraving::Fraction;
-    const std::vector<Pitch> pitches{{67}, {60}, {64}};
+    const auto pitches = base::Vec<Pitch>::of(Pitch{67}, Pitch{60}, Pitch{64});
     for (const auto &[duration, piece_count] : {std::pair{F{1, 2}, 2u}, std::pair{F{23, 16}, 3u}}) {
         SCOPED_TRACE(piece_count);
         auto document = notation_score(3);
@@ -1952,14 +1939,11 @@ TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
         const auto first_bar = harness::find_id(*document, "Measure");
         const auto first_rest = harness::find_id(*document, "Rest");
         const Color color{42, 82, 120, 255};
-        const auto result = document->edit({{
-            GenerateExcerpts{{part}},
-            SetProperty{first_rest, "visible", false},
-            SetProperty{first_rest, "color", color},
-            EnterNotes{SegmentAddress{first_bar, 0, 0, {3, 4}, "ChordRest"}, duration, pitches},
-        }});
-        ASSERT_TRUE(result) << result.error().message;
-        ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+        const auto result = document->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})},
+                                                      SetProperty{first_rest, "visible", false}, SetProperty{first_rest, "color", color},
+                                                      EnterNotes{SegmentAddress{first_bar, 0, 0, {3, 4}, "ChordRest"}, duration, pitches}));
+        ASSERT_TRUE(result) << result.error().message.c_str();
+        ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
         const auto &ids = result->ops[3].created;
         ASSERT_EQ(ids.size(), piece_count * 4);
         for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -2022,9 +2006,9 @@ TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
         };
         check(score);
         auto saved = document->export_score({.format = Format::MSCZ});
-        ASSERT_TRUE(saved) << saved.error().message;
+        ASSERT_TRUE(saved) << saved.error().message.c_str();
         auto reopened = g_engine->open(*saved);
-        ASSERT_TRUE(reopened) << reopened.error().message;
+        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         check(harness::master_of(**reopened));
     }
 }
@@ -2035,9 +2019,10 @@ TEST(NotationEdits, ChordSplitsIntoThreeWrittenValuesWithinOneMeasure) {
     auto document = notation_score(1);
     ASSERT_TRUE(document);
     const auto measure = harness::find_id(*document, "Measure");
-    const auto result = document->edit({{EnterNotes{SegmentAddress{measure, 0, 0, {0, 1}, "ChordRest"}, {21, 32}, {{60}, {64}, {67}}}}});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(make_batch(
+        EnterNotes{SegmentAddress{measure, 0, 0, {0, 1}, "ChordRest"}, {21, 32}, base::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67})}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     auto &score = harness::master_of(*document);
     auto *initial = score.find_cr(Tick(0, 1), 0);
     auto *middle = score.find_cr(Tick(1, 2), 0);
@@ -2083,14 +2068,14 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
         }
         return order;
     };
-    const auto apply = [&](std::vector<Op> ops) {
-        auto result = document->edit({std::move(ops)});
-        ASSERT_TRUE(result) << result.error().message;
-        ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto apply = [&](auto &&...ops) {
+        auto result = document->edit(make_batch(base::forward<decltype(ops)>(ops)...));
+        ASSERT_TRUE(result) << result.error().message.c_str();
+        ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     };
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 2}));
-    apply({GenerateExcerpts{{part}}, SetRepeatBarlines{.measure = bars[0], .start = true},
-           SetRepeatBarlines{.measure = bars[1], .end = true, .count = 3}});
+    apply(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, SetRepeatBarlines{.measure = bars[0], .start = true},
+          SetRepeatBarlines{.measure = bars[1], .end = true, .count = 3});
     ASSERT_EQ(score.score_list().size(), 2u);
     for (auto *copy : score.score_list()) {
         EXPECT_TRUE(copy->first_measure()->repeat_start());
@@ -2098,9 +2083,9 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
         EXPECT_EQ(copy->tick2measure(Tick(1, 1))->repeat_count(), 3);
     }
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 0, 1, 0, 1, 2}));
-    apply({SetRepeatBarlines{.measure = bars[1], .count = 2}});
+    apply(SetRepeatBarlines{.measure = bars[1], .count = 2});
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 0, 1, 2}));
-    apply({SetRepeatBarlines{.measure = bars[0], .start = false}, SetRepeatBarlines{.measure = bars[1], .end = false}});
+    apply(SetRepeatBarlines{.measure = bars[0], .start = false}, SetRepeatBarlines{.measure = bars[1], .end = false});
     for (auto *copy : score.score_list()) {
         EXPECT_FALSE(copy->first_measure()->repeat_start());
         EXPECT_FALSE(copy->tick2measure(Tick(1, 1))->repeat_end());
@@ -2108,19 +2093,19 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
     }
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 2}));
     const auto reject_crossing = [&](const AddVolta &volta) {
-        const auto result = document->edit({{volta}}, {.mode = EditMode::Prefix});
-        ASSERT_TRUE(result) << result.error().message;
+        const auto result = document->edit(make_batch(volta), {.mode = EditMode::Prefix});
+        ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_TRUE(result->rejection);
         EXPECT_EQ(result->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_FALSE(result->rejection->error.poisoned);
         EXPECT_EQ(result->applied, 0u);
         for (auto *copy : score.score_list()) EXPECT_TRUE(copy->spanner_list().empty());
     };
-    apply({SetRepeatBarlines{.measure = bars[1], .start = true}});
-    reject_crossing(AddVolta{bars[0], bars[1], {1}, false});
-    apply({SetRepeatBarlines{.measure = bars[1], .start = false, .end = true}, SetRepeatBarlines{.measure = bars[0], .start = true}});
-    reject_crossing(AddVolta{bars[0], bars[2], {1}});
-    apply({AddVolta{bars[1], bars[1], {1}}, AddVolta{bars[2], bars[2], {2}, false}});
+    apply(SetRepeatBarlines{.measure = bars[1], .start = true});
+    reject_crossing(AddVolta{bars[0], bars[1], base::Vec<int>::of(1), false});
+    apply(SetRepeatBarlines{.measure = bars[1], .start = false, .end = true}, SetRepeatBarlines{.measure = bars[0], .start = true});
+    reject_crossing(AddVolta{bars[0], bars[2], base::Vec<int>::of(1)});
+    apply(AddVolta{bars[1], bars[1], base::Vec<int>::of(1)}, AddVolta{bars[2], bars[2], base::Vec<int>::of(2), false});
     auto check = [&](mu::engraving::MasterScore &master) {
         EXPECT_EQ(traversal(master), (std::vector{0, 1, 0, 2}));
         for (auto *copy : master.score_list()) {
@@ -2140,9 +2125,9 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
     };
     check(score);
     auto saved = document->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
     auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     check(harness::master_of(**reopened));
 }
 
@@ -2158,20 +2143,18 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
     const auto bar = harness::find_id(*document, "Measure");
     const auto part = harness::find_id(*document, "Part");
     const auto at = SegmentAddress{bar, 0, 0, {0, 1}, "ChordRest"};
-    const auto result = document->edit({{
-        GenerateExcerpts{{part}},
-        EnterNotes{at, {1, 4}, {{60}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Acciaccatura, {1, 16}, {{61, TPC_D_B}, {66, TPC_F_S}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, {{62}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, {{63}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, {{64}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, {{65}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, {{67}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, {{68}}}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, {{69}}}},
-    }});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(make_batch(
+        GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, EnterNotes{at, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Acciaccatura, {1, 16}, base::Vec<Pitch>::of(Pitch{61, TPC_D_B}, Pitch{66, TPC_F_S})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, base::Vec<Pitch>::of(Pitch{62})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{63})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, base::Vec<Pitch>::of(Pitch{64})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, base::Vec<Pitch>::of(Pitch{67})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, base::Vec<Pitch>::of(Pitch{68})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, base::Vec<Pitch>::of(Pitch{69})}}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     const auto &created = result->ops[2].created;
     ASSERT_EQ(created.size(), 3u);
     ASSERT_TRUE(created[0] && created[1] && created[2]);
@@ -2216,26 +2199,29 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
     const auto saved = document->export_score({.format = Format::MSCZ});
     ASSERT_TRUE(saved);
     auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     check(harness::master_of(**reopened));
 
     const auto revision = document->revision();
-    const auto wrong_duration = document->edit({{AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, {{60}}}}}});
+    const auto wrong_duration = document->edit(
+        make_batch(AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_FALSE(wrong_duration);
     EXPECT_EQ(wrong_duration.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto nested = document->edit({{AddGraceChord{*created[0], {GraceKind::Appoggiatura, {1, 8}, {{60}}}}}});
+    const auto nested =
+        document->edit(make_batch(AddGraceChord{*created[0], {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_TRUE(nested);
     ASSERT_TRUE(nested->rejection);
     EXPECT_EQ(nested->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     const auto leftover_rest = harness::find_id(*document, "Rest");
-    const auto on_rest = document->edit({{AddGraceChord{leftover_rest, {GraceKind::Appoggiatura, {1, 8}, {{60}}}}}});
+    const auto on_rest =
+        document->edit(make_batch(AddGraceChord{leftover_rest, {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_TRUE(on_rest);
     ASSERT_TRUE(on_rest->rejection);
     EXPECT_EQ(on_rest->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ(document->revision(), revision);
 }
 
-std::unique_ptr<engrave::Document> drum_score(std::string_view drums = {}) {
+base::Box<engrave::Document> drum_score(std::string_view drums = {}) {
     std::string part = R"(<Part id="1"><Staff><StaffType group="percussion"><lines>5</lines></StaffType></Staff>
 <trackName>Drums</trackName><Instrument id="drumset"><useDrumset>1</useDrumset>)";
     part += drums;
@@ -2252,9 +2238,10 @@ TEST(NotationEdits, DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
     const auto bar = harness::find_id(*document, "Measure");
     const auto start = SegmentAddress{bar, 0, 0, {0, 1}, "ChordRest"};
     const auto inside = SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"};
-    const auto setup = document->edit({{EnterDrums{inside, {1, 4}, {{36}}}, AddTuplet{OpRef{0, 0}, OpRef{0, 0}, 3, 2}}});
-    ASSERT_TRUE(setup) << setup.error().message;
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message;
+    const auto setup = document->edit(
+        make_batch(EnterDrums{inside, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36})}, AddTuplet{OpRef{0, 0}, OpRef{0, 0}, 3, 2}));
+    ASSERT_TRUE(setup) << setup.error().message.c_str();
+    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const auto *ordinary = score.find_cr(Tick(0, 1), 0);
     ASSERT_TRUE(ordinary && ordinary->is_rest());
     ASSERT_EQ(ordinary->tuplet(), nullptr);
@@ -2262,17 +2249,19 @@ TEST(NotationEdits, DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
     const auto *tupleted = score.find_cr(Tick(1, 4), 0);
     ASSERT_TRUE(tupleted && tupleted->tuplet());
     const auto before = exported(*document, Format::MSCX);
-    for (const auto &entry : {EnterDrums{start, {3, 8}, {{38}}}, EnterDrums{inside, {1, 2}, {{38}}}}) {
-        const auto result = document->edit({{entry}}, {.mode = EditMode::Prefix});
-        ASSERT_TRUE(result) << result.error().message;
+    const auto entries = base::Vec<EnterDrums>::of(EnterDrums{start, {3, 8}, base::Vec<DrumKey>::of(DrumKey{38})},
+                                                   EnterDrums{inside, {1, 2}, base::Vec<DrumKey>::of(DrumKey{38})});
+    for (const auto &entry : entries) {
+        const auto result = document->edit(make_batch(entry), {.mode = EditMode::Prefix});
+        ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_TRUE(result->rejection);
         EXPECT_EQ(result->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_EQ(result->applied, 0u);
         EXPECT_EQ(exported(*document, Format::MSCX), before);
     }
-    const auto result = document->edit({{EnterDrums{start, {1, 4}, {{38}}}}});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(make_batch(EnterDrums{start, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     EXPECT_EQ(score.find_cr(Tick(1, 4), 0), tupleted);
 }
 
@@ -2285,9 +2274,9 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     auto &score = harness::master_of(*document);
     const auto bar = harness::find_id(*document, "Measure");
     const auto at = SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"};
-    const auto result = document->edit({{EnterDrums{at, {1, 4}, {{36}, {42}, {38}}}}});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(make_batch(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36}, DrumKey{42}, DrumKey{38})}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     const auto *leading = score.find_cr(Tick(0, 1), 0);
     ASSERT_TRUE(leading && leading->is_rest());
     EXPECT_EQ(leading->end_tick(), Tick(1, 4));
@@ -2306,26 +2295,29 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     }
 
     const auto revision = document->revision();
-    const auto out_of_range = document->edit({{EnterDrums{at, {1, 4}, {{128}}}}});
+    const auto out_of_range = document->edit(make_batch(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{128})}));
     ASSERT_FALSE(out_of_range);
     EXPECT_EQ(out_of_range.error().code, ErrorCode::INVALID_ARGUMENT);
-    for (const auto &invalid : {EnterDrums{at, {1, 4}, {{127}}}, EnterDrums{at, {1, 1}, {{36}}}}) {
-        const auto result = document->edit({{invalid}});
+    const auto invalid_entries = base::Vec<EnterDrums>::of(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{127})},
+                                                           EnterDrums{at, {1, 1}, base::Vec<DrumKey>::of(DrumKey{36})});
+    for (const auto &invalid : invalid_entries) {
+        const auto result = document->edit(make_batch(invalid));
         ASSERT_TRUE(result);
         ASSERT_TRUE(result->rejection);
         EXPECT_EQ(result->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     }
     EXPECT_EQ(document->revision(), revision);
-    const auto replace = document->edit({{EnterDrums{at, {1, 4}, {}}}});
+    const auto replace = document->edit(make_batch(EnterDrums{at, {1, 4}, {}}));
     ASSERT_TRUE(replace);
-    ASSERT_FALSE(replace->rejection) << replace->rejection->error.message;
+    ASSERT_FALSE(replace->rejection) << replace->rejection->error.message.c_str();
     auto *replaced = score.find_cr(Tick(1, 4), 0);
     ASSERT_TRUE(replaced && replaced->is_rest());
 
     auto pitched = notation_score(1);
     ASSERT_TRUE(pitched);
     const auto pitched_bar = harness::find_id(*pitched, "Measure");
-    const auto wrong_staff = pitched->edit({{EnterDrums{SegmentAddress{pitched_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, {{36}}}}});
+    const auto wrong_staff = pitched->edit(
+        make_batch(EnterDrums{SegmentAddress{pitched_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36})}));
     ASSERT_TRUE(wrong_staff);
     ASSERT_TRUE(wrong_staff->rejection);
     EXPECT_EQ(wrong_staff->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
@@ -2340,9 +2332,10 @@ TEST(NotationEdits, CustomDrumkitMapsKeysAfterSaveAndReopen) {
 <Drum pitch="72"><name>Low drum</name><head>cross</head><line>10</line><stem>2</stem><voice>1</voice></Drum>)");
     ASSERT_TRUE(document);
     const auto bar = harness::find_id(*document, "Measure");
-    const auto result = document->edit({{EnterDrums{SegmentAddress{bar, 0, 2, {1, 2}, "ChordRest"}, {1, 4}, {{36}, {72}}}}});
-    ASSERT_TRUE(result) << result.error().message;
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message;
+    const auto result = document->edit(
+        make_batch(EnterDrums{SegmentAddress{bar, 0, 2, {1, 2}, "ChordRest"}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36}, DrumKey{72})}));
+    ASSERT_TRUE(result) << result.error().message.c_str();
+    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     auto check = [](MasterScore &score) {
         const auto *piece = score.find_cr(Tick(1, 2), 2);
         ASSERT_TRUE(piece && piece->is_chord());
@@ -2362,7 +2355,7 @@ TEST(NotationEdits, CustomDrumkitMapsKeysAfterSaveAndReopen) {
     const auto saved = document->export_score({.format = Format::MSCZ});
     ASSERT_TRUE(saved);
     auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     check(harness::master_of(**reopened));
 }
 
@@ -2417,14 +2410,14 @@ TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
         ASSERT_TRUE(out.good());
     }
     auto document = g_engine->open(utf8_path(path));
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
     const auto saved = (*document)->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message;
+    ASSERT_TRUE(saved) << saved.error().message.c_str();
     auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message;
+    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     EXPECT_NE(exported(**reopened, Format::MUSIC_XML).find(text), std::string::npos);
     const auto render = (*reopened)->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(render) << render.error().message;
+    ASSERT_TRUE(render) << render.error().message.c_str();
 }
 
 TEST(Export, LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport) {
@@ -2506,25 +2499,24 @@ TEST(Export, LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport) {
 </museScore>
 )xml";
 
-    const std::vector<std::byte> bytes(reinterpret_cast<const std::byte *>(mscx.data()),
-                                       reinterpret_cast<const std::byte *>(mscx.data() + mscx.size()));
+    const auto bytes = bytes_of(mscx);
     auto document = g_engine->open(bytes, {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
 
     const auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(svg) << svg.error().message;
+    ASSERT_TRUE(svg) << svg.error().message.c_str();
     ASSERT_FALSE(svg->pages.empty());
 
     const auto pdf = (*document)->render({.format = engrave::RenderFormat::PDF});
-    ASSERT_TRUE(pdf) << pdf.error().message;
+    ASSERT_TRUE(pdf) << pdf.error().message.c_str();
     EXPECT_FALSE(pdf->document.empty());
 
     const auto mxl = (*document)->export_score({.format = Format::MUSIC_XML});
-    ASSERT_TRUE(mxl) << mxl.error().message;
+    ASSERT_TRUE(mxl) << mxl.error().message.c_str();
     EXPECT_FALSE(mxl->empty());
 
     const auto midi = (*document)->export_score({.format = Format::MIDI});
-    ASSERT_TRUE(midi) << midi.error().message;
+    ASSERT_TRUE(midi) << midi.error().message.c_str();
     EXPECT_FALSE(midi->empty());
 }
 
@@ -2577,10 +2569,9 @@ TEST(SmallLinkList, InlineOverflowAndUnlinkSnapshot) {
     <Staff id="1"><Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
   </Score>
 </museScore>)xml";
-    const std::vector<std::byte> bytes(reinterpret_cast<const std::byte *>(mscx.data()),
-                                       reinterpret_cast<const std::byte *>(mscx.data() + mscx.size()));
+    const auto bytes = bytes_of(mscx);
     auto document = g_engine->open(bytes, {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message;
+    ASSERT_TRUE(document) << document.error().message.c_str();
     auto &master = engrave::harness::master_of(**document);
     auto *seg = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
     ASSERT_NE(seg, nullptr);

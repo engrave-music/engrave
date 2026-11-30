@@ -23,16 +23,17 @@
 #include "soundtrackwriter.h"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
-#include <condition_variable>
 #include <cstdint>
 #include <exception>
-#include <mutex>
-#include <optional>
-#include <system_error>
-#include <thread>
-#include <type_traits>
+
+#include <base/algo.h>
+#include <base/array.h>
+#include <base/optional.h>
+#include <base/sync.h>
+#include <base/thread.h>
+#include <base/time.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "../denormalguard.h"
 #include "../offlinecancellation.h"
@@ -113,17 +114,15 @@ struct SoundTrackWriter::AsyncEncoder {
         stop_.store(false, std::memory_order_relaxed);
         // The encoder computes in the render's pinned FP mode, as it would on the calling thread.
         const ScopedDenormalGuard::Mode mode = ScopedDenormalGuard::capture_mode();
-        try {
-            thread_ = std::thread([this, mode] { run(mode); });
-        } catch (const std::system_error &) {
-            return false;
-        }
+        auto spawned = base::Thread::try_spawn([this, mode] { run(mode); });
+        if (!spawned) return false;
+        thread_ = base::move(*spawned);
         return true;
     }
 
     // Null once the encoder thread has ended early or the caller cancelled.
     float *acquire(bool) {
-        std::unique_lock lock(mutex_);
+        base::UniqueLock lock(mutex_);
         for (;;) {
             report(lock);
             if (done_) return nullptr;
@@ -143,7 +142,7 @@ struct SoundTrackWriter::AsyncEncoder {
         slot.silent = silent;
         slot.frames_written = frames_written;
         {
-            const std::scoped_lock lock(mutex_);
+            const base::LockGuard lock(mutex_);
             ++produced_;
         }
         work_cv_.notify_one();
@@ -156,14 +155,14 @@ struct SoundTrackWriter::AsyncEncoder {
     void finish(bool drain) {
         if (drain) {
             {
-                const std::scoped_lock lock(mutex_);
+                const base::LockGuard lock(mutex_);
                 closed_ = true;
             }
             work_cv_.notify_one();
         } else {
             request_stop();
         }
-        std::unique_lock lock(mutex_);
+        base::UniqueLock lock(mutex_);
         for (;;) {
             report(lock);
             if (!stop_.load(std::memory_order_relaxed)) {
@@ -198,19 +197,18 @@ private:
 
     void request_stop() {
         stop_.store(true, std::memory_order_relaxed);
-        { const std::scoped_lock lock(mutex_); }
+        { const base::LockGuard lock(mutex_); }
         work_cv_.notify_all();
     }
 
-    void wait(std::unique_lock<std::mutex> &lock) {
-        using Clock = std::chrono::steady_clock;
-        const auto start = OfflineTiming::enabled() ? Clock::now() : Clock::time_point();
+    void wait(base::UniqueLock<base::Mutex> &lock) {
+        const base::TimePoint start = OfflineTiming::enabled() ? base::SteadyClock::now() : base::TimePoint{};
         progress_.wait(lock);
-        if (OfflineTiming::enabled()) OfflineTiming::current().encode_wait += std::chrono::duration<double>(Clock::now() - start).count();
+        if (OfflineTiming::enabled()) OfflineTiming::current().encode_wait += (base::SteadyClock::now() - start).as_s_f64();
     }
 
     // Reports newly encoded blocks in order, outside the lock.
-    void report(std::unique_lock<std::mutex> &lock) {
+    void report(base::UniqueLock<base::Mutex> &lock) {
         while (reported_ < consumed_) {
             const samples_t frames = slots_[reported_ % k_slots].frames_written;
             ++reported_;
@@ -235,10 +233,10 @@ private:
             error = std::current_exception();
         }
         {
-            const std::scoped_lock lock(mutex_);
+            const base::LockGuard lock(mutex_);
             outcome_ = outcome;
-            end_ret_ = std::move(end_ret);
-            error_ = std::move(error);
+            end_ret_ = base::move(end_ret);
+            error_ = base::move(error);
             encode_seconds_ = OfflineTiming::current().encode;
             flush_seconds_ = OfflineTiming::current().flush;
             done_ = true;
@@ -258,7 +256,7 @@ private:
         for (;;) {
             const Slot *slot = nullptr;
             {
-                std::unique_lock lock(mutex_);
+                base::UniqueLock lock(mutex_);
                 work_cv_.wait(lock, [&] { return produced_ != consumed_ || closed_ || stop_.load(std::memory_order_relaxed); });
                 if (stop_.load(std::memory_order_relaxed)) return Outcome::ABORTED;
                 if (produced_ == consumed_) break;
@@ -294,7 +292,7 @@ private:
             }
             guard.ok = true;
             {
-                const std::scoped_lock lock(mutex_);
+                const base::LockGuard lock(mutex_);
                 ++consumed_;
             }
             progress_.signal();
@@ -307,11 +305,11 @@ private:
 
     SoundTrackWriter &writer_;
     std::atomic<bool> &stop_;
-    std::thread thread_;
-    std::mutex mutex_;
-    std::condition_variable work_cv_;
+    base::Thread thread_;
+    base::Mutex mutex_;
+    base::CondVar work_cv_;
     muse::PollWait progress_;
-    std::array<Slot, k_slots> slots_;
+    base::Array<Slot, k_slots> slots_;
     // Guarded by mutex_.
     std::uint64_t produced_ = 0, consumed_ = 0;
     bool closed_ = false, done_ = false;
@@ -380,7 +378,7 @@ Ret SoundTrackWriter::write() {
         return false;
     }
     if (encoder_stop_) {
-        if (std::optional<Ret> ret = write_async()) return std::move(*ret);
+        if (base::Optional<Ret> ret = write_async()) return base::move(*ret);
         // No encoder thread could start: encode here instead.
         encoder_stop_ = nullptr;
         create_encoder();
@@ -429,9 +427,9 @@ Ret SoundTrackWriter::write() {
     return ret;
 }
 
-std::optional<Ret> SoundTrackWriter::write_async() {
+base::Optional<Ret> SoundTrackWriter::write_async() {
     AsyncEncoder encoder(*this);
-    if (!encoder.start()) return std::nullopt;
+    if (!encoder.start()) return base::nullopt;
 
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
     // Declared after the encoder, so unwinding drains prefetched synthesis before the encoder joins.
@@ -486,7 +484,7 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
             // The encoder ended early; the caller reports its outcome.
             if (!buffer) return poll_cancellation() ? make_ret(Ret::Code::CANCEL) : make_ret(Err::ERROR_ENCODE);
 
-            if (!phase.silent || std::is_same_v<Sink, SerialSink>) {
+            if (!phase.silent || base::is_same_v<Sink, SerialSink>) {
                 //! NOTE The mixer mixes additively and relies on the caller to zero the output buffer
                 //! (real time does this via AudioEngine::fillSilent), so clear it before each block.
                 std::fill_n(buffer, block_size, 0.f);

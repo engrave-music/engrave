@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include <base/span.h>
 #include <gtest/gtest.h>
 
 #include "core_test_env.h"
@@ -51,9 +52,9 @@ TEST(MnxImport, UpstreamSemanticReferences) {
         ++count;
         SCOPED_TRACE(entry.path().filename().string());
         auto opened = engine->open(utf8_path(entry.path()));
-        ASSERT_TRUE(opened) << opened.error().message;
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
         auto reference = engine->open(utf8_path(data / (entry.path().stem().string() + "_ref.mscx")));
-        ASSERT_TRUE(reference) << reference.error().message;
+        ASSERT_TRUE(reference) << reference.error().message.c_str();
         if (entry.path().stem() == "tupletHiddenRest") {
             // This retained MSCX reference loses A4 at tick 1280 when the native
             // reader fills its leading tuplet gap. Use the MNX source's explicit
@@ -81,8 +82,8 @@ TEST(MnxImport, UpstreamSemanticReferences) {
         // Byte input without a name exercises JSON content detection.
         std::ifstream in(entry.path(), std::ios::binary);
         const std::string bytes{std::istreambuf_iterator<char>(in), {}};
-        auto sniffed = engine->open(std::as_bytes(std::span(bytes)));
-        ASSERT_TRUE(sniffed) << sniffed.error().message;
+        auto sniffed = engine->open(base::as_bytes(base::Span<const char>(bytes)));
+        ASSERT_TRUE(sniffed) << sniffed.error().message.c_str();
         EXPECT_TRUE(music::json_equal(events(**opened), events(**sniffed)));
     }
     EXPECT_EQ(count, 37u);
@@ -90,7 +91,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
 
 TEST(MnxImport, IndependentSemanticOracle) {
     auto opened = engine->open(utf8_path(data.parent_path() / "engine/two-notes.mnx"));
-    ASSERT_TRUE(opened) << opened.error().message;
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto dump = events(**opened)[0][0];
     ASSERT_EQ(dump.size(), 2u);
     for (unsigned i = 0; i < 2; ++i) {
@@ -140,7 +141,7 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
                                 "parts", "multiple-voices", "tuplets"}) {
         SCOPED_TRACE(fixture);
         auto opened = engine->open(utf8_path(references / (std::string(fixture) + "_ref.mscx")));
-        ASSERT_TRUE(opened) << opened.error().message;
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
         const auto before = core_content(**opened);
         ASSERT_FALSE(before.at("notes").empty());
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
@@ -149,14 +150,14 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
         const std::string bytes = mu::iex::mnxio::model::write_document(exporter.document());
         // The written document must read back and pass the semantic rules.
         const auto reloaded = mu::iex::mnxio::model::load_document(bytes);
-        ASSERT_TRUE(reloaded) << reloaded.error().message;
+        ASSERT_TRUE(reloaded) << reloaded.error().message.c_str();
         if (!mnx_out.empty()) {
             std::ofstream out(mnx_out / (std::string(fixture) + ".mnx"), std::ios::binary);
             out << bytes;
             ASSERT_TRUE(out.good());
         }
-        auto imported = engine->open(std::as_bytes(std::span(bytes)), {.format = engrave::Format::MNX});
-        ASSERT_TRUE(imported) << imported.error().message;
+        auto imported = engine->open(base::as_bytes(base::Span<const char>(bytes)), {.format = engrave::Format::MNX});
+        ASSERT_TRUE(imported) << imported.error().message.c_str();
         EXPECT_TRUE(music::json_equal(core_content(**imported), before));
     }
 }
@@ -172,7 +173,7 @@ TEST(MnxExport, ProjectExamplesExportLoadableDocuments) {
     for (const auto &path : inputs) {
         SCOPED_TRACE(path.filename().string());
         auto opened = engine->open(utf8_path(path));
-        ASSERT_TRUE(opened) << opened.error().message;
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         ASSERT_TRUE(exporter.export_mnx());
         const auto reloaded = mu::iex::mnxio::model::load_document(mu::iex::mnxio::model::write_document(exporter.document()));
@@ -189,7 +190,7 @@ TEST(MnxImport, UnrepresentableTuplet) {
         {"content":[{"type":"tuplet","inner":{"multiple":2,"duration":{"base":"quarter"}},"outer":{"multiple":1,"duration":{"base":"quarter","dots":5}},
         "content":[{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":5}}]}]},
         {"duration":{"base":"half"},"rest":{}},{"duration":{"base":"128th"},"rest":{}}]}]}]}]})";
-    EXPECT_TRUE(engine->open(std::as_bytes(std::span(input)), {.format = engrave::Format::MNX}));
+    EXPECT_TRUE(engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX}));
 }
 
 // Valid documents with content MuseScore cannot represent as written import without failing:
@@ -201,8 +202,8 @@ TEST(MnxImport, UnrepresentableContentImports) {
         const std::string input = R"({"mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}},{}]},"parts":[{"measures":[)"
                                   R"({"sequences":[]},{)" +
                                   measure_extra + R"("sequences":[{"content":[)" + content + R"(]}]}]}]})";
-        auto opened = engine->open(std::as_bytes(std::span(input)), {.format = engrave::Format::MNX});
-        EXPECT_TRUE(opened) << (opened ? std::string() : opened.error().message) << "\n" << input;
+        auto opened = engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX});
+        EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str()) << "\n" << input;
     };
     const std::string chord =
         R"({"id":"e1","duration":{"base":"quarter"},"notes":[{"id":"n1","pitch":{"step":"C","octave":4}},{"id":"n2","pitch":{"step":"E","octave":4}}]})";
@@ -224,7 +225,7 @@ TEST(MnxImport, UnrepresentableContentImports) {
 TEST(MnxImport, InvalidInputAndRecovery) {
     for (const std::string input :
          {"{", "{}", "{\"mnx\":{\"version\":27}}", "{\"mnx\":{\"version\":27},\"global\":{\"measures\":[]},\"parts\":[]}"}) {
-        auto opened = engine->open(std::as_bytes(std::span(input)), {.format = engrave::Format::MNX});
+        auto opened = engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX});
         EXPECT_FALSE(opened);
         if (!opened) EXPECT_EQ(opened.error().code, engrave::ErrorCode::INVALID_INPUT);
     }

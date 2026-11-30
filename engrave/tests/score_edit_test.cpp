@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <future>
 #include <iostream>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/string.h>
+#include <base/vec.h>
 
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
@@ -29,7 +31,7 @@ void expect(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
 
-ScoreRegion make_region(size_t part, size_t first, size_t count, std::optional<unsigned> voice = std::nullopt) {
+ScoreRegion make_region(size_t part, size_t first, size_t count, base::Optional<unsigned> voice = base::nullopt) {
     ScoreRegion region;
     region.part_index = part;
     region.first_measure = first;
@@ -47,11 +49,11 @@ const NoteView *find_note(const ScoreRegionView &view, size_t measure, int pitch
 
 muse::HashMap<std::string, int> pitch_map(const ScoreRegionView &view) {
     muse::HashMap<std::string, int> result;
-    for (const NoteView &note : view.notes) result.emplace(note.id, note.pitch);
+    for (const NoteView &note : view.notes) result.emplace(std::string(note.id.data(), note.id.size()), note.pitch);
     return result;
 }
 
-bool has_scope(const std::vector<music::ScoreEditScope> &scopes, size_t part, size_t measure, bool whole_part) {
+bool has_scope(const base::Vec<music::ScoreEditScope> &scopes, size_t part, size_t measure, bool whole_part) {
     for (const music::ScoreEditScope &scope : scopes) {
         if (scope.part_index != part || scope.whole_part != whole_part) continue;
         if (whole_part) return true;
@@ -62,7 +64,7 @@ bool has_scope(const std::vector<music::ScoreEditScope> &scopes, size_t part, si
     return false;
 }
 
-bool same_scopes(const std::vector<music::ScoreEditScope> &left, const std::vector<music::ScoreEditScope> &right) {
+bool same_scopes(const base::Vec<music::ScoreEditScope> &left, const base::Vec<music::ScoreEditScope> &right) {
     if (left.size() != right.size()) return false;
     for (size_t i = 0; i < left.size(); ++i) {
         if (left[i].part_index != right[i].part_index || left[i].first_measure != right[i].first_measure ||
@@ -367,8 +369,8 @@ int main(int argc, char **argv) {
         expect(rejected, "Out-of-range voice query was accepted");
 
         expect(piano_first != nullptr, "Piano target C4 is missing");
-        const std::string piano_target_id = piano_first->id;
-        const std::string clarinet_target_id = clarinet_target->id;
+        const base::String piano_target_id = piano_first->id;
+        const base::String clarinet_target_id = clarinet_target->id;
 
         music::NativePitchEdit edit;
         edit.changes.push_back({piano_target_id, 61});
@@ -410,7 +412,7 @@ int main(int argc, char **argv) {
 
         const NoteView *piano_spare = find_note(piano_before, 0, 64);
         expect(piano_spare != nullptr, "Spare piano note E4 is missing");
-        const std::string spare_id = piano_spare->id;
+        const base::String spare_id = piano_spare->id;
 
         rejected = false;
         try {
@@ -506,8 +508,8 @@ int main(int argc, char **argv) {
 
         // Round-trip the edited master score through MusicXML: the persisted
         // sounding pitches and ties must match the live DOM semantics.
-        const std::string exported = music::export_native_score(context, project, "musicxml", 0).value();
-        expect(exported.find("<score-partwise") != std::string::npos, "MusicXML export was empty");
+        const base::String exported = music::export_native_score(context, project, "musicxml", 0).value();
+        expect(exported.find("<score-partwise") != base::String::npos, "MusicXML export was empty");
         const auto reimported = music::load_native_score(context, exported, "musicxml").value();
         auto *reimported_score = reimported->master_score();
         const ScoreRegionView piano_export = music::query_score_region(reimported_score, make_region(0, 0, total_measures));
@@ -518,7 +520,8 @@ int main(int argc, char **argv) {
         expect(reimported_tie && reimported_tie->tied, "Exported MusicXML lost the tie semantics");
 
         const auto no_op_revision = score->source_revision();
-        const auto no_op = music::apply_score_pitch_edit(score, {{{piano_target_id, 61}}});
+        const auto no_op = music::apply_score_pitch_edit(
+            score, music::NativePitchEdit{base::Vec<music::PitchChange>::of(music::PitchChange{piano_target_id, 61})});
         expect(no_op.changed_notes == 0 && score->source_revision() == no_op_revision, "No-op pitch request changed undo history");
 
         // An unopened headless excerpt must follow linked master edits and be
@@ -532,7 +535,8 @@ int main(int argc, char **argv) {
         expect(!clarinet_excerpt->is_open(), "Excerpt fixture unexpectedly has an open view");
         const auto excerpt_region = music::query_score_region(excerpt_master, make_region(1, 1, 1));
         expect(excerpt_region.notes.size() == 1 && excerpt_region.notes[0].pitch == 72, "Excerpt fixture target pitch is wrong");
-        const auto excerpt_change = music::apply_score_pitch_edit(excerpt_master, {{{excerpt_region.notes[0].id, 73}}});
+        const auto excerpt_change = music::apply_score_pitch_edit(
+            excerpt_master, music::NativePitchEdit{base::Vec<music::PitchChange>::of(music::PitchChange{excerpt_region.notes[0].id, 73})});
         expect(has_scope(excerpt_change.write_scopes, 1, 1, true), "Linked excerpt edit did not expand its dependency to the whole part");
         music::ExportOptions excerpt_options;
         excerpt_options.excerpt_id = 1;

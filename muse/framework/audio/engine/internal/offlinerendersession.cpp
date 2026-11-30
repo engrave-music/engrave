@@ -2,7 +2,6 @@
 #include "offlinerendersession.h"
 
 #include <algorithm>
-#include <chrono>
 
 #include "audio/common/audioerrors.h"
 #include "log.h"
@@ -152,13 +151,12 @@ void OfflineRenderSession::process_track(Track &track, float *buffer, samples_t 
 }
 
 void OfflineRenderSession::render_track(Track &track, samples_t frames, int slot, bool measure) {
-    using Clock = std::chrono::steady_clock;
     Slot &out = track.slots[slot];
     std::fill_n(out.buffer.begin(), frames * spec_.audio_channel_count, 0.f);
-    const auto start = measure ? Clock::now() : Clock::time_point();
+    const base::TimePoint start = measure ? base::SteadyClock::now() : base::TimePoint{};
     process_track(track, out.buffer.data(), frames);
     if (measure) {
-        track.last_seconds = std::chrono::duration<double>(Clock::now() - start).count();
+        track.last_seconds = (base::SteadyClock::now() - start).as_s_f64();
         track.synth_seconds += track.last_seconds;
     }
     out.silent = track.signal.is_silent();
@@ -192,7 +190,7 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
         if (out.buffer.size() < size) out.buffer.resize(size);
     }
     const bool measure = threads > 1 || OfflineTiming::enabled();
-    std::optional<OfflineTimer> timer;
+    base::Optional<OfflineTimer> timer;
     if (!async) timer.emplace(OfflineTiming::current().synth);
     if (threads <= 1) {
         for (auto &track : tracks_) {
@@ -223,7 +221,7 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     // persistent workers match serial synthesis bit-for-bit regardless of pool history.
     block_fp_mode_ = ScopedDenormalGuard::capture_mode();
     if (async) {
-        if (OfflineTiming::enabled()) prefetch_start_ = std::chrono::steady_clock::now();
+        if (OfflineTiming::enabled()) prefetch_start_ = base::SteadyClock::now();
         if (!pool_->start(threads, order_.size(), block_task_)) return false;
         prefetched_frames_ = frames;
         return true;
@@ -266,7 +264,6 @@ void OfflineRenderSession::mix(float *out, samples_t frames, int slot) {
 }
 
 void OfflineRenderSession::process(float *out, samples_t frames, samples_t next_frames) {
-    using Clock = std::chrono::steady_clock;
     bool cancelled = false;
     {
         OfflineCancellation::SynthesisScope phase;
@@ -278,8 +275,7 @@ void OfflineRenderSession::process(float *out, samples_t frames, samples_t next_
             prefetched_frames_ = 0;
             const auto poll = [] { return OfflineCancellation::requested(); };
             pool_->finish(poll);
-            if (OfflineTiming::enabled())
-                OfflineTiming::current().synth += std::chrono::duration<double>(Clock::now() - prefetch_start_).count();
+            if (OfflineTiming::enabled()) OfflineTiming::current().synth += (base::SteadyClock::now() - prefetch_start_).as_s_f64();
         } else {
             synthesize(frames, slot_, false);
         }
@@ -287,12 +283,12 @@ void OfflineRenderSession::process(float *out, samples_t frames, samples_t next_
     }
     const int slot = slot_;
     if (!cancelled && next_frames && synthesize(next_frames, slot ^ 1, true)) slot_ = slot ^ 1;
-    const auto mix_start = OfflineTiming::enabled() ? Clock::now() : Clock::time_point();
+    const base::TimePoint mix_start = OfflineTiming::enabled() ? base::SteadyClock::now() : base::TimePoint{};
     if (!cancelled) mix(out, frames, slot);
     // A cancelled mixer pull still passed through both master stages in the graph.
     session_master_.process(out, frames);
     session_signal_.process(out, frames);
     outer_master_.process(out, frames);
     outer_signal_.process(out, frames);
-    if (OfflineTiming::enabled()) OfflineTiming::current().mix += std::chrono::duration<double>(Clock::now() - mix_start).count();
+    if (OfflineTiming::enabled()) OfflineTiming::current().mix += (base::SteadyClock::now() - mix_start).as_s_f64();
 }

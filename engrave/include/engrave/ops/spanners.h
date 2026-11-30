@@ -1,10 +1,11 @@
 #pragma once
 
-#include <optional>
-#include <string>
 #include <tuple>
-#include <utility>
-#include <vector>
+
+#include <base/optional.h>
+#include <base/string.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -23,10 +24,10 @@ namespace engrave {
 // A type the engine creates some other way (a tie, a glissando, a volta) is
 // InvalidArgument: AddTie is the tie's operation.
 struct AddSpanner {
-    std::string type;
+    base::String type;
     Ref start;
     Ref end;
-    std::vector<std::pair<std::string, Value>> props;
+    base::Vec<base::Pair<base::String, Value>> props;
 };
 
 struct MeasureEnd {
@@ -35,17 +36,17 @@ struct MeasureEnd {
 
 // Places a segment-anchored line through the trailing edge of an authored measure.
 struct AddSpannerToBarEnd {
-    std::string type;
+    base::String type;
     Ref start;
     MeasureEnd end;
-    std::vector<std::pair<std::string, Value>> props;
+    base::Vec<base::Pair<base::String, Value>> props;
 };
 
 // The bracket spans both named measures, even when they are the same measure.
 struct AddVolta {
     Ref first_measure;
     Ref last_measure;
-    std::vector<int> endings;
+    base::Vec<int> endings;
     bool closed = true;
 };
 
@@ -60,7 +61,7 @@ struct AddTie {
     Ref note;
     // An explicit destination must be a contiguous principal note of the same
     // pitch and track. Existing continuation ties lead to the source piece.
-    std::optional<Ref> end_note;
+    base::Optional<Ref> end_note;
 };
 
 // Divides every chord or rest from first to last into a tuplet of actual notes in

@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <format>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
@@ -16,6 +15,14 @@
 #include <utility>
 #include <vector>
 
+#include <base/algo.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <pugixml.hpp>
 
 #include "engrave/src/api/handles.h"
@@ -143,25 +150,25 @@ private:
     muse::io::IODevice &output_;
 };
 
-std::optional<ElementId> node_id(pugi::xml_node node, std::optional<ElementId> inherited = {}) {
+base::Optional<ElementId> node_id(pugi::xml_node node, base::Optional<ElementId> inherited = base::nullopt) {
     if (const auto eid = node.child("eid")) {
         if (auto id = element_id_from_string(eid.child_value())) return id;
     }
     return inherited;
 }
 
-ExportWarningObject source_object(pugi::xml_node node, std::optional<ElementId> inherited) {
+ExportWarningObject source_object(pugi::xml_node node, base::Optional<ElementId> inherited) {
     for (auto owner = node; owner; owner = owner.parent()) {
         if (auto eid = owner.child("eid"); eid && element_id_from_string(eid.child_value())) {
-            std::string kind;
-            for (const char c : std::string_view(owner.name())) {
+            base::String kind;
+            for (const char c : base::StrView(owner.name())) {
                 if (c >= 'A' && c <= 'Z') {
-                    if (!kind.empty()) kind += '_';
-                    kind += static_cast<char>(c - 'A' + 'a');
+                    if (!kind.empty()) kind.push_back('_');
+                    kind.push_back(static_cast<char>(c - 'A' + 'a'));
                 } else
-                    kind += c;
+                    kind.push_back(c);
             }
-            return {std::move(kind), eid.child_value()};
+            return {base::move(kind), base::String(eid.child_value())};
         }
     }
     if (inherited) return {"score", to_string(*inherited)};
@@ -267,9 +274,9 @@ bool allowed_child(pugi::xml_node parent, std::string_view child) {
     return true;
 }
 
-void unsupported(pugi::xml_node node, std::string detail, std::optional<ElementId> score_id, std::vector<ExportWarning> &warnings) {
+void unsupported(pugi::xml_node node, base::StrView detail, base::Optional<ElementId> score_id, base::Vec<ExportWarning> &warnings) {
     warnings.push_back(
-        {"B470_UNSUPPORTED_FEATURE", "4.70 conversion is not implemented for " + std::move(detail), source_object(node, score_id)});
+        {"B470_UNSUPPORTED_FEATURE", base::format("4.70 conversion is not implemented for {}", detail), source_object(node, score_id)});
 }
 
 const EngravingObject *source_item(pugi::xml_node node, const Score &score) {
@@ -444,8 +451,8 @@ bool project_inline_chord_list(pugi::xml_node root, const Score &score, bool emb
     return true;
 }
 
-void convert_chord_list(pugi::xml_node score_node, const Score &score, std::optional<ElementId> score_id, bool embedded,
-                        pugi::xml_document *sidecar, std::vector<ExportWarning> &warnings) {
+void convert_chord_list(pugi::xml_node score_node, const Score &score, base::Optional<ElementId> score_id, bool embedded,
+                        pugi::xml_document *sidecar, base::Vec<ExportWarning> &warnings) {
     const auto &list = *score.chord_list();
     if (!list.custom_chord_list() ||
         (list.empty() && list.fonts.empty() && !list.has_symbols() && list.chord_token_list.empty() && !list.loaded() &&
@@ -522,7 +529,7 @@ bool legacy_excerpt_tracks(pugi::xml_node score_node, const Score &score) {
     return true;
 }
 
-void convert_bracket(pugi::xml_node bracket, const Score &score, std::optional<ElementId> score_id, std::vector<ExportWarning> &warnings) {
+void convert_bracket(pugi::xml_node bracket, const Score &score, base::Optional<ElementId> score_id, base::Vec<ExportWarning> &warnings) {
     constexpr std::array types{"Normal"sv, "Brace"sv, "Square"sv, "Line"sv};
     const auto type = std::find(types.begin(), types.end(), bracket.child_value("type"));
     if (type == types.end()) {
@@ -550,9 +557,9 @@ void convert_bracket(pugi::xml_node bracket, const Score &score, std::optional<E
     const auto color = source->color();
     if (color != source->property_default(Pid::COLOR).value<muse::Color>()) {
         // The 4.70 bracket reader treats eight hex digits as ARGB.
-        const auto rgb = color.alpha() == 255 ?
-                             std::format("#{:02x}{:02x}{:02x}", color.red(), color.green(), color.blue()) :
-                             std::format("#{:02x}{:02x}{:02x}{:02x}", color.alpha(), color.red(), color.green(), color.blue());
+        const base::String rgb = color.alpha() == 255 ?
+                                     base::format("#{:02x}{:02x}{:02x}", color.red(), color.green(), color.blue()) :
+                                     base::format("#{:02x}{:02x}{:02x}{:02x}", color.alpha(), color.red(), color.green(), color.blue());
         legacy.append_attribute("color") = rgb.c_str();
     }
     staff.remove_child(bracket);
@@ -560,8 +567,8 @@ void convert_bracket(pugi::xml_node bracket, const Score &score, std::optional<E
 
 using ParenthesisAliases = muse::HashMap<std::string, pugi::xml_node>;
 
-void merge_parentheses(pugi::xml_node kept, pugi::xml_node duplicate, ParenthesisAliases &aliases, std::optional<ElementId> score_id,
-                       std::vector<ExportWarning> &warnings) {
+void merge_parentheses(pugi::xml_node kept, pugi::xml_node duplicate, ParenthesisAliases &aliases, base::Optional<ElementId> score_id,
+                       base::Vec<ExportWarning> &warnings) {
     for (auto paren : duplicate.children("Parenthesis")) {
         poll();
         const auto direction = [](pugi::xml_node node) { return std::string_view(node.child_value("horizontalDirection")) == "right"; };
@@ -585,8 +592,8 @@ void merge_parentheses(pugi::xml_node kept, pugi::xml_node duplicate, Parenthesi
     }
 }
 
-void convert_note_indices(pugi::xml_node chord, const Score &score, std::optional<ElementId> score_id, ParenthesisAliases &aliases,
-                          std::vector<ExportWarning> &warnings) {
+void convert_note_indices(pugi::xml_node chord, const Score &score, base::Optional<ElementId> score_id, ParenthesisAliases &aliases,
+                          base::Vec<ExportWarning> &warnings) {
     const auto *object = source_item(chord, score);
     const auto *source = object && object->is_chord() ? static_cast<const Chord *>(object) : nullptr;
     if (!source) {
@@ -703,7 +710,7 @@ void write_name(pugi::xml_node instrument, pugi::xml_node before, const char *ta
 }
 
 void convert_instrument(pugi::xml_node xml, const Instrument &instrument, const Part &part, const mu::engraving::Fraction &tick,
-                        std::optional<ElementId> score_id, std::vector<ExportWarning> &warnings) {
+                        base::Optional<ElementId> score_id, base::Vec<ExportWarning> &warnings) {
     auto label = xml.child("InstrumentLabel");
     if (!label) label = xml.prepend_child("InstrumentLabel");
     const auto &style = part.score()->style();
@@ -792,8 +799,8 @@ bool five_only_style_is_inactive(std::string_view name, const ScoreFeatures &fea
     return false;
 }
 
-void convert_style(pugi::xml_node score_node, Score &score, std::optional<ElementId> score_id, const ScoreFeatures &features,
-                   std::vector<ExportWarning> &warnings) {
+void convert_style(pugi::xml_node score_node, Score &score, base::Optional<ElementId> score_id, const ScoreFeatures &features,
+                   base::Vec<ExportWarning> &warnings) {
     // The native writer can omit excerpt properties that match the master.
     // Write the effective style so the changed legacy defaults are explicit.
     muse::ByteArray data;
@@ -852,8 +859,8 @@ bool lyrics_center_between_staves(const Lyrics &lyrics) {
     return lyrics.style().style_b(Sid::LYRICS_AUTO_CENTER_ON_VOCAL_STAVES);
 }
 
-void convert_notation(pugi::xml_node node, const Score &score, std::optional<ElementId> score_id, ScoreFeatures &features,
-                      ParenthesisAliases &aliases, std::vector<ExportWarning> &warnings) {
+void convert_notation(pugi::xml_node node, const Score &score, base::Optional<ElementId> score_id, ScoreFeatures &features,
+                      ParenthesisAliases &aliases, base::Vec<ExportWarning> &warnings) {
     poll();
     const std::string_view name = node.name();
     const std::string_view parent = node.parent().name();
@@ -965,43 +972,46 @@ void convert_notation(pugi::xml_node node, const Score &score, std::optional<Ele
     }
 }
 
-thread_local std::optional<ExportWarning> warning_identity_test_fault;
+thread_local base::Optional<ExportWarning> warning_identity_test_fault;
 
-bool valid_tie_locator(std::string_view id) {
+bool valid_tie_locator(base::StrView id) {
     for (const auto prefix : {"locator:score:", "measure:", "tick:", "track:", "note:"}) {
         if (!id.starts_with(prefix)) return false;
-        id.remove_prefix(std::string_view(prefix).size());
+        id.remove_prefix(base::StrView(prefix).size());
         const auto slash = id.find('/');
-        if (slash == std::string_view::npos || slash == 0 || id.substr(0, slash).find_first_not_of("0123456789") != std::string_view::npos)
+        if (slash == base::StrView::npos || slash == 0 || id.substr(0, slash).find_first_not_of("0123456789") != base::StrView::npos)
             return false;
         id.remove_prefix(slash + 1);
     }
     return id == "tieFor";
 }
 
-void normalize_warnings(std::vector<ExportWarning> &warnings) {
+void normalize_warnings(base::Vec<ExportWarning> &warnings) {
     muse::HashSet<std::tuple<std::string, std::string, std::string, std::string>> seen;
-    std::vector<ExportWarning> unique;
+    base::Vec<ExportWarning> unique;
     for (auto &w : warnings) {
         poll();
         if (!w.object || w.object->kind.empty() || w.object->id.empty()) throw std::invalid_argument("4.70 source warning has no identity");
-        const auto &id = w.object->id;
+        const base::StrView id = w.object->id.view();
         bool valid = (w.object->kind == "tie" && valid_tie_locator(id)) || (w.object->kind == "request" && id.starts_with("version:"));
         if (w.object->kind == "page_lock") {
             const auto separator = id.find("..");
-            valid = separator != std::string::npos && element_id_from_string(id.substr(0, separator)) &&
+            valid = separator != base::StrView::npos && element_id_from_string(id.substr(0, separator)) &&
                     element_id_from_string(id.substr(separator + 2));
         } else if (w.object->kind == "group_bracket") {
             const auto separator = id.find(':');
-            valid = separator != std::string::npos && element_id_from_string(id.substr(0, separator)) && separator + 1 < id.size() &&
-                    id.find_first_not_of("0123456789", separator + 1) == std::string::npos;
+            valid = separator != base::StrView::npos && element_id_from_string(id.substr(0, separator)) && separator + 1 < id.size() &&
+                    id.find_first_not_of("0123456789", separator + 1) == base::StrView::npos;
         } else
             valid = valid || element_id_from_string(id).has_value();
         if (!valid) throw std::invalid_argument("4.70 source warning has an invalid identity");
         if (w.code == "B470_UNSUPPORTED_FEATURE") w.message = "Cannot write 4.70: the source feature has no defined downgrade.";
-        if (seen.emplace(w.code, w.object->kind, id, w.message).second) unique.push_back(std::move(w));
+        if (seen.emplace(std::string(w.code.data(), w.code.size()), std::string(w.object->kind.data(), w.object->kind.size()),
+                         std::string(id.data(), id.size()), std::string(w.message.data(), w.message.size()))
+                .second)
+            unique.push_back(base::move(w));
     }
-    warnings = std::move(unique);
+    warnings = base::move(unique);
 }
 
 // Keep authored whitespace in rich text while exposing structural children to the connector checks.
@@ -1019,21 +1029,23 @@ void remove_xml_indentation(pugi::xml_node node) {
     }
 }
 
-ExportWarning instrument_group_warning(std::string part_eid) {
+ExportWarning instrument_group_warning(base::String part_eid) {
     return {"B470_INSTRUMENT_GROUP_NAME_DROPPED", "Instrument group-name override was removed.",
-            ExportWarningObject{"part", std::move(part_eid)}};
+            ExportWarningObject{"part", base::move(part_eid)}};
 }
 
-std::string instrument_owner_id(pugi::xml_node instrument, const Score &score) {
+base::String instrument_owner_id(pugi::xml_node instrument, const Score &score) {
     const auto owner = instrument.parent();
-    if (std::string_view(owner.name()) == "Part") return owner.child_value("eid");
+    if (std::string_view(owner.name()) == "Part") return base::String(owner.child_value("eid"));
     const auto *item = source_item(owner, score);
-    if (item && item->is_instrument_change()) return static_cast<const InstrumentChange *>(item)->part()->eid().to_std_string();
-    if (item && item->is_staff_state()) return static_cast<const StaffState *>(item)->part()->eid().to_std_string();
+    if (item && item->is_instrument_change())
+        return base::String(base::StrView(static_cast<const InstrumentChange *>(item)->part()->eid().to_std_string()));
+    if (item && item->is_staff_state())
+        return base::String(base::StrView(static_cast<const StaffState *>(item)->part()->eid().to_std_string()));
     throw std::invalid_argument("4.70 instrument label has no owning part");
 }
 
-void convert_degradations(pugi::xml_node node, const Score &score, std::vector<ExportWarning> &warnings) {
+void convert_degradations(pugi::xml_node node, const Score &score, base::Vec<ExportWarning> &warnings) {
     for (auto child = node.first_child(); child;) {
         poll();
         auto next = child.next_sibling();
@@ -1042,7 +1054,7 @@ void convert_degradations(pugi::xml_node node, const Score &score, std::vector<E
         if (name == "SharedPart") {
             warnings.push_back({"B470_SHARED_PART_DROPPED",
                                 "Shared-part mapping was removed; its staves and content were retained as ordinary parts.",
-                                ExportWarningObject{"shared_part", child.child_value("eid")}});
+                                ExportWarningObject{"shared_part", base::String(child.child_value("eid"))}});
             child.set_name("Part");
             child.remove_child("sharedPartEnabled");
             for (auto state = child.child("StaveSharingState"); state; state = child.child("StaveSharingState")) {
@@ -1053,20 +1065,21 @@ void convert_degradations(pugi::xml_node node, const Score &score, std::vector<E
         } else if (name == "sharedPart")
             remove = true;
         else if (name == "StaveSharingLabel") {
-            warnings.push_back({"B470_STAVE_SHARING_LABEL_DROPPED", "Stave-sharing label was removed.", source_object(child, {})});
+            warnings.push_back(
+                {"B470_STAVE_SHARING_LABEL_DROPPED", "Stave-sharing label was removed.", source_object(child, base::nullopt)});
             remove = true;
         } else if (name == "PageLocks") {
             for (auto lock : child.children("pageLock")) {
                 poll();
                 warnings.push_back({"B470_PAGE_LOCK_DROPPED", "Page lock was removed.",
-                                    ExportWarningObject{"page_lock", std::string(lock.child_value("startMeasure")) + ".." +
-                                                                         lock.child_value("endMeasure")}});
+                                    ExportWarningObject{"page_lock", base::format("{}..{}", lock.child_value("startMeasure"),
+                                                                                  lock.child_value("endMeasure"))}});
             }
             remove = true;
         } else if (name == "BracketItem" && std::string_view(child.child_value("type")) == "Group") {
             warnings.push_back(
                 {"B470_GROUP_BRACKET_DROPPED", "Group bracket was removed.",
-                 ExportWarningObject{"group_bracket", std::string(node.child_value("eid")) + ":" + child.child_value("level")}});
+                 ExportWarningObject{"group_bracket", base::format("{}:{}", node.child_value("eid"), child.child_value("level"))}});
             remove = true;
         } else if (name == "InstrumentLabel") {
             bool changed = false;
@@ -1082,7 +1095,7 @@ void convert_degradations(pugi::xml_node node, const Score &score, std::vector<E
     }
 }
 
-void warn_active_instrument_groups(const Score &score, std::vector<ExportWarning> &warnings) {
+void warn_active_instrument_groups(const Score &score, base::Vec<ExportWarning> &warnings) {
     const auto enabled = [&](const String &group) {
         const Sid sid = (group == "woodwinds" || group == "brass") ? Sid::WINDS_NAME_BY_GROUP :
                         group == "vocals"                          ? Sid::VOCALS_NAME_BY_GROUP :
@@ -1130,16 +1143,17 @@ void warn_active_instrument_groups(const Score &score, std::vector<ExportWarning
         }
     }
     for (std::size_t index = 0; index < grouped.size(); ++index) {
-        if (grouped[index]) warnings.push_back(instrument_group_warning(score.parts()[index]->eid().to_std_string()));
+        if (grouped[index])
+            warnings.push_back(instrument_group_warning(base::String(base::StrView(score.parts()[index]->eid().to_std_string()))));
     }
 }
 
-Result<ExportOutput> refused(std::vector<ExportWarning> warnings) {
+Result<ExportOutput> refused(base::Vec<ExportWarning> warnings) {
     Error error{ErrorCode::UNSUPPORTED, "this score contains content the 4.70 writer cannot yet convert"};
     for (auto &warning : warnings) {
         poll();
-        error.message += '\n';
-        error.message += warning.message;
+        error.message.push_back('\n');
+        error.message.append(warning.message);
         if (warning.code == "B470_UNSUPPORTED_FEATURE")
             warning.message = "Cannot write 4.70: the source feature has no defined downgrade.";
         else if (warning.code == "B470_SHARED_PART_DROPPED")
@@ -1152,19 +1166,21 @@ Result<ExportOutput> refused(std::vector<ExportWarning> warnings) {
             warning.message = "Stave-sharing label was removed.";
     }
     normalize_warnings(warnings);
-    error.export_warnings = std::move(warnings);
-    return std::unexpected(std::move(error));
+    error.export_warnings = base::move(warnings);
+    return base::Unexpected(base::move(error));
 }
 
 ExportWarningObject invalid_tie_identity(const Note &note, const Tie &tie, std::size_t measure_index, std::size_t note_index) {
-    if (tie.eid().is_valid()) return {"tie", tie.eid().to_std_string()};
+    if (tie.eid().is_valid()) return {"tie", base::String(base::StrView(tie.eid().to_std_string()))};
     // A tie need not have an EID. Prefer its nearest addressable owner.
     for (const EngravingObject *owner = &note; owner; owner = owner->parent()) {
         poll();
         if (owner->eid().is_valid()) {
-            std::string kind = owner->type_name();
-            std::transform(kind.begin(), kind.end(), kind.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; });
-            return {std::move(kind), to_string(from_engine(owner->eid()))};
+            base::String kind(owner->type_name());
+            for (char &c : kind) {
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            }
+            return {base::move(kind), to_string(from_engine(owner->eid()))};
         }
     }
     // Locators use document order even when the selected excerpt is written alone.
@@ -1178,12 +1194,11 @@ ExportWarningObject invalid_tie_identity(const Note &note, const Tie &tie, std::
             if (excerpt->excerpt_score() == score) break;
         }
     }
-    return {"tie", "locator:score:" + std::to_string(score_index) + "/measure:" + std::to_string(measure_index) +
-                       "/tick:" + std::to_string(note.tick().ticks()) + "/track:" + std::to_string(note.track()) +
-                       "/note:" + std::to_string(note_index) + "/tieFor"};
+    return {"tie", base::format("locator:score:{}/measure:{}/tick:{}/track:{}/note:{}/tieFor", score_index, measure_index,
+                                note.tick().ticks(), note.track(), note_index)};
 }
 
-void check_chord_ties(const Chord &chord, std::size_t measure_index, std::vector<ExportWarning> &warnings) {
+void check_chord_ties(const Chord &chord, std::size_t measure_index, base::Vec<ExportWarning> &warnings) {
     for (std::size_t i = 0; i < chord.notes().size(); ++i) {
         poll();
         const auto &note = *chord.notes()[i];
@@ -1200,7 +1215,7 @@ void check_chord_ties(const Chord &chord, std::size_t measure_index, std::vector
     }
 }
 
-void check_score_ties(const Score &score, std::vector<ExportWarning> &warnings) {
+void check_score_ties(const Score &score, base::Vec<ExportWarning> &warnings) {
     std::size_t measure_index = 0;
     for (const auto *base = score.first(); base; base = base->next()) {
         poll();
@@ -1219,20 +1234,21 @@ void check_score_ties(const Score &score, std::vector<ExportWarning> &warnings) 
 
 } // namespace
 
-void set_warning_identity_test_fault(ExportWarning warning) { warning_identity_test_fault = std::move(warning); }
+void set_warning_identity_test_fault(ExportWarning warning) { warning_identity_test_fault = base::move(warning); }
 
 Result<ExportOutput> export_score(const music::EngineContext &context, const music::ScoreProject &project, Score &score,
-                                  const std::string &format, const music::ExportOptions &options) try {
-    std::vector<ExportWarning> warnings;
+                                  base::StrView format, const music::ExportOptions &options) try {
+    base::Vec<ExportWarning> warnings;
     if (warning_identity_test_fault) {
-        warnings.push_back(std::move(*warning_identity_test_fault));
+        warnings.push_back(base::move(*warning_identity_test_fault));
         warning_identity_test_fault.reset();
         normalize_warnings(warnings);
     }
-    const auto score_id = score.eid().is_valid() ? std::optional(from_engine(score.eid())) : std::nullopt;
+    const base::Optional<ElementId> score_id = score.eid().is_valid() ? base::Optional<ElementId>(from_engine(score.eid())) : base::nullopt;
     auto &master = *score.master_score();
     charge(sizeof(Score *));
-    std::vector<Score *> source_scores{&score};
+    base::Vec<Score *> source_scores;
+    source_scores.push_back(&score);
     if (score.is_master()) {
         for (auto *excerpt : master.excerpts()) {
             poll();
@@ -1243,7 +1259,7 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
         }
     }
     for (const auto *source : source_scores) check_score_ties(*source, warnings);
-    if (!warnings.empty()) return refused(std::move(warnings));
+    if (!warnings.empty()) return refused(base::move(warnings));
     if (const auto automation = master.automation_data()) {
         for (const auto &[key, curve] : automation->curves()) {
             if (std::any_of(curve.begin(), curve.end(), [](const auto &point) {
@@ -1273,7 +1289,7 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
     if (budget) budget->output.reset();
     auto source = music::export_native_score(context, project, "mscx", options);
     if (budget) budget->output = restore.limit;
-    if (!source) return std::unexpected(std::move(source.error()));
+    if (!source) return base::Unexpected(base::move(source.error()));
 
     struct ProgressScope {
         testing::Write470Progress previous = testing::progress;
@@ -1292,7 +1308,7 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
     auto score_node = root.child("Score");
     if (!root || !score_node) throw std::runtime_error("engine output has no score");
     remove_xml_indentation(root);
-    std::vector<ExportWarning> degraded;
+    base::Vec<ExportWarning> degraded;
     convert_degradations(root, master, degraded);
     for (const auto *source_score : source_scores) warn_active_instrument_groups(*source_score, degraded);
     std::vector<pugi::xml_node> score_nodes{score_node};
@@ -1300,22 +1316,26 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
         for (auto excerpt : score_nodes[i].children("Score")) score_nodes.push_back(excerpt);
     if (source_scores.size() != score_nodes.size()) throw std::runtime_error("excerpt count changed during serialization");
     for (std::size_t index = 0; index < score_nodes.size(); ++index) strip_neutral_masks(score_nodes[index], *source_scores[index]);
-    auto connector_issues = reconstruct_connectors(root, source_scores, poll);
+    auto connector_issues = reconstruct_connectors(root, base::Span<Score *const>(source_scores), poll);
     for (auto &[node, detail] : connector_issues) {
         auto owner = node;
         while (owner && std::string_view(owner.name()) != "Score") owner = owner.parent();
-        unsupported(node, std::move(detail), owner ? node_id(owner) : score_id, warnings);
+        unsupported(node, detail, owner ? node_id(owner) : score_id, warnings);
     }
+    const auto prepend_degraded = [&]() {
+        for (auto &w : warnings) degraded.push_back(base::move(w));
+        return base::move(degraded);
+    };
     if (!connector_issues.empty()) {
-        warnings.insert(warnings.begin(), degraded.begin(), degraded.end());
-        return refused(std::move(warnings));
+        return refused(prepend_degraded());
     }
     ParenthesisAliases aliases;
     pugi::xml_document chord_sidecar;
     for (std::size_t index = 0; index < score_nodes.size(); ++index) {
         auto current = score_nodes[index];
         auto &source_score = *source_scores[index];
-        const auto current_id = source_score.eid().is_valid() ? std::optional(from_engine(source_score.eid())) : score_id;
+        const base::Optional<ElementId> current_id =
+            source_score.eid().is_valid() ? base::Optional<ElementId>(from_engine(source_score.eid())) : score_id;
         if (index != 0 && !legacy_excerpt_tracks(current, source_score))
             unsupported(current, "embedded excerpt Tracklist that changes when read by 4.7.6", current_id, warnings);
         ScoreFeatures features;
@@ -1352,11 +1372,10 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
         if (child.type() == pugi::node_element && !allowed_child(root, child.name())) unsupported(child, child.name(), score_id, warnings);
     }
     if (!warnings.empty()) {
-        warnings.insert(warnings.begin(), degraded.begin(), degraded.end());
-        return refused(std::move(warnings));
+        return refused(prepend_degraded());
     }
 
-    warnings = std::move(degraded);
+    warnings = base::move(degraded);
     normalize_warnings(warnings);
     root.attribute("version").set_value("4.70");
 
@@ -1372,7 +1391,7 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
     muse::ByteArray data;
     if (format == "mscx") {
         if (budget && !budget->output_size(xml_data.size())) throw muse::io::WriteBudgetStop{};
-        data = std::move(xml_data);
+        data = base::move(xml_data);
     } else {
         OutputBuffer output(&data);
         output.open(muse::io::IODevice::WRITE_ONLY);
@@ -1395,10 +1414,12 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
         if (archive.has_error()) throw std::runtime_error("could not write 4.70 archive");
         output.close();
     }
-    const auto *first = reinterpret_cast<const std::byte *>(data.const_data());
-    return ExportOutput{std::vector<std::byte>(first, first + data.size()), std::move(warnings)};
+    const auto *first = reinterpret_cast<const base::u8 *>(data.const_data());
+    base::Vec<base::u8> bytes;
+    bytes.append_range(base::Span<const base::u8>(first, data.size()));
+    return ExportOutput{base::move(bytes), base::move(warnings)};
 } catch (const std::invalid_argument &error) {
-    return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, error.what()});
+    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::String(error.what())});
 }
 
 } // namespace engrave::write470

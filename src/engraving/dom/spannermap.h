@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SPANNERMAP_H
-#define MU_ENGRAVING_SPANNERMAP_H
+#pragma once
 
 #include "dom/flat_interval_index.h"
 #include "global/btree.h"
@@ -75,5 +74,3 @@ private:
     mutable IntervalList results_;
 };
 } // namespace mu::engraving
-
-#endif

@@ -103,10 +103,10 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
         IntervalList &interval_list = intervals_by_type[spanner->type()];
 
         if (!interval_list.empty()) {
-            auto last_interval_it = interval_list.rbegin();
-            if (last_interval_it->stop >= new_spanner_start_tick) {
-                if (!last_interval_it->value->is_linked(spanner)) {
-                    last_interval_it->stop = new_spanner_start_tick - colliding_spanners_padding;
+            auto &last_interval = interval_list.back();
+            if (last_interval.stop >= new_spanner_start_tick) {
+                if (!last_interval.value->is_linked(spanner)) {
+                    last_interval.stop = new_spanner_start_tick - colliding_spanners_padding;
                 }
             }
         }
@@ -118,7 +118,7 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
 
     for (const auto &pair : intervals_by_part) {
         for (const auto &intervals : pair.second) {
-            collision_free_intervals.insert(collision_free_intervals.end(), intervals.second.begin(), intervals.second.end());
+            collision_free_intervals.append_range(intervals.second.as_span());
         }
     }
 }

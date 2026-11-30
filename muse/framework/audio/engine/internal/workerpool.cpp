@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "workerpool.h"
 
-#include <algorithm>
 #include <stdexcept>
-#include <system_error>
-#include <utility>
+
+#include <base/algo.h>
+#include <base/utility.h>
 
 using namespace muse::audio::engine;
 
@@ -13,38 +13,37 @@ WorkerPool::WorkerPool() = default;
 WorkerPool::~WorkerPool() {
     abandon();
     {
-        const std::scoped_lock lock(mutex_);
+        const base::LockGuard lock(mutex_);
         shutdown_ = true;
     }
     work_cv_.notify_all();
+    // Explicit join before member destruction so workers exit before mutex_/work_cv_/state are destroyed.
     for (auto &thread : threads_) thread.join();
 }
 
 std::size_t WorkerPool::started_threads() const {
-    const std::scoped_lock lock(mutex_);
+    const base::LockGuard lock(mutex_);
     return threads_.size();
 }
 
 void WorkerPool::grow_locked(std::size_t target) {
-    target = std::min(target, k_max_workers);
+    target = base::min(target, k_max_workers);
     while (threads_.size() < target) {
-        try {
-            threads_.emplace_back([this, index = threads_.size()] { loop(index); });
-        } catch (const std::system_error &) {
-            break; // Run on the threads the system granted.
-        }
+        auto thread = base::Thread::try_spawn([this, index = threads_.size()] { loop(index); });
+        if (!thread) break; // Run on the threads the system granted.
+        threads_.push_back(base::move(*thread));
     }
 }
 
 std::size_t WorkerPool::ensure_workers(const std::size_t requested) {
-    const std::scoped_lock lock(mutex_);
+    const base::LockGuard lock(mutex_);
     grow_locked(requested);
     return threads_.size();
 }
 
 void WorkerPool::loop(const std::size_t index) {
     std::uint64_t seen = 0;
-    std::unique_lock lock(mutex_);
+    base::UniqueLock lock(mutex_);
     for (;;) {
         work_cv_.wait(lock, [&] { return shutdown_ || (generation_ != seen && index < participants_); });
         if (shutdown_) return;
@@ -60,7 +59,7 @@ void WorkerPool::loop(const std::size_t index) {
             }
             lock.lock();
             if (error) {
-                if (!error_) error_ = std::move(error);
+                if (!error_) error_ = base::move(error);
                 stop_.store(true, std::memory_order_relaxed);
             }
         }
@@ -69,15 +68,15 @@ void WorkerPool::loop(const std::size_t index) {
 }
 
 bool WorkerPool::start(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task) {
-    std::unique_lock lock(mutex_);
+    base::UniqueLock lock(mutex_);
     if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
     stop_.store(false, std::memory_order_relaxed);
     if (count > 0) {
-        workers = std::clamp<std::size_t>(std::min(workers, count), 1, k_max_workers);
+        workers = base::clamp<std::size_t>(base::min(workers, count), 1, k_max_workers);
         grow_locked(workers);
         if (threads_.empty()) return false;
         task_ = task;
-        participants_ = std::min(workers, threads_.size());
+        participants_ = base::min(workers, threads_.size());
     }
     count_ = count;
     next_ = 0;
@@ -94,13 +93,13 @@ std::exception_ptr WorkerPool::end_block_locked() {
     task_ = nullptr;
     participants_ = 0;
     in_flight_ = false;
-    return std::exchange(error_, nullptr);
+    return base::exchange(error_, nullptr);
 }
 
 bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
     bool stopped = false;
     std::exception_ptr poll_error;
-    std::unique_lock lock(mutex_);
+    base::UniqueLock lock(mutex_);
     while (running_ != 0) {
         drained_.wait(lock);
         if (running_ == 0 || stopped) continue;
@@ -135,7 +134,7 @@ bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
 void WorkerPool::abandon() noexcept {
     if (!in_flight_) return;
     stop_.store(true, std::memory_order_relaxed);
-    std::unique_lock lock(mutex_);
+    base::UniqueLock lock(mutex_);
     while (running_ != 0) drained_.wait(lock);
     end_block_locked();
 }

@@ -4,24 +4,23 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/vec.h>
 
 namespace music::test {
 
-std::string sha256_hex(std::span<const std::byte> data);
+base::String sha256_hex(base::Span<const base::u8> data);
 
 struct Image {
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    std::vector<std::byte> rgba; // 8-bit RGBA, row-major, no row padding
+    base::u32 width = 0;
+    base::u32 height = 0;
+    base::Vec<base::u8> rgba; // 8-bit RGBA, row-major, no row padding
 };
 
 // A PNG cairo writes: 8-bit RGBA, no interlacing.
-std::optional<Image> decode_png(std::span<const std::byte> file, std::string &error);
+base::Optional<Image> decode_png(base::Span<const base::u8> file, base::String &error);
 
 } // namespace music::test

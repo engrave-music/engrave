@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint>
+#include <base/traits.h>
 
 namespace engrave::testing {
 // Diagnostic seam only: query on the capture callback's owner thread. Does not
@@ -8,8 +8,8 @@ namespace engrave::testing {
 struct Write470Progress {
     enum class Stage { NONE, CONVERTING, SERIALIZING };
     Stage stage = Stage::NONE;
-    std::uint64_t units = 0;
-    std::uint64_t working_bytes = 0;
+    base::u64 units = 0;
+    base::u64 working_bytes = 0;
 };
 
 Write470Progress write470_progress() noexcept;

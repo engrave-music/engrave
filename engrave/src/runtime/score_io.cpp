@@ -1,10 +1,11 @@
 #include "score_io.h"
 
-#include <algorithm>
-#include <format>
 #include <memory>
 #include <stdexcept>
-#include <vector>
+
+#include <base/algo.h>
+#include <base/fmt.h>
+#include <base/utility.h>
 
 #include "engine_context.h"
 #include "engrave/src/io/midi_import_adapter.h"
@@ -42,6 +43,7 @@ namespace {
 
 struct CaptureOutputBuffer final : io::Buffer {
     explicit CaptureOutputBuffer(ByteArray *data) : Buffer(data) {}
+
 protected:
     bool resize_data(size_t size) override {
         if (io::active_write_budget && !io::active_write_budget->output_size(size)) return false;
@@ -53,22 +55,22 @@ void check(const Ret &result) {
     if (!result) throw std::runtime_error(result.to_string());
 }
 
-std::string bytes(const ByteArray &data) { return {reinterpret_cast<const char *>(data.const_data()), data.size()}; }
+base::String bytes(const ByteArray &data) { return base::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
 
-ByteArray byte_array(const std::string &data) { return ByteArray(data.data(), data.size()); }
+ByteArray byte_array(base::StrView data) { return ByteArray(data.data(), data.size()); }
 
-std::unexpected<engrave::Error> invalid_input(std::string message) {
-    return std::unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, std::move(message)});
+base::Unexpected<engrave::Error> invalid_input(base::String message) {
+    return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, base::move(message)});
 }
 
-std::unexpected<engrave::Error> load_error(const Ret &loaded) {
+base::Unexpected<engrave::Error> load_error(const Ret &loaded) {
     if (loaded.code() == static_cast<int>(engraving::Err::FILE_TOO_OLD))
-        return std::unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, loaded.to_string()});
-    return invalid_input(loaded.to_string());
+        return base::Unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, base::String(loaded.to_string())});
+    return invalid_input(base::String(loaded.to_string()));
 }
 
 engrave::Result<void> check_zip(ZipReader &zip) {
-    uint64_t total = 0;
+    base::u64 total = 0;
     const auto entries = zip.file_info_list();
     if (entries.empty() || entries.size() > 4096) return invalid_input("Invalid archive entry count");
     for (const auto &entry : entries) {
@@ -114,12 +116,12 @@ void finish_load(engraving::EngravingProject &project) {
 }
 } // namespace
 
-engrave::Result<ScoreProject> load_native_score(const EngineContext &context, const std::string &input, const std::string &format,
+engrave::Result<ScoreProject> load_native_score(const EngineContext &context, base::StrView input, base::StrView format,
                                                 bool transaction_snapshot) {
     const auto limit =
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
-        return invalid_input(std::format("Input must contain 1..{} bytes", limit));
+        return invalid_input(base::format("Input must contain 1..{} bytes", limit));
     // Like NotationProject::doImport (project/internal/notationproject.cpp:304) and
     // importMusicXmlfromBuffer, the whole reading + setup phase is a load: layout
     // inside it runs outside a transaction and must not push undo commands or warn.
@@ -133,7 +135,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, co
         ZipReader zip(&buffer);
         if (!transaction_snapshot) {
             auto valid = check_zip(zip);
-            if (!valid) return std::unexpected(std::move(valid.error()));
+            if (!valid) return base::Unexpected(base::move(valid.error()));
         }
         if (format == "mxl") {
             XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
@@ -159,14 +161,14 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, co
             ZipWriter zip(&out, ZipWriter::Compression::STORE);
             zip.add_file("score.mscx", data);
             zip.close();
-            data = std::move(archive);
+            data = base::move(archive);
         }
         io::Buffer buffer(&data);
         engraving::MscReader::Params params;
         params.device = &buffer;
         params.mode = engraving::MscIoMode::ZIP;
         engraving::MscReader reader(params);
-        if (auto opened = reader.open(); !opened) return invalid_input(opened.to_string());
+        if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
         if (!transaction_snapshot && !reader.image_file_names().empty())
             return invalid_input("Embedded score images are not yet supported by the native backend");
         engraving::rw::ReadInOutData inout;
@@ -189,22 +191,22 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, co
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
                format == "gpx" || format == "gtp" || format == "ptb") {
         if (auto imported = import_guitarpro_score(project->master_score(), input); !imported)
-            return std::unexpected(std::move(imported.error()));
+            return base::Unexpected(base::move(imported.error()));
     } else
         return invalid_input("Unsupported score input format");
     finish_load(*project);
     return project;
 }
 
-engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, const std::string &mscx_path) {
+engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, base::StrView mscx_path) {
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
     engraving::MscReader::Params params;
-    params.file_path = io::PathT(mscx_path);
+    params.file_path = io::PathT(std::string(mscx_path.data(), mscx_path.size()));
     params.mode = engraving::MscIoMode::DIR;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(opened.to_string());
+    if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
     engraving::rw::ReadInOutData inout;
     if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
     finish_load(*project);
@@ -218,13 +220,13 @@ engrave::Result<engraving::MscMemoryArchive> capture_memory_snapshot(const Score
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscWriter writer(params);
-    if (!writer.open()) return std::unexpected(engrave::Error{engrave::ErrorCode::IO, "cannot open in-memory snapshot writer"});
+    if (!writer.open()) return base::Unexpected(engrave::Error{engrave::ErrorCode::IO, "cannot open in-memory snapshot writer"});
     engraving::write::WriteContext write_ctx(project->master_score());
     write_ctx.set_transaction_snapshot(true);
     const bool ok = project->write_mscz(writer, &write_ctx);
     writer.close();
     if (!ok || writer.has_error() || archive.entries.empty())
-        return std::unexpected(engrave::Error{engrave::ErrorCode::IO, "in-memory snapshot capture failed"});
+        return base::Unexpected(engrave::Error{engrave::ErrorCode::IO, "in-memory snapshot capture failed"});
     return archive;
 }
 
@@ -237,7 +239,7 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(opened.to_string());
+    if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
     engraving::rw::ReadInOutData inout;
     inout.transaction_snapshot = true;
     if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
@@ -245,24 +247,24 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     return project;
 }
 
-engrave::Result<std::string> export_native_score(const EngineContext &context, const ScoreProject &project, const std::string &format,
-                                                 int page) {
+engrave::Result<base::String> export_native_score(const EngineContext &context, const ScoreProject &project, base::StrView format,
+                                                  int page) {
     ExportOptions options;
     options.page = page;
     return export_native_score(context, project, format, options);
 }
 
-engrave::Result<std::string> export_native_score(const EngineContext &context, const ScoreProject &project, const std::string &format,
-                                                 const ExportOptions &options) {
+engrave::Result<base::String> export_native_score(const EngineContext &context, const ScoreProject &project, base::StrView format,
+                                                  const ExportOptions &options) {
     // Audio formats are rendered by the worker's MuseScore engine; the
     // SoundFont parameter is retained for source compatibility.
     auto *score = options.transaction_snapshot ? project->master_score() : select_score(project->master_score(), options.excerpt_id);
     if (!options.transaction_snapshot && format != "mscx" && format != "mscz" && format != "midi" && format != "metadata") {
         score->ensure_layout();
     }
-    if (format == "metadata") return music::dump_json(score_metadata(score));
+    if (format == "metadata") return base::String(music::dump_json(score_metadata(score)));
     if (format == "measurePositions" || format == "segmentPositions")
-        return music::dump_json(score_positions(score, format == "segmentPositions"));
+        return base::String(music::dump_json(score_positions(score, format == "segmentPositions")));
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
     ByteArray data;
@@ -328,7 +330,7 @@ engrave::Result<std::string> export_native_score(const EngineContext &context, c
             success = success && !writer.has_error();
             if (format == "mscx" && success) {
                 buffer.close();
-                ByteArray mscz_data = std::move(data);
+                ByteArray mscz_data = base::move(data);
                 data = ByteArray();
                 io::Buffer mscz_buf(&mscz_data);
                 engraving::MscReader::Params rparams;
@@ -354,15 +356,15 @@ engrave::Result<std::string> export_native_score(const EngineContext &context, c
         iex::midi::ExportMidi writer(score, &context.articulation_profiles());
         success = writer.write(&buffer, options.midi_expand_repeats, options.midi_export_rpns);
     } else
-        return std::unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
+        return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
     buffer.close();
     if (!success || data.empty()) throw std::runtime_error("Score export failed");
     if (auto *budget = io::active_write_budget; options.transaction_snapshot && budget && budget->cancelled) {
-        std::string result;
+        base::String result;
         result.reserve(data.size());
-        for (std::size_t offset = 0; offset < data.size();) {
+        for (base::usize offset = 0; offset < data.size();) {
             if (!budget->poll()) throw io::WriteBudgetStop{};
-            const auto count = std::min<std::size_t>(4096, data.size() - offset);
+            const auto count = base::min<base::usize>(4096, data.size() - offset);
             result.append(data.const_char() + offset, count);
             offset += count;
         }

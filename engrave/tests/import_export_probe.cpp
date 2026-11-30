@@ -23,21 +23,22 @@ int main(int argc, char **argv) {
         const std::string input{std::istreambuf_iterator<char>(in), {}};
         auto project = music::load_native_score(context, input, "musicxml");
         if (!project) {
-            std::cerr << project.error().message << '\n';
+            std::cerr << project.error().message.c_str() << '\n';
             return 1;
         }
         auto xml = music::export_native_score(context, *project, "musicxml", 0);
         if (!xml) {
-            std::cerr << xml.error().message << '\n';
+            std::cerr << xml.error().message.c_str() << '\n';
             return 1;
         }
         auto midi = music::export_native_score(context, *project, "midi", 0);
         if (!midi) {
-            std::cerr << midi.error().message << '\n';
+            std::cerr << midi.error().message.c_str() << '\n';
             return 1;
         }
-        std::ofstream(std::filesystem::u8path(argv[3]), std::ios::binary) << *xml;
-        std::ofstream(std::filesystem::u8path(std::string(argv[3]) + ".mid"), std::ios::binary) << *midi;
+        std::ofstream(std::filesystem::u8path(argv[3]), std::ios::binary).write(xml->data(), static_cast<std::streamsize>(xml->size()));
+        std::ofstream(std::filesystem::u8path(std::string(argv[3]) + ".mid"), std::ios::binary)
+            .write(midi->data(), static_cast<std::streamsize>(midi->size()));
         auto *score = (*project)->master_score();
         std::cout << "Import/layout/export: parts=" << score->parts().size() << " pages=" << score->npages() << " bytes=" << xml->size()
                   << '\n';

@@ -19,17 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_GEOMETRY_H
-#define MUSE_DRAW_GEOMETRY_H
+#pragma once
 
 #include <cassert>
 #include <charconv>
 #include <cmath>
+#include <initializer_list>
 #include <string>
-#include <vector>
+#include <utility>
 
 #include <base/algo.h>
 #include <base/traits.h>
+#include <base/vec.h>
 
 #include "global/logstream.h"
 #include "global/realfn.h"
@@ -559,13 +560,16 @@ struct Rect : RectX<int> {
 // Polygon
 // ====================================
 template <typename T>
-struct PolygonX : std::vector<PointX<T>> {
+struct PolygonX : base::Vec<PointX<T>> {
+    using Base = base::Vec<PointX<T>>;
 
     inline PolygonX() noexcept = default;
 
-    inline PolygonX(const std::vector<PointX<T>> &v) : std::vector<PointX<T>>(v) {}
+    inline PolygonX(const Base &v) : Base(v) {}
 
-    inline PolygonX(size_t size) : std::vector<PointX<T>>(size) {}
+    inline PolygonX(size_t size) : Base(size) {}
+
+    inline PolygonX(std::initializer_list<PointX<T>> init) : Base(init.begin(), init.end()) {}
 
     inline PolygonX<T> &operator<<(const PointX<T> &p) {
         this->push_back(p);
@@ -888,5 +892,3 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Poi
     s << muse::dump(p);
     return s;
 }
-
-#endif // MUSE_DRAW_GEOMETRY_H

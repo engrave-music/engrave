@@ -5,8 +5,10 @@
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
-#include <thread>
 
+#include <base/string.h>
+#include <base/thread.h>
+#include <base/vec.h>
 #include <ft2build.h>
 
 #include "engrave/src/score/json.h"
@@ -33,9 +35,9 @@ std::string read(const std::filesystem::path &p) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-std::string utf8(const std::filesystem::path &p) {
+base::String utf8(const std::filesystem::path &p) {
     auto v = p.u8string();
-    return {v.begin(), v.end()};
+    return base::String(reinterpret_cast<const char *>(v.data()), v.size());
 }
 
 struct FontFixture {
@@ -180,10 +182,10 @@ int main(int argc, char **argv) {
             bad_rejected = true;
         }
         expect(bad_rejected && assets.fonts().size() == initial_count + 1, "Bad font changed registry");
-        expect(read(std::filesystem::u8path(info.path)) == bytes, "Cached font changed with source file");
+        expect(read(std::filesystem::u8path(info.path.c_str())) == bytes, "Cached font changed with source file");
         expect(std::abs(engine->horizontal_advance(font, sample) - after) < 0.0001, "Bad input changed font engine state");
         bool thread_rejected = false, engine_thread_rejected = false;
-        std::thread other([&] {
+        base::Thread other([&] {
             try {
                 assets.fonts();
             } catch (const std::exception &) {
@@ -202,8 +204,8 @@ int main(int argc, char **argv) {
         music::SortedJson result = {{"status", "passed"},
                                     {"family", family},
                                     {"id", info.id},
-                                    {"contentHash", info.content_hash},
-                                    {"cachedPath", info.path},
+                                    {"contentHash", info.content_hash.c_str()},
+                                    {"cachedPath", info.path.c_str()},
                                     {"before", before},
                                     {"after", after},
                                     {"bold", info.bold},
@@ -224,8 +226,8 @@ int main(int argc, char **argv) {
             const auto sound = assets.freeze_sound_font(utf8(sound_input));
             const auto repeated = assets.freeze_sound_font(utf8(sound_input));
             expect(sound.path != utf8(sound_input) && repeated.path == sound.path, "SoundFont immutable copy/dedup failed");
-            expect(read(std::filesystem::u8path(sound.path)) == sound_bytes, "SoundFont copy changed bytes");
-            const auto cache_dir = std::filesystem::u8path(sound.path).parent_path();
+            expect(read(std::filesystem::u8path(sound.path.c_str())) == sound_bytes, "SoundFont copy changed bytes");
+            const auto cache_dir = std::filesystem::u8path(sound.path.c_str()).parent_path();
             const auto file_count = std::distance(std::filesystem::directory_iterator(cache_dir), std::filesystem::directory_iterator{});
             {
                 std::ofstream f(sound_input, std::ios::binary | std::ios::trunc);
@@ -240,9 +242,9 @@ int main(int argc, char **argv) {
             expect(rejected, "Invalid SoundFont was published");
             expect(std::distance(std::filesystem::directory_iterator(cache_dir), std::filesystem::directory_iterator{}) == file_count,
                    "Rejected SoundFont leaked a cache file");
-            expect(read(std::filesystem::u8path(sound.path)) == sound_bytes, "Source mutation altered retained SoundFont");
+            expect(read(std::filesystem::u8path(sound.path.c_str())) == sound_bytes, "Source mutation altered retained SoundFont");
             bool wrong_thread = false;
-            std::thread wrong([&] {
+            base::Thread wrong([&] {
                 try {
                     assets.freeze_sound_font(sound.path);
                 } catch (const std::exception &) {
@@ -251,8 +253,8 @@ int main(int argc, char **argv) {
             });
             wrong.join();
             expect(wrong_thread, "SoundFont accepted wrong owner thread");
-            result["soundfont"] = music::SortedJson{{"cachedPath", sound.path},
-                                                    {"contentHash", sound.content_hash},
+            result["soundfont"] = music::SortedJson{{"cachedPath", sound.path.c_str()},
+                                                    {"contentHash", sound.content_hash.c_str()},
                                                     {"sourceBytes", sound_bytes.size()},
                                                     {"invalidRejected", true},
                                                     {"immutableCopy", true}};
@@ -266,7 +268,8 @@ int main(int argc, char **argv) {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f.write(sound_bytes_value.data(), sound_bytes_value.size());
             }
-            expect(bool(public_engine->set_soundfonts({utf8(sound_input_value)})), "Cannot select valid SoundFont");
+            expect(bool(public_engine->set_soundfonts(base::Vec<base::String>::of(utf8(sound_input_value)))),
+                   "Cannot select valid SoundFont");
             const auto selection = public_engine->capabilities().soundfonts;
             expect(selection.size() == 1 && selection[0] != utf8(sound_input_value), "SoundFont selection was not retained");
             expect(!music::engine_audio_initialized(audio), "Selecting a SoundFont started audio services");
@@ -274,8 +277,8 @@ int main(int argc, char **argv) {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f.write("RIFF\x04\0\0\0sfbk", 12);
             }
-            expect(read(std::filesystem::u8path(selection[0])) == sound_bytes_value, "Retained SoundFont changed with its source");
-            const auto invalid = public_engine->set_soundfonts({utf8(sound_input_value)});
+            expect(read(std::filesystem::u8path(selection[0].c_str())) == sound_bytes_value, "Retained SoundFont changed with its source");
+            const auto invalid = public_engine->set_soundfonts(base::Vec<base::String>::of(utf8(sound_input_value)));
             expect(!invalid && invalid.error().code == engrave::ErrorCode::INVALID_INPUT, "Invalid SoundFont was accepted");
             expect(public_engine->capabilities().soundfonts == selection, "Invalid selection changed capabilities");
             expect(!music::engine_audio_initialized(audio), "Failed SoundFont selection started audio services");
@@ -288,12 +291,12 @@ int main(int argc, char **argv) {
         document.reset();
         auto lease = assets.retain();
         assets.shutdown();
-        expect(std::filesystem::exists(std::filesystem::u8path(info.path)), "Outstanding lease lost its font file");
+        expect(std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Outstanding lease lost its font file");
         if (result.contains("soundfont"))
             expect(std::filesystem::exists(std::filesystem::u8path(result["soundfont"]["cachedPath"].get<std::string>())),
                    "Outstanding lease lost its SoundFont file");
         lease.reset();
-        expect(!std::filesystem::exists(std::filesystem::u8path(info.path)), "Font cache survived runtime shutdown");
+        expect(!std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Font cache survived runtime shutdown");
         if (result.contains("soundfont"))
             expect(!std::filesystem::exists(std::filesystem::u8path(result["soundfont"]["cachedPath"].get<std::string>())),
                    "SoundFont cache survived runtime shutdown");

@@ -1,12 +1,19 @@
 #include "engrave/src/api/handles.h"
 
-#include <algorithm>
-#include <format>
 #include <limits>
 #include <numeric>
-#include <optional>
-#include <string_view>
 #include <variant>
+
+#include <base/algo.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
@@ -50,27 +57,27 @@ using mu::engraving::System;
 // No position: an object that is not in a measure at a track.
 constexpr int no_position = -1;
 
-std::unexpected<Error> fail(ErrorCode code, std::string message) { return std::unexpected(Error{code, std::move(message)}); }
+base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
 
-std::optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
-    const std::int64_t num = value.numerator64();
-    const std::int64_t den = value.denominator64();
+base::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
+    const base::i64 num = value.numerator64();
+    const base::i64 den = value.denominator64();
     const auto low = std::numeric_limits<int>::min();
     const auto high = std::numeric_limits<int>::max();
-    if (den <= 0) return std::nullopt;
+    if (den <= 0) return base::nullopt;
     if (num >= low && num <= high && den <= high) return Fraction{num, den};
 
     // Preserve existing representations when they fit; otherwise reduce the
     // exact terms so an equivalent representable address can still be returned.
-    const auto bits = static_cast<std::uint64_t>(num);
-    const auto magnitude = num < 0 ? std::uint64_t{0} - bits : bits;
-    const auto divisor = std::gcd(magnitude, static_cast<std::uint64_t>(den));
+    const auto bits = static_cast<base::u64>(num);
+    const auto magnitude = num < 0 ? base::u64{0} - bits : bits;
+    const auto divisor = std::gcd(magnitude, static_cast<base::u64>(den));
     const auto reduced_num = magnitude / divisor;
-    const auto reduced_den = static_cast<std::uint64_t>(den) / divisor;
-    const auto max_magnitude = static_cast<std::uint64_t>(high) + (num < 0 ? 1u : 0u);
-    if (reduced_num > max_magnitude || reduced_den > static_cast<std::uint64_t>(high)) return std::nullopt;
-    const auto signed_num = static_cast<std::int64_t>(reduced_num);
-    return Fraction{num < 0 ? -signed_num : signed_num, static_cast<std::int64_t>(reduced_den)};
+    const auto reduced_den = static_cast<base::u64>(den) / divisor;
+    const auto max_magnitude = static_cast<base::u64>(high) + (num < 0 ? 1u : 0u);
+    if (reduced_num > max_magnitude || reduced_den > static_cast<base::u64>(high)) return base::nullopt;
+    const auto signed_num = static_cast<base::i64>(reduced_num);
+    return Fraction{num < 0 ? -signed_num : signed_num, static_cast<base::i64>(reduced_den)};
 }
 
 template <typename Function>
@@ -140,7 +147,7 @@ bool in_score(MasterScore &master, const EngravingObject *object) {
     // source spanner even before a system exposes them through scan_elements.
     if (!top->is_spanner() || !top->score()) return false;
     const auto spanners = top->score()->spanner_list();
-    return std::ranges::find(spanners, mu::engraving::to_spanner(top)) != spanners.end();
+    return base::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(top)) != spanners.end();
 }
 
 namespace {
@@ -148,7 +155,7 @@ namespace {
 // The single-bit segment types an Address can name, with the token that names each.
 struct SegmentKind {
     SegmentType type;
-    std::string_view token;
+    base::StrView token;
 };
 
 constexpr SegmentKind segment_kinds[] = {
@@ -174,26 +181,26 @@ constexpr SegmentKind segment_kinds[] = {
     {SegmentType::TIME_SIG_ANNOUNCE, "TimeSigAnnounce"},
 };
 
-SegmentType segment_type_of(std::string_view token) {
+SegmentType segment_type_of(base::StrView token) {
     for (const SegmentKind &kind : segment_kinds) {
         if (kind.token == token) return kind.type;
     }
     return SegmentType::INVALID;
 }
 
-std::string_view segment_token(SegmentType type) {
+base::StrView segment_token(SegmentType type) {
     for (const SegmentKind &kind : segment_kinds) {
         if (kind.type == type) return kind.token;
     }
     return "Invalid";
 }
 
-template <typename T>
-Result<Resolved> resolve_at(const std::vector<T *> &items, std::int32_t index, std::string_view what) {
-    if (index < 0 || static_cast<std::size_t>(index) >= items.size()) {
-        return fail(ErrorCode::STALE_HANDLE, std::format("no {} at index {}", what, index));
+template <typename Items>
+Result<Resolved> resolve_at(const Items &items, base::i32 index, base::StrView what) {
+    if (index < 0 || static_cast<base::usize>(index) >= items.size()) {
+        return fail(ErrorCode::STALE_HANDLE, base::format("no {} at index {}", what, index));
     }
-    return Resolved{items[static_cast<std::size_t>(index)], false};
+    return Resolved{items[static_cast<base::usize>(index)], false};
 }
 
 } // namespace
@@ -253,7 +260,7 @@ IdClass id_class(const EngravingObject &object) {
         if (!score) return IdClass::SESSION;
         if (mu::engraving::to_spanner(&object)->anchor() == Spanner::Anchor::NOTE) return IdClass::PERSISTED;
         const auto spanners = score->spanner_list();
-        const auto found = std::ranges::find(spanners, mu::engraving::to_spanner(&object));
+        const auto found = base::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(&object));
         return found == spanners.end() ? IdClass::SESSION : IdClass::PERSISTED;
     }
     // A spanner segment is rebuilt by layout from its spanner.
@@ -331,14 +338,14 @@ void assign_missing_ids(MasterScore &master) {
     if (initial) initialize_membership(master);
 }
 
-std::vector<EngravingObject *> document_objects(MasterScore &master) {
-    std::vector<EngravingObject *> objects;
+base::Vec<EngravingObject *> document_objects(MasterScore &master) {
+    base::Vec<EngravingObject *> objects;
     for_each_object(master, [&objects](EngravingObject &object) { objects.push_back(&object); });
     return objects;
 }
 
-std::vector<LiveId> live_ids(MasterScore &master) {
-    std::vector<LiveId> ids;
+base::Vec<LiveId> live_ids(MasterScore &master) {
+    base::Vec<LiveId> ids;
     for_each_object(master, [&master, &ids](EngravingObject &object) {
         if (!takes_id(object)) return;
         const mu::engraving::EID eid = object.eid();
@@ -346,20 +353,24 @@ std::vector<LiveId> live_ids(MasterScore &master) {
             ids.push_back(
                 {from_engine(eid), &object, master.eid_register()->id_state(master.eid_register()->handle_of(&object).slot).placement});
     });
-    std::ranges::sort(ids, {}, &LiveId::id);
+    base::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
     return ids;
 }
 
-IdDiff diff_ids(std::span<const LiveId> before, std::span<const LiveId> after) {
-    const auto contains = [](std::span<const LiveId> ids, ElementId id) { return std::ranges::binary_search(ids, id, {}, &LiveId::id); };
-    std::vector<std::pair<Placement, size_t>> appeared;
+IdDiff diff_ids(base::Span<const LiveId> before, base::Span<const LiveId> after) {
+    const auto contains = [](base::Span<const LiveId> ids, ElementId id) {
+        const auto it =
+            base::lower_bound(ids.begin(), ids.end(), id, [](const LiveId &entry, const ElementId &target) { return entry.id < target; });
+        return it != ids.end() && it->id == id;
+    };
+    base::Vec<base::Pair<Placement, base::usize>> appeared;
     for (const auto &entry : after)
         if (!contains(before, entry.id)) appeared.emplace_back(entry.placement, 0);
-    std::ranges::sort(appeared);
+    base::sort(appeared.begin(), appeared.end());
     for (auto it = appeared.begin(); it != appeared.end();) {
-        const auto end = std::upper_bound(it, appeared.end(), it->first,
-                                          [](const auto &placement, const auto &entry) { return placement < entry.first; });
-        it->second = static_cast<size_t>(end - it);
+        const auto end = base::upper_bound(it, appeared.end(), it->first,
+                                           [](const auto &placement, const auto &entry) { return placement < entry.first; });
+        it->second = static_cast<base::usize>(end - it);
         it = end;
     }
 
@@ -369,7 +380,8 @@ IdDiff diff_ids(std::span<const LiveId> before, std::span<const LiveId> after) {
     }
     for (const LiveId &entry : before) {
         if (contains(after, entry.id)) continue;
-        auto count = std::ranges::lower_bound(appeared, entry.placement, {}, &std::pair<Placement, size_t>::first);
+        auto count = base::lower_bound(appeared.begin(), appeared.end(), entry.placement,
+                                       [](const auto &item, const auto &placement) { return item.first < placement; });
         if (entry.placement.track == no_position || count == appeared.end() || count->first != entry.placement || count->second == 0) {
             diff.removed.push_back(entry.id);
         } else {
@@ -377,33 +389,33 @@ IdDiff diff_ids(std::span<const LiveId> before, std::span<const LiveId> after) {
             diff.replaced.push_back(entry.id);
         }
     }
-    std::ranges::sort(diff.created);
-    std::ranges::sort(diff.removed);
-    std::ranges::sort(diff.replaced);
+    base::sort(diff.created.begin(), diff.created.end());
+    base::sort(diff.removed.begin(), diff.removed.end());
+    base::sort(diff.replaced.begin(), diff.replaced.end());
     return diff;
 }
 
 IdDiff batch_id_diff(MasterScore &master) {
     auto &registry = *master.eid_register();
-    std::vector<LiveId> before, after;
+    base::Vec<LiveId> before, after;
     for (const auto &initial : registry.touched_slots()) {
         if (initial.published && initial.eid.is_valid()) before.push_back({from_engine(initial.eid), nullptr, initial.placement});
         const auto current = registry.id_state(initial.index);
         if (current.published && current.eid.is_valid()) after.push_back({from_engine(current.eid), nullptr, current.placement});
     }
-    std::ranges::sort(before, {}, &LiveId::id);
-    std::ranges::sort(after, {}, &LiveId::id);
-    return diff_ids(before, after);
+    base::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    base::sort(after.begin(), after.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    return diff_ids(before.as_span(), after.as_span());
 }
 
 Result<Resolved> resolve(MasterScore &master, const ElementId &id) {
     const mu::engraving::EID eid = to_engine(id);
     auto &registry = *master.eid_register();
     const auto handle = registry.handle_from_eid(eid);
-    if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, std::format("no element has id {}", to_string(id)));
+    if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, base::format("no element has id {}", to_string(id)));
     EngravingObject *object = registry.live_item(handle);
     if (!object || !registry.published(handle)) {
-        return fail(ErrorCode::STALE_HANDLE, std::format("the element with id {} is not part of the score", to_string(id)));
+        return fail(ErrorCode::STALE_HANDLE, base::format("the element with id {} is not part of the score", to_string(id)));
     }
     return Resolved{object, true};
 }
@@ -418,29 +430,29 @@ ScoreSel selection_of(const Score &score) {
 Result<Score *> select_score(MasterScore &master, const ScoreSel &selection) {
     if (!selection.excerpt) return &master;
     const Result<Resolved> found = resolve(master, *selection.excerpt);
-    if (!found) return std::unexpected(found.error());
+    if (!found) return base::Unexpected(found.error());
     if (found->object->type() != ElementType::SCORE) {
-        return std::unexpected(
-            Error{ErrorCode::INVALID_ARGUMENT, std::format("the selection names a {}, not a score", found->object->type_name())});
+        return base::Unexpected(
+            Error{ErrorCode::INVALID_ARGUMENT, base::format("the selection names a {}, not a score", found->object->type_name())});
     }
     return mu::engraving::to_score(found->object);
 }
 
-std::optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value) {
-    if (value.den <= 0) return std::nullopt;
+base::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value) {
+    if (value.den <= 0) return base::nullopt;
     // Taking the remainder first keeps INT64_MIN out of std::gcd.
     const auto divisor = std::gcd(value.num % value.den, value.den);
     value.num /= divisor;
     value.den /= divisor;
     if (value.num < std::numeric_limits<int>::min() || value.num > std::numeric_limits<int>::max() ||
         value.den > std::numeric_limits<int>::max())
-        return std::nullopt;
+        return base::nullopt;
     return mu::engraving::Fraction(static_cast<int>(value.num), static_cast<int>(value.den));
 }
 
 Result<void> validate_segment_address(const SegmentAddress &address) {
     if (segment_type_of(address.kind) == SegmentType::INVALID)
-        return fail(ErrorCode::INVALID_ARGUMENT, std::format("'{}' is not a segment type", address.kind));
+        return fail(ErrorCode::INVALID_ARGUMENT, base::format("'{}' is not a segment type", address.kind));
     const Fraction &tick = address.tick;
     if (tick.num < std::numeric_limits<int>::min() || tick.num > std::numeric_limits<int>::max() || tick.den <= 0 ||
         tick.den > std::numeric_limits<int>::max()) {
@@ -451,7 +463,7 @@ Result<void> validate_segment_address(const SegmentAddress &address) {
 
 Result<Measure *> segment_measure(MasterScore &master, const SegmentAddress &address) {
     const auto measure = resolve(master, address.measure);
-    if (!measure) return std::unexpected(measure.error());
+    if (!measure) return base::Unexpected(measure.error());
     if (!measure->object->is_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "a segment address names a measure");
     return mu::engraving::to_measure(measure->object);
 }
@@ -477,24 +489,24 @@ Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *amb
 }
 
 Error missing_segment(const SegmentAddress &address) {
-    return {ErrorCode::STALE_HANDLE, std::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
+    return {ErrorCode::STALE_HANDLE, base::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
 }
 
 Result<Resolved> resolve(MasterScore &master, const Address &address) {
     return std::visit(
         [&master](const auto &value) -> Result<Resolved> {
-            using T = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<T, SegmentAddress>) {
+            using T = base::decay_t<decltype(value)>;
+            if constexpr (base::SameAs<T, SegmentAddress>) {
                 const auto measure = segment_measure(master, value);
-                if (!measure) return std::unexpected(measure.error());
-                if (auto valid = validate_segment_address(value); !valid) return std::unexpected(valid.error());
+                if (!measure) return base::Unexpected(measure.error());
+                if (auto valid = validate_segment_address(value); !valid) return base::Unexpected(valid.error());
                 if (auto *segment = find_segment(**measure, value)) return Resolved{segment, id_class(*segment) != IdClass::LAYOUT};
-                return std::unexpected(missing_segment(value));
-            } else if constexpr (std::is_same_v<T, PageAddress>) {
+                return base::Unexpected(missing_segment(value));
+            } else if constexpr (base::SameAs<T, PageAddress>) {
                 const Result<Score *> selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                 return resolve_at((*selected)->pages(), value.index, "page");
-            } else if constexpr (std::is_same_v<T, SystemAddress>) {
+            } else if constexpr (base::SameAs<T, SystemAddress>) {
                 const Result<Score *> selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                 const Result<Resolved> page = resolve_at((*selected)->pages(), value.page, "page");
@@ -512,15 +524,15 @@ Result<Resolved> resolve(MasterScore &master, const Address &address) {
         address);
 }
 
-std::optional<Address> address_of(const EngravingObject &object) {
+base::Optional<Address> address_of(const EngravingObject &object) {
     if (object.type() == ElementType::SEGMENT) {
         const auto &segment = static_cast<const Segment &>(object);
         const Measure *measure = segment.measure();
-        if (!measure || !measure->eid().is_valid()) return std::nullopt;
+        if (!measure || !measure->eid().is_valid()) return base::nullopt;
         SegmentAddress address;
         address.measure = from_engine(measure->eid());
         const auto tick = address_tick(segment.tick());
-        if (!tick) return std::nullopt;
+        if (!tick) return base::nullopt;
         address.tick = *tick;
         address.kind = segment_token(segment.segment_type());
         return Address{address};
@@ -528,51 +540,51 @@ std::optional<Address> address_of(const EngravingObject &object) {
     if (object.type() == ElementType::PAGE) {
         const auto &page = static_cast<const Page &>(object);
         Score *score = page.score();
-        if (!score) return std::nullopt;
+        if (!score) return base::nullopt;
         PageAddress address;
         address.score = selection_of(*score);
-        address.index = static_cast<std::int32_t>(score->page_idx(&page));
+        address.index = static_cast<base::i32>(score->page_idx(&page));
         return Address{address};
     }
     if (object.type() == ElementType::SYSTEM) {
         const auto &system = static_cast<const System &>(object);
         Score *score = system.score();
         const Page *page = system.page();
-        if (!score || !page) return std::nullopt;
+        if (!score || !page) return base::nullopt;
         SystemAddress address;
         address.score = selection_of(*score);
-        address.page = static_cast<std::int32_t>(score->page_idx(page));
+        address.page = static_cast<base::i32>(score->page_idx(page));
         const auto &systems = page->systems();
-        const auto index = std::ranges::find(systems, &system);
-        if (index == systems.end()) return std::nullopt;
-        address.index = static_cast<std::int32_t>(index - systems.begin());
+        const auto index = base::find(systems.begin(), systems.end(), &system);
+        if (index == systems.end()) return base::nullopt;
+        address.index = static_cast<base::i32>(index - systems.begin());
         return Address{address};
     }
     if (object.is_spanner_segment()) {
         const auto &segment = static_cast<const mu::engraving::SpannerSegment &>(object);
         const Spanner *spanner = segment.spanner();
-        if (!spanner || !spanner->eid().is_valid()) return std::nullopt;
+        if (!spanner || !spanner->eid().is_valid()) return base::nullopt;
         const auto &segments = spanner->spanner_segments();
-        const auto index = std::ranges::find(segments, &segment);
-        if (index == segments.end()) return std::nullopt;
+        const auto index = base::find(segments.begin(), segments.end(), &segment);
+        if (index == segments.end()) return base::nullopt;
         SpannerSegmentAddress address;
         address.spanner = from_engine(spanner->eid());
-        address.index = static_cast<std::int32_t>(index - segments.begin());
+        address.index = static_cast<base::i32>(index - segments.begin());
         return Address{address};
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::vector<Diagnostic> id_repairs(MasterScore &master) {
+base::Vec<Diagnostic> id_repairs(MasterScore &master) {
     const mu::engraving::EIDRepairCount repairs = master.eid_register()->repairs();
-    std::vector<Diagnostic> diagnostics;
+    base::Vec<Diagnostic> diagnostics;
     if (repairs.malformed > 0) {
-        diagnostics.push_back(
-            {Severity::WARNING, std::format("{} element id(s) were malformed and ignored; those elements got new ids", repairs.malformed)});
+        diagnostics.push_back({Severity::WARNING,
+                               base::format("{} element id(s) were malformed and ignored; those elements got new ids", repairs.malformed)});
     }
     if (repairs.duplicate > 0) {
         diagnostics.push_back(
-            {Severity::WARNING, std::format("{} element(s) shared an id with another; each got a new id", repairs.duplicate)});
+            {Severity::WARNING, base::format("{} element(s) shared an id with another; each got a new id", repairs.duplicate)});
     }
     return diagnostics;
 }

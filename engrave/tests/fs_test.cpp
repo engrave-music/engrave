@@ -1,16 +1,19 @@
 #include <engrave/fs.h>
+#ifdef _WIN32
+#include <engrave/fs_win32.h>
+#endif
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <random>
-#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <vector>
+
+#include <base/array.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -22,14 +25,15 @@ namespace {
 namespace efs = engrave::fs;
 
 struct TempDir {
-    std::string path;
+    base::String path;
 
     TempDir() {
         auto temp = efs::temp_directory_path();
-        EXPECT_TRUE(temp) << (temp ? "" : temp.error().message);
+        EXPECT_TRUE(temp) << (temp ? "" : temp.error().message.c_str());
         std::random_device rd;
         for (int i = 0; i < 32; ++i) {
-            const std::string candidate = efs::join(*temp, "engrave-fs-test-" + std::to_string(rd()) + "-" + std::to_string(rd()));
+            const base::String candidate =
+                efs::join(*temp, base::String("engrave-fs-test-") + std::to_string(rd()) + "-" + std::to_string(rd()));
             auto created = efs::create_directory(candidate);
             if (created && *created) {
                 path = candidate;
@@ -41,7 +45,7 @@ struct TempDir {
 
     ~TempDir() {
         if (!path.empty()) {
-            (void) efs::remove_all(path);
+            base::ignore = efs::remove_all(path);
         }
     }
 
@@ -62,15 +66,15 @@ TEST(EngraveFs, Utf8Validation) {
 
 #ifdef _WIN32
 TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
-    const std::string utf8 = "C:/dir/\xE9\x9F\xB3\xF0\x9D\x84\x9E/test.mscz";
+    const base::String utf8 = "C:/dir/\xE9\x9F\xB3\xF0\x9D\x84\x9E/test.mscz";
     auto w = efs::to_wide(utf8);
-    ASSERT_TRUE(w) << w.error().message;
+    ASSERT_TRUE(w) << w.error().message.c_str();
     auto back = efs::from_wide(*w);
-    ASSERT_TRUE(back) << back.error().message;
+    ASSERT_TRUE(back) << back.error().message.c_str();
     EXPECT_EQ(*back, utf8);
 
     // Embedded NUL and invalid UTF-8 rejected.
-    EXPECT_FALSE(efs::to_wide(std::string_view("a\0b", 3)));
+    EXPECT_FALSE(efs::to_wide(base::StrView("a\0b", 3)));
     EXPECT_FALSE(efs::to_wide("\xFF\xFE"));
     auto nul_wide = efs::from_wide(std::wstring_view(L"a\0b", 3));
     ASSERT_FALSE(nul_wide);
@@ -87,25 +91,25 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     EXPECT_EQ(r2.error().code, std::errc::illegal_byte_sequence);
 
     // to_native_wide normalizes long paths before adding \\?\ and preserves explicit device paths.
-    const std::string long_seg(130, 'a');
-    const std::string long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
+    const base::String long_seg(130, 'a');
+    const base::String long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
     auto native_drive = efs::to_native_wide(long_drive);
-    ASSERT_TRUE(native_drive) << native_drive.error().message;
+    ASSERT_TRUE(native_drive) << native_drive.error().message.c_str();
     EXPECT_TRUE(native_drive->starts_with(L"\\\\?\\C:\\"));
     EXPECT_EQ(native_drive->find(L".."), std::wstring::npos);
     EXPECT_EQ(native_drive->find(L"skip"), std::wstring::npos);
     EXPECT_EQ(native_drive->find(L'/'), std::wstring::npos);
 
-    const std::string long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
+    const base::String long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
     auto native_unc = efs::to_native_wide(long_unc);
-    ASSERT_TRUE(native_unc) << native_unc.error().message;
+    ASSERT_TRUE(native_unc) << native_unc.error().message.c_str();
     EXPECT_TRUE(native_unc->starts_with(L"\\\\?\\UNC\\server\\share\\"));
     EXPECT_EQ(native_unc->find(L".."), std::wstring::npos);
     EXPECT_EQ(native_unc->find(L"skip"), std::wstring::npos);
 
-    const std::string verbatim = R"(\\?\C:\keep\..\verbatim)";
+    const base::String verbatim = R"(\\?\C:\keep\..\verbatim)";
     auto native_verbatim = efs::to_native_wide(verbatim);
-    ASSERT_TRUE(native_verbatim) << native_verbatim.error().message;
+    ASSERT_TRUE(native_verbatim) << native_verbatim.error().message.c_str();
     EXPECT_EQ(*native_verbatim, L"\\\\?\\C:\\keep\\..\\verbatim");
 }
 #endif
@@ -195,30 +199,30 @@ TEST(EngraveFs, LexicalSlicesAndNormalization) {
 
 TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     TempDir root;
-    const std::string sub = efs::join(root.path, "dir-\xE9\x9F\xB3\xE6\xA5\xBD", "nested-\xF0\x9D\x84\x9E");
+    const base::String sub = efs::join(root.path, "dir-\xE9\x9F\xB3\xE6\xA5\xBD", "nested-\xF0\x9D\x84\x9E");
     auto created = efs::create_directories(sub);
-    ASSERT_TRUE(created) << created.error().message;
+    ASSERT_TRUE(created) << created.error().message.c_str();
     EXPECT_TRUE(*created);
     EXPECT_TRUE(efs::is_directory(sub));
     EXPECT_FALSE(efs::is_regular_file(sub));
 
     // Second create_directory returns false (not an error) for an existing directory.
     auto dup = efs::create_directory(sub);
-    ASSERT_TRUE(dup) << dup.error().message;
+    ASSERT_TRUE(dup) << dup.error().message.c_str();
     EXPECT_FALSE(*dup);
 
-    const std::string file_path = efs::join(sub, "score-\xC3\xA9-\xF0\x9F\x8E\xBC.bin");
-    const std::string payload("hello\0world\xFF", 12);
+    const base::String file_path = efs::join(sub, "score-\xC3\xA9-\xF0\x9F\x8E\xBC.bin");
+    const base::String payload("hello\0world\xFF", 12);
     ASSERT_TRUE(efs::write_file_string(file_path, payload));
     EXPECT_TRUE(efs::exists(file_path));
     EXPECT_TRUE(efs::is_regular_file(file_path));
 
     auto sz = efs::file_size(file_path);
-    ASSERT_TRUE(sz) << sz.error().message;
+    ASSERT_TRUE(sz) << sz.error().message.c_str();
     EXPECT_EQ(*sz, payload.size());
 
     auto read_back = efs::read_file_string(file_path);
-    ASSERT_TRUE(read_back) << read_back.error().message;
+    ASSERT_TRUE(read_back) << read_back.error().message.c_str();
     EXPECT_EQ(*read_back, payload);
 
     // Max-bytes cap rejects oversized files.
@@ -227,7 +231,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
     // Status of missing file returns NOT_FOUND (not an error); child of file returns error or NOT_FOUND cleanly.
     auto missing = efs::status(efs::join(sub, "does-not-exist"));
-    ASSERT_TRUE(missing) << missing.error().message;
+    ASSERT_TRUE(missing) << missing.error().message.c_str();
     EXPECT_EQ(missing->type, efs::FileType::NOT_FOUND);
     EXPECT_FALSE(missing->exists());
 
@@ -238,14 +242,14 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
     // last_write_time_sec & available_space succeed.
     auto mtime = efs::last_write_time_sec(file_path);
-    ASSERT_TRUE(mtime) << mtime.error().message;
+    ASSERT_TRUE(mtime) << mtime.error().message.c_str();
     EXPECT_GT(*mtime, 1500000000);
     auto space = efs::available_space(file_path);
-    ASSERT_TRUE(space) << space.error().message;
+    ASSERT_TRUE(space) << space.error().message.c_str();
     EXPECT_GT(*space, 0u);
 
     // copy_file with overwrite=false rejects existing destination; overwrite=true succeeds.
-    const std::string copy_path = efs::join(sub, "copy.bin");
+    const base::String copy_path = efs::join(sub, "copy.bin");
     ASSERT_TRUE(efs::copy_file(file_path, copy_path, false));
     auto dup_copy = efs::copy_file(file_path, copy_path, false);
     ASSERT_FALSE(dup_copy);
@@ -263,11 +267,11 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     ASSERT_TRUE(empty);
     EXPECT_FALSE(*empty);
     auto entries = efs::list_directory(sub);
-    ASSERT_TRUE(entries) << entries.error().message;
+    ASSERT_TRUE(entries) << entries.error().message.c_str();
     EXPECT_EQ(entries->size(), 2u);
 
     // rename replaces destination.
-    const std::string moved_path = efs::join(sub, "moved.bin");
+    const base::String moved_path = efs::join(sub, "moved.bin");
     ASSERT_TRUE(efs::rename(copy_path, moved_path));
     EXPECT_FALSE(efs::exists(copy_path));
     EXPECT_TRUE(efs::is_regular_file(moved_path));
@@ -292,81 +296,81 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
 TEST(EngraveFs, CanonicalWeaklyCanonicalAndRelative) {
     TempDir root;
-    const std::string sub = efs::join(root.path, "alpha", "beta");
+    const base::String sub = efs::join(root.path, "alpha", "beta");
     ASSERT_TRUE(efs::create_directories(sub));
 
     auto canon_root = efs::canonical(root.path);
-    ASSERT_TRUE(canon_root) << canon_root.error().message;
+    ASSERT_TRUE(canon_root) << canon_root.error().message.c_str();
     EXPECT_TRUE(efs::is_absolute(*canon_root));
 
-    const std::string messy = efs::join(root.path, "alpha/./beta/../beta");
+    const base::String messy = efs::join(root.path, "alpha/./beta/../beta");
     auto canon_sub = efs::canonical(messy);
-    ASSERT_TRUE(canon_sub) << canon_sub.error().message;
+    ASSERT_TRUE(canon_sub) << canon_sub.error().message.c_str();
     EXPECT_EQ(*canon_sub, efs::join(*canon_root, "alpha", "beta"));
 
     // Missing tail preserves normalized suffix over canonicalized existing prefix.
-    const std::string missing = efs::join(root.path, "alpha/missing/../target.pdf");
+    const base::String missing = efs::join(root.path, "alpha/missing/../target.pdf");
     auto weak = efs::weakly_canonical(missing);
-    ASSERT_TRUE(weak) << weak.error().message;
+    ASSERT_TRUE(weak) << weak.error().message.c_str();
     EXPECT_EQ(*weak, efs::join(*canon_root, "alpha", "target.pdf"));
 
     auto rel = efs::relative(missing, sub);
-    ASSERT_TRUE(rel) << rel.error().message;
+    ASSERT_TRUE(rel) << rel.error().message.c_str();
     EXPECT_EQ(*rel, "../target.pdf");
 }
 
 TEST(EngraveFs, FileStreamingReadWriteSeekAndClose) {
     TempDir root;
-    const std::string path = efs::join(root.path, "stream.bin");
+    const base::String path = efs::join(root.path, "stream.bin");
 
     {
         auto f = efs::File::open(path, efs::OpenMode::WRITE_TRUNCATE);
-        ASSERT_TRUE(f) << f.error().message;
-        const std::array<std::byte, 6> initial = {std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}, std::byte{5}, std::byte{6}};
+        ASSERT_TRUE(f) << f.error().message.c_str();
+        const base::Array<base::u8, 6> initial = {base::u8{1}, base::u8{2}, base::u8{3}, base::u8{4}, base::u8{5}, base::u8{6}};
         ASSERT_TRUE(f->write_all(initial));
         EXPECT_EQ(f->tell().value_or(0), 6u);
         ASSERT_TRUE(f->seek(2));
-        const std::array<std::byte, 2> patch = {std::byte{99}, std::byte{100}};
+        const base::Array<base::u8, 2> patch = {base::u8{99}, base::u8{100}};
         ASSERT_TRUE(f->write_all(patch));
         ASSERT_TRUE(f->close());
     }
 
     {
         auto f = efs::File::open(path, efs::OpenMode::READ);
-        ASSERT_TRUE(f) << f.error().message;
-        std::array<std::byte, 4> buf{};
-        std::vector<std::byte> all;
+        ASSERT_TRUE(f) << f.error().message.c_str();
+        base::Array<base::u8, 4> buf{};
+        base::Vec<base::u8> all;
         for (;;) {
             auto n = f->read(buf);
-            ASSERT_TRUE(n) << n.error().message;
+            ASSERT_TRUE(n) << n.error().message.c_str();
             if (*n == 0) break;
-            all.insert(all.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(*n));
+            all.append_range(base::Span<const base::u8>(buf.data(), *n));
         }
         ASSERT_EQ(all.size(), 6u);
-        EXPECT_EQ(all[0], std::byte{1});
-        EXPECT_EQ(all[1], std::byte{2});
-        EXPECT_EQ(all[2], std::byte{99});
-        EXPECT_EQ(all[3], std::byte{100});
-        EXPECT_EQ(all[4], std::byte{5});
-        EXPECT_EQ(all[5], std::byte{6});
+        EXPECT_EQ(all[0], base::u8{1});
+        EXPECT_EQ(all[1], base::u8{2});
+        EXPECT_EQ(all[2], base::u8{99});
+        EXPECT_EQ(all[3], base::u8{100});
+        EXPECT_EQ(all[4], base::u8{5});
+        EXPECT_EQ(all[5], base::u8{6});
     }
 }
 
 TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     TempDir root;
-    const std::string target_dir = efs::join(root.path, "real_dir");
-    const std::string sentinel = efs::join(target_dir, "keep.txt");
+    const base::String target_dir = efs::join(root.path, "real_dir");
+    const base::String sentinel = efs::join(target_dir, "keep.txt");
     ASSERT_TRUE(efs::create_directory(target_dir));
     ASSERT_TRUE(efs::write_file_string(sentinel, "precious"));
 
-    const std::string link_parent = efs::join(root.path, "holder");
+    const base::String link_parent = efs::join(root.path, "holder");
     ASSERT_TRUE(efs::create_directory(link_parent));
-    const std::string link_path = efs::join(link_parent, "dir_link");
+    const base::String link_path = efs::join(link_parent, "dir_link");
 
     auto linked = efs::create_symlink(target_dir, link_path, true);
     if (!linked) {
         // Unprivileged Windows environments without Developer Mode may disallow symlink creation.
-        GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message;
+        GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message.c_str();
     }
 
     EXPECT_TRUE(efs::is_symlink(link_path));
@@ -378,84 +382,84 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     EXPECT_EQ(fst->type, efs::FileType::DIRECTORY);
 
     auto target_read = efs::read_symlink(link_path);
-    ASSERT_TRUE(target_read) << target_read.error().message;
+    ASSERT_TRUE(target_read) << target_read.error().message.c_str();
     EXPECT_FALSE(target_read->empty());
 
     // Trailing separator on directory symlink must still be recognized as a symlink and never descend into target_dir.
-    const std::string link_with_slash = link_path + "/";
+    const base::String link_with_slash = link_path + "/";
     EXPECT_TRUE(efs::is_symlink(link_with_slash));
     auto lst_slash = efs::symlink_status(link_with_slash);
-    ASSERT_TRUE(lst_slash) << lst_slash.error().message;
+    ASSERT_TRUE(lst_slash) << lst_slash.error().message.c_str();
     EXPECT_EQ(lst_slash->type, efs::FileType::SYMLINK);
     auto target_read_slash = efs::read_symlink(link_with_slash);
-    ASSERT_TRUE(target_read_slash) << target_read_slash.error().message;
+    ASSERT_TRUE(target_read_slash) << target_read_slash.error().message.c_str();
 
     auto removed_slash = efs::remove_all(link_with_slash);
-    ASSERT_TRUE(removed_slash) << removed_slash.error().message;
+    ASSERT_TRUE(removed_slash) << removed_slash.error().message.c_str();
     EXPECT_EQ(*removed_slash, 1u);
     EXPECT_FALSE(efs::exists(link_path));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
-    EXPECT_EQ(efs::read_file_string(sentinel).value_or(""), "precious");
+    EXPECT_EQ(efs::read_file_string(sentinel).value_or(base::String("")), "precious");
 
     // Same invariant for direct remove(".../dir_link/") and remove_all on parent directory.
     ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
     auto removed_single = efs::remove(link_with_slash);
-    ASSERT_TRUE(removed_single) << removed_single.error().message;
+    ASSERT_TRUE(removed_single) << removed_single.error().message.c_str();
     EXPECT_TRUE(*removed_single);
     EXPECT_FALSE(efs::exists(link_path));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
 
     ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
     auto removed = efs::remove_all(link_parent);
-    ASSERT_TRUE(removed) << removed.error().message;
+    ASSERT_TRUE(removed) << removed.error().message.c_str();
     EXPECT_FALSE(efs::exists(link_parent));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
 }
 
 TEST(EngraveFs, WeaklyCanonicalResolvesSymlinkBeforeDotDot) {
     TempDir root;
-    const std::string real_dir = efs::join(root.path, "real");
-    const std::string real_sub = efs::join(real_dir, "sub");
+    const base::String real_dir = efs::join(root.path, "real");
+    const base::String real_sub = efs::join(real_dir, "sub");
     ASSERT_TRUE(efs::create_directories(real_sub));
-    const std::string sibling = efs::join(real_dir, "sibling.txt");
+    const base::String sibling = efs::join(real_dir, "sibling.txt");
     ASSERT_TRUE(efs::write_file_string(sibling, "ok"));
 
-    const std::string link_path = efs::join(root.path, "link");
+    const base::String link_path = efs::join(root.path, "link");
     auto linked = efs::create_symlink(real_sub, link_path, true);
     if (!linked) {
-        GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message;
+        GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message.c_str();
     }
 
     auto canon_real = efs::canonical(real_dir);
-    ASSERT_TRUE(canon_real) << canon_real.error().message;
+    ASSERT_TRUE(canon_real) << canon_real.error().message.c_str();
 
     auto missing = efs::weakly_canonical(efs::join(root.path, "link/../missing.txt"));
-    ASSERT_TRUE(missing) << missing.error().message;
+    ASSERT_TRUE(missing) << missing.error().message.c_str();
     EXPECT_EQ(*missing, efs::join(*canon_real, "missing.txt"));
 
     auto existing = efs::weakly_canonical(efs::join(root.path, "link/../sibling.txt"));
-    ASSERT_TRUE(existing) << existing.error().message;
+    ASSERT_TRUE(existing) << existing.error().message.c_str();
     EXPECT_EQ(*existing, efs::join(*canon_real, "sibling.txt"));
 }
 
 TEST(EngraveFs, CopyFileRejectsSelfCopyWithoutTruncating) {
     TempDir root;
-    const std::string file = efs::join(root.path, "original.txt");
+    const base::String file = efs::join(root.path, "original.txt");
     ASSERT_TRUE(efs::write_file_string(file, "keep-intact"));
 
     auto self_copy = efs::copy_file(file, file, true);
     EXPECT_FALSE(self_copy);
     auto content = efs::read_file_string(file);
-    ASSERT_TRUE(content) << content.error().message;
+    ASSERT_TRUE(content) << content.error().message.c_str();
     EXPECT_EQ(*content, "keep-intact");
 
 #ifndef _WIN32
-    const std::string hardlink = efs::join(root.path, "hardlink.txt");
+    const base::String hardlink = efs::join(root.path, "hardlink.txt");
     ASSERT_EQ(::link(file.c_str(), hardlink.c_str()), 0);
     auto hardlink_copy = efs::copy_file(file, hardlink, true);
     EXPECT_FALSE(hardlink_copy);
     auto after_hardlink = efs::read_file_string(file);
-    ASSERT_TRUE(after_hardlink) << after_hardlink.error().message;
+    ASSERT_TRUE(after_hardlink) << after_hardlink.error().message.c_str();
     EXPECT_EQ(*after_hardlink, "keep-intact");
 #endif
 }

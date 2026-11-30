@@ -1,10 +1,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
-#include <memory>
 #include <string_view>
 #include <utility>
 
+#include <base/box.h>
+#include <base/str_view.h>
+#include <base/utility.h>
+#include <base/vec.h>
 #include <gtest/gtest.h>
 
 #include "engrave/tests/core_test_env.h"
@@ -23,23 +26,23 @@ using mu::engraving::Sid;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::unique_ptr<engrave::Document> open(std::string_view name) {
+base::Box<engrave::Document> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return nullptr;
     const auto u8 = found->generic_u8string();
-    auto document = g_engine->open(std::string_view(reinterpret_cast<const char *>(u8.data()), u8.size()));
-    EXPECT_TRUE(document) << name << ": " << document.error().message;
-    return document ? std::move(*document) : nullptr;
+    auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
+    return document ? base::move(*document) : nullptr;
 }
 
-std::unique_ptr<engrave::Document> reopen(engrave::Document &document, Format format) {
+base::Box<engrave::Document> reopen(engrave::Document &document, Format format) {
     auto saved = document.export_score({.format = format});
-    EXPECT_TRUE(saved) << saved.error().message;
+    EXPECT_TRUE(saved) << saved.error().message.c_str();
     if (!saved) return nullptr;
-    auto reopened = g_engine->open(*saved, {.format = format});
-    EXPECT_TRUE(reopened) << reopened.error().message;
-    return reopened ? std::move(*reopened) : nullptr;
+    auto reopened = g_engine->open(saved->as_span(), {.format = format});
+    EXPECT_TRUE(reopened) << reopened.error().message.c_str();
+    return reopened ? base::move(*reopened) : nullptr;
 }
 
 const MStyle &style_of(engrave::Document &document) { return engrave::harness::master_of(document).style(); }
@@ -92,17 +95,18 @@ TEST(StandaloneMscx, LegacyDefaultsScoresReopenWithTheirStyleAndLayout) {
 TEST(StandaloneMscx, LegacyDefaultsExcerptReopensWithItsStyleAndLayout) {
     auto source = open("lyrics.mscx");
     ASSERT_TRUE(source);
-    ASSERT_TRUE(source->edit({{engrave::GenerateExcerpts{{engrave::harness::find_id(*source, "Part")}}}}));
+    ASSERT_TRUE(source->edit({base::Vec<engrave::Op>::of(
+        engrave::Op{engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(*source, "Part")})}})}));
     const auto excerpt = engrave::harness::excerpt(*source, 0);
     const MStyle &excerpt_style = engrave::harness::master_of(*source).excerpts().front()->excerpt_score()->style();
     ASSERT_LT(excerpt_style.default_style_version(), 500);
-    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> std::unique_ptr<engrave::Document> {
-        auto saved = source->export_score({.format = format, .score = excerpt, .capture = std::move(capture)});
-        EXPECT_TRUE(saved) << saved.error().message;
+    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> base::Box<engrave::Document> {
+        auto saved = source->export_score({.format = format, .score = excerpt, .capture = base::move(capture)});
+        EXPECT_TRUE(saved) << saved.error().message.c_str();
         if (!saved) return nullptr;
-        auto reopened = g_engine->open(*saved, {.format = format});
-        EXPECT_TRUE(reopened) << reopened.error().message;
-        return reopened ? std::move(*reopened) : nullptr;
+        auto reopened = g_engine->open(saved->as_span(), {.format = format});
+        EXPECT_TRUE(reopened) << reopened.error().message.c_str();
+        return reopened ? base::move(*reopened) : nullptr;
     };
     auto mscz = reopen_excerpt(Format::MSCZ, {});
     ASSERT_TRUE(mscz);

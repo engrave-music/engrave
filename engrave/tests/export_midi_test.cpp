@@ -8,12 +8,15 @@
 #include <map>
 #include <memory>
 #include <set>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include <base/box.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/utility.h>
 #include <gtest/gtest.h>
 
 #include "core_test_env.h"
@@ -44,14 +47,14 @@ using namespace mu::iex::midi;
 
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
-std::unique_ptr<engrave::Document> open_mscx(std::string_view xml) {
-    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte *>(xml.data()), xml.size());
+base::Box<engrave::Document> open_mscx(base::StrView xml) {
+    const base::Span<const base::u8> bytes(reinterpret_cast<const base::u8 *>(xml.data()), xml.size());
     auto opened = engine().open(bytes, {.format = engrave::Format::MSCX});
-    EXPECT_TRUE(opened) << (opened ? std::string{} : opened.error().message);
-    return opened ? std::move(*opened) : nullptr;
+    EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str());
+    return opened ? base::move(*opened) : nullptr;
 }
 
-MidiFile parse_smf(const std::vector<std::byte> &bytes) {
+MidiFile parse_smf(base::Span<const base::u8> bytes) {
     muse::ByteArray raw(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     muse::io::Buffer buf(&raw);
     EXPECT_TRUE(buf.open(muse::io::IODevice::READ_ONLY));
@@ -158,7 +161,7 @@ TEST(ExportMidi, OverlappingSamePitchUnisonsDoNotCutOffEarly) {
     auto doc = open_mscx(mscx);
     ASSERT_NE(doc, nullptr);
     const auto exported = doc->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message;
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
@@ -273,8 +276,8 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 
     const auto rpn_on = doc->export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
     const auto rpn_off = doc->export_score({.format = engrave::Format::MIDI, .midi_rpns = false});
-    ASSERT_TRUE(rpn_on) << rpn_on.error().message;
-    ASSERT_TRUE(rpn_off) << rpn_off.error().message;
+    ASSERT_TRUE(rpn_on) << rpn_on.error().message.c_str();
+    ASSERT_TRUE(rpn_off) << rpn_off.error().message.c_str();
 
     const MidiFile mf_on = parse_smf(*rpn_on);
     const MidiFile mf_off = parse_smf(*rpn_off);
@@ -371,7 +374,7 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 
 TEST(ExportMidi, WriteBudgetRejectsDuringPlaybackScoreConstruction) {
     auto opened = engine().open(std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/bend.gp");
-    ASSERT_TRUE(opened) << opened.error().message;
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto &doc = **opened;
 
     // Tiny working budget must reject during PlaybackScoreBuilder::build before materializing the full store.
@@ -448,7 +451,7 @@ TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
     auto doc = open_mscx(mscx);
     ASSERT_NE(doc, nullptr);
     const auto exported = doc->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message;
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
@@ -513,7 +516,7 @@ TEST(ExportMidi, NestedSostenutoSpansReleaseAtOuterEnd) {
     auto doc = open_mscx(mscx);
     ASSERT_NE(doc, nullptr);
     const auto exported = doc->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message;
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
@@ -570,7 +573,7 @@ TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
     EXPECT_NEAR(expected_second_note_secs, 1.5, 1e-3);
 
     const auto exported = doc->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message;
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
@@ -654,7 +657,7 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
     master->update_midi_mapping(pizz, part, /*midi_port=*/1, /*midi_channel=*/2);
 
     const auto exported = doc->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message;
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 2u) << "pizzicato channel on port 1 must route to a track with META_PORT_CHANGE(1)";

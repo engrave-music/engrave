@@ -1,6 +1,6 @@
 #pragma once
 
-#include <string>
+#include <base/str_view.h>
 
 #include "engrave/src/runtime/score_io.h"
 #include <engrave/error.h>
@@ -17,7 +17,7 @@ void set_warning_identity_test_fault(ExportWarning);
 
 // Convert shared notation and supported connectors to the legacy native format.
 // Active 5.00-only constructs without a mapping produce object-specific warnings.
-Result<ExportOutput> export_score(const music::EngineContext &, const music::ScoreProject &, mu::engraving::Score &,
-                                  const std::string &format, const music::ExportOptions &);
+Result<ExportOutput> export_score(const music::EngineContext &, const music::ScoreProject &, mu::engraving::Score &, base::StrView format,
+                                  const music::ExportOptions &);
 
 } // namespace engrave::write470

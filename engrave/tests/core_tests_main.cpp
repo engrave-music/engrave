@@ -2,9 +2,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <span>
 #include <string_view>
 
+#include <base/span.h>
+#include <base/string.h>
+#include <base/utility.h>
 #include <gtest/gtest.h>
 
 #include "core_test_env.h"
@@ -51,9 +53,9 @@ CoreTestEnv &core_env() {
     return env;
 }
 
-void CoreTestEnv::set_engine(std::unique_ptr<engrave::Engine> replacement) {
+void CoreTestEnv::set_engine(base::Box<engrave::Engine> replacement) {
     describe_anchor.reset();
-    engine = std::move(replacement);
+    engine = base::move(replacement);
     handles_test::g_engine = engine.get();
     read_test::g_engine = engine.get();
 }
@@ -63,12 +65,12 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
         const std::string anchor =
             R"(<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><note><rest/><duration>4</duration></note></measure></part></score-partwise>)";
-        auto opened = engine->open(std::as_bytes(std::span(anchor.data(), anchor.size())));
+        auto opened = engine->open(base::as_bytes(base::Span<const char>(anchor.data(), anchor.size())));
         if (!opened) {
             std::fprintf(stderr, "Engine::open (describe anchor): %s\n", opened.error().message.c_str());
             std::exit(1);
         }
-        describe_anchor = std::move(*opened);
+        describe_anchor = base::move(*opened);
     }
     return *describe_anchor;
 }
@@ -122,18 +124,21 @@ int main(int argc, char **argv) {
     if (!env.assets.empty()) {
         // Failure before binding services must leave startup retryable.
         if (!env.deterministic) {
-            auto missing = engrave::Engine::create({.resources = (env.assets / "c5-missing-resources").string()});
+            const std::string missing_path = (env.assets / "c5-missing-resources").string();
+            auto missing = engrave::Engine::create({.resources = base::String(missing_path.data(), missing_path.size())});
             if (missing || missing.error().code != engrave::ErrorCode::NOT_FOUND) {
                 std::fprintf(stderr, "C5 startup failure did not leave services unbound\n");
                 return 1;
             }
         }
-        auto created = engrave::Engine::create({.resources = env.assets.string(), .deterministic_ids = env.deterministic});
+        const std::string assets_path = env.assets.string();
+        auto created = engrave::Engine::create(
+            {.resources = base::String(assets_path.data(), assets_path.size()), .deterministic_ids = env.deterministic});
         if (!created) {
             std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", created.error().message.c_str());
             return 1;
         }
-        env.set_engine(std::move(*created));
+        env.set_engine(base::move(*created));
     }
 
     handles_test::g_program = env.program;

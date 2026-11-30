@@ -30,7 +30,7 @@ using namespace muse::audio::engine;
 
 void OfflineControl::set_playhead_position(const TimePosition *playhead_position) {
     playhead_position_ = playhead_position;
-    last_gains_pos_ = std::nullopt;
+    last_gains_pos_ = base::nullopt;
 }
 
 void OfflineControl::set_volume(const AutomatableValue<volume_db_t> &volume) {

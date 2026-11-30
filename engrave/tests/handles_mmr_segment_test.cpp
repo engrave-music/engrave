@@ -88,7 +88,7 @@ TEST(MmrOutput, AuthoredEndKeyRemainsAtTheDisplayEnd) {
     using namespace mu::engraving;
     const auto rest = "<Rest><durationType>measure</durationType></Rest>";
     const auto key = [](int value) {
-        return std::format("<KeySig><concertKey>{0}</concertKey><actualKey>{0}</actualKey></KeySig>", value);
+        return to_std(base::format("<KeySig><concertKey>{}</concertKey><actualKey>{}</actualKey></KeySig>", value, value));
     };
     auto xml = std::string(
         R"(<museScore version="5.00"><Score><Division>480</Division><Style><createMultiMeasureRests>1</createMultiMeasureRests><changesBeforeBarlineRepeats>1</changesBeforeBarlineRepeats></Style><Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part><Staff id="1">)");
@@ -221,10 +221,10 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
     const auto cold = write();
     for (const auto *tag : {"<multiMeasureRest>", "<mmRestLast>", "<MMRest>", "<MMRestRange>"})
         EXPECT_EQ(cold.find(tag), std::string::npos);
-    std::vector<std::vector<std::byte>> baseline;
+    base::Vec<base::Vec<base::u8>> baseline;
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto svg = document->render({.format = engrave::RenderFormat::SVG});
-        ASSERT_TRUE(svg) << svg.error().message;
+        ASSERT_TRUE(svg) << svg.error().message.c_str();
         ASSERT_FALSE(svg->pages.empty());
         auto *display = first->mm_rest();
         ASSERT_NE(display, nullptr);
@@ -301,7 +301,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     for (auto *m = master.first_measure(); m; m = m->next_measure())
         for (auto *s = m->first(); s; s = s->next()) source.push_back(s);
     const auto objects = engrave::document_objects(master);
-    auto authored_query = document->query({.types = {"BarLine", "Fermata"}});
+    auto authored_query = document->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
     ASSERT_TRUE(authored_query);
     ASSERT_EQ(authored_query->elements.size(), 2u);
     const auto write = [&] {
@@ -317,7 +317,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     EXPECT_NE(cold.find("<Fermata>"), std::string::npos);
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto rendered = document->render({.format = engrave::RenderFormat::SVG});
-        ASSERT_TRUE(rendered) << rendered.error().message;
+        ASSERT_TRUE(rendered) << rendered.error().message.c_str();
         ASSERT_NE(end->effective_element(4), nullptr);
         EXPECT_TRUE(end->effective_element(4)->generated());
         EXPECT_GT(end->effective_element(4)->width(), 0.0);
@@ -329,7 +329,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
             for (auto *s = m->first(); s; s = s->next()) current.push_back(s);
         EXPECT_EQ(current, source);
         EXPECT_EQ(engrave::document_objects(master), objects);
-        auto query = document->query({.types = {"BarLine", "Fermata"}});
+        auto query = document->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
         ASSERT_TRUE(query);
         ASSERT_EQ(query->elements.size(), 2u);
         for (size_t i = 0; i < query->elements.size(); ++i) EXPECT_EQ(query->elements[i].id, authored_query->elements[i].id);
@@ -353,17 +353,17 @@ TEST(SegmentOutput, AuthoredKeyAtOutputNodeMatchesFullLayout) {
     const auto add_key = [](engrave::Document &document) {
         auto &master = master_of(document);
         auto *m = master.first_measure()->next_measure()->next_measure()->next_measure();
-        const auto changed =
-            document.edit({{engrave::SetKeySig{.measure = engine_id(*m), .key = 2, .staff = engine_id(*master.staff(0))}}});
-        ASSERT_TRUE(changed) << changed.error().message;
+        const auto changed = document.edit({base::Vec<engrave::Op>::of(
+            engrave::Op{engrave::SetKeySig{.measure = engine_id(*m), .key = 2, .staff = engine_id(*master.staff(0))}})});
+        ASSERT_TRUE(changed) << changed.error().message.c_str();
     };
     add_key(*ranged);
     add_key(*full);
     const auto before = range_master.layout_state.range_count;
     auto a = ranged->render({.format = engrave::RenderFormat::SVG});
     auto b = full->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(a) << a.error().message;
-    ASSERT_TRUE(b) << b.error().message;
+    ASSERT_TRUE(a) << a.error().message.c_str();
+    ASSERT_TRUE(b) << b.error().message.c_str();
     EXPECT_GT(range_master.layout_state.range_count, before);
     ASSERT_EQ(a->pages.size(), b->pages.size());
     for (size_t page = 0; page < a->pages.size(); ++page) EXPECT_EQ(a->pages[page], b->pages[page]);
@@ -405,7 +405,8 @@ TEST(SegmentOutput, ResizedMeasureRetiresOldBoundary) {
     const auto shorten = [](engrave::Document &document) {
         auto &score = master_of(document);
         auto *measure = score.first_measure()->next_measure();
-        ASSERT_TRUE(document.edit({{engrave::SetProperty{engine_id(*measure), "timesigActual", engrave::Fraction{3, 4}}}}));
+        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            engrave::Op{engrave::SetProperty{engine_id(*measure), "timesigActual", engrave::Fraction{3, 4}}})}));
         for (auto *item : measure->first(SegmentType::CHORD_REST)->elist())
             if (item && item->is_chord_rest()) to_chord_rest(item)->set_ticks(mu::engraving::Fraction(3, 4));
         score.invalidate_layout(measure->tick(), measure->end_tick());
@@ -486,7 +487,8 @@ TEST(SegmentOutput, OutputHeaderOrdersKeysBeforeAuthoredClef) {
     auto &master = master_of(*document);
     auto *first = master.first_measure();
     auto *second = first->next_measure();
-    auto changed = document->edit({{engrave::SetKeySig{.measure = engine_id(*first), .key = 2, .staff = engine_id(*master.staff(0))}}});
+    auto changed = document->edit({base::Vec<engrave::Op>::of(
+        engrave::Op{engrave::SetKeySig{.measure = engine_id(*first), .key = 2, .staff = engine_id(*master.staff(0))}})});
     ASSERT_TRUE(changed);
     first->set_repeat_end(true);
     second->set_repeat_start(true);

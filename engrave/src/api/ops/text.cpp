@@ -2,15 +2,18 @@
 // the generic Add that Factory::createItem and undoAddElement make of one
 // (table-driven; a pair the table does not list is not an operation).
 
-#include <algorithm>
-#include <format>
-#include <iterator>
 #include <memory>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
+
+#include <base/base.h>
+#include <base/expected.h>
+#include <base/fmt.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/utility.h>
+#include <base/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/pid_support.h"
@@ -51,9 +54,9 @@ using mu::engraving::Segment;
 using mu::engraving::TextBase;
 using mu::engraving::TextStyleType;
 
-std::unexpected<Error> invalid(std::string message) { return std::unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
+base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, std::move(message)}); }
 
-std::unexpected<Error> rejected(std::string message) { return std::unexpected(Error{ErrorCode::EDIT_REJECTED, std::move(message)}); }
+base::Unexpected<Error> rejected(base::String message) { return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, std::move(message)}); }
 
 // --- AddText ------------------------------------------------------------------
 
@@ -69,8 +72,8 @@ constexpr TextStyleType add_text_styles[] = {
     TextStyleType::LYRICS_ODD,
 };
 
-std::string add_text_style_names() {
-    std::string names;
+base::String add_text_style_names() {
+    base::String names;
     for (const TextStyleType style : add_text_styles) {
         names += names.empty() ? "" : ", ";
         names += mu::engraving::TConv::to_xml(style).ascii();
@@ -80,12 +83,12 @@ std::string add_text_style_names() {
 
 // The style an AddText names: the engine's own style name, as a saved score writes
 // it ("staff", "tempo", "lyrics_odd").
-Result<TextStyleType> add_text_style(const std::string &name) {
-    const TextStyleType style = mu::engraving::TConv::from_xml(muse::AsciiStringView(name), TextStyleType::TEXT_TYPES);
-    if (std::ranges::find(add_text_styles, style) == std::end(add_text_styles)) {
-        return invalid(std::format("AddText writes the text styles {}; not '{}'", add_text_style_names(), name));
+Result<TextStyleType> add_text_style(const base::String &name) {
+    const TextStyleType style = mu::engraving::TConv::from_xml(muse::AsciiStringView(name.data(), name.size()), TextStyleType::TEXT_TYPES);
+    for (const TextStyleType allowed : add_text_styles) {
+        if (allowed == style) return style;
     }
-    return style;
+    return invalid(base::format("AddText writes the text styles {}; not '{}'", add_text_style_names(), name));
 }
 
 // --- Add ----------------------------------------------------------------------
@@ -93,8 +96,8 @@ Result<TextStyleType> add_text_style(const std::string &name) {
 // The (anchor type, child type) pairs Add creates, each one the way the engine
 // itself makes the pair.
 struct Pair {
-    std::string_view anchor;
-    std::string_view child;
+    base::StrView anchor;
+    base::StrView child;
 };
 
 constexpr Pair add_pairs[] = {
@@ -115,27 +118,31 @@ constexpr Pair add_pairs[] = {
     {"Segment", "Harmony"},
 };
 
-const Pair *add_pair(std::string_view anchor, std::string_view child) {
-    const auto found =
-        std::ranges::find_if(add_pairs, [anchor, child](const Pair &pair) { return pair.anchor == anchor && pair.child == child; });
-    return found == std::end(add_pairs) ? nullptr : &*found;
-}
-
-bool addable(std::string_view child) {
-    return std::ranges::find_if(add_pairs, [child](const Pair &pair) { return pair.child == child; }) != std::end(add_pairs);
-}
-
-std::string add_pairs_text() {
-    std::string pairs;
+const Pair *add_pair(base::StrView anchor, base::StrView child) {
     for (const Pair &pair : add_pairs) {
-        pairs += std::format("{}{} on a {}", pairs.empty() ? "" : ", ", pair.child, pair.anchor);
+        if (pair.anchor == anchor && pair.child == child) return &pair;
+    }
+    return nullptr;
+}
+
+bool addable(base::StrView child) {
+    for (const Pair &pair : add_pairs) {
+        if (pair.child == child) return true;
+    }
+    return false;
+}
+
+base::String add_pairs_text() {
+    base::String pairs;
+    for (const Pair &pair : add_pairs) {
+        pairs += base::format("{}{} on a {}", pairs.empty() ? "" : ", ", pair.child, pair.anchor);
     }
     return pairs;
 }
 
-Result<void> check_pair(const EngravingObject &anchor, std::string_view child) {
+Result<void> check_pair(const EngravingObject &anchor, base::StrView child) {
     if (add_pair(anchor.type_name(), child)) return {};
-    return invalid(std::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
+    return invalid(base::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
 }
 
 // --- the properties of an Add ------------------------------------------------
@@ -147,19 +154,19 @@ struct Setting {
 
 // The properties of an operation, resolved against the type the new item will have
 // and checked against the catalogue, as SetProperty checks them.
-Result<std::vector<Setting>> settings(const std::vector<std::pair<std::string, Value>> &props, std::string_view type) {
-    std::vector<Setting> settings;
+Result<base::Vec<Setting>> settings(const base::Vec<base::Pair<base::String, Value>> &props, base::StrView type) {
+    base::Vec<Setting> settings;
     settings.reserve(props.size());
     for (const auto &[name, value] : props) {
         const Pid pid = pid_of(name);
-        if (pid == Pid::END) return invalid(std::format("no property '{}'", name));
-        const std::optional<bool> listed = settable(type, pid);
-        if (!listed) return invalid(std::format("a {} has no property '{}'", type, name_of(pid)));
+        if (pid == Pid::END) return invalid(base::format("no property '{}'", name));
+        const base::Optional<bool> listed = settable(type, pid);
+        if (!listed) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
         if (!*listed) {
-            return invalid(std::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
+            return invalid(base::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
         }
         auto checked = from_value(mu::engraving::property_type(pid), value);
-        if (!checked) return std::unexpected(checked.error());
+        if (!checked) return base::Unexpected(checked.error());
         settings.push_back({pid, *checked});
     }
     return settings;
@@ -176,7 +183,7 @@ void set_setting(EngravingItem &item, const Setting &setting) {
     item.set_property_flags(pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
 }
 
-mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const std::string &text) {
+mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const base::String &text) {
     mu::engraving::TempoText *tempo = mu::engraving::Factory::create_tempo_text(&segment);
     tempo->set_track(0);
     tempo->set_follow_text(true);
@@ -190,15 +197,15 @@ mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const s
 
 Result<Step> prepare(EditContext &context, const AddText &op) {
     auto target = context.position_target(op.at, true);
-    if (!target) return std::unexpected(target.error());
+    if (!target) return base::Unexpected(target.error());
     auto style = add_text_style(op.style);
-    if (!style) return std::unexpected(style.error());
+    if (!style) return base::Unexpected(style.error());
     // The writer stores no id for an empty text, so one is not an item a caller can
     // address afterwards.
     if (op.text.empty()) return invalid("a text has at least one character");
     return [target = *target, style = *style, text = op.text, name = op.style](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
-        if (!found) return std::unexpected(found.error());
+        if (!found) return base::Unexpected(found.error());
         auto *anchor = *found;
         Segment *segment = anchor->segment();
         Score *score = segment->score();
@@ -215,7 +222,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
                 destination = chord->notes().front();
             }
             added = score->add_text(style, destination);
-            if (!added) return rejected(std::format("the engine did not add a '{}' text here", name));
+            if (!added) return rejected(base::format("the engine did not add a '{}' text here", name));
             // addText creates the item but writes no text; the engine's text edit changes
             // it as a property, which also reaches its linked copies (editing/textedit.cpp:237).
             added->undo_change_property(Pid::TEXT, PropertyValue(muse::String::from_utf8(text)));
@@ -226,55 +233,66 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
 }
 
 Result<Step> prepare(EditContext &context, const Add &op) {
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type), ElementType::INVALID);
-    if (type == ElementType::INVALID) return invalid(std::format("no element type '{}'", op.type));
-    const std::string name = mu::engraving::TConv::to_xml(type).ascii();
-    if (!addable(name)) return invalid(std::format("Add creates {}; not a {}", add_pairs_text(), name));
+    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    if (type == ElementType::INVALID) return invalid(base::format("no element type '{}'", op.type));
+    const base::String name(mu::engraving::TConv::to_xml(type).ascii());
+    if (!addable(name)) return invalid(base::format("Add creates {}; not a {}", add_pairs_text(), name));
     auto props = settings(op.props, name);
-    if (!props) return std::unexpected(props.error());
+    if (!props) return base::Unexpected(props.error());
     if (type == ElementType::HARMONY) {
-        const auto last_text =
-            std::find_if(props->rbegin(), props->rend(), [](const Setting &setting) { return setting.pid == Pid::TEXT; });
-        if (last_text == props->rend()) return invalid("a harmony requires nonempty initial text");
+        const Setting *last_text = nullptr;
+        for (base::usize i = props->size(); i-- > 0;) {
+            if ((*props)[i].pid == Pid::TEXT) {
+                last_text = &(*props)[i];
+                break;
+            }
+        }
+        if (!last_text) return invalid("a harmony requires nonempty initial text");
         // Parsing creates authored parentheses, so reject empty tokens before running setters.
         auto text = last_text->value.value<muse::String>().trimmed();
         if (text.starts_with('(')) text.remove(0, 1);
         if (text.ends_with(')') && text.count('(') < text.count(')')) text.remove(text.size() - 1, 1);
-        if (std::ranges::none_of(text.to_std_u16_string(), [](char16_t c) { return c != u'|' && !muse::Char::is_space(c); }))
-            return invalid("a harmony requires nonempty initial text");
+        bool has_content = false;
+        for (const char16_t c : text.to_std_u16_string()) {
+            if (c != u'|' && !muse::Char::is_space(c)) {
+                has_content = true;
+                break;
+            }
+        }
+        if (!has_content) return invalid("a harmony requires nonempty initial text");
     }
     auto anchor = context.target(op.anchor, "anchor", Selector::POSITION);
-    if (!anchor) return std::unexpected(anchor.error());
+    if (!anchor) return base::Unexpected(anchor.error());
     // Deferred anchors are checked when the step runs against the live score.
     if (anchor->object) {
-        if (auto pair = check_pair(*anchor->object, name); !pair) return std::unexpected(pair.error());
+        if (auto pair = check_pair(*anchor->object, name); !pair) return base::Unexpected(pair.error());
     }
     return [anchor = *anchor, type, name, props = std::move(*props)](EditContext &context) -> Result<void> {
         EngravingObject *object = nullptr;
         mu::engraving::track_idx_t track;
         if (anchor.is_position() && type != ElementType::ARTICULATION) {
             const auto at = context.segment_track(anchor);
-            if (!at) return std::unexpected(at.error());
+            if (!at) return base::Unexpected(at.error());
             if (at->segment->segment_type() != mu::engraving::SegmentType::CHORD_REST)
                 return invalid("anchor: a ChordRest segment is required");
             object = at->segment;
             track = at->track;
         } else if (anchor.is_position()) {
             const auto chord = context.chord_rest_at(anchor);
-            if (!chord) return std::unexpected(chord.error());
+            if (!chord) return base::Unexpected(chord.error());
             if (!(*chord)->is_chord()) return rejected("anchor: an articulation requires a chord");
             object = *chord;
             track = (*chord)->track();
         } else {
             const auto found = context.object(anchor);
-            if (!found) return std::unexpected(found.error());
+            if (!found) return base::Unexpected(found.error());
             object = *found;
-            if (auto pair = check_pair(*object, name); !pair) return std::unexpected(pair.error());
+            if (auto pair = check_pair(*object, name); !pair) return base::Unexpected(pair.error());
             if (object->is_segment()) return invalid("anchor: a segment address is required to specify the track");
             track = mu::engraving::to_engraving_item(object)->track();
         }
         std::unique_ptr<EngravingItem> created(mu::engraving::Factory::create_item(type, mu::engraving::to_engraving_item(object)));
-        if (!created) return invalid(std::format("the engine does not create a {}", name));
+        if (!created) return invalid(base::format("the engine does not create a {}", name));
         created->set_track(track);
         if (type == ElementType::HARMONY) {
             // The parser's meaning depends on the type, independently of property order.

@@ -22,7 +22,7 @@
 
 #include "editmeasures.h"
 
-#include <amc/vector.hpp>
+#include <base/vec.h>
 
 #include "../dom/chord.h"
 #include "../dom/chordrest.h"
@@ -321,7 +321,11 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
         }
 
         const auto &unmanaged = score->unmanaged_spanners();
-        const amc::vector<Spanner *> spanners_copy(unmanaged.begin(), unmanaged.end());
+        base::Vec<Spanner *> spanners_copy;
+        spanners_copy.reserve(unmanaged.size());
+        for (Spanner *sp : unmanaged) {
+            spanners_copy.push_back(sp);
+        }
         for (Spanner *sp : spanners_copy) {
             if ((sp->tick() >= tick1 && sp->tick() < tick2) || (sp->tick2() >= tick1 && sp->tick2() < tick2)) {
                 sp->remove_unmanaged();

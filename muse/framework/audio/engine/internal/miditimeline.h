@@ -26,9 +26,9 @@
 #include <limits>
 #include <span>
 
-#include <amc/vector.hpp>
 #include <base/algo.h>
 #include <base/traits.h>
+#include <base/vec.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/hashmap.h"

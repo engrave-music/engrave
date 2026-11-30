@@ -58,9 +58,8 @@ private:
     static RenderingContext build_rendering_context(const Note *note, const RenderingContext &initial_ctx);
     static void emit_bend(const Note *start_note, const RenderingContext &start_note_ctx, BendCollector &collector,
                           const BendTimeFactorMap &time_factor_map, const NoteEmitter &emitter);
-    static amc::vector<muse::mpe::CurvePoint> build_pitch_curve(muse::mpe::timestamp_t bend_start_time,
-                                                                muse::mpe::duration_t total_bend_duration,
-                                                                const PitchOffsets &pitch_offsets,
-                                                                const BendTimeFactorMap &time_factor_map);
+    static base::Vec<muse::mpe::CurvePoint> build_pitch_curve(muse::mpe::timestamp_t bend_start_time,
+                                                              muse::mpe::duration_t total_bend_duration, const PitchOffsets &pitch_offsets,
+                                                              const BendTimeFactorMap &time_factor_map);
 };
 } // namespace mu::engraving

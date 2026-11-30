@@ -34,17 +34,21 @@ using namespace muse;
 static const std::string val_true("true");
 static const std::string val_false("false");
 
-ValMapBox::ValMapBox() : ptr(std::make_unique<ValMap>()) {}
+ValMapBox::ValMapBox() : ptr(base::make_box<ValMap>()) {}
 
-ValMapBox::ValMapBox(const ValMap &map) : ptr(std::make_unique<ValMap>(map)) {}
+ValMapBox ValMapBox::from_map(const ValMap &map) {
+    ValMapBox box;
+    *box.ptr = map;
+    return box;
+}
 
-ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? std::make_unique<ValMap>(*other.ptr) : std::make_unique<ValMap>()) {}
+ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? base::make_box<ValMap>(*other.ptr) : base::make_box<ValMap>()) {}
 
 ValMapBox::ValMapBox(ValMapBox &&) noexcept = default;
 
 ValMapBox &ValMapBox::operator=(const ValMapBox &other) {
     if (this != &other) {
-        ptr = other.ptr ? std::make_unique<ValMap>(*other.ptr) : std::make_unique<ValMap>();
+        ptr = other.ptr ? base::make_box<ValMap>(*other.ptr) : base::make_box<ValMap>();
     }
     return *this;
 }
@@ -78,7 +82,7 @@ Val::Val(const io::PathT &path) : val_(path.to_std_string()), type_(Type::STRING
 
 Val::Val(const ValList &list) : val_(list), type_(Type::LIST) {}
 
-Val::Val(const ValMap &map) : val_(ValMapBox(map)), type_(Type::MAP) {}
+Val::Val(const ValMap &map) : val_(ValMapBox::from_map(map)), type_(Type::MAP) {}
 
 Val::Type Val::value_type() const {
     // std::monostate, bool, int, int64_t, double, std::string, ValList, ValMap

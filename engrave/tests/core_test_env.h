@@ -2,9 +2,10 @@
 #pragma once
 
 #include <filesystem>
-#include <memory>
 #include <string>
 #include <vector>
+
+#include <base/box.h>
 
 #include <engrave/engrave.h>
 
@@ -20,10 +21,10 @@ struct CoreTestEnv {
     std::vector<std::filesystem::path> inputs_corpus;
     bool deterministic = false;
     bool update_inventory = false;
-    std::unique_ptr<engrave::Engine> engine;
-    std::unique_ptr<engrave::Document> describe_anchor;
+    base::Box<engrave::Engine> engine;
+    base::Box<engrave::Document> describe_anchor;
 
-    void set_engine(std::unique_ptr<engrave::Engine> replacement);
+    void set_engine(base::Box<engrave::Engine> replacement);
     engrave::Document &ensure_describe_anchor();
 };
 

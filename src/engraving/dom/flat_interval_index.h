@@ -20,17 +20,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
-#define MU_ENGRAVING_FLAT_INTERVAL_INDEX_H
+#pragma once
 
-#include <bit>
 #include <cstddef>
 #include <limits>
-#include <vector>
 
 #include <base/algo.h>
 #include <base/array.h>
 #include <base/utility.h>
+#include <base/vec.h>
 
 namespace mu::engraving {
 
@@ -56,7 +54,7 @@ template <typename Value, typename Scalar = int>
 class FlatIntervalIndex {
 public:
     using Interval = FlatInterval<Value, Scalar>;
-    using IntervalList = std::vector<Interval>;
+    using IntervalList = base::Vec<Interval>;
 
     static constexpr size_t kBlockSize = 16;
 
@@ -120,8 +118,9 @@ public:
         }
 
         const size_t num_blocks = (n + kBlockSize - 1) / kBlockSize;
-        cap_ = std::bit_ceil(num_blocks);
-        tree_.assign(2 * cap_, std::numeric_limits<Scalar>::lowest());
+        cap_ = next_pow2(num_blocks);
+        tree_.clear();
+        tree_.resize(2 * cap_, std::numeric_limits<Scalar>::lowest());
 
         for (size_t b = 0; b < num_blocks; ++b) {
             const size_t begin = b * kBlockSize;
@@ -247,12 +246,16 @@ public:
     }
 
 private:
+    static constexpr size_t next_pow2(size_t n) noexcept {
+        if (n <= 1) return 1;
+        const int bits = static_cast<int>(sizeof(unsigned long long) * 8) - __builtin_clzll(static_cast<unsigned long long>(n - 1));
+        return size_t{1} << bits;
+    }
+
     IntervalList items_;
-    std::vector<Scalar> tree_;
+    base::Vec<Scalar> tree_;
     size_t cap_ = 0;
     base::u64 max_trim_ = 0;
 };
 
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_FLAT_INTERVAL_INDEX_H

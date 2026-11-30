@@ -11,8 +11,11 @@
 #pragma once
 
 #include <memory>
-#include <string>
-#include <vector>
+
+#include <base/box.h>
+#include <base/span.h>
+#include <base/str_view.h>
+#include <base/traits.h>
 
 #include "draw/types/brush.h"
 #include "draw/types/drawtypes.h"
@@ -53,11 +56,11 @@ struct CairoPainter {
     cairo_t *cairo_context() const;
 
     bool is_active() const;
-    void begin_target(const std::string &name);
+    void begin_target(base::StrView name);
     void before_end_target_hook(Painter *painter);
     bool end_target(bool end_draw = false);
 
-    void begin_object(const std::string &name);
+    void begin_object(base::StrView name);
     void end_object();
 
     void set_antialiasing(bool arg);
@@ -88,7 +91,7 @@ struct CairoPainter {
     const Transform &transform() const;
 
     void draw_path(const PainterPath &path);
-    void draw_polygon(const PointF *points, size_t point_count, PolygonMode mode);
+    void draw_polygon(const PointF *points, base::usize point_count, PolygonMode mode);
 
     void draw_text(const PointF &point, const String &text);
     void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text);
@@ -101,12 +104,12 @@ struct CairoPainter {
     bool has_clipping() const;
 
     void set_clip_rect(const RectF &rect);
-    void set_mask(const RectF &background, const std::vector<RectF> &mask_rects);
+    void set_mask(const RectF &background, base::Span<const RectF> mask_rects);
     void set_clipping(bool enable);
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> impl_;
+    base::Box<Impl> impl_;
 };
 
 /*! Convenience spelling for callers that name the provider after the file. */

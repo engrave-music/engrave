@@ -1,8 +1,15 @@
 #include "sniff.h"
 
-#include <algorithm>
 #include <cctype>
+#include <span>
+#include <string>
 #include <string_view>
+
+#include <base/algo.h>
+#include <base/optional.h>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
 
 #include "engrave/src/score/json.h"
 #include "global/io/byteview.h"
@@ -12,16 +19,16 @@
 
 namespace engrave {
 namespace {
-bool ends_with(std::string_view text, std::string_view suffix) {
-    return text.size() >= suffix.size() && std::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(),
-                                                      [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+bool ends_with(base::StrView text, base::StrView suffix) {
+    return text.size() >= suffix.size() && base::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(),
+                                                       [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
 }
 
-std::optional<Format> sniff_zip(const std::string &data) {
+base::Optional<Format> sniff_zip(base::StrView data) {
     muse::io::ByteView buffer(std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(data.data()), data.size()));
     buffer.open(muse::io::IODevice::READ_ONLY);
     muse::ZipReader zip(&buffer);
-    if (zip.has_error()) return std::nullopt;
+    if (zip.has_error()) return base::nullopt;
     if (zip.file_exists("META-INF/container.xml")) {
         muse::XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
         bool musicxml = false;
@@ -35,25 +42,25 @@ std::optional<Format> sniff_zip(const std::string &data) {
         if (musicxml) return Format::MXL;
     }
     if (zip.file_exists("Content/score.gpif")) return Format::GUITAR_PRO;
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::optional<Format> sniff_xml(const std::string &data) {
-    if (!looks_like_xml(data)) return std::nullopt;
-    muse::XmlStreamReader xml{std::string_view(data)};
+base::Optional<Format> sniff_xml(base::StrView data) {
+    if (!looks_like_xml(data)) return base::nullopt;
+    muse::XmlStreamReader xml{std::string_view(data.data(), data.size())};
     while (!xml.at_end()) {
         xml.read_next();
         if (xml.is_start_element()) {
             if (xml.name() == "museScore") return Format::MSCX;
             if (xml.name() == "score-partwise" || xml.name() == "score-timewise") return Format::MUSIC_XML;
-            return std::nullopt;
+            return base::nullopt;
         }
     }
-    return std::nullopt;
+    return base::nullopt;
 }
 } // namespace
 
-bool looks_like_xml(std::string_view data) {
+bool looks_like_xml(base::StrView data) {
     const bool little_endian = data.starts_with("\xFF\xFE");
     if (little_endian || data.starts_with("\xFE\xFF")) {
         data.remove_prefix(2);
@@ -68,18 +75,18 @@ bool looks_like_xml(std::string_view data) {
     }
     if (data.starts_with("\xEF\xBB\xBF")) data.remove_prefix(3);
     const auto first = data.find_first_not_of(" \t\r\n");
-    return first != std::string_view::npos && data[first] == '<';
+    return first != base::StrView::npos && data[first] == '<';
 }
 
-std::optional<Format> sniff_format(const std::string &data) {
-    const std::string_view head(data.data(), std::min<std::size_t>(data.size(), 64));
+base::Optional<Format> sniff_format(base::StrView data) {
+    const base::StrView head(data.data(), base::min<base::usize>(data.size(), 64));
     if (head.starts_with("PK\x03\x04")) {
         if (auto format = sniff_zip(data)) return format;
     }
-    std::string_view text = data;
+    base::StrView text = data;
     if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
     const auto first = text.find_first_not_of(" \t\r\n");
-    if (first != std::string_view::npos && text[first] == '{') {
+    if (first != base::StrView::npos && text[first] == '{') {
         const auto parsed = music::parse_json<music::Json>(text);
         if (parsed && parsed->is_object() && parsed->contains("mnx") && parsed->at("mnx").is_object()) return Format::MNX;
     }
@@ -89,12 +96,12 @@ std::optional<Format> sniff_format(const std::string &data) {
     // length byte followed by "FICHIER GUITAR PRO" or "FICHIER GUITARE PRO".
     if (head.starts_with("ptab") || head.starts_with("BCFZ") || (!head.empty() && head.substr(1).starts_with("FICHIER GUITAR")))
         return Format::GUITAR_PRO;
-    return std::nullopt;
+    return base::nullopt;
 }
 
-std::optional<Format> format_from_extension(std::string_view name) {
-    std::string ext(fs::extension(name));
-    std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+base::Optional<Format> format_from_extension(base::StrView name) {
+    base::String ext(fs::extension(name));
+    for (char &c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (ext == ".mnx") return Format::MNX;
     if (ext == ".mscz") return Format::MSCZ;
     if (ext == ".mscx") return Format::MSCX;
@@ -104,7 +111,7 @@ std::optional<Format> format_from_extension(std::string_view name) {
     if (ext == ".gp" || ext == ".gp3" || ext == ".gp4" || ext == ".gp5" || ext == ".gp6" || ext == ".gp7" || ext == ".gpx" ||
         ext == ".gtp" || ext == ".ptb")
         return Format::GUITAR_PRO;
-    return std::nullopt;
+    return base::nullopt;
 }
 
 } // namespace engrave

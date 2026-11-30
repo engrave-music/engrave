@@ -16,11 +16,12 @@
 
 #include "score_excerpts.h"
 
-#include <cstddef>
 #include <exception>
 #include <stdexcept>
-#include <utility>
 #include <vector>
+
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
@@ -66,7 +67,7 @@ bool generate_score_excerpts(MasterScore *score) {
     // derived excerpt structure is built, not pushed as a user undo step.
     mu::engraving::ScoreLoad score_load;
     std::vector<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
-    std::size_t added_count = 0;
+    base::usize added_count = 0;
     std::exception_ptr error;
     try {
         for (; added_count < pending.size(); ++added_count) {
@@ -89,7 +90,7 @@ bool generate_score_excerpts(MasterScore *score) {
         // Entries before added_count were transferred to MasterScore, so
         // remove them before deleting. removeExcerpt() does not delete.
         // The entry in progress and all later entries are still owned here.
-        for (std::size_t i = 0; i < pending.size(); ++i) {
+        for (base::usize i = 0; i < pending.size(); ++i) {
             if (i < added_count) {
                 score->remove_excerpt(pending[i]);
             }
@@ -101,15 +102,15 @@ bool generate_score_excerpts(MasterScore *score) {
     return !pending.empty();
 }
 
-std::vector<ExcerptInfo> list_score_excerpts(MasterScore *score) {
+base::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
     if (!score) {
         throw std::invalid_argument("list_score_excerpts: score is null");
     }
 
     const std::vector<Excerpt *> &excerpts = score->excerpts();
-    std::vector<ExcerptInfo> result;
+    base::Vec<ExcerptInfo> result;
     result.reserve(excerpts.size());
-    for (std::size_t i = 0; i < excerpts.size(); ++i) {
+    for (base::usize i = 0; i < excerpts.size(); ++i) {
         const Excerpt *excerpt = excerpts[i];
         if (!excerpt) {
             throw std::runtime_error("list_score_excerpts: null excerpt entry");
@@ -117,16 +118,16 @@ std::vector<ExcerptInfo> list_score_excerpts(MasterScore *score) {
 
         ExcerptInfo info;
         info.id = static_cast<int>(i);
-        info.title = excerpt->name().to_std_string();
+        info.title = base::String(excerpt->name().to_std_string());
         info.part_ids.reserve(excerpt->parts().size());
         for (const Part *part : excerpt->parts()) {
             if (part) {
-                info.part_ids.push_back(part->id().to_std_string());
+                info.part_ids.push_back(base::String(part->id().to_std_string()));
             }
         }
         const Score *excerpt_score = excerpt->excerpt_score();
         info.pages = excerpt_score ? excerpt_score->npages() : 0;
-        result.push_back(std::move(info));
+        result.push_back(base::move(info));
     }
     return result;
 }
@@ -141,11 +142,11 @@ Score *select_score(MasterScore *score, int excerpt_id) {
     if (excerpt_id == -1) return score;
 
     const std::vector<Excerpt *> &excerpts = score->excerpts();
-    if (static_cast<std::size_t>(excerpt_id) >= excerpts.size()) {
+    if (static_cast<base::usize>(excerpt_id) >= excerpts.size()) {
         throw std::out_of_range("select_score: excerpt id is out of range");
     }
 
-    const Excerpt *excerpt = excerpts[static_cast<std::size_t>(excerpt_id)];
+    const Excerpt *excerpt = excerpts[static_cast<base::usize>(excerpt_id)];
     if (!excerpt) {
         throw std::runtime_error("select_score: null excerpt entry");
     }

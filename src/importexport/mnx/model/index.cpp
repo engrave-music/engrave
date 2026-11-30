@@ -5,8 +5,9 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <format>
 #include <utility>
+
+#include <base/fmt.h>
 
 #include "global/hashmap.h"
 #include "music.h"
@@ -110,9 +111,15 @@ std::string key_token(std::string_view key) {
     return out;
 }
 
-std::string at(std::string_view base, std::string_view key) { return std::format("{}/{}", base, key); }
+template <class... Args>
+std::string fmt_std(base::FormatString<base::type_identity_t<Args>...> fmt, const Args &...args) {
+    const base::String s = base::format(fmt, args...);
+    return std::string(s.data(), s.size());
+}
 
-std::string at(std::string_view base, std::string_view key, std::size_t i) { return std::format("{}/{}/{}", base, key, i); }
+std::string at(std::string_view base, std::string_view key) { return fmt_std("{}/{}", base, key); }
+
+std::string at(std::string_view base, std::string_view key, std::size_t i) { return fmt_std("{}/{}/{}", base, key, i); }
 
 template <class T>
 const std::vector<T> &items(const std::optional<std::vector<T>> &list) {
@@ -148,7 +155,7 @@ struct Builder {
             for (std::uint32_t m = 0; m < root_.global.measures.size() && length.is_bounded(); ++m)
                 length += measure_length(root_, index_, m);
             if (length > Rational(max_score_length))
-                error("/global/measures", std::format("The score is longer than {} whole notes.", max_score_length));
+                error("/global/measures", fmt_std("The score is longer than {} whole notes.", max_score_length));
         }
         index_lyric_lines();
         for (std::uint32_t p = 0; p < root_.parts.size(); ++p) index_part(p);
@@ -193,7 +200,7 @@ private:
     bool add_id(const std::optional<Id> &id, const std::string &pointer) {
         if (!id) return false;
         const auto [it, added] = all_ids_.try_emplace(*id, pointer);
-        if (!added) error(pointer, std::format("ID \"{}\" already exists at {}", std::string(*id), it->second));
+        if (!added) error(pointer, fmt_std("ID \"{}\" already exists at {}", std::string(*id), it->second));
         return added;
     }
 
@@ -203,15 +210,15 @@ private:
         if (!map) return;
         muse::HashSet<std::string_view> keys;
         for (const auto &[key, _] : *map)
-            if (!keys.insert(key).second) error(at(pointer, key_token(key)), std::format("Key \"{}\" appears more than once.", key));
+            if (!keys.insert(key).second) error(at(pointer, key_token(key)), fmt_std("Key \"{}\" appears more than once.", key));
     }
 
     void check_fraction(const Fraction &fraction, const std::string &pointer) {
         if (fraction.denominator <= 0 || fraction.numerator < 0)
-            error(pointer, std::format("Fraction [{}, {}] must have a non-negative numerator and a positive denominator.",
-                                       fraction.numerator, fraction.denominator));
+            error(pointer, fmt_std("Fraction [{}, {}] must have a non-negative numerator and a positive denominator.", fraction.numerator,
+                                   fraction.denominator));
         else if (fraction.denominator > max_denominator || fraction.numerator > max_numerator)
-            error(pointer, std::format("Fraction [{}, {}] is too fine or too large.", fraction.numerator, fraction.denominator));
+            error(pointer, fmt_std("Fraction [{}, {}] is too fine or too large.", fraction.numerator, fraction.denominator));
     }
 
     // Position fractions are checked here, so a valid position converts to a Rational safely.
@@ -224,7 +231,7 @@ private:
     bool check_note_value(const NoteValue &value, const std::string &pointer) {
         const int dots = value.dots_or_default();
         if (dots < 0 || dots > max_dots) {
-            error(at(pointer, "dots"), std::format("A note value may have 0 to {} dots, not {}.", max_dots, dots));
+            error(at(pointer, "dots"), fmt_std("A note value may have 0 to {} dots, not {}.", max_dots, dots));
             return false;
         }
         return true;
@@ -233,7 +240,7 @@ private:
     bool check_quantity(const NoteValueQuantity &quantity, const std::string &pointer) {
         bool ok = check_note_value(quantity.duration, at(pointer, "duration"));
         if (quantity.multiple < 1) {
-            error(at(pointer, "multiple"), std::format("A note value quantity needs a positive multiple, not {}.", quantity.multiple));
+            error(at(pointer, "multiple"), fmt_std("A note value quantity needs a positive multiple, not {}.", quantity.multiple));
             ok = false;
         }
         return ok;
@@ -259,26 +266,26 @@ private:
             if (measure.time) {
                 if (measure.time->count < 1 || measure.time->count > max_time_count)
                     error(at(pointer, "time/count"),
-                          std::format("A time signature count is 1 to {}, not {}.", max_time_count, measure.time->count));
+                          fmt_std("A time signature count is 1 to {}, not {}.", max_time_count, measure.time->count));
                 else
                     time = m;
             }
             if (measure.key) {
                 key = m;
                 if (beyond(measure.key->fifths, max_fifths))
-                    error(at(pointer, "key/fifths"), std::format("A key has at most {} fifths, not {}.", max_fifths, measure.key->fifths));
+                    error(at(pointer, "key/fifths"), fmt_std("A key has at most {} fifths, not {}.", max_fifths, measure.key->fifths));
             }
             if (measure.repeat_end && measure.repeat_end->times && *measure.repeat_end->times < 1)
                 error(at(pointer, "repeatEnd/times"), "A repeat is played at least once.");
             index_.time_from[m] = time;
             index_.key_from[m] = key;
             if (measure.number && (*measure.number < 0 || *measure.number > max_measure_number))
-                error(at(pointer, "number"), std::format("A measure number is 0 to {}.", max_measure_number));
+                error(at(pointer, "number"), fmt_std("A measure number is 0 to {}.", max_measure_number));
             for (std::size_t i = 0; i < items(measure.tempos).size(); ++i) {
                 const auto &tempo = (*measure.tempos)[i];
                 const std::string tempo_pointer = at(pointer, "tempos", i);
                 if (tempo.location) check_position(*tempo.location, at(tempo_pointer, "location"));
-                if (tempo.bpm < 1) error(at(tempo_pointer, "bpm"), std::format("A tempo needs a positive bpm, not {}.", tempo.bpm));
+                if (tempo.bpm < 1) error(at(tempo_pointer, "bpm"), fmt_std("A tempo needs a positive bpm, not {}.", tempo.bpm));
                 check_note_value(tempo.value, at(tempo_pointer, "value"));
             }
             if (measure.fine) check_position(measure.fine->location, at(pointer, "fine/location"));
@@ -286,8 +293,8 @@ private:
             if (measure.segno) check_position(measure.segno->location, at(pointer, "segno/location"));
             if (measure.ending &&
                 (measure.ending->duration < 1 || m + static_cast<std::size_t>(measure.ending->duration) > measures.size()))
-                error(at(pointer, "ending/duration"), std::format("An ending of {} measures does not fit in the remaining {} measures.",
-                                                                  measure.ending->duration, measures.size() - m));
+                error(at(pointer, "ending/duration"), fmt_std("An ending of {} measures does not fit in the remaining {} measures.",
+                                                              measure.ending->duration, measures.size() - m));
         }
     }
 
@@ -406,7 +413,7 @@ private:
                     } else if constexpr (std::is_same_v<T, MultiNoteTremolo>) {
                         if (!check_quantity(item.outer, at(item_pointer, "outer"))) return;
                         const int multiple = item.outer.multiple;
-                        if (multiple < 2) error(item_pointer, std::format("Multi-note tremolo has {} events.", multiple));
+                        if (multiple < 2) error(item_pointer, fmt_std("Multi-note tremolo has {} events.", multiple));
                         if (item.marks < 1) error(at(item_pointer, "marks"), "A tremolo needs at least one mark.");
                         if (item.individual_duration) check_note_value(*item.individual_duration, at(item_pointer, "individualDuration"));
                         const Rational start = elapsed;
@@ -445,7 +452,7 @@ private:
     bool check_staff(std::uint32_t part, int staff, const std::string &pointer) {
         const int staves = root_.parts[part].staves_or_default();
         if (staff < 1 || staff > staves) {
-            error(pointer, std::format("Staff {} does not exist in part {} ({} staves).", staff, id_or(root_.parts[part]), staves));
+            error(pointer, fmt_std("Staff {} does not exist in part {} ({} staves).", staff, id_or(root_.parts[part]), staves));
             return false;
         }
         return true;
@@ -484,7 +491,7 @@ private:
             const auto &beam = beams[b];
             for (const auto &event : beam.events) {
                 const auto [it, added] = index_.beams.try_emplace(event, BeamEntry{&beam, 0});
-                if (!added) error(at(pointer, "beams", b), std::format("ID \"{}\" already exists in another beam.", std::string(event)));
+                if (!added) error(at(pointer, "beams", b), fmt_std("ID \"{}\" already exists in another beam.", std::string(event)));
             }
             // validate_beams reports a sub-beam event that is not in its parent beam.
             const auto walk_levels = [&](const auto &self, const Beam &level_beam, int level) -> void {
@@ -511,13 +518,13 @@ private:
             const auto &ottavas = items(part.measures[m].ottavas);
             for (std::size_t o = 0; o < ottavas.size(); ++o) {
                 const auto &ottava = ottavas[o];
-                const std::string pointer = at(at("", "parts", p), "measures", m) + std::format("/ottavas/{}", o);
+                const std::string pointer = at(at("", "parts", p), "measures", m) + fmt_std("/ottavas/{}", o);
                 if (ottava.staff) check_staff(p, *ottava.staff, at(pointer, "staff"));
                 const bool start_ok = check_position(ottava.position, at(pointer, "position"));
                 const bool end_ok = check_position(ottava.end.position, at(pointer, "end/position"));
                 const auto end_measure = index_.find_measure(ottava.end.measure);
                 if (!end_measure) {
-                    error(at(pointer, "end/measure"), std::format("ID \"{}\" is not a global measure.", std::string(ottava.end.measure)));
+                    error(at(pointer, "end/measure"), fmt_std("ID \"{}\" is not a global measure.", std::string(ottava.end.measure)));
                     continue;
                 }
                 if (!start_ok || !end_ok) continue;
@@ -561,7 +568,7 @@ private:
             for (std::size_t i = 0; i < order.size(); ++i) {
                 const std::string pointer = at("/global/lyrics", "lineOrder", i);
                 if (const auto [it, added] = lines.try_emplace(order[i], pointer); !added)
-                    error(pointer, std::format("ID \"{}\" already exists at {}", order[i], it->second));
+                    error(pointer, fmt_std("ID \"{}\" already exists at {}", order[i], it->second));
             }
             const auto &metadata = items(lyrics->line_metadata);
             if (lyrics->line_order) {
@@ -569,14 +576,14 @@ private:
                     error("/global/lyrics/lineMetadata", "Size of line metadata does not match size of line order.");
                 for (const auto &[line, _] : metadata)
                     if (!lines.contains(line))
-                        error(at("/global/lyrics/lineMetadata", key_token(line)), std::format("ID \"{}\" not found in line order", line));
+                        error(at("/global/lyrics/lineMetadata", key_token(line)), fmt_std("ID \"{}\" not found in line order", line));
             }
         }
         check_unique_keys(root_.global.sounds, "/global/sounds");
         if (root_.global.lyrics) check_unique_keys(root_.global.lyrics->line_metadata, "/global/lyrics/lineMetadata");
         for (const auto &[sound_id, sound] : items(root_.global.sounds)) {
             if (sound.midi_number && (*sound.midi_number < 0 || *sound.midi_number > 127))
-                error(at("/global/sounds", key_token(sound_id)), std::format("Invalid midi number: {}", *sound.midi_number));
+                error(at("/global/sounds", key_token(sound_id)), fmt_std("Invalid midi number: {}", *sound.midi_number));
         }
     }
 
@@ -590,20 +597,20 @@ private:
             if (!repeat) continue;
             const std::string pointer = at(at("", "parts", p), "measures", m) + "/measureRepeat";
             if (m < block_end) {
-                error(pointer, std::format("Measure repeat at measure index {} is already covered by the measure repeat at index {}.", m,
-                                           block_start));
+                error(pointer,
+                      fmt_std("Measure repeat at measure index {} is already covered by the measure repeat at index {}.", m, block_start));
                 continue;
             }
             if (repeat->number < 1) {
-                error(at(pointer, "number"), std::format("A measure repeat needs a positive count, not {}.", repeat->number));
+                error(at(pointer, "number"), fmt_std("A measure repeat needs a positive count, not {}.", repeat->number));
                 continue;
             }
             const auto count = static_cast<std::size_t>(repeat->number);
             block_start = m;
             block_end = m + count;
-            if (count > m) error(pointer, std::format("Measure repeat of {} measures reaches back before the start of the part.", count));
+            if (count > m) error(pointer, fmt_std("Measure repeat of {} measures reaches back before the start of the part.", count));
             if (block_end > measures.size())
-                error(pointer, std::format("Measure repeat of {} measures extends past the end of the part.", count));
+                error(pointer, fmt_std("Measure repeat of {} measures extends past the end of the part.", count));
         }
     }
 
@@ -612,11 +619,11 @@ private:
         const std::string pointer = at("", "parts", p);
         const std::size_t global_count = root_.global.measures.size();
         if (part.measures.size() != global_count)
-            error(pointer, std::format("Part contains a different number of measures ({}) than are defined globally ({}).",
-                                       part.measures.size(), global_count));
+            error(pointer, fmt_std("Part contains a different number of measures ({}) than are defined globally ({}).",
+                                   part.measures.size(), global_count));
         const int staves = part.staves_or_default();
         if (staves < 1 || staves > max_staves)
-            error(at(pointer, "staves"), std::format("A part has 1 to {} staves, not {}.", max_staves, staves));
+            error(at(pointer, "staves"), fmt_std("A part has 1 to {} staves, not {}.", max_staves, staves));
         check_unique_keys(part.kit, at(pointer, "kit"));
         for (const auto &[component_id, component] : items(part.kit)) {
             if (beyond(component.staff_position, max_staff_position))
@@ -626,14 +633,14 @@ private:
             const bool defined = std::ranges::any_of(sounds, [&](const auto &entry) { return entry.first == *component.sound; });
             if (!defined)
                 error(at(at(pointer, "kit"), key_token(component_id)),
-                      std::format("Sound ID {} is not defined in global.sounds.", std::string(*component.sound)));
+                      fmt_std("Sound ID {} is not defined in global.sounds.", std::string(*component.sound)));
         }
         if (const auto &transposition = part.transposition) {
             const auto &interval = transposition->interval;
             if (beyond(interval.staff_distance, max_interval_steps) || beyond(interval.half_steps, 2 * max_interval_steps))
                 error(at(pointer, "transposition/interval"), "The transposition interval is too large.");
             if (transposition->key_fifths_flip_at && beyond(*transposition->key_fifths_flip_at, max_fifths))
-                error(at(pointer, "transposition/keyFifthsFlipAt"), std::format("keyFifthsFlipAt is at most {} fifths.", max_fifths));
+                error(at(pointer, "transposition/keyFifthsFlipAt"), fmt_std("keyFifthsFlipAt is at most {} fifths.", max_fifths));
         }
         if (!part.measures.empty() && !part.kit && staves >= 1 && staves <= max_staves) {
             std::vector<bool> has_clef(static_cast<std::size_t>(staves) + 1, false);
@@ -645,10 +652,10 @@ private:
             // The importer gives such a staff a default clef, so this does not block the import.
             std::string missing;
             for (int staff = 1; staff <= staves; ++staff)
-                if (!has_clef[static_cast<std::size_t>(staff)]) missing += std::format("{}{}", missing.empty() ? "" : ", ", staff);
+                if (!has_clef[static_cast<std::size_t>(staff)]) missing += fmt_std("{}{}", missing.empty() ? "" : ", ", staff);
             if (!missing.empty())
                 warning(at(pointer, "measures", 0),
-                        std::format("Missing clef at the beginning of staff {} in part {} (first measure).", missing, id_or(part)));
+                        fmt_std("Missing clef at the beginning of staff {} in part {} (first measure).", missing, id_or(part)));
         }
         validate_measure_repeats(p);
         for (std::uint32_t m = 0; m < part_measure_count_[p]; ++m) {
@@ -668,14 +675,12 @@ private:
                 if (sequence.full_measure && sequence.full_measure->visual_duration)
                     check_note_value(*sequence.full_measure->visual_duration, at(sequence_pointer, "fullMeasure/visualDuration"));
                 if (sequence.full_measure && !sequence.content.empty())
-                    error(sequence_pointer,
-                          std::format("Sequence \"{}\" has full measure rest but content is not empty.", id_or(sequence)));
+                    error(sequence_pointer, fmt_std("Sequence \"{}\" has full measure rest but content is not empty.", id_or(sequence)));
                 if (sequence.voice) {
                     if (sequence.voice->empty())
                         error(at(sequence_pointer, "voice"), "Sequence has an empty voice identifier.");
                     else if (const auto [it, added] = voices.try_emplace(*sequence.voice, sequence_pointer); !added)
-                        error(at(sequence_pointer, "voice"),
-                              std::format("Voice \"{}\" already exists at {}.", *sequence.voice, it->second));
+                        error(at(sequence_pointer, "voice"), fmt_std("Voice \"{}\" already exists at {}.", *sequence.voice, it->second));
                 }
             }
             validate_beams(items(measure.beams), at(measure_pointer, "beams"), p, m, 1, nullptr);
@@ -707,7 +712,7 @@ private:
             if (note) {
                 const auto *target = index_.find_note(*tie.target);
                 if (!target) {
-                    error(at(tie_pointer, "target"), std::format("Tie points to non-existent target {}", std::string(*tie.target)));
+                    error(at(tie_pointer, "target"), fmt_std("Tie points to non-existent target {}", std::string(*tie.target)));
                     continue;
                 }
                 if (index_.events[target->event].part != part) error(tie_pointer, "Tie points to a note in a different part.");
@@ -716,7 +721,7 @@ private:
             } else {
                 const auto *target = index_.find_kit_note(*tie.target);
                 if (!target) {
-                    error(at(tie_pointer, "target"), std::format("Tie points to non-existent target {}", std::string(*tie.target)));
+                    error(at(tie_pointer, "target"), fmt_std("Tie points to non-existent target {}", std::string(*tie.target)));
                     continue;
                 }
                 if (index_.events[target->event].part != part) error(tie_pointer, "Tie points to a note in a different part.");
@@ -742,9 +747,9 @@ private:
             const bool has_notes = !items(event.notes).empty();
             const bool has_kit_notes = !items(event.kit_notes).empty();
             if (event.rest) {
-                if (has_notes) error(pointer, std::format("Event \"{}\" is a rest but also has notes.", id_or(event)));
+                if (has_notes) error(pointer, fmt_std("Event \"{}\" is a rest but also has notes.", id_or(event)));
             } else if (!has_notes && !has_kit_notes) {
-                error(pointer, std::format("Event \"{}\" is neither a rest nor has notes.", id_or(event)));
+                error(pointer, fmt_std("Event \"{}\" is neither a rest nor has notes.", id_or(event)));
             }
             if (event.staff) check_staff(entry.part, *event.staff, at(pointer, "staff"));
             const auto &notes = items(event.notes);
@@ -753,12 +758,12 @@ private:
                 const std::string note_pointer = at(pointer, "notes", n);
                 const int alter = note.pitch.alter_or_default();
                 if (beyond(note.pitch.octave, max_octave))
-                    error(at(note_pointer, "pitch/octave"), std::format("Octave {} is out of range.", note.pitch.octave));
+                    error(at(note_pointer, "pitch/octave"), fmt_std("Octave {} is out of range.", note.pitch.octave));
                 if (note.written && beyond(note.written->diatonic_delta_or_default(), max_diatonic_delta))
-                    error(at(note_pointer, "written/diatonicDelta"), std::format("diatonicDelta is at most {}.", max_diatonic_delta));
+                    error(at(note_pointer, "written/diatonicDelta"), fmt_std("diatonicDelta is at most {}.", max_diatonic_delta));
                 if (alter < -3 || alter > 3)
                     error(at(note_pointer, "pitch/alter"),
-                          std::format("Note \"{}\" has alteration value {}. MNX files are limited to +/-3.", id_or(note), alter));
+                          fmt_std("Note \"{}\" has alteration value {}. MNX files are limited to +/-3.", id_or(note), alter));
                 if (note.staff) check_staff(entry.part, *note.staff, at(note_pointer, "staff"));
                 validate_ties(items(note.ties), note_pointer, entry.part, &event, &note, nullptr);
             }
@@ -768,8 +773,8 @@ private:
                 const std::string note_pointer = at(pointer, "kitNotes", n);
                 const auto &kit = items(part.kit);
                 if (!std::ranges::any_of(kit, [&](const auto &component) { return component.first == kit_note.kit_component; }))
-                    error(note_pointer, std::format("Kit note has kit element {} that is not defined in the part's kit.",
-                                                    std::string(kit_note.kit_component)));
+                    error(note_pointer, fmt_std("Kit note has kit element {} that is not defined in the part's kit.",
+                                                std::string(kit_note.kit_component)));
                 if (kit_note.staff) check_staff(entry.part, *kit_note.staff, at(note_pointer, "staff"));
                 validate_ties(items(kit_note.ties), note_pointer, entry.part, &event, nullptr, &kit_note);
             }
@@ -777,8 +782,7 @@ private:
             if (check_lyric_lines && event.lyrics) {
                 for (const auto &[line, _] : items(event.lyrics->lines))
                     if (!lyric_lines.contains(line))
-                        error(at(at(pointer, "lyrics/lines"), key_token(line)),
-                              std::format("ID \"{}\" not found in the lyric lines", line));
+                        error(at(at(pointer, "lyrics/lines"), key_token(line)), fmt_std("ID \"{}\" not found in the lyric lines", line));
             }
             const auto &slurs = items(event.slurs);
             for (std::size_t s = 0; s < slurs.size(); ++s) {
@@ -786,20 +790,20 @@ private:
                 const std::string slur_pointer = at(pointer, "slurs", s);
                 const auto *target = index_.find_event(slur.target);
                 if (!target)
-                    error(at(slur_pointer, "target"), std::format("Slur target \"{}\" is not an event.", std::string(slur.target)));
+                    error(at(slur_pointer, "target"), fmt_std("Slur target \"{}\" is not an event.", std::string(slur.target)));
                 else if (target->measure < entry.measure || (target->measure == entry.measure && target->start < entry.start))
                     error(at(slur_pointer, "target"), "A slur cannot end before it starts.");
                 if (slur.end_note) {
                     const auto *end = index_.find_note(*slur.end_note);
                     if (!target || !end || index_.events[end->event].event != target->event)
                         error(slur_pointer,
-                              std::format("Slur contains end note \"{}\" that does not exist in target.", std::string(*slur.end_note)));
+                              fmt_std("Slur contains end note \"{}\" that does not exist in target.", std::string(*slur.end_note)));
                 }
                 if (slur.start_note) {
                     const auto *start = index_.find_note(*slur.start_note);
                     if (!start || index_.events[start->event].event != &event)
-                        error(slur_pointer, std::format("Slur contains start note \"{}\" that does not exist in the containing event.",
-                                                        std::string(*slur.start_note)));
+                        error(slur_pointer, fmt_std("Slur contains start note \"{}\" that does not exist in the containing event.",
+                                                    std::string(*slur.start_note)));
                 }
             }
         }
@@ -811,7 +815,7 @@ private:
         muse::HashSet<std::string> seen;
         for (std::size_t b = 0; b < beams.size(); ++b) {
             const auto &beam = beams[b];
-            const std::string beam_pointer = std::format("{}/{}", pointer, b);
+            const std::string beam_pointer = fmt_std("{}/{}", pointer, b);
             if (beam.events.empty()) {
                 error(beam_pointer, "Beam contains no events.");
                 continue;
@@ -823,17 +827,17 @@ private:
             Rational current_time;
             for (const auto &id : beam.events) {
                 if (!seen.insert(id).second) {
-                    error(beam_pointer, std::format("Event \"{}\" is duplicated in beam at depth {}.", std::string(id), depth));
+                    error(beam_pointer, fmt_std("Event \"{}\" is duplicated in beam at depth {}.", std::string(id), depth));
                     continue;
                 }
                 const auto *entry = index_.find_event(id);
                 if (!entry) {
-                    error(beam_pointer, std::format("Beam event \"{}\" is not an event.", std::string(id)));
+                    error(beam_pointer, fmt_std("Beam event \"{}\" is not an event.", std::string(id)));
                     continue;
                 }
-                if (entry->part != part) error(beam_pointer, std::format("Beam event \"{}\" is in another part.", std::string(id)));
+                if (entry->part != part) error(beam_pointer, fmt_std("Beam event \"{}\" is in another part.", std::string(id)));
                 if (parent && !std::ranges::contains(parent->events, id))
-                    error(beam_pointer, std::format("Sub-beam event \"{}\" is not in its parent beam.", std::string(id)));
+                    error(beam_pointer, fmt_std("Sub-beam event \"{}\" is not in its parent beam.", std::string(id)));
                 if (first && entry->measure != current_measure)
                     error(beam_pointer, "First event in beam is not in the same measure as the beam.");
                 else if (entry->measure < current_measure)
@@ -845,23 +849,21 @@ private:
                 if (entry->start < current_time) error(beam_pointer, "Beam events are out of sequence.");
                 current_time = entry->start;
                 if (entry->container == EventContainer::TREMOLO) {
-                    error(beam_pointer,
-                          std::format("Beam containing event \"{}\" is actually a multi-note tremolo and should not be a beam.",
-                                      std::string(id)));
+                    error(beam_pointer, fmt_std("Beam containing event \"{}\" is actually a multi-note tremolo and should not be a beam.",
+                                                std::string(id)));
                     continue;
                 }
                 const bool is_grace = entry->container == EventContainer::GRACE;
                 if (grace_beam && *grace_beam != is_grace)
-                    error(beam_pointer, std::format("Event \"{}\" attempts to beam a grace note to a non grace note.", std::string(id)));
+                    error(beam_pointer, fmt_std("Event \"{}\" attempts to beam a grace note to a non grace note.", std::string(id)));
                 grace_beam = is_grace;
                 const auto &sequence = root_.parts[entry->part].measures[entry->measure].sequences[entry->sequence];
                 const std::string event_voice = sequence.voice.value_or("");
                 if (voice && *voice != event_voice)
-                    error(beam_pointer,
-                          std::format("Event \"{}\" attempts to beam events from different voices together.", std::string(id)));
+                    error(beam_pointer, fmt_std("Event \"{}\" attempts to beam events from different voices together.", std::string(id)));
                 voice = event_voice;
                 if (depth > flag_count(entry->event->duration.base))
-                    error(beam_pointer, std::format("Event \"{}\" cannot have {} beams", std::string(id), depth));
+                    error(beam_pointer, fmt_std("Event \"{}\" cannot have {} beams", std::string(id), depth));
             }
             if (beam.direction && beam.events.size() != 1)
                 error(beam_pointer, "Beam specifies a hook direction but contains more than one event.");
@@ -872,9 +874,9 @@ private:
     void validate_dynamics(std::uint32_t part, const std::vector<DynamicGroup> &dynamics, const std::string &pointer) {
         for (std::size_t d = 0; d < dynamics.size(); ++d) {
             const auto &dynamic = dynamics[d];
-            const std::string dynamic_pointer = std::format("{}/{}", pointer, d);
+            const std::string dynamic_pointer = fmt_std("{}/{}", pointer, d);
             const auto require = [&](bool present, std::string_view type, std::string_view field) {
-                if (!present) error(dynamic_pointer, std::format("Dynamic of type \"{}\" requires field \"{}\".", type, field));
+                if (!present) error(dynamic_pointer, fmt_std("Dynamic of type \"{}\" requires field \"{}\".", type, field));
             };
             const bool has_text = dynamic.value || !dynamic.prefix.value_or("").empty() || !dynamic.suffix.value_or("").empty() ||
                                   !items(dynamic.glyphs).empty();
@@ -896,7 +898,7 @@ private:
             if (dynamic.end) {
                 if (!index_.find_measure(dynamic.end->measure))
                     error(at(dynamic_pointer, "end/measure"),
-                          std::format("ID \"{}\" is not a global measure.", std::string(dynamic.end->measure)));
+                          fmt_std("ID \"{}\" is not a global measure.", std::string(dynamic.end->measure)));
                 check_position(dynamic.end->position, at(dynamic_pointer, "end/position"));
             }
             if (dynamic.staff) check_staff(part, *dynamic.staff, at(dynamic_pointer, "staff"));
@@ -909,28 +911,28 @@ private:
         check_position(position, at(pointer, "position"));
         const auto *start = index_.find_note(span.start);
         const auto *end = index_.find_note(span.end);
-        if (!start) error(at(pointer, "span/start"), std::format("ID \"{}\" is not a note.", std::string(span.start)));
-        if (!end) error(at(pointer, "span/end"), std::format("ID \"{}\" is not a note.", std::string(span.end)));
+        if (!start) error(at(pointer, "span/start"), fmt_std("ID \"{}\" is not a note.", std::string(span.start)));
+        if (!end) error(at(pointer, "span/end"), fmt_std("ID \"{}\" is not a note.", std::string(span.end)));
         if (!start || !end) return;
         const auto &start_event = index_.events[start->event];
         const auto &end_event = index_.events[end->event];
-        if (start_event.part != end_event.part) error(pointer, std::format("{} span notes must be in the same part.", name));
-        if (start_event.measure != end_event.measure) error(pointer, std::format("{} span notes must be in the same bar.", name));
+        if (start_event.part != end_event.part) error(pointer, fmt_std("{} span notes must be in the same part.", name));
+        if (start_event.measure != end_event.measure) error(pointer, fmt_std("{} span notes must be in the same bar.", name));
         if (start_event.part != part || start_event.measure != measure || end_event.measure != measure)
-            error(pointer, std::format("{} span notes must be in the same bar as the {}.", name, name));
+            error(pointer, fmt_std("{} span notes must be in the same bar as the {}.", name, name));
         const bool same_sequence =
             start_event.sequence == end_event.sequence && start_event.measure == end_event.measure && start_event.part == end_event.part;
         const bool same_position =
             start_event.start == end_event.start && (!same_sequence || start_event.grace_index == end_event.grace_index);
         if (!same_position) {
-            error(pointer, std::format("{} span notes must be in the same rhythmic position.", name));
+            error(pointer, fmt_std("{} span notes must be in the same rhythmic position.", name));
             return;
         }
         if (position.fraction.denominator > 0) {
             const bool matches =
                 Rational(position.fraction) == start_event.start &&
                 (!same_sequence || !position.grace_index || static_cast<std::uint32_t>(*position.grace_index) == start_event.grace_index);
-            if (!matches) error(pointer, std::format("{} position must match the span notes' rhythmic position.", name));
+            if (!matches) error(pointer, fmt_std("{} position must match the span notes' rhythmic position.", name));
         }
         const int start_pitch = semitones(start->note->pitch);
         const int end_pitch = semitones(end->note->pitch);
@@ -968,13 +970,13 @@ private:
                 const std::string source_pointer = at(item_pointer, "sources", s);
                 const auto part = index_.find_part(source.part);
                 if (!part) {
-                    error(at(source_pointer, "part"), std::format("ID \"{}\" is not a part.", std::string(source.part)));
+                    error(at(source_pointer, "part"), fmt_std("ID \"{}\" is not a part.", std::string(source.part)));
                 } else {
                     const int staves = root_.parts[*part].staves_or_default();
                     const int staff_number = source.staff_or_default();
                     if (staff_number < 1 || staff_number > staves)
-                        error(source_pointer, std::format("Layout \"{}\" has invalid staff number ({}) for part {}", layout_id,
-                                                          staff_number, std::string(source.part)));
+                        error(source_pointer, fmt_std("Layout \"{}\" has invalid staff number ({}) for part {}", layout_id, staff_number,
+                                                      std::string(source.part)));
                 }
                 const std::pair key{std::string(source.part), source.staff_or_default()};
                 auto it = std::ranges::find(keys, key, [](const auto &entry) { return entry.first; });
@@ -995,7 +997,7 @@ private:
             for (const auto &[_, state] : keys)
                 if (state.count > 1 && (state.missing_voice || state.voices.size() != state.count)) voices_ok = false;
             if (!voices_ok)
-                error(item_pointer, std::format("Layout staff \"{}\" has one or more part voices specified multiple times.", id_or(staff)));
+                error(item_pointer, fmt_std("Layout staff \"{}\" has one or more part voices specified multiple times.", id_or(staff)));
         }
     }
 
@@ -1006,7 +1008,7 @@ private:
     }
 
     void require_layout(const Id &id, const std::string &pointer) {
-        if (!index_.find_layout(id)) error(pointer, std::format("ID \"{}\" is not a layout.", std::string(id)));
+        if (!index_.find_layout(id)) error(pointer, fmt_std("ID \"{}\" is not a layout.", std::string(id)));
     }
 
     void validate_scores() {
@@ -1020,10 +1022,10 @@ private:
                 const std::string rest_pointer = at(pointer, "multimeasureRests", r);
                 const auto start = index_.find_measure(rests[r].start);
                 if (!start) {
-                    error(at(rest_pointer, "start"), std::format("ID \"{}\" is not a global measure.", std::string(rests[r].start)));
+                    error(at(rest_pointer, "start"), fmt_std("ID \"{}\" is not a global measure.", std::string(rests[r].start)));
                 } else if (rests[r].duration < 1 || *start + static_cast<std::size_t>(rests[r].duration) > root_.global.measures.size()) {
-                    error(rest_pointer, std::format("Multimeasure rest at measure \"{}\" in score \"{}\" spans non-existent measures",
-                                                    std::string(rests[r].start), score.name));
+                    error(rest_pointer, fmt_std("Multimeasure rest at measure \"{}\" in score \"{}\" spans non-existent measures",
+                                                std::string(rests[r].start), score.name));
                 }
             }
             if (!score.pages) continue;
@@ -1042,15 +1044,15 @@ private:
                     const auto measure = index_.find_measure(system.measure);
                     if (!measure) {
                         error(at(system_pointer, "measure"),
-                              std::format("Score \"{}\" references missing measure \"{}\"", score.name, std::string(system.measure)));
+                              fmt_std("Score \"{}\" references missing measure \"{}\"", score.name, std::string(system.measure)));
                         continue;
                     }
                     if (first_system && *measure > 0)
-                        error(system_pointer, std::format("The first system in score \"{}\" starts after the first measure", score.name));
+                        error(system_pointer, fmt_std("The first system in score \"{}\" starts after the first measure", score.name));
                     first_system = false;
                     if (last_system && *measure <= *last_system)
-                        error(system_pointer, std::format("Score \"{}\" contains system that {} previous system", score.name,
-                                                          *measure < *last_system ? "starts before" : "starts on the same measure as"));
+                        error(system_pointer, fmt_std("Score \"{}\" contains system that {} previous system", score.name,
+                                                      *measure < *last_system ? "starts before" : "starts on the same measure as"));
                     last_system = measure;
                     const auto &changes = items(system.layout_changes);
                     for (std::size_t c = 0; c < changes.size(); ++c) {
@@ -1060,16 +1062,16 @@ private:
                         const auto change_measure = index_.find_measure(change.location.measure);
                         if (!change_measure) {
                             error(at(change_pointer, "location/measure"),
-                                  std::format("ID \"{}\" is not a global measure.", std::string(change.location.measure)));
+                                  fmt_std("ID \"{}\" is not a global measure.", std::string(change.location.measure)));
                             continue;
                         }
                         if (check_position(change.location.position, at(change_pointer, "location/position")) &&
                             Rational(change.location.position.fraction) >= measure_length(root_, index_, *change_measure))
-                            error(change_pointer, std::format("Layout \"{}\" starts at or past the end of the measure.", id_or(change)));
+                            error(change_pointer, fmt_std("Layout \"{}\" starts at or past the end of the measure.", id_or(change)));
                     }
                 }
             }
-            if (!has_system) error(pointer, std::format("Score \"{}\" has pages but no systems", score.name));
+            if (!has_system) error(pointer, fmt_std("Score \"{}\" has pages but no systems", score.name));
         }
     }
 };
