@@ -24,6 +24,7 @@
 #define MUSE_AUDIO_SPARSEFIRFILTER_H
 
 #include <cassert>
+#include <cstddef>
 
 #include <base/vec.h>
 

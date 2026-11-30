@@ -46,7 +46,7 @@ struct TextStream {
     bool round_trip_doubles() const { return round_trip_doubles_; }
 
     void flush();
-    void require_entry_space(size_t bytes) const;
+    void require_entry_space(base::usize bytes) const;
 
     TextStream &operator<<(char ch);
     TextStream &operator<<(int32_t);
@@ -61,7 +61,7 @@ struct TextStream {
 
 
 private:
-    void write(const char *ch, size_t len);
+    void write(const char *ch, base::usize len);
     io::IODevice *device_ = nullptr;
     base::Vec<uint8_t> buf_;
     bool round_trip_doubles_ = false;
