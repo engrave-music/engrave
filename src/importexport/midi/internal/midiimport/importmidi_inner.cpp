@@ -62,8 +62,8 @@ MTrack &MTrack::operator=(MTrack other) {
 // chords of the MTrack are considered to be created/copied already;
 // tuplets here are extracted from source_tuplets and inserted to this MTrack's tuplets
 void MTrack::update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets) {
-    for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
-        MidiChord &chord = chords.event(chord_id);
+    for (auto entry : chords.entries()) {
+        MidiChord &chord = entry.event;
         if (chord.is_in_tuplet) {
             update_tuplet(chord.tuplet, source_tuplets);
         }
@@ -79,10 +79,9 @@ void MTrack::update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet
     const auto &source_tick = source_tuplets.tick(tuplet_id);
     const auto &source_data = source_tuplets.event(tuplet_id);
     MidiEventId found_tuplet;
-    const auto [lo, hi] = tuplets.equal_range(source_tick);
-    for (MidiEventId it = lo; it != hi; it = tuplets.next(it)) {
-        if (tuplets.event(it).voice == source_data.voice) {
-            found_tuplet = it;
+    for (const auto entry : tuplets.entries_at(source_tick)) {
+        if (entry.event.voice == source_data.voice) {
+            found_tuplet = entry.id;
             break;
         }
     }

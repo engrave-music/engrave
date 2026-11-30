@@ -59,8 +59,8 @@ void create_tuplet_notes(Staff *staff, const MidiTimeline<TupletData> &tuplets) 
     Score *score = staff->score();
     const track_idx_t track = staff->idx() * ::mu::engraving::voices;
 
-    for (MidiEventId id = tuplets.first(); id; id = tuplets.next(id)) {
-        const auto &tuplet_data = tuplets.event(id);
+    for (const auto entry : tuplets.entries()) {
+        const auto &tuplet_data = entry.event;
         if (tuplet_data.elements.empty()) {
             continue;
         }

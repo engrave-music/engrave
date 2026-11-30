@@ -40,8 +40,8 @@ bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_progra
     }
 
     const int octave = 12;
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const MidiChord &c = chords.event(id);
+    for (const auto entry : chords.entries()) {
+        const MidiChord &c = entry.event;
         int min_pitch = std::numeric_limits<int>::max();
         int max_pitch = 0;
         for (const auto &note : c.notes) {
@@ -300,9 +300,10 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
     int pos = 0;
     ReducedFraction max_chord_len;
 
-    for (MidiEventId it = chords.first(); it; it = chords.next(it)) {
-        const auto &on_time = chords.tick(it);
-        const auto &notes = chords.event(it).notes;
+    const std::vector<MidiNote> *prev_notes_ptr = nullptr;
+    for (const auto entry : chords.entries()) {
+        const auto &on_time = entry.tick;
+        const auto &notes = entry.event.notes;
 #ifndef NDEBUG
         assert(!notes.empty());
         assert(are_notes_sorted_by_pitch_in_asc_order(notes));
@@ -313,7 +314,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
         }
 
         ChordSplitData split;
-        split.chord = it;
+        split.chord = entry.id;
 
         for (int split_point = 0; split_point <= notes.size(); ++split_point) {
             SplitTry split_try;
@@ -323,7 +324,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
             if (pos > 0) {
                 int best_prev_split_point = -1;
                 int min_penalty = std::numeric_limits<int>::max();
-                const auto &prev_notes = chords.event(chords.prev(it)).notes;
+                const auto &prev_notes = *prev_notes_ptr;
 
                 for (int prev_split_point = 0; prev_split_point <= prev_notes.size(); ++prev_split_point) {
                     const int prev_penalty = splits[pos - 1].possible_splits[prev_split_point].penalty +
@@ -346,6 +347,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
             split.possible_splits.push_back(split_try);
         }
         splits.push_back(split);
+        prev_notes_ptr = &notes;
 
         ++pos;
     }

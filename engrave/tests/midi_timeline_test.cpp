@@ -173,7 +173,7 @@ TEST(MidiTimelineTest, EqualTickOrderingAndBounds) {
     EXPECT_EQ(tl.next(a3), a4);
     EXPECT_EQ(tl.next(a4), b1);
     EXPECT_EQ(tl.prev(b1), a4);
-    (void) b2;
+    base::ignore = b2;
 }
 
 TEST(MidiTimelineTest, EraseDuringForwardAndReverseIteration) {
@@ -262,6 +262,143 @@ TEST(MidiTimelineTest, SlotReuseStaleGenerationAndCopyMove) {
     EXPECT_TRUE(copied.empty());
     EXPECT_FALSE(copied.first().valid());
     EXPECT_EQ(collect_forward(moved), collect_forward(tl));
+}
+
+TEST(MidiTimelineTest, EntriesRangeFullBoundedAndAtTick) {
+    MidiTimeline<TestPayload> tl;
+    const MidiTimeline<TestPayload> &ctl = tl;
+
+    // Empty timeline yields zero entries for all view overloads.
+    auto count_entries = [](auto range) {
+        size_t count = 0;
+        for (const auto entry : range) {
+            base::ignore = entry;
+            ++count;
+        }
+        return count;
+    };
+    EXPECT_EQ(count_entries(tl.entries()), 0u);
+    EXPECT_EQ(count_entries(ctl.entries()), 0u);
+    EXPECT_EQ(count_entries(tl.entries(MidiEventId{})), 0u);
+    EXPECT_EQ(count_entries(ctl.entries(MidiEventId{}, MidiEventId{})), 0u);
+    EXPECT_EQ(count_entries(tl.entries_at(ReducedFraction(1, 4))), 0u);
+    EXPECT_EQ(count_entries(ctl.entries_at(ReducedFraction(1, 4))), 0u);
+
+    const MidiEventId b1 = tl.insert(ReducedFraction(2, 4), TestPayload{40, "b1"});
+    const MidiEventId a1 = tl.insert(ReducedFraction(1, 4), TestPayload{10, "a1"});
+    const MidiEventId c1 = tl.insert(ReducedFraction(3, 4), TestPayload{60, "c1"});
+    const MidiEventId a2 = tl.insert(ReducedFraction(1, 4), TestPayload{20, "a2"});
+    const MidiEventId b2 = tl.insert(ReducedFraction(2, 4), TestPayload{50, "b2"});
+    const MidiEventId a3 = tl.insert(ReducedFraction(1, 4), TestPayload{30, "a3"});
+
+    // Full const view yields exact ids, ticks, and stable event references.
+    std::vector<MidiEventId> seen_ids;
+    std::vector<std::pair<ReducedFraction, int>> seen_items;
+    for (const auto entry : ctl.entries()) {
+        EXPECT_TRUE(ctl.is_live(entry.id));
+        EXPECT_EQ(&entry.event, &ctl.event(entry.id));
+        seen_ids.push_back(entry.id);
+        seen_items.emplace_back(entry.tick, entry.event.id);
+    }
+    EXPECT_EQ(seen_ids, (std::vector<MidiEventId>{a1, a2, a3, b1, b2, c1}));
+    EXPECT_EQ(seen_items, (std::vector<std::pair<ReducedFraction, int>>{
+                              {ReducedFraction(1, 4), 10},
+                              {ReducedFraction(1, 4), 20},
+                              {ReducedFraction(1, 4), 30},
+                              {ReducedFraction(2, 4), 40},
+                              {ReducedFraction(2, 4), 50},
+                              {ReducedFraction(3, 4), 60},
+                          }));
+
+    // Bounded ranges: half-open slice, single item, open tail, empty bounds, reversed bounds.
+    auto collect_ids = [](auto range) {
+        std::vector<MidiEventId> out;
+        for (const auto entry : range) {
+            out.push_back(entry.id);
+        }
+        return out;
+    };
+    EXPECT_EQ(collect_ids(ctl.entries(a2, b2)), (std::vector<MidiEventId>{a2, a3, b1}));
+    EXPECT_EQ(collect_ids(ctl.entries(b1, b2)), (std::vector<MidiEventId>{b1}));
+    EXPECT_EQ(collect_ids(ctl.entries(b1)), (std::vector<MidiEventId>{b1, b2, c1}));
+    EXPECT_EQ(collect_ids(ctl.entries(b1, MidiEventId{})), (std::vector<MidiEventId>{b1, b2, c1}));
+    EXPECT_TRUE(collect_ids(ctl.entries(b1, b1)).empty());
+    EXPECT_TRUE(collect_ids(ctl.entries(MidiEventId{}, b1)).empty());
+    EXPECT_EQ(collect_ids(ctl.entries(b2, a1)), (std::vector<MidiEventId>{b2, c1}));
+
+    // entries_at covers missing ticks, multi-element buckets, and tail bucket.
+    EXPECT_TRUE(collect_ids(ctl.entries_at(ReducedFraction(0, 1))).empty());
+    EXPECT_EQ(collect_ids(ctl.entries_at(ReducedFraction(1, 4))), (std::vector<MidiEventId>{a1, a2, a3}));
+    EXPECT_TRUE(collect_ids(ctl.entries_at(ReducedFraction(3, 8))).empty());
+    EXPECT_EQ(collect_ids(ctl.entries_at(ReducedFraction(2, 4))), (std::vector<MidiEventId>{b1, b2}));
+    EXPECT_EQ(collect_ids(ctl.entries_at(ReducedFraction(3, 4))), (std::vector<MidiEventId>{c1}));
+    EXPECT_TRUE(collect_ids(ctl.entries_at(ReducedFraction(1, 1))).empty());
+
+    // Mutable views update payload in place without disturbing ids or ordering.
+    for (auto entry : tl.entries_at(ReducedFraction(2, 4))) {
+        entry.event.id += 100;
+    }
+    for (auto entry : tl.entries(a1, a3)) {
+        entry.event.tag += "!";
+    }
+    EXPECT_EQ(tl.event(a1).tag, "a1!");
+    EXPECT_EQ(tl.event(a2).tag, "a2!");
+    EXPECT_EQ(tl.event(a3).tag, "a3");
+    EXPECT_EQ(tl.event(b1).id, 140);
+    EXPECT_EQ(tl.event(b2).id, 150);
+    EXPECT_EQ(tl.event(c1).id, 60);
+}
+
+TEST(MidiTimelineTest, EntriesAcrossMultiplePagesAndSlotReuse) {
+    constexpr int kCount = 600; // spans 3 pages (256 slots/page)
+    MidiTimeline<TestPayload> tl;
+    std::vector<std::pair<ReducedFraction, int>> model;
+    model.reserve(kCount + 200);
+
+    for (int i = 0; i < kCount; ++i) {
+        const ReducedFraction tick((i * 53) % 101, 16);
+        tl.insert(tick, TestPayload{i, ""});
+        model.emplace_back(tick, i);
+    }
+    std::stable_sort(model.begin(), model.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+
+    // Erase every third entry in sorted order, then re-insert to exercise recycled slots with generation > 0.
+    int step = 0;
+    for (MidiEventId id = tl.first(); id;) {
+        if (step++ % 3 == 0) {
+            id = tl.erase(id);
+            continue;
+        }
+        id = tl.next(id);
+    }
+    std::vector<std::pair<ReducedFraction, int>> retained;
+    retained.reserve(model.size());
+    for (size_t i = 0; i < model.size(); ++i) {
+        if (i % 3 != 0) {
+            retained.push_back(model[i]);
+        }
+    }
+
+    for (int i = 0; i < 200; ++i) {
+        const ReducedFraction tick((i * 37) % 101, 16);
+        tl.insert(tick, TestPayload{1000 + i, ""});
+        retained.emplace_back(tick, 1000 + i);
+    }
+    std::stable_sort(retained.begin(), retained.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (auto &item : retained) {
+        item.second *= 2;
+    }
+
+    // Mutate in place through entries() and verify against the independent sorted model.
+    std::vector<std::pair<ReducedFraction, int>> observed;
+    observed.reserve(tl.size());
+    for (auto entry : tl.entries()) {
+        EXPECT_TRUE(tl.is_live(entry.id));
+        entry.event.id *= 2;
+        observed.emplace_back(entry.tick, entry.event.id);
+    }
+    EXPECT_EQ(observed, retained);
+    EXPECT_EQ(collect_forward(tl), retained);
 }
 
 } // namespace

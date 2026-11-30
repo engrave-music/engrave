@@ -274,8 +274,8 @@ void set_grand_staff_program(std::vector<MTrack> &tracks) {
 
 muse::BTreeSet<int> find_all_pitches(const MTrack &track) {
     muse::BTreeSet<int> pitches;
-    for (MidiEventId id = track.chords.first(); id; id = track.chords.next(id)) {
-        for (const auto &note : track.chords.event(id).notes) {
+    for (const auto entry : track.chords.entries()) {
+        for (const auto &note : entry.event.notes) {
             pitches.insert(note.pitch);
         }
     }
@@ -471,8 +471,8 @@ static std::pair<int, int> find_min_max_pitch(const MTrack &track) {
     int min_pitch = std::numeric_limits<int>::max();
     int max_pitch = -1;
 
-    for (MidiEventId id = track.chords.first(); id; id = track.chords.next(id)) {
-        for (const auto &note : track.chords.event(id).notes) {
+    for (const auto entry : track.chords.entries()) {
+        for (const auto &note : entry.event.notes) {
             min_pitch = std::min(min_pitch, note.pitch);
             max_pitch = std::max(max_pitch, note.pitch);
         }

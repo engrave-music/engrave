@@ -90,9 +90,9 @@ namespace mu::iex::midi {
 void lengthen_too_short_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         MTrack &mtrack = track.second;
-        for (MidiEventId id = mtrack.chords.first(); id; id = mtrack.chords.next(id)) {
-            const auto &on_time = mtrack.chords.tick(id);
-            for (auto &note : mtrack.chords.event(id).notes) {
+        for (auto entry : mtrack.chords.entries()) {
+            const auto &on_time = entry.tick;
+            for (auto &note : entry.event.notes) {
                 if (note.off_time - on_time < MChord::min_allowed_duration()) {
                     note.off_time = on_time + MChord::min_allowed_duration();
                 }
@@ -105,19 +105,19 @@ void lengthen_too_short_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
 
 bool do_notes_overlap(const MTrack &track) {
     const auto &chords = track.chords;
-    for (MidiEventId i1 = chords.first(); i1; i1 = chords.next(i1)) {
-        const auto &chord1 = chords.event(i1);
+    for (const auto entry1 : chords.entries()) {
+        const auto &chord1 = entry1.event;
         for (auto note_it1 = chord1.notes.begin(); note_it1 != chord1.notes.end(); ++note_it1) {
             for (auto note_it2 = std::next(note_it1); note_it2 != chord1.notes.end(); ++note_it2) {
                 if (note_it2->pitch == note_it1->pitch) {
                     return true;
                 }
             }
-            for (MidiEventId i2 = chords.next(i1); i2; i2 = chords.next(i2)) {
-                if (chords.tick(i2) >= note_it1->off_time) {
+            for (const auto entry2 : chords.entries(chords.next(entry1.id))) {
+                if (entry2.tick >= note_it1->off_time) {
                     break;
                 }
-                const auto &chord2 = chords.event(i2);
+                const auto &chord2 = entry2.event;
                 if (chord1.voice != chord2.voice) {
                     continue;
                 }
@@ -143,9 +143,9 @@ bool do_notes_overlap(const muse::BTreeMultiMap<int, MTrack> &tracks) {
 bool no_too_short_notes(const muse::BTreeMultiMap<int, MTrack> &tracks) {
     for (const auto &track : tracks) {
         const auto &chords = track.second.chords;
-        for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-            const auto &on_time = chords.tick(id);
-            for (const auto &note : chords.event(id).notes) {
+        for (const auto entry : chords.entries()) {
+            const auto &on_time = entry.tick;
+            for (const auto &note : entry.event.notes) {
                 if (note.off_time - on_time < MChord::min_allowed_duration()) {
                     return false;
                 }
@@ -159,12 +159,12 @@ bool no_too_short_notes(const muse::BTreeMultiMap<int, MTrack> &tracks) {
 
 std::vector<MidiTimeline<MidiChord>> separate_drum_chords_to2_voices(const MidiTimeline<MidiChord> &chords) {
     std::vector<MidiTimeline<MidiChord>> separated_chords(2);
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const MidiChord &c = chords.event(id);
+    for (const auto entry : chords.entries()) {
+        const MidiChord &c = entry.event;
 
         assert(c.voice == 0 || c.voice == 1);
 
-        separated_chords[c.voice].insert(chords.tick(id), c);
+        separated_chords[c.voice].insert(entry.tick, c);
     }
     return separated_chords;
 }
@@ -191,12 +191,12 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     // is designed to work before voice setting
 
     std::vector<MidiTimeline<MidiChord>> chords(drum_voice_count);
-    for (MidiEventId id = mtrack.chords.first(); id; id = mtrack.chords.next(id)) {
-        const MidiChord &c = mtrack.chords.event(id);
+    for (const auto entry : mtrack.chords.entries()) {
+        const MidiChord &c = entry.event;
 
         assert(c.voice == 0 || c.voice == 1);
 
-        chords[c.voice].insert(mtrack.chords.tick(id), c);
+        chords[c.voice].insert(entry.tick, c);
     }
 
     std::vector<MidiTimeline<MidiTuplet::TupletData>> tuplets(drum_voice_count);
@@ -207,15 +207,15 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     }
     mtrack.chords.clear();
     for (size_t voice = 0; voice < drum_voice_count; ++voice) {
-        for (MidiEventId id = chords[voice].first(); id; id = chords[voice].next(id)) {
-            MidiChord chord = chords[voice].event(id);
+        for (const auto entry : chords[voice].entries()) {
+            MidiChord chord = entry.event;
             // correct voice because it can be changed during tuplet detection
             set_chord_voice(chord, int(voice), tuplets[voice]);
-            mtrack.chords.insert(chords[voice].tick(id), std::move(chord));
+            mtrack.chords.insert(entry.tick, std::move(chord));
         }
     }
-    for (MidiEventId id = mtrack.chords.first(); id; id = mtrack.chords.next(id)) {
-        MidiChord &chord = mtrack.chords.event(id);
+    for (auto entry : mtrack.chords.entries()) {
+        MidiChord &chord = entry.event;
         const auto voice = static_cast<size_t>(chord.voice);
         assert(voice < drum_voice_count);
         if (chord.is_in_tuplet) {
@@ -1021,8 +1021,8 @@ ReducedFraction find_first_chord_tick(const std::vector<MTrack> &tracks) {
 ReducedFraction find_last_chord_tick(const muse::BTreeMultiMap<int, MTrack> &tracks) {
     ReducedFraction last_tick(0, 1);
     for (const auto &track : tracks) {
-        for (MidiEventId id = track.second.chords.first(); id; id = track.second.chords.next(id)) {
-            const auto off_time = MChord::max_note_off_time(track.second.chords.event(id).notes);
+        for (const auto entry : track.second.chords.entries()) {
+            const auto off_time = MChord::max_note_off_time(entry.event.notes);
             if (off_time > last_tick) {
                 last_tick = off_time;
             }

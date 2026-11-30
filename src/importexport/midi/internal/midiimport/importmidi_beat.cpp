@@ -95,9 +95,9 @@ double find_chord_salience2(const ReducedFraction &, const MidiChord &chord, dou
                                  double (*find_chord_salience)(const ReducedFraction &, const MidiChord &, double), double ticks_per_sec) {
     ::EventList events;
     double min_salience = std::numeric_limits<double>::max();
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const auto &on_time = chords.tick(id);
-        const auto &chord = chords.event(id);
+    for (const auto entry : chords.entries()) {
+        const auto &on_time = entry.tick;
+        const auto &chord = entry.event;
         ::Event e;
         e.time = on_time.ticks() / ticks_per_sec;
         e.salience = find_chord_salience(on_time, chord, ticks_per_sec);
@@ -118,8 +118,8 @@ double find_chord_salience2(const ReducedFraction &, const MidiChord &chord, dou
 
 ReducedFraction find_last_chord_tick(const MidiTimeline<MidiChord> &chords) {
     ReducedFraction last_off_time(0, 1);
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        for (const auto &note : chords.event(id).notes) {
+    for (const auto entry : chords.entries()) {
+        for (const auto &note : entry.event.notes) {
             if (note.off_time > last_off_time) {
                 last_off_time = note.off_time;
             }

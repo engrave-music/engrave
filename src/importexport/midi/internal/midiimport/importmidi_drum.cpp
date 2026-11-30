@@ -39,8 +39,8 @@ namespace mu::iex::midi { namespace MidiDrum {
 #ifndef NDEBUG
 
 bool have_non_zero_voices(const MidiTimeline<MidiChord> &chords) {
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        if (chords.event(id).voice != 0) {
+    for (const auto entry : chords.entries()) {
+        if (entry.event.voice != 0) {
             return false;
         }
     }
@@ -135,9 +135,9 @@ muse::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
         return new_tracks;
     }
 
-    for (MidiEventId id = drum_track.chords.first(); id; id = drum_track.chords.next(id)) {
-        const auto &on_time = drum_track.chords.tick(id);
-        const MidiChord &chord = drum_track.chords.event(id);
+    for (const auto entry : drum_track.chords.entries()) {
+        const auto &on_time = entry.tick;
+        const MidiChord &chord = entry.event;
 
         for (const auto &note : chord.notes) {
             MidiChord new_chord(chord);

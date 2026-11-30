@@ -112,9 +112,9 @@ MidiOperations::QuantValue default_quant_value_from_preferences() {
 ReducedFraction shortest_quantized_note_in_range(const MidiTimeline<MidiChord> &chords, MidiEventId beg, MidiEventId end) {
     const auto division = ReducedFraction::from_ticks(Constants::division);
     auto min_duration = division;
-    for (MidiEventId it = beg; it != end; it = chords.next(it)) {
-        const auto &on_time = chords.tick(it);
-        for (const auto &note : chords.event(it).notes) {
+    for (const auto entry : chords.entries(beg, end)) {
+        const auto &on_time = entry.tick;
+        for (const auto &note : entry.event.notes) {
             if (note.off_time - on_time < min_duration) {
                 min_duration = note.off_time - on_time;
             }
@@ -325,9 +325,9 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
 
     muse::BTreeSet<ReducedFraction> used_on_times;
 
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const auto &chord_tick = chords.tick(id);
-        const auto &chord = chords.event(id);
+    for (const auto entry : chords.entries()) {
+        const auto &chord_tick = entry.tick;
+        const auto &chord = entry.event;
         const auto quant = std::min(basic_quant, quant_for_len(MChord::max_note_len(chord_tick, chord), basic_quant));
         const auto on_time = quantize_value(chord_tick, quant);
         int bar_index, beat, tick;
@@ -358,8 +358,8 @@ muse::BTreeMultiMap<int, MTrack> get_track_with_all_chords(const muse::BTreeMult
     auto &all_chords = single_track.begin()->second.chords;
     for (const auto &track : tracks) {
         const MTrack &t = track.second;
-        for (MidiEventId id = t.chords.first(); id; id = t.chords.next(id)) {
-            all_chords.insert(t.chords.tick(id), t.chords.event(id));
+        for (const auto entry : t.chords.entries()) {
+            all_chords.insert(entry.tick, entry.event);
         }
     }
     return single_track;
@@ -399,13 +399,12 @@ void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, Midi
                      const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &basic_quant) {
     const auto &chord = chords.event(chord_id);
     const auto &chord_tick = chords.tick(chord_id);
-    MidiEventId it = chords.next(chord_id);
-    while (it && chords.event(it).voice != chord.voice) {
-        it = chords.next(it);
-    }
-    if (it) {
-        const auto &next_tick = chords.tick(it);
-        const auto &next_chord = chords.event(it);
+    for (const auto next_entry : chords.entries(chords.next(chord_id))) {
+        if (next_entry.event.voice != chord.voice) {
+            continue;
+        }
+        const auto &next_tick = next_entry.tick;
+        const auto &next_chord = next_entry.event;
         const auto ioi = next_tick - chord_tick;
         const auto cross = off_time - next_tick;
 
@@ -422,6 +421,7 @@ void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, Midi
                 off_time = next_tick;
             }
         }
+        break;
     }
 }
 
@@ -474,20 +474,14 @@ std::pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(con
             return {off_time, quant};
         }
     }
-    MidiEventId next = chords.next(chord_id);
-    while (true) {
-        if (!next) {
-            break;
-        }
-        const auto &next_chord = chords.event(next);
+    for (const auto next_entry : chords.entries(chords.next(chord_id))) {
+        const auto &next_chord = next_entry.event;
         if (!next_chord.is_in_tuplet || next_chord.voice != chord.voice) {
-            next = chords.next(next);
             continue;
         }
         const bool is_in_same_tuplet = chord.is_in_tuplet && next_chord.tuplet == chord.tuplet;
         const auto &tuplet = tuplets.event(next_chord.tuplet);
         if (is_in_same_tuplet || tuplet.on_time + tuplet.len <= off_time) {
-            next = chords.next(next);
             continue;
         }
 
@@ -575,19 +569,13 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
     } else {
         const auto &chord = chords.event(chord_id);
 
-        MidiEventId next = chords.next(chord_id);
-        while (true) {
-            if (!next) {
-                break;
-            }
-            const auto &next_chord = chords.event(next);
+        for (const auto next_entry : chords.entries(chords.next(chord_id))) {
+            const auto &next_chord = next_entry.event;
             if (!next_chord.is_in_tuplet || next_chord.voice != chord.voice) {
-                next = chords.next(next);
                 continue;
             }
             const auto &tuplet = tuplets.event(next_chord.tuplet);
             if ((chord.is_in_tuplet && next_chord.tuplet == chord.tuplet) || tuplet.on_time + tuplet.len <= note.off_time) {
-                next = chords.next(next);
                 continue;
             }
 
@@ -618,9 +606,9 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
 
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
     muse::BTreeSet<std::tuple<ReducedFraction, int, int>> on_time_voices_bars;
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const auto &c = chords.event(id);
-        const auto tuple = std::make_tuple(chords.tick(id), c.voice, c.bar_index);
+    for (const auto entry : chords.entries()) {
+        const auto &c = entry.event;
+        const auto tuple = std::make_tuple(entry.tick, c.voice, c.bar_index);
         if (on_time_voices_bars.find(tuple) == on_time_voices_bars.end()) {
             on_time_voices_bars.insert(tuple);
         } else {
@@ -636,8 +624,8 @@ bool are_tuplet_chords_consistent(const MidiTimeline<MidiChord> &chords) {
     const int limit = MidiVoice::voice_limit();
 
     for (int voice = 0; voice != limit; ++voice) {
-        for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-            const MidiChord &c = chords.event(id);
+        for (const auto entry : chords.entries()) {
+            const MidiChord &c = entry.event;
             if (c.voice != voice) {
                 continue;
             }
@@ -1027,9 +1015,9 @@ void quantize_on_times_in_range(const std::deque<MidiEventId> &chord_ids, const 
 // input chords - sorted by onTime value
 
 void apply_tuplet_staccato(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
-        const auto &chord_tick = chords.tick(chord_id);
-        for (MidiNote &note : chords.event(chord_id).notes) {
+    for (auto entry : chords.entries()) {
+        const auto &chord_tick = entry.tick;
+        for (MidiNote &note : entry.event.notes) {
             if (note.is_in_tuplet && note.staccato) {
                 const MidiTuplet::TupletData &tuplet = tuplets.event(note.tuplet);
                 // decrease tuplet error by enlarging staccato notes:
@@ -1043,9 +1031,10 @@ void apply_tuplet_staccato(MidiTimeline<MidiChord> &chords, const MidiTimeline<M
 
 void quantize_off_times(MidiTimeline<MidiChord> &quantized_chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
                         const ReducedFraction &basic_quant) {
-    for (MidiEventId chord_id = quantized_chords.first(); chord_id; chord_id = quantized_chords.next(chord_id)) {
-        const auto &chord_tick = quantized_chords.tick(chord_id);
-        MidiChord &chord = quantized_chords.event(chord_id);
+    for (auto entry : quantized_chords.entries()) {
+        const MidiEventId chord_id = entry.id;
+        const auto &chord_tick = entry.tick;
+        MidiChord &chord = entry.event;
         // quantize off times
         for (auto &note : chord.notes) {
             // check if note is not in tuplet anymore
@@ -1116,9 +1105,9 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
         bool currently_in_tuplet = false;
         std::deque<MidiEventId> chords_to_quant;
 
-        for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
-            const auto &chord = chords.event(chord_id);
-            assert(MChord::min_note_len(chords.tick(chord_id), chord) >= MChord::min_allowed_duration());
+        for (const auto entry : chords.entries()) {
+            const auto &chord = entry.event;
+            assert(MChord::min_note_len(entry.tick, chord) >= MChord::min_allowed_duration());
 
             if (chord.voice > max_voice) {
                 max_voice = chord.voice;
@@ -1145,22 +1134,23 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
                 }
             }
 
-            chords_to_quant.push_back(chord_id);
+            chords_to_quant.push_back(entry.id);
 
-            MidiEventId next_chord = chords.next(chord_id);
-            while (next_chord && chords.event(next_chord).voice != voice) {
-                next_chord = chords.next(next_chord);
+            const MidiChord *next_chord = nullptr;
+            for (const auto next_entry : chords.entries(chords.next(entry.id))) {
+                if (next_entry.event.voice == voice) {
+                    next_chord = &next_entry.event;
+                    break;
+                }
             }
-            if (!next_chord || chords.event(next_chord).bar_index != current_bar_index ||
-                chords.event(next_chord).is_in_tuplet != currently_in_tuplet ||
-                (chords.event(next_chord).is_in_tuplet && currently_in_tuplet && chords.event(next_chord).tuplet != chord.tuplet)) {
+            if (!next_chord || next_chord->bar_index != current_bar_index || next_chord->is_in_tuplet != currently_in_tuplet ||
+                (next_chord->is_in_tuplet && currently_in_tuplet && next_chord->tuplet != chord.tuplet)) {
                 if (!currently_in_tuplet) {
                     if (next_chord) {
-                        const auto &nc = chords.event(next_chord);
-                        if (nc.bar_index != current_bar_index) {
+                        if (next_chord->bar_index != current_bar_index) {
                             range_end = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
-                        } else if (nc.is_in_tuplet) {
-                            range_end = tuplets.event(nc.tuplet).on_time;
+                        } else if (next_chord->is_in_tuplet) {
+                            range_end = tuplets.event(next_chord->tuplet).on_time;
                         }
                     } else {
                         range_end = ReducedFraction::from_ticks(sigmap->bar2tick(current_bar_index + 1, 0));
@@ -1195,25 +1185,25 @@ void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &n
 MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &source,
                                               const muse::HashMap<MidiEventId, QuantInfo> &found_on_times) {
     MidiTimeline<MidiChord> quantized_chords;
-    for (MidiEventId id = source.first(); id; id = source.next(id)) {
-        const auto pos = found_on_times.find(id);
+    for (const auto entry : source.entries()) {
+        const auto pos = found_on_times.find(entry.id);
         if (pos == found_on_times.end()) {
             continue;
         }
         const QuantInfo &i = pos->second;
-        const MidiChord &chord = source.event(i.chord);
-        const auto &old_on_time = source.tick(i.chord);
+        assert(i.chord == entry.id);
+        const MidiChord &chord = entry.event;
+        const auto &old_on_time = entry.tick;
 
-        MidiEventId found;
-        const auto [lo, hi] = quantized_chords.equal_range(i.on_time);
-        for (MidiEventId it = lo; it != hi; it = quantized_chords.next(it)) {
-            if (quantized_chords.event(it).voice == chord.voice) {
-                found = it;
+        MidiChord *found = nullptr;
+        for (auto q_entry : quantized_chords.entries_at(i.on_time)) {
+            if (q_entry.event.voice == chord.voice) {
+                found = &q_entry.event;
                 break;
             }
         }
         if (found) {
-            MidiChord &fc = quantized_chords.event(found);
+            MidiChord &fc = *found;
             fc.notes.insert(fc.notes.end(), chord.notes.begin(), chord.notes.end()); // merge chords with equal on times
             move_off_times(old_on_time, i.on_time, fc.notes);
             if (chord.is_in_tuplet) {
@@ -1238,9 +1228,9 @@ MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &sou
 }
 
 void remove_useless_tuplet_references(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const auto &chord_tick = chords.tick(id);
-        MidiChord &chord = chords.event(id);
+    for (auto entry : chords.entries()) {
+        const auto &chord_tick = entry.tick;
+        MidiChord &chord = entry.event;
         if (chord.is_in_tuplet) {
             const auto &tuplet = tuplets.event(chord.tuplet);
             if (chord_tick >= tuplet.on_time + tuplet.len) {

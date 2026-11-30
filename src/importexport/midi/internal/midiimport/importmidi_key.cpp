@@ -102,19 +102,18 @@ Key find_key(const std::vector<MTrack> &tracks) {
         if (track.mtrack->drum_track()) {
             continue;
         }
-        for (MidiEventId it = track.chords.first(); it; it = track.chords.next(it)) {
-            const MidiEventId next = track.chords.next(it);
-            if (!next) {
-                continue;
-            }
-
-            for (const auto &note1 : track.chords.event(it).notes) {
-                for (const auto &note2 : track.chords.event(next).notes) {
-                    if (std::abs(note1.pitch - note2.pitch) == 1) {
-                        ++counts[std::min(note1.pitch, note2.pitch) % octave];
+        const MidiChord *prev_chord = nullptr;
+        for (const auto entry : track.chords.entries()) {
+            if (prev_chord) {
+                for (const auto &note1 : prev_chord->notes) {
+                    for (const auto &note2 : entry.event.notes) {
+                        if (std::abs(note1.pitch - note2.pitch) == 1) {
+                            ++counts[std::min(note1.pitch, note2.pitch) % octave];
+                        }
                     }
                 }
             }
+            prev_chord = &entry.event;
         }
     }
 

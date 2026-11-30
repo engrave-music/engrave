@@ -196,8 +196,8 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
 
     for (int pos_index = 0; pos_index != tuplet_number; ++pos_index) {
         const auto tuplet_note_pos = start_tuplet_time + tuplet_note_len * pos_index;
-        for (MidiEventId it = start_chord_id; it != end_chord_id; it = chords.next(it)) {
-            const auto &tick = chords.tick(it);
+        for (const auto entry : chords.entries(start_chord_id, end_chord_id)) {
+            const auto &tick = entry.tick;
             if (tick < tuplet_note_pos - tuplet_note_len / 2) {
                 continue;
             }
@@ -206,9 +206,9 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
             }
 
             const auto tuplet_error = (tick - tuplet_note_pos).abs_value();
-            const auto regular_error = Quantize::find_on_time_quant_error(tick, chords.event(it), basic_quant);
+            const auto regular_error = Quantize::find_on_time_quant_error(tick, entry.event, basic_quant);
             const auto diff = tuplet_error - regular_error;
-            chord_candidates.insert({{tuplet_error, diff}, {pos_index, it, regular_error}});
+            chord_candidates.insert({{tuplet_error, diff}, {pos_index, entry.id, regular_error}});
         }
     }
 
@@ -283,13 +283,13 @@ bool have_chords_in_the_middle_between_tuplet_chords(const MidiTimeline<MidiChor
     }
 
     const auto tuplet_note_len = tuplet.len / tuplet.tuplet_number;
-    for (MidiEventId it = start_div_chord_id; it != end_div_chord_id; it = chords.next(it)) {
-        if (tuplet_chords.find(it) != tuplet_chords.end()) {
+    for (const auto entry : chords.entries(start_div_chord_id, end_div_chord_id)) {
+        if (tuplet_chords.find(entry.id) != tuplet_chords.end()) {
             continue;
         }
         for (int i = 0; i != tuplet.tuplet_number; ++i) {
             const auto pos = tuplet.on_time + tuplet_note_len * i + tuplet_note_len / 2;
-            if ((pos - chords.tick(it)).abs_value() < tuplet_note_len / 2) {
+            if ((pos - entry.tick).abs_value() < tuplet_note_len / 2) {
                 return true;
             }
         }

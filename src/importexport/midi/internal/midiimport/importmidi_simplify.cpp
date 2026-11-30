@@ -161,14 +161,13 @@ void shorten_drum_note(MidiNote &note, MidiEventId it, const MidiTimeline<MidiCh
         }
     } else { // if note on time is outside tuplets -
              // set note off time to be outside all tuplets
-        MidiEventId next = chords.next(it);
-        while (next && chords.event(next).voice != chord.voice) {
-            next = chords.next(next);
-        }
-        if (next) {
+        for (const auto next_entry : chords.entries(chords.next(it))) {
+            if (next_entry.event.voice != chord.voice) {
+                continue;
+            }
             const auto len = ReducedFraction::from_ticks(Constants::division) / 8; // 1/32
             auto new_off_time = on_time + len;
-            const auto &next_chord = chords.event(next);
+            const auto &next_chord = next_entry.event;
             if (next_chord.is_in_tuplet) {
                 const auto &tuplet = tuplets.event(next_chord.tuplet);
                 if (tuplet.on_time < new_off_time) {
@@ -180,18 +179,19 @@ void shorten_drum_note(MidiNote &note, MidiEventId it, const MidiTimeline<MidiCh
                 note.is_in_tuplet = false;
                 note.off_time_quant = len;
             }
+            break;
         }
     }
 }
 
 void minimize_number_of_rests(MidiTimeline<MidiChord> &chords, const TimeSigMap *sigmap,
                               const MidiTimeline<MidiTuplet::TupletData> &tuplets, bool is_drum_track) {
-    for (MidiEventId it = chords.first(); it; it = chords.next(it)) {
-        const auto &on_time = chords.tick(it);
-        MidiChord &chord = chords.event(it);
+    for (auto entry : chords.entries()) {
+        const auto &on_time = entry.tick;
+        MidiChord &chord = entry.event;
         for (MidiNote &note : chord.notes) {
             if (is_drum_track) {
-                shorten_drum_note(note, it, chords, tuplets);
+                shorten_drum_note(note, entry.id, chords, tuplets);
             }
 
             const auto bar_start = MidiBar::find_bar_start(note.off_time, sigmap);
@@ -223,21 +223,21 @@ void minimize_number_of_rests(MidiTimeline<MidiChord> &chords, const TimeSigMap 
                 end_time = beat_time;
             }
 
-            MidiEventId next = chords.next(it);
-            while (next && (chords.event(next).voice != chord.voice || chords.tick(next) < note.off_time)) {
-                next = chords.next(next);
-            }
-            if (next) {
-                if (chords.tick(next) < end_time) {
-                    end_time = chords.tick(next);
+            for (const auto next_entry : chords.entries(chords.next(entry.id))) {
+                if (next_entry.event.voice != chord.voice || next_entry.tick < note.off_time) {
+                    continue;
                 }
-                const auto &next_chord = chords.event(next);
+                if (next_entry.tick < end_time) {
+                    end_time = next_entry.tick;
+                }
+                const auto &next_chord = next_entry.event;
                 if (next_chord.is_in_tuplet && !note.is_in_tuplet) {
                     const auto &tuplet = tuplets.event(next_chord.tuplet);
                     if (tuplet.on_time < end_time) {
                         end_time = tuplet.on_time;
                     }
                 }
+                break;
             }
 
             lengthen_note(note, chord.voice, on_time, duration_start, end_time, bar_start, bar_fraction, tuplets, is_drum_track);

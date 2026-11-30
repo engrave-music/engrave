@@ -198,13 +198,13 @@ void set_chord_names(std::vector<MTrack> &tracks) {
     muse::BTreeSet<ReducedFraction> used_times; // don't use one tick for chord name twice
 
     for (MTrack &track : tracks) {
-        for (MidiEventId id = track.chords.first(); id; id = track.chords.next(id)) {
-            const ReducedFraction &on_time = track.chords.tick(id);
+        for (const auto entry : track.chords.entries()) {
+            const ReducedFraction &on_time = entry.tick;
             if (used_times.find(on_time) != used_times.end()) {
                 continue;
             }
 
-            const MidiChord &c = track.chords.event(id);
+            const MidiChord &c = entry.event;
             const muse::String chord_name = find_chord_name(c.notes, data.chord_names);
 
             if (chord_name.is_empty()) {

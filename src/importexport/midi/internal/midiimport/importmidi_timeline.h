@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <base/array.h>
+#include <base/traits.h>
 #include <base/utility.h>
 
 #include "global/btree.h"
@@ -43,14 +44,14 @@ struct MidiTimeline {
     MidiTimeline() = default;
 
     MidiTimeline(const MidiTimeline &other) {
-        for (MidiEventId id = other.first(); id; id = other.next(id)) {
-            insert(other.tick(id), other.event(id));
+        for (const auto entry : other.entries()) {
+            insert(entry.tick, entry.event);
         }
     }
 
     MidiTimeline(MidiTimeline &&other) noexcept
-        : pages_(base::move(other.pages_)), index_(base::move(other.index_)), head_(base::exchange(other.head_, kNullIndex)),
-          tail_(base::exchange(other.tail_, kNullIndex)), free_head_(base::exchange(other.free_head_, kNullIndex)),
+        : pages_(base::move(other.pages_)), index_(base::move(other.index_)), head_(base::exchange(other.head_, nullptr)),
+          tail_(base::exchange(other.tail_, nullptr)), free_head_(base::exchange(other.free_head_, nullptr)),
           next_fresh_(base::exchange(other.next_fresh_, 0)), size_(base::exchange(other.size_, 0)) {}
 
     MidiTimeline &operator=(MidiTimeline other) noexcept {
@@ -97,17 +98,17 @@ struct MidiTimeline {
         return *slot_at(id.index).value;
     }
 
-    [[nodiscard]] MidiEventId first() const noexcept { return (head_ != kNullIndex) ? make_id(head_) : MidiEventId{}; }
+    [[nodiscard]] MidiEventId first() const noexcept { return head_ ? make_id(*head_) : MidiEventId{}; }
 
-    [[nodiscard]] MidiEventId last() const noexcept { return (tail_ != kNullIndex) ? make_id(tail_) : MidiEventId{}; }
+    [[nodiscard]] MidiEventId last() const noexcept { return tail_ ? make_id(*tail_) : MidiEventId{}; }
 
     [[nodiscard]] MidiEventId next(MidiEventId id) const noexcept {
         if (!id.valid()) {
             return {};
         }
         assert(is_live(id));
-        const uint32_t next_idx = slot_at(id.index).next;
-        return (next_idx != kNullIndex) ? make_id(next_idx) : MidiEventId{};
+        const Slot *next_s = slot_at(id.index).next;
+        return next_s ? make_id(*next_s) : MidiEventId{};
     }
 
     [[nodiscard]] MidiEventId prev(MidiEventId id) const noexcept {
@@ -115,25 +116,25 @@ struct MidiTimeline {
             return last();
         }
         assert(is_live(id));
-        const uint32_t prev_idx = slot_at(id.index).prev;
-        return (prev_idx != kNullIndex) ? make_id(prev_idx) : MidiEventId{};
+        const Slot *prev_s = slot_at(id.index).prev;
+        return prev_s ? make_id(*prev_s) : MidiEventId{};
     }
 
     [[nodiscard]] MidiEventId lower_bound(const ReducedFraction &time) const {
         const auto pos = index_.lower_bound(time);
-        return (pos == index_.end()) ? MidiEventId{} : make_id(pos->second);
+        return (pos == index_.end()) ? MidiEventId{} : make_id(slot_at(pos->second));
     }
 
     [[nodiscard]] MidiEventId upper_bound(const ReducedFraction &time) const {
         const auto pos = index_.upper_bound(time);
-        return (pos == index_.end()) ? MidiEventId{} : make_id(pos->second);
+        return (pos == index_.end()) ? MidiEventId{} : make_id(slot_at(pos->second));
     }
 
     [[nodiscard]] base::Pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
         const auto [lo, hi] = index_.equal_range(time);
         return {
-            (lo == index_.end()) ? MidiEventId{} : make_id(lo->second),
-            (hi == index_.end()) ? MidiEventId{} : make_id(hi->second),
+            (lo == index_.end()) ? MidiEventId{} : make_id(slot_at(lo->second)),
+            (hi == index_.end()) ? MidiEventId{} : make_id(slot_at(hi->second)),
         };
     }
 
@@ -157,129 +158,222 @@ struct MidiTimeline {
             index_.erase(pos);
         }
 
-        const uint32_t prev_idx = s.prev;
-        const uint32_t next_idx = s.next;
-        if (prev_idx != kNullIndex) {
-            slot_at(prev_idx).next = next_idx;
+        Slot *prev_s = s.prev;
+        Slot *next_s = s.next;
+        if (prev_s != nullptr) {
+            prev_s->next = next_s;
         } else {
-            head_ = next_idx;
+            head_ = next_s;
         }
-        if (next_idx != kNullIndex) {
-            slot_at(next_idx).prev = prev_idx;
+        if (next_s != nullptr) {
+            next_s->prev = prev_s;
         } else {
-            tail_ = prev_idx;
+            tail_ = prev_s;
         }
 
         s.value.reset();
         ++s.generation;
-        s.prev = kNullIndex;
+        s.prev = nullptr;
         s.next = free_head_;
-        free_head_ = id.index;
+        free_head_ = &s;
         --size_;
 
-        return (next_idx != kNullIndex) ? make_id(next_idx) : MidiEventId{};
+        return next_s ? make_id(*next_s) : MidiEventId{};
     }
 
     void clear() noexcept {
-        uint32_t idx = head_;
-        while (idx != kNullIndex) {
-            Slot &s = slot_at(idx);
-            const uint32_t next_idx = s.next;
-            s.value.reset();
-            ++s.generation;
-            s.prev = kNullIndex;
-            s.next = free_head_;
-            free_head_ = idx;
-            idx = next_idx;
+        for (Slot *s = head_; s != nullptr;) {
+            Slot *next_s = s->next;
+            s->value.reset();
+            ++s->generation;
+            s->prev = nullptr;
+            s->next = free_head_;
+            free_head_ = s;
+            s = next_s;
         }
         index_.clear();
-        head_ = kNullIndex;
-        tail_ = kNullIndex;
+        head_ = nullptr;
+        tail_ = nullptr;
         size_ = 0;
     }
 
 private:
     struct Slot {
-        std::optional<Event> value;
+        Slot *next = nullptr;
+        Slot *prev = nullptr;
         ReducedFraction tick;
+        uint32_t self_idx = kNullIndex;
         uint32_t generation = 0;
-        uint32_t prev = kNullIndex;
-        uint32_t next = kNullIndex;
+        std::optional<Event> value;
     };
 
     struct SlotPage {
         base::Array<Slot, kPageSize> slots;
     };
 
+public:
+    struct EntryRef {
+        MidiEventId id;
+        const ReducedFraction &tick;
+        Event &event;
+    };
+
+    struct ConstEntryRef {
+        MidiEventId id;
+        const ReducedFraction &tick;
+        const Event &event;
+    };
+
+    struct EntrySentinel {};
+
+    template <bool IsConst>
+    struct EntryIterator {
+        using SlotPtr = base::conditional_t<IsConst, const Slot *, Slot *>;
+        using Ref = base::conditional_t<IsConst, ConstEntryRef, EntryRef>;
+
+        SlotPtr slot = nullptr;
+        SlotPtr stop = nullptr;
+
+        [[nodiscard]] Ref operator*() const noexcept {
+            assert(slot != nullptr && slot->value.has_value());
+            return Ref{MidiEventId{slot->self_idx, slot->generation}, slot->tick, *slot->value};
+        }
+
+        EntryIterator &operator++() noexcept {
+            assert(slot != nullptr);
+            slot = slot->next;
+            return *this;
+        }
+
+        [[nodiscard]] bool operator==(EntrySentinel) const noexcept { return slot == stop || slot == nullptr; }
+
+        [[nodiscard]] bool operator!=(EntrySentinel) const noexcept { return slot != stop && slot != nullptr; }
+    };
+
+    // Read-only or in-place-mutating forward range view over live slots.
+    // Callers must not insert into or erase from the same MidiTimeline during iteration;
+    // use MidiEventId handles with next()/erase() when mutating timeline structure.
+    template <bool IsConst>
+    struct EntryRange {
+        using SlotPtr = base::conditional_t<IsConst, const Slot *, Slot *>;
+
+        SlotPtr begin_slot = nullptr;
+        SlotPtr stop_slot = nullptr;
+
+        [[nodiscard]] EntryIterator<IsConst> begin() const noexcept { return EntryIterator<IsConst>{begin_slot, stop_slot}; }
+
+        [[nodiscard]] EntrySentinel end() const noexcept { return {}; }
+    };
+
+    [[nodiscard]] EntryRange<false> entries() noexcept { return EntryRange<false>{head_, nullptr}; }
+
+    [[nodiscard]] EntryRange<true> entries() const noexcept { return EntryRange<true>{head_, nullptr}; }
+
+    [[nodiscard]] EntryRange<false> entries(MidiEventId from, MidiEventId to = {}) noexcept {
+        assert(!from.valid() || is_live(from));
+        assert(!to.valid() || is_live(to));
+        return EntryRange<false>{
+            from.valid() ? &slot_at(from.index) : nullptr,
+            to.valid() ? &slot_at(to.index) : nullptr,
+        };
+    }
+
+    [[nodiscard]] EntryRange<true> entries(MidiEventId from, MidiEventId to = {}) const noexcept {
+        assert(!from.valid() || is_live(from));
+        assert(!to.valid() || is_live(to));
+        return EntryRange<true>{
+            from.valid() ? &slot_at(from.index) : nullptr,
+            to.valid() ? &slot_at(to.index) : nullptr,
+        };
+    }
+
+    [[nodiscard]] EntryRange<false> entries_at(const ReducedFraction &time) {
+        const auto [lo, hi] = index_.equal_range(time);
+        return EntryRange<false>{
+            (lo == index_.end()) ? nullptr : &slot_at(lo->second),
+            (hi == index_.end()) ? nullptr : &slot_at(hi->second),
+        };
+    }
+
+    [[nodiscard]] EntryRange<true> entries_at(const ReducedFraction &time) const {
+        const auto [lo, hi] = index_.equal_range(time);
+        return EntryRange<true>{
+            (lo == index_.end()) ? nullptr : &slot_at(lo->second),
+            (hi == index_.end()) ? nullptr : &slot_at(hi->second),
+        };
+    }
+
+private:
     Slot &slot_at(uint32_t idx) noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
 
     const Slot &slot_at(uint32_t idx) const noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
 
-    MidiEventId make_id(uint32_t idx) const noexcept { return MidiEventId{idx, slot_at(idx).generation}; }
+    static MidiEventId make_id(const Slot &s) noexcept { return MidiEventId{s.self_idx, s.generation}; }
 
-    uint32_t allocate_slot() {
-        if (free_head_ != kNullIndex) {
-            const uint32_t idx = free_head_;
-            free_head_ = slot_at(idx).next;
-            return idx;
+    Slot &allocate_slot() {
+        if (free_head_ != nullptr) {
+            Slot *s = free_head_;
+            free_head_ = s->next;
+            return *s;
         }
         if (next_fresh_ == pages_.size() * kPageSize) {
             pages_.push_back(std::make_unique<SlotPage>());
         }
-        return next_fresh_++;
+        const uint32_t idx = next_fresh_++;
+        Slot &s = slot_at(idx);
+        s.self_idx = idx;
+        return s;
     }
 
     template <typename E>
     MidiEventId insert_impl(const ReducedFraction &tick, E &&event) {
         auto pos = index_.upper_bound(tick);
-        const uint32_t next_idx = (pos == index_.end()) ? kNullIndex : pos->second;
-        const uint32_t idx = allocate_slot();
-        Slot &s = slot_at(idx);
+        Slot *next_s = (pos == index_.end()) ? nullptr : &slot_at(pos->second);
+        Slot &s = allocate_slot();
 
         struct SlotGuard {
             MidiTimeline &self;
-            uint32_t slot_idx;
+            Slot *slot;
             bool committed = false;
 
             ~SlotGuard() noexcept {
                 if (!committed) {
-                    Slot &slot = self.slot_at(slot_idx);
-                    slot.value.reset();
-                    slot.prev = kNullIndex;
-                    slot.next = self.free_head_;
-                    self.free_head_ = slot_idx;
+                    slot->value.reset();
+                    slot->prev = nullptr;
+                    slot->next = self.free_head_;
+                    self.free_head_ = slot;
                 }
             }
-        } guard{*this, idx};
+        } guard{*this, &s};
 
         s.value.emplace(base::forward<E>(event));
-        index_.emplace_hint(pos, tick, idx);
+        index_.emplace_hint(pos, tick, s.self_idx);
         guard.committed = true;
 
         s.tick = tick;
-        const uint32_t prev_idx = (next_idx == kNullIndex) ? tail_ : slot_at(next_idx).prev;
-        s.prev = prev_idx;
-        s.next = next_idx;
-        if (prev_idx != kNullIndex) {
-            slot_at(prev_idx).next = idx;
+        Slot *prev_s = (next_s == nullptr) ? tail_ : next_s->prev;
+        s.prev = prev_s;
+        s.next = next_s;
+        if (prev_s != nullptr) {
+            prev_s->next = &s;
         } else {
-            head_ = idx;
+            head_ = &s;
         }
-        if (next_idx != kNullIndex) {
-            slot_at(next_idx).prev = idx;
+        if (next_s != nullptr) {
+            next_s->prev = &s;
         } else {
-            tail_ = idx;
+            tail_ = &s;
         }
         ++size_;
 
-        return MidiEventId{idx, s.generation};
+        return MidiEventId{s.self_idx, s.generation};
     }
 
     std::vector<std::unique_ptr<SlotPage>> pages_;
     muse::BTreeMultiMap<ReducedFraction, uint32_t> index_;
-    uint32_t head_ = kNullIndex;
-    uint32_t tail_ = kNullIndex;
-    uint32_t free_head_ = kNullIndex;
+    Slot *head_ = nullptr;
+    Slot *tail_ = nullptr;
+    Slot *free_head_ = nullptr;
     uint32_t next_fresh_ = 0;
     size_t size_ = 0;
 };

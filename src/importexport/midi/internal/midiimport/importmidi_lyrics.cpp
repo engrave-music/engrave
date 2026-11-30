@@ -131,11 +131,11 @@ BestTrack find_best_track(const std::vector<MTrack> &tracks, const muse::BTreeMu
         }
 
         int matches = 0;
-        for (MidiEventId id = tracks[i].chords.first(); id; id = tracks[i].chords.next(id)) {
-            for (const auto &note : tracks[i].chords.event(id).notes) {
+        for (const auto entry : tracks[i].chords.entries()) {
+            for (const auto &note : entry.event.notes) {
                 if (lyric_track.find(note.orig_on_time) != lyric_track.end()) {
                     ++matches;
-                    best_track.matched_lyric_times.push_back({tracks[i].chords.tick(id), note.orig_on_time});
+                    best_track.matched_lyric_times.push_back({entry.tick, note.orig_on_time});
                     break;
                 }
             }
@@ -259,10 +259,10 @@ find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const muse::BTre
     // <chord quantized on time, chord original on time>
     std::vector<std::pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
 
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        for (const auto &note : chords.event(id).notes) {
+    for (const auto entry : chords.entries()) {
+        for (const auto &note : entry.event.notes) {
             if (lyric_track.find(note.orig_on_time) != lyric_track.end()) {
-                matched_lyric_times.push_back({chords.tick(id), note.orig_on_time});
+                matched_lyric_times.push_back({entry.tick, note.orig_on_time});
                 break;
             }
         }

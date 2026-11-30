@@ -85,20 +85,17 @@ bool are_notes_sorted_by_off_time_in_asc_order(const std::vector<MidiNote> &note
 }
 
 bool does_tuplet_already_exist(const ReducedFraction &tuplet_on_time, int voice, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    const auto [lo, hi] = tuplets.equal_range(tuplet_on_time);
-    bool found = false;
-    for (MidiEventId it = lo; it != hi; it = tuplets.next(it)) {
-        if (tuplets.event(it).voice == voice) {
-            found = true;
-            break;
+    for (const auto entry : tuplets.entries_at(tuplet_on_time)) {
+        if (entry.event.voice == voice) {
+            return true;
         }
     }
-    return found;
+    return false;
 }
 
 bool are_voices_same(const MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    for (MidiEventId id = chords.first(); id; id = chords.next(id)) {
-        const MidiChord &c = chords.event(id);
+    for (const auto entry : chords.entries()) {
+        const MidiChord &c = entry.event;
         if (c.is_in_tuplet && tuplets.event(c.tuplet).voice != c.voice) {
             return false;
         }
@@ -226,14 +223,14 @@ int find_optimal_split_point(MidiEventId chord_id, const TimeSigMap *sigmap, con
         assert(opt_split != -1);
     } else {
         const auto off_time = notes.front().off_time;
-        for (MidiEventId it = chords.next(chord_id); it; it = chords.next(it)) {
-            if (chords.tick(it) >= off_time) {
+        for (const auto entry : chords.entries(chords.next(chord_id))) {
+            if (entry.tick >= off_time) {
                 break;
             }
-            if (chords.event(it).voice != chord.voice) {
+            if (entry.event.voice != chord.voice) {
                 continue;
             }
-            if (chords.tick(it) < off_time) {
+            if (entry.tick < off_time) {
                 opt_split = 0;
                 break;
             }
@@ -394,12 +391,10 @@ int find_prev_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTime
 }
 
 int find_next_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTimeline<MidiChord> &chords, int voice) {
-    MidiEventId it = chord_id ? chords.next(chord_id) : MidiEventId{};
-    while (it) {
-        if (chords.event(it).voice == voice) {
-            return std::abs(MChord::chord_average_pitch(chords.event(it).notes) - average_pitch);
+    for (const auto entry : chords.entries(chords.next(chord_id))) {
+        if (entry.event.voice == voice) {
+            return std::abs(MChord::chord_average_pitch(entry.event.notes) - average_pitch);
         }
-        it = chords.next(it);
     }
     return ::mu::iex::midi::MidiVoice::max_pitch_dist;
 }
@@ -489,9 +484,8 @@ void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_
     // maybe impossible due to intersection check but check anyway:
     // if there is a non-tuplet chord with on time = tuplet on time
     // then add that chord to the new tuplet
-    const auto [lo, hi] = chords.equal_range(tuplet_on_time);
-    for (MidiEventId it = lo; it != hi; it = chords.next(it)) {
-        MidiChord &chord = chords.event(it);
+    for (auto entry : chords.entries_at(tuplet_on_time)) {
+        MidiChord &chord = entry.event;
         if (chord.voice == new_voice && !chord.is_in_tuplet) {
             chord.is_in_tuplet = true;
             chord.tuplet = tuplet_id;
@@ -627,8 +621,8 @@ int find_max_occupied_voice_in_bar(MidiEventId chord_id, const MidiTimeline<Midi
     const unsigned int bar_index = chords.event(chord_id).bar_index;
     int max_voice = 0;
     // look forward
-    for (MidiEventId it = chord_id; it; it = chords.next(it)) {
-        const MidiChord &chord = chords.event(it);
+    for (const auto entry : chords.entries(chord_id)) {
+        const MidiChord &chord = entry.event;
         if ((unsigned int) chord.bar_index > bar_index + 1) {
             break;
         }
@@ -859,27 +853,30 @@ void sort_voices(MidiTimeline<MidiChord> &chords, MidiTimeline<MidiTuplet::Tuple
     muse::BTreeMap<int, std::vector<MidiEventId>> voice_chords;
     int max_bar_index = 0;
 
-    for (MidiEventId it = chords.first(); it; it = chords.next(it)) {
-        const auto &chord = chords.event(it);
+    for (const auto entry : chords.entries()) {
+        const auto &chord = entry.event;
 
         // some notes: if chord off time belongs to tuplet
         // then this tuplet belongs to the same bar as the chord off time;
         // same is for chord on time
 
         assert(chord.bar_index != -1);
+
+        if (!voice_chords.empty() && chord.bar_index > max_bar_index) {
+            sort_voices_by_pitch(voice_chords, chords, tuplets);
+            voice_chords.clear();
+        }
+
         assert((!voice_chords.empty()) ? chord.bar_index <= max_bar_index : true);
 
-        voice_chords[chord.voice].push_back(it);
+        voice_chords[chord.voice].push_back(entry.id);
         const int bar_index = find_bar_index_for_off_time(MChord::max_note_off_time(chord.notes), sigmap);
         if (bar_index > max_bar_index) {
             max_bar_index = bar_index;
         }
-
-        const MidiEventId next = chords.next(it);
-        if (!next || chords.event(next).bar_index > max_bar_index) {
-            sort_voices_by_pitch(voice_chords, chords, tuplets);
-            voice_chords.clear();
-        }
+    }
+    if (!voice_chords.empty()) {
+        sort_voices_by_pitch(voice_chords, chords, tuplets);
     }
 }
 
