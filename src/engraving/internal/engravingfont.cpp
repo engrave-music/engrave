@@ -45,15 +45,9 @@ using namespace mu::engraving;
 namespace json = muse::json;
 
 struct EngravingFont::Metadata {
-    json::SortedJson anchors;
-    json::SortedJson alternates;
-    json::SortedJson defaults;
-
-    struct glaze {
-        using T = Metadata;
-        static constexpr auto value =
-            glz::object("glyphsWithAnchors", &T::anchors, "glyphsWithAlternates", &T::alternates, "engravingDefaults", &T::defaults);
-    };
+    base::Json anchors;
+    base::Json alternates;
+    base::Json defaults;
 };
 
 // =============================================
@@ -134,8 +128,27 @@ void EngravingFont::ensure_load() {
 
     const auto source = json::text(metadata);
     Metadata parsed;
-    if (const auto error = glz::read<json::IgnoreUnknown{}>(parsed, source)) {
-        LOGE() << "Invalid glyph metadata for " << name_ << ": " << glz::format_error(error, source);
+    base::JsonReader reader(source);
+    bool ok = reader.begin_object();
+    if (ok) {
+        base::String key;
+        bool first = true;
+        while (reader.next_object_key(first, key)) {
+            if (key == "glyphsWithAnchors") {
+                ok = reader.read_dom(parsed.anchors, false);
+            } else if (key == "glyphsWithAlternates") {
+                ok = reader.read_dom(parsed.alternates, true);
+            } else if (key == "engravingDefaults") {
+                ok = reader.read_dom(parsed.defaults, true);
+            } else {
+                ok = reader.skip_value();
+            }
+            if (!ok) break;
+        }
+        ok = ok && !reader.has_error() && reader.expect_eof();
+    }
+    if (!ok) {
+        LOGE() << "Invalid glyph metadata for " << name_ << ": " << base::format_json_error(reader.error(), source).view();
         return;
     }
 
@@ -317,15 +330,15 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
 
         const auto &alternates = json::array(json::member(*glyph_entry, "alternates"));
         for (const auto &alternate : alternates) {
-            if (json::get_or_empty<std::string>(json::member(alternate, "name")) != glyph.alternate_key) continue;
+            if (json::string_view(json::member(alternate, "name")) != base::StrView(glyph.alternate_key)) continue;
 
             bool ok;
             Smufl::Code code;
-            const auto &main = json::get_or_empty<std::string>(json::member(alternate, "codepoint"));
+            const auto main = json::std_string(json::member(alternate, "codepoint"));
             const auto smufl_code = String::from_std_string(main).mid(2).to_u_int(&ok, 16);
             if (ok) code.smufl_code = smufl_code;
 
-            const auto &other = json::get_or_empty<std::string>(json::member(alternate, "alternateCodepoint"));
+            const auto other = json::std_string(json::member(alternate, "alternateCodepoint"));
             const auto music_sym_block_code = String::from_std_string(other).mid(2).to_u_int(&ok, 16);
             if (ok) code.music_sym_block_code = music_sym_block_code;
 
@@ -337,11 +350,11 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
 
 void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
     for (const auto &[sym_name, anchors] : json::object(metadata.anchors)) {
-        SymId sym_id = SymNames::sym_id_by_name(sym_name);
+        SymId sym_id = SymNames::sym_id_by_name(muse::AsciiStringView(sym_name.data(), sym_name.size()));
 
         if (sym_id == SymId::NO_SYM) {
             for (auto &alternate : ::glyphs_with_alternates) {
-                if (alternate.alternate_key == sym_name) {
+                if (base::StrView(alternate.alternate_key) == sym_name.view()) {
                     sym_id = alternate.alternate_sym_id;
                     break;
                 }
@@ -355,7 +368,7 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
         }
 
         Sym &sym = this->sym(sym_id);
-        static const muse::HashMap<std::string, SmuflAnchorId> smufl_anchor_id_names{
+        static const muse::HashMap<base::StrView, SmuflAnchorId> smufl_anchor_id_names{
             {"stemDownNW", SmuflAnchorId::STEM_DOWN_NW},      {"stemUpSE", SmuflAnchorId::STEM_UP_SE},
             {"stemDownSW", SmuflAnchorId::STEM_DOWN_SW},      {"stemUpNW", SmuflAnchorId::STEM_UP_NW},
             {"cutOutNE", SmuflAnchorId::CUT_OUT_NE},          {"cutOutNW", SmuflAnchorId::CUT_OUT_NW},
@@ -364,15 +377,15 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
         };
 
         for (const auto &[anchor_id, coords] : json::object(anchors)) {
-            const auto search = smufl_anchor_id_names.find(anchor_id);
+            const auto search = smufl_anchor_id_names.find(anchor_id.view());
             if (search == smufl_anchor_id_names.cend()) {
                 continue;
             }
 
             const auto &arr = json::array(coords);
             if (arr.size() < 2) continue;
-            const double x = json::get_or_empty<double>(arr[0]);
-            const double y = json::get_or_empty<double>(arr[1]);
+            const double x = json::number(arr[0]);
+            const double y = json::number(arr[1]);
             const double default_spatium = StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
             sym.smufl_anchors[search->second] = PointF(x, -y) * default_spatium;
         }
@@ -390,15 +403,15 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         // it will receive the value for the key of `this` EngravingDefault.
         // This is done for compatibility with fonts made for older SMuFL versions:
         // in newer versions, some settings have been split into two.
-        std::vector<std::string> child_keys = {};
+        std::vector<base::StrView> child_keys = {};
 
         EngravingDefault(const std::vector<Sid> &sids) : sids(sids), child_keys() {}
 
-        EngravingDefault(const std::vector<Sid> &sids, const std::vector<std::string> &child_keys) : sids(sids), child_keys(child_keys) {}
+        EngravingDefault(const std::vector<Sid> &sids, const std::vector<base::StrView> &child_keys) : sids(sids), child_keys(child_keys) {}
     };
 
     // https://w3c.github.io/smufl/latest/specification/engravingdefaults.html
-    static const muse::HashMap<std::string, EngravingDefault> engraving_defaults_mapping = {
+    static const muse::HashMap<base::StrView, EngravingDefault> engraving_defaults_mapping = {
         // "textFontFamily" not supported
         {"staffLineThickness", {{Sid::STAFF_LINE_WIDTH}}},
         {"stemThickness", {{Sid::STEM_WIDTH}}},
@@ -430,14 +443,14 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         {"tupletBracketThickness", {{Sid::TUPLET_BRACKET_WIDTH}}},
         {"hBarThickness", {{Sid::MM_REST_H_BAR_THICKNESS}}}};
 
-    const auto apply_engraving_default = [&](this const auto &self, const std::string &key, const PropertyValue &value) -> void {
+    const auto apply_engraving_default = [&](this const auto &self, base::StrView key, const PropertyValue &value) -> void {
         auto search = engraving_defaults_mapping.find(key);
         if (search != engraving_defaults_mapping.cend()) {
             for (Sid sid : search->second.sids) {
                 engraving_defaults_.insert({sid, value});
             }
 
-            for (const std::string &child_key : search->second.child_keys) {
+            for (const base::StrView child_key : search->second.child_keys) {
                 if (!defaults.contains(child_key)) {
                     self(child_key, value);
                 }
@@ -446,7 +459,7 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
     };
 
     for (const auto &[key, field] : defaults) {
-        const double number = json::get_or_empty<double>(field);
+        const double number = json::number(field);
         if (key == "textEnclosureThickness") {
             text_enclosure_thickness_ = number;
             continue;
@@ -458,7 +471,7 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
             continue;
         }
 
-        apply_engraving_default(key, number);
+        apply_engraving_default(key.view(), number);
     }
 
     engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String(u"%1 Text").arg(String::from_std_string(family_))});

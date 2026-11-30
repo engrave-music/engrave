@@ -291,35 +291,35 @@ bool parse_part_id(base::StrView text, base::u64 &value) {
     return true;
 }
 
-SortedJson track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
-    SortedJson json_track = make_object<SortedJson>();
+Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
+    Json json_track = make_sorted_object();
     json_track["instrumentId"] = id.instrument_id.to_std_string();
     json_track["partId"] = id.part_id.to_std_string();
-    json_track["type"] = to_std_string(track.type);
+    json_track["type"] = track.type;
 
     // Upstream inserts vendor only for non-Fluid sources. The descriptor
     // carries the actual vendor value; the type check preserves the upstream
     // omission without inventing a vendor for Fluid.
     if (track.vendor && track.type != "fluid_soundfont") {
-        json_track["vendor"] = to_std_string(*track.vendor);
+        json_track["vendor"] = *track.vendor;
     }
 
-    json_track["name"] = to_std_string(track.name);
+    json_track["name"] = track.name;
 
     // Upstream only adds these keys when they differ from the display name.
     if (track.sound_id && *track.sound_id != track.name) {
-        json_track["soundId"] = to_std_string(*track.sound_id);
+        json_track["soundId"] = *track.sound_id;
     }
     if (track.category && *track.category != track.name) {
-        json_track["category"] = to_std_string(*track.category);
+        json_track["category"] = *track.category;
     }
 
     return json_track;
 }
 
-SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack> tracks) {
-    SortedJson json_tracks_array = make_array<SortedJson>();
-    muse::FlatMap<InstrumentTrackId, SortedJson> sorted_json_tracks;
+Json tracks_json_array(const Score *score, base::Span<const MetadataTrack> tracks) {
+    Json json_tracks_array = make_array();
+    muse::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
         base::u64 part_id_value = 0;
@@ -351,7 +351,7 @@ SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack>
                 base::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
         }
 
-        const auto inserted = sorted_json_tracks.emplace(*match, make_object<SortedJson>());
+        const auto inserted = sorted_json_tracks.emplace(*match, make_sorted_object());
         if (!inserted.second) {
             throw std::invalid_argument(
                 base::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)
@@ -367,10 +367,10 @@ SortedJson tracks_json_array(const Score *score, base::Span<const MetadataTrack>
     return json_tracks_array;
 }
 
-SortedJson parts_json_array(const Score *score) {
-    SortedJson json_parts_array = make_array<SortedJson>();
+Json parts_json_array(const Score *score) {
+    Json json_parts_array = make_array();
     for (const Part *part : score->parts()) {
-        SortedJson json_part = make_object<SortedJson>();
+        Json json_part = make_sorted_object();
         json_part["id"] = part->id().to_std_string();
         muse::String name = part->long_name();
         json_part["name"] = name.replace(u"\n", u"").to_std_string();
@@ -390,8 +390,8 @@ SortedJson parts_json_array(const Score *score) {
     return json_parts_array;
 }
 
-SortedJson page_format_json(const MStyle &style) {
-    SortedJson format = make_object<SortedJson>();
+Json page_format_json(const MStyle &style) {
+    Json format = make_sorted_object();
     // The metadata schema reports whole points rounded from the style dimensions.
     format["height"] = static_cast<int>(std::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch));
     format["width"] = static_cast<int>(std::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch));
@@ -411,8 +411,8 @@ void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &s
     }
 }
 
-SortedJson type_data_json(Score *score) {
-    SortedJson types_data = make_object<SortedJson>();
+Json type_data_json(Score *score) {
+    Json types_data = make_sorted_object();
     static constexpr base::Array<base::Pair<const char *, TextStyleType>, 4> names_types_list{{
         {"titles", TextStyleType::TITLE},
         {"subtitles", TextStyleType::SUBTITLE},
@@ -421,7 +421,7 @@ SortedJson type_data_json(Score *score) {
     }};
 
     for (const auto &name_type : names_types_list) {
-        SortedJson type_data = make_array<SortedJson>();
+        Json type_data = make_array();
         base::Vec<muse::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
@@ -433,8 +433,8 @@ SortedJson type_data_json(Score *score) {
     return types_data;
 }
 
-SortedJson excerpts_json_array(const Score *score) {
-    SortedJson json_excerpts_array = make_array<SortedJson>();
+Json excerpts_json_array(const Score *score) {
+    Json json_excerpts_array = make_array();
 
     const MasterScore *master = score->master_score();
     if (!master) {
@@ -456,7 +456,7 @@ SortedJson excerpts_json_array(const Score *score) {
             continue;
         }
 
-        SortedJson json_excerpt = make_object<SortedJson>();
+        Json json_excerpt = make_sorted_object();
         json_excerpt["id"] = static_cast<int>(i);
         json_excerpt["title"] = e->name().to_std_string();
         json_excerpt["parts"] = parts_json_array(part);
@@ -467,15 +467,15 @@ SortedJson excerpts_json_array(const Score *score) {
     return json_excerpts_array;
 }
 
-SortedJson metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
-    SortedJson json_tracks_array = make_array<SortedJson>();
+Json metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
+    Json json_tracks_array = make_array();
     for (const ScoreMetadataTrack &track : tracks) {
-        SortedJson json_track = make_object<SortedJson>();
+        Json json_track = make_sorted_object();
         json_track["trackId"] = track.track_id;
-        json_track["partId"] = to_std_string(track.part_id);
-        json_track["instrumentId"] = to_std_string(track.instrument_id);
-        json_track["partName"] = to_std_string(track.part_name);
-        json_track["name"] = to_std_string(track.name);
+        json_track["partId"] = track.part_id;
+        json_track["instrumentId"] = track.instrument_id;
+        json_track["partName"] = track.part_name;
+        json_track["name"] = track.name;
         json_track["chordSymbols"] = track.chord_symbols;
         json_track["volumeDb"] = track.volume_db;
         json_track["volume"] = track.volume_db;
@@ -488,8 +488,8 @@ SortedJson metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> track
     return json_tracks_array;
 }
 
-SortedJson make_score_metadata_json(Score *score, SortedJson json_tracks) {
-    SortedJson json = make_object<SortedJson>();
+Json make_score_metadata_json(Score *score, Json json_tracks) {
+    Json json = make_sorted_object();
 
     json["title"] = title(score);
     json["subtitle"] = subtitle(score);
@@ -497,8 +497,8 @@ SortedJson make_score_metadata_json(Score *score, SortedJson json_tracks) {
     json["poet"] = poet(score);
     json["mscoreVersion"] = score->mscore_version().to_std_string();
     json["fileVersion"] = score->msc_version();
-    json["pages"] = static_cast<int>(score->npages());       // no = operator for size_t
-    json["measures"] = static_cast<int>(score->nmeasures()); // no = operator for size_t
+    json["pages"] = static_cast<int>(score->npages());
+    json["measures"] = static_cast<int>(score->nmeasures());
     json["hasLyrics"] = bool_to_string(score->has_lyrics());
     json["hasHarmonies"] = bool_to_string(score->has_harmonies());
     json["keysig"] = score->keysig();
@@ -521,30 +521,30 @@ SortedJson make_score_metadata_json(Score *score, SortedJson json_tracks) {
 }
 } // namespace
 
-SortedJson score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks) {
+Json score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks) {
     if (!score) {
-        return make_object<SortedJson>();
+        return make_sorted_object();
     }
     return make_score_metadata_json(score, metadata_tracks_json_array(tracks));
 }
 
-SortedJson score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks) {
+Json score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks) {
     if (!score) {
         if (!tracks.empty()) {
             throw std::invalid_argument("score_metadata: cannot validate tracks without a score");
         }
-        return make_object<SortedJson>();
+        return make_sorted_object();
     }
 
     // Validate and build the tracks before doing any other work, so an invalid
     // descriptor cannot produce a partially populated result.
-    SortedJson json_tracks = tracks_json_array(score, tracks);
+    Json json_tracks = tracks_json_array(score, tracks);
     return make_score_metadata_json(score, base::move(json_tracks));
 }
 
-SortedJson score_metadata(mu::engraving::Score *score) {
+Json score_metadata(mu::engraving::Score *score) {
     if (!score) {
-        return make_object<SortedJson>();
+        return make_sorted_object();
     }
     base::Vec<ScoreMetadataTrack> tracks;
     const auto infos = score_audio_track_info(score);

@@ -2,7 +2,7 @@
 #include "document.h"
 
 #include <base/fmt.h>
-#include <base/utility.h>
+#include <base/json.h>
 
 namespace mu::iex::mnxio::model {
 
@@ -12,16 +12,21 @@ std::expected<Root, ReadError> read_document(std::string_view text) {
         text.remove_prefix(3);
         skipped = 3;
     }
+    const base::StrView view(text.data(), text.size());
+    MnxReader mr(view);
     Root root{};
-    if (const auto error = glz::read<detail::read_opts>(root, text))
-        return std::unexpected(ReadError{glz::format_error(error, text), skipped + error.count});
+    if (!read_json(mr, root) || !mr.reader.expect_eof()) {
+        const base::String msg = base::format_json_error(mr.reader.error(), view);
+        return std::unexpected(ReadError{std::string(msg.data(), msg.size()), skipped + mr.reader.error().offset});
+    }
     return root;
 }
 
 std::string write_document(const Root &root) {
-    std::string out;
-    base::ignore = glz::write<glz::opts{.skip_null_members = true}>(root, out);
-    return out;
+    base::JsonWriter writer;
+    write_json(writer, root);
+    const base::StrView view = writer.view();
+    return std::string(view.data(), view.size());
 }
 
 std::expected<Document, LoadError> load_document(std::string_view text, const IndexOptions &options) {

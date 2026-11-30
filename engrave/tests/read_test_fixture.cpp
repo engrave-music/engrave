@@ -116,7 +116,7 @@ mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving:
 }
 
 const char *type_name(const music::Json &kind) {
-    const std::string value = kind.get<std::string>();
+    const base::StrView value = music::json_as<base::StrView>(kind);
     if (value == "chord") return "Chord";
     if (value == "rest") return "Rest";
     if (value == "measureRepeat") return "MeasureRepeat";
@@ -131,35 +131,38 @@ Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch) {
     return to_std_string(base::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch));
 }
 
-std::string value_text(const music::Json &value) { return value.is_string() ? value.get<std::string>() : music::dump_json(value); }
+std::string value_text(const music::Json &value) {
+    return value.is_string() ? music::json_as<std::string>(value) : music::dump_json(value);
+}
 
 // The rows the semantic dump reports for one score body.
 void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows) {
-    const music::Json &events = body.at("events");
+    const music::Json &events = music::json_at(body, "events");
     for (std::size_t staff = 0; staff < events.size(); ++staff) {
         for (std::size_t voice = 0; voice < events[staff].size(); ++voice) {
-            for (const music::Json &item : events[staff][voice].get_array()) {
-                const int tick = item.at("tick").as<int>();
-                const int ticks = item.at("ticks").as<int>();
-                rows.insert(event_row(type_name(item.at("kind")), tick, staff, voice, ticks));
+            for (const music::Json &item : events[staff][voice].as_array()) {
+                const int tick = music::json_as<int>(music::json_at(item, "tick"));
+                const int ticks = music::json_as<int>(music::json_at(item, "ticks"));
+                rows.insert(event_row(type_name(music::json_at(item, "kind")), tick, staff, voice, ticks));
                 if (!item.contains("notes")) continue;
-                for (const music::Json &note : item.at("notes").get_array()) {
-                    rows.insert(note_row(tick, staff, voice, note.at("pitch").as<int>()));
+                for (const music::Json &note : music::json_at(item, "notes").as_array()) {
+                    rows.insert(note_row(tick, staff, voice, music::json_as<int>(music::json_at(note, "pitch"))));
                 }
             }
         }
     }
-    for (const music::Json &signature : body.at("signatures").get_array()) {
-        const std::string type = signature.at("type").get<std::string>();
-        const int tick = signature.at("tick").as<int>();
-        const std::size_t staff = signature.at("staff").as<std::size_t>();
+    for (const music::Json &signature : music::json_at(body, "signatures").as_array()) {
+        const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
+        const int tick = music::json_as<int>(music::json_at(signature, "tick"));
+        const std::size_t staff = music::json_as<std::size_t>(music::json_at(signature, "staff"));
         if (type == "Clef") {
             // The clef token depends on the score's concert pitch setting; the tick and
             // the staff are what the walk has to agree on.
             rows.insert(to_std_string(base::format("Clef tick={} staff={}", tick, staff)));
             continue;
         }
-        rows.insert(to_std_string(base::format("{} tick={} staff={} value={}", type, tick, staff, value_text(signature.at("value")))));
+        rows.insert(
+            to_std_string(base::format("{} tick={} staff={} value={}", type, tick, staff, value_text(music::json_at(signature, "value")))));
     }
 }
 

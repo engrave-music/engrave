@@ -396,7 +396,7 @@ std::optional<model::DynamicValue> take_dynamic_value(const std::string &letters
     std::optional<model::DynamicValue> result;
     size_t best_end = pos;
     for (const auto value : all_dynamic_values) {
-        const std::string_view spelling = glz::get_enum_name(value);
+        const std::string_view spelling = model::enum_name(value);
         const size_t end = pos + spelling.size();
         if (end > best_end && letters.compare(pos, spelling.size(), spelling) == 0) {
             best_end = end;
@@ -492,7 +492,7 @@ std::vector<std::string> to_muse_score_dynamic_glyph_names(model::DynamicValue v
     };
 
     std::vector<std::string> result;
-    for (const char ch : glz::get_enum_name(value)) {
+    for (const char ch : model::enum_name(value)) {
         const std::string glyph_name = muse::value(glyph_names, ch, std::string{});
         IF_ASSERT_FAILED(!glyph_name.empty()) { continue; }
         result.push_back(glyph_name);

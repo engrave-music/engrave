@@ -7,93 +7,56 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <string_view>
 
-#include <glaze/json/generic.hpp>
+#include <base/json.h>
+#include <base/str_view.h>
+#include <base/string.h>
 
-#include "btree.h"
 #include "types/bytearray.h"
 
 namespace muse::json {
 
-using SortedJson = glz::generic_json<glz::num_mode::f64, muse::IndirectStringBTreeMap>;
-
-inline std::string_view text(const ByteArray &bytes) { return {bytes.const_char(), bytes.size()}; }
+inline base::StrView text(const ByteArray &bytes) noexcept { return {bytes.const_char(), bytes.size()}; }
 
 // These formats accept partial settings. A missing member and a value of the
 // wrong type usually share a fallback, although some callers need presence.
-template <class J>
-const J *find(const J &value, std::string_view key) {
-    const auto *object = value.template get_if<typename J::object_t>();
-    if (!object) return nullptr;
-    const auto it = object->find(key);
-    return it == object->end() ? nullptr : &it->second;
+inline const base::Json *find(const base::Json &value, base::StrView key) noexcept { return value.find(key); }
+
+inline const base::Json &member(const base::Json &value, base::StrView key) noexcept { return value[key]; }
+
+inline const base::JsonObject &object(const base::Json &value) noexcept { return value.as_object(); }
+
+inline const base::JsonArray &array(const base::Json &value) noexcept { return value.as_array(); }
+
+inline base::StrView string_view(const base::Json &value) noexcept { return value.as_str(); }
+
+inline std::string std_string(const base::Json &value) {
+    const auto sv = value.as_str();
+    return std::string(sv.data(), sv.size());
 }
 
-template <class J>
-const J &member(const J &value, std::string_view key) {
-    static const J missing{};
-    const J *field = find(value, key);
-    return field ? *field : missing;
+inline double number(const base::Json &value, double fallback = 0.0) noexcept {
+    return value.is_number() ? value.as_f64(fallback) : fallback;
 }
 
-template <class T, class J>
-const T &get_or_empty(const J &value) {
-    static const T empty{};
-    const T *typed = value.template get_if<T>();
-    return typed ? *typed : empty;
-}
-
-template <class J>
-const auto &object(const J &value) {
-    return get_or_empty<typename J::object_t>(value);
-}
-
-template <class J>
-const auto &array(const J &value) {
-    return get_or_empty<typename J::array_t>(value);
-}
-
-template <class J>
-std::optional<int> rounded_int(const J &value) {
-    const auto *number = value.template get_if<double>();
-    if (!number) return std::nullopt;
-    const double rounded = std::round(*number);
+inline std::optional<int> rounded_int(const base::Json &value) {
+    if (!value.is_number()) return std::nullopt;
+    const double rounded = std::round(value.as_f64());
     if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
         return static_cast<int>(rounded);
     }
     return std::nullopt;
 }
 
-struct PrettyPrint : glz::opts {
-    bool prettify = true;
-    char indentation_char = ' ';
-    uint8_t indentation_width = 2;
-    bool escape_control_characters = true;
+inline constexpr base::JsonWriteOptions k_pretty_archive_opts{
+    .indent = 2,
+    .escape_slash = true,
+    .escape_del = true,
+    .repair_invalid_utf8 = true,
 };
 
-struct IgnoreUnknown : glz::opts {
-    constexpr IgnoreUnknown() { error_on_unknown_keys = false; }
-
-    bool validate_skipped = true;
-};
-
-inline ByteArray serialized_bytes(std::string text) {
-    // Slash and DEL only occur inside JSON strings. Existing archives and
-    // profiles escape both, and the pretty-printed document ends in a newline.
-    if (auto special = text.find_first_of("/\x7f"); special != std::string::npos) {
-        std::string escaped;
-        size_t start = 0;
-        do {
-            escaped.append(text, start, special - start);
-            escaped += text[special] == '/' ? "\\/" : "\\u007f";
-            start = special + 1;
-            special = text.find_first_of("/\x7f", start);
-        } while (special != std::string::npos);
-        escaped.append(text, start);
-        text = std::move(escaped);
-    }
-    text += '\n';
+inline ByteArray serialized_bytes(base::String text) {
+    text.push_back('\n');
     return ByteArray(text.data(), text.size());
 }
 

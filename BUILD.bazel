@@ -138,7 +138,6 @@ cc_library(
         exclude = ["muse/framework/mpe/tests/**"],
     ),
     copts = ENGINE_COPTS,
-    implementation_deps = ["@glaze"],
     includes = ["muse/framework/mpe"],
     deps = [
         ":muse_global",
@@ -203,7 +202,6 @@ cc_library(
         "//bazel:pch_enabled": pch_consumer_copts(":engraving_pch"),
         "//conditions:default": [],
     }),
-    implementation_deps = ["@glaze"],
     deps = [":engraving_headers"],
 )
 
@@ -265,7 +263,6 @@ cc_library(
         ":fn_ref",
         ":hashmap",
         "@base",
-        "@glaze",
     ],
 )
 
@@ -387,7 +384,6 @@ cc_library(
         ":muse_mpe",
         ":public_headers",
         "@base",
-        "@glaze",
     ],
 )
 
@@ -406,7 +402,6 @@ cc_library(
         ":muse_audio_engine",
         "@base",
         "@fluidsynth",
-        "@glaze",
     ],
 )
 
@@ -520,7 +515,7 @@ cc_binary(
         ":muse_global",
         ":test_harness_headers",
         "@amc",
-        "@glaze",
+        "@base",
         "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
@@ -587,10 +582,8 @@ cc_library(
     includes = ["."],
     visibility = ["//visibility:private"],
     deps = [
-        ":btree",
         ":public_headers",
         "@base",
-        "@glaze",
     ],
 )
 

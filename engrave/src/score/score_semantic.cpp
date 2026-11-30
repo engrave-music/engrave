@@ -182,13 +182,13 @@ json note_json(const Note *note) {
         if (tie->type() == ElementType::LAISSEZ_VIB) {
             out["laissezVib"] = true;
         } else if (const Note *end = tie->end_note()) {
-            out["tieTo"] = json_array_of<json>(end->tick().ticks(), static_cast<int>(end->track()), end->pitch());
+            out["tieTo"] = json_array_of(end->tick().ticks(), static_cast<int>(end->track()), end->pitch());
         } else {
             out["tieTo"] = nullptr; // partial tie (e.g. into a volta)
         }
     }
-    json fingerings = make_array<json>();
-    json elements = make_array<json>(); // symbols, bends, note-attached text, ...
+    json fingerings = make_array();
+    json elements = make_array(); // symbols, bends, note-attached text, ...
     for (const EngravingItem *e : const_cast<Note *>(note)->el()) {
         if (e->is_fingering()) {
             array_push(fingerings, str(to_text_base(e)->plain_text()));
@@ -223,12 +223,12 @@ json chord_rest_json(const ChordRest *cr) {
     if (cr->is_chord()) {
         const Chord *chord = to_chord(cr);
         out["grace"] = grace_kind(chord->note_type());
-        json notes = make_array<json>();
+        json notes = make_array();
         for (const Note *note : chord->notes()) {
             array_push(notes, note_json(note));
         }
         out["notes"] = notes;
-        json articulations = make_array<json>();
+        json articulations = make_array();
         for (const Articulation *a : chord->articulations()) {
             if (a->is_tapping()) {
                 array_push(articulations, "tapping:" + str(TConv::to_xml(to_tapping(a)->hand())));
@@ -242,7 +242,7 @@ json chord_rest_json(const ChordRest *cr) {
             out["articulations"] = articulations;
         }
         // Chord lines, arpeggios, tremolos, stems set by the user.
-        json elements = make_array<json>();
+        json elements = make_array();
         for (const EngravingItem *e : const_cast<Chord *>(chord)->el()) {
             if (!e->generated()) {
                 array_push(elements, str(TConv::to_xml(e->type())) + ":" + subtype(e));
@@ -266,9 +266,9 @@ json chord_rest_json(const ChordRest *cr) {
     } else if (!to_rest(cr)->visible()) {
         out["visible"] = false;
     }
-    json lyrics = make_array<json>();
+    json lyrics = make_array();
     for (const Lyrics *l : cr->lyrics()) {
-        array_push(lyrics, json{l->verse(), str(l->plain_text())});
+        array_push(lyrics, json_array_of(l->verse(), str(l->plain_text())));
     }
     if (!lyrics.empty()) {
         out["lyrics"] = lyrics;
@@ -289,7 +289,11 @@ json spanner_json(const Spanner *sp) {
     }
     out["anchor"] = static_cast<int>(sp->anchor());
     if (sp->is_volta()) {
-        out["endings"] = to_volta(sp)->endings();
+        json endings = make_array();
+        for (const int ending : to_volta(sp)->endings()) {
+            array_push(endings, ending);
+        }
+        out["endings"] = base::move(endings);
     }
     if (sp->is_text_line_base()) {
         const std::string begin = str(to_text_line_base(sp)->begin_text());
@@ -309,14 +313,14 @@ json part_json(const Part *part) {
     out["instrumentId"] = str(part->instrument_id());
     out["show"] = part->show();
     const Interval transpose = part->instrument()->transpose();
-    out["transpose"] = json_array_of<json>(transpose.chromatic, transpose.diatonic);
-    json staves = make_array<json>();
+    out["transpose"] = json_array_of(transpose.chromatic, transpose.diatonic);
+    json staves = make_array();
     for (const Staff *staff : part->staves()) {
         const StaffType *type = staff->staff_type(Fraction(0, 1));
-        array_push(staves, json{{"index", static_cast<int>(staff->idx())},
-                                {"group", staff_group(type->group())},
-                                {"lines", type->lines()},
-                                {"invisible", type->invisible()}});
+        array_push(staves, json_obj({{"index", static_cast<int>(staff->idx())},
+                                     {"group", staff_group(type->group())},
+                                     {"lines", type->lines()},
+                                     {"invisible", type->invisible()}}));
     }
     out["staves"] = staves;
     return out;
@@ -325,7 +329,7 @@ json part_json(const Part *part) {
 // Annotation and spanner containers keep insertion order, which a save and
 // reload does not preserve; order by position, then by content.
 void sort_items(json &items) {
-    auto &values = items.get_array();
+    auto &values = items.as_array();
     base::sort(values.begin(), values.end(), [](const json &a, const json &b) {
         const int tick_a = json_value<int>(a, "tick", 0);
         const int tick_b = json_value<int>(b, "tick", 0);
@@ -333,27 +337,27 @@ void sort_items(json &items) {
         const int track_a = json_value<int>(a, "track", 0);
         const int track_b = json_value<int>(b, "track", 0);
         if (track_a != track_b) return track_a < track_b;
-        return dump_json(a) < dump_json(b);
+        return music::dump_json(a) < music::dump_json(b);
     });
 }
 
 // Musical content of one score (master or excerpt).
 json score_body(Score *score) {
     json out;
-    json parts = make_array<json>();
+    json parts = make_array();
     for (const Part *part : score->parts()) {
         array_push(parts, part_json(part));
     }
     out["parts"] = parts;
 
-    json measures = make_array<json>();
-    json signatures = make_array<json>(); // clefs, key and time signatures per staff
-    json events = make_array<json>();     // [staff][voice] -> chord/rest list
-    json annotations = make_array<json>();
-    json segment_elements = make_array<json>();
+    json measures = make_array();
+    json signatures = make_array(); // clefs, key and time signatures per staff
+    json events = make_array();     // [staff][voice] -> chord/rest list
+    json annotations = make_array();
+    json segment_elements = make_array();
     const size_t nstaves = score->nstaves();
     for (size_t s = 0; s < nstaves; ++s) {
-        array_push(events, json_array_of<json>(make_array<json>(), make_array<json>(), make_array<json>(), make_array<json>()));
+        array_push(events, json_array_of(make_array(), make_array(), make_array(), make_array()));
     }
 
     for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
@@ -367,7 +371,7 @@ json score_body(Score *score) {
             // 5.0 renamed the "irregular" measure flag (Pid::IRREGULAR) to this.
             measure["irregular"] = true;
         }
-        json elements = make_array<json>();
+        json elements = make_array();
         for (const EngravingItem *e : const_cast<Measure *>(m)->el()) {
             if (!e->generated()) {
                 array_push(elements, measure_element_json(e));
@@ -406,22 +410,22 @@ json score_body(Score *score) {
                         }
                     }
                 } else if (e->is_clef()) {
-                    array_push(signatures, json{{"type", "Clef"},
-                                                {"tick", seg->tick().ticks()},
-                                                {"staff", staff},
-                                                {"value", str(TConv::to_xml(to_clef(e)->clef_type()))}});
+                    array_push(signatures, json_obj({{"type", "Clef"},
+                                                     {"tick", seg->tick().ticks()},
+                                                     {"staff", staff},
+                                                     {"value", str(TConv::to_xml(to_clef(e)->clef_type()))}}));
                 } else if (e->is_key_sig()) {
                     const KeySig *k = to_key_sig(e);
-                    array_push(signatures, json{{"type", "KeySig"},
-                                                {"tick", seg->tick().ticks()},
-                                                {"staff", staff},
-                                                {"value", static_cast<int>(k->concert_key())},
-                                                {"key", static_cast<int>(k->key())}});
+                    array_push(signatures, json_obj({{"type", "KeySig"},
+                                                     {"tick", seg->tick().ticks()},
+                                                     {"staff", staff},
+                                                     {"value", static_cast<int>(k->concert_key())},
+                                                     {"key", static_cast<int>(k->key())}}));
                 } else if (e->is_time_sig()) {
-                    array_push(signatures, json{{"type", "TimeSig"},
-                                                {"tick", seg->tick().ticks()},
-                                                {"staff", staff},
-                                                {"value", fraction(to_time_sig(e)->sig())}});
+                    array_push(signatures, json_obj({{"type", "TimeSig"},
+                                                     {"tick", seg->tick().ticks()},
+                                                     {"staff", staff},
+                                                     {"value", fraction(to_time_sig(e)->sig())}}));
                 } else {
                     // Breaths, user barlines, ambitus, ...
                     array_push(segment_elements, text_item(e));
@@ -436,7 +440,7 @@ json score_body(Score *score) {
     out["annotations"] = annotations;
     out["segmentElements"] = segment_elements;
 
-    json spanners = make_array<json>();
+    json spanners = make_array();
     for (const auto &entry : score->spanner_map().map()) {
         const Spanner *sp = entry.second;
         if (!sp->generated()) {
@@ -453,7 +457,7 @@ json score_body(Score *score) {
 json semantic_dump(MasterScore *score) {
     json out;
     out["schema"] = 1;
-    json meta = make_object<json>();
+    json meta = make_object();
     for (const auto &[name, value] : score->meta_tags()) {
         if (name != u"creationDate" && name != u"platform") {
             meta[str(name)] = str(value);
@@ -464,26 +468,26 @@ json semantic_dump(MasterScore *score) {
     // 5.0 derives tempo from an automation curve; the flattened timeline is the
     // replacement for the 4.x TempoMap it replaced: one point per tempo marking,
     // per resampled gradual-change step and per pause, keyed by score tick.
-    json tempo = make_array<json>();
+    json tempo = make_array();
     for (const TempoTimePoint &point : score->tempo_timeline(false).points()) {
-        array_push(tempo, json{point.utick, std::round(point.bps * 60.0 * 1e4) / 1e4});
+        array_push(tempo, json_array_of(point.utick, std::round(point.bps * 60.0 * 1e4) / 1e4));
     }
     out["tempoMap"] = tempo;
 
     score->set_expand_repeats(true);
-    json playback = make_array<json>();
+    json playback = make_array();
     for (const RepeatSegment *rs : score->repeat_list()) {
-        array_push(playback, json{rs->tick, rs->len(), rs->utick});
+        array_push(playback, json_array_of(rs->tick, rs->len(), rs->utick));
     }
     out["playbackOrder"] = playback;
 
     merge_object(out, score_body(score));
 
-    json excerpts = make_array<json>();
+    json excerpts = make_array();
     for (const Excerpt *excerpt : score->excerpts()) {
         json e;
         e["name"] = str(excerpt->name());
-        json part_ids = make_array<json>();
+        json part_ids = make_array();
         for (const Part *p : excerpt->parts()) {
             array_push(part_ids, p->id().to_std_string());
         }

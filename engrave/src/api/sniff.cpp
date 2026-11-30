@@ -4,13 +4,13 @@
 #include <string_view>
 
 #include <base/algo.h>
+#include <base/json.h>
 #include <base/optional.h>
 #include <base/span.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/traits.h>
 
-#include "engrave/src/score/json.h"
 #include "global/io/byteview.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipreader.h"
@@ -86,8 +86,19 @@ base::Optional<Format> sniff_format(base::StrView data) {
     if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
     const auto first = text.find_first_not_of(" \t\r\n");
     if (first != base::StrView::npos && text[first] == '{') {
-        const auto parsed = music::parse_json<music::Json>(text);
-        if (parsed && parsed->is_object() && parsed->contains("mnx") && parsed->at("mnx").is_object()) return Format::MNX;
+        base::JsonReader reader(text, {.allow_bom = false});
+        if (reader.begin_object()) {
+            base::String key;
+            bool first_key = true;
+            bool has_mnx_object = false;
+            while (reader.next_object_key(first_key, key)) {
+                if (key == "mnx") {
+                    has_mnx_object = (reader.peek() == base::JsonToken::ObjectStart);
+                }
+                if (!reader.skip_value()) break;
+            }
+            if (!reader.has_error() && reader.expect_eof() && has_mnx_object) return Format::MNX;
+        }
     }
     if (head.starts_with("MThd")) return Format::MIDI;
     if (auto format = sniff_xml(data)) return format;

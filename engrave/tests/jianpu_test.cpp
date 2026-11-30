@@ -504,7 +504,7 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
     expect_no_layout(master);
     const auto cold_native = native_captures(*document);
     const auto cold_source = source_native(master);
-    const auto cold_semantic = music::semantic_dump(&master).dump();
+    const auto cold_semantic = music::dump_json(music::semantic_dump(&master));
     const auto cold_objects = engrave::document_objects(master);
     const auto cold_handles = master.eid_register()->size();
     const auto cold_outline = document->outline();
@@ -534,7 +534,7 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
         EXPECT_EQ(engrave::document_objects(master), cold_objects);
         EXPECT_EQ(master.eid_register()->size(), cold_handles);
         EXPECT_EQ(source_native(master), cold_source);
-        EXPECT_EQ(music::semantic_dump(&master).dump(), cold_semantic);
+        EXPECT_EQ(music::dump_json(music::semantic_dump(&master)), cold_semantic);
         EXPECT_EQ(native_captures(*document), cold_native);
 
         master.layout_data_store()->clear();

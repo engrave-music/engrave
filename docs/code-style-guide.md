@@ -66,7 +66,7 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
   - `muse::BTreeMap`, `muse::BTreeSet`, `muse::BTreeMultiMap`, `muse::BTreeMultiSet` (`"global/btree.h"`, backed by `gtl::btree_*` with `gtl::Less<Key>` default comparator for transparent lookup and three-way comparisons) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign`).
   - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `base::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
   - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `base::Vec<base::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
-- **JSON via typed `glaze` structs**: Define plain C++ structs and read/write JSON directly with `glaze` compile-time reflection rather than building or walking untyped dynamic DOM maps. Public `engrave/include/engrave/` headers must not expose any JSON library.
+- **JSON via `<base/json.h>`**: Prefer streaming `base::JsonReader` / `base::JsonWriter` for fixed wire/archive schemas and typed models (such as MNX, automation, and articulation profiles), and `base::Json` for dynamic payloads. Public `engrave/include/engrave/` headers must not expose any JSON library.
 - **No Boost**: Do not introduce Boost dependencies.
 
 ## Headers
@@ -83,8 +83,8 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 #include <string_view>
 
 // 3. Third-party headers
+#include <base/json.h>
 #include <dyn/dyn.h>
-#include <glaze/glaze.hpp>
 
 // 4. Project headers (muse/..., engraving/..., engrave/...)
 #include "global/hashmap.h"

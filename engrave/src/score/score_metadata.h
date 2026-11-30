@@ -76,11 +76,11 @@ struct ScoreMetadataTrack {
 // has no audiosettings.json context, so it reports neutral output values and
 // marks chord-symbol pseudo tracks muted. Returns an empty object when score
 // is null.
-SortedJson score_metadata(mu::engraving::Score *score);
+Json score_metadata(mu::engraving::Score *score);
 
 // Emits score metadata with "tracks" populated from explicit track descriptors and
 // mix parameters. Returns an empty object when score is null.
-SortedJson score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks);
+Json score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks);
 
 // Same JSON as score_metadata(score), with "tracks" built from the supplied
 // descriptors. Every descriptor must reference an existing part in score and
@@ -96,7 +96,7 @@ SortedJson score_metadata(mu::engraving::Score *score, base::Span<const ScoreMet
 // Throws std::invalid_argument for a malformed/unknown part ID, an unknown
 // instrument ID, a duplicate pair, or non-empty tracks with a null score.
 // Excerpts are handled as documented for the base overload.
-SortedJson score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks);
+Json score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks);
 
 // Upstream webmscore titleFilenameSafe(), converted to UTF-8 base::String:
 //   title.replace(/[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g, '_')

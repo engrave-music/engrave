@@ -25,8 +25,15 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+#include <variant>
 
-#include <glaze/json/write.hpp>
+#include <base/str_view.h>
+#include <base/string.h>
+#include <base/traits.h>
+#include <base/utility.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/dom/mscore.h"
@@ -40,69 +47,33 @@ namespace {
 
 namespace json = muse::json;
 
-struct ReadOpts : glz::opts {
-    bool validate_trailing_whitespace = true;
-};
-
-constexpr std::pair<AutomationType, std::string_view> automation_types[]{
+constexpr base::Pair<AutomationType, base::StrView> automation_types[]{
     {AutomationType::DYNAMICS, "Dynamics"},
     {AutomationType::TEMPO, "Tempo"},
     {AutomationType::VOLUME, "Volume"},
     {AutomationType::PAN, "Pan"},
 };
 
-constexpr std::string_view from_previous = "FromPrevious";
+constexpr base::StrView from_previous = "FromPrevious";
 
-struct ControlPoint {
-    glz::raw_json t;
-    glz::raw_json value;
+base::StrView automation_type_name(AutomationType type) {
+    for (const auto &[candidate, name] : automation_types) {
+        if (candidate == type) return name;
+    }
+    return {};
+}
 
-    struct glaze {
-        static constexpr auto value = glz::object("t", &ControlPoint::t, "value", &ControlPoint::value);
-    };
-};
-
-struct Point {
-    std::optional<std::array<ControlPoint, 1>> ease;
-    std::optional<bool> generated;
-    std::optional<glz::raw_json> in_value;
-    std::optional<std::string_view> in_value_kind;
-    std::optional<std::string> item_id;
-    glz::raw_json out_value;
-    utick_t tick = 0;
-
-    struct glaze {
-        using T = Point;
-        static constexpr auto value = glz::object("ease", &T::ease, "generated", &T::generated, "inValue", &T::in_value, "inValueKind",
-                                                  &T::in_value_kind, "itemId", &T::item_id, "outValue", &T::out_value, "tick", &T::tick);
-    };
-};
-
-struct Curve {
-    std::optional<std::string> instrument_id;
-    std::optional<std::string> part_id;
-    std::vector<Point> points;
-    std::optional<std::string> staff_id;
-    std::string_view type;
-    std::optional<int> voice_id;
-
-    struct glaze {
-        using T = Curve;
-        static constexpr auto value = glz::object("instrumentId", &T::instrument_id, "partId", &T::part_id, "points", &T::points, "staffId",
-                                                  &T::staff_id, "type", &T::type, "voiceId", &T::voice_id);
-    };
-};
-
-muse::ID read_id(const glz::generic &field) {
-    const auto &text = json::get_or_empty<std::string>(field);
+muse::ID read_id(const base::Json &field) {
+    const base::StrView text = json::string_view(field);
+    if (text.empty()) return muse::ID{};
     std::uint64_t value = 0;
     const auto end = text.data() + text.size();
     const auto [next, error] = std::from_chars(text.data(), end, value);
     return error == std::errc{} && next == end ? muse::ID(value) : muse::ID{};
 }
 
-AutomationCurveKey read_key(const glz::generic &curve) {
-    const auto &type_name = json::get_or_empty<std::string>(json::member(curve, "type"));
+AutomationCurveKey read_key(const base::Json &curve) {
+    const base::StrView type_name = json::string_view(json::member(curve, "type"));
     AutomationType type = AutomationType::UNKNOWN;
     for (const auto &[candidate, name] : automation_types) {
         if (name == type_name) {
@@ -113,29 +84,32 @@ AutomationCurveKey read_key(const glz::generic &curve) {
 
     if (const auto *part = json::find(curve, "partId")) {
         return AutomationCurveKey::instrument(
-            type, {read_id(*part), muse::String::from_std_string(json::get_or_empty<std::string>(json::member(curve, "instrumentId")))});
+            type, {read_id(*part), muse::String::from_std_string(json::std_string(json::member(curve, "instrumentId")))});
     }
     if (const auto *staff = json::find(curve, "staffId")) {
         std::optional<size_t> voice_idx;
         if (const auto *voice_field = json::find(curve, "voiceId")) {
-            const auto *voice = voice_field->get_if<double>();
-            if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || std::trunc(*voice) != *voice) {
+            if (!voice_field->is_number()) {
                 return {};
             }
-            voice_idx = static_cast<size_t>(*voice);
+            const double voice = voice_field->as_f64();
+            if (voice < 0 || voice >= ::mu::engraving::voices || std::trunc(voice) != voice) {
+                return {};
+            }
+            voice_idx = static_cast<size_t>(voice);
         }
         return AutomationCurveKey::staff(type, read_id(*staff), voice_idx);
     }
     return AutomationCurveKey::global(type);
 }
 
-double number(const glz::generic &object, std::string_view key) { return json::get_or_empty<double>(json::member(object, key)); }
+double number(const base::Json &object, base::StrView key) { return json::number(json::member(object, key)); }
 
-AutomationPoint read_point(const glz::generic &source) {
+AutomationPoint read_point(const base::Json &source) {
     AutomationPoint point;
     point.value.out_value = number(source, "outValue");
 
-    if (json::get_or_empty<std::string>(json::member(source, "inValueKind")) == from_previous) {
+    if (json::string_view(json::member(source, "inValueKind")) == from_previous) {
         point.value.in_value = AutomationPoint::ArrivalFromPrevious{};
     } else {
         AutomationPoint::Ease ease;
@@ -149,15 +123,15 @@ AutomationPoint read_point(const glz::generic &source) {
     }
 
     if (const auto *item = json::find(source, "itemId")) {
-        point.item_id = EID::from_std_string(json::get_or_empty<std::string>(*item));
+        point.item_id = EID::from_std_string(json::std_string(*item));
     }
     if (const auto *generated = json::find(source, "generated")) {
-        if (const auto *flag = generated->get_if<bool>())
-            point.generated = *flag;
-        else if (const auto *numeric = generated->get_if<double>())
-            point.generated = *numeric != 0;
-        else if (const auto *str = generated->get_if<std::string>())
-            point.generated = !str->empty();
+        if (generated->is_bool())
+            point.generated = generated->as_bool();
+        else if (generated->is_number())
+            point.generated = generated->as_f64() != 0.0;
+        else if (generated->is_string())
+            point.generated = !generated->as_str().empty();
         else
             point.generated = !generated->is_null();
     }
@@ -165,10 +139,13 @@ AutomationPoint read_point(const glz::generic &source) {
 }
 
 // Older MSCZ writers stored decimals with up to six places, without exponents.
-glz::raw_json automation_number(double value) {
+base::String automation_number(double value) {
     if (!std::isfinite(value)) throw std::overflow_error("Non-finite automation point");
     if (std::abs(value) < 0x1p53 && std::trunc(value) == value) {
-        return {std::to_string(static_cast<std::int64_t>(value))};
+        char buffer[32];
+        const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), static_cast<std::int64_t>(value));
+        if (error != std::errc{}) throw std::overflow_error("Cannot write automation point");
+        return base::String(buffer, static_cast<base::usize>(end - buffer));
     }
 
     // A fixed decimal can need all 309 significant integer digits of a double.
@@ -178,42 +155,43 @@ glz::raw_json automation_number(double value) {
     const char *trimmed = end;
     while (trimmed[-1] == '0') --trimmed;
     if (trimmed[-1] == '.') --trimmed;
-    return {std::string(buffer, static_cast<size_t>(trimmed - buffer))};
+    return base::String(buffer, static_cast<base::usize>(trimmed - buffer));
 }
 
-Point write_point(utick_t tick, const AutomationPoint &point) {
-    Point result;
-    result.tick = tick;
-    result.out_value = automation_number(point.value.out_value.raw());
-    if (const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&point.value.in_value)) {
-        result.in_value = automation_number(arrival->value.raw());
-        if (!arrival->ease.is_none()) {
-            result.ease = std::array{ControlPoint{automation_number(arrival->ease.t.raw()), automation_number(arrival->ease.value.raw())}};
-        }
+void write_point(base::JsonWriter &writer, utick_t tick, const AutomationPoint &point) {
+    writer.begin_object();
+    const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&point.value.in_value);
+    if (arrival && !arrival->ease.is_none()) {
+        writer.key("ease");
+        writer.begin_array();
+        writer.begin_object();
+        writer.key("t");
+        writer.write_raw(automation_number(arrival->ease.t.raw()));
+        writer.key("value");
+        writer.write_raw(automation_number(arrival->ease.value.raw()));
+        writer.end_object();
+        writer.end_array();
+    }
+    if (point.generated) {
+        writer.key("generated");
+        writer.write_bool(true);
+    }
+    if (arrival) {
+        writer.key("inValue");
+        writer.write_raw(automation_number(arrival->value.raw()));
     } else {
-        result.in_value_kind = from_previous;
+        writer.key("inValueKind");
+        writer.write_string(from_previous);
     }
-    if (point.item_id) result.item_id = point.item_id->to_std_string();
-    if (point.generated) result.generated = true;
-    return result;
-}
-
-Curve write_key(const AutomationCurveKey &key) {
-    Curve result;
-    for (const auto &[type, name] : automation_types) {
-        if (type == key.type) {
-            result.type = name;
-            break;
-        }
+    if (point.item_id) {
+        writer.key("itemId");
+        writer.write_string(point.item_id->to_std_string());
     }
-    if (const auto track = key.track_id()) {
-        result.part_id = track->part_id.to_std_string();
-        result.instrument_id = track->instrument_id.to_std_string();
-    } else if (const auto staff = key.staff_id()) {
-        result.staff_id = staff->to_std_string();
-        if (const auto voice = key.voice_idx()) result.voice_id = static_cast<int>(*voice);
-    }
-    return result;
+    writer.key("outValue");
+    writer.write_raw(automation_number(point.value.out_value.raw()));
+    writer.key("tick");
+    writer.write_i64(static_cast<base::i64>(tick));
+    writer.end_object();
 }
 
 } // namespace
@@ -222,26 +200,25 @@ void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
     if (bytes.empty()) return;
 
     const auto source = json::text(bytes);
-    glz::generic parsed;
-    if (const auto error = glz::read<ReadOpts{}>(parsed, source)) {
-        LOGE() << "Failed to parse automation JSON: " << glz::format_error(error, source);
+    const auto parsed = base::parse_json(source);
+    if (!parsed) {
+        LOGE() << "Failed to parse automation JSON: " << base::format_json_error(parsed.error(), source).view();
         return;
     }
-    if (!parsed.is_array()) {
+    if (!parsed->is_array()) {
         LOGE() << "Automation JSON must contain an array";
         return;
     }
 
     AutomationCurveMap curves;
-    for (const auto &entry : parsed.get_array()) {
+    for (const auto &entry : parsed->as_array()) {
         const AutomationCurveKey key = read_key(entry);
         if (!key.is_valid()) continue;
 
         const auto &points = json::array(json::member(entry, "points"));
         for (const auto &point : points) {
             const auto &tick_field = json::member(point, "tick");
-            const auto *source_tick = tick_field.get_if<double>();
-            if (!source_tick || *source_tick < 0.0) continue;
+            if (!tick_field.is_number() || tick_field.as_f64() < 0.0) continue;
             const auto tick = json::rounded_int(tick_field);
             if (!tick) continue;
 
@@ -257,29 +234,61 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
     auto *budget = muse::io::active_write_budget;
     if (budget && !budget->archive_entry) budget = nullptr;
     // Each point can materialize four fixed decimals of up to 320 bytes,
-    // plus its container and the formatted JSON representation.
-    constexpr std::uint64_t point_workspace = 2 * sizeof(Point) + 8 * 320 + 256;
-    std::vector<Curve> curves;
+    // plus the formatted JSON representation.
+    constexpr std::uint64_t curve_workspace = 512;
+    constexpr std::uint64_t point_workspace = 8 * 320 + 256;
+
+    base::JsonWriter writer(json::k_pretty_archive_opts);
+    writer.begin_array();
     for (const auto &[key, curve] : data.curves()) {
         IF_ASSERT_FAILED(key.is_valid()) { continue; }
 
-        if (budget && !budget->charge(2 * sizeof(Curve))) throw muse::io::WriteBudgetStop{};
-        Curve entry = write_key(key);
+        if (budget && !budget->charge(curve_workspace)) throw muse::io::WriteBudgetStop{};
+        bool has_points = false;
+        for (const auto &[tick, point] : curve) {
+            base::ignore = tick;
+            if (write_generated || !point.generated) {
+                has_points = true;
+                break;
+            }
+            if (budget && !budget->poll()) throw muse::io::WriteBudgetStop{};
+        }
+        if (!has_points) continue;
+
+        writer.begin_object();
+        const auto track = key.track_id();
+        const auto staff = !track ? key.staff_id() : std::nullopt;
+        if (track) {
+            writer.key("instrumentId");
+            writer.write_string(track->instrument_id.to_std_string());
+            writer.key("partId");
+            writer.write_string(track->part_id.to_std_string());
+        }
+        writer.key("points");
+        writer.begin_array();
         for (const auto &[tick, point] : curve) {
             if (write_generated || !point.generated) {
                 if (budget && !budget->charge(point_workspace)) throw muse::io::WriteBudgetStop{};
-                entry.points.push_back(write_point(tick, point));
+                write_point(writer, tick, point);
             } else if (budget && !budget->poll()) {
                 throw muse::io::WriteBudgetStop{};
             }
         }
-        if (!entry.points.empty()) curves.push_back(std::move(entry));
+        writer.end_array();
+        if (staff) {
+            writer.key("staffId");
+            writer.write_string(staff->to_std_string());
+        }
+        writer.key("type");
+        writer.write_string(automation_type_name(key.type));
+        if (staff) {
+            if (const auto voice = key.voice_idx()) {
+                writer.key("voiceId");
+                writer.write_int(static_cast<int>(*voice));
+            }
+        }
+        writer.end_object();
     }
-
-    auto text = glz::write<json::PrettyPrint{}>(curves);
-    if (!text) {
-        LOGE() << "Failed to write automation JSON: " << glz::format_error(text.error());
-        return {};
-    }
-    return json::serialized_bytes(std::move(*text));
+    writer.end_array();
+    return json::serialized_bytes(writer.take());
 }

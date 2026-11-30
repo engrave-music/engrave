@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include <base/algo.h>
 #include <gtest/gtest.h>
 
 #include "model/document.h"
@@ -124,6 +125,9 @@ TEST(MnxModel, RejectsSchemaViolations) {
     // Integers must be integers in range.
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})"));
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 18446744073709551615}, "rest": {}})"));
+    // Fractions have exactly two elements.
+    rejection(with_content(R"({"type": "space", "duration": []})"));
+    rejection(with_content(R"({"type": "space", "duration": [1, 2, 3]})"));
     // Nothing may follow the document.
     rejection(with_content(rest) + " {}");
 }
@@ -144,7 +148,7 @@ TEST(MnxModel, ErrorsAreLocated) {
        "content": [{"duration": {"base": "eighth"}, "rest": {}, "bogus": 1}]})");
     const auto result = model::read_document(text);
     ASSERT_FALSE(result);
-    // glaze reports an unknown key at its first character.
+    // An unknown key is reported at its first character.
     EXPECT_EQ(text.substr(result.error().offset, 5), "bogus") << result.error().message;
     EXPECT_TRUE(result.error().message.starts_with("6:")) << result.error().message;
     EXPECT_NE(result.error().message.find("unknown_key"), std::string::npos) << result.error().message;
@@ -197,7 +201,7 @@ std::vector<std::string> semantic_errors(std::string_view text) {
 }
 
 bool contains(const std::vector<std::string> &pointers, std::string_view pointer) {
-    return std::ranges::find(pointers, pointer) != pointers.end();
+    return base::find(pointers.begin(), pointers.end(), pointer) != pointers.end();
 }
 
 } // namespace
@@ -255,7 +259,10 @@ TEST(MnxIndex, RejectsSemanticErrors) {
     EXPECT_TRUE(contains(semantic_errors(with_content(R"({"type": "tuplet", "inner": {"duration": {"base": "eighth"}, "multiple": 3},
         "outer": {"duration": {"base": "quarter"}, "multiple": 1}, "content": [{"duration": {"base": "half"}, "rest": {}}]})")),
                          "/parts/0/measures/0/sequences/0/content/0"));
-    // Duplicate ids, a staff the part does not have, and a tie to a missing note.
+    // Duplicate ids, duplicate map keys, a staff the part does not have, and a tie to a missing note.
+    EXPECT_TRUE(
+        contains(semantic_errors(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})"),
+                 "/global/sounds/a"));
     EXPECT_TRUE(
         contains(semantic_errors(with_content(
                      R"({"id": "a", "duration": {"base": "half"}, "rest": {}}, {"id": "a", "duration": {"base": "half"}, "rest": {}})")),

@@ -488,19 +488,19 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     // The metadata is the engine's own derivation (title recognition, the tempo and
     // time signature summary, the page and measure counts); only the track list is
     // left out, because it is the audio engine's.
-    const music::SortedJson metadata = music::score_metadata(&score, base::Span<const music::ScoreMetadataTrack>{});
-    const auto text = [&metadata](const char *key) { return base::String(metadata.at(key).get<std::string>()); };
+    const music::Json metadata = music::score_metadata(&score, base::Span<const music::ScoreMetadataTrack>{});
+    const auto text = [&metadata](base::StrView key) { return music::json_as<base::String>(music::json_at(metadata, key)); };
     outline.title = text("title");
     outline.subtitle = text("subtitle");
     outline.composer = text("composer");
     outline.poet = text("poet");
     outline.timesig = text("timesig");
     outline.mscore_version = text("mscoreVersion");
-    outline.file_version = metadata.at("fileVersion").as<base::i32>();
+    outline.file_version = music::json_as<base::i32>(music::json_at(metadata, "fileVersion"));
     outline.pages = current_pages(score, impl_->revision, impl_->engine->font_generation);
-    outline.measure_count = metadata.at("measures").as<base::i32>();
-    outline.key = metadata.at("keysig").as<base::i32>();
-    outline.duration = metadata.at("duration").as<double>();
+    outline.measure_count = music::json_as<base::i32>(music::json_at(metadata, "measures"));
+    outline.key = music::json_as<base::i32>(music::json_at(metadata, "keysig"));
+    outline.duration = music::json_as<double>(music::json_at(metadata, "duration"));
 
     fill_parts(outline, score);
     fill_measures(outline, score);

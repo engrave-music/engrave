@@ -307,9 +307,9 @@ int main(int argc, char **argv) {
         lower.category = lower.name;
         const music::MetadataTrack two_tracks[] = {upper, lower};
         const auto sorted = music::score_metadata(tracks_score, two_tracks)["tracks"];
-        expect(sorted[0]["partId"].get<std::string>() == "2" && sorted[1]["partId"].get<std::string>() == "10",
+        expect(music::json_as<std::string>(sorted[0]["partId"]) == "2" && music::json_as<std::string>(sorted[1]["partId"]) == "10",
                "Metadata track order is not numeric");
-        expect(sorted[0]["vendor"].get<std::string>() == "Actual test vendor" && !sorted[0].contains("soundId") &&
+        expect(music::json_as<std::string>(sorted[0]["vendor"]) == "Actual test vendor" && !sorted[0].contains("soundId") &&
                    !sorted[0].contains("category"),
                "Metadata optional resource fields mismatch");
         for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {

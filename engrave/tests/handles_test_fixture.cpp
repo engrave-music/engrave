@@ -180,12 +180,12 @@ bool written_by_engine(const std::filesystem::path &path) {
 // Translate the historical composition input, including its part/instrument metadata.
 std::string composition_input() {
     const std::string raw = read_text(g_source_root / "tests/data/inputs/golden/created.json");
-    const auto score = music::parse_json<music::Json>(base::StrView(raw.data(), raw.size()));
+    const auto score = music::parse_json(base::StrView(raw.data(), raw.size()));
     if (!score) throw std::runtime_error("invalid created.json");
     const auto escaped = [](const music::Json &value) {
-        return muse::String::from_std_string(value.as<std::string>()).to_xml_escaped().to_std_string();
+        return muse::String::from_std_string(music::json_as<std::string>(value)).to_xml_escaped().to_std_string();
     };
-    const auto &parts = (*score)["parts"].get_array();
+    const auto &parts = (*score)["parts"].as_array();
     std::string xml = "<score-partwise version=\"4.0\"><work><work-title>" + escaped((*score)["title"]) + "</work-title></work><part-list>";
     for (size_t i = 0; i < parts.size(); ++i) {
         const auto id = "P" + std::to_string(i + 1);
@@ -193,7 +193,7 @@ std::string composition_input() {
         xml += to_std(base::format("<score-part id=\"{}\"><part-name>{}</part-name><score-instrument id=\"{}-I1\">"
                                    "<instrument-name>{}</instrument-name></score-instrument><midi-instrument id=\"{}-I1\">"
                                    "<midi-channel>{}</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
-                                   id, name, id, name, id, i < 9 ? i + 1 : i + 2, parts[i]["midiProgram"].as<int>()));
+                                   id, name, id, name, id, i < 9 ? i + 1 : i + 2, music::json_as<int>(parts[i]["midiProgram"])));
     }
     xml += "</part-list>";
     const muse::HashMap<int, base::StrView> types{{120, "16th"}, {240, "eighth"}, {480, "quarter"}, {960, "half"}, {1920, "whole"}};
@@ -201,27 +201,27 @@ std::string composition_input() {
     for (size_t i = 0; i < parts.size(); ++i) {
         xml += to_std(base::format("<part id=\"P{}\">", i + 1));
         int number = 0;
-        for (const auto &measure : parts[i]["measures"].get_array()) {
+        for (const auto &measure : parts[i]["measures"].as_array()) {
             xml += to_std(base::format("<measure number=\"{}\">", ++number));
             if (number == 1) {
                 xml += "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
                        "<clef><sign>G</sign><line>2</line></clef></attributes>";
                 if (i == 0) {
-                    const int tempo = (*score)["tempo"].as<int>();
+                    const int tempo = music::json_as<int>((*score)["tempo"]);
                     xml += to_std(base::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{}"
                                                "</per-minute></metronome></direction-type><sound tempo=\"{}\"/></direction>",
                                                tempo, tempo));
                 }
             }
-            for (const auto &note : measure["notes"].get_array()) {
-                const auto &pitches = note["pitches"].get_array();
-                const int ticks = note["ticks"].as<int>();
+            for (const auto &note : measure["notes"].as_array()) {
+                const auto &pitches = note["pitches"].as_array();
+                const int ticks = music::json_as<int>(note["ticks"]);
                 for (size_t n = 0; n < std::max(size_t{1}, pitches.size()); ++n) {
                     xml += n ? "<note><chord/>" : "<note>";
                     if (pitches.empty())
                         xml += "<rest/>";
                     else {
-                        const int pitch = pitches[n].as<int>();
+                        const int pitch = music::json_as<int>(pitches[n]);
                         xml += to_std(
                             base::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
                                          pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?

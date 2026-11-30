@@ -224,22 +224,26 @@ base::Vec<TemplateInfo> Engine::templates() const {
     const base::String root = fs::join(impl_->state->resources, "templates");
     auto text = fs::read_file_string(fs::join(root, "categories.json"));
     if (!text) return {};
-    const auto parsed = music::parse_json_expected<music::Json>(*text);
-    if (!parsed)
-        throw std::runtime_error("templates/categories.json: " +
-                                 glz::format_error(parsed.error(), std::string_view(text->data(), text->size())));
+    const auto parsed = music::parse_json_expected(*text);
+    if (!parsed) {
+        const base::String formatted = base::format_json_error(parsed.error(), *text);
+        throw std::runtime_error(base::format("templates/categories.json: {}", formatted).c_str());
+    }
     if (!parsed->is_array()) throw std::runtime_error("templates/categories.json: expected a JSON array");
     const auto &categories = *parsed;
     base::Vec<TemplateInfo> result;
-    for (const auto &category : categories.get_array()) {
-        for (const auto &entry : category.at("files").get_array()) {
-            const base::String mscx = fs::join(root, entry.get<std::string>());
+    for (const auto &category : categories.as_array()) {
+        const auto &files = music::json_at(category, "files");
+        if (!files.is_array()) throw std::runtime_error("templates/categories.json: expected category files array");
+        const base::StrView category_title = music::json_as<base::StrView>(music::json_at(category, "title"));
+        for (const auto &entry : files.as_array()) {
+            const base::String mscx = fs::join(root, music::json_as<base::StrView>(entry));
             base::String id = template_id(mscx);
             base::String title = id;
             for (char &c : title) {
                 if (c == '_') c = ' ';
             }
-            result.push_back({base::move(id), base::move(title), base::String(category.at("title").get<std::string>()), mscx});
+            result.push_back({base::move(id), base::move(title), base::String(category_title), mscx});
         }
     }
     return result;

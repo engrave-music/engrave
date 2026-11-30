@@ -3985,31 +3985,33 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
         auto selected = engrave::select_score(master_of(*document), excerpt);
         ASSERT_TRUE(selected);
         const auto legacy = music::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
-        EXPECT_DOUBLE_EQ(positions->page_width, legacy.at("pageSize").at("width").as<double>());
-        EXPECT_DOUBLE_EQ(positions->page_height, legacy.at("pageSize").at("height").as<double>());
+        EXPECT_DOUBLE_EQ(positions->page_width, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "width")));
+        EXPECT_DOUBLE_EQ(positions->page_height, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "height")));
         EXPECT_NEAR(positions->page_width, 9921.2598, 0.1);
         EXPECT_NEAR(positions->page_height, 14031.4961, 0.1);
-        ASSERT_EQ(positions->elements.size(), legacy.at("elements").size());
-        ASSERT_EQ(positions->events.size(), legacy.at("events").size());
+        const auto &legacy_elements = music::json_at(legacy, "elements");
+        const auto &legacy_events = music::json_at(legacy, "events");
+        ASSERT_EQ(positions->elements.size(), legacy_elements.size());
+        ASSERT_EQ(positions->events.size(), legacy_events.size());
         for (std::size_t i = 0; i < positions->elements.size(); ++i) {
             const auto &element = positions->elements[i];
-            const auto &expected = legacy.at("elements")[i];
+            const auto &expected = legacy_elements[i];
             EXPECT_EQ(element.id, static_cast<int>(i));
             EXPECT_GE(element.page, 0);
             EXPECT_LT(element.page, *pages);
-            EXPECT_DOUBLE_EQ(element.x, expected.at("x").as<double>());
-            EXPECT_DOUBLE_EQ(element.y, expected.at("y").as<double>());
-            EXPECT_DOUBLE_EQ(element.sx, expected.at("sx").as<double>());
-            EXPECT_DOUBLE_EQ(element.sy, expected.at("sy").as<double>());
-            EXPECT_EQ(element.page, expected.at("page").as<int>());
+            EXPECT_DOUBLE_EQ(element.x, music::json_as<double>(music::json_at(expected, "x")));
+            EXPECT_DOUBLE_EQ(element.y, music::json_as<double>(music::json_at(expected, "y")));
+            EXPECT_DOUBLE_EQ(element.sx, music::json_as<double>(music::json_at(expected, "sx")));
+            EXPECT_DOUBLE_EQ(element.sy, music::json_as<double>(music::json_at(expected, "sy")));
+            EXPECT_EQ(element.page, music::json_as<int>(music::json_at(expected, "page")));
             if (kind == engrave::PositionKind::SEGMENT) {
                 EXPECT_EQ(element.x, std::trunc(element.x));
                 EXPECT_EQ(element.y, std::trunc(element.y));
             }
         }
         for (std::size_t i = 0; i < positions->events.size(); ++i) {
-            EXPECT_EQ(positions->events[i].elid, legacy.at("events")[i].at("elid").as<int>());
-            EXPECT_EQ(positions->events[i].position, legacy.at("events")[i].at("position").as<int>());
+            EXPECT_EQ(positions->events[i].elid, music::json_as<int>(music::json_at(legacy_events[i], "elid")));
+            EXPECT_EQ(positions->events[i].position, music::json_as<int>(music::json_at(legacy_events[i], "position")));
         }
     }
     EXPECT_EQ(document->revision(), revision);
@@ -4362,9 +4364,9 @@ TEST(Read, MatchesTheSemanticOracle) {
         // one's body under its name, in master order.  Two excerpts of one part name are
         // told apart by their order, which both lists keep.
         std::size_t next = 0;
-        for (const music::Json &listed : dump.at("excerpts").get_array()) {
+        for (const music::Json &listed : music::json_at(dump, "excerpts").as_array()) {
             if (!listed.contains("score")) continue;
-            const std::string name = listed.at("name").get<std::string>();
+            const std::string name = music::json_as<std::string>(music::json_at(listed, "name"));
             while (next < outline->excerpts.size() && outline->excerpts[next].name != name) ++next;
             if (next == outline->excerpts.size()) {
                 ADD_FAILURE() << "the outline has no excerpt named '" << name << "'";
@@ -4374,7 +4376,7 @@ TEST(Read, MatchesTheSemanticOracle) {
             const auto excerpt_outline = document->outline(engrave::ScoreSel{excerpt.id});
             ASSERT_TRUE(excerpt_outline) << excerpt_outline.error().message.c_str();
             muse::BTreeMultiSet<Row> excerpt_expected;
-            oracle_rows(listed.at("score"), excerpt_expected);
+            oracle_rows(music::json_at(listed, "score"), excerpt_expected);
             muse::BTreeMultiSet<Row> excerpt_actual;
             query_rows(read_all(*document, engrave::ScoreSel{excerpt.id}, excerpt_outline->measures.size()), excerpt_actual);
             expect_same_rows(excerpt_expected, excerpt_actual, "the excerpt '" + excerpt.name + "'");
@@ -4398,26 +4400,26 @@ TEST(Read, OutlineDescribesTheScore) {
         ASSERT_TRUE(outline) << outline.error().message.c_str();
 
         // The metadata fields are the engine's own derivation.
-        EXPECT_EQ(outline->title, metadata.at("title").get<std::string>());
-        EXPECT_EQ(outline->subtitle, metadata.at("subtitle").get<std::string>());
-        EXPECT_EQ(outline->composer, metadata.at("composer").get<std::string>());
-        EXPECT_EQ(outline->poet, metadata.at("poet").get<std::string>());
-        EXPECT_EQ(outline->timesig, metadata.at("timesig").get<std::string>());
-        EXPECT_EQ(outline->mscore_version, metadata.at("mscoreVersion").get<std::string>());
-        EXPECT_EQ(outline->file_version, metadata.at("fileVersion").as<int>());
-        EXPECT_EQ(outline->pages, metadata.at("pages").as<int>());
-        EXPECT_EQ(outline->measure_count, metadata.at("measures").as<int>());
-        EXPECT_EQ(outline->key, metadata.at("keysig").as<int>());
-        EXPECT_EQ(outline->duration, metadata.at("duration").as<double>());
+        EXPECT_EQ(outline->title, music::json_as<base::String>(music::json_at(metadata, "title")));
+        EXPECT_EQ(outline->subtitle, music::json_as<base::String>(music::json_at(metadata, "subtitle")));
+        EXPECT_EQ(outline->composer, music::json_as<base::String>(music::json_at(metadata, "composer")));
+        EXPECT_EQ(outline->poet, music::json_as<base::String>(music::json_at(metadata, "poet")));
+        EXPECT_EQ(outline->timesig, music::json_as<base::String>(music::json_at(metadata, "timesig")));
+        EXPECT_EQ(outline->mscore_version, music::json_as<base::String>(music::json_at(metadata, "mscoreVersion")));
+        EXPECT_EQ(outline->file_version, music::json_as<int>(music::json_at(metadata, "fileVersion")));
+        EXPECT_EQ(outline->pages, music::json_as<int>(music::json_at(metadata, "pages")));
+        EXPECT_EQ(outline->measure_count, music::json_as<int>(music::json_at(metadata, "measures")));
+        EXPECT_EQ(outline->key, music::json_as<int>(music::json_at(metadata, "keysig")));
+        EXPECT_EQ(outline->duration, music::json_as<double>(music::json_at(metadata, "duration")));
 
         // Parts and staves are named as the metadata names them, and every id it hands
         // out resolves.
-        const auto &parts = metadata.at("parts");
+        const auto &parts = music::json_at(metadata, "parts");
         ASSERT_EQ(outline->parts.size(), parts.size());
         for (std::size_t i = 0; i < outline->parts.size(); ++i) {
             const engrave::PartInfo &part = outline->parts[i];
-            EXPECT_EQ(part.name, parts[i].at("name").get<std::string>());
-            EXPECT_EQ(part.instrument_id, parts[i].at("instrumentId").get<std::string>());
+            EXPECT_EQ(part.name, music::json_as<base::String>(music::json_at(parts[i], "name")));
+            EXPECT_EQ(part.instrument_id, music::json_as<base::String>(music::json_at(parts[i], "instrumentId")));
             EXPECT_TRUE(document->get(part.id).has_value()) << "the part id does not resolve";
             ASSERT_FALSE(part.staves.empty());
             for (const engrave::StaffInfo &staff : part.staves) {
@@ -4443,11 +4445,11 @@ TEST(Read, OutlineDescribesTheScore) {
         // tick and staff.  The dump's clefs are left out: a clef change is an element
         // of its own that a query reports, and the outline covers time, key and tempo.
         muse::BTreeMultiSet<std::string> expected;
-        for (const music::Json &signature : music::semantic_dump(&master).at("signatures").get_array()) {
-            const std::string type = signature.at("type").get<std::string>();
+        for (const music::Json &signature : music::json_at(music::semantic_dump(&master), "signatures").as_array()) {
+            const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
-            expected.insert(to_std_string(
-                base::format("{} tick={} staff={}", type, signature.at("tick").as<int>(), signature.at("staff").as<std::size_t>())));
+            expected.insert(to_std_string(base::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
+                                                       music::json_as<std::size_t>(music::json_at(signature, "staff")))));
         }
         muse::BTreeMultiSet<std::string> actual;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
@@ -4459,10 +4461,12 @@ TEST(Read, OutlineDescribesTheScore) {
 
         // The tempo markings are the dump's annotations of that type.
         muse::BTreeMultiSet<std::string> expected_tempi;
-        for (const music::Json &annotation : music::semantic_dump(&master).at("annotations").get_array()) {
-            if (annotation.at("type").get<std::string>() != "Tempo") continue;
-            expected_tempi.insert(to_std_string(base::format("tick={} bpm={} text={}", annotation.at("tick").as<int>(),
-                                                             annotation.at("bpm").as<double>(), annotation.at("text").get<std::string>())));
+        for (const music::Json &annotation : music::json_at(music::semantic_dump(&master), "annotations").as_array()) {
+            if (music::json_as<base::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
+            expected_tempi.insert(
+                to_std_string(base::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
+                                           music::json_as<double>(music::json_at(annotation, "bpm")),
+                                           music::json_as<base::StrView>(music::json_at(annotation, "text")))));
         }
         muse::BTreeMultiSet<std::string> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
@@ -7830,7 +7834,7 @@ TEST(Read, S16SemanticArticulationsDistinguishTextTappingAndSymbols) {
         EXPECT_EQ(layout_count(master), before);
         const auto &articulations = dump["events"][0][0][0]["articulations"];
         ASSERT_EQ(articulations.size(), 1u);
-        EXPECT_EQ(articulations[0].get<std::string>(), expected);
+        EXPECT_EQ(music::json_as<std::string>(articulations[0]), expected);
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         EXPECT_TRUE(music::json_equal(dump, music::semantic_dump(&master)));
     }

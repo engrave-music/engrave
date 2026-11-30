@@ -16,7 +16,7 @@ namespace mu::iex::mnxio::model {
 
 // Why a text is not an MNX document: invalid JSON or a schema violation.
 struct ReadError {
-    std::string message;    // glaze's description, with line, column and the offending text
+    std::string message;    // formatted error with line, column and the offending text
     std::size_t offset = 0; // byte offset of the error in the input
 };
 

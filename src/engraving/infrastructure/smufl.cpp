@@ -23,6 +23,8 @@
 
 #include <stdexcept>
 
+#include <base/utility.h>
+
 #include "dom/mscore.h"
 #include "global/btree.h"
 #include "io/file.h"
@@ -73,9 +75,9 @@ bool Smufl::load_glyph_names_json() {
     const auto bytes = file.read_all();
     file.close();
     const auto source = json::text(bytes);
-    const auto glyph_names = glz::read_json<glz::generic>(source);
+    const auto glyph_names = base::parse_json(source, {}, true);
     if (!glyph_names) {
-        LOGE() << "JSON parse error in glyph names file: " << glz::format_error(glyph_names.error(), source);
+        LOGE() << "JSON parse error in glyph names file: " << base::format_json_error(glyph_names.error(), source).view();
         return false;
     }
 
@@ -97,8 +99,7 @@ bool Smufl::load_glyph_names_json() {
         }
 
         bool ok;
-        char32_t code =
-            String::from_std_string(json::get_or_empty<std::string>(json::member(*glyph, "codepoint"))).mid(2).to_u_int(&ok, 16);
+        char32_t code = String::from_std_string(json::std_string(json::member(*glyph, "codepoint"))).mid(2).to_u_int(&ok, 16);
         if (ok) {
             s_sym_id_codes[i].smufl_code = code;
         } else if (MScore::debug_mode) {
@@ -106,7 +107,7 @@ bool Smufl::load_glyph_names_json() {
         }
 
         char32_t alternate_code =
-            String::from_std_string(json::get_or_empty<std::string>(json::member(*glyph, "alternateCodepoint"))).mid(2).to_u_int(&ok, 16);
+            String::from_std_string(json::std_string(json::member(*glyph, "alternateCodepoint"))).mid(2).to_u_int(&ok, 16);
         if (ok) {
             s_sym_id_codes[i].music_sym_block_code = alternate_code;
         } else if (MScore::debug_mode) {
@@ -130,14 +131,15 @@ muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
 
     const auto bytes = fi.read_all();
     const auto source = json::text(bytes);
-    const auto parsed = glz::read_json<json::SortedJson>(source);
+    const auto parsed = base::parse_json(source, {}, true);
     if (!parsed) {
-        LOGE() << "Failed to parse " << fi.file_path() << ": " << glz::format_error(parsed.error(), source);
+        LOGE() << "Failed to parse " << fi.file_path() << ": " << base::format_json_error(parsed.error(), source).view();
         return ranges;
     }
 
     for (const auto &[name, range] : json::object(*parsed)) {
-        const String desc = String::from_std_string(json::get_or_empty<std::string>(json::member(range, "description")));
+        base::ignore = name;
+        const String desc = String::from_std_string(json::std_string(json::member(range, "description")));
         const auto &glyphs = json::array(json::member(range, "glyphs"));
 
         if (glyphs.empty()) {
@@ -145,7 +147,7 @@ muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
         }
         std::vector<SymId> range_symbols;
         for (const auto &glyph : glyphs) {
-            const auto &sym_name = json::get_or_empty<std::string>(glyph);
+            const auto sym_name = json::std_string(glyph);
             SymId sym_id = SymNames::sym_id_by_name(String::from_std_string(sym_name));
             if (sym_id != SymId::NO_SYM) {
                 range_symbols.push_back(sym_id);

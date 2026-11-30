@@ -55,14 +55,11 @@ int main(int argc, char **argv) {
     if (std::string(argv[5]) != "default") options.native_version = argv[5];
     auto result = (*document)->export_score_with_warnings(options);
     const auto &warnings = result ? result->warnings : result.error().export_warnings;
-    music::SortedJson json = music::make_array<music::SortedJson>();
+    music::Json json = music::make_array();
     for (const auto &warning : warnings) {
-        music::SortedJson value{{"code", std::string(warning.code.data(), warning.code.size())},
-                                {"message", std::string(warning.message.data(), warning.message.size())}};
-        if (warning.object)
-            value["object"] = music::SortedJson{{"kind", std::string(warning.object->kind.data(), warning.object->kind.size())},
-                                                {"id", std::string(warning.object->id.data(), warning.object->id.size())}};
-        music::array_push(json, std::move(value));
+        music::Json value = music::sorted_json_obj({{"code", warning.code}, {"message", warning.message}});
+        if (warning.object) value["object"] = music::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}});
+        music::array_push(json, base::move(value));
     }
     std::fprintf(stdout, "%s\n", music::dump_json(json).c_str());
     if (!result) {

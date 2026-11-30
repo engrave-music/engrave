@@ -46,7 +46,7 @@
 
 namespace {
 namespace fs = std::filesystem;
-using Json = music::SortedJson;
+using Json = music::Json;
 
 constexpr std::size_t k_max_score_bytes = 8 * 1024 * 1024;
 
@@ -170,15 +170,18 @@ double seconds_since(base::TimePoint start) { return (base::SteadyClock::now() -
 std::string to_std(base::StrView value) { return std::string(value.data(), value.size()); }
 
 Json track_json(const music::EngineAudioTrackInfo &track) {
-    return Json{
-        {"partId", to_std(track.part_id)},     {"instrumentId", to_std(track.instrument_id)},
-        {"partName", to_std(track.part_name)}, {"instrumentName", to_std(track.instrument_name)},
-        {"chordSymbols", track.chord_symbols}, {"partIndex", track.part_index},
-    };
+    return music::sorted_json_obj({
+        {"partId", to_std(track.part_id)},
+        {"instrumentId", to_std(track.instrument_id)},
+        {"partName", to_std(track.part_name)},
+        {"instrumentName", to_std(track.instrument_name)},
+        {"chordSymbols", track.chord_symbols},
+        {"partIndex", track.part_index},
+    });
 }
 
 Json midi_event_json(const muse::midi::Event &event) {
-    Json json = {{"opcode", event.opcode_string()}};
+    Json json = music::sorted_json_obj({{"opcode", event.opcode_string()}});
     if (!event.is_channel_voice()) {
         return json;
     }
@@ -204,7 +207,7 @@ Json midi_event_json(const muse::midi::Event &event) {
 } // namespace
 
 int main(int argc, char **argv) {
-    Json out = music::make_object<Json>();
+    Json out = music::make_sorted_object();
     out["ok"] = false;
 
     if (argc < 5) {
@@ -257,7 +260,9 @@ int main(int argc, char **argv) {
         out["output"] = to_utf8(output_path_value);
         out["repeats"] = use_repeats_value;
         out["excerptId"] = excerpt_id_value;
-        out["muteParts"] = mute_parts;
+        Json mute_parts_json = music::make_array();
+        for (const int mute_part : mute_parts) music::array_push(mute_parts_json, mute_part);
+        out["muteParts"] = base::move(mute_parts_json);
         out["format"] = audio_format_from_path(output_path_value);
 
         const std::string score_format = score_format_from_path(score_path);
@@ -275,12 +280,12 @@ int main(int argc, char **argv) {
         base::String bootstrap_error;
         const bool engine_ready = music::initialize_engine_audio(context.audio(), soundfont, &bootstrap_error);
         out["engineSeconds"] = seconds_since(engine_start);
-        out["soundfont"] = Json{
+        out["soundfont"] = music::sorted_json_obj({
             {"path", soundfont},
             {"resourceId", to_std(music::engine_soundfont_resource_id(context.audio()))},
             {"uri", to_std(music::engine_soundfont_uri(context.audio()))},
             {"uriRoundTrip", false},
-        };
+        });
         if (!engine_ready) {
             throw std::runtime_error(bootstrap_error.empty() ? "engine initialisation failed" : bootstrap_error.c_str());
         }
@@ -306,7 +311,7 @@ int main(int argc, char **argv) {
         out["trackCount"] = tracks.size();
 
         music::AudioRenderRequest request;
-        request.format = parse_audio_format(out["format"].get<std::string>());
+        request.format = parse_audio_format(music::json_as<std::string>(out["format"]));
         request.output_path = base::String(to_utf8(output_path_value));
         request.excerpt_id = excerpt_id_value;
         request.use_repeats = use_repeats_value;
@@ -324,7 +329,7 @@ int main(int argc, char **argv) {
 
         auto export_start = base::SteadyClock::now();
         std::size_t midi_event_count = 0;
-        std::vector<Json> midi_events;
+        base::JsonArray midi_events;
         if (capture_midi) {
             constexpr std::size_t k_max_midi_events = 1000000;
             midi_events.reserve(4096);
@@ -334,7 +339,7 @@ int main(int argc, char **argv) {
                                                         if (midi_events.size() < k_max_midi_events) {
                                                             Json json = midi_event_json(event);
                                                             json["frame"] = frame;
-                                                            midi_events.push_back(std::move(json));
+                                                            midi_events.push_back(base::move(json));
                                                         }
                                                     });
         }
@@ -350,14 +355,14 @@ int main(int argc, char **argv) {
         out["bytes"] = result.bytes;
         out["ok"] = result.ok;
         out["error"] = to_std(result.error);
-        out["tracks"] = music::make_array<Json>();
+        out["tracks"] = music::make_array();
         for (const music::EngineAudioTrackInfo &track : tracks) {
             music::array_push(out["tracks"], track_json(track));
         }
         out["midiEventTotal"] = midi_event_count;
         out["midiEventsTruncated"] = midi_event_count > midi_events.size();
         if (capture_midi) {
-            out["midiEvents"] = std::move(midi_events);
+            out["midiEvents"] = Json(base::move(midi_events));
         }
         out["peakWorkingSetBytes"] = peak_working_set_bytes();
         out["peakWorkingSetMiB"] = peak_working_set_bytes() / (1024.0 * 1024.0);
@@ -366,5 +371,5 @@ int main(int argc, char **argv) {
     }
 
     std::cout << music::dump_json(out, 2) << '\n';
-    return out["ok"].get<bool>() ? 0 : 1;
+    return music::json_as<bool>(out["ok"]) ? 0 : 1;
 }

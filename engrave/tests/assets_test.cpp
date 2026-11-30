@@ -201,20 +201,20 @@ int main(int argc, char **argv) {
         expect(thread_rejected && engine_thread_rejected, "Font service accepted wrong thread");
         const auto active = assets.fonts();
         expect(active.back().content_hash == info.content_hash, "Font fingerprint changed");
-        music::SortedJson result = {{"status", "passed"},
-                                    {"family", family},
-                                    {"id", info.id},
-                                    {"contentHash", info.content_hash.c_str()},
-                                    {"cachedPath", info.path.c_str()},
-                                    {"before", before},
-                                    {"after", after},
-                                    {"bold", info.bold},
-                                    {"boldOnlyFamily", bold_only_family},
-                                    {"boldAdvance", bold_advance},
-                                    {"sourceBytes", bytes.size()},
-                                    {"immutableCopy", true},
-                                    {"caseInsensitive", true},
-                                    {"wrongThreadRejected", true}};
+        music::Json result = music::sorted_json_obj({{"status", "passed"},
+                                                     {"family", family},
+                                                     {"id", info.id},
+                                                     {"contentHash", info.content_hash.c_str()},
+                                                     {"cachedPath", info.path.c_str()},
+                                                     {"before", before},
+                                                     {"after", after},
+                                                     {"bold", info.bold},
+                                                     {"boldOnlyFamily", bold_only_family},
+                                                     {"boldAdvance", bold_advance},
+                                                     {"sourceBytes", bytes.size()},
+                                                     {"immutableCopy", true},
+                                                     {"caseInsensitive", true},
+                                                     {"wrongThreadRejected", true}});
         if (argc == 5) {
             const auto sound_bytes = read(std::filesystem::u8path(argv[4]));
             const auto sound_input = out / "mutable-input.sf2";
@@ -253,11 +253,11 @@ int main(int argc, char **argv) {
             });
             wrong.join();
             expect(wrong_thread, "SoundFont accepted wrong owner thread");
-            result["soundfont"] = music::SortedJson{{"cachedPath", sound.path.c_str()},
-                                                    {"contentHash", sound.content_hash.c_str()},
-                                                    {"sourceBytes", sound_bytes.size()},
-                                                    {"invalidRejected", true},
-                                                    {"immutableCopy", true}};
+            result["soundfont"] = music::sorted_json_obj({{"cachedPath", sound.path.c_str()},
+                                                          {"contentHash", sound.content_hash.c_str()},
+                                                          {"sourceBytes", sound_bytes.size()},
+                                                          {"invalidRejected", true},
+                                                          {"immutableCopy", true}});
         }
         if (argc == 5) {
             auto &audio = context.audio();
@@ -293,12 +293,12 @@ int main(int argc, char **argv) {
         assets.shutdown();
         expect(std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Outstanding lease lost its font file");
         if (result.contains("soundfont"))
-            expect(std::filesystem::exists(std::filesystem::u8path(result["soundfont"]["cachedPath"].get<std::string>())),
+            expect(std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>(result["soundfont"]["cachedPath"]))),
                    "Outstanding lease lost its SoundFont file");
         lease.reset();
         expect(!std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Font cache survived runtime shutdown");
         if (result.contains("soundfont"))
-            expect(!std::filesystem::exists(std::filesystem::u8path(result["soundfont"]["cachedPath"].get<std::string>())),
+            expect(!std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>(result["soundfont"]["cachedPath"]))),
                    "SoundFont cache survived runtime shutdown");
         public_engine.reset();
         expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");

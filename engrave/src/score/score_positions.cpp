@@ -122,32 +122,32 @@ base::Optional<base::Pair<double, double>> visit_score_positions(mu::engraving::
     return base::Pair{page->width(), page->height()};
 }
 
-SortedJson score_positions(mu::engraving::Score *score, bool segments) {
-    SortedJson elements = make_array<SortedJson>();
-    SortedJson events = make_array<SortedJson>();
+Json score_positions(mu::engraving::Score *score, bool segments) {
+    Json elements = make_array();
+    Json events = make_array();
 
     const auto [width, height] = *visit_score_positions(
         score, segments,
         {[&](int id, double x, double y, double width, double height, int page) {
              if (segments) {
-                 array_push(elements, SortedJson{{"id", id},
-                                                 {"x", static_cast<int>(x)},
-                                                 {"y", static_cast<int>(y)},
-                                                 {"sx", width},
-                                                 {"sy", height},
-                                                 {"page", page}});
+                 array_push(elements, sorted_json_obj({{"id", id},
+                                                       {"x", static_cast<int>(x)},
+                                                       {"y", static_cast<int>(y)},
+                                                       {"sx", width},
+                                                       {"sy", height},
+                                                       {"page", page}}));
              } else {
-                 array_push(elements, SortedJson{{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}});
+                 array_push(elements, sorted_json_obj({{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}}));
              }
              return true;
          },
          [&](int id, int time) {
-             array_push(events, SortedJson{{"elid", id}, {"position", time}});
+             array_push(events, sorted_json_obj({{"elid", id}, {"position", time}}));
              return true;
          }},
         true);
-    SortedJson result = make_object<SortedJson>();
-    result["pageSize"] = SortedJson{{"width", width}, {"height", height}};
+    Json result = make_sorted_object();
+    result["pageSize"] = sorted_json_obj({{"width", width}, {"height", height}});
     result["elements"] = base::move(elements);
     result["events"] = base::move(events);
     return result;

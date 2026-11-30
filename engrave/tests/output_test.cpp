@@ -137,14 +137,14 @@ base::Vec<base::u8> with_lf_newlines(const base::Vec<base::u8> &data) {
     return result;
 }
 
-music::SortedJson load_goldens() {
+music::Json load_goldens() {
     std::filesystem::path path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests" / golden_file_name;
     const char *env = std::getenv("ENGRAVE_RENDER_GOLDENS");
     if (env) path = std::filesystem::u8path(env);
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("cannot read the render goldens in '" + path.string() + "'");
     const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-    auto goldens = music::parse_json<music::SortedJson>(text);
+    auto goldens = music::parse_sorted_json(text);
     if (!goldens) throw std::runtime_error("the render goldens are not JSON");
     return base::move(*goldens);
 }
@@ -209,50 +209,50 @@ TEST(Output, CapabilitiesListTheRenderAndAudioFormats) {
 // The render golden comparison: every fixture of render_goldens.json, rendered with
 // the options (144 dpi, transparent PNG, no page background, all pages).
 TEST(Output, RenderMatchesTheA2Goldens) {
-    const music::SortedJson goldens = music::test::load_goldens().at("fixtures");
+    const music::Json goldens = music::json_at(music::test::load_goldens(), "fixtures");
     const std::string platform = music::test::platform_name();
     int compared = 0;
-    for (const auto &[name, platforms] : goldens.get_object()) {
+    for (const auto &[name, platforms] : goldens.as_object()) {
         if (!platforms.contains(platform)) continue;
         music::test::OpenedScore opened = music::test::open(name);
-        ASSERT_TRUE(opened.document) << "the corpus has no " << name << " (pass --corpus=<directory>)";
+        ASSERT_TRUE(opened.document) << "the corpus has no " << name.c_str() << " (pass --corpus=<directory>)";
         engrave::Document &document = *opened.document;
-        const auto &golden = platforms.at(platform);
+        const auto &golden = music::json_at(platforms, platform);
 
         const auto count = document.page_count();
-        ASSERT_TRUE(count) << name << ": " << count.error().message.c_str();
-        EXPECT_EQ(*count, golden.at("pdf").as<base::i32>()) << name << ": page count";
+        ASSERT_TRUE(count) << name.c_str() << ": " << count.error().message.c_str();
+        EXPECT_EQ(*count, music::json_as<base::i32>(music::json_at(golden, "pdf"))) << name.c_str() << ": page count";
 
         engrave::RenderOptions options;
         options.format = engrave::RenderFormat::SVG;
         const auto svg = document.render(options);
-        ASSERT_TRUE(svg) << name << ": " << svg.error().message.c_str();
-        const auto &pages = golden.at("svg");
-        ASSERT_EQ(svg->pages.size(), pages.size()) << name << ": rendered pages";
+        ASSERT_TRUE(svg) << name.c_str() << ": " << svg.error().message.c_str();
+        const auto &pages = music::json_at(golden, "svg");
+        ASSERT_EQ(svg->pages.size(), pages.size()) << name.c_str() << ": rendered pages";
         for (base::usize page = 0; page < svg->pages.size(); ++page) {
             EXPECT_EQ(music::test::sha256_hex(music::test::bytes_of(music::test::with_lf_newlines(svg->pages[page]))),
-                      base::String(pages[page].get<std::string>()))
-                << name << ": page " << page << " SVG differs from the render golden";
+                      music::json_as<base::String>(pages[page]))
+                << name.c_str() << ": page " << page << " SVG differs from the render golden";
         }
 
         options.format = engrave::RenderFormat::PNG;
         const auto png = document.render(options);
-        ASSERT_TRUE(png) << name << ": " << png.error().message.c_str();
+        ASSERT_TRUE(png) << name.c_str() << ": " << png.error().message.c_str();
         ASSERT_EQ(png->pages.size(), svg->pages.size());
         base::String error;
         const auto image = music::test::decode_png(music::test::bytes_of(png->pages.front()), error);
-        ASSERT_TRUE(image) << name << ": " << error.c_str();
-        const auto &expected = golden.at("png");
-        EXPECT_EQ(image->width, expected.at("width").as<base::u32>()) << name << ": PNG width";
-        EXPECT_EQ(image->height, expected.at("height").as<base::u32>()) << name << ": PNG height";
-        EXPECT_EQ(music::test::sha256_hex(image->rgba), base::String(expected.at("sha256").get<std::string>()))
-            << name << ": the RGBA pixels differ from the render golden";
+        ASSERT_TRUE(image) << name.c_str() << ": " << error.c_str();
+        const auto &expected = music::json_at(golden, "png");
+        EXPECT_EQ(image->width, music::json_as<base::u32>(music::json_at(expected, "width"))) << name.c_str() << ": PNG width";
+        EXPECT_EQ(image->height, music::json_as<base::u32>(music::json_at(expected, "height"))) << name.c_str() << ": PNG height";
+        EXPECT_EQ(music::test::sha256_hex(image->rgba), music::json_as<base::String>(music::json_at(expected, "sha256")))
+            << name.c_str() << ": the RGBA pixels differ from the render golden";
 
         options.format = engrave::RenderFormat::PDF;
         const auto pdf = document.render(options);
-        ASSERT_TRUE(pdf) << name << ": " << pdf.error().message.c_str();
+        ASSERT_TRUE(pdf) << name.c_str() << ": " << pdf.error().message.c_str();
         ASSERT_FALSE(pdf->document.empty());
-        EXPECT_EQ(music::test::as_text(pdf->document).substr(0, 5), "%PDF-") << name << ": not a PDF";
+        EXPECT_EQ(music::test::as_text(pdf->document).substr(0, 5), "%PDF-") << name.c_str() << ": not a PDF";
         ++compared;
     }
     EXPECT_GE(compared, 3) << "no fixture was compared";
