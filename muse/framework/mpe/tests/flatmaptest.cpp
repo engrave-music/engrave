@@ -746,10 +746,19 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     static_assert(!std::is_constructible_v<FnRef<int(int) const>, FnRef<int(int)>>);
     static_assert(!std::is_constructible_v<FnRef<int(int) noexcept>, FnRef<int(int)>>);
 
-    // Dangling reference-to-temporary returns and direct callable re-assignment are rejected.
+    // Dangling reference-to-temporary returns, raw member pointers, and direct callable re-assignment are rejected.
+    struct MemberProbe {
+        int value = 0;
+
+        int bump(int x) const { return value + x; }
+    };
+
     auto returns_value = []() -> int { return 5; };
     static_assert(!std::is_constructible_v<FnRef<const int &()>, decltype(returns_value)>);
     static_assert(!std::is_constructible_v<UniqueFn<const int &()>, decltype(returns_value)>);
+    static_assert(!std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, decltype(&MemberProbe::bump)>);
+    static_assert(!std::is_constructible_v<FnRef<int(const MemberProbe &)>, decltype(&MemberProbe::value)>);
+    static_assert(std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, NontypeT<&MemberProbe::bump>>);
     static_assert(!std::is_assignable_v<FnRef<int(int)>, decltype(free_add_one)>);
 
     FnRef<int(int)> empty_ref;

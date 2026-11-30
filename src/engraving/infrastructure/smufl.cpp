@@ -21,6 +21,8 @@
  */
 #include "smufl.h"
 
+#include <stdexcept>
+
 #include "dom/mscore.h"
 #include "global/btree.h"
 #include "io/file.h"
@@ -38,9 +40,21 @@ namespace json = muse::json;
 base::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 muse::BTreeMap<String, std::vector<SymId>> Smufl::s_ranges;
 
-const Smufl::Code Smufl::code(SymId id) { return s_sym_id_codes[static_cast<size_t>(id)]; }
+const Smufl::Code Smufl::code(SymId id) {
+    const auto idx = static_cast<size_t>(id);
+    if (idx >= s_sym_id_codes.size()) {
+        throw std::out_of_range("Smufl::code");
+    }
+    return s_sym_id_codes[idx];
+}
 
-char32_t Smufl::smufl_code(SymId id) { return s_sym_id_codes[static_cast<size_t>(id)].smufl_code; }
+char32_t Smufl::smufl_code(SymId id) {
+    const auto idx = static_cast<size_t>(id);
+    if (idx >= s_sym_id_codes.size()) {
+        throw std::out_of_range("Smufl::smufl_code");
+    }
+    return s_sym_id_codes[idx].smufl_code;
+}
 
 bool Smufl::init() {
     const bool ok = load_glyph_names_json();

@@ -14,14 +14,47 @@ namespace muse {
 
 namespace detail {
 
-// Rejects std::reference_wrapper<UniqueFn<SameSig>> (and const) to avoid libc++
-// reference_wrapper converting-constructor constraint recursion.
+template <class T>
+inline constexpr bool is_fn_ref_v = false;
+
+template <class S>
+inline constexpr bool is_fn_ref_v<FnRef<S>> = true;
+
+template <class F>
+concept NullableCallable = base::is_pointer_v<base::remove_cvref_t<F>> || base::is_member_pointer_v<base::remove_cvref_t<F>> ||
+                           requires { typename base::remove_cvref_t<F>::is_nullable_callable; };
+
+template <class R, class F, class... Args>
+consteval bool valid_callable_return() {
+    if constexpr (base::is_void_v<R>) {
+        return true;
+    } else {
+        using Result = base::invoke_result_t<F, Args...>;
+        return !base::reference_converts_from_temporary_v<R, Result>;
+    }
+}
+
+template <class R, class F, class... Args>
+constexpr R invoke_r_or_void(F &&fn, Args &&...args) {
+    if constexpr (base::is_void_v<R>) {
+        base::invoke(base::forward<F>(fn), base::forward<Args>(args)...);
+    } else {
+        return base::invoke(base::forward<F>(fn), base::forward<Args>(args)...);
+    }
+}
+
+// Rejects reference_wrapper<UniqueFn<SameSig>> (and const) via a structural .get() check
+// to avoid libc++ reference_wrapper converting-constructor constraint recursion without <functional>.
 template <class T, class Self>
 inline constexpr bool is_self_ref_wrapper_v = false;
 
 template <class T, class Self>
-    requires base::detail::RefWrapper<T>
-inline constexpr bool is_self_ref_wrapper_v<T, Self> = base::is_same_v<base::remove_cv_t<typename T::type>, Self>;
+    requires requires(const T &w) {
+        typename T::type;
+        requires base::is_same_v<base::remove_cv_t<typename T::type>, Self>;
+        requires base::is_same_v<decltype(w.get()), typename T::type &>;
+    }
+inline constexpr bool is_self_ref_wrapper_v<T, Self> = true;
 
 template <class R, bool IsConst, bool IsNoexcept, class... Args>
 struct UniqueFnBase {
@@ -150,7 +183,7 @@ protected:
 
         using Decayed = base::decay_t<F>;
         if constexpr (fits_inline<Decayed>) {
-            base::detail::construct_at(reinterpret_cast<Decayed *>(buf_), base::forward<F>(fn));
+            ::new (static_cast<void *>(buf_)) Decayed(base::forward<F>(fn));
         } else {
             void *ptr = ::new Decayed(base::forward<F>(fn));
             std::memcpy(buf_, &ptr, sizeof(ptr));

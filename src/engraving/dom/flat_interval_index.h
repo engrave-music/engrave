@@ -68,9 +68,19 @@ public:
         items_ = base::move(items);
         tree_.clear();
         cap_ = 0;
+        max_trim_ = 0;
 
         if (items_.empty()) {
             return;
+        }
+
+        for (const Interval &iv : items_) {
+            if (iv.stop < iv.start) {
+                const base::u64 gap = static_cast<base::u64>(iv.start) - static_cast<base::u64>(iv.stop);
+                if (gap > max_trim_) {
+                    max_trim_ = gap;
+                }
+            }
         }
 
         const auto less_iv = [](const Interval &a, const Interval &b) {
@@ -79,7 +89,7 @@ public:
         const size_t n = items_.size();
         constexpr size_t kRun = 16;
         for (size_t offset = 0; offset < n; offset += kRun) {
-            base::detail::insertion_sort(items_.begin() + offset, items_.begin() + base::min(offset + kRun, n), less_iv);
+            base::insertion_sort(items_.begin() + offset, items_.begin() + base::min(offset + kRun, n), less_iv);
         }
         if (n > kRun) {
             IntervalList scratch;
@@ -132,6 +142,7 @@ public:
         items_.clear();
         tree_.clear();
         cap_ = 0;
+        max_trim_ = 0;
     }
 
     bool empty() const noexcept { return items_.empty(); }
@@ -208,8 +219,15 @@ public:
             return;
         }
 
+        Scalar upper_start = stop;
+        if (max_trim_ > 0) {
+            constexpr Scalar max_scalar = std::numeric_limits<Scalar>::max();
+            const base::u64 headroom = static_cast<base::u64>(max_scalar) - static_cast<base::u64>(stop);
+            upper_start = max_trim_ >= headroom ? max_scalar : static_cast<Scalar>(static_cast<base::u64>(stop) + max_trim_);
+        }
+
         const auto lo = base::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
-        for (auto it = lo; it != items_.end() && it->start <= stop; ++it) {
+        for (auto it = lo; it != items_.end() && it->start <= upper_start; ++it) {
             if (it->stop <= stop) {
                 out.push_back(*it);
             }
@@ -232,6 +250,7 @@ private:
     IntervalList items_;
     std::vector<Scalar> tree_;
     size_t cap_ = 0;
+    base::u64 max_trim_ = 0;
 };
 
 } // namespace mu::engraving

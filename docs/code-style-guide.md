@@ -32,14 +32,14 @@ using f32 = float;
 using f64 = double;
 ```
 
-Use `std::string`, `std::string_view`, and `std::span` for text and contiguous slices. External public library headers under `engrave/include/engrave/` stay self-contained on standard C++ headers unless those aliases are exported in the `engrave` namespace.
+Use `base::StrView`, `base::Span`, `base::Array`, `base::Optional`, `base::Expected`, and `base::FnRef` from `engrave-music/base` (`@base`, `<base/...>`) in headers to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`) into every translation unit; use `std::string` / `std::vector` / `amc::vector` for owned buffers. Public `engrave/include/engrave/` headers stay minimal and C++-standard-compatible plus `@base` (`<engrave/fn.h>`, `<engrave/export_warning.h>`) and `<engrave/fs.h>` with no JSON, container, or engine-internal leaks.
 
 ## Structs and Data Layout
 
 Always use `struct`, do not use `class` for custom types. This avoids `public:` boilerplate in struct definitions and inheritance lists.
 
 - **Separate data from behavior**: Keep data as plain `struct` definitions with free functions or focused systems rather than monolithic stateful OOP hierarchies.
-- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership or flat storage works. Avoid copies on hot paths by passing views (`std::string_view`, `std::span`) or references.
+- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership or flat storage works. Avoid copies on hot paths by passing views (`base::StrView`, `base::Span`, `std::string_view`, `std::span`) or references.
 - **Data-oriented layout and typed pools**: Prefer homogeneous contiguous typed pools (`amc::vector`, `std::vector`, or segmented slab pools when pointer stability is required) referenced by compact integer indices, spans, or tagged handles — over both pointer-chasing node graphs and heterogeneous polymorphic arrays (`std::vector<std::variant<...>>` or `std::vector<dyn::Box<...>>`). Typed pools eliminate cross-type padding, keep per-type passes cache-dense, cut allocator fragmentation, and keep consumer headers decoupled from concrete entity definitions.
 
 ## Polymorphism and Callables
@@ -52,7 +52,7 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
 - **Single-signature callables**:
   - **Non-storing inline callbacks**: When a callback does not cross a compilation boundary and is not stored, prefer a template parameter (`template <class Fn>`).
   - **Non-owning synchronous callbacks**: Use `muse::FnRef<Sig>` (`"global/fn.h"`) internally or `engrave::FnRef<Sig>` (`<engrave/fn.h>`) in public APIs — a 16-byte trivially copyable view with zero heap allocation and no `<dyn/dyn.h>` include.
-  - **Owning stored callbacks**: Use `muse::UniqueFn<Sig>` (`"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers stay self-contained on standard C++ and `<engrave/fn.h>` / `<engrave/fs.h>` (no third-party header dependencies, no `std::function`, and no `<filesystem>`).
+  - **Owning stored callbacks**: Use `muse::UniqueFn<Sig>` (`"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers rely only on lean standard C++ headers, `@base` (re-exported via `<engrave/fn.h>`), and `<engrave/fs.h>` — never `std::function`, `<filesystem>`, JSON, or third-party container headers.
 
 ## Containers and JSON
 
@@ -89,7 +89,7 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 
 ## Unused Values, Assertions, and Error Handling
 
-- **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `std::ignore = expr;`, never `(void)` casts.
+- **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `base::ignore = expr;` (or `std::ignore = expr;` when `<tuple>` is already included), never `(void)` casts.
 - **Assertions and panic**: Use `<cassert>` `assert(...)` for internal preconditions checked in debug builds, `std::unreachable()` for impossible branches, and small local `check(condition, message)` / `panic(message)` helpers for invariants that must stay checked in release builds.
 - **Error handling**: Distinguish the 3 kinds of failures by asking who can act on the failure:
   - **Expected failures** (invalid arguments, malformed score/JSON input, unknown IDs, resource limits): the immediate caller acts on it — return `std::expected` (`Result<T>`), never throw.

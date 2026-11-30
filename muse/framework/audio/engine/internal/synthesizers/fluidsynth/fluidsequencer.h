@@ -168,14 +168,13 @@ protected:
     }
 
     //! The bounded stable sort of design 4.4 over any trivially copyable buffer, ordered by key(entry): each
-    //! small run is stably insertion-sorted, then runs are merged bottom-up with ties to the lower run, polling
-    //! every k_sort_block_size merge steps. Equals std::stable_sort. Returns false when
-    //! cancelled, with the buffer in an unspecified order
+    //! k_sort_block_size block is stably sorted, then blocks are merged bottom-up with ties to the lower run,
+    //! polling between blocks and every k_sort_block_size merge steps. Equals std::stable_sort. Returns false
+    //! when cancelled, with the buffer in an unspecified order.
     template <class T, class Key>
     static bool bounded_stable_sort_by(Buf<T> &events, Key &&key) {
         OfflineCancellation::SequencerScope phase;
         constexpr std::uint32_t k_block_size = k_sort_block_size;
-        constexpr std::uint32_t k_run_size = 32;
         if (OfflineCancellation::requested()) {
             return false;
         }
@@ -186,29 +185,29 @@ protected:
 
         const auto by_key = [&key](const T &lhs, const T &rhs) { return key(lhs) < key(rhs); };
 
-        for (std::uint32_t offset = 0; offset < total; offset += k_run_size) {
-            if (offset > 0 && (offset % k_block_size) == 0 && OfflineCancellation::requested()) {
+        Buf<T> scratch;
+        const std::uint32_t initial_scratch = base::min(total, k_block_size);
+        reserve_checked(scratch, total > k_block_size ? total : initial_scratch);
+        scratch.resize(initial_scratch);
+
+        for (std::uint32_t offset = 0; offset < total;) {
+            if (offset > 0 && OfflineCancellation::requested()) {
                 return false;
             }
-            const std::uint32_t run_end = offset + base::min(total - offset, k_run_size);
-            base::detail::insertion_sort(events.begin() + offset, events.begin() + run_end, by_key);
+            const std::uint32_t block_end = next_sort_block_end(offset, total);
+            base::stable_sort(events.begin() + offset, events.begin() + block_end, scratch.begin(), by_key);
+            offset = block_end;
         }
 
         if (OfflineCancellation::requested()) {
             return false;
         }
-        if (total <= k_run_size) {
+        if (total <= k_block_size) {
             return true;
         }
 
-        Buf<T> scratch;
-        reserve_checked(scratch, total);
-        if (OfflineCancellation::requested()) {
-            return false;
-        }
-
         std::uint32_t merge_steps = 0;
-        for (std::uint64_t width = k_run_size; width < total; width *= 2) {
+        for (std::uint64_t width = k_block_size; width < total; width *= 2) {
             scratch.clear();
             for (std::uint64_t left = 0; left < total; left += 2 * width) {
                 const auto mid = static_cast<std::uint32_t>(base::min<std::uint64_t>(left + width, total));
@@ -324,9 +323,9 @@ protected:
                     plan.back().first = first;
                 }
                 plan.back().count = checked_grow<TimedMidiEvent>(plan.back().count, count);
-                (void) checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
+                base::ignore = checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
             } else {
-                (void) checked_grow<TimedMidiEvent>(first, count);
+                base::ignore = checked_grow<TimedMidiEvent>(first, count);
                 emplace_checked(plan, ChunkSlice{at, first, count, stream});
             }
         }

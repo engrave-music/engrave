@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cassert>
+#include <stdexcept>
 #include <vector>
 
 #include <base/array.h>
@@ -98,22 +99,30 @@ public:
     Measure *first_measure() const;
 
     Text *header_text(int index) const {
-        assert(index >= 0 && static_cast<base::usize>(index) < header_texts_.size());
+        if (index < 0 || static_cast<base::usize>(index) >= header_texts_.size()) {
+            throw std::out_of_range("Page::header_text");
+        }
         return header_texts_[static_cast<base::usize>(index)];
     }
 
     Text *footer_text(int index) const {
-        assert(index >= 0 && static_cast<base::usize>(index) < footer_texts_.size());
+        if (index < 0 || static_cast<base::usize>(index) >= footer_texts_.size()) {
+            throw std::out_of_range("Page::footer_text");
+        }
         return footer_texts_[static_cast<base::usize>(index)];
     }
 
     void set_header_text(int index, Text *t) {
-        assert(index >= 0 && static_cast<base::usize>(index) < header_texts_.size());
+        if (index < 0 || static_cast<base::usize>(index) >= header_texts_.size()) {
+            throw std::out_of_range("Page::set_header_text");
+        }
         header_texts_[static_cast<base::usize>(index)] = t;
     }
 
     void set_footer_text(int index, Text *t) {
-        assert(index >= 0 && static_cast<base::usize>(index) < footer_texts_.size());
+        if (index < 0 || static_cast<base::usize>(index) >= footer_texts_.size()) {
+            throw std::out_of_range("Page::set_footer_text");
+        }
         footer_texts_[static_cast<base::usize>(index)] = t;
     }
 

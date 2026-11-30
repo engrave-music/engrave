@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <stdexcept>
+
 #include <base/array.h>
 
 #include "../types/types.h"
@@ -81,9 +83,19 @@ struct TextStyle {
 
     const auto &operator[](size_t i) const { return properties[i]; }
 
-    auto &at(size_t i) { return properties[i]; }
+    auto &at(size_t i) {
+        if (i >= properties.size()) {
+            throw std::out_of_range("TextStyle::at");
+        }
+        return properties[i];
+    }
 
-    const auto &at(size_t i) const { return properties[i]; }
+    const auto &at(size_t i) const {
+        if (i >= properties.size()) {
+            throw std::out_of_range("TextStyle::at");
+        }
+        return properties[i];
+    }
 };
 
 const TextStyle *text_style(TextStyleType);

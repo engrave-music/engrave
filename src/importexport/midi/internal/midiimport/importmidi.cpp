@@ -211,15 +211,20 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
             MidiChord chord = chords[voice].event(id);
             // correct voice because it can be changed during tuplet detection
             set_chord_voice(chord, int(voice), tuplets[voice]);
-            if (chord.is_in_tuplet) {
-                mtrack.update_tuplet(chord.tuplet, tuplets[voice]);
-            }
-            for (auto &note : chord.notes) {
-                if (note.is_in_tuplet) {
-                    mtrack.update_tuplet(note.tuplet, tuplets[voice]);
-                }
-            }
             mtrack.chords.insert(chords[voice].tick(id), std::move(chord));
+        }
+    }
+    for (MidiEventId id = mtrack.chords.first(); id; id = mtrack.chords.next(id)) {
+        MidiChord &chord = mtrack.chords.event(id);
+        const auto voice = static_cast<size_t>(chord.voice);
+        assert(voice < drum_voice_count);
+        if (chord.is_in_tuplet) {
+            mtrack.update_tuplet(chord.tuplet, tuplets[voice]);
+        }
+        for (auto &note : chord.notes) {
+            if (note.is_in_tuplet) {
+                mtrack.update_tuplet(note.tuplet, tuplets[voice]);
+            }
         }
     }
     // note: temporary local tuplets and chords are deleted here

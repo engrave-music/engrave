@@ -119,10 +119,9 @@ MTrack &get_new_track(muse::BTreeMap<int, MTrack> &new_tracks, const MTrack &dru
     if (new_track_it == new_tracks.end()) {
         new_track_it = new_tracks.insert({pitch, drum_track}).first;
         MTrack &new_track = new_track_it->second;
-        // chords are copied and then cleared -
-        // not very efficient way but it's more safe for possible
-        // future additions of new fields in MTrack
-        new_track.chords.clear();
+        // Rebind to a fresh empty timeline so per-pitch tracks do not retain
+        // copied slot pages from drum_track.chords.
+        new_track.chords = {};
         new_track.name = engraving::sm_drumset->name(pitch);
 
         assert(new_track.tuplets.empty());

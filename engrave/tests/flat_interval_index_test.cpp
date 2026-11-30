@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -105,15 +106,28 @@ TEST(FlatIntervalIndex, TrimmedInvertedIntervalsPreserveClosedSemantics) {
     trimmed.stop = 99;
     trimmed.value = 7;
 
+    Interval early(0, 1, 6);
     Interval normal(100, 150, 8);
-    Index idx({trimmed, normal});
+    Index idx({early, trimmed, normal});
 
     EXPECT_EQ(idx.find_overlapping(99, 100), (IntervalList{trimmed, normal}));
     EXPECT_EQ(idx.find_overlapping(100, 120), (IntervalList{normal}));
     EXPECT_EQ(idx.find_overlapping(90, 99), IntervalList{});
+    EXPECT_EQ(idx.find_contained(99, 99), (IntervalList{trimmed}));
+    EXPECT_EQ(idx.find_contained(90, 99), (IntervalList{trimmed}));
     EXPECT_EQ(idx.find_contained(99, 100), (IntervalList{trimmed}));
     EXPECT_EQ(idx.find_contained(101, 150), IntervalList{});
     EXPECT_EQ(idx.find_contained(100, 150), (IntervalList{trimmed, normal}));
+
+    // Overflow-safe bound near INT_MAX with a trimmed interval.
+    constexpr int kMax = std::numeric_limits<int>::max();
+    Interval near_max;
+    near_max.start = kMax;
+    near_max.stop = kMax - 1;
+    near_max.value = 9;
+    Index max_idx({near_max});
+    EXPECT_EQ(max_idx.find_contained(kMax - 1, kMax - 1), (IntervalList{near_max}));
+    EXPECT_EQ(max_idx.find_contained(kMax - 2, kMax), (IntervalList{near_max}));
 }
 
 TEST(FlatIntervalIndex, DeepOverlappingLongSpanPastManyShortSpans) {

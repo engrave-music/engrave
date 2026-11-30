@@ -20,7 +20,7 @@ struct SortedTable {
             entries[i] = base::move(values[i]);
         }
         auto comp = [](const auto &a, const auto &b) { return base::Less{}(a.first, b.first); };
-        base::detail::insertion_sort(entries.begin(), entries.end(), comp);
+        base::insertion_sort(entries.begin(), entries.end(), comp);
     }
 
     auto cend() const { return entries.end(); }

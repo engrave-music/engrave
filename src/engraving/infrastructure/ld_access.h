@@ -47,18 +47,14 @@ enum class LdAccess : unsigned char {
     }
 
 #else
-#define LD_CONDITION(val) (void) (val);
+#define LD_CONDITION(val) ::base::ignore = (val);
 #endif
 
 // mark as independent
 #define LD_INDEPENDENT
 
 namespace detail {
-template <typename T>
-inline constexpr bool is_scalar_v =
-    base::is_arithmetic_v<T> || base::is_enum_v<T> || base::is_pointer_v<T> || base::is_member_pointer_v<T> || base::is_null_pointer_v<T>;
-
-template <typename T, bool Scalar = is_scalar_v<T>>
+template <typename T, bool Scalar = base::is_scalar_v<T>>
 struct LdFieldDefault {
     constexpr LdFieldDefault(const T &def) noexcept : def_(def) {}
 
@@ -79,15 +75,12 @@ struct LdFieldDefault<T, false> {
 
 template <typename T>
 struct LdField : private detail::LdFieldDefault<T> {
-    LdField(const char *name = nullptr, T def = T())
+    LdField([[maybe_unused]] const char *name = nullptr, T def = T())
         : detail::LdFieldDefault<T>(def),
 #ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
           name_(name),
 #endif
           val_(base::move(def)) {
-#ifndef MUE_ENABLE_ENGRAVING_LD_ACCESS
-        (void) name;
-#endif
     }
 
     LdField(const LdField &) = default;

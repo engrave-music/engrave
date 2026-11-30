@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <stdexcept>
+
 #include <base/array.h>
 
 #include "../types/types.h"
@@ -35,7 +37,13 @@ struct PaddingVector : base::Array<T, ::mu::engraving::tot_element_types> {
 
     T &operator[](ElementType et) { return base::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
 
-    const T &at(ElementType et) const { return base::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
+    const T &at(ElementType et) const {
+        const auto idx = static_cast<size_t>(et);
+        if (idx >= this->size()) {
+            throw std::out_of_range("PaddingVector::at");
+        }
+        return base::Array<T, ::mu::engraving::tot_element_types>::operator[](idx);
+    }
 };
 
 struct PaddingTable : public PaddingVector<PaddingVector<double>> {

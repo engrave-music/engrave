@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "audioresources.h"
 
+#include <mutex>
+
 #include <fluidsynth/engrave_hooks.h>
 
 #include "internal/codecs/vorbisdecoder.h"
@@ -24,9 +26,18 @@ static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int le
 }
 } // extern "C"
 
+static std::mutex s_fluid_hook_mutex;
+static int s_fluid_hook_users = 0;
+
 AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
-    fluid_set_cancel_callback(&engrave_fluid_cancelled);
-    fluid_set_vorbis_decoder(&engrave_fluid_vorbis_decode);
+    {
+        std::lock_guard<std::mutex> lock(s_fluid_hook_mutex);
+        if (s_fluid_hook_users++ == 0) {
+            fluid_set_cancel_callback(&engrave_fluid_cancelled);
+            fluid_set_vorbis_decoder(&engrave_fluid_vorbis_decode);
+        }
+    }
+    previous_file_cache_bridge_ = file_cache_bridge;
     file_cache_bridge = cache.get();
     repository.set_on_sound_fonts_changed([this] { refresh_audio_resources(*this); });
 }
@@ -34,16 +45,21 @@ AudioResources::AudioResources() : cache(std::make_unique<SoundFontCache>()) {
 AudioResources::~AudioResources() {
     repository.set_on_sound_fonts_changed({});
     // All render graphs and synthesizers, then the services/resolvers, are already gone.
-    // Detach the FluidSynth hooks before releasing cached fonts.
-    fluid_set_vorbis_decoder(nullptr);
-    fluid_set_cancel_callback(nullptr);
+    // Detach the FluidSynth hooks only when the last live AudioResources instance exits.
+    {
+        std::lock_guard<std::mutex> lock(s_fluid_hook_mutex);
+        if (--s_fluid_hook_users == 0) {
+            fluid_set_vorbis_decoder(nullptr);
+            fluid_set_cancel_callback(nullptr);
+        }
+    }
     resources.clear();
     repository.load_sound_fonts({});
     // Fluid instances deliberately leave fonts and file streams open in the cache.
     // Only after the synths have released their references may the cached defsfonts
     // be deleted, followed by their sfont wrappers and finally their file streams.
     cache.reset();
-    file_cache_bridge = nullptr;
+    file_cache_bridge = previous_file_cache_bridge_;
 }
 
 AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResources &owner) {

@@ -36,6 +36,7 @@ struct AudioResources {
     std::string soundfont_uri;
     std::string soundfont_id;
     std::unique_ptr<synth::SoundFontCache> cache;
+    synth::SoundFontCache *previous_file_cache_bridge_ = nullptr;
 };
 
 void refresh_audio_resources(AudioResources &resources);

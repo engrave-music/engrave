@@ -54,7 +54,7 @@ void reserve_checked(Buf<T> &buf, std::uint64_t count) {
 
 template <class T, class... Args>
 T &emplace_checked(Buf<T> &buf, Args &&...args) {
-    (void) checked_grow<T>(buf.size(), 1);
+    base::ignore = checked_grow<T>(buf.size(), 1);
     return buf.emplace_back(base::forward<Args>(args)...);
 }
 
@@ -325,7 +325,7 @@ struct FlatMap {
 private:
     void check_grow(std::uint64_t count = 1) const {
         if constexpr (is_amc_storage) {
-            (void) checked_grow<value_type>(data_.size(), count);
+            base::ignore = checked_grow<value_type>(data_.size(), count);
         }
     }
 
