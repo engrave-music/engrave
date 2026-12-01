@@ -103,7 +103,7 @@ const char *staff_group(StaffGroup group) {
 std::string subtype(const EngravingItem *item) { return str(item->subtype_user_name().str); }
 
 json text_item(const EngravingItem *item) {
-    json out;
+    json out = make_object();
     out["type"] = str(TConv::to_xml(item->type()));
     out["tick"] = item->tick().ticks();
     out["track"] = static_cast<int>(item->track());
@@ -162,7 +162,7 @@ json measure_element_json(const EngravingItem *item) {
 }
 
 json note_json(const Note *note) {
-    json out;
+    json out = make_object();
     out["pitch"] = note->pitch();
     out["tpc1"] = note->tpc1();
     out["tpc2"] = note->tpc2();
@@ -209,7 +209,7 @@ json note_json(const Note *note) {
 }
 
 json chord_rest_json(const ChordRest *cr) {
-    json out;
+    json out = make_object();
     out["kind"] = cr->is_chord() ? "chord" : cr->is_measure_repeat() ? "measureRepeat" : "rest";
     out["tick"] = cr->tick().ticks();
     out["ticks"] = cr->is_chord() && to_chord(cr)->is_grace() ? 0 : cr->actual_ticks().ticks();
@@ -277,7 +277,7 @@ json chord_rest_json(const ChordRest *cr) {
 }
 
 json spanner_json(const Spanner *sp) {
-    json out;
+    json out = make_object();
     out["type"] = str(TConv::to_xml(sp->type()));
     out["tick"] = sp->tick().ticks();
     out["tick2"] = sp->tick2().ticks();
@@ -305,7 +305,7 @@ json spanner_json(const Spanner *sp) {
 }
 
 json part_json(const Part *part) {
-    json out;
+    json out = make_object();
     out["id"] = part->id().to_std_string();
     out["partName"] = plain(part->part_name());
     out["longName"] = plain(part->long_name());
@@ -343,7 +343,7 @@ void sort_items(json &items) {
 
 // Musical content of one score (master or excerpt).
 json score_body(Score *score) {
-    json out;
+    json out = make_object();
     json parts = make_array();
     for (const Part *part : score->parts()) {
         array_push(parts, part_json(part));
@@ -361,7 +361,7 @@ json score_body(Score *score) {
     }
 
     for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
-        json measure;
+        json measure = make_object();
         measure["tick"] = m->tick().ticks();
         measure["ticks"] = m->ticks().ticks();
         measure["timesig"] = fraction(m->timesig());
@@ -455,7 +455,7 @@ json score_body(Score *score) {
 } // namespace
 
 json semantic_dump(MasterScore *score) {
-    json out;
+    json out = make_object();
     out["schema"] = 1;
     json meta = make_object();
     for (const auto &[name, value] : score->meta_tags()) {
@@ -485,7 +485,7 @@ json semantic_dump(MasterScore *score) {
 
     json excerpts = make_array();
     for (const Excerpt *excerpt : score->excerpts()) {
-        json e;
+        json e = make_object();
         e["name"] = str(excerpt->name());
         json part_ids = make_array();
         for (const Part *p : excerpt->parts()) {

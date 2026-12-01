@@ -153,7 +153,7 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(const io::P
     }
 
     const auto source = json::text(file_reading.val);
-    const auto parsed = base::parse_json(source, {}, true);
+    const auto parsed = base::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << base::format_json_error(parsed.error(), source).view();
         return nullptr;

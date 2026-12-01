@@ -135,11 +135,13 @@ void EngravingFont::ensure_load() {
         bool first = true;
         while (reader.next_object_key(first, key)) {
             if (key == "glyphsWithAnchors") {
-                ok = reader.read_dom(parsed.anchors, false);
+                ok = reader.read_dom(parsed.anchors);
             } else if (key == "glyphsWithAlternates") {
-                ok = reader.read_dom(parsed.alternates, true);
+                ok = reader.read_dom(parsed.alternates);
+                if (ok && parsed.alternates.is_object()) parsed.alternates.as_object().sort_keys();
             } else if (key == "engravingDefaults") {
-                ok = reader.read_dom(parsed.defaults, true);
+                ok = reader.read_dom(parsed.defaults);
+                if (ok && parsed.defaults.is_object()) parsed.defaults.as_object().sort_keys();
             } else {
                 ok = reader.skip_value();
             }

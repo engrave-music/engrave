@@ -41,7 +41,7 @@ template <class J = Json>
 
 [[nodiscard]] inline Json json_obj(std::initializer_list<base::Pair<base::StrView, Json>> entries) {
     if (entries.size() == 0) return Json::object();
-    base::JsonObject obj(false);
+    base::JsonObject obj = base::JsonObject::unsorted();
     obj.reserve(entries.size());
     for (const auto &[key, value] : entries) {
         obj.insert_or_assign(key, value);
@@ -51,10 +51,10 @@ template <class J = Json>
 
 [[nodiscard]] inline Json sorted_json_obj(std::initializer_list<base::Pair<base::StrView, Json>> entries) {
     if (entries.size() == 0) return Json::sorted_object();
-    base::JsonObject obj(true);
+    base::JsonObject obj = base::JsonObject::unsorted();
     obj.reserve(entries.size());
     for (const auto &[key, value] : entries) {
-        obj.entries.push_back(base::Pair<base::String, Json>{base::String(key), value});
+        obj.push_back(base::String(key), value);
     }
     obj.sort_keys();
     return Json(base::move(obj));
@@ -143,17 +143,17 @@ inline void merge_object(Json &target, const Json &source) {
 }
 
 [[nodiscard]] inline base::Expected<Json, base::JsonError> parse_json_expected(base::StrView text, bool sorted_objects = false) {
-    return base::parse_json(text, {}, sorted_objects);
+    return base::parse_json(text, {.sort_keys = sorted_objects});
 }
 
 [[nodiscard]] inline base::Optional<Json> parse_json(base::StrView text) {
-    auto parsed = base::parse_json(text, {}, false);
+    auto parsed = base::parse_json(text);
     if (!parsed) return base::nullopt;
     return base::Optional<Json>(base::move(*parsed));
 }
 
 [[nodiscard]] inline base::Optional<Json> parse_sorted_json(base::StrView text) {
-    auto parsed = base::parse_json(text, {}, true);
+    auto parsed = base::parse_json(text, {.sort_keys = true});
     if (!parsed) return base::nullopt;
     return base::Optional<Json>(base::move(*parsed));
 }

@@ -25,7 +25,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
     const engrave::ScoreSel selection{outline->excerpts.front().id};
     auto selected = engrave::select_score(master_of(*document), selection);
     ASSERT_TRUE(selected);
-    const auto expected = music::semantic_dump(&master_of(*document))["excerpts"][0]["score"];
+    const auto expected = music::json_at(music::json_at(music::semantic_dump(&master_of(*document)), "excerpts")[0], "score");
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         auto default_bytes = document->export_score({.format = format, .score = selection});
         auto explicit_bytes = document->export_score({.format = format, .score = selection, .native_version = "5.00"});
@@ -57,9 +57,10 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
         EXPECT_TRUE(result->warnings.empty());
         auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
-        auto actual = music::semantic_dump(&master_of(**reopened));
-        for (const char *key : {"parts", "measures", "events"}) EXPECT_TRUE(music::json_equal(actual[key], expected[key])) << key;
-        EXPECT_TRUE(actual["excerpts"].empty());
+        const auto actual = music::semantic_dump(&master_of(**reopened));
+        for (const char *key : {"parts", "measures", "events"})
+            EXPECT_TRUE(music::json_equal(music::json_at(actual, key), music::json_at(expected, key))) << key;
+        EXPECT_TRUE(music::json_at(actual, "excerpts").empty());
         options.capture.max_bytes = result->bytes.size() - 1;
         const auto limited = document->export_score_with_warnings(options);
         ASSERT_FALSE(limited);
@@ -374,7 +375,8 @@ TEST(Export470, PreservesBlankGrandStaffPiano) {
     EXPECT_EQ(treble->default_clef_type().concert_clef, mu::engraving::ClefType::G);
     EXPECT_EQ(bass->default_clef_type().concert_clef, mu::engraving::ClefType::F);
     const auto actual = music::semantic_dump(&master_of(**reopened));
-    for (const char *key : {"parts", "measures", "events"}) EXPECT_TRUE(music::json_equal(actual[key], source[key])) << key;
+    for (const char *key : {"parts", "measures", "events"})
+        EXPECT_TRUE(music::json_equal(music::json_at(actual, key), music::json_at(source, key))) << key;
 }
 
 TEST(Export470, PreservesPairedSharpPitchEditInBothFormats) {
@@ -2038,7 +2040,7 @@ TEST(Export470, PreservesCursorForInteriorMovesAndCreatesAnEmptyVoiceAnchor) {
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto expected = music::semantic_dump(&master_of(**document));
     const auto actual = music::semantic_dump(&master_of(**reopened));
-    EXPECT_TRUE(music::json_equal(actual["events"], expected["events"]));
+    EXPECT_TRUE(music::json_equal(music::json_at(actual, "events"), music::json_at(expected, "events")));
 }
 
 TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {

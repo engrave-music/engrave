@@ -281,8 +281,9 @@ int main(int argc, char **argv) {
         binding.sound_id = "test-resource-id";
         binding.vendor = "must be omitted for Fluid";
         const music::MetadataTrack single_binding[] = {binding};
-        auto metadata = music::score_metadata(master, single_binding);
-        expect(metadata["tracks"].size() == 1 && !metadata["tracks"][0].contains("vendor"), "Track metadata incorrect");
+        const auto metadata = music::score_metadata(master, single_binding);
+        const auto &metadata_tracks = music::json_at(metadata, "tracks");
+        expect(metadata_tracks.size() == 1 && !metadata_tracks[0].contains("vendor"), "Track metadata incorrect");
         bool duplicate_rejected = false;
         try {
             const music::MetadataTrack dup_bindings[] = {binding, binding};
@@ -306,10 +307,12 @@ int main(int argc, char **argv) {
         lower.sound_id = lower.name;
         lower.category = lower.name;
         const music::MetadataTrack two_tracks[] = {upper, lower};
-        const auto sorted = music::score_metadata(tracks_score, two_tracks)["tracks"];
-        expect(music::json_as<std::string>(sorted[0]["partId"]) == "2" && music::json_as<std::string>(sorted[1]["partId"]) == "10",
+        const auto sorted_metadata = music::score_metadata(tracks_score, two_tracks);
+        const auto &sorted = music::json_at(sorted_metadata, "tracks");
+        expect(music::json_as<std::string>(music::json_at(sorted[0], "partId")) == "2" &&
+                   music::json_as<std::string>(music::json_at(sorted[1], "partId")) == "10",
                "Metadata track order is not numeric");
-        expect(music::json_as<std::string>(sorted[0]["vendor"]) == "Actual test vendor" && !sorted[0].contains("soundId") &&
+        expect(music::json_as<std::string>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" && !sorted[0].contains("soundId") &&
                    !sorted[0].contains("category"),
                "Metadata optional resource fields mismatch");
         for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {

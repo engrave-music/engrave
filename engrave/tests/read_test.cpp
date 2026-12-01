@@ -7832,7 +7832,7 @@ TEST(Read, S16SemanticArticulationsDistinguishTextTappingAndSymbols) {
         const auto before = layout_count(master);
         const auto dump = music::semantic_dump(&master);
         EXPECT_EQ(layout_count(master), before);
-        const auto &articulations = dump["events"][0][0][0]["articulations"];
+        const auto &articulations = music::json_at(music::json_at(dump, "events")[0][0][0], "articulations");
         ASSERT_EQ(articulations.size(), 1u);
         EXPECT_EQ(music::json_as<std::string>(articulations[0]), expected);
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));

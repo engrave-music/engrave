@@ -75,7 +75,7 @@ bool Smufl::load_glyph_names_json() {
     const auto bytes = file.read_all();
     file.close();
     const auto source = json::text(bytes);
-    const auto glyph_names = base::parse_json(source, {}, true);
+    const auto glyph_names = base::parse_json(source, {.sort_keys = true});
     if (!glyph_names) {
         LOGE() << "JSON parse error in glyph names file: " << base::format_json_error(glyph_names.error(), source).view();
         return false;
@@ -131,7 +131,7 @@ muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
 
     const auto bytes = fi.read_all();
     const auto source = json::text(bytes);
-    const auto parsed = base::parse_json(source, {}, true);
+    const auto parsed = base::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << "Failed to parse " << fi.file_path() << ": " << base::format_json_error(parsed.error(), source).view();
         return ranges;
