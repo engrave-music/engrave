@@ -121,9 +121,9 @@ std::string at(std::string_view base, std::string_view key) { return fmt_std("{}
 
 std::string at(std::string_view base, std::string_view key, std::size_t i) { return fmt_std("{}/{}/{}", base, key, i); }
 
-template <class T>
-const std::vector<T> &items(const std::optional<std::vector<T>> &list) {
-    static const std::vector<T> empty;
+template <class C>
+const C &items(const std::optional<C> &list) {
+    static const C empty;
     return list ? *list : empty;
 }
 
@@ -206,7 +206,7 @@ private:
 
     // A JSON object read as key/value pairs; MNX gives each key one meaning, so a repeat is an error.
     template <class T>
-    void check_unique_keys(const std::optional<std::vector<std::pair<std::string, T>>> &map, const std::string &pointer) {
+    void check_unique_keys(const std::optional<OrderedMap<T>> &map, const std::string &pointer) {
         if (!map) return;
         muse::HashSet<std::string_view> keys;
         for (const auto &[key, _] : *map)

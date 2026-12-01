@@ -394,7 +394,7 @@ struct LyricLineMetadata {
 
 struct LyricsGlobal {
     std::optional<Id> id;
-    std::optional<std::vector<std::pair<std::string, LyricLineMetadata>>> line_metadata;
+    std::optional<OrderedMap<LyricLineMetadata>> line_metadata;
     std::optional<std::vector<std::string>> line_order;
 };
 
@@ -511,7 +511,7 @@ struct Global {
     std::optional<Id> id;
     std::optional<LyricsGlobal> lyrics;
     std::vector<MeasureGlobal> measures;
-    std::optional<std::vector<std::pair<std::string, Sound>>> sounds;
+    std::optional<OrderedMap<Sound>> sounds;
 };
 
 struct StaffGroup {
@@ -705,7 +705,7 @@ struct EventLyricLine {
 
 struct Lyrics {
     std::optional<Id> id;
-    std::optional<std::vector<std::pair<std::string, EventLyricLine>>> lines;
+    std::optional<OrderedMap<EventLyricLine>> lines;
 };
 
 struct Accent {
@@ -962,7 +962,7 @@ struct PartTransposition {
 
 struct Part {
     std::optional<Id> id;
-    std::optional<std::vector<std::pair<std::string, KitComponent>>> kit;
+    std::optional<OrderedMap<KitComponent>> kit;
     std::vector<PartMeasure> measures;
     std::optional<std::string> name;
     std::optional<std::string> short_name;
@@ -1158,7 +1158,6 @@ template <> struct JsonMeta<mu::iex::mnxio::model::LyricLineMetadata> {
 template <> struct JsonMeta<mu::iex::mnxio::model::LyricsGlobal> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
-    static constexpr auto fields = json_fields(json_field(&mu::iex::mnxio::model::LyricsGlobal::line_metadata, json_kv_map));
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::Barline> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
@@ -1210,7 +1209,6 @@ template <> struct JsonMeta<mu::iex::mnxio::model::Sound> {
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::Global> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
-    static constexpr auto fields = json_fields(json_field(&mu::iex::mnxio::model::Global::sounds, json_kv_map));
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::StaffGroup> {
     static constexpr auto rename = JsonCase::Camel;
@@ -1285,7 +1283,6 @@ template <> struct JsonMeta<mu::iex::mnxio::model::EventLyricLine> {
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::Lyrics> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
-    static constexpr auto fields = json_fields(json_field(&mu::iex::mnxio::model::Lyrics::lines, json_kv_map));
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::Accent> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
@@ -1397,7 +1394,6 @@ template <> struct JsonMeta<mu::iex::mnxio::model::PartTransposition> {
 template <> struct JsonMeta<mu::iex::mnxio::model::Part> {
     static constexpr auto rename = JsonCase::Camel;
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
-    static constexpr auto fields = json_fields(json_field(&mu::iex::mnxio::model::Part::kit, json_kv_map));
 };
 template <> struct JsonMeta<mu::iex::mnxio::model::MultimeasureRest> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};

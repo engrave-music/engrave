@@ -6,9 +6,12 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <base/json.h>
 #include <base/json_reflect.h>
+
+#include "global/hashmap.h"
 
 namespace mu::iex::mnxio::model {
 
@@ -44,6 +47,20 @@ struct SimpleColor : std::string {
     constexpr ~SimpleColor() = default;
 
     constexpr explicit SimpleColor(std::string value) : std::string(std::move(value)) {}
+};
+
+// Ordered key/value map for MNX patternProperties objects; decoded in O(N) time with hash-indexed duplicate rejection.
+template <class V>
+struct OrderedMap : std::vector<std::pair<std::string, V>> {
+    using Base = std::vector<std::pair<std::string, V>>;
+    using Base::Base;
+
+    constexpr OrderedMap() = default;
+    constexpr OrderedMap(const OrderedMap &) = default;
+    constexpr OrderedMap(OrderedMap &&) = default;
+    constexpr OrderedMap &operator=(const OrderedMap &) = default;
+    constexpr OrderedMap &operator=(OrderedMap &&) = default;
+    constexpr ~OrderedMap() = default;
 };
 
 // ^[\x21-\x7E]{1,256}$
@@ -177,6 +194,53 @@ struct JsonCodec<mu::iex::mnxio::model::SimpleColor> {
 
     static void write(JsonWriter &w, const mu::iex::mnxio::model::SimpleColor &value) {
         w.write_string(StrView(value.data(), value.size()));
+    }
+};
+
+template <class V>
+struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
+    static constexpr JsonKindMask json_kind_mask = JsonKindMask::Object;
+
+    static bool read(JsonReader &r, mu::iex::mnxio::model::OrderedMap<V> &out, JsonDecodeError &err) {
+        if (r.has_error()) return false;
+        if (!r.begin_object()) return false;
+        out.clear();
+        muse::HashSet<std::string> seen;
+        String key;
+        usize key_start = 0;
+        bool first = true;
+        while (r.next_object_key_with_offset(first, key, key_start)) {
+            std::string owned_key(key.data(), key.size());
+            if (!seen.insert(owned_key).second) {
+                err.code = JsonErrorCode::DuplicateKey;
+                err.offset = key_start;
+                err.detail.assign("duplicate key");
+                err.prepend_field(key.view());
+                return false;
+            }
+            r.skip_ws();
+            const usize val_start = r.offset();
+            StrView raw;
+            if (!r.read_raw_value(raw)) return false;
+            auto parsed = from_json<V>(raw, r.options());
+            if (!parsed) {
+                err = move(parsed.error());
+                err.offset += val_start;
+                err.prepend_field(key.view());
+                return false;
+            }
+            out.emplace_back(std::move(owned_key), std::move(*parsed));
+        }
+        return !r.has_error();
+    }
+
+    static void write(JsonWriter &w, const mu::iex::mnxio::model::OrderedMap<V> &value) {
+        w.begin_object();
+        for (const auto &[k, v] : value) {
+            w.key(StrView(k.data(), k.size()));
+            to_json(w, v);
+        }
+        w.end_object();
     }
 };
 

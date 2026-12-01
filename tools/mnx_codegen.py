@@ -196,9 +196,7 @@ class Generator:
         kind = d.get("type")
         if kind == "object":
             if "patternProperties" in d:
-                return (
-                    f"std::vector<std::pair<std::string, {self.type_of(d['patternProperties']['^.*$'], owner, key)}>>"
-                )
+                return f"OrderedMap<{self.type_of(d['patternProperties']['^.*$'], owner, key)}>"
             self.visit(name)
             return camel(name)
         if kind == "array":
@@ -340,8 +338,6 @@ class Generator:
                 expected_wire = json_camel(field) if needs_camel else field
                 if expected_wire != key:
                     mods.append(f"json_key({json.dumps(key)})")
-                if cpp.startswith("std::vector<std::pair<std::string, "):
-                    mods.append("json_kv_map")
                 if mods:
                     field_specs.append(f"json_field(&{qname}::{field}, {', '.join(mods)})")
             if not (needs_camel or has_global_attrs or field_specs):
