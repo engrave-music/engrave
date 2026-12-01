@@ -4364,7 +4364,7 @@ TEST(Read, MatchesTheSemanticOracle) {
         // one's body under its name, in master order.  Two excerpts of one part name are
         // told apart by their order, which both lists keep.
         std::size_t next = 0;
-        for (const music::Json &listed : music::json_at(dump, "excerpts").as_array()) {
+        for (const music::Json &listed : music::json_at(dump, "excerpts").elements()) {
             if (!listed.contains("score")) continue;
             const std::string name = music::json_as<std::string>(music::json_at(listed, "name"));
             while (next < outline->excerpts.size() && outline->excerpts[next].name != name) ++next;
@@ -4444,8 +4444,9 @@ TEST(Read, OutlineDescribesTheScore) {
         // The signatures are the dump's, which walks them independently: same type,
         // tick and staff.  The dump's clefs are left out: a clef change is an element
         // of its own that a query reports, and the outline covers time, key and tempo.
+        const auto dump = music::semantic_dump(&master);
         muse::BTreeMultiSet<std::string> expected;
-        for (const music::Json &signature : music::json_at(music::semantic_dump(&master), "signatures").as_array()) {
+        for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
             const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
             expected.insert(to_std_string(base::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
@@ -4461,7 +4462,7 @@ TEST(Read, OutlineDescribesTheScore) {
 
         // The tempo markings are the dump's annotations of that type.
         muse::BTreeMultiSet<std::string> expected_tempi;
-        for (const music::Json &annotation : music::json_at(music::semantic_dump(&master), "annotations").as_array()) {
+        for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
             if (music::json_as<base::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
             expected_tempi.insert(
                 to_std_string(base::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),

@@ -140,18 +140,18 @@ void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows) {
     const music::Json &events = music::json_at(body, "events");
     for (std::size_t staff = 0; staff < events.size(); ++staff) {
         for (std::size_t voice = 0; voice < events[staff].size(); ++voice) {
-            for (const music::Json &item : events[staff][voice].as_array()) {
+            for (const music::Json &item : events[staff][voice].elements()) {
                 const int tick = music::json_as<int>(music::json_at(item, "tick"));
                 const int ticks = music::json_as<int>(music::json_at(item, "ticks"));
                 rows.insert(event_row(type_name(music::json_at(item, "kind")), tick, staff, voice, ticks));
                 if (!item.contains("notes")) continue;
-                for (const music::Json &note : music::json_at(item, "notes").as_array()) {
+                for (const music::Json &note : music::json_at(item, "notes").elements()) {
                     rows.insert(note_row(tick, staff, voice, music::json_as<int>(music::json_at(note, "pitch"))));
                 }
             }
         }
     }
-    for (const music::Json &signature : music::json_at(body, "signatures").as_array()) {
+    for (const music::Json &signature : music::json_at(body, "signatures").elements()) {
         const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
         const int tick = music::json_as<int>(music::json_at(signature, "tick"));
         const std::size_t staff = music::json_as<std::size_t>(music::json_at(signature, "staff"));

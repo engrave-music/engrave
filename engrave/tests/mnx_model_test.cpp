@@ -107,8 +107,8 @@ TEST(MnxModel, ContentAlternativesFollowTheirType) {
 TEST(MnxModel, RejectsSchemaViolations) {
     const std::string rest = R"({"duration": {"base": "whole"}, "rest": {}})";
     // Missing required member, unknown member, wrong type, unknown enum value.
-    EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "parts": []})").find("missing_key"), std::string::npos);
-    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole"}, "rest": {}, "colour": "red"})")).find("unknown_key"),
+    EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "parts": []})").find("MissingKey"), std::string::npos);
+    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole"}, "rest": {}, "colour": "red"})")).find("UnknownKey"),
               std::string::npos);
     rejection(with_content(R"({"duration": {"base": "whole", "dots": "1"}, "rest": {}})"));
     rejection(with_content(R"({"duration": {"base": "sixteenth"}, "rest": {}})"));
@@ -121,7 +121,11 @@ TEST(MnxModel, RejectsSchemaViolations) {
     rejection(with_content(R"({"id": "", "duration": {"base": "whole"}, "rest": {}})"));
     std::string time_unit(minimal);
     time_unit.replace(time_unit.find("\"unit\": 4"), 9, "\"unit\": 3");
-    EXPECT_NE(rejection(time_unit).find("TimeSignatureUnit"), std::string::npos);
+    EXPECT_NE(rejection(time_unit).find("time.unit"), std::string::npos);
+    // Duplicate map keys are rejected during decoding.
+    EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})")
+                  .find("DuplicateKey"),
+              std::string::npos);
     // Integers must be integers in range.
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})"));
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 18446744073709551615}, "rest": {}})"));
@@ -151,7 +155,7 @@ TEST(MnxModel, ErrorsAreLocated) {
     // An unknown key is reported at its first character.
     EXPECT_EQ(text.substr(result.error().offset, 5), "bogus") << result.error().message;
     EXPECT_TRUE(result.error().message.starts_with("6:")) << result.error().message;
-    EXPECT_NE(result.error().message.find("unknown_key"), std::string::npos) << result.error().message;
+    EXPECT_NE(result.error().message.find("UnknownKey"), std::string::npos) << result.error().message;
 
     const std::string bom = "\xEF\xBB\xBF" + text + "outside the view";
     const auto bounded = model::read_document(std::string_view(bom).substr(0, text.size() + 3));
@@ -259,10 +263,22 @@ TEST(MnxIndex, RejectsSemanticErrors) {
     EXPECT_TRUE(contains(semantic_errors(with_content(R"({"type": "tuplet", "inner": {"duration": {"base": "eighth"}, "multiple": 3},
         "outer": {"duration": {"base": "quarter"}, "multiple": 1}, "content": [{"duration": {"base": "half"}, "rest": {}}]})")),
                          "/parts/0/measures/0/sequences/0/content/0"));
-    // Duplicate ids, duplicate map keys, a staff the part does not have, and a tie to a missing note.
-    EXPECT_TRUE(
-        contains(semantic_errors(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})"),
-                 "/global/sounds/a"));
+    // Duplicate ids, duplicate map keys (constructed programmatically since read_document rejects them at parse time),
+    // a staff the part does not have, and a tie to a missing note.
+    {
+        model::Root dup_sounds;
+        dup_sounds.mnx.version = 1;
+        dup_sounds.global.measures.emplace_back();
+        dup_sounds.global.sounds.emplace();
+        dup_sounds.global.sounds->push_back({model::Id{"a"}, model::Sound{}});
+        dup_sounds.global.sounds->push_back({model::Id{"a"}, model::Sound{}});
+        const auto indexed = model::build_index(dup_sounds);
+        ASSERT_FALSE(indexed);
+        std::vector<std::string> pointers;
+        for (const auto &d : indexed.error())
+            if (d.severity == model::Severity::ERROR) pointers.push_back(d.pointer);
+        EXPECT_TRUE(contains(pointers, "/global/sounds/a"));
+    }
     EXPECT_TRUE(
         contains(semantic_errors(with_content(
                      R"({"id": "a", "duration": {"base": "half"}, "rest": {}}, {"id": "a", "duration": {"base": "half"}, "rest": {}})")),

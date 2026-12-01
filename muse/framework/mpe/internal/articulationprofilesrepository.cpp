@@ -22,9 +22,13 @@
 
 #include "articulationprofilesrepository.h"
 
+#include <cmath>
+#include <limits>
 #include <string>
 
 #include <base/algo.h>
+#include <base/json.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/utility.h>
@@ -32,7 +36,6 @@
 
 #include "internal/articulationstringutils.h"
 #include "log.h"
-#include "serialization/json_fields.h"
 
 using namespace muse;
 using namespace muse::mpe;
@@ -46,27 +49,42 @@ static const FlatMap<ArticulationFamily, io::PathT> default_articulation_profile
 
 namespace {
 
-namespace json = muse::json;
+constexpr base::JsonWriteOptions k_pretty_archive_opts{
+    .indent = 2,
+    .escape_slash = true,
+    .escape_del = true,
+    .repair_invalid_utf8 = true,
+};
 
-int integer(const base::Json &object, base::StrView key) { return json::rounded_int(json::member(object, key)).value_or(0); }
+base::Optional<int> rounded_int(base::JsonRef value) {
+    const auto number = value.try_f64();
+    if (!number) return base::nullopt;
+    const double rounded = std::round(*number);
+    if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
+        return static_cast<int>(rounded);
+    }
+    return base::nullopt;
+}
+
+int integer(base::JsonRef object, base::StrView key) { return rounded_int(object[key]).value_or(0); }
 
 template <class Map>
-void read_offsets(Map &dest, const base::Json &source) {
-    for (const auto &entry : json::array(source)) {
+void read_offsets(Map &dest, base::JsonRef source) {
+    for (const auto &entry : source.elements()) {
         dest.emplace(integer(entry, "offsetPosition"), integer(entry, "offsetValue"));
     }
 }
 
-ArticulationPattern read_pattern(const base::Json &source) {
+ArticulationPattern read_pattern(base::JsonRef source) {
     ArticulationPattern pattern;
-    for (const auto &entry : json::array(source)) {
-        const auto &arrangement = json::member(entry, "arrangementPattern");
-        const auto &pitch = json::member(entry, "pitchPattern");
-        const auto &expression = json::member(entry, "expressionPattern");
+    for (const auto &entry : source.elements()) {
+        const base::JsonRef arrangement = entry["arrangementPattern"];
+        const base::JsonRef pitch = entry["pitchPattern"];
+        const base::JsonRef expression = entry["expressionPattern"];
         ArticulationPatternSegment segment;
         segment.arrangement_pattern = {integer(arrangement, "durationFactor"), integer(arrangement, "timestampOffset")};
-        read_offsets(segment.pitch_pattern.pitch_offset_map, json::member(pitch, "pitchOffsets"));
-        read_offsets(segment.expression_pattern.dynamic_offset_map, json::member(expression, "dynamicOffsets"));
+        read_offsets(segment.pitch_pattern.pitch_offset_map, pitch["pitchOffsets"]);
+        read_offsets(segment.expression_pattern.dynamic_offset_map, expression["dynamicOffsets"]);
         pattern.emplace(integer(entry, "patternPosition"), base::move(segment));
     }
     return pattern;
@@ -152,7 +170,7 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(const io::P
         return nullptr;
     }
 
-    const auto source = json::text(file_reading.val);
+    const base::StrView source(file_reading.val.const_char(), file_reading.val.size());
     const auto parsed = base::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << base::format_json_error(parsed.error(), source).view();
@@ -160,10 +178,11 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(const io::P
     }
 
     auto result = std::make_shared<ArticulationsProfile>();
-    for (const auto &family : json::array(json::member(*parsed, "supportedFamilies"))) {
-        result->supported_families.push_back(articulation_family_from_string(json::std_string(family)));
+    for (const auto &family : (*parsed)["supportedFamilies"].elements()) {
+        const base::StrView sv = family.str_or();
+        result->supported_families.push_back(articulation_family_from_string(std::string(sv.data(), sv.size())));
     }
-    for (const auto &[name, pattern] : json::object(json::member(*parsed, "patterns"))) {
+    for (const auto &[name, pattern] : (*parsed)["patterns"].members()) {
         result->set_pattern(articulation_type_from_string(std::string(name.data(), name.size())), read_pattern(pattern));
     }
     return result;
@@ -178,7 +197,7 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
     }
     base::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
 
-    base::JsonWriter writer(json::k_pretty_archive_opts);
+    base::JsonWriter writer(k_pretty_archive_opts);
     writer.begin_object();
     writer.key("patterns");
     writer.begin_object();
@@ -198,7 +217,9 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
     writer.end_array();
     writer.end_object();
 
-    const Ret result = file_system()->write_file(path, json::serialized_bytes(writer.take()));
+    base::String text = writer.take();
+    text.push_back('\n');
+    const Ret result = file_system()->write_file(path, ByteArray(text.data(), text.size()));
     if (!result) {
         LOGE() << "Unable to write MPE Articulation Profile, err: " << result.to_string();
     }

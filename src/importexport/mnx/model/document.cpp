@@ -3,6 +3,7 @@
 
 #include <base/fmt.h>
 #include <base/json.h>
+#include <base/json_reflect.h>
 
 namespace mu::iex::mnxio::model {
 
@@ -13,20 +14,17 @@ std::expected<Root, ReadError> read_document(std::string_view text) {
         skipped = 3;
     }
     const base::StrView view(text.data(), text.size());
-    MnxReader mr(view);
-    Root root{};
-    if (!read_json(mr, root) || !mr.reader.expect_eof()) {
-        const base::String msg = base::format_json_error(mr.reader.error(), view);
-        return std::unexpected(ReadError{std::string(msg.data(), msg.size()), skipped + mr.reader.error().offset});
+    auto parsed = base::from_json<Root>(view, {.allow_bom = false, .max_depth = 256, .validate_utf8 = true});
+    if (!parsed) {
+        const base::String msg = base::format_json_error(parsed.error(), view);
+        return std::unexpected(ReadError{std::string(msg.data(), msg.size()), skipped + parsed.error().offset});
     }
-    return root;
+    return std::move(*parsed);
 }
 
 std::string write_document(const Root &root) {
-    base::JsonWriter writer;
-    write_json(writer, root);
-    const base::StrView view = writer.view();
-    return std::string(view.data(), view.size());
+    const base::String json = base::to_json(root);
+    return std::string(json.data(), json.size());
 }
 
 std::expected<Document, LoadError> load_document(std::string_view text, const IndexOptions &options) {

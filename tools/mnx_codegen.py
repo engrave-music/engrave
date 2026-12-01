@@ -1,18 +1,19 @@
-"""Generate the MNX document model (C++ structs and JSON readers/writers) from the MNX JSON schema.
+"""Generate the MNX document model (C++ structs and JSON reflection metadata) from the MNX JSON schema.
 
 Usage: python tools/mnx_codegen.py [--check] <schema.json> <output.h>
 
 Every object definition becomes a struct whose members are the schema properties in
 snake_case (required ones plain, optional ones std::optional). String and integer enums
-become enum structs with `detail::EnumTable` specializations; anyOf arrays become
-std::variant lists whose alternatives are chosen by their "type" key; patternProperties
-objects become ordered key/value vectors read and written as JSON objects. The `id` and
-`simple-color` patterns are the `Id` and `SimpleColor` string types (model_support.h).
-Comments (`_c`) and vendor extensions (`_x`) are skipped on global-attrs objects.
+become enum structs with `base::JsonEnum` specializations; anyOf arrays become
+std::variant lists whose alternatives are chosen by their "type" key via `base::JsonMeta`
+`base::json_tag`; patternProperties objects become ordered key/value vectors tagged with
+`base::json_kv_map`. The `id` and `simple-color` patterns are the `Id` and `SimpleColor`
+string types with `base::JsonCodec` specializations (model_support.h). Comments (`_c`)
+and vendor extensions (`_x`) are ignored on global-attrs objects.
 
-Reading through `MnxReader` enforces schema types, required and unknown keys,
-enums, literals, and patterns; duplicate map keys are rejected during indexing
-(`index.cpp` `check_unique_keys`).
+Reading through `base::from_json` enforces schema types, required, unknown, and duplicate
+keys, enums, literals, and patterns; `index.cpp` (`check_unique_keys`) also rejects
+duplicate map keys on programmatically constructed models.
 """
 
 import argparse
@@ -119,6 +120,27 @@ def snake(key):
     return s + "_" if s in CPP_KEYWORDS else s
 
 
+def json_camel(member_name):
+    # Mirrors base::detail::make_camel_case: snake_case -> camelCase after stripping trailing '_'.
+    trimmed = member_name.rstrip("_")
+    if not trimmed:
+        return member_name
+    out = []
+    leading = True
+    cap_next = False
+    for ch in trimmed:
+        if ch == "_":
+            if leading:
+                out.append("_")
+            else:
+                cap_next = True
+        else:
+            leading = False
+            out.append(ch.upper() if cap_next and "a" <= ch <= "z" else ch)
+            cap_next = False
+    return "".join(out)
+
+
 def enum_constant(value):
     if value == "":
         return "NONE"
@@ -174,7 +196,9 @@ class Generator:
         kind = d.get("type")
         if kind == "object":
             if "patternProperties" in d:
-                return f"std::vector<std::pair<std::string, {self.type_of(d['patternProperties']['^.*$'], owner, key)}>>"
+                return (
+                    f"std::vector<std::pair<std::string, {self.type_of(d['patternProperties']['^.*$'], owner, key)}>>"
+                )
             self.visit(name)
             return camel(name)
         if kind == "array":
@@ -225,7 +249,7 @@ class Generator:
         w("// clang-format off")
         w("#pragma once")
         w("")
-        for header in ("array", "cstddef", "optional", "string", "string_view", "utility", "variant", "vector"):
+        for header in ("optional", "string", "utility", "variant", "vector"):
             w(f"#include <{header}>")
         w("")
         w('#include "model_support.h"')
@@ -262,128 +286,77 @@ class Generator:
                 else:
                     w(f"    std::optional<{cpp}> {snake(key)};")
                     if (name, key) in DEFAULTS:
-                        w(f"    {cpp} {snake(key)}_or_default() const {{ return {snake(key)}.value_or({DEFAULTS[(name, key)]}); }}")
+                        w(
+                            f"    {cpp} {snake(key)}_or_default() const {{ return {snake(key)}.value_or({DEFAULTS[(name, key)]}); }}"
+                        )
                         used_defaults.add((name, key))
             w("};")
             w("")
         if set(DEFAULTS) - used_defaults:
             raise ValueError(f"defaults for missing optional properties: {sorted(set(DEFAULTS) - used_defaults)}")
 
-        w("namespace detail {")
+        w(f"}} // namespace {NAMESPACE}")
+        w("")
+        w("namespace base {")
         w("")
         for name, values in sorted(self.enums.items()):
             integral = isinstance(values[0][0], int)
-            value_type = "int" if integral else "std::string_view"
+            qname = f"{NAMESPACE}::{name}"
+            value_type = "int" if integral else "StrView"
             literal = (lambda v: str(v)) if integral else (lambda v: json.dumps(v))
-            entries = ", ".join(f"{{{literal(v)}, {name}::{c}}}" for v, c in values)
-            w(f"template <> struct EnumTable<{name}> {{")
-            w("    static constexpr bool specialized = true;")
-            w(f"    static constexpr bool is_string = {'false' if integral else 'true'};")
-            w(f"    static constexpr std::array<std::pair<{value_type}, {name}>, {len(values)}> table{{{{{entries}}}}};")
-            w(f'    static constexpr base::StrView invalid_message = "not a valid {name} value";')
+            entries = ", ".join(f"{{{literal(v)}, {qname}::{c}}}" for v, c in values)
+            w(f"template <> struct JsonEnum<{qname}> {{")
+            w(f"    static constexpr Array<Pair<{value_type}, {qname}>, {len(values)}> table{{{{{entries}}}}};")
             w("};")
         w("")
-        w("} // namespace detail")
-        w("")
-
-        for alias in VARIANTS.values():
-            w(f"inline bool read_json(MnxReader &mr, {alias} &value);")
-            w(f"inline void write_json(base::JsonWriter &w, const {alias} &value);")
-        for name in self.order:
-            if self.structs[name] is None:
-                continue
-            t = camel(name)
-            w(f"inline bool read_json(MnxReader &mr, {t} &value);")
-            w(f"inline void write_json(base::JsonWriter &w, const {t} &value);")
-        w("")
-
         for list_name, alias in VARIANTS.items():
-            tags = [self.defs[self.ref_name(self.defs[a]["properties"]["type"])]["const"] for a in self.alternatives(list_name)]
+            tags = [
+                self.defs[self.ref_name(self.defs[a]["properties"]["type"])]["const"]
+                for a in self.alternatives(list_name)
+            ]
             untagged = self.untagged.get(list_name)
-            untagged_expr = "std::nullopt" if untagged is None else f"std::size_t{{{untagged}}}"
-            w(f"inline bool read_json(MnxReader &mr, {alias} &value) {{")
-            w(f"    static constexpr std::array<std::string_view, {len(tags)}> tags{{{', '.join(json.dumps(x) for x in tags)}}};")
-            w(f"    return detail::read_tagged(mr, value, tags, {untagged_expr});")
-            w("}")
-            w("")
-            w(f"inline void write_json(base::JsonWriter &w, const {alias} &value) {{")
-            w("    std::visit([&](const auto &alt) { write_json(w, alt); }, value);")
-            w("}")
-            w("")
-
+            qname = f"{NAMESPACE}::{alias}"
+            tags_expr = f"Array<StrView, {len(tags)}>{{{{{', '.join(json.dumps(x) for x in tags)}}}}}"
+            tag_call = (
+                f'json_tag("type", {tags_expr})'
+                if untagged is None
+                else f'json_tag("type", {tags_expr}, usize({untagged}))'
+            )
+            w(f"template <> struct JsonMeta<{qname}> {{")
+            w(f"    static constexpr auto tag = {tag_call};")
+            w("};")
+        w("")
         for name in self.order:
             members = self.structs[name]
             if members is None:
                 continue
-            t = camel(name)
+            qname = f"{NAMESPACE}::{camel(name)}"
             has_global_attrs = bool(members and members[0][0] == "id")
-            req_count = sum(1 for _, _, req in members if req)
-            if req_count >= 64:
-                raise ValueError(f"{t} has {req_count} required keys; exceeds 64-bit bitmask")
-            w(f"inline bool read_json(MnxReader &mr, {t} &value) {{")
-            if req_count > 0:
-                w("    if (mr.reader.has_error()) return false;")
-                w("    mr.reader.skip_ws();")
-                w("    const base::usize obj_start = mr.reader.offset();")
-            w("    if (!mr.reader.begin_object()) return false;")
-            w("    value = {};")
-            if req_count > 0:
-                w("    base::u64 seen = 0;")
-            w("    base::String key;")
-            w("    base::usize key_start = 0;")
-            w("    bool first = true;")
-            w("    while (mr.next_key(first, key, key_start)) {")
-            if members or has_global_attrs:
-                w("        const base::StrView k = key.view();")
-            branch = "if"
-            req_idx = 0
-            for key, _, required in members:
-                w(f"        {branch} (k == {json.dumps(key)}) {{")
-                w(f"            if (!read_json(mr, value.{snake(key)})) return false;")
-                if required:
-                    w(f"            seen |= base::u64{{1}} << {req_idx};")
-                    req_idx += 1
-                branch = "} else if"
-            if has_global_attrs:
-                skip_cond = " || ".join(f"k == {json.dumps(sk)}" for sk in SKIPPED_KEYS)
-                w(f"        {branch} ({skip_cond}) {{")
-                w("            if (!mr.reader.skip_value()) return false;")
-                branch = "} else if"
-            if branch == "} else if":
-                w("        } else {")
-                w('            mr.reader.fail(base::JsonErrorCode::UnknownKey, key_start, "unknown_key");')
-                w("            return false;")
-                w("        }")
-            else:
-                w('        mr.reader.fail(base::JsonErrorCode::UnknownKey, key_start, "unknown_key");')
-                w("        return false;")
-            w("    }")
-            w("    if (mr.reader.has_error()) return false;")
-            if req_count > 0:
-                w(f"    if (seen != ((base::u64{{1}} << {req_count}) - 1)) {{")
-                w('        mr.reader.fail(base::JsonErrorCode::MissingKey, obj_start, "missing_key");')
-                w("        return false;")
-                w("    }")
-            w("    return true;")
-            w("}")
-            w("")
-            w(f"inline void write_json(base::JsonWriter &w, const {t} &value) {{")
-            w("    w.begin_object();")
-            for key, _, required in members:
+            needs_camel = any(snake(key) != key for key, _, _ in members)
+            field_specs = []
+            for key, cpp, _ in members:
                 field = snake(key)
-                if required:
-                    w(f"    w.key({json.dumps(key)});")
-                    w(f"    write_json(w, value.{field});")
-                else:
-                    w(f"    if (value.{field}) {{")
-                    w(f"        w.key({json.dumps(key)});")
-                    w(f"        write_json(w, *value.{field});")
-                    w("    }")
-            w("    w.end_object();")
-            w("}")
-            w("")
-
-        w(f"}} // namespace {NAMESPACE}")
+                mods = []
+                expected_wire = json_camel(field) if needs_camel else field
+                if expected_wire != key:
+                    mods.append(f"json_key({json.dumps(key)})")
+                if cpp.startswith("std::vector<std::pair<std::string, "):
+                    mods.append("json_kv_map")
+                if mods:
+                    field_specs.append(f"json_field(&{qname}::{field}, {', '.join(mods)})")
+            if not (needs_camel or has_global_attrs or field_specs):
+                continue
+            w(f"template <> struct JsonMeta<{qname}> {{")
+            if needs_camel:
+                w("    static constexpr auto rename = JsonCase::Camel;")
+            if has_global_attrs:
+                ignored = ", ".join(json.dumps(sk) for sk in SKIPPED_KEYS)
+                w(f"    static constexpr Array<StrView, {len(SKIPPED_KEYS)}> ignore{{{{{ignored}}}}};")
+            if field_specs:
+                w(f"    static constexpr auto fields = json_fields({', '.join(field_specs)});")
+            w("};")
+        w("")
+        w("} // namespace base")
         w("")
         return "\n".join(out)
 

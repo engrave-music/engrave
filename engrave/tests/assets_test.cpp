@@ -6,6 +6,7 @@
 #include <iterator>
 #include <stdexcept>
 
+#include <base/optional.h>
 #include <base/string.h>
 #include <base/thread.h>
 #include <base/vec.h>
@@ -201,20 +202,22 @@ int main(int argc, char **argv) {
         expect(thread_rejected && engine_thread_rejected, "Font service accepted wrong thread");
         const auto active = assets.fonts();
         expect(active.back().content_hash == info.content_hash, "Font fingerprint changed");
-        music::Json result = music::sorted_json_obj({{"status", "passed"},
-                                                     {"family", family},
-                                                     {"id", info.id},
-                                                     {"contentHash", info.content_hash.c_str()},
-                                                     {"cachedPath", info.path.c_str()},
-                                                     {"before", before},
-                                                     {"after", after},
-                                                     {"bold", info.bold},
-                                                     {"boldOnlyFamily", bold_only_family},
-                                                     {"boldAdvance", bold_advance},
-                                                     {"sourceBytes", bytes.size()},
-                                                     {"immutableCopy", true},
-                                                     {"caseInsensitive", true},
-                                                     {"wrongThreadRejected", true}});
+        base::JsonObject result = base::JsonObject::sorted();
+        result.set("status", "passed");
+        result.set("family", family);
+        result.set("id", info.id);
+        result.set("contentHash", info.content_hash.c_str());
+        result.set("cachedPath", info.path.c_str());
+        result.set("before", before);
+        result.set("after", after);
+        result.set("bold", info.bold);
+        result.set("boldOnlyFamily", bold_only_family);
+        result.set("boldAdvance", bold_advance);
+        result.set("sourceBytes", bytes.size());
+        result.set("immutableCopy", true);
+        result.set("caseInsensitive", true);
+        result.set("wrongThreadRejected", true);
+        base::Optional<base::JsonObject> soundfont_obj;
         if (argc == 5) {
             const auto sound_bytes = read(std::filesystem::u8path(argv[4]));
             const auto sound_input = out / "mutable-input.sf2";
@@ -253,11 +256,13 @@ int main(int argc, char **argv) {
             });
             wrong.join();
             expect(wrong_thread, "SoundFont accepted wrong owner thread");
-            result["soundfont"] = music::sorted_json_obj({{"cachedPath", sound.path.c_str()},
-                                                          {"contentHash", sound.content_hash.c_str()},
-                                                          {"sourceBytes", sound_bytes.size()},
-                                                          {"invalidRejected", true},
-                                                          {"immutableCopy", true}});
+            base::JsonObject sf = base::JsonObject::sorted();
+            sf.set("cachedPath", sound.path.c_str());
+            sf.set("contentHash", sound.content_hash.c_str());
+            sf.set("sourceBytes", sound_bytes.size());
+            sf.set("invalidRejected", true);
+            sf.set("immutableCopy", true);
+            soundfont_obj = base::move(sf);
         }
         if (argc == 5) {
             auto &audio = context.audio();
@@ -286,30 +291,32 @@ int main(int argc, char **argv) {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f << "invalid-soundfont";
             }
-            result["soundfont"]["publicSelectionDeferredAudio"] = true;
+            soundfont_obj->set("publicSelectionDeferredAudio", true);
+            result.set("soundfont", base::move(*soundfont_obj));
         }
         document.reset();
         auto lease = assets.retain();
         assets.shutdown();
         expect(std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Outstanding lease lost its font file");
-        if (result.contains("soundfont"))
-            expect(std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>(result["soundfont"]["cachedPath"]))),
+        if (const auto *sf = result.find_value("soundfont"))
+            expect(std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>((*sf)["cachedPath"]))),
                    "Outstanding lease lost its SoundFont file");
         lease.reset();
         expect(!std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Font cache survived runtime shutdown");
-        if (result.contains("soundfont"))
-            expect(!std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>(result["soundfont"]["cachedPath"]))),
+        if (const auto *sf = result.find_value("soundfont"))
+            expect(!std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>((*sf)["cachedPath"]))),
                    "SoundFont cache survived runtime shutdown");
         public_engine.reset();
         expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");
-        result["contextTeardown"] = true;
-        result["shutdownCleanup"] = true;
-        result["leaseDeferredCleanup"] = true;
+        result.set("contextTeardown", true);
+        result.set("shutdownCleanup", true);
+        result.set("leaseDeferredCleanup", true);
+        const music::Json result_json(base::move(result));
         std::ofstream report(out / "evidence.json");
-        report << music::dump_json(result, 2);
+        report << music::dump_json(result_json, 2);
         report.close();
         expect(bool(report), "Cannot write evidence");
-        std::cout << music::dump_json(result) << '\n';
+        std::cout << music::dump_json(result_json) << '\n';
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
         return 1;

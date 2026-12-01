@@ -123,33 +123,29 @@ base::Optional<base::Pair<double, double>> visit_score_positions(mu::engraving::
 }
 
 Json score_positions(mu::engraving::Score *score, bool segments) {
-    Json elements = make_array();
-    Json events = make_array();
+    base::JsonArray elements;
+    base::JsonArray events;
 
     const auto [width, height] = *visit_score_positions(
         score, segments,
         {[&](int id, double x, double y, double width, double height, int page) {
              if (segments) {
-                 array_push(elements, sorted_json_obj({{"id", id},
-                                                       {"x", static_cast<int>(x)},
-                                                       {"y", static_cast<int>(y)},
-                                                       {"sx", width},
-                                                       {"sy", height},
-                                                       {"page", page}}));
+                 elements.push_back(sorted_json_obj(
+                     {{"id", id}, {"x", static_cast<int>(x)}, {"y", static_cast<int>(y)}, {"sx", width}, {"sy", height}, {"page", page}}));
              } else {
-                 array_push(elements, sorted_json_obj({{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}}));
+                 elements.push_back(sorted_json_obj({{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}}));
              }
              return true;
          },
          [&](int id, int time) {
-             array_push(events, sorted_json_obj({{"elid", id}, {"position", time}}));
+             events.push_back(sorted_json_obj({{"elid", id}, {"position", time}}));
              return true;
          }},
         true);
-    Json result = make_sorted_object();
-    result["pageSize"] = sorted_json_obj({{"width", width}, {"height", height}});
-    result["elements"] = base::move(elements);
-    result["events"] = base::move(events);
-    return result;
+    base::JsonObject result = base::JsonObject::sorted();
+    result.set("pageSize", sorted_json_obj({{"width", width}, {"height", height}}));
+    result.set("elements", base::move(elements));
+    result.set("events", base::move(events));
+    return Json(base::move(result));
 }
 } // namespace music

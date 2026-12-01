@@ -212,7 +212,7 @@ TEST(Output, RenderMatchesTheA2Goldens) {
     const music::Json goldens = music::json_at(music::test::load_goldens(), "fixtures");
     const std::string platform = music::test::platform_name();
     int compared = 0;
-    for (const auto &[name, platforms] : goldens.as_object()) {
+    for (const auto &[name, platforms] : goldens.members()) {
         if (!platforms.contains(platform)) continue;
         music::test::OpenedScore opened = music::test::open(name);
         ASSERT_TRUE(opened.document) << "the corpus has no " << name.c_str() << " (pass --corpus=<directory>)";

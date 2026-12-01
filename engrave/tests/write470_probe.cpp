@@ -55,13 +55,15 @@ int main(int argc, char **argv) {
     if (std::string(argv[5]) != "default") options.native_version = argv[5];
     auto result = (*document)->export_score_with_warnings(options);
     const auto &warnings = result ? result->warnings : result.error().export_warnings;
-    music::Json json = music::make_array();
+    base::JsonArray json;
     for (const auto &warning : warnings) {
-        music::Json value = music::sorted_json_obj({{"code", warning.code}, {"message", warning.message}});
-        if (warning.object) value["object"] = music::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}});
-        music::array_push(json, base::move(value));
+        base::JsonObject value = base::JsonObject::sorted();
+        value.set("code", warning.code);
+        value.set("message", warning.message);
+        if (warning.object) value.set("object", music::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}}));
+        json.push_back(base::move(value));
     }
-    std::fprintf(stdout, "%s\n", music::dump_json(json).c_str());
+    std::fprintf(stdout, "%s\n", music::dump_json(music::Json(base::move(json))).c_str());
     if (!result) {
         const auto code_str = engrave::to_string(result.error().code);
         std::fprintf(stderr, "%.*s: %s\n", static_cast<int>(code_str.size()), code_str.data(), result.error().message.c_str());

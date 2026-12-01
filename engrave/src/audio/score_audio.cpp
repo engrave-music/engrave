@@ -11,6 +11,7 @@
 #include <string>
 
 #include <base/algo.h>
+#include <base/json.h>
 #include <base/optional.h>
 #include <base/span.h>
 #include <base/str_view.h>
@@ -25,7 +26,6 @@
 #include "engraving/playback/playbackwalk.h"
 #include "global/flatset.h"
 #include "global/io/byteview.h"
-#include "global/serialization/json_fields.h"
 #include "global/serialization/zipreader.h"
 
 namespace music {
@@ -40,38 +40,30 @@ using mu::engraving::Score;
 constexpr base::usize max_audio_settings_bytes = 1024 * 1024;
 constexpr base::usize max_audio_settings_tracks = 4096;
 
-namespace json = muse::json;
-
-void apply_settings_output(AudioOutputParams &output, const base::Json &settings) {
-    const auto &volume_field = json::member(settings, "volumeDb");
-    if (volume_field.is_number()) {
-        const double volume = volume_field.as_f64();
-        if (volume >= -120.0 && volume <= 24.0) output.volume_db = volume;
+void apply_settings_output(AudioOutputParams &output, base::JsonRef settings) {
+    if (const auto volume = settings["volumeDb"].try_f64(); volume && *volume >= -120.0 && *volume <= 24.0) {
+        output.volume_db = *volume;
     }
-    const auto &balance_field = json::member(settings, "balance");
-    if (balance_field.is_number()) {
-        const double balance = balance_field.as_f64();
-        if (balance >= -1.0 && balance <= 1.0) output.balance = balance;
+    if (const auto balance = settings["balance"].try_f64(); balance && *balance >= -1.0 && *balance <= 1.0) {
+        output.balance = *balance;
     }
 }
 
 template <class Output>
-void apply_solo_mute(Output &output, const base::Json &state) {
-    const auto &solo = json::member(state, "solo");
-    if (solo.is_bool()) output.solo = solo.as_bool();
-    const auto &mute = json::member(state, "mute");
-    if (mute.is_bool()) output.muted = mute.as_bool();
+void apply_solo_mute(Output &output, base::JsonRef state) {
+    if (const auto solo = state["solo"].try_bool()) output.solo = *solo;
+    if (const auto mute = state["mute"].try_bool()) output.muted = *mute;
 }
 
 template <class Fn>
-void for_each_track(const base::Json &settings, Fn apply) {
-    const auto &tracks = json::array(json::member(settings, "tracks"));
+void for_each_track(base::JsonRef settings, Fn apply) {
+    const auto tracks = settings["tracks"].elements();
     if (tracks.size() > max_audio_settings_tracks) return;
     for (const auto &track : tracks) {
-        const auto &part = json::member(track, "partId");
-        const auto &instrument = json::member(track, "instrumentId");
-        if (part.is_string() && instrument.is_string()) {
-            apply(TrackIdentityKey{base::String(part.as_str()), base::String(instrument.as_str())}, track);
+        const auto part = track["partId"].try_str();
+        const auto instrument = track["instrumentId"].try_str();
+        if (part && instrument) {
+            apply(TrackIdentityKey{base::String(*part), base::String(*instrument)}, track);
         }
     }
 }
@@ -152,7 +144,7 @@ base::Optional<base::Json> read_audio_settings(muse::ZipReader &zip, base::Span<
 
     const muse::ByteArray bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
     if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return base::nullopt;
-    const auto text = json::text(bytes);
+    const base::StrView text(bytes.const_char(), bytes.size());
     auto settings = base::parse_json(text, {.max_depth = 64});
     if (!settings || !settings->is_object()) return base::nullopt;
     return base::move(*settings);
@@ -173,11 +165,11 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
         if (file_infos.empty() || file_infos.size() > 4096) return result;
 
         if (const auto settings = read_audio_settings(zip, file_infos, "audiosettings.json")) {
-            apply_settings_output(result.master, json::member(*settings, "master"));
-            for_each_track(*settings, [&](auto key, const base::Json &track) {
+            apply_settings_output(result.master, (*settings)["master"]);
+            for_each_track(*settings, [&](auto key, base::JsonRef track) {
                 AudioOutputParams output;
-                apply_settings_output(output, json::member(track, "out"));
-                apply_solo_mute(output, json::member(track, "soloMuteState"));
+                apply_settings_output(output, track["out"]);
+                apply_solo_mute(output, track["soloMuteState"]);
                 result.tracks.emplace(base::move(key), output);
             });
         }
@@ -211,13 +203,13 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
             const base::String file_path = "Excerpts/" + name + "/audiosettings.json";
             const auto settings = read_audio_settings(zip, file_infos, file_path);
             if (!settings) continue;
-            const auto &tracks_field = json::member(*settings, "tracks");
-            if (!tracks_field.is_array() || tracks_field.as_array().size() > max_audio_settings_tracks) continue;
+            const auto *tracks_arr = (*settings)["tracks"].try_array();
+            if (!tracks_arr || tracks_arr->size() > max_audio_settings_tracks) continue;
 
             TrackSoloMuteMap solo_mute_map;
-            for_each_track(*settings, [&](auto key, const base::Json &track) {
+            for_each_track(*settings, [&](auto key, base::JsonRef track) {
                 TrackSoloMute state;
-                apply_solo_mute(state, json::member(track, "soloMuteState"));
+                apply_solo_mute(state, track["soloMuteState"]);
                 solo_mute_map.emplace(base::move(key), state);
             });
             result.excerpt_tracks_by_index[i] = solo_mute_map;

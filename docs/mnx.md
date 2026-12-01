@@ -24,15 +24,15 @@ fail.
    and `patternProperties` maps are ordered key/value vectors.
    `tools/mnx_codegen.py` generates the header from `model/mnx-schema.json`; CI
    checks it is current. Hand-written support types (`Fraction`, `Id`,
-   `SimpleColor`) and the `<base/json.h>` readers/writers for the generated code are
-   in `model_support.h`.
-2. **Reading and writing** (`document.h`). `read_document(text)` is a single
-   `base::JsonReader` pass into the structs. It enforces the whole schema: JSON
-   syntax, types, required members, unknown members (`unevaluatedProperties: false`),
-   enum and literal values, the `id` and colour patterns, and the integer
-   enums; the error carries `base::format_json_error`'s message with line, column
-   and the offending text. `write_document(root)` streams compact JSON through
-   `base::JsonWriter`.
+   `SimpleColor`) and their `<base/json_reflect.h>` codecs for the generated
+   `JsonMeta` / `JsonEnum` tables are in `model_support.h`.
+2. **Reading and writing** (`document.h`). `read_document(text)` runs a single
+   `base::from_json<Root>` streaming pass into the structs. It enforces the whole
+   schema: JSON syntax, types, required members, unknown members
+   (`unevaluatedProperties: false`), duplicate keys, enum and literal values,
+   the `id` and colour patterns, and the integer enums; the error carries
+   `base::format_json_error`'s message with line, column, path and the offending
+   text. `write_document(root)` streams compact JSON through `base::to_json`.
 3. **Semantic index** (`index.h`). `build_index(root)` checks the rules the
    schema cannot express (unique and resolvable IDs, measure counts, sequence
    and tuplet durations, staff numbers, beams, ties, slurs, ottavas, endings,
@@ -69,9 +69,9 @@ which `Engine::open` still catches as a last resort.
 - Integers must be JSON numbers without fractional or exponent parts in the
   `int` range: `4.0`, `5e-1`, `1e2`, and values beyond 32 bits are rejected.
   JSON Schema counts `4.0` and `1e2` as integers.
-- `null` for an optional member reads as an absent member. A repeated key keeps
-  its last value in a fixed object and is an error in a map (kit, sounds,
-  lyric lines, line metadata).
+- `null` for an optional member reads as an absent member. Repeated keys are
+  rejected in both fixed objects and maps (kit, sounds, lyric lines, line
+  metadata).
 - The contents of comments (`_c`) and vendor extensions (`_x`) are skipped
   without type checks, and the exporter writes neither (mnxdom wrote its own
   provenance under `_x.mnxdom`).

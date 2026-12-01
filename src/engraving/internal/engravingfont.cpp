@@ -21,6 +21,8 @@
  */
 #include "engravingfont.h"
 
+#include <base/json.h>
+
 #include "../style/styledef.h"
 #include "dom/mscore.h"
 #include "draw/internal/fontprovider.h"
@@ -32,7 +34,6 @@
 #include "global/hashmap.h"
 #include "io/file.h"
 #include "log.h"
-#include "serialization/json_fields.h"
 #include "smufl.h"
 #include "types/symnames.h"
 
@@ -41,8 +42,6 @@ using namespace muse;
 using namespace muse::io;
 using namespace muse::draw;
 using namespace mu::engraving;
-
-namespace json = muse::json;
 
 struct EngravingFont::Metadata {
     base::Json anchors;
@@ -126,7 +125,7 @@ void EngravingFont::ensure_load() {
     const ByteArray metadata = metadata_device_->read_all();
     metadata_device_->close();
 
-    const auto source = json::text(metadata);
+    const base::StrView source(metadata.const_char(), metadata.size());
     Metadata parsed;
     base::JsonReader reader(source);
     bool ok = reader.begin_object();
@@ -138,10 +137,14 @@ void EngravingFont::ensure_load() {
                 ok = reader.read_dom(parsed.anchors);
             } else if (key == "glyphsWithAlternates") {
                 ok = reader.read_dom(parsed.alternates);
-                if (ok && parsed.alternates.is_object()) parsed.alternates.as_object().sort_keys();
+                if (ok) {
+                    if (auto *obj = parsed.alternates.try_object()) obj->sort_keys();
+                }
             } else if (key == "engravingDefaults") {
                 ok = reader.read_dom(parsed.defaults);
-                if (ok && parsed.defaults.is_object()) parsed.defaults.as_object().sort_keys();
+                if (ok) {
+                    if (auto *obj = parsed.defaults.try_object()) obj->sort_keys();
+                }
             } else {
                 ok = reader.skip_value();
             }
@@ -327,21 +330,20 @@ static const struct GlyphWithAlternates {
 
 void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
     for (const GlyphWithAlternates &glyph : ::glyphs_with_alternates) {
-        const auto *glyph_entry = json::find(metadata.alternates, glyph.key);
+        const base::JsonRef glyph_entry = metadata.alternates[glyph.key];
         if (!glyph_entry) continue;
 
-        const auto &alternates = json::array(json::member(*glyph_entry, "alternates"));
-        for (const auto &alternate : alternates) {
-            if (json::string_view(json::member(alternate, "name")) != base::StrView(glyph.alternate_key)) continue;
+        for (const auto &alternate : glyph_entry["alternates"].elements()) {
+            if (alternate["name"].str_or() != base::StrView(glyph.alternate_key)) continue;
 
             bool ok;
             Smufl::Code code;
-            const auto main = json::std_string(json::member(alternate, "codepoint"));
-            const auto smufl_code = String::from_std_string(main).mid(2).to_u_int(&ok, 16);
+            const base::StrView main = alternate["codepoint"].str_or();
+            const auto smufl_code = String::from_std_string(std::string(main.data(), main.size())).mid(2).to_u_int(&ok, 16);
             if (ok) code.smufl_code = smufl_code;
 
-            const auto other = json::std_string(json::member(alternate, "alternateCodepoint"));
-            const auto music_sym_block_code = String::from_std_string(other).mid(2).to_u_int(&ok, 16);
+            const base::StrView other = alternate["alternateCodepoint"].str_or();
+            const auto music_sym_block_code = String::from_std_string(std::string(other.data(), other.size())).mid(2).to_u_int(&ok, 16);
             if (ok) code.music_sym_block_code = music_sym_block_code;
 
             if (code.smufl_code || code.music_sym_block_code) compute_metrics(sym(glyph.alternate_sym_id), code);
@@ -351,7 +353,7 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
 }
 
 void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
-    for (const auto &[sym_name, anchors] : json::object(metadata.anchors)) {
+    for (const auto &[sym_name, anchors] : metadata.anchors.members()) {
         SymId sym_id = SymNames::sym_id_by_name(muse::AsciiStringView(sym_name.data(), sym_name.size()));
 
         if (sym_id == SymId::NO_SYM) {
@@ -378,16 +380,16 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
             {"opticalCenter", SmuflAnchorId::OPTICAL_CENTER},
         };
 
-        for (const auto &[anchor_id, coords] : json::object(anchors)) {
+        for (const auto &[anchor_id, coords] : anchors.members()) {
             const auto search = smufl_anchor_id_names.find(anchor_id.view());
             if (search == smufl_anchor_id_names.cend()) {
                 continue;
             }
 
-            const auto &arr = json::array(coords);
+            const auto arr = coords.elements();
             if (arr.size() < 2) continue;
-            const double x = json::number(arr[0]);
-            const double y = json::number(arr[1]);
+            const double x = arr[0].f64_or();
+            const double y = arr[1].f64_or();
             const double default_spatium = StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
             sym.smufl_anchors[search->second] = PointF(x, -y) * default_spatium;
         }
@@ -395,8 +397,8 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
 }
 
 void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
-    if (!metadata.defaults.is_object()) return;
-    const auto &defaults = json::object(metadata.defaults);
+    const auto *defaults = metadata.defaults.try_object();
+    if (!defaults) return;
 
     struct EngravingDefault {
         std::vector<Sid> sids;
@@ -453,15 +455,15 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
             }
 
             for (const base::StrView child_key : search->second.child_keys) {
-                if (!defaults.contains(child_key)) {
+                if (!defaults->contains(child_key)) {
                     self(child_key, value);
                 }
             }
         }
     };
 
-    for (const auto &[key, field] : defaults) {
-        const double number = json::number(field);
+    for (const auto &[key, field] : *defaults) {
+        const double number = field.f64_or();
         if (key == "textEnclosureThickness") {
             text_enclosure_thickness_ = number;
             continue;

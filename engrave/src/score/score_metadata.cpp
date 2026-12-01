@@ -292,33 +292,33 @@ bool parse_part_id(base::StrView text, base::u64 &value) {
 }
 
 Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
-    Json json_track = make_sorted_object();
-    json_track["instrumentId"] = id.instrument_id.to_std_string();
-    json_track["partId"] = id.part_id.to_std_string();
-    json_track["type"] = track.type;
+    base::JsonObject json_track = base::JsonObject::sorted();
+    json_track.set("instrumentId", id.instrument_id.to_std_string());
+    json_track.set("partId", id.part_id.to_std_string());
+    json_track.set("type", track.type);
 
     // Upstream inserts vendor only for non-Fluid sources. The descriptor
     // carries the actual vendor value; the type check preserves the upstream
     // omission without inventing a vendor for Fluid.
     if (track.vendor && track.type != "fluid_soundfont") {
-        json_track["vendor"] = *track.vendor;
+        json_track.set("vendor", *track.vendor);
     }
 
-    json_track["name"] = track.name;
+    json_track.set("name", track.name);
 
     // Upstream only adds these keys when they differ from the display name.
     if (track.sound_id && *track.sound_id != track.name) {
-        json_track["soundId"] = *track.sound_id;
+        json_track.set("soundId", *track.sound_id);
     }
     if (track.category && *track.category != track.name) {
-        json_track["category"] = *track.category;
+        json_track.set("category", *track.category);
     }
 
-    return json_track;
+    return Json(base::move(json_track));
 }
 
 Json tracks_json_array(const Score *score, base::Span<const MetadataTrack> tracks) {
-    Json json_tracks_array = make_array();
+    base::JsonArray json_tracks_array;
     muse::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
@@ -360,44 +360,44 @@ Json tracks_json_array(const Score *score, base::Span<const MetadataTrack> track
         inserted.first->second = track_json(*match, track);
     }
 
-    for (const auto &entry : sorted_json_tracks) {
-        array_push(json_tracks_array, entry.second);
+    for (auto &entry : sorted_json_tracks) {
+        json_tracks_array.push_back(base::move(entry.second));
     }
 
-    return json_tracks_array;
+    return Json(base::move(json_tracks_array));
 }
 
 Json parts_json_array(const Score *score) {
-    Json json_parts_array = make_array();
+    base::JsonArray json_parts_array;
     for (const Part *part : score->parts()) {
-        Json json_part = make_sorted_object();
-        json_part["id"] = part->id().to_std_string();
+        base::JsonObject json_part = base::JsonObject::sorted();
+        json_part.set("id", part->id().to_std_string());
         muse::String name = part->long_name();
-        json_part["name"] = name.replace(u"\n", u"").to_std_string();
+        json_part.set("name", name.replace(u"\n", u"").to_std_string());
         int midi_program = part->midi_program();
-        json_part["program"] = midi_program;
-        json_part["instrumentId"] = part->instrument_id().to_std_string();
-        json_part["instrumentName"] = part->instrument_name().to_std_string();
-        json_part["lyricCount"] = part->lyric_count();
-        json_part["harmonyCount"] = part->harmony_count();
-        json_part["hasPitchedStaff"] = bool_to_string(part->has_pitched_staff());
-        json_part["hasTabStaff"] = bool_to_string(part->has_tab_staff());
-        json_part["hasDrumStaff"] = bool_to_string(part->has_drum_staff());
-        json_part["isVisible"] = bool_to_string(part->show());
-        array_push(json_parts_array, json_part);
+        json_part.set("program", midi_program);
+        json_part.set("instrumentId", part->instrument_id().to_std_string());
+        json_part.set("instrumentName", part->instrument_name().to_std_string());
+        json_part.set("lyricCount", part->lyric_count());
+        json_part.set("harmonyCount", part->harmony_count());
+        json_part.set("hasPitchedStaff", bool_to_string(part->has_pitched_staff()));
+        json_part.set("hasTabStaff", bool_to_string(part->has_tab_staff()));
+        json_part.set("hasDrumStaff", bool_to_string(part->has_drum_staff()));
+        json_part.set("isVisible", bool_to_string(part->show()));
+        json_parts_array.push_back(base::move(json_part));
     }
 
-    return json_parts_array;
+    return Json(base::move(json_parts_array));
 }
 
 Json page_format_json(const MStyle &style) {
-    Json format = make_sorted_object();
+    base::JsonObject format = base::JsonObject::sorted();
     // The metadata schema reports whole points rounded from the style dimensions.
-    format["height"] = static_cast<int>(std::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch));
-    format["width"] = static_cast<int>(std::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch));
-    format["twosided"] = bool_to_string(style.style_b(Sid::PAGE_TWOSIDED));
+    format.set("height", static_cast<int>(std::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch)));
+    format.set("width", static_cast<int>(std::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch)));
+    format.set("twosided", bool_to_string(style.style_b(Sid::PAGE_TWOSIDED)));
 
-    return format;
+    return Json(base::move(format));
 }
 
 void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &strings, EngravingItem *element) {
@@ -412,7 +412,7 @@ void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &s
 }
 
 Json type_data_json(Score *score) {
-    Json types_data = make_sorted_object();
+    base::JsonObject types_data = base::JsonObject::sorted();
     static constexpr base::Array<base::Pair<const char *, TextStyleType>, 4> names_types_list{{
         {"titles", TextStyleType::TITLE},
         {"subtitles", TextStyleType::SUBTITLE},
@@ -421,24 +421,24 @@ Json type_data_json(Score *score) {
     }};
 
     for (const auto &name_type : names_types_list) {
-        Json type_data = make_array();
+        base::JsonArray type_data;
         base::Vec<muse::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
-            array_push(type_data, type_str.to_std_string());
+            type_data.push_back(type_str.to_std_string());
         }
-        types_data[name_type.first] = type_data;
+        types_data.set(name_type.first, base::move(type_data));
     }
 
-    return types_data;
+    return Json(base::move(types_data));
 }
 
 Json excerpts_json_array(const Score *score) {
-    Json json_excerpts_array = make_array();
+    base::JsonArray json_excerpts_array;
 
     const MasterScore *master = score->master_score();
     if (!master) {
-        return json_excerpts_array;
+        return Json(base::move(json_excerpts_array));
     }
 
     const auto &excerpts = master->excerpts();
@@ -456,68 +456,68 @@ Json excerpts_json_array(const Score *score) {
             continue;
         }
 
-        Json json_excerpt = make_sorted_object();
-        json_excerpt["id"] = static_cast<int>(i);
-        json_excerpt["title"] = e->name().to_std_string();
-        json_excerpt["parts"] = parts_json_array(part);
+        base::JsonObject json_excerpt = base::JsonObject::sorted();
+        json_excerpt.set("id", static_cast<int>(i));
+        json_excerpt.set("title", e->name().to_std_string());
+        json_excerpt.set("parts", parts_json_array(part));
 
-        array_push(json_excerpts_array, json_excerpt);
+        json_excerpts_array.push_back(base::move(json_excerpt));
     }
 
-    return json_excerpts_array;
+    return Json(base::move(json_excerpts_array));
 }
 
 Json metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
-    Json json_tracks_array = make_array();
+    base::JsonArray json_tracks_array;
     for (const ScoreMetadataTrack &track : tracks) {
-        Json json_track = make_sorted_object();
-        json_track["trackId"] = track.track_id;
-        json_track["partId"] = track.part_id;
-        json_track["instrumentId"] = track.instrument_id;
-        json_track["partName"] = track.part_name;
-        json_track["name"] = track.name;
-        json_track["chordSymbols"] = track.chord_symbols;
-        json_track["volumeDb"] = track.volume_db;
-        json_track["volume"] = track.volume_db;
-        json_track["balance"] = track.balance;
-        json_track["solo"] = track.solo;
-        json_track["muted"] = track.muted;
-        json_track["forceMute"] = track.force_mute;
-        array_push(json_tracks_array, base::move(json_track));
+        base::JsonObject json_track = base::JsonObject::sorted();
+        json_track.set("trackId", track.track_id);
+        json_track.set("partId", track.part_id);
+        json_track.set("instrumentId", track.instrument_id);
+        json_track.set("partName", track.part_name);
+        json_track.set("name", track.name);
+        json_track.set("chordSymbols", track.chord_symbols);
+        json_track.set("volumeDb", track.volume_db);
+        json_track.set("volume", track.volume_db);
+        json_track.set("balance", track.balance);
+        json_track.set("solo", track.solo);
+        json_track.set("muted", track.muted);
+        json_track.set("forceMute", track.force_mute);
+        json_tracks_array.push_back(base::move(json_track));
     }
-    return json_tracks_array;
+    return Json(base::move(json_tracks_array));
 }
 
 Json make_score_metadata_json(Score *score, Json json_tracks) {
-    Json json = make_sorted_object();
+    base::JsonObject json = base::JsonObject::sorted();
 
-    json["title"] = title(score);
-    json["subtitle"] = subtitle(score);
-    json["composer"] = composer(score);
-    json["poet"] = poet(score);
-    json["mscoreVersion"] = score->mscore_version().to_std_string();
-    json["fileVersion"] = score->msc_version();
-    json["pages"] = static_cast<int>(score->npages());
-    json["measures"] = static_cast<int>(score->nmeasures());
-    json["hasLyrics"] = bool_to_string(score->has_lyrics());
-    json["hasHarmonies"] = bool_to_string(score->has_harmonies());
-    json["keysig"] = score->keysig();
-    json["previousSource"] = score->meta_tag(u"source").to_std_string();
-    json["timesig"] = timesig(score);
-    json["duration"] = score->duration();
-    json["lyrics"] = score->extract_lyrics().to_std_string();
+    json.set("title", title(score));
+    json.set("subtitle", subtitle(score));
+    json.set("composer", composer(score));
+    json.set("poet", poet(score));
+    json.set("mscoreVersion", score->mscore_version().to_std_string());
+    json.set("fileVersion", score->msc_version());
+    json.set("pages", static_cast<int>(score->npages()));
+    json.set("measures", static_cast<int>(score->nmeasures()));
+    json.set("hasLyrics", bool_to_string(score->has_lyrics()));
+    json.set("hasHarmonies", bool_to_string(score->has_harmonies()));
+    json.set("keysig", score->keysig());
+    json.set("previousSource", score->meta_tag(u"source").to_std_string());
+    json.set("timesig", timesig(score));
+    json.set("duration", score->duration());
+    json.set("lyrics", score->extract_lyrics().to_std_string());
 
     auto tempo_value = tempo(score);
-    json["tempo"] = tempo_value.first;
-    json["tempoText"] = tempo_value.second;
+    json.set("tempo", tempo_value.first);
+    json.set("tempoText", tempo_value.second);
 
-    json["parts"] = parts_json_array(score);
-    json["pageFormat"] = page_format_json(score->style());
-    json["textFramesData"] = type_data_json(score);
-    json["tracks"] = base::move(json_tracks);
-    json["excerpts"] = excerpts_json_array(score);
+    json.set("parts", parts_json_array(score));
+    json.set("pageFormat", page_format_json(score->style()));
+    json.set("textFramesData", type_data_json(score));
+    json.set("tracks", base::move(json_tracks));
+    json.set("excerpts", excerpts_json_array(score));
 
-    return json;
+    return Json(base::move(json));
 }
 } // namespace
 

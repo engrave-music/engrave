@@ -351,7 +351,7 @@ def main():
 
     forbidden = re.compile(
         r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bbase::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|"
-        r'#\s*include\s*[<"](?:muse/|framework/|engraving/|nlohmann/|glaze/|base/json\.h)'
+        r'#\s*include\s*[<"](?:muse/|framework/|engraving/|nlohmann/|glaze/|base/(?:json|reflect|json_reflect)\.h)'
     )
 
     def check_headers():

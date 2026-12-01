@@ -18,7 +18,7 @@ void check_on_page(const music::Json &data) {
     const auto &page_size = music::json_at(data, "pageSize");
     const double width = music::json_as<double>(music::json_at(page_size, "width"));
     const double height = music::json_as<double>(music::json_at(page_size, "height"));
-    for (const auto &element : music::json_at(data, "elements").as_array()) {
+    for (const auto &element : music::json_at(data, "elements").elements()) {
         const double x = music::json_as<double>(music::json_at(element, "x"));
         const double y = music::json_as<double>(music::json_at(element, "y"));
         expect(music::json_as<double>(music::json_at(element, "sx")) > 0 && music::json_as<double>(music::json_at(element, "sy")) > 0,

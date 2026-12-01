@@ -79,7 +79,7 @@ TEST(Handles, H1Inventory) {
     }
 
     if (g_update_inventory) {
-        music::Json types = music::make_sorted_object();
+        base::JsonObject types = base::JsonObject::sorted();
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
         if (std::filesystem::is_regular_file(g_inventory)) {
@@ -87,20 +87,20 @@ TEST(Handles, H1Inventory) {
             const auto old = music::parse_sorted_json(base::StrView(old_text.data(), old_text.size()));
             if (old && old->contains("types")) {
                 int kept = 0;
-                for (const auto &[type, value] : music::json_at(*old, "types").as_object()) {
-                    types[type.view()] = value;
+                for (const auto &[type, value] : music::json_at(*old, "types").members()) {
+                    types.set(type.view(), value);
                     if (!observed.contains(std::string(type.data(), type.size()))) ++kept;
                 }
                 if (kept) std::printf("kept %d row(s) this corpus did not show\n", kept);
             }
         }
-        for (const auto &[type, value] : observed) types[type] = value;
+        for (const auto &[type, value] : observed) types.set(type, value);
         music::Json document = music::sorted_json_obj({
             {"note", "The id class of every element type the corpus shows or an operation can create. persisted: the "
                      "writer stores its id and a reload restores it; layout: created by layout, so the next pass hands "
                      "out a new id; address: reached through an Address instead; session: alive in memory but not "
                      "written. This test fails when a type is missing here or its class changed."},
-            {"types", types},
+            {"types", music::Json(base::move(types))},
         });
         std::ofstream out(g_inventory, std::ios::binary);
         out << music::dump_json(document, 2) << '\n';
@@ -117,7 +117,7 @@ TEST(Handles, H1Inventory) {
         ASSERT_TRUE(declared.contains(type)) << type << " is unclassified (" << value << "); add it to " << g_inventory.string();
         EXPECT_EQ(music::json_as<std::string>(music::json_at(declared, type)), value) << "the class of " << type << " changed";
     }
-    for (const auto &[type, value] : declared.as_object()) {
+    for (const auto &[type, value] : declared.members()) {
         base::ignore = value;
         if (!observed.contains(std::string(type.data(), type.size()))) std::printf("note: %s is no longer in the corpus\n", type.c_str());
     }

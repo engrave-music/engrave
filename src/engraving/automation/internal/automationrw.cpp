@@ -25,11 +25,15 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <variant>
 
+#include <base/json.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/traits.h>
@@ -39,13 +43,27 @@
 #include "engraving/dom/mscore.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
-#include "global/serialization/json_fields.h"
 
 using namespace mu::engraving;
 
 namespace {
 
-namespace json = muse::json;
+constexpr base::JsonWriteOptions k_pretty_archive_opts{
+    .indent = 2,
+    .escape_slash = true,
+    .escape_del = true,
+    .repair_invalid_utf8 = true,
+};
+
+base::Optional<int> rounded_int(base::JsonRef value) {
+    const auto number = value.try_f64();
+    if (!number) return base::nullopt;
+    const double rounded = std::round(*number);
+    if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
+        return static_cast<int>(rounded);
+    }
+    return base::nullopt;
+}
 
 constexpr base::Pair<AutomationType, base::StrView> automation_types[]{
     {AutomationType::DYNAMICS, "Dynamics"},
@@ -63,8 +81,8 @@ base::StrView automation_type_name(AutomationType type) {
     return {};
 }
 
-muse::ID read_id(const base::Json &field) {
-    const base::StrView text = json::string_view(field);
+muse::ID read_id(base::JsonRef field) {
+    const base::StrView text = field.str_or();
     if (text.empty()) return muse::ID{};
     std::uint64_t value = 0;
     const auto end = text.data() + text.size();
@@ -72,8 +90,8 @@ muse::ID read_id(const base::Json &field) {
     return error == std::errc{} && next == end ? muse::ID(value) : muse::ID{};
 }
 
-AutomationCurveKey read_key(const base::Json &curve) {
-    const base::StrView type_name = json::string_view(json::member(curve, "type"));
+AutomationCurveKey read_key(base::JsonRef curve) {
+    const base::StrView type_name = curve["type"].str_or();
     AutomationType type = AutomationType::UNKNOWN;
     for (const auto &[candidate, name] : automation_types) {
         if (name == type_name) {
@@ -82,38 +100,35 @@ AutomationCurveKey read_key(const base::Json &curve) {
         }
     }
 
-    if (const auto *part = json::find(curve, "partId")) {
-        return AutomationCurveKey::instrument(
-            type, {read_id(*part), muse::String::from_std_string(json::std_string(json::member(curve, "instrumentId")))});
+    if (const base::JsonRef part = curve["partId"]) {
+        const base::StrView inst = curve["instrumentId"].str_or();
+        return AutomationCurveKey::instrument(type, {read_id(part), muse::String::from_std_string(std::string(inst.data(), inst.size()))});
     }
-    if (const auto *staff = json::find(curve, "staffId")) {
+    if (const base::JsonRef staff = curve["staffId"]) {
         std::optional<size_t> voice_idx;
-        if (const auto *voice_field = json::find(curve, "voiceId")) {
-            if (!voice_field->is_number()) {
+        if (const base::JsonRef voice_field = curve["voiceId"]) {
+            const auto voice = voice_field.try_f64();
+            if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || std::trunc(*voice) != *voice) {
                 return {};
             }
-            const double voice = voice_field->as_f64();
-            if (voice < 0 || voice >= ::mu::engraving::voices || std::trunc(voice) != voice) {
-                return {};
-            }
-            voice_idx = static_cast<size_t>(voice);
+            voice_idx = static_cast<size_t>(*voice);
         }
-        return AutomationCurveKey::staff(type, read_id(*staff), voice_idx);
+        return AutomationCurveKey::staff(type, read_id(staff), voice_idx);
     }
     return AutomationCurveKey::global(type);
 }
 
-double number(const base::Json &object, base::StrView key) { return json::number(json::member(object, key)); }
+double number(base::JsonRef object, base::StrView key) { return object[key].f64_or(); }
 
-AutomationPoint read_point(const base::Json &source) {
+AutomationPoint read_point(base::JsonRef source) {
     AutomationPoint point;
     point.value.out_value = number(source, "outValue");
 
-    if (json::string_view(json::member(source, "inValueKind")) == from_previous) {
+    if (source["inValueKind"].str_or() == from_previous) {
         point.value.in_value = AutomationPoint::ArrivalFromPrevious{};
     } else {
         AutomationPoint::Ease ease;
-        const auto &controls = json::array(json::member(source, "ease"));
+        const auto controls = source["ease"].elements();
         if (!controls.empty()) {
             const auto &control = controls.front();
             ease.t = number(control, "t");
@@ -122,18 +137,19 @@ AutomationPoint read_point(const base::Json &source) {
         point.value.in_value = AutomationPoint::ExplicitArrival{number(source, "inValue"), ease};
     }
 
-    if (const auto *item = json::find(source, "itemId")) {
-        point.item_id = EID::from_std_string(json::std_string(*item));
+    if (const base::JsonRef item = source["itemId"]) {
+        const base::StrView s = item.str_or();
+        point.item_id = EID::from_std_string(std::string(s.data(), s.size()));
     }
-    if (const auto *generated = json::find(source, "generated")) {
-        if (generated->is_bool())
-            point.generated = generated->as_bool();
-        else if (generated->is_number())
-            point.generated = generated->as_f64() != 0.0;
-        else if (generated->is_string())
-            point.generated = !generated->as_str().empty();
+    if (const base::JsonRef generated = source["generated"]) {
+        if (const auto b = generated.try_bool())
+            point.generated = *b;
+        else if (const auto n = generated.try_f64())
+            point.generated = *n != 0.0;
+        else if (const auto s = generated.try_str())
+            point.generated = !s->empty();
         else
-            point.generated = !generated->is_null();
+            point.generated = !generated.is_null();
     }
     return point;
 }
@@ -199,7 +215,7 @@ void write_point(base::JsonWriter &writer, utick_t tick, const AutomationPoint &
 void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
     if (bytes.empty()) return;
 
-    const auto source = json::text(bytes);
+    const base::StrView source(bytes.const_char(), bytes.size());
     const auto parsed = base::parse_json(source);
     if (!parsed) {
         LOGE() << "Failed to parse automation JSON: " << base::format_json_error(parsed.error(), source).view();
@@ -211,15 +227,15 @@ void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
     }
 
     AutomationCurveMap curves;
-    for (const auto &entry : parsed->as_array()) {
+    for (const auto &entry : parsed->elements()) {
         const AutomationCurveKey key = read_key(entry);
         if (!key.is_valid()) continue;
 
-        const auto &points = json::array(json::member(entry, "points"));
-        for (const auto &point : points) {
-            const auto &tick_field = json::member(point, "tick");
-            if (!tick_field.is_number() || tick_field.as_f64() < 0.0) continue;
-            const auto tick = json::rounded_int(tick_field);
+        for (const auto &point : entry["points"].elements()) {
+            const base::JsonRef tick_field = point["tick"];
+            const auto tick_num = tick_field.try_f64();
+            if (!tick_num || *tick_num < 0.0) continue;
+            const auto tick = rounded_int(tick_field);
             if (!tick) continue;
 
             AutomationCurve &curve = curves[key];
@@ -238,7 +254,7 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
     constexpr std::uint64_t curve_workspace = 512;
     constexpr std::uint64_t point_workspace = 8 * 320 + 256;
 
-    base::JsonWriter writer(json::k_pretty_archive_opts);
+    base::JsonWriter writer(k_pretty_archive_opts);
     writer.begin_array();
     for (const auto &[key, curve] : data.curves()) {
         IF_ASSERT_FAILED(key.is_valid()) { continue; }
@@ -290,5 +306,7 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
         writer.end_object();
     }
     writer.end_array();
-    return json::serialized_bytes(writer.take());
+    base::String text = writer.take();
+    text.push_back('\n');
+    return muse::ByteArray(text.data(), text.size());
 }

@@ -302,20 +302,22 @@ int main(int argc, char **argv) {
                                                 base::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
                 const auto positions = (*document)->positions(kind);
                 if (!positions) throw std::runtime_error(positions.error().message.c_str());
-                music::Json result = music::make_sorted_object();
-                result["page_size"] = music::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}});
-                result["elements"] = music::make_array();
-                result["events"] = music::make_array();
+                base::JsonObject result = base::JsonObject::sorted();
+                result.set("page_size", music::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}}));
+                base::JsonArray elements;
                 for (const auto &element : positions->elements)
-                    music::array_push(result["elements"], music::sorted_json_obj({{"id", element.id},
-                                                                                  {"x", element.x},
-                                                                                  {"y", element.y},
-                                                                                  {"sx", element.sx},
-                                                                                  {"sy", element.sy},
-                                                                                  {"page", element.page}}));
+                    elements.push_back(music::sorted_json_obj({{"id", element.id},
+                                                               {"x", element.x},
+                                                               {"y", element.y},
+                                                               {"sx", element.sx},
+                                                               {"sy", element.sy},
+                                                               {"page", element.page}}));
+                base::JsonArray events;
                 for (const auto &event : positions->events)
-                    music::array_push(result["events"], music::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
-                if (auto ok = efs::write_file_string(efs::join(out, filename), music::dump_json(result)); !ok)
+                    events.push_back(music::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
+                result.set("elements", base::move(elements));
+                result.set("events", base::move(events));
+                if (auto ok = efs::write_file_string(efs::join(out, filename), music::dump_json(music::Json(base::move(result)))); !ok)
                     throw std::runtime_error("cannot write positions");
             }
             return 0;

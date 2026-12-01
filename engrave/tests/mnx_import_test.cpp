@@ -34,15 +34,19 @@ Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump
 // rounding in tupletHiddenRest). Compare sounding events with all their note,
 // duration, tie, lyric and articulation semantics; byte/path equality below
 // still compares the complete event dump, including every imported rest.
-Json sounding_events(Json dump) {
-    for (auto &staff : dump.as_array())
-        for (auto &voice : staff.as_array()) {
-            auto notes = music::make_array();
-            for (const auto &event : voice.as_array())
-                if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord") music::array_push(notes, event);
-            voice = base::move(notes);
+Json sounding_events(const Json &dump) {
+    base::JsonArray out_staves;
+    for (const auto &staff : dump.elements()) {
+        base::JsonArray out_voices;
+        for (const auto &voice : staff.elements()) {
+            base::JsonArray notes;
+            for (const auto &event : voice.elements())
+                if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord") notes.push_back(event);
+            out_voices.push_back(base::move(notes));
         }
-    return dump;
+        out_staves.push_back(base::move(out_voices));
+    }
+    return Json(base::move(out_staves));
 }
 
 TEST(MnxImport, UpstreamSemanticReferences) {
@@ -60,20 +64,22 @@ TEST(MnxImport, UpstreamSemanticReferences) {
             // reader fills its leading tuplet gap. Use the MNX source's explicit
             // two 3:2 groups as the independent oracle, without changing that reader.
             const auto dump = events(**opened);
-            Json actual = music::make_array();
+            base::JsonArray actual;
             for (unsigned voice = 0; voice < 2; ++voice)
-                for (const auto &event : dump[0][voice].as_array())
+                for (const auto &event : dump[0][voice].elements())
                     if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord")
-                        music::array_push(actual, music::json_array_of(voice, music::json_at(event, "tick"), music::json_at(event, "ticks"),
-                                                                       music::json_at(music::json_at(event, "notes")[0], "pitch")));
+                        actual.push_back(music::json_array_of(voice, music::json_at(event, "tick"), music::json_at(event, "ticks"),
+                                                              music::json_at(music::json_at(event, "notes")[0], "pitch")));
             const Json expected = music::json_array_of(music::json_array_of(0, 320, 320, 74), music::json_array_of(0, 640, 320, 72),
                                                        music::json_array_of(0, 960, 320, 72), music::json_array_of(0, 1280, 320, 69),
                                                        music::json_array_of(0, 1600, 320, 67), music::json_array_of(1, 0, 320, 64),
                                                        music::json_array_of(1, 320, 640, 65));
-            EXPECT_TRUE(music::json_equal(actual, expected));
+            EXPECT_TRUE(music::json_equal(Json(base::move(actual)), expected));
             EXPECT_EQ(music::json_as<std::string>(music::json_at(dump[0][0][0], "kind")), "rest");
             EXPECT_EQ(music::json_as<int>(music::json_at(dump[0][0][0], "ticks")), 320);
-            EXPECT_EQ(music::json_as<int>(music::json_at(dump[0][1].as_array().back(), "ticks")), 960);
+            const auto voice1 = dump[0][1].elements();
+            ASSERT_FALSE(voice1.empty());
+            EXPECT_EQ(music::json_as<int>(music::json_at(voice1.back(), "ticks")), 960);
             EXPECT_TRUE(
                 music::json_equal(music::json_at(music::json_at(dump[0][0][2], "notes")[0], "tieTo"), music::json_array_of(960, 0, 72)));
         } else {
@@ -92,7 +98,8 @@ TEST(MnxImport, UpstreamSemanticReferences) {
 TEST(MnxImport, IndependentSemanticOracle) {
     auto opened = engine->open(utf8_path(data.parent_path() / "engine/two-notes.mnx"));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto dump = events(**opened)[0][0];
+    const auto all_events = events(**opened);
+    const auto dump = all_events[0][0];
     ASSERT_EQ(dump.size(), 2u);
     for (unsigned i = 0; i < 2; ++i) {
         EXPECT_EQ(music::json_as<std::string>(music::json_at(dump[i], "kind")), "chord");
@@ -111,31 +118,28 @@ auto &mnx_out = engrave::test::core_env().mnx_out;
 Json core_content(engrave::Document &doc) {
     const auto dump = music::semantic_dump(engrave::DocumentAccess::master_score(doc));
     const auto &events_arr = music::json_at(dump, "events");
-    Json notes = music::make_array();
-    Json rests = music::make_array();
+    base::JsonArray notes;
+    base::JsonArray rests;
     for (size_t staff = 0; staff < events_arr.size(); ++staff)
         for (size_t voice = 0; voice < events_arr[staff].size(); ++voice)
-            for (const auto &event : events_arr[staff][voice].as_array()) {
-                const Json position = music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks"));
+            for (const auto &event : events_arr[staff][voice].elements()) {
                 const auto kind = music::json_as<base::StrView>(music::json_at(event, "kind"));
                 if (kind == "rest") {
-                    music::array_push(rests, position);
+                    rests.push_back(music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks")));
                     continue;
                 }
                 if (kind != "chord") continue;
-                Json pitches = music::make_array();
-                for (const auto &note : music::json_at(event, "notes").as_array())
-                    music::array_push(pitches, music::json_at(note, "pitch"));
-                Json chord = position;
-                music::array_push(chord, pitches);
-                music::array_push(notes, chord);
+                base::JsonArray pitches;
+                for (const auto &note : music::json_at(event, "notes").elements()) pitches.push_back(music::json_at(note, "pitch"));
+                notes.push_back(
+                    music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks"), base::move(pitches)));
             }
-    Json result = music::make_object();
-    result["parts"] = music::json_at(dump, "parts").size();
-    result["measures"] = music::json_at(dump, "measures").size();
-    result["notes"] = base::move(notes);
-    result["rests"] = base::move(rests);
-    return result;
+    base::JsonObject result;
+    result.set("parts", music::json_at(dump, "parts").size());
+    result.set("measures", music::json_at(dump, "measures").size());
+    result.set("notes", base::move(notes));
+    result.set("rests", base::move(rests));
+    return Json(base::move(result));
 }
 
 TEST(MnxExport, SchemaAndCoreRoundtrip) {

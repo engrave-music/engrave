@@ -2372,6 +2372,16 @@ TEST(JsonHelpers, ParseMatchesTheOldWireRules) {
     EXPECT_FALSE(music::parse_json("\xEF\xBB\xBF"));
 }
 
+TEST(JsonHelpers, StrictIntRejectsDoublesAndOverflow) {
+    EXPECT_EQ(music::json_as<int>(music::Json(42)), 42);
+    EXPECT_EQ(music::json_as<base::u8>(music::Json(255)), 255);
+    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(1.5)), std::runtime_error);
+    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(1.0)), std::runtime_error);
+    EXPECT_THROW(base::ignore = music::json_as<base::u8>(music::Json(-1)), std::runtime_error);
+    EXPECT_THROW(base::ignore = music::json_as<base::u8>(music::Json(256)), std::runtime_error);
+    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(static_cast<base::i64>(1) << 40)), std::runtime_error);
+}
+
 TEST(JsonHelpers, OrderedEqualityComparesMembersInPosition) {
     const music::Json ordered_a = music::json_obj({{"x", 1}, {"y", 2}});
     const music::Json ordered_b = music::json_obj({{"y", 2}, {"x", 1}});

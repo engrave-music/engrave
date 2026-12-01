@@ -185,7 +185,7 @@ std::string composition_input() {
     const auto escaped = [](const music::Json &value) {
         return muse::String::from_std_string(music::json_as<std::string>(value)).to_xml_escaped().to_std_string();
     };
-    const auto &parts = music::json_at(*score, "parts").as_array();
+    const auto parts = music::json_at(*score, "parts").elements();
     std::string xml =
         "<score-partwise version=\"4.0\"><work><work-title>" + escaped(music::json_at(*score, "title")) + "</work-title></work><part-list>";
     for (size_t i = 0; i < parts.size(); ++i) {
@@ -203,7 +203,7 @@ std::string composition_input() {
     for (size_t i = 0; i < parts.size(); ++i) {
         xml += to_std(base::format("<part id=\"P{}\">", i + 1));
         int number = 0;
-        for (const auto &measure : music::json_at(parts[i], "measures").as_array()) {
+        for (const auto &measure : music::json_at(parts[i], "measures").elements()) {
             xml += to_std(base::format("<measure number=\"{}\">", ++number));
             if (number == 1) {
                 xml += "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
@@ -215,8 +215,8 @@ std::string composition_input() {
                                                tempo, tempo));
                 }
             }
-            for (const auto &note : music::json_at(measure, "notes").as_array()) {
-                const auto &pitches = music::json_at(note, "pitches").as_array();
+            for (const auto &note : music::json_at(measure, "notes").elements()) {
+                const auto pitches = music::json_at(note, "pitches").elements();
                 const int ticks = music::json_as<int>(music::json_at(note, "ticks"));
                 for (size_t n = 0; n < std::max(size_t{1}, pitches.size()); ++n) {
                     xml += n ? "<note><chord/>" : "<note>";

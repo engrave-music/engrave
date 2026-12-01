@@ -229,14 +229,14 @@ base::Vec<TemplateInfo> Engine::templates() const {
         const base::String formatted = base::format_json_error(parsed.error(), *text);
         throw std::runtime_error(base::format("templates/categories.json: {}", formatted).c_str());
     }
-    if (!parsed->is_array()) throw std::runtime_error("templates/categories.json: expected a JSON array");
-    const auto &categories = *parsed;
+    const auto *categories = parsed->try_array();
+    if (!categories) throw std::runtime_error("templates/categories.json: expected a JSON array");
     base::Vec<TemplateInfo> result;
-    for (const auto &category : categories.as_array()) {
-        const auto &files = music::json_at(category, "files");
-        if (!files.is_array()) throw std::runtime_error("templates/categories.json: expected category files array");
+    for (const auto &category : *categories) {
+        const auto *files = music::json_at(category, "files").try_array();
+        if (!files) throw std::runtime_error("templates/categories.json: expected category files array");
         const base::StrView category_title = music::json_as<base::StrView>(music::json_at(category, "title"));
-        for (const auto &entry : files.as_array()) {
+        for (const auto &entry : *files) {
             const base::String mscx = fs::join(root, music::json_as<base::StrView>(entry));
             base::String id = template_id(mscx);
             base::String title = id;
