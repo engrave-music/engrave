@@ -10,8 +10,9 @@ objects become ordered key/value vectors read and written as JSON objects. The `
 `simple-color` patterns are the `Id` and `SimpleColor` string types (model_support.h).
 Comments (`_c`) and vendor extensions (`_x`) are skipped on global-attrs objects.
 
-Reading through `MnxReader` therefore enforces the whole schema: types, required and
-unknown keys, enums, literals, patterns, and duplicate map keys.
+Reading through `MnxReader` enforces schema types, required and unknown keys,
+enums, literals, and patterns; duplicate map keys are rejected during indexing
+(`index.cpp` `check_unique_keys`).
 """
 
 import argparse

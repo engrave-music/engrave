@@ -350,8 +350,8 @@ def main():
         return _compare_goldens(a, sources, platform, suffix, run, start)
 
     forbidden = re.compile(
-        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bQt\b|\bQ[A-Z]\w*\b|"
-        r'#\s*include\s*[<"](?:muse/|framework/|engraving/|nlohmann/|glaze/)'
+        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bbase::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|"
+        r'#\s*include\s*[<"](?:muse/|framework/|engraving/|nlohmann/|glaze/|base/json\.h)'
     )
 
     def check_headers():

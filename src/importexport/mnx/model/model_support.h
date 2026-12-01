@@ -79,7 +79,7 @@ constexpr std::string_view enum_name(Enum value) noexcept {
 }
 
 // Pull reader over an MNX document or tagged-element slice, retaining the backing view so
-// unknown and duplicate object keys can be located at their first character.
+// unknown and duplicate struct keys can be located at their first character.
 struct MnxReader {
     base::JsonReader reader;
     base::StrView input;
