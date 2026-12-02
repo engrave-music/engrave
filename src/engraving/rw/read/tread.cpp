@@ -23,9 +23,10 @@
 #include "tread.h"
 
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <stdexcept>
+
+#include <base/charconv.h>
 
 #include "../../compat/midi/midicoreevent.h"
 #include "../../dom/accidental.h"
@@ -2438,11 +2439,12 @@ static bool chord_line_number(const String &text, double &value) {
             return false;
         }
     }
-    if (first == last) {
+    const auto parsed = base::from_chars<base::f64>(base::StrView(first, static_cast<base::usize>(last - first)));
+    if (!parsed) {
         return false;
     }
-    const auto result = std::from_chars(first, last, value, std::chars_format::general);
-    return result.ec == std::errc() && result.ptr == last && std::isfinite(value);
+    value = *parsed;
+    return true;
 }
 
 void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {

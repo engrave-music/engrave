@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -33,6 +32,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <base/charconv.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -950,49 +951,13 @@ static int music_xml_dynamic_velocity(const String &value, int minimum, int fall
         if (++first == last || *first == '+' || *first == '-') return fallback;
     }
 
-    double percent = 0.0;
-    const auto result = std::from_chars(first, last, percent, std::chars_format::general);
-    if (result.ptr != last) return fallback;
-    if (result.ec == std::errc::result_out_of_range) {
-        if (*first == '-') return minimum;
-
-        // from_chars reports both decimal overflow and underflow as out of
-        // range. The order of the first nonzero digit distinguishes them,
-        // including very long mantissas and exponents, without a regex stack.
-        int64_t integer_digits = 0;
-        int64_t digit_index = 0;
-        int64_t first_nonzero = -1;
-        bool after_point = false;
-        const char *p = first;
-        for (; p != last && *p != 'e' && *p != 'E'; ++p) {
-            if (*p == '.') {
-                after_point = true;
-            } else {
-                if (!after_point) ++integer_digits;
-                if (*p != '0' && first_nonzero < 0) first_nonzero = digit_index;
-                ++digit_index;
-            }
-        }
-        if (first_nonzero < 0) return minimum;
-        constexpr int64_t limit = INT64_MAX / 4;
-        int64_t exponent = 0;
-        bool exponent_negative = false;
-        if (p != last) {
-            ++p;
-            if (p != last && (*p == '+' || *p == '-')) exponent_negative = *p++ == '-';
-            for (; p != last; ++p) {
-                const int digit = *p - '0';
-                if (exponent > (limit - digit) / 10)
-                    exponent = limit;
-                else
-                    exponent = exponent * 10 + digit;
-            }
-        }
-        if (exponent_negative) exponent = -exponent;
-        const int64_t order = integer_digits - first_nonzero - 1 + exponent;
-        return order > 0 ? 127 : minimum;
+    const auto parsed = base::from_chars<double>(base::StrView(first, static_cast<base::usize>(last - first)));
+    if (!parsed) {
+        if (parsed.error() == base::ParseNumError::Underflow) return minimum;
+        if (parsed.error() == base::ParseNumError::Overflow) return *first == '-' ? minimum : 127;
+        return fallback;
     }
-    if (result.ec != std::errc{} || !std::isfinite(percent)) return fallback;
+    const double percent = *parsed;
     if (percent <= minimum / 0.9) return minimum;
     if (percent >= 127.0 / 0.9) return 127;
     return static_cast<int>(std::round(percent * 0.9));
@@ -1140,11 +1105,9 @@ static String dynamic_literal_marker_prefix(const String &text) {
     size_t offset = 0;
     while ((offset = input.find(prefix, offset)) != std::string::npos) {
         const size_t begin = offset + prefix.size();
-        size_t number = 0;
-        const auto parsed = std::from_chars(input.data() + begin, input.data() + input.size(), number);
-        if (parsed.ec == std::errc() && parsed.ptr != input.data() + begin && parsed.ptr != input.data() + input.size() &&
-            *parsed.ptr == '_') {
-            used.insert(number);
+        const auto parsed = base::from_chars_prefix<size_t>(base::StrView(input.data() + begin, input.size() - begin));
+        if (parsed && parsed->rest.starts_with('_')) {
+            used.insert(parsed->value);
         }
         offset = begin;
     }

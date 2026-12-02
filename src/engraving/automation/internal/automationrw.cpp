@@ -32,6 +32,7 @@
 #include <utility>
 #include <variant>
 
+#include <base/charconv.h>
 #include <base/json.h>
 #include <base/optional.h>
 #include <base/str_view.h>
@@ -83,11 +84,8 @@ base::StrView automation_type_name(AutomationType type) {
 
 muse::ID read_id(base::JsonRef field) {
     const base::StrView text = field.str_or();
-    if (text.empty()) return muse::ID{};
-    std::uint64_t value = 0;
-    const auto end = text.data() + text.size();
-    const auto [next, error] = std::from_chars(text.data(), end, value);
-    return error == std::errc{} && next == end ? muse::ID(value) : muse::ID{};
+    const auto parsed = base::from_chars<base::u64>(text);
+    return parsed ? muse::ID(*parsed) : muse::ID{};
 }
 
 AutomationCurveKey read_key(base::JsonRef curve) {
@@ -158,10 +156,10 @@ AutomationPoint read_point(base::JsonRef source) {
 base::String automation_number(double value) {
     if (!std::isfinite(value)) throw std::overflow_error("Non-finite automation point");
     if (std::abs(value) < 0x1p53 && std::trunc(value) == value) {
-        char buffer[32];
-        const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), static_cast<std::int64_t>(value));
-        if (error != std::errc{}) throw std::overflow_error("Cannot write automation point");
-        return base::String(buffer, static_cast<base::usize>(end - buffer));
+        char buffer[base::kMaxIntChars];
+        const auto written = base::to_chars(base::Span<char>(buffer), static_cast<base::i64>(value));
+        if (!written) throw std::overflow_error("Cannot write automation point");
+        return base::String(*written);
     }
 
     // A fixed decimal can need all 309 significant integer digits of a double.
