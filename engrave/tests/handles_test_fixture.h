@@ -16,7 +16,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
-#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,12 +24,14 @@
 #include <gtest/gtest.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"

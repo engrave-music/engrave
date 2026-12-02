@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <cstdint>
 #include <exception>
-#include <flat_map>
 #include <iostream>
 #include <stdexcept>
-#include <type_traits>
 
-#include <amc/vector.hpp>
-#include <ankerl/unordered_dense.h>
 #include <dyn/dyn.h>
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace {
 void check(bool value) {
@@ -41,23 +40,34 @@ struct Value {
 } // namespace
 
 int main() {
-    static_assert(!std::is_trivially_copyable_v<MoveWitness>);
-    static_assert(std::is_same_v<amc::vector<int>::size_type, std::uint32_t>);
-    static_assert(__cpp_lib_flat_map >= 202207L);
-    amc::vector<MoveWitness> values;
+    static_assert(!loia::is_trivially_copyable_v<MoveWitness>);
+    static_assert(!loia::is_trivially_relocatable_v<MoveWitness>);
+    loia::Vec<MoveWitness> values;
     values.emplace_back();
     values.reserve(64);
     check(MoveWitness::moves > 0 && values.front().self == &values.front());
-    // Counts are narrowed BEFORE amc is entered: checked_grow must guard this.
-    constexpr std::uint64_t too_large = std::uint64_t{1} << 32;
-    check(static_cast<amc::vector<int>::size_type>(too_large) == 0);
-    std::flat_map<int, int> flat{{2, 20}, {1, 10}};
-    check(flat.begin()->first == 1);
-    ankerl::unordered_dense::set<int> seen;
+
+    loia::FlatMap<int, int> flat;
+    flat.emplace(2, 20);
+    flat.emplace(1, 10);
+    check(flat.begin()->first == 1 && flat.at(2) == 20);
+
+    loia::FlatSet<int> ordered;
+    ordered.insert(5);
+    ordered.insert(1);
+    ordered.insert(3);
+    ordered.insert(1);
+    check(ordered.size() == 3 && *ordered.begin() == 1 && ordered.contains(3));
+
+    loia::HashMap<int, int> hashed;
+    hashed.emplace(7, 70);
+    check(hashed.contains(7) && hashed.at(7) == 70);
+
+    loia::HashSet<int> seen;
     seen.insert(3);
     check(seen.contains(3));
+
     dyn::Box<ValueTrait> boxed = dyn::make_box<ValueTrait, Value>();
     check(boxed->value() == 42);
-    std::cout << "flat_map=" << __cpp_lib_flat_map << " cxx=" << __cplusplus << " move_calls=" << MoveWitness::moves
-              << " uint32_narrowing=0 unordered_dense=ok dyn=42\n";
+    std::cout << "cxx=" << __cplusplus << " move_calls=" << MoveWitness::moves << " loia_containers=ok dyn=42\n";
 }

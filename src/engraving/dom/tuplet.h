@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "../types/types.h"
 #include "durationelement.h"
 #include "global/btree.h"
@@ -41,7 +43,7 @@ struct Spanner;
 
 struct Tuplet final : DurationElement {
     struct LayoutData : public DurationElement::LayoutData {
-        std::optional<bool> up;
+        loia::Optional<bool> up;
         bool has_bracket = false;
         bool is_small = true;
         PointF p1, p2;

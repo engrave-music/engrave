@@ -21,7 +21,7 @@
  */
 #include "guitardivelayout.h"
 
-#include <deque>
+#include <loia/ring.h>
 
 #include "dom/guitarbend.h"
 #include "dom/note.h"
@@ -301,7 +301,7 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(GuitarBendSegment *item, Layou
     }
 
     const muse::FlatSet<int> &dive_levels = bend->ldata()->dive_levels();
-    std::deque<int> dive_levels_in_this_direction;
+    loia::Ring<int> dive_levels_in_this_direction;
     for (int level : dive_levels) {
         if (above_staff && level > 0) {
             dive_levels_in_this_direction.push_back(level);
@@ -310,7 +310,13 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(GuitarBendSegment *item, Layou
         }
     }
 
-    size_t level_number = muse::index_of(dive_levels_in_this_direction, dive_level);
+    size_t level_number = muse::nidx;
+    for (size_t i = 0; i < dive_levels_in_this_direction.size(); ++i) {
+        if (dive_levels_in_this_direction[i] == dive_level) {
+            level_number = i;
+            break;
+        }
+    }
     IF_ASSERT_FAILED(level_number != muse::nidx) { return PointF(x, 0.0); }
 
     double zero_dive_level = above_staff ? -1.5 * line_dist : line_dist * (staff_lines + 0.5);

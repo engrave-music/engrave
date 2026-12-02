@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <loia/arc.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -137,7 +138,7 @@ std::size_t count_spanners(Score &score, std::string_view type) {
 
 OpCase spanner_case(std::string name, std::string fixture, std::string type, bool exact_end,
                     loia::Vec<loia::Pair<loia::String, Value>> props = {}) {
-    auto span = std::make_shared<Span>();
+    auto span = loia::make_arc<Span>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -195,7 +196,7 @@ struct Tied {
 };
 
 OpCase tie_case(std::string name, std::string fixture) {
-    auto tied = std::make_shared<Tied>();
+    auto tied = loia::make_arc<Tied>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -243,7 +244,7 @@ struct Tupleted {
 };
 
 OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int actual, int normal) {
-    auto tupleted = std::make_shared<Tupleted>();
+    auto tupleted = loia::make_arc<Tupleted>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

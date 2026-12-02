@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 
+#include <loia/atomic.h>
 #include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/thread.h>
@@ -67,7 +67,7 @@ struct WorkerPool {
     std::size_t ensure_workers(std::size_t requested);
 
     // Readable from tasks: the only cross-thread cancellation signal.
-    bool stopping() const noexcept { return stop_.load(std::memory_order_relaxed); }
+    bool stopping() const noexcept { return stop_.load(loia::MemoryOrder::Relaxed); }
 
     std::size_t started_threads() const;
 private:
@@ -80,7 +80,7 @@ private:
     mutable loia::Mutex<State> state_;
     muse::PollWait drained_;
     loia::CondVar work_cv_;
-    std::atomic<bool> stop_{false};
+    loia::Atomic<bool> stop_{false};
     // Coordinator-only.
     bool in_flight_ = false;
 };

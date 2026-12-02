@@ -22,10 +22,10 @@
 #include "val.h"
 
 #include <cctype>
-#include <limits>
 #include <string_view>
 
 #include <loia/charconv.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 
 #include "log.h"
@@ -86,7 +86,7 @@ Val::Val(const ValList &list) : val_(list), type_(Type::LIST) {}
 Val::Val(const ValMap &map) : val_(ValMapBox::from_map(map)), type_(Type::MAP) {}
 
 Val::Type Val::value_type() const {
-    // std::monostate, bool, int, int64_t, double, std::string, ValList, ValMap
+    // loia::Monostate, bool, int, int64_t, double, std::string, ValList, ValMap
     switch (val_.index()) {
         case 0: return Type::UNDEFINED;
         case 1: return Type::BOOL;
@@ -108,16 +108,16 @@ bool Val::is_null() const { return val_.index() == 0; }
 
 loia::Optional<bool> Val::do_to_bool() const {
     switch (value_type()) {
-        case Type::BOOL: return std::get<bool>(val_);
-        case Type::INT: return muse::is_zero(std::get<int>(val_)) ? false : true;
-        case Type::INT64: return muse::is_zero(std::get<int64_t>(val_)) ? false : true;
-        case Type::DOUBLE: return muse::is_zero(std::get<double>(val_)) ? false : true;
+        case Type::BOOL: return loia::get<bool>(val_);
+        case Type::INT: return muse::is_zero(loia::get<int>(val_)) ? false : true;
+        case Type::INT64: return muse::is_zero(loia::get<int64_t>(val_)) ? false : true;
+        case Type::DOUBLE: return muse::is_zero(loia::get<double>(val_)) ? false : true;
         case Type::STRING: {
-            std::string str = std::get<std::string>(val_);
+            std::string str = loia::get<std::string>(val_);
             return !str.empty() && str != ::val_false && str != "0" && str != "0.0";
         }
-        case Type::LIST: return std::get<ValList>(val_).size() > 0;
-        case Type::MAP: return !std::get<ValMapBox>(val_).get().empty();
+        case Type::LIST: return loia::get<ValList>(val_).size() > 0;
+        case Type::MAP: return !loia::get<ValMapBox>(val_).get().empty();
         default: break;
     }
     return loia::nullopt;
@@ -127,12 +127,12 @@ bool Val::to_bool() const { return do_to_bool().value_or(false); }
 
 loia::Optional<int> Val::do_to_int() const {
     switch (value_type()) {
-        case Type::BOOL: return std::get<bool>(val_) ? 1 : 0;
-        case Type::INT: return std::get<int>(val_);
-        case Type::INT64: return static_cast<int>(std::get<int64_t>(val_));
-        case Type::DOUBLE: return static_cast<int>(std::get<double>(val_));
+        case Type::BOOL: return loia::get<bool>(val_) ? 1 : 0;
+        case Type::INT: return loia::get<int>(val_);
+        case Type::INT64: return static_cast<int>(loia::get<int64_t>(val_));
+        case Type::DOUBLE: return static_cast<int>(loia::get<double>(val_));
         case Type::STRING: {
-            std::string str = std::get<std::string>(val_);
+            std::string str = loia::get<std::string>(val_);
             if (str == ::val_true) {
                 return 1;
             }
@@ -151,12 +151,12 @@ int Val::to_int() const { return do_to_int().value_or(0); }
 
 loia::Optional<int64_t> Val::do_to_int64() const {
     switch (value_type()) {
-        case Type::BOOL: return std::get<bool>(val_) ? 1 : 0;
-        case Type::INT: return std::get<int>(val_);
-        case Type::INT64: return std::get<int64_t>(val_);
-        case Type::DOUBLE: return static_cast<int64_t>(std::get<double>(val_));
+        case Type::BOOL: return loia::get<bool>(val_) ? 1 : 0;
+        case Type::INT: return loia::get<int>(val_);
+        case Type::INT64: return loia::get<int64_t>(val_);
+        case Type::DOUBLE: return static_cast<int64_t>(loia::get<double>(val_));
         case Type::STRING: {
-            std::string str = std::get<std::string>(val_);
+            std::string str = loia::get<std::string>(val_);
             if (str == ::val_true) {
                 return 1LL;
             }
@@ -175,12 +175,12 @@ int64_t Val::to_int64() const { return do_to_int64().value_or(0); }
 
 loia::Optional<double> Val::do_to_double() const {
     switch (value_type()) {
-        case Type::BOOL: return std::get<bool>(val_) ? 1.0 : 0.0;
-        case Type::INT: return static_cast<double>(std::get<int>(val_));
-        case Type::INT64: return static_cast<double>(std::get<int64_t>(val_));
-        case Type::DOUBLE: return std::get<double>(val_);
+        case Type::BOOL: return loia::get<bool>(val_) ? 1.0 : 0.0;
+        case Type::INT: return static_cast<double>(loia::get<int>(val_));
+        case Type::INT64: return static_cast<double>(loia::get<int64_t>(val_));
+        case Type::DOUBLE: return loia::get<double>(val_);
         case Type::STRING: {
-            std::string str = std::get<std::string>(val_);
+            std::string str = loia::get<std::string>(val_);
             if (str == ::val_true) {
                 return 1.0;
             }
@@ -232,20 +232,20 @@ static std::string double_to_string(double n, int prec = 6) {
 loia::Optional<std::string> Val::do_to_string() const {
     switch (value_type()) {
         case Type::BOOL: return to_bool() ? ::val_true : ::val_false;
-        case Type::INT: return integer_to_string(std::get<int>(val_));
-        case Type::INT64: return integer_to_string(std::get<int64_t>(val_));
-        case Type::DOUBLE: return double_to_string(std::get<double>(val_));
-        case Type::STRING: return std::get<std::string>(val_);
+        case Type::INT: return integer_to_string(loia::get<int>(val_));
+        case Type::INT64: return integer_to_string(loia::get<int64_t>(val_));
+        case Type::DOUBLE: return double_to_string(loia::get<double>(val_));
+        case Type::STRING: return loia::get<std::string>(val_);
         case Type::LIST: {
             std::string str;
-            if (!ValJson::to_string(std::get<ValList>(val_), str)) {
+            if (!ValJson::to_string(loia::get<ValList>(val_), str)) {
                 return loia::nullopt;
             }
             return str;
         }
         case Type::MAP: {
             std::string str;
-            if (!ValJson::to_string(std::get<ValMapBox>(val_).get(), str)) {
+            if (!ValJson::to_string(loia::get<ValMapBox>(val_).get(), str)) {
                 return loia::nullopt;
             }
             return str;
@@ -259,7 +259,7 @@ std::string Val::to_string() const { return do_to_string().value_or(std::string(
 
 loia::Optional<io::PathT> Val::do_to_path() const {
     if (value_type() == Type::STRING) {
-        return std::get<std::string>(val_);
+        return loia::get<std::string>(val_);
     }
     return loia::nullopt;
 }
@@ -268,10 +268,10 @@ io::PathT Val::to_path() const { return do_to_path().value_or(io::PathT()); }
 
 loia::Optional<ValList> Val::do_to_list() const {
     switch (value_type()) {
-        case Type::LIST: return std::get<ValList>(val_);
+        case Type::LIST: return loia::get<ValList>(val_);
         case Type::STRING: {
             ValList list;
-            if (!ValJson::from_string(std::get<std::string>(val_), list)) {
+            if (!ValJson::from_string(loia::get<std::string>(val_), list)) {
                 return loia::nullopt;
             }
             return list;
@@ -286,10 +286,10 @@ ValList Val::to_list() const { return do_to_list().value_or(ValList()); }
 
 loia::Optional<ValMap> Val::do_to_map() const {
     switch (value_type()) {
-        case Type::MAP: return std::get<ValMapBox>(val_).get();
+        case Type::MAP: return loia::get<ValMapBox>(val_).get();
         case Type::STRING: {
             ValMap map;
-            if (!ValJson::from_string(std::get<std::string>(val_), map)) {
+            if (!ValJson::from_string(loia::get<std::string>(val_), map)) {
                 return loia::nullopt;
             }
             return map;
@@ -642,7 +642,7 @@ loia::Optional<Val> ValJson::parse_value(loia::StrView token) {
             if (consumed != text.size()) {
                 return loia::nullopt;
             }
-            if (value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max()) {
+            if (value >= loia::min_value<int>() && value <= loia::max_value<int>()) {
                 return Val(static_cast<int>(value));
             }
             return Val(static_cast<int64_t>(value));

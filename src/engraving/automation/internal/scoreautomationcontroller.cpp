@@ -24,6 +24,8 @@
 
 #include <algorithm>
 
+#include <loia/optional.h>
+
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/dynamicvalues.h"
 #include "engraving/automation/tempovalues.h"
@@ -60,7 +62,7 @@ static constexpr SegmentType relevant_segment_types = SegmentType::CHORD_REST | 
 
 static BeatsPerSecond round_tempo(const BeatsPerSecond &bps) { return muse::real_round(bps.val, Constants::tempo_precision); }
 
-static AutomationPoint make_tempo_point(real_t normalized_bps, std::optional<EID> item_id) {
+static AutomationPoint make_tempo_point(real_t normalized_bps, loia::Optional<EID> item_id) {
     AutomationPoint point;
     point.value.out_value = std::clamp(normalized_bps, ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
     point.item_id = item_id;
@@ -72,11 +74,11 @@ static AutomationPoint make_tempo_point(real_t normalized_bps, std::optional<EID
 static AutomationPoint::Ease change_method_to_ease(ChangeMethod) { return AutomationPoint::Ease::none(); }
 
 //! NOTE: segments are ordered by utick; returns the index of the last one starting at or before utick
-static std::optional<size_t> find_segment_index(const std::vector<RepeatSegmentInfo> &segments, utick_t utick) {
+static loia::Optional<size_t> find_segment_index(const std::vector<RepeatSegmentInfo> &segments, utick_t utick) {
     const auto it =
         std::upper_bound(segments.begin(), segments.end(), utick, [](utick_t u, const RepeatSegmentInfo &seg) { return u < seg.utick; });
     if (it == segments.begin()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     return size_t(std::prev(it) - segments.begin());
@@ -112,7 +114,7 @@ bool ScoreAutomationController::StaffRange::contains(const muse::ID &staff_id) c
     return is_full || muse::contains(staff_ids, staff_id);
 }
 
-static std::optional<real_t> dynamic_value(DynamicType type, bool start_value) {
+static loia::Optional<real_t> dynamic_value(DynamicType type, bool start_value) {
     if (auto value = ordinary_dynamic_value(type)) {
         return *value;
     }
@@ -125,13 +127,13 @@ static std::optional<real_t> dynamic_value(DynamicType type, bool start_value) {
         return start_value ? value->first : value->second;
     }
 
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-static std::optional<real_t> start_hairpin_value(const Hairpin *hairpin) {
+static loia::Optional<real_t> start_hairpin_value(const Hairpin *hairpin) {
     const DynamicType type = hairpin->dynamic_type_from();
     if (type == DynamicType::OTHER) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     return dynamic_value(type, false);
@@ -147,10 +149,10 @@ static DynamicType find_end_dynamic_type(const Hairpin *hairpin) {
     return item ? to_dynamic(item)->dynamic_type() : DynamicType::OTHER;
 }
 
-static std::optional<real_t> end_hairpin_value(const Hairpin *hairpin) {
+static loia::Optional<real_t> end_hairpin_value(const Hairpin *hairpin) {
     const DynamicType type = find_end_dynamic_type(hairpin);
     if (type == DynamicType::OTHER) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     return dynamic_value(type, true);
@@ -265,7 +267,7 @@ void ScoreAutomationController::set_tempo_multiplier(const BeatsPerSecond &bps) 
     flattened_tempo_timeline_.set_tempo_multiplier(bps);
 }
 
-void ScoreAutomationController::set_tempo_timeline_override(std::optional<TempoTimeline> timeline) {
+void ScoreAutomationController::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
     tempo_timeline_override_ = std::move(timeline);
 }
 
@@ -313,7 +315,7 @@ void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction
 
             // Re-express the point in raw-tick coordinates local to its repeat pass,
             // so the shift below is correct even for a pass other than the first
-            const std::optional<size_t> old_idx = find_segment_index(old_segments, utick);
+            const loia::Optional<size_t> old_idx = find_segment_index(old_segments, utick);
             if (!old_idx || *old_idx >= new_segments.size()) {
                 continue; // no corresponding pass anymore (edit changed the repeat structure itself)
             }
@@ -383,9 +385,9 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
         AutomationCurve tempo_curve = automation_data_->curve(key);
 
         for (const AutomationPointEdit &edit : edits) {
-            if (const auto *set_point = std::get_if<AutomationPointEdit::SetPoint>(&edit.change)) {
+            if (const auto *set_point = loia::get_if<AutomationPointEdit::SetPoint>(&edit.change)) {
                 tempo_curve[edit.tick] = set_point->point;
-            } else if (const auto *move_point = std::get_if<AutomationPointEdit::MovePoint>(&edit.change)) {
+            } else if (const auto *move_point = loia::get_if<AutomationPointEdit::MovePoint>(&edit.change)) {
                 if (move_point->from != edit.tick) {
                     tempo_curve.erase(move_point->from);
                 }
@@ -406,7 +408,7 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
 }
 
 void ScoreAutomationController::update(const UpdateRequest &request, const AutomationCurveMap &curves,
-                                       std::optional<TempoOverride> tempo_override) {
+                                       loia::Optional<TempoOverride> tempo_override) {
 
     if (!score_) {
         return;
@@ -476,7 +478,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
             if (request.include_tempo) {
                 collect_pauses(measure, tick_offset, ctx.pauses, ctx.no_repeat_pauses);
                 if (measure->is_anacrusis()) {
-                    std::optional<utick_t> next_measure_u_tick;
+                    loia::Optional<utick_t> next_measure_u_tick;
                     if (mi + 1 < seg_measures.size()) {
                         next_measure_u_tick = seg_measures[mi + 1]->tick().ticks() + tick_offset;
                     }
@@ -569,7 +571,7 @@ void ScoreAutomationController::mirror_authored_points_to_repeats(UpdateContext 
         mirror_edits_to_repeats(key, edits);
 
         for (const AutomationPointEdit &edit : edits) {
-            const auto *set_point = std::get_if<AutomationPointEdit::SetPoint>(&edit.change);
+            const auto *set_point = loia::get_if<AutomationPointEdit::SetPoint>(&edit.change);
             IF_ASSERT_FAILED(set_point) { continue; }
 
             curve[edit.tick] = set_point->point;
@@ -578,7 +580,7 @@ void ScoreAutomationController::mirror_authored_points_to_repeats(UpdateContext 
 }
 
 void ScoreAutomationController::copy_curves_for_rebuild(const AutomationCurveMap &curves, const StaffRange &range,
-                                                        std::optional<TempoOverride> tempo_override, UpdateContext &ctx) {
+                                                        loia::Optional<TempoOverride> tempo_override, UpdateContext &ctx) {
     const auto copy_points = [&](const AutomationCurveKey &key, const AutomationCurve &source) {
         AutomationCurve &dest = ctx.curves.try_emplace(ctx.curves.end(), key)->second;
         const bool is_dynamics = key.type == AutomationType::DYNAMICS;
@@ -653,7 +655,7 @@ void ScoreAutomationController::add_dynamic_points(const Dynamic *dynamic, int t
     if (auto ordinary = ordinary_dynamic_value(dynamic_type)) {
         info.kind = DynamicInfo::Ordinary{*ordinary};
     } else if (auto single_note = single_note_dynamic_value(dynamic_type)) {
-        DynamicInfo::SingleNote info_for_note{*single_note, std::nullopt};
+        DynamicInfo::SingleNote info_for_note{*single_note, loia::nullopt};
         if (const Segment *next_seg = dynamic->segment()->next()) {
             info_for_note.next_tick = next_seg->tick().ticks() + tick_offset;
         }
@@ -689,7 +691,7 @@ void ScoreAutomationController::add_dynamic_points(const DynamicInfo &info, cons
     AutomationCurve &curve = ctx.curves[key];
     muse::BTreeMap<utick_t, int> &tick_prio_map = ctx.dynamic_priorities[key];
 
-    if (const auto *ordinary = std::get_if<DynamicInfo::Ordinary>(&info.kind)) {
+    if (const auto *ordinary = loia::get_if<DynamicInfo::Ordinary>(&info.kind)) {
         AutomationPoint point;
         point.value.in_value = AutomationPoint::ArrivalFromPrevious{};
         point.value.out_value = ordinary->value;
@@ -699,7 +701,7 @@ void ScoreAutomationController::add_dynamic_points(const DynamicInfo &info, cons
         return;
     }
 
-    if (const auto *single_note = std::get_if<DynamicInfo::SingleNote>(&info.kind)) {
+    if (const auto *single_note = loia::get_if<DynamicInfo::SingleNote>(&info.kind)) {
         const AutomationPoint *prev_point = single_note->next_tick ? active_point(ctx.curves, key, info.tick) : nullptr;
 
         AutomationPoint next_point = prev_point ? *prev_point : AutomationPoint{};
@@ -721,7 +723,7 @@ void ScoreAutomationController::add_dynamic_points(const DynamicInfo &info, cons
         return;
     }
 
-    if (const auto *compound = std::get_if<DynamicInfo::Compound>(&info.kind)) {
+    if (const auto *compound = loia::get_if<DynamicInfo::Compound>(&info.kind)) {
         AutomationPoint start_point;
         start_point.value.in_value = AutomationPoint::ArrivalFromPrevious{};
         start_point.value.out_value = compound->start_value;
@@ -911,7 +913,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
 
     muse::HashMap<uint64_t, std::vector<AutomationCurve *>> curves_by_staff;
     for (auto &[key, curve] : ctx.curves) {
-        const std::optional<muse::ID> staff_id = key.staff_id();
+        const loia::Optional<muse::ID> staff_id = key.staff_id();
         if (staff_id) {
             curves_by_staff[staff_id->to_uint64()].push_back(&curve);
         }
@@ -1056,7 +1058,7 @@ void ScoreAutomationController::add_fermata_stretch_points(const Fermata *fermat
     const bool has_before = before_it != ctx.tempo_curve().cend();
     const real_t before = has_before ? before_it->second.value.out_value : ::mu::engraving::default_normalized_tempo;
 
-    const auto previous_item_id = has_before ? before_it->second.item_id : std::nullopt;
+    const auto previous_item_id = has_before ? before_it->second.item_id : loia::nullopt;
     EID item_id = fermata->eid();
     if (!item_id.is_valid()) {
         item_id = fermata->assign_new_eid();
@@ -1147,7 +1149,7 @@ void ScoreAutomationController::add_volta_tempo_reset_point(const Volta *volta, 
     AutomationPoint point;
     point.value.out_value = tempo_before_volta;
     // Recovers to whatever was active before the volta, so the point belongs to that marking, not the volta
-    point.item_id = has_before ? before_it->second.item_id : std::nullopt;
+    point.item_id = has_before ? before_it->second.item_id : loia::nullopt;
     point.generated = true;
 
     // Don't overwrite an explicit tempo marking already sitting at this exact tick
@@ -1254,7 +1256,7 @@ void ScoreAutomationController::set_no_repeat_tempo_point(utick_t raw_tick, cons
 }
 
 void ScoreAutomationController::set_tempo_point(utick_t tick, int tick_offset, real_t normalized_bps, UpdateContext &ctx,
-                                                std::optional<EID> item_id) {
+                                                loia::Optional<EID> item_id) {
     const auto it = ctx.tempo_curve().lower_bound(tick);
     const bool exists = it != ctx.tempo_curve().end() && it->first == tick;
     if (exists && !it->second.generated) {
@@ -1272,7 +1274,7 @@ void ScoreAutomationController::set_tempo_point(utick_t tick, int tick_offset, r
 }
 
 void ScoreAutomationController::set_tempo_point(AutomationCurve::iterator hint, utick_t tick, int tick_offset, real_t normalized_bps,
-                                                UpdateContext &ctx, std::optional<EID> item_id) {
+                                                UpdateContext &ctx, loia::Optional<EID> item_id) {
     const AutomationPoint point = make_tempo_point(normalized_bps, item_id);
     ctx.tempo_curve().emplace_hint(hint, tick, point);
     set_no_repeat_tempo_point(tick - tick_offset, point, ctx);
@@ -1285,7 +1287,7 @@ std::vector<AutomationCurveKey> ScoreAutomationController::resolve_keys(const En
 
     std::vector<AutomationCurveKey> result;
 
-    auto try_add_staff_key = [type, score, &range, &result](staff_idx_t staff_idx, std::optional<size_t> voice_idx = std::nullopt) {
+    auto try_add_staff_key = [type, score, &range, &result](staff_idx_t staff_idx, loia::Optional<size_t> voice_idx = loia::nullopt) {
         if (!range.contains(staff_idx)) {
             return;
         }
@@ -1331,8 +1333,8 @@ void ScoreAutomationController::mirror_edits_to_repeats(const AutomationCurveKey
 
     // Measure repeats are staff-specific; global/instrument-scoped points (e.g. Tempo, Volume, Pan)
     // aren't tied to any staff, so they're mirrored to regular repeats only, not measure repeats
-    std::optional<StaffRange> staff_range;
-    if (const std::optional<muse::ID> staff_id = key.staff_id()) {
+    loia::Optional<StaffRange> staff_range;
+    if (const loia::Optional<muse::ID> staff_id = key.staff_id()) {
         const Staff *staff = score_->staff_by_id(*staff_id);
         IF_ASSERT_FAILED(staff) { return; }
 
@@ -1352,7 +1354,7 @@ void ScoreAutomationController::mirror_edits_to_repeats(const AutomationCurveKey
 
         // Re-express the edit in tick coordinates local to sourceSeg
         local_edit.tick -= source_tick_offset;
-        if (auto *move_point = std::get_if<AutomationPointEdit::MovePoint>(&local_edit.change)) {
+        if (auto *move_point = loia::get_if<AutomationPointEdit::MovePoint>(&local_edit.change)) {
             move_point->from -= source_tick_offset;
         }
 
@@ -1377,15 +1379,15 @@ void ScoreAutomationController::mirror_point_if_in_range(const AutomationPointEd
 
     const utick_t mirrored_tick = static_cast<utick_t>(local_tick + range.tick_offset);
 
-    if (std::holds_alternative<AutomationPointEdit::ErasePoint>(local_edit.change)) {
+    if (loia::holds_alternative<AutomationPointEdit::ErasePoint>(local_edit.change)) {
         all_edits.push_back({mirrored_tick, AutomationPointEdit::ErasePoint{}});
         return;
     }
 
-    const auto *move_point = std::get_if<AutomationPointEdit::MovePoint>(&local_edit.change);
+    const auto *move_point = loia::get_if<AutomationPointEdit::MovePoint>(&local_edit.change);
 
     // Mirrored points are derived from the user's edit, not edited directly, so they are marked generated
-    AutomationPoint mirrored_point = move_point ? move_point->point : std::get<AutomationPointEdit::SetPoint>(local_edit.change).point;
+    AutomationPoint mirrored_point = move_point ? move_point->point : loia::get<AutomationPointEdit::SetPoint>(local_edit.change).point;
     mirrored_point.generated = true;
 
     if (move_point && move_point->from >= range.from && move_point->from < range.to_exclusive) {

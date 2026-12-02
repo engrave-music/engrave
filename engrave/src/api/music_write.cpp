@@ -1,13 +1,12 @@
-#include <limits>
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
@@ -66,7 +65,7 @@ loia::Optional<Tick> as_tick(Fraction value) {
     const auto divisor = loia::gcd(value.num, value.den);
     value.num /= divisor;
     value.den /= divisor;
-    if (value.num > std::numeric_limits<int>::max() || value.den > std::numeric_limits<int>::max()) return loia::nullopt;
+    if (value.num > loia::max_value<int>() || value.den > loia::max_value<int>()) return loia::nullopt;
     return Tick(static_cast<int>(value.num), static_cast<int>(value.den));
 }
 
@@ -83,7 +82,7 @@ loia::Optional<Tick> written_duration(Fraction value) {
 }
 
 Result<Pitch> entry_pitch(const EntryPitch &entry, const Staff &staff, Tick tick, PitchDomain domain) {
-    const auto *spelled = std::get_if<SpelledPitch>(&entry);
+    const auto *spelled = loia::get_if<SpelledPitch>(&entry);
     if (!spelled) return invalid("a pitched staff requires a spelled pitch");
     const auto step = static_cast<int>(spelled->step);
     if (step < 0 || step >= mu::engraving::step_delta_octave || spelled->alter < -3 || spelled->alter > 3)
@@ -106,7 +105,7 @@ Result<Pitch> entry_pitch(const EntryPitch &entry, const Staff &staff, Tick tick
 }
 
 Result<DrumKey> entry_drum(const EntryPitch &entry, const mu::engraving::Drumset &kit) {
-    const auto *drum = std::get_if<DrumKey>(&entry);
+    const auto *drum = loia::get_if<DrumKey>(&entry);
     if (!drum) return invalid("a drumset staff requires a drum key");
     if (!mu::engraving::pitch_is_valid(drum->key) || !kit.is_valid(drum->key))
         return invalid(loia::format("key {} is absent from the staff's drumset", drum->key));
@@ -452,7 +451,7 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     auto prefix_error = [](Error error, const PhraseLocation &at) {
         return loia::Unexpected(Error{error.code, at.prefix() + error.message});
     };
-    if (loia::all_of(lane.items.begin(), lane.items.end(), [](const auto &item) { return std::holds_alternative<BarCheck>(item); }))
+    if (loia::all_of(lane.items.begin(), lane.items.end(), [](const auto &item) { return loia::holds_alternative<BarCheck>(item); }))
         return invalid(location.prefix() + "a lane needs at least one musical event or tuplet");
     if (lane.domain != PitchDomain::Concert && lane.domain != PitchDomain::Written)
         return invalid(location.prefix() + "unknown pitch domain");
@@ -480,7 +479,7 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     LaneBuilder builder{staff, start.staff, start.voice, lane.domain, {measure, *tick}, batch, location};
     for (loia::usize item = 0; item < lane.items.size(); ++item) {
         builder.location.item = item;
-        auto result = std::visit(
+        auto result = loia::visit(
             [&](const auto &entry) -> Result<void> {
                 if constexpr (loia::SameAs<loia::decay_t<decltype(entry)>, PhraseEvent>)
                     return builder.add_event(entry);

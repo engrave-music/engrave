@@ -1,13 +1,14 @@
 #include <engrave/document.h>
 
 #include <exception>
-#include <limits>
 #include <memory>
 
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -31,6 +32,8 @@
 #include "global/serialization/zipreader.h"
 
 namespace engrave {
+
+Document::Impl::Impl(loia::Arc<EngineState> eng) noexcept : engine(loia::move(eng)) {}
 
 Document::Impl::~Impl() = default;
 
@@ -65,10 +68,9 @@ Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &se
     return loia::Unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
 }
 
-loia::Box<Document> Document::Impl::make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
+loia::Box<Document> Document::Impl::make(const loia::Arc<EngineState> &engine, music::ScoreProject project,
                                          music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics) {
-    auto impl = loia::make_box<Impl>();
-    impl->engine = engine;
+    auto impl = loia::make_box<Impl>(engine);
     impl->project = loia::move(project);
     impl->project->master_score()->invalidate_repeat_list();
     impl->project->master_score()->init_automation();
@@ -350,7 +352,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
 }
 
 Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool advance_revision) try {
-    if (advance_revision && revision == std::numeric_limits<loia::u64>::max())
+    if (advance_revision && revision == loia::max_value<loia::u64>())
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
     auto restored = music::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
     if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});

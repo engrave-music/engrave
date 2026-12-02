@@ -22,8 +22,9 @@
 #ifndef MU_IMPORTEXPORT_IMPORTPTB_H
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
-#include <deque>
 #include <vector>
+
+#include <loia/ring.h>
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/clef.h"
@@ -246,7 +247,7 @@ private:
         int notes_count{0};
     };
 
-    typedef std::deque<PtBeat> tBeatList;
+    typedef loia::Ring<PtBeat> tBeatList;
 
     struct PtTrack;
 
@@ -266,7 +267,7 @@ private:
 
         muse::BTreeMap<int, PtChordText> chord_text_map;
         std::vector<tBeatList> beats;
-        std::deque<std::shared_ptr<PtBar>> bars;
+        loia::Ring<std::shared_ptr<PtBar>> bars;
         bool readed{false};
 
         void copy_tracks(PtTrack *);
@@ -308,7 +309,7 @@ private:
         PtSection &get_section(int ind);
         muse::BTreeMap<ChordData, PtChord> diagram_map;
 
-        std::deque<PtGuitarIn> guitar_ins;
+        loia::Ring<PtGuitarIn> guitar_ins;
     };
 
     struct PtSong {

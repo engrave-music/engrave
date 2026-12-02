@@ -24,6 +24,8 @@
 
 #include <algorithm>
 
+#include <loia/limits.h>
+
 #include "dom/guitarbend.h"
 #include "dom/note.h"
 #include "global/hashmap.h"
@@ -369,8 +371,8 @@ loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestam
     }
 
     mpe::percentage_t prev_nominal_offset_precent = 0;
-    constexpr float max_raw_percent = static_cast<float>(std::numeric_limits<mpe::percentage_t>::max() / mpe::one_percent);
-    constexpr float min_raw_percent = static_cast<float>(std::numeric_limits<mpe::percentage_t>::min() / mpe::one_percent);
+    constexpr float max_raw_percent = static_cast<float>(loia::max_value<mpe::percentage_t>() / mpe::one_percent);
+    constexpr float min_raw_percent = static_cast<float>(loia::min_value<mpe::percentage_t>() / mpe::one_percent);
 
     for (const auto &pair : pitch_offsets) {
         const BendTimeFactors &factors = find_factors_at_time(pair.first);

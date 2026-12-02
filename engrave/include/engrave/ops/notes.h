@@ -1,8 +1,7 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/optional.h>
+#include <loia/tuple.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -87,6 +86,6 @@ struct Remove {
     Ref target;
 };
 
-using NoteOps = std::tuple<EnterNotes, SetPitch, SetDuration, Remove, AddGraceChord, EnterDrums>;
+using NoteOps = loia::Tuple<EnterNotes, SetPitch, SetDuration, Remove, AddGraceChord, EnterDrums>;
 
 } // namespace engrave

@@ -274,12 +274,12 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
             if (curve->cbegin()->first > 0) {
                 AutomationPoint natural_point;
                 natural_point.value.out_value = real_t(::mu::engraving::natural_dynamic_level) / real_t(::muse::mpe::max_dynamic_level);
-                levels.insert(levels.end(), {expanded_timeline.utick2utime(0) * 1000000, natural_point.value});
+                levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(0) * 1000000), natural_point.value);
             }
 
             for (const auto &[tick, point] : *curve) {
                 if (checkpoint) (*checkpoint)();
-                levels.insert(levels.end(), {expanded_timeline.utick2utime(tick) * 1000000, point.value});
+                levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(tick) * 1000000), point.value);
             }
             entry->second = std::make_shared<const DynamicAutomationMap>(std::move(levels));
         }
@@ -362,7 +362,7 @@ void PlaybackContext::clear(const track_idx_t track_from, const track_idx_t trac
     erase_tick_range_by_track(play_techniques_by_track_);
     erase_tick_range_by_track(multi_verse_lyrics_position_map_);
 
-    std::erase_if(current_verse_num_by_chord_rest_, [track_from, track_to, tick_from, tick_to](const auto &pair) {
+    current_verse_num_by_chord_rest_.erase_if([track_from, track_to, tick_from, tick_to](const auto &pair) {
         const track_idx_t track = pair.first->track();
         const int tick = pair.first->tick().ticks();
         return track >= track_from && track < track_to && tick >= tick_from && tick <= tick_to;

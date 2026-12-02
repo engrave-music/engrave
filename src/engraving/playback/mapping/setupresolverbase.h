@@ -25,6 +25,8 @@
 
 #include <cassert>
 
+#include <loia/optional.h>
+
 #include "dom/instrument.h"
 #include "mpe/playbacksetupdata.h"
 
@@ -39,7 +41,7 @@ struct SetupDataResolverBase {
 
         result = T::do_resolve(instrument);
         result.supports_single_note_dynamics = instrument->single_note_dynamics();
-        result.music_xml_sound_id = std::make_optional(instrument->music_xml_id().to_std_string());
+        result.music_xml_sound_id = loia::Optional(instrument->music_xml_id().to_std_string());
 
         return result.is_valid();
     }

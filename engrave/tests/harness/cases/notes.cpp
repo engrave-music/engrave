@@ -1,10 +1,12 @@
 // Evidence cases of EnterNotes, SetPitch, SetDuration and Remove.
 
 #include <algorithm>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <loia/arc.h>
+#include <loia/variant.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/tests/harness/harness.h"
@@ -93,8 +95,8 @@ EngravingItem *item_at(Document &document, const SegmentAddress &address) {
 
 // The element a reference names now, or nothing.
 EngravingObject *find(Document &document, const Ref &ref) {
-    const Result<Resolved> found = std::holds_alternative<ElementId>(ref) ? resolve(master_of(document), std::get<ElementId>(ref)) :
-                                                                            resolve(master_of(document), std::get<Address>(ref));
+    const Result<Resolved> found = loia::holds_alternative<ElementId>(ref) ? resolve(master_of(document), loia::get<ElementId>(ref)) :
+                                                                             resolve(master_of(document), loia::get<Address>(ref));
     return found ? found->object : nullptr;
 }
 
@@ -154,7 +156,7 @@ OpCase enter_case(std::string name, std::string fixture, std::size_t measure, st
         SegmentAddress at;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -175,7 +177,7 @@ OpCase pitch_case(std::string name, std::string fixture, int pitch, loia::Option
         std::vector<int> others; // what the rest of the chord keeps
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -199,7 +201,7 @@ OpCase duration_case(std::string name, std::string fixture, std::string type, Fr
         SegmentAddress at;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -226,7 +228,7 @@ OpCase remove_case(std::string name, std::string fixture, std::string type, Matc
         Removal removal;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

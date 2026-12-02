@@ -8,14 +8,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
 #include <string>
-#include <variant>
 
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/traits.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "events.h"
@@ -120,7 +119,7 @@ struct DynamicLayer {
 struct ColdEvent {
     timestamp_t group_timestamp = 0;
     std::uint32_t seq = 0;
-    std::variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent> event;
+    loia::Variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent> event;
 };
 
 //! A group key emitted with no event; the legacy map keeps such keys

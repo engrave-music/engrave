@@ -358,8 +358,6 @@ def main():
             "compare",
             "cstdio",
             "system_error",
-            "tuple",
-            "variant",
             "loia/box.h",
             "loia/expected.h",
             "loia/fn.h",
@@ -367,8 +365,10 @@ def main():
             "loia/span.h",
             "loia/str_view.h",
             "loia/string.h",
+            "loia/tuple.h",
             "loia/types.h",
             "loia/utility.h",
+            "loia/variant.h",
             "loia/vec.h",
         }
     )

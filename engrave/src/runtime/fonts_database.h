@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/traits.h>
@@ -79,13 +80,13 @@ struct RuntimeFontsDatabase {
 
     loia::u64 revision() const { return database_->revision(); }
 
-    explicit RuntimeFontsDatabase(std::shared_ptr<const ActiveTable> active) : active_(loia::move(active)) {}
+    explicit RuntimeFontsDatabase(loia::Arc<const ActiveTable> active) : active_(loia::move(active)) {}
 
     ~RuntimeFontsDatabase() = default;
 
-    void publish(std::shared_ptr<const ActiveTable> active) noexcept { active_.swap(active); }
+    void publish(loia::Arc<const ActiveTable> active) noexcept { active_.swap(active); }
 
-    std::shared_ptr<const ActiveTable> active_table() const { return active_; }
+    loia::Arc<const ActiveTable> active_table() const { return active_; }
 
     muse::draw::FontDataKey actual_font(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
         if (const FontRecord *exact = find_record(*active_, require_key)) {
@@ -150,6 +151,6 @@ struct RuntimeFontsDatabase {
 
 private:
     loia::Box<muse::draw::FontsDatabase> database_ = loia::make_box<muse::draw::FontsDatabase>();
-    std::shared_ptr<const ActiveTable> active_;
+    loia::Arc<const ActiveTable> active_;
 };
 } // namespace music

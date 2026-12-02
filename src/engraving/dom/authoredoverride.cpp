@@ -372,14 +372,14 @@ void ensure_source_carrier(EngravingItem &owner, AuthoredOverrideTable &table, A
 }
 } // namespace
 
-std::optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid) {
-    if (!valid_child_key(owner, key)) return std::nullopt;
+loia::Optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid) {
+    if (!valid_child_key(owner, key)) return loia::nullopt;
     if (key.role == AuthoredChildRole::STEM && pid == Pid::USER_LEN && owner.is_chord())
         return static_cast<const Chord &>(owner).stem_user_length();
     if (auto *routed = routed_owner(const_cast<EngravingItem &>(owner), key, pid)) return routed->get_property(pid);
     const auto *table = authored_override_table(&owner);
     const auto *entry = table ? table->find(key, pid) : nullptr;
-    return entry ? std::optional(effective_value(owner, *entry)) : std::nullopt;
+    return entry ? loia::Optional(effective_value(owner, *entry)) : loia::nullopt;
 }
 
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags) {

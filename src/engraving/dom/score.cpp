@@ -986,7 +986,7 @@ const TempoTimeline &Score::tempo_timeline() const { return master_score()->temp
 
 const TempoTimeline &Score::tempo_timeline(bool expand_repeats) const { return master_score()->tempo_timeline(expand_repeats); }
 
-void Score::set_tempo_timeline_override(std::optional<TempoTimeline> timeline) {
+void Score::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
     master_score()->set_tempo_timeline_override(std::move(timeline));
 }
 

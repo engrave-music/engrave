@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_SYSTEMDIVIDER_H
 #define MU_ENGRAVING_SYSTEMDIVIDER_H
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "symbol.h"
 
@@ -55,7 +55,7 @@ public:
         return parent && parent->is_system() ? to_system(parent) : nullptr;
     }
 
-    std::optional<SymId> authored_sym() const { return authored_sym_; }
+    loia::Optional<SymId> authored_sym() const { return authored_sym_; }
 
     void set_authored_sym(SymId sym) {
         authored_sym_ = sym;
@@ -71,7 +71,7 @@ public:
 
 private:
     SystemDividerType divider_type_ = SystemDividerType::LEFT;
-    std::optional<SymId> authored_sym_;
+    loia::Optional<SymId> authored_sym_;
 };
 } // namespace mu::engraving
 

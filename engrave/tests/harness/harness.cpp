@@ -1,12 +1,12 @@
 #include "engrave/tests/harness/harness.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 #include <new>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
+
+#include <loia/math.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -85,7 +85,7 @@ loia::Optional<loia::Pair<std::size_t, std::size_t>> layout_mismatch(const std::
             char *end_b = nullptr;
             const double x = std::strtod(a.c_str() + i, &end_a);
             const double y = std::strtod(b.c_str() + j, &end_b);
-            if (std::abs(x - y) > std::max(1.0, 1e-5 * std::abs(x))) return loia::Pair{i, j};
+            if (loia::abs(x - y) > std::max(1.0, 1e-5 * loia::abs(x))) return loia::Pair{i, j};
             i = static_cast<std::size_t>(end_a - a.c_str());
             j = static_cast<std::size_t>(end_b - b.c_str());
         } else if (a[i] != b[j]) {

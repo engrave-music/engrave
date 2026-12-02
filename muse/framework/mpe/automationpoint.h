@@ -21,11 +21,10 @@
  */
 #pragma once
 
-#include <optional>
-#include <variant>
-
 #include <loia/algo.h>
+#include <loia/optional.h>
 #include <loia/traits.h>
+#include <loia/variant.h>
 
 #include "containers.h"
 #include "global/btree.h"
@@ -60,7 +59,7 @@ struct AutomationPoint {
         bool operator==(const ExplicitArrival &o) const { return value == o.value && ease == o.ease; }
     };
 
-    using InValue = std::variant<ArrivalFromPrevious, ExplicitArrival>;
+    using InValue = loia::Variant<ArrivalFromPrevious, ExplicitArrival>;
 
     InValue in_value = ArrivalFromPrevious{};
     real_t out_value = 0.;
@@ -72,12 +71,12 @@ template <typename KeyT>
 using AutomationCurve = muse::BTreeMap<KeyT, AutomationPoint>;
 
 //! NOTE: this point's ease, if it can have one; nullopt for ArrivalFromPrevious
-inline std::optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept {
-    return std::visit(
-        [](const auto &v) -> std::optional<AutomationPoint::Ease> {
+inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept {
+    return loia::visit(
+        [](const auto &v) -> loia::Optional<AutomationPoint::Ease> {
             using T = loia::decay_t<decltype(v)>;
             if constexpr (loia::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
-                return std::nullopt;
+                return loia::nullopt;
             } else {
                 return v.ease;
             }
@@ -87,8 +86,8 @@ inline std::optional<AutomationPoint::Ease> ease(const AutomationPoint &point) n
 
 //! NOTE: resolves what this point's arrival value actually is, given prevOutValue
 //! (the outValue of whatever precedes it in its curve, if any)
-inline real_t resolve_in_value(const AutomationPoint &point, std::optional<real_t> prev_out_value) noexcept {
-    return std::visit(
+inline real_t resolve_in_value(const AutomationPoint &point, loia::Optional<real_t> prev_out_value) noexcept {
+    return loia::visit(
         [&](const auto &v) -> real_t {
             using T = loia::decay_t<decltype(v)>;
             if constexpr (loia::is_same_v<T, AutomationPoint::ArrivalFromPrevious>) {
@@ -104,11 +103,11 @@ inline real_t resolve_in_value(const AutomationPoint &point, std::optional<real_
 //! The segment is split into two quadratic Bezier arcs meeting at the bend point. The arcs
 //! share a tangent there, producing a smooth bend whose position follows bend.t. When there's
 //! no bend, this reduces to a straight line
-inline real_t evaluate_at(const AutomationPoint &point, std::optional<real_t> prev_out_value, real_t t) noexcept {
+inline real_t evaluate_at(const AutomationPoint &point, loia::Optional<real_t> prev_out_value, real_t t) noexcept {
     const real_t prev_out = prev_out_value ? *prev_out_value : real_t(0.0);
     const real_t this_in = resolve_in_value(point, prev_out_value);
     const real_t range = this_in - prev_out;
-    const std::optional<AutomationPoint::Ease> point_ease = ease(point);
+    const loia::Optional<AutomationPoint::Ease> point_ease = ease(point);
 
     if (!point_ease || point_ease->is_none() || point_ease->t <= 0.0 || point_ease->t >= 1.0) {
         return loia::clamp(prev_out + range * t, real_t(0.0), real_t(1.0));
@@ -188,7 +187,7 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
         }
 
         const real_t next_arrival = resolve_in_value(entry_value(*next), entry_value(*it).out_value);
-        const std::optional<AutomationPoint::Ease> next_ease = ease(entry_value(*next));
+        const loia::Optional<AutomationPoint::Ease> next_ease = ease(entry_value(*next));
         const bool is_flat = (!next_ease || next_ease->is_none()) && muse::real_is_equal(next_arrival, entry_value(*it).out_value);
         if (is_flat) {
             continue;

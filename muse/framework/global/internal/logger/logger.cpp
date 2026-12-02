@@ -23,10 +23,10 @@ SOFTWARE.
 */
 #include "logger.h"
 
-#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 
+#include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
 #include <loia/sync.h>
@@ -36,18 +36,18 @@ SOFTWARE.
 
 namespace kors::logger {
 namespace {
-std::atomic<Level> threshold{Level::Normal};
+loia::Atomic<Level> threshold{Level::Normal};
 loia::Mutex<void> sink_mutex;
 } // namespace
 
-bool enabled(Level value) { return value != Level::Off && value <= threshold.load(std::memory_order_relaxed); }
+bool enabled(Level value) { return value != Level::Off && value <= threshold.load(loia::MemoryOrder::Relaxed); }
 
 Logger *Logger::instance() {
     static Logger logger;
     return &logger;
 }
 
-void Logger::setLevel(Level value) { threshold.store(value, std::memory_order_relaxed); }
+void Logger::setLevel(Level value) { threshold.store(value, loia::MemoryOrder::Relaxed); }
 
 void Logger::write(const LogMsg &msg) {
     const auto lock = sink_mutex.lock();

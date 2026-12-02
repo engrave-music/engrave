@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <exception>
-#include <limits>
 #include <stdexcept>
 #include <utility>
+
+#include <loia/limits.h>
 
 #include "dom/beam.h"
 #include "dom/bracketitem.h"
@@ -439,11 +440,11 @@ void TransactionManager::cleanup_detached() {
     // Non-DOM records borrow children of their source owner until disposal.
     for (auto &root : roots) {
         auto *owner = registry.item_from_handle(root.owner);
-        if (auto *row = std::get_if<MStaff *>(&root.object)) {
+        if (auto *row = loia::get_if<MStaff *>(&root.object)) {
             if (!owner || !muse::contains(to_measure(owner)->mstaves(), *row)) delete *row;
-        } else if (auto *group = std::get_if<NoteParenthesisInfo *>(&root.object)) {
+        } else if (auto *group = loia::get_if<NoteParenthesisInfo *>(&root.object)) {
             if (!owner || !muse::contains(to_chord(owner)->note_parentheses(), *group)) delete *group;
-        } else if (auto *lock = std::get_if<const RangeLock *>(&root.object)) {
+        } else if (auto *lock = loia::get_if<const RangeLock *>(&root.object)) {
             if (!owner || (to_score(owner)->system_locks()->lock_starting_at((*lock)->start_mb()) != *lock &&
                            to_score(owner)->page_locks()->lock_starting_at((*lock)->start_mb()) != *lock))
                 delete *lock;
@@ -452,20 +453,20 @@ void TransactionManager::cleanup_detached() {
     std::vector<EngravingItem *> detached_items;
     detached_items.reserve(roots.size());
     for (auto &root : roots) {
-        if (auto *handle = std::get_if<SourceHandle>(&root.object)) {
+        if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
             if (auto *object = registry.item_from_handle(*handle); object && object->is_engraving_item() && !source_attached(*object))
                 detached_items.push_back(to_engraving_item(object));
         }
     }
     const auto retire_scopes = rendering::score::LayoutDataStore::retire_batch_for_disposal(detached_items);
     for (auto &root : roots) {
-        if (auto *handle = std::get_if<SourceHandle>(&root.object)) {
+        if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
             auto *object = registry.item_from_handle(*handle);
             if (object && !source_attached(*object)) delete object;
         }
     }
     for (auto &root : roots)
-        if (auto *excerpt = std::get_if<Excerpt *>(&root.object))
+        if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
             if (!muse::contains(master_score_->excerpts(), *excerpt)) delete *excerpt;
 }
 
@@ -500,7 +501,7 @@ void TransactionManager::prepare_commit() {
     auto &state = master_score_->cmd_state();
     if (master_score_->read_only() || (state.error != MsError::MS_NO_ERROR && !state.error_is_warning))
         throw std::runtime_error("the engine rejected the mutation batch");
-    if (master_score_->source_revision() == std::numeric_limits<uint64_t>::max()) throw std::overflow_error("source revision exhausted");
+    if (master_score_->source_revision() == loia::max_value<uint64_t>()) throw std::overflow_error("source revision exhausted");
     master_score_->update(false, NormalizeMode::TRANSACTION);
     master_score_->invalidate_repeat_list();
     master_score_->update_repeat_list(true);

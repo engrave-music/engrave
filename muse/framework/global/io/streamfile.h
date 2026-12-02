@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <limits>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -62,7 +62,7 @@ protected:
             limit_exceeded_ = true;
             return false;
         }
-        if (size > static_cast<size_t>(std::numeric_limits<loia::i64>::max())) return false;
+        if (size > static_cast<size_t>(loia::max_value<loia::i64>())) return false;
         size_ = loia::max(size_, size);
         return true;
     }
@@ -104,7 +104,7 @@ protected:
         }
 
         stream_pos_ = pos() + len;
-        written_ = len > std::numeric_limits<loia::u64>::max() - written_ ? std::numeric_limits<loia::u64>::max() : written_ + len;
+        written_ = len > loia::max_value<loia::u64>() - written_ ? loia::max_value<loia::u64>() : written_ + len;
         return len;
     }
 

@@ -23,8 +23,9 @@
 #pragma once
 
 #include <cstddef>
-#include <optional>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "engraving/automation/automationtypes.h"
 #include "engraving/types/bps.h"
@@ -66,6 +67,6 @@ private:
 // Runtime playback options are independent of serialized authored tempo curves.
 struct RuntimeTempoState {
     BeatsPerSecond multiplier = 1.0;
-    std::optional<TempoTimeline> override_timeline;
+    loia::Optional<TempoTimeline> override_timeline;
 };
 } // namespace mu::engraving

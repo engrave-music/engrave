@@ -23,8 +23,9 @@
 #ifndef MU_ENGRAVING_INOUTDATA_H
 #define MU_ENGRAVING_INOUTDATA_H
 
-#include <optional>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "global/btree.h"
 #include "linksindexer.h"
@@ -44,13 +45,13 @@ struct ReadInOutData {
     // for master - out
     // for except - in
     ReadLinks links;
-    std::optional<double> overridden_spatium = std::nullopt;
+    loia::Optional<double> overridden_spatium = loia::nullopt;
     PropertyIdSet properties_to_skip;
     bool transaction_snapshot = false;
 
     // out
     SettingsCompat settings_compat;
-    std::optional<double> original_spatium = std::nullopt;
+    loia::Optional<double> original_spatium = loia::nullopt;
 };
 
 struct WriteInOutData {

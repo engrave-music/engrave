@@ -1,10 +1,9 @@
 #pragma once
 
-#include <variant>
-
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include <engrave/handle.h>
@@ -40,7 +39,7 @@ struct TieLink {
 
 struct NoteMusic {
     ElementId id;
-    std::variant<PitchedNote, DrumNote> pitch;
+    loia::Variant<PitchedNote, DrumNote> pitch;
     loia::Optional<TieLink> incoming;
     loia::Optional<TieLink> outgoing;
 };
@@ -70,7 +69,7 @@ struct MusicEvent {
     Fraction written_duration;
     Fraction elapsed_duration;
     loia::Vec<ElementId> tuplet_path; // Outermost group first.
-    std::variant<RestMusic, ChordMusic> body;
+    loia::Variant<RestMusic, ChordMusic> body;
 };
 
 struct VoiceEvents {
@@ -161,8 +160,8 @@ struct BarlineMark {
     loia::String subtype;
 };
 
-using MarkPayload = std::variant<DynamicMark, FermataMark, HarmonyMark, TextMark, ArticulationMark, LyricMark, ArpeggioMark, TremoloMark,
-                                 ClefMark, BarlineMark>;
+using MarkPayload = loia::Variant<DynamicMark, FermataMark, HarmonyMark, TextMark, ArticulationMark, LyricMark, ArpeggioMark, TremoloMark,
+                                  ClefMark, BarlineMark>;
 
 struct MarkMusic {
     loia::Optional<ElementId> id;
@@ -241,7 +240,7 @@ struct MusicRange {
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public PitchDomain spelling.
 enum struct PitchDomain { Concert, Written };
 
-using EntryPitch = std::variant<SpelledPitch, DrumKey>;
+using EntryPitch = loia::Variant<SpelledPitch, DrumKey>;
 
 struct PhraseGrace {
     GraceKind kind = GraceKind::Appoggiatura;
@@ -269,7 +268,7 @@ struct TupletGroup {
 
 struct BarCheck {};
 
-using PhraseItem = std::variant<PhraseEvent, TupletGroup, BarCheck>;
+using PhraseItem = loia::Variant<PhraseEvent, TupletGroup, BarCheck>;
 
 struct PhraseLane {
     Position start;

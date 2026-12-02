@@ -70,17 +70,17 @@ bool MscReader::is_opened() const { return reader_ ? reader_->is_opened() : fals
 bool MscReader::is_container() const { return reader_ ? reader_->is_container() : false; }
 
 bool MscReader::has_error() const {
-    const auto *zip = reader_ ? std::get_if<ZipFileReader>(&reader_->implementation) : nullptr;
+    const auto *zip = reader_ ? loia::get_if<ZipFileReader>(&reader_->implementation) : nullptr;
     return zip && zip->has_error();
 }
 
 MscReader::Reader *MscReader::reader() const {
     if (!reader_) {
         switch (params_.mode) {
-            case MscIoMode::ZIP: reader_ = new Reader(std::in_place_type<ZipFileReader>); break;
-            case MscIoMode::DIR: reader_ = new Reader(std::in_place_type<DirReader>); break;
-            case MscIoMode::XML_FILE: reader_ = new Reader(std::in_place_type<XmlFileReader>); break;
-            case MscIoMode::MEMORY: reader_ = new Reader(std::in_place_type<MemoryReader>, params_.memory); break;
+            case MscIoMode::ZIP: reader_ = new Reader(loia::in_place_type<ZipFileReader>); break;
+            case MscIoMode::DIR: reader_ = new Reader(loia::in_place_type<DirReader>); break;
+            case MscIoMode::XML_FILE: reader_ = new Reader(loia::in_place_type<XmlFileReader>); break;
+            case MscIoMode::MEMORY: reader_ = new Reader(loia::in_place_type<MemoryReader>, params_.memory); break;
             case MscIoMode::UNKNOWN: UNREACHABLE; break;
         }
     }

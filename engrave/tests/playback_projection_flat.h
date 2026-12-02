@@ -8,11 +8,11 @@
 #include <bit>
 #include <cstdint>
 #include <string>
-#include <tuple>
-#include <variant>
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/tuple.h>
+#include <loia/variant.h>
 
 #include "engraving/playback/flatplaybackscore.h"
 
@@ -25,7 +25,8 @@ struct FlatProjection {
         for (std::size_t i = 0; i < text.size(); ++i) loia::format_to(out, "{:04x}", static_cast<unsigned>(text.at(i).unicode()));
     }
 
-    void bytes(const std::optional<std::string> &text) {
+    template <class Opt>
+    void bytes(const Opt &text) {
         if (!text.has_value()) {
             out.append(" -");
             return;
@@ -63,19 +64,19 @@ struct FlatProjection {
         using namespace muse::mpe;
         switch (c.event.index()) {
             case 0: {
-                const auto &t = std::get<TextArticulationEvent>(c.event);
+                const auto &t = loia::get<TextArticulationEvent>(c.event);
                 loia::format_to(out, "text {} {}", static_cast<unsigned long long>(t.layer_idx), static_cast<unsigned>(t.flags));
                 units(t.text);
                 break;
             }
             case 1: {
-                const auto &p = std::get<SoundPresetChangeEvent>(c.event);
+                const auto &p = loia::get<SoundPresetChangeEvent>(c.event);
                 loia::format_to(out, "preset {}", static_cast<unsigned long long>(p.layer_idx));
                 units(p.code);
                 break;
             }
             default: {
-                const auto &s = std::get<SyllableEvent>(c.event);
+                const auto &s = loia::get<SyllableEvent>(c.event);
                 loia::format_to(out, "syllable {} {}", static_cast<unsigned long long>(s.layer_idx), static_cast<unsigned>(s.flags));
                 units(s.text);
                 break;
@@ -105,7 +106,7 @@ struct FlatProjection {
                 loia::format_to(out, "point {} {} {:016x}", p.at, p.point.in_value.index(),
                                 std::bit_cast<std::uint64_t>(p.point.out_value.raw()));
                 if (p.point.in_value.index() == 1) {
-                    const auto &arrival = std::get<1>(p.point.in_value);
+                    const auto &arrival = loia::get<1>(p.point.in_value);
                     for (const double v : {arrival.value.raw(), arrival.ease.t.raw(), arrival.ease.value.raw()}) {
                         loia::format_to(out, " {:016x}", std::bit_cast<std::uint64_t>(v));
                     }
@@ -115,7 +116,7 @@ struct FlatProjection {
         }
 
         // (group, seq, kind, index); kind 0 note, 1 cold, 2 empty mark
-        std::vector<std::tuple<muse::mpe::timestamp_t, std::uint32_t, int, std::size_t>> order;
+        std::vector<loia::Tuple<muse::mpe::timestamp_t, std::uint32_t, int, std::size_t>> order;
         for (std::size_t i = 0; i < track.notes.size(); ++i) order.emplace_back(track.notes[i].group_timestamp, track.notes[i].seq, 0, i);
         for (std::size_t i = 0; i < track.cold.size(); ++i) order.emplace_back(track.cold[i].group_timestamp, track.cold[i].seq, 1, i);
         for (std::size_t i = 0; i < track.empty_groups.size(); ++i)
@@ -124,21 +125,21 @@ struct FlatProjection {
 
         std::size_t groups = 0;
         for (std::size_t i = 0; i < order.size(); ++i)
-            if (i == 0 || std::get<0>(order[i]) != std::get<0>(order[i - 1])) ++groups;
+            if (i == 0 || loia::get<0>(order[i]) != loia::get<0>(order[i - 1])) ++groups;
         loia::format_to(out, "groups {}\n", groups);
         for (std::size_t begin = 0; begin < order.size();) {
             std::size_t end = begin;
             std::size_t events = 0;
-            while (end < order.size() && std::get<0>(order[end]) == std::get<0>(order[begin])) {
-                if (std::get<2>(order[end]) != 2) ++events;
+            while (end < order.size() && loia::get<0>(order[end]) == loia::get<0>(order[begin])) {
+                if (loia::get<2>(order[end]) != 2) ++events;
                 ++end;
             }
-            loia::format_to(out, "group {} {}\n", std::get<0>(order[begin]), events);
+            loia::format_to(out, "group {} {}\n", loia::get<0>(order[begin]), events);
             for (std::size_t i = begin; i < end; ++i) {
-                const std::size_t index = std::get<3>(order[i]);
-                if (std::get<2>(order[i]) == 0)
+                const std::size_t index = loia::get<3>(order[i]);
+                if (loia::get<2>(order[i]) == 0)
                     note(track, track.notes[index]);
-                else if (std::get<2>(order[i]) == 1)
+                else if (loia::get<2>(order[i]) == 1)
                     cold(track.cold[index]);
             }
             begin = end;

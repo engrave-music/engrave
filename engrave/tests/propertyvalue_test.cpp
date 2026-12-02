@@ -2,10 +2,10 @@
 #include "engraving/types/propertyvalue.h"
 
 #include <cstdio>
-#include <limits>
 #include <type_traits>
 
 #include <gtest/gtest.h>
+#include <loia/limits.h>
 
 #include "engraving/dom/textbase.h"
 #include "engraving/types/fraction.h"
@@ -159,7 +159,7 @@ TEST(StringValue, IndependentStorageAndMoves) {
 }
 
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
-    constexpr int min_int = std::numeric_limits<int>::min();
+    constexpr int min_int = loia::min_value<int>();
     constexpr int64_t abs_min = -static_cast<int64_t>(min_int);
 
     constexpr Fraction both_min(min_int, min_int);
@@ -231,9 +231,9 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
 
 TEST(StringValue, NumberParsingAndFormattingBounds) {
     bool ok = false;
-    EXPECT_EQ(String(u"2147483647").to_int(&ok), std::numeric_limits<int>::max());
+    EXPECT_EQ(String(u"2147483647").to_int(&ok), loia::max_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"-2147483648").to_int(&ok), std::numeric_limits<int>::min());
+    EXPECT_EQ(String(u"-2147483648").to_int(&ok), loia::min_value<int>());
     EXPECT_TRUE(ok);
     EXPECT_EQ(String(u"2147483648").to_int(&ok), 0);
     EXPECT_FALSE(ok);
@@ -242,9 +242,9 @@ TEST(StringValue, NumberParsingAndFormattingBounds) {
     EXPECT_EQ(String(u"4294967296").to_int(&ok), 0);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(muse::AsciiStringView("2147483647").to_int(&ok), std::numeric_limits<int>::max());
+    EXPECT_EQ(muse::AsciiStringView("2147483647").to_int(&ok), loia::max_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::AsciiStringView("-2147483648").to_int(&ok), std::numeric_limits<int>::min());
+    EXPECT_EQ(muse::AsciiStringView("-2147483648").to_int(&ok), loia::min_value<int>());
     EXPECT_TRUE(ok);
     EXPECT_EQ(muse::AsciiStringView("2147483648").to_int(&ok), 0);
     EXPECT_FALSE(ok);
@@ -253,7 +253,7 @@ TEST(StringValue, NumberParsingAndFormattingBounds) {
 
     EXPECT_EQ(String(u"0").to_u_int(&ok), 0u);
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"4294967295").to_u_int(&ok), std::numeric_limits<unsigned int>::max());
+    EXPECT_EQ(String(u"4294967295").to_u_int(&ok), loia::max_value<unsigned int>());
     EXPECT_TRUE(ok);
     EXPECT_EQ(String(u"-1").to_u_int(&ok), 0u);
     EXPECT_FALSE(ok);

@@ -24,18 +24,18 @@
 
 #include <cmath>
 #include <cstdint>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include <loia/charconv.h>
 #include <loia/json.h>
+#include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/dom/mscore.h"
@@ -84,7 +84,7 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
         return AutomationCurveKey::instrument(type, {read_id(part), muse::String::from_std_string(std::string(inst.data(), inst.size()))});
     }
     if (const loia::JsonRef staff = curve["staffId"]) {
-        std::optional<size_t> voice_idx;
+        loia::Optional<size_t> voice_idx;
         if (const loia::JsonRef voice_field = curve["voiceId"]) {
             const auto voice = voice_field.try_f64();
             if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || std::trunc(*voice) != *voice) {
@@ -155,7 +155,7 @@ loia::String automation_number(double value) {
 
 void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &point) {
     writer.begin_object();
-    const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&point.value.in_value);
+    const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&point.value.in_value);
     if (arrival && !arrival->ease.is_none()) {
         writer.key("ease");
         writer.begin_array();
@@ -252,7 +252,7 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
 
         writer.begin_object();
         const auto track = key.track_id();
-        const auto staff = !track ? key.staff_id() : std::nullopt;
+        const auto staff = !track ? key.staff_id() : loia::nullopt;
         if (track) {
             writer.key("instrumentId");
             writer.write_string(track->instrument_id.to_std_string());

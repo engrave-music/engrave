@@ -2,9 +2,9 @@
 
 #include <cassert>
 #include <cmath>
-#include <limits>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 
 #include "global/logstream.h"
 
@@ -25,7 +25,7 @@ inline constexpr double compare_real_epsilon = pow_minus10(::muse::compare_real_
 
 template <typename T>
 inline constexpr bool is_zero(T v) noexcept {
-    if constexpr (std::numeric_limits<T>::is_integer) {
+    if constexpr (loia::Limits<T>::is_integer) {
         return v == 0;
     } else {
         return std::abs(v) <= ::muse::compare_real_epsilon;
@@ -34,7 +34,7 @@ inline constexpr bool is_zero(T v) noexcept {
 
 template <typename T>
 inline constexpr bool is_equal(T v1, T v2) noexcept {
-    if constexpr (std::numeric_limits<T>::is_integer) {
+    if constexpr (loia::Limits<T>::is_integer) {
         return v1 == v2;
     } else {
         return std::abs(v1 - v2) <= loia::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
@@ -43,7 +43,7 @@ inline constexpr bool is_equal(T v1, T v2) noexcept {
 
 template <typename T>
 inline T check_valid(T v, T def = T()) noexcept {
-    if constexpr (std::numeric_limits<T>::is_integer) {
+    if constexpr (loia::Limits<T>::is_integer) {
         return v;
     } else {
         bool valid = !std::isnan(v) && !std::isinf(v);

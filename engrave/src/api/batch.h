@@ -1,11 +1,10 @@
 #pragma once
 
-#include <variant>
-
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/property.h"
@@ -36,13 +35,13 @@ enum struct Selector { NONE, MEASURE, STAFF, POSITION };
 // Only EIDs can supply a preflight object. The other references depend on
 // what preceding operations leave in the score.
 struct Target {
-    std::variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition> ref;
+    loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition> ref;
     loia::StrView field;
     mu::engraving::EngravingObject *object = nullptr;
     loia::usize epoch = 0;
     mu::engraving::SourceHandle handle;
 
-    bool is_position() const { return std::holds_alternative<SegmentAddress>(ref) || std::holds_alternative<RelativePosition>(ref); }
+    bool is_position() const { return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref); }
 };
 
 struct Position {
@@ -81,7 +80,7 @@ struct EditDeltaLog {
         mu::engraving::SourceHandle break_handle;
     };
 
-    using Entry = std::variant<PropertyDelta, StyleDelta, AddedBreakDelta>;
+    using Entry = loia::Variant<PropertyDelta, StyleDelta, AddedBreakDelta>;
 
     loia::Vec<Entry> entries;
     loia::u64 source_revision = 0;

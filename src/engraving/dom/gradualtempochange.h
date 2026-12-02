@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_GRADUALTEMPOCHANGE_H
 #define MU_ENGRAVING_GRADUALTEMPOCHANGE_H
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "../types/types.h"
 #include "textlinebase.h"
@@ -70,7 +70,7 @@ protected:
 private:
     GradualTempoChangeType tempo_change_type_ = GradualTempoChangeType::UNDEFINED;
     ChangeMethod tempo_easing_method_ = ChangeMethod::NORMAL;
-    std::optional<float> tempo_change_factor_;
+    loia::Optional<float> tempo_change_factor_;
 
     bool snap_to_item_after_ = true;
 

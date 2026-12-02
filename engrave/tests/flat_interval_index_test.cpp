@@ -4,11 +4,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
-#include <random>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/limits.h>
+#include <loia/rng.h>
 
 #include "engraving/dom/spannermap.h"
 
@@ -120,7 +120,7 @@ TEST(FlatIntervalIndex, TrimmedInvertedIntervalsPreserveClosedSemantics) {
     EXPECT_EQ(idx.find_contained(100, 150), IntervalList::of(trimmed, normal));
 
     // Overflow-safe bound near INT_MAX with a trimmed interval.
-    constexpr int kMax = std::numeric_limits<int>::max();
+    constexpr int kMax = loia::max_value<int>();
     Interval near_max;
     near_max.start = kMax;
     near_max.stop = kMax - 1;
@@ -200,9 +200,9 @@ TEST(FlatIntervalIndex, BlockBoundarySizesAndOutputBufferReuse) {
 }
 
 TEST(FlatIntervalIndex, RandomizedQueriesMatchNaiveOracle) {
-    std::mt19937 rng(0x5F3759DFu);
-    std::uniform_int_distribution<int> coord_dist(-200, 400);
-    std::uniform_int_distribution<int> len_dist(0, 120);
+    loia::Xoshiro256 rng(0x5F3759DFu);
+    const auto coord_dist = [](loia::Xoshiro256 &r) { return static_cast<int>(r.uniform_i64(-200, 400)); };
+    const auto len_dist = [](loia::Xoshiro256 &r) { return static_cast<int>(r.uniform_i64(0, 120)); };
 
     for (size_t n :
          {size_t{0}, size_t{1}, size_t{2}, size_t{15}, size_t{16}, size_t{17}, size_t{32}, size_t{33}, size_t{65}, size_t{250}}) {

@@ -23,10 +23,10 @@
 #pragma once
 
 #include <cstddef>
-#include <limits>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -120,7 +120,7 @@ public:
         const size_t num_blocks = (n + kBlockSize - 1) / kBlockSize;
         cap_ = next_pow2(num_blocks);
         tree_.clear();
-        tree_.resize(2 * cap_, std::numeric_limits<Scalar>::lowest());
+        tree_.resize(2 * cap_, loia::lowest_value<Scalar>());
 
         for (size_t b = 0; b < num_blocks; ++b) {
             const size_t begin = b * kBlockSize;
@@ -220,7 +220,7 @@ public:
 
         Scalar upper_start = stop;
         if (max_trim_ > 0) {
-            constexpr Scalar max_scalar = std::numeric_limits<Scalar>::max();
+            constexpr Scalar max_scalar = loia::max_value<Scalar>();
             const loia::u64 headroom = static_cast<loia::u64>(max_scalar) - static_cast<loia::u64>(stop);
             upper_start = max_trim_ >= headroom ? max_scalar : static_cast<Scalar>(static_cast<loia::u64>(stop) + max_trim_);
         }

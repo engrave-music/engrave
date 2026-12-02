@@ -1,5 +1,7 @@
 #include "gpconverter.h"
 
+#include <loia/algo.h>
+
 #include "../guitarprodrumset.h"
 #include "../utils.h"
 #include "engraving/dom/arpeggio.h"
@@ -494,7 +496,7 @@ void GPConverter::convert_voices(const std::vector<std::unique_ptr<GPVoice>> &vo
     }
 
     bool has_first_voice =
-        std::any_of(voices.begin(), voices.end(), [](const std::unique_ptr<GPVoice> &voice) { return voice->position() == 0; });
+        loia::any_of(voices.begin(), voices.end(), [](const std::unique_ptr<GPVoice> &voice) { return voice->position() == 0; });
 
     if (!has_first_voice && score_value->last_measure()) {
         score_value->set_rest(score_value->last_measure()->tick(), current_track_first_voice, score_value->last_measure()->ticks(), true,
@@ -956,7 +958,7 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
                                        gpscore->album(), gpscore->composer(),  gpscore->poet()};
 
     bool create_title_field =
-        std::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });
+        loia::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });
 
     if (!create_title_field && !engraving_configuration()->guitar_pro_import_experimental()) {
         return;
@@ -1052,10 +1054,10 @@ void GPConverter::set_up_track(const std::unique_ptr<GPTrack> &t_r) {
     part->set_midi_channel(midi_channel);
 
     int vol_val = static_cast<int>(std::lround(t_r->rse().volume * 127));
-    part->instrument()->channel(0)->set_volume(std::clamp(vol_val, 0, 127));
+    part->instrument()->channel(0)->set_volume(loia::clamp(vol_val, 0, 127));
 
     int pan_val = static_cast<int>(std::lround(t_r->rse().pan * 127));
-    part->instrument()->channel(0)->set_pan(std::clamp(pan_val, 0, 127));
+    part->instrument()->channel(0)->set_pan(loia::clamp(pan_val, 0, 127));
 
     Instrument *instr = part->instrument();
     instr->set_single_note_dynamics(false);
@@ -2018,7 +2020,7 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
         }
     }
 
-    pitch = std::clamp(pitch, 0, 127);
+    pitch = loia::clamp(pitch, 0, 127);
 
     if (musescore_string == -1) {
         musescore_string = get_string_number_for(note, pitch);

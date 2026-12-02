@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_LYRICSLAYOUT_DEV_H
 #define MU_ENGRAVING_LYRICSLAYOUT_DEV_H
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "global/btree.h"
 #include "layoutcontext.h"
@@ -70,7 +70,8 @@ private:
     static void layout_melisma_line(LyricsLineSegment *item);
     static void layout_dashes(LyricsLineSegment *item);
 
-    static Lyrics *find_next_lyrics(const ChordRest *end_chord_rest, int verse_number, std::optional<PlacementV> placement = std::nullopt);
+    static Lyrics *find_next_lyrics(const ChordRest *end_chord_rest, int verse_number,
+                                    loia::Optional<PlacementV> placement = loia::nullopt);
 
     static void compute_vertical_positions(staff_idx_t staff_idx, System *system, LayoutContext &ctx);
     static void collect_lyrics_verses(staff_idx_t staff_idx, System *system, LyricsVersesMap &lyrics_verses_above,

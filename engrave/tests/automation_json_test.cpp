@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <cmath>
-#include <limits>
 #include <memory>
 #include <string_view>
 
 #include <gtest/gtest.h>
+#include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/variant.h>
 
 #include "engrave/tests/handles_test_fixture.h"
 #include "engraving/automation/automationdata.h"
@@ -29,11 +30,11 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
     ASSERT_EQ(curve.size(), 2u);
     ASSERT_TRUE(curve.contains(3));
     EXPECT_DOUBLE_EQ(curve.at(3).value.out_value.raw(), 0.123456789);
-    EXPECT_TRUE(std::holds_alternative<AutomationPoint::ArrivalFromPrevious>(curve.at(3).value.in_value));
+    EXPECT_TRUE(loia::holds_alternative<AutomationPoint::ArrivalFromPrevious>(curve.at(3).value.in_value));
     ASSERT_TRUE(curve.contains(480));
     EXPECT_DOUBLE_EQ(curve.at(480).value.out_value.raw(), 0.0);
     EXPECT_TRUE(curve.at(480).generated);
-    const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&curve.at(480).value.in_value);
+    const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&curve.at(480).value.in_value);
     ASSERT_NE(arrival, nullptr);
     EXPECT_DOUBLE_EQ(arrival->value.raw(), 0.75);
     EXPECT_TRUE(arrival->ease.is_none());
@@ -82,7 +83,7 @@ TEST(AutomationJson, SkipsMalformedCurvesAndTicks) {
     const auto &curve = data.curve(tempo_key);
     ASSERT_EQ(curve.size(), 1u);
     ASSERT_TRUE(curve.contains(12));
-    const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&curve.at(12).value.in_value);
+    const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&curve.at(12).value.in_value);
     ASSERT_NE(arrival, nullptr);
     EXPECT_DOUBLE_EQ(arrival->value.raw(), 1);
     EXPECT_TRUE(arrival->ease.is_none());
@@ -114,7 +115,7 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
     const auto &volume = data.curve(instrument);
     ASSERT_TRUE(volume.contains(0));
     EXPECT_DOUBLE_EQ(volume.at(0).value.out_value.raw(), 2147483648.0);
-    const auto *arrival = std::get_if<AutomationPoint::ExplicitArrival>(&volume.at(0).value.in_value);
+    const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&volume.at(0).value.in_value);
     ASSERT_NE(arrival, nullptr);
     EXPECT_DOUBLE_EQ(arrival->value.raw(), 2147483647.0);
     EXPECT_DOUBLE_EQ(arrival->ease.t.raw(), 0.25);
@@ -169,8 +170,8 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
 
 TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     using namespace mu::engraving;
-    constexpr int k_min = std::numeric_limits<int>::min();
-    constexpr int k_max = std::numeric_limits<int>::max();
+    constexpr int k_min = loia::min_value<int>();
+    constexpr int k_max = loia::max_value<int>();
 
     AutomationCurve tempo_curve;
     tempo_curve.emplace(k_min, AutomationPoint{{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(0.5)}});
@@ -182,9 +183,9 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     const double t_start = timeline.utick2utime(k_min);
     const double t_mid = timeline.utick2utime(0);
     const double t_end = timeline.utick2utime(k_max);
-    EXPECT_TRUE(std::isfinite(t_start));
-    EXPECT_TRUE(std::isfinite(t_mid));
-    EXPECT_TRUE(std::isfinite(t_end));
+    EXPECT_TRUE(loia::is_finite(t_start));
+    EXPECT_TRUE(loia::is_finite(t_mid));
+    EXPECT_TRUE(loia::is_finite(t_end));
     EXPECT_LT(t_start, t_mid);
     EXPECT_LT(t_mid, t_end);
     EXPECT_EQ(timeline.utime2utick(t_start), k_min);
@@ -195,8 +196,8 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     timeline.rebuild(TempoValues{{k_min, 2.0}, {k_max, 2.0}}, {});
     EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(0)), 0);
     EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(k_max - 1)), k_max - 1);
-    EXPECT_EQ(timeline.utime2utick(-std::numeric_limits<double>::infinity()), k_min);
-    EXPECT_EQ(timeline.utime2utick(std::numeric_limits<double>::infinity()), k_max);
+    EXPECT_EQ(timeline.utime2utick(-loia::infinity<double>()), k_min);
+    EXPECT_EQ(timeline.utime2utick(loia::infinity<double>()), k_max);
 
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">

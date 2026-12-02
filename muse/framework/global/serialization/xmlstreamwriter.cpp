@@ -21,9 +21,8 @@
  */
 #include "xmlstreamwriter.h"
 
-#include <limits>
-
 #include <loia/algo.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 #include <utf8.h>
@@ -99,7 +98,7 @@ std::string XmlStreamWriter::escape_string(const std::string_view str, bool comp
     // that temporary before constructing it, and poll inside a large value.
     auto *budget = io::active_write_budget;
     if (budget) {
-        const auto max = std::numeric_limits<std::uint64_t>::max();
+        const auto max = loia::max_value<std::uint64_t>();
         const auto amount = str.size() > max / 6 ? max : static_cast<std::uint64_t>(str.size()) * 6;
         if (!budget->charge(amount)) throw io::WriteBudgetStop{};
     }
@@ -136,21 +135,21 @@ void XmlStreamWriter::write_escaped(std::string_view value) {
 }
 
 void XmlStreamWriter::write_value(const Value &v) {
-    // std::monostate, int, unsigned int, signed long int, unsigned long int, signed long long, unsigned long long,
+    // loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long, unsigned long long,
     // double, const char*, std::string_view, String
     switch (v.index()) {
         case 0: break;
-        case 1: impl_->stream << int32_t{std::get<int>(v)}; break;
-        case 2: impl_->stream << uint32_t{std::get<unsigned int>(v)}; break;
-        case 3: impl_->stream << int64_t{std::get<signed long int>(v)}; break;
-        case 4: impl_->stream << uint64_t{std::get<unsigned long int>(v)}; break;
-        case 5: impl_->stream << int64_t{std::get<signed long long>(v)}; break;
-        case 6: impl_->stream << uint64_t{std::get<unsigned long long>(v)}; break;
-        case 7: impl_->stream << std::get<double>(v); break;
-        case 8: write_escaped(AsciiStringView(std::get<const char *>(v))); break;
-        case 9: write_escaped(std::get<std::string_view>(v)); break;
+        case 1: impl_->stream << int32_t{loia::get<int>(v)}; break;
+        case 2: impl_->stream << uint32_t{loia::get<unsigned int>(v)}; break;
+        case 3: impl_->stream << int64_t{loia::get<signed long int>(v)}; break;
+        case 4: impl_->stream << uint64_t{loia::get<unsigned long int>(v)}; break;
+        case 5: impl_->stream << int64_t{loia::get<signed long long>(v)}; break;
+        case 6: impl_->stream << uint64_t{loia::get<unsigned long long>(v)}; break;
+        case 7: impl_->stream << loia::get<double>(v); break;
+        case 8: write_escaped(AsciiStringView(loia::get<const char *>(v))); break;
+        case 9: write_escaped(loia::get<std::string_view>(v)); break;
         case 10: {
-            const auto &value = std::get<String>(v);
+            const auto &value = loia::get<String>(v);
             if (const auto *budget = io::active_write_budget; budget && budget->archive_entry && value.size() > 4096) {
                 auto text = value.view();
                 std::string utf8;

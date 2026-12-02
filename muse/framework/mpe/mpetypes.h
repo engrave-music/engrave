@@ -24,13 +24,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <math.h>
 #include <memory>
 #include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/limits.h>
 #include <loia/span.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -71,7 +71,7 @@ using voice_layer_idx_t = std::uint8_t;
 using staff_layer_idx_t = std::uint32_t;
 using layer_idx_t = std::uint32_t;
 
-static constexpr duration_t infinite_duration = std::numeric_limits<duration_t>::max();
+static constexpr duration_t infinite_duration = loia::max_value<duration_t>();
 
 struct TimestampAndDuration {
     timestamp_t timestamp = 0;
@@ -745,7 +745,7 @@ private:
 
     template <typename T>
     static T clamped_average(std::int64_t sum, int count) {
-        return static_cast<T>(loia::clamp<std::int64_t>(sum / count, std::numeric_limits<T>::min(), std::numeric_limits<T>::max()));
+        return static_cast<T>(loia::clamp<std::int64_t>(sum / count, loia::min_value<T>(), loia::max_value<T>()));
     }
 
     void sum_up_data(const ArticulationAppliedData &applied_articulation, ParamsSum &out) {

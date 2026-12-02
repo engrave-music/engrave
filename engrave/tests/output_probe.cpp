@@ -19,7 +19,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
-#include <variant>
 
 #include <loia/fmt.h>
 #include <loia/span.h>
@@ -27,6 +26,7 @@
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/score/json.h"
@@ -75,7 +75,7 @@ loia::Vec<loia::String> notes(engrave::Document &doc) {
         for (const auto &n : found->elements) {
             loia::String row = loia::format("{}:{}:{}/{}", n.staff, n.voice, n.tick.num, n.tick.den);
             for (const auto &p : n.props) {
-                if (auto v = std::get_if<loia::i64>(&p.value)) row += loia::format(":{}", *v);
+                if (auto v = loia::get_if<loia::i64>(&p.value)) row += loia::format(":{}", *v);
             }
             result.push_back(loia::move(row));
         }

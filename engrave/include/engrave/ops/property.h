@@ -1,9 +1,8 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/tuple.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -35,6 +34,6 @@ struct SetStyle {
     Value value;
 };
 
-using PropertyOps = std::tuple<SetProperty, ResetProperty, SetStyle>;
+using PropertyOps = loia::Tuple<SetProperty, ResetProperty, SetStyle>;
 
 } // namespace engrave

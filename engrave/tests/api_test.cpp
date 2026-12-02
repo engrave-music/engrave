@@ -8,15 +8,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
-#include <limits>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 #include <cairo/cairo.h>
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -24,6 +23,7 @@
 #include <loia/thread.h>
 #include <loia/time.h>
 #include <loia/traits.h>
+#include <loia/tuple.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -64,8 +64,8 @@ using engrave::ErrorCode;
 using engrave::Format;
 
 using F = engrave::Fraction;
-constexpr auto max_fraction_term = std::numeric_limits<std::int64_t>::max();
-constexpr auto min_fraction_term = std::numeric_limits<std::int64_t>::min();
+constexpr auto max_fraction_term = loia::max_value<std::int64_t>();
+constexpr auto min_fraction_term = loia::min_value<std::int64_t>();
 static_assert(F{1, 2} > F{1, 4});
 static_assert(F{1, 2} == F{2, 4});
 static_assert(F{-1, 2} < F{-1, 4});
@@ -267,7 +267,7 @@ std::vector<ExportedMidiNote> exported_midi_notes(const std::string &chords, Mid
         }
     }
     std::sort(notes.begin(), notes.end(),
-              [](const auto &left, const auto &right) { return std::tie(left.on, left.pitch) < std::tie(right.on, right.pitch); });
+              [](const auto &left, const auto &right) { return loia::tie(left.on, left.pitch) < loia::tie(right.on, right.pitch); });
     return notes;
 }
 
@@ -1538,7 +1538,7 @@ TEST(LiveEdit, OutOfRangeOrdinalsAndUnrepresentableTicksRejectTheStep) {
     auto document = notation_score(3);
     ASSERT_TRUE(document);
     const auto revision = (*document)->revision();
-    const auto max_term = std::numeric_limits<std::int32_t>::max();
+    const auto max_term = loia::max_value<std::int32_t>();
     using Kind = PositionError::Kind;
 
     struct Case {
@@ -2284,7 +2284,14 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     const auto *chord = to_chord(entry);
     ASSERT_EQ(chord->notes().size(), 3u);
     EXPECT_EQ(chord->stem_direction(), DirectionV::DOWN);
-    const std::vector<std::tuple<int, int, NoteHeadGroup>> mapping{
+
+    struct DrumMapping {
+        int key;
+        int line;
+        NoteHeadGroup head;
+    };
+
+    const DrumMapping mapping[] = {
         {36, 7, NoteHeadGroup::HEAD_NORMAL}, {42, -1, NoteHeadGroup::HEAD_CROSS}, {38, 3, NoteHeadGroup::HEAD_NORMAL}};
     for (const auto &[key, line, head] : mapping) {
         const auto *note = chord->find_note(key);
@@ -2441,8 +2448,8 @@ TEST(Export, LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport) {
     EXPECT_EQ(Bend::pitch_label(-25).to_std_string(), "-1/4");
     EXPECT_EQ(Bend::pitch_label(-100).to_std_string(), "-full");
     EXPECT_EQ(Bend::pitch_label(-1090).to_std_string(), "-11");
-    EXPECT_EQ(Bend::pitch_label(std::numeric_limits<int>::min()).to_std_string(), "-21474836 1/2");
-    EXPECT_EQ(Bend::pitch_label(std::numeric_limits<int>::max()).to_std_string(), "21474836 1/2");
+    EXPECT_EQ(Bend::pitch_label(loia::min_value<int>()).to_std_string(), "-21474836 1/2");
+    EXPECT_EQ(Bend::pitch_label(loia::max_value<int>()).to_std_string(), "21474836 1/2");
 
     constexpr std::string_view mscx = R"xml(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.60">

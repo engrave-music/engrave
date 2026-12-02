@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -12,6 +11,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/limits.h>
 #include <loia/time.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
@@ -152,7 +152,7 @@ TEST(FlatPlaybackStoreTests, FreezeDynamicsPreservesAutomationArrivalAndClearsOl
     const auto points = track.layer_points(track.dynamic_layers.back());
     ASSERT_EQ(points.size(), 2u);
     EXPECT_EQ(points[1].at, 1000000);
-    const auto *arrival = std::get_if<mpe::AutomationPoint::ExplicitArrival>(&points[1].point.in_value);
+    const auto *arrival = loia::get_if<mpe::AutomationPoint::ExplicitArrival>(&points[1].point.in_value);
     ASSERT_NE(arrival, nullptr);
     EXPECT_EQ(arrival->value.raw(), 0.75);
     EXPECT_EQ(arrival->ease.t.raw(), 0.25);
@@ -213,10 +213,10 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     EXPECT_EQ(expression.back().at, hundred_percent);
     EXPECT_EQ(expression.back().value, 6500);
 
-    const auto &preset = std::get<SoundPresetChangeEvent>(track.cold[0].event);
+    const auto &preset = loia::get<SoundPresetChangeEvent>(track.cold[0].event);
     EXPECT_EQ(preset.code, String(u"Engrave.Preset.Δ"));
     EXPECT_EQ(preset.layer_idx, 3u);
-    EXPECT_TRUE(std::holds_alternative<SyllableEvent>(track.cold[2].event));
+    EXPECT_TRUE(loia::holds_alternative<SyllableEvent>(track.cold[2].event));
 
     ASSERT_EQ(track.dynamic_layers.size(), 2u);
     EXPECT_EQ(track.dynamic_layers[0].layer, 1u);
@@ -257,8 +257,8 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
     ArticulationPatternSegment extreme_segment;
     extreme_segment.arrangement_pattern.duration_factor_value = hundred_percent;
     extreme_segment.arrangement_pattern.timestamp_offset_value = 500;
-    extreme_segment.pitch_pattern.pitch_offset_map.emplace(0, std::numeric_limits<pitch_level_t>::max());
-    extreme_segment.pitch_pattern.pitch_offset_map.emplace(hundred_percent, std::numeric_limits<pitch_level_t>::min());
+    extreme_segment.pitch_pattern.pitch_offset_map.emplace(0, loia::max_value<pitch_level_t>());
+    extreme_segment.pitch_pattern.pitch_offset_map.emplace(hundred_percent, loia::min_value<pitch_level_t>());
     auto extreme_pattern = std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, extreme_segment}});
     ArticulationMap scaled_arts;
     ArticulationMeta meta(ArticulationType::CONTINUOUS_GLISSANDO, extreme_pattern, 0, 1000, 4 * pitch_level_step, 0);
@@ -273,16 +273,16 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
     emit_note(scaled_track, 0, {0, 1000, 0, 0, 6000, 5000, 2.0}, scaled_arts, {}, progress);
     const auto clamped_pitch = scaled_track.pitch_curve(scaled_track.notes[0]);
     ASSERT_EQ(clamped_pitch.size(), 2u);
-    EXPECT_EQ(clamped_pitch[0].value, std::numeric_limits<pitch_level_t>::max());
-    EXPECT_EQ(clamped_pitch[1].value, std::numeric_limits<pitch_level_t>::min());
+    EXPECT_EQ(clamped_pitch[0].value, loia::max_value<pitch_level_t>());
+    EXPECT_EQ(clamped_pitch[1].value, loia::min_value<pitch_level_t>());
 }
 
 TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
     static_assert(std::is_same_v<decltype(CurvePoint::value), std::int32_t>);
     static_assert(std::is_same_v<decltype(CurvePoint::at), duration_percentage_t>);
 
-    constexpr auto min = std::numeric_limits<std::int32_t>::min();
-    constexpr auto max = std::numeric_limits<std::int32_t>::max();
+    constexpr auto min = loia::min_value<std::int32_t>();
+    constexpr auto max = loia::max_value<std::int32_t>();
     const std::vector<std::vector<CurvePoint>> cases{{{0, 0}, {500, 500}, {1000, -340}}, {{0, max}, {500, -5}}, {{0, 7}, {500, min}}};
     constexpr CurvePoint peaks[]{{500, 500}, {0, max}, {500, min}};
 
@@ -378,7 +378,7 @@ TEST(FlatPlaybackStoreTests, RecordSpansAreChecked) {
     NoteRecord note = track.notes[0];
     note.pitch_curve.count = static_cast<std::uint32_t>(track.curve_points.size()) + 1;
     EXPECT_THROW(std::ignore = track.pitch_curve(note), StoreLimit);
-    note.pitch_curve = {std::numeric_limits<std::uint32_t>::max(), 1};
+    note.pitch_curve = {loia::max_value<std::uint32_t>(), 1};
     EXPECT_THROW(std::ignore = track.pitch_curve(note), StoreLimit);
 }
 
@@ -406,8 +406,8 @@ TEST(FlatPlaybackStoreTests, ProjectionDetectsCorruptedRecords) {
         {"curve span", [](TrackEvents &t) { t.notes[0].pitch_curve.count -= 1; }},
         {"group", [](TrackEvents &t) { t.notes[3].group_timestamp = 1; }},
         {"order", [](TrackEvents &t) { std::swap(t.notes[0].seq, t.notes[1].seq); }},
-        {"cold text", [](TrackEvents &t) { std::get<TextArticulationEvent>(t.cold[1].event).text = String(u"mutf"); }},
-        {"cold layer", [](TrackEvents &t) { std::get<SoundPresetChangeEvent>(t.cold[0].event).layer_idx = 4; }},
+        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = String(u"mutf"); }},
+        {"cold layer", [](TrackEvents &t) { loia::get<SoundPresetChangeEvent>(t.cold[0].event).layer_idx = 4; }},
         {"empty group", [](TrackEvents &t) { t.empty_groups.pop_back(); }},
         {"dynamics", [](TrackEvents &t) { t.dynamic_points[1].point.out_value = 0.875; }},
         {"setup", [](TrackEvents &t) { t.setup.score_id.reset(); }},
@@ -427,7 +427,7 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
 
     const auto lower = [](const TrackEvents &events) {
         TimelineSequencer sequencer;
-        sequencer.init(events.setup, std::nullopt, false, muse::audio::synth::k_fluid_channel_count);
+        sequencer.init(events.setup, loia::nullopt, false, muse::audio::synth::k_fluid_channel_count);
         sequencer.load(events);
         std::vector<std::pair<timestamp_t, std::uint32_t>> timeline;
         for (const auto &entry : sequencer.main_stream_events_.events) timeline.emplace_back(entry.timestamp, entry.event.note());
@@ -784,11 +784,11 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     std::vector<String> presets;
     bool text = false, syllable = false;
     for (const ColdEvent &cold : track->cold) {
-        if (const auto *preset = std::get_if<SoundPresetChangeEvent>(&cold.event)) {
+        if (const auto *preset = loia::get_if<SoundPresetChangeEvent>(&cold.event)) {
             presets.push_back(preset->code);
         }
-        text = text || std::holds_alternative<TextArticulationEvent>(cold.event);
-        syllable = syllable || (std::holds_alternative<SyllableEvent>(cold.event) && cold.group_timestamp == 0);
+        text = text || loia::holds_alternative<TextArticulationEvent>(cold.event);
+        syllable = syllable || (loia::holds_alternative<SyllableEvent>(cold.event) && cold.group_timestamp == 0);
     }
     // Both presets of the first flag (in order) at tick 0, then the beat-3 flag's
     ASSERT_GE(presets.size(), 3u);

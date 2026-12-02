@@ -1,9 +1,10 @@
 #pragma once
 
-#include <atomic>
 #include <memory>
 #include <string>
 
+#include <loia/arc.h>
+#include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/optional.h>
@@ -56,16 +57,16 @@ struct EngineState {
     // Set by prepare_audio and cleared, possibly on another thread, by the
     // PreparedAudio once its render graph is gone. A PreparedAudio borrows
     // this state without owning it, so the final release must find it clear.
-    std::atomic<bool> audio_job_active{false};
+    loia::Atomic<bool> audio_job_active{false};
     loia::Optional<loia::Box<music::EngineContext>> context;
 
-    static void release(std::shared_ptr<EngineState> state) noexcept;
+    static void release(loia::Arc<EngineState> state) noexcept;
 
     void check_thread() const noexcept { check(loia::this_thread::id() == owner, "engrave called from a thread other than the Engine's"); }
 };
 
 struct Engine::Impl {
-    std::shared_ptr<EngineState> state;
+    loia::Arc<EngineState> state;
     Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
 };
 
@@ -112,10 +113,12 @@ struct Document::Impl {
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 
+    explicit Impl(loia::Arc<EngineState> eng) noexcept;
+
     loia::Vec<Checkpoint> checkpoints;
     loia::usize checkpoint_byte_limit = 64 * 1024 * 1024;
     ~Impl();
-    std::shared_ptr<EngineState> engine;
+    loia::Arc<EngineState> engine;
     // Declared before project: payloads remain available throughout DOM teardown.
     using LayoutOutputs = loia::Vec<std::unique_ptr<mu::engraving::rendering::score::LayoutDataStore>>;
     LayoutOutputs layout_outputs;
@@ -137,7 +140,7 @@ struct Document::Impl {
     void ensure_layout(mu::engraving::Score &score);
     void discard_layout_output(mu::engraving::Score &score);
 
-    static loia::Box<Document> make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
+    static loia::Box<Document> make(const loia::Arc<EngineState> &engine, music::ScoreProject project,
                                     music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics);
 };
 

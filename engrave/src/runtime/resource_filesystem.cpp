@@ -1,7 +1,6 @@
 #include "resource_filesystem.h"
 
 #include <ctime>
-#include <limits>
 #include <new>
 #include <string>
 #include <system_error>
@@ -10,6 +9,7 @@
 #include <loia/algo.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -928,7 +928,7 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
 
     auto table = streams_.lock();
     while (table->map.find(table->next_id) != table->map.end()) {
-        if (table->next_id == std::numeric_limits<StreamId>::max()) {
+        if (table->next_id == loia::max_value<StreamId>()) {
             table->next_id = 0;
         } else {
             ++table->next_id;
@@ -936,7 +936,7 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     }
 
     const StreamId id = table->next_id;
-    if (table->next_id == std::numeric_limits<StreamId>::max()) {
+    if (table->next_id == loia::max_value<StreamId>()) {
         table->next_id = 0;
     } else {
         ++table->next_id;

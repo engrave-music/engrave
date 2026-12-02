@@ -48,7 +48,7 @@ void WorkerPool::loop(const std::size_t index) {
         if (state->shutdown) return;
         seen = state->generation;
         const auto task_fn = *state->task;
-        while (state->next < state->count && !stop_.load(std::memory_order_relaxed)) {
+        while (state->next < state->count && !stop_.load(loia::MemoryOrder::Relaxed)) {
             const std::size_t task = state->next++;
             state.unlock();
             std::exception_ptr error;
@@ -60,7 +60,7 @@ void WorkerPool::loop(const std::size_t index) {
             state = state_.lock();
             if (error) {
                 if (!state->error) state->error = loia::move(error);
-                stop_.store(true, std::memory_order_relaxed);
+                stop_.store(true, loia::MemoryOrder::Relaxed);
             }
         }
         if (--state->running == 0) drained_.signal();
@@ -70,7 +70,7 @@ void WorkerPool::loop(const std::size_t index) {
 bool WorkerPool::start(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task) {
     auto state = state_.lock();
     if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
-    stop_.store(false, std::memory_order_relaxed);
+    stop_.store(false, loia::MemoryOrder::Relaxed);
     if (count > 0) {
         workers = loia::clamp<std::size_t>(loia::min(workers, count), 1, k_max_workers);
         grow_locked(*state, workers);
@@ -110,7 +110,7 @@ bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
             poll_error = std::current_exception();
             stopped = true;
         }
-        if (stopped) stop_.store(true, std::memory_order_relaxed);
+        if (stopped) stop_.store(true, loia::MemoryOrder::Relaxed);
         state = state_.lock();
     }
     std::exception_ptr error = end_block_locked(*state);
@@ -133,7 +133,7 @@ bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
 
 void WorkerPool::abandon() noexcept {
     if (!in_flight_) return;
-    stop_.store(true, std::memory_order_relaxed);
+    stop_.store(true, loia::MemoryOrder::Relaxed);
     auto state = state_.lock();
     while (state->running != 0) {
         drained_.wait(state_, state, [](const State &s) { return s.running == 0; });
@@ -146,7 +146,7 @@ bool WorkerPool::run(std::size_t workers, const std::size_t count, const muse::F
     if (start(workers, count, task)) return finish(poll);
     for (std::size_t i = 0; i < count; ++i) {
         if (poll()) {
-            stop_.store(true, std::memory_order_relaxed);
+            stop_.store(true, loia::MemoryOrder::Relaxed);
             return false;
         }
         task(i);

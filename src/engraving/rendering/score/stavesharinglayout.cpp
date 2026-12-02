@@ -325,7 +325,7 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
     for (auto &[tick, state] : states) part.set_rendered_state(tick, std::move(state));
 }
 
-std::optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const TrackGroup &origin_tracks, StaveSharingContext &ctx) {
+loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const TrackGroup &origin_tracks, StaveSharingContext &ctx) {
     muse::HashSet<track_idx_t> processed_tracks;
 
     muse::HashMap<track_idx_t, TrackGroup> unisons_map;
@@ -422,7 +422,7 @@ std::optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const TrackG
                    (used_slots[cur_shared_track - range.start_track] || !compatible(cur_shared_track, group))) {
                 ++cur_shared_track;
             }
-            if (cur_shared_track == range.end_track) return std::nullopt;
+            if (cur_shared_track == range.end_track) return loia::nullopt;
         }
         used_slots[cur_shared_track - range.start_track] = true;
 

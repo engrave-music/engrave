@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/optional.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
@@ -61,7 +62,7 @@ struct TimelineSequencer : FluidSequencer {
 };
 
 void load_sequencer(TimelineSequencer &sequencer, const TrackEvents &track, const bool use_dynamic_events) {
-    sequencer.init(track.setup, std::nullopt, use_dynamic_events, k_fluid_channel_count);
+    sequencer.init(track.setup, loia::nullopt, use_dynamic_events, k_fluid_channel_count);
     sequencer.load(track);
 }
 
@@ -329,7 +330,7 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
         channels.on_channel_added = [&added](const midi::channel_t channel, const midi::Program &program) {
             added.emplace_back(channel, program);
         };
-        channels.init(c.setup, std::nullopt, 16);
+        channels.init(c.setup, loia::nullopt, 16);
         ASSERT_EQ(channels.channel_count(), 1);
 
         // [GIVEN] One note maps both articulations

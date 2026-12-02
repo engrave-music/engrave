@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "../types/types.h"
 #include "textlinebase.h"
 
@@ -92,7 +94,7 @@ public:
     Hairpin(DummyParentOr<EngravingItem> parent);
 
     struct LayoutData : TextLineBase::LayoutData {
-        std::optional<PlacementV> voice_placement;
+        loia::Optional<PlacementV> voice_placement;
     };
     DECLARE_LAYOUTDATA_METHODS(Hairpin)
 

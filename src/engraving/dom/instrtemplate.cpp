@@ -22,7 +22,7 @@
 
 #include "instrtemplate.h"
 
-#include <limits>
+#include <loia/limits.h>
 
 #include "bracket.h"
 #include "containers.h"
@@ -739,7 +739,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     static constexpr int min_match_strength = midi_weight;
 
     // Also consider name almost-matches (i.e. fuzzy text search).
-    static constexpr size_t initial_levenshtein_distance = std::numeric_limits<size_t>::max();
+    static constexpr size_t initial_levenshtein_distance = loia::max_value<size_t>();
 
     const InstrumentTemplate *best_match = nullptr;
     int best_match_strength = min_match_strength;

@@ -4,6 +4,8 @@
 
 #include <string>
 
+#include <loia/arc.h>
+
 #include "engrave/src/api/pid_support.h"
 #include "engrave/src/api/value_codec.h"
 #include "engrave/tests/harness/harness.h"
@@ -51,7 +53,7 @@ OpCase property_case(std::string name, std::string fixture, std::string type, st
         ElementId target;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

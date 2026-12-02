@@ -21,13 +21,12 @@
  */
 #pragma once
 
-#include <variant>
-
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engraving/types/propertyvalue.h"
@@ -104,7 +103,7 @@ private:
     void set_barline(engraving::Measure *measure, const model::Barline &barline);
     void create_volta(engraving::Measure *measure, const model::Ending &ending);
     // MuseScore cannot place jumps and markers within a measure, so their MNX location is unused.
-    void create_jump_or_marker(engraving::Measure *measure, std::variant<engraving::JumpType, engraving::MarkerType> type,
+    void create_jump_or_marker(engraving::Measure *measure, loia::Variant<engraving::JumpType, engraving::MarkerType> type,
                                const loia::Optional<loia::String> &glyph_name = loia::nullopt);
     void create_tempo_mark(engraving::Measure *measure, const model::Tempo &tempo);
 

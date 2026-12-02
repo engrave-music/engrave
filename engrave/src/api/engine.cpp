@@ -1,10 +1,11 @@
 #include <engrave/engine.h>
 
 #include <exception>
-#include <memory>
 #include <stdexcept>
 
 #include <loia/algo.h>
+#include <loia/arc.h>
+#include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
@@ -36,7 +37,7 @@
 
 namespace engrave {
 namespace {
-loia::Mutex<std::weak_ptr<EngineState>> s_active_engine;
+loia::Mutex<loia::Weak<EngineState>> s_active_engine;
 
 const char *backend_name(Format format) {
     switch (format) {
@@ -96,13 +97,13 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
 
 Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
 
-void EngineState::release(std::shared_ptr<EngineState> state) noexcept {
+void EngineState::release(loia::Arc<EngineState> state) noexcept {
     // The weak slot expires before teardown starts. Keep startup excluded until
     // the final owner's reset finishes cleaning up process globals.
     const auto active = s_active_engine.lock();
     if (state.use_count() == 1)
-        check(!state->audio_job_active.load(std::memory_order_acquire), "Engine destroyed while a PreparedAudio is still active");
-    state.reset();
+        check(!state->audio_job_active.load(loia::MemoryOrder::Acquire), "Engine destroyed while a PreparedAudio is still active");
+    { auto doomed = loia::move(state); }
 }
 
 Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
@@ -128,7 +129,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     auto active = s_active_engine.lock();
     if (!active->expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
 
-    auto state = std::make_shared<EngineState>();
+    auto state = loia::make_arc<EngineState>();
     std::exception_ptr oom;
     try {
         state->resources = *resources;

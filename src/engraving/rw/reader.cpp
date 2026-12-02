@@ -202,7 +202,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             int strack = e.int_attribute("sTrack", -1);
             int dtrack = e.int_attribute("dstTrack", -1);
             if (strack != -1 && dtrack != -1) {
-                ctx.tracks().insert({strack, dtrack});
+                ctx.tracks().emplace(static_cast<track_idx_t>(strack), static_cast<track_idx_t>(dtrack));
             }
             e.skip_current_element();
         } else if (tag == "Score") {

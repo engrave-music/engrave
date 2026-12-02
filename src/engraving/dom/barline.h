@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "engravingitem.h"
 #include "global/fn.h"
@@ -132,7 +132,7 @@ public:
     void calc_y();
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::optional<BarLineType> bar_line_type;
+        loia::Optional<BarLineType> bar_line_type;
         double y1 = 0.0;
         double y2 = 0.0;
     };

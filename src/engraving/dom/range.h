@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include <optional>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "../infrastructure/sourcehandle.h"
 #include "../types/fraction.h"
@@ -192,7 +193,7 @@ private:
         int tpc1 = 0;
         int tpc2 = 0;
         size_t note_ordinal = 0;
-        std::optional<size_t> local_grace;
+        loia::Optional<size_t> local_grace;
 
         bool matches(const Note &note) const;
         SourceHandle external_note;

@@ -24,8 +24,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <limits>
 #include <vector>
+
+#include <loia/limits.h>
 
 #include "engraving/dom/mscore.h"
 #include "global/btree.h"
@@ -121,7 +122,7 @@ void set_tuplet_voices(std::vector<TupletInfo> &tuplets, muse::BTreeSet<int> &pe
 
 int find_pitch_dist(const std::vector<MidiNote> &notes, const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
                     int voice) {
-    int pitch_dist = std::numeric_limits<int>::max(); // bad value - only for the last choice
+    int pitch_dist = loia::max_value<int>(); // bad value - only for the last choice
     if (tuplets.empty()) {
         return pitch_dist;
     }

@@ -1,10 +1,10 @@
 #pragma once
 
 #include <compare>
-#include <variant>
 
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 namespace engrave {
@@ -129,8 +129,8 @@ struct Opaque {
 };
 
 // The value of one property or style.  A default-constructed Value is
-// std::monostate: no value at all.
+// loia::Monostate: no value at all.
 using Value =
-    std::variant<std::monostate, bool, loia::i64, double, loia::String, Fraction, Point, Size, Color, Enum, loia::Vec<loia::i64>, Opaque>;
+    loia::Variant<loia::Monostate, bool, loia::i64, double, loia::String, Fraction, Point, Size, Color, Enum, loia::Vec<loia::i64>, Opaque>;
 
 } // namespace engrave

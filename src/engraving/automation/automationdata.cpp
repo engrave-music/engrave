@@ -22,6 +22,8 @@
 
 #include "automationdata.h"
 
+#include <loia/optional.h>
+
 #include "log.h"
 
 using namespace mu::engraving;
@@ -39,8 +41,8 @@ static void diff_points(const AutomationCurveKey &key, const AutomationCurve &ol
 
     // An ArrivalFromPrevious point can be bit-identical yet resolve differently if its predecessor's
     // outValue changed; only meaningful when that predecessor is the same point in both curves
-    std::optional<real_t> prev_old_out;
-    std::optional<real_t> prev_new_out;
+    loia::Optional<real_t> prev_old_out;
+    loia::Optional<real_t> prev_new_out;
     bool predecessor_aligned = true;
 
     while (old_it != old_curve.end() && new_it != new_curve.end()) {
@@ -197,7 +199,7 @@ void AutomationData::edit_points(const AutomationCurveKey &key, const Automation
     bool changed = false;
 
     for (const auto &edit : edits) {
-        if (std::holds_alternative<AutomationPointEdit::ErasePoint>(edit.change)) {
+        if (loia::holds_alternative<AutomationPointEdit::ErasePoint>(edit.change)) {
             const auto it = curve.find(edit.tick);
             if (it != curve.end()) {
                 curve.erase(it);
@@ -211,7 +213,7 @@ void AutomationData::edit_points(const AutomationCurveKey &key, const Automation
         utick_t range_to = edit.tick;
         bool moved = false;
 
-        const auto *move = std::get_if<AutomationPointEdit::MovePoint>(&edit.change);
+        const auto *move = loia::get_if<AutomationPointEdit::MovePoint>(&edit.change);
         if (move && move->from != edit.tick) {
             curve.erase(move->from);
             range_from = std::min(range_from, move->from);
@@ -219,7 +221,7 @@ void AutomationData::edit_points(const AutomationCurveKey &key, const Automation
             moved = true;
         }
 
-        const AutomationPoint &point = move ? move->point : std::get<AutomationPointEdit::SetPoint>(edit.change).point;
+        const AutomationPoint &point = move ? move->point : loia::get<AutomationPointEdit::SetPoint>(edit.change).point;
 
         auto point_it = curve.lower_bound(edit.tick);
         const bool exists = point_it != curve.end() && point_it->first == edit.tick;
@@ -264,13 +266,13 @@ std::string AutomationData::dump() const {
     };
 
     auto scope_str = [](const AutomationCurveKey &key) -> std::string {
-        if (const std::optional<InstrumentTrackId> track_id = key.track_id()) {
+        if (const loia::Optional<InstrumentTrackId> track_id = key.track_id()) {
             return "instrument = " + track_id->part_id.to_std_string() + "/" + track_id->instrument_id.to_std_string();
         }
 
-        if (const std::optional<muse::ID> staff_id = key.staff_id()) {
+        if (const loia::Optional<muse::ID> staff_id = key.staff_id()) {
             std::string scope = "staff = " + staff_id->to_std_string();
-            if (const std::optional<size_t> voice_idx = key.voice_idx()) {
+            if (const loia::Optional<size_t> voice_idx = key.voice_idx()) {
                 scope += ", voice = " + std::to_string(*voice_idx);
             }
             return scope;
@@ -280,11 +282,11 @@ std::string AutomationData::dump() const {
     };
 
     auto in_value_str = [](const AutomationPoint::InValue &in_value) -> std::string {
-        if (std::holds_alternative<AutomationPoint::ArrivalFromPrevious>(in_value)) {
+        if (loia::holds_alternative<AutomationPoint::ArrivalFromPrevious>(in_value)) {
             return "in = <from previous>";
         }
 
-        const AutomationPoint::ExplicitArrival &arrival = std::get<AutomationPoint::ExplicitArrival>(in_value);
+        const AutomationPoint::ExplicitArrival &arrival = loia::get<AutomationPoint::ExplicitArrival>(in_value);
         std::string result = "in = " + std::to_string(arrival.value.raw());
         if (!arrival.ease.is_none()) {
             result += " (ease t = " + std::to_string(arrival.ease.t.raw()) + ", value = " + std::to_string(arrival.ease.value.raw()) + ")";

@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_STRING_TUNINGS_H
 #define MU_ENGRAVING_STRING_TUNINGS_H
 
+#include <loia/optional.h>
+
 #include "stafftextbase.h"
 #include "stringdata.h"
 
@@ -64,7 +66,7 @@ private:
     StringData string_data_;
 
     bool no_string_visible_ = false;
-    std::optional<int> strings_number_;
+    loia::Optional<int> strings_number_;
 };
 } // namespace mu::engraving
 

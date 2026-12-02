@@ -2,12 +2,12 @@
 #include "write470.h"
 
 #include <initializer_list>
-#include <limits>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -131,7 +131,7 @@ void charge(loia::usize bytes) {
 void charge_xml(loia::usize bytes) {
     auto *budget = muse::io::active_write_budget;
     if (!budget) return;
-    constexpr auto maximum = std::numeric_limits<loia::u64>::max();
+    constexpr auto maximum = loia::max_value<loia::u64>();
     if (bytes > maximum / 64 || !budget->charge(static_cast<loia::u64>(bytes) * 64)) {
         if (budget->failure == muse::io::WriteBudget::Failure::NONE) budget->failure = muse::io::WriteBudget::Failure::LIMIT;
         throw muse::io::WriteBudgetStop{};
@@ -915,7 +915,7 @@ void convert_notation(pugi::xml_node node, const Score &score, loia::Optional<El
     } else if (one_of(name, {"style", "fretTextStyle"}) && loia::StrView(node.child_value()) == "jianpu_number") {
         // 4.7.6 has no Jianpu text style and would draw the text in another style.
         unsupported(node, loia::format("{}/{} jianpu_number", parent, name), score_id, warnings);
-    } else if (name == "Score" && node.child("initialPartId").text().as_ullong() > std::numeric_limits<int>::max()) {
+    } else if (name == "Score" && node.child("initialPartId").text().as_ullong() > loia::max_value<int>()) {
         unsupported(node, "initialPartId outside the legacy integer range", score_id, warnings);
     } else if (name == "Spanner") {
         if (!is_legacy_connector(node.attribute("type").value(), parent) || node.first_attribute().next_attribute())
@@ -978,7 +978,7 @@ void convert_notation(pugi::xml_node node, const Score &score, loia::Optional<El
                     unsupported(child, loia::format("{}/Fragment@direction", name), score_id, warnings);
                 else {
                     if (const auto ordinal = child.attribute("no");
-                        ordinal && ordinal.as_uint(std::numeric_limits<unsigned>::max()) != fragment_index)
+                        ordinal && ordinal.as_uint(loia::max_value<unsigned>()) != fragment_index)
                         unsupported(child, "nonconsecutive Beam/Fragment overrides", score_id, warnings);
                     child.remove_attribute("no");
                     ++fragment_index;

@@ -1,14 +1,13 @@
-#include <cmath>
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/expected.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
@@ -145,7 +144,7 @@ Position span_position(const Measure &measure, Tick tick, mu::engraving::track_i
 }
 
 loia::Array<loia::StrView, 2> mark_text(const MarkPayload &payload) {
-    return std::visit(
+    return loia::visit(
         [](const auto &mark) -> loia::Array<loia::StrView, 2> {
             using Mark = loia::remove_cvref_t<decltype(mark)>;
             if constexpr (loia::SameAs<Mark, DynamicMark>) {
@@ -173,8 +172,8 @@ bool mark_before(const MarkMusic &a, const MarkMusic &b) {
     if (a.staff != b.staff) return a.staff < b.staff;
     if (a.voice != b.voice) return a.voice < b.voice;
     if (a.payload.index() != b.payload.index()) return a.payload.index() < b.payload.index();
-    const auto *ta = std::get_if<TextMark>(&a.payload);
-    const auto *tb = std::get_if<TextMark>(&b.payload);
+    const auto *ta = loia::get_if<TextMark>(&a.payload);
+    const auto *tb = loia::get_if<TextMark>(&b.payload);
     const auto ka = ta ? ta->kind : TextMark::Kind::EXPRESSION;
     const auto kb = tb ? tb->kind : TextMark::Kind::EXPRESSION;
     if (ka != kb) return ka < kb;
@@ -575,7 +574,7 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
             loia::String text = tempo->plain_text().to_loia_string();
             if (!charge_text(read.budget, text)) return music_limit();
             read.bar.signature_changes.push_back(
-                {"Tempo", tick, -1, {}, 0, std::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, loia::move(text), persisted_id(*tempo)});
+                {"Tempo", tick, -1, {}, 0, loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, loia::move(text), persisted_id(*tempo)});
         } else if (auto result = read_annotation(*item, offset, read); !result) {
             return result;
         }

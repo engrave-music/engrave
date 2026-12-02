@@ -6,11 +6,11 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
-#include <tuple>
-#include <variant>
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/tuple.h>
+#include <loia/variant.h>
 
 #include "mpe/flatevents.h"
 
@@ -127,7 +127,7 @@ struct LegacyDump {
     void dynamics_point(muse::mpe::timestamp_t at, const muse::mpe::AutomationPoint &point) {
         loia::format_to(out, "point {} {}", at, point.in_value.index());
         bits(point.out_value.raw());
-        if (const auto *v = std::get_if<muse::mpe::AutomationPoint::ExplicitArrival>(&point.in_value)) {
+        if (const auto *v = loia::get_if<muse::mpe::AutomationPoint::ExplicitArrival>(&point.in_value)) {
             bits(v->value.raw());
             bits(v->ease.t.raw());
             bits(v->ease.value.raw());
@@ -170,7 +170,7 @@ struct FlatDump {
         for (std::size_t i = 0; i < track.empty_groups.size(); ++i)
             entries.push_back({track.empty_groups[i].group_timestamp, track.empty_groups[i].seq, Kind::EMPTY, i});
         std::sort(entries.begin(), entries.end(),
-                  [](const Entry &a, const Entry &b) { return std::tie(a.group, a.seq) < std::tie(b.group, b.seq); });
+                  [](const Entry &a, const Entry &b) { return loia::tie(a.group, a.seq) < loia::tie(b.group, b.seq); });
 
         std::size_t groups = 0;
         for (std::size_t i = 0; i < entries.size(); ++i)
@@ -186,7 +186,7 @@ struct FlatDump {
                     const auto &dump_text = track.note_dumps[entries[i].index];
                     out.append(dump_text.data(), dump_text.size());
                 } else if (entries[i].kind == Kind::COLD) {
-                    std::visit([&](const auto &event) { dump.cold_event(event); }, track.cold[entries[i].index].event);
+                    loia::visit([&](const auto &event) { dump.cold_event(event); }, track.cold[entries[i].index].event);
                 }
             }
             begin = end;

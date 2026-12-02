@@ -24,7 +24,6 @@
 #define MUSE_AUDIO_SOUNDMAPPING_H
 
 #include <initializer_list>
-#include <optional>
 #include <stdexcept>
 
 #include <loia/array.h>
@@ -1019,11 +1018,11 @@ struct ChannelMap {
     static_assert(loia::is_trivially_copyable_v<VoiceMappings::value_type>);
     static_assert(loia::is_trivially_relocatable_v<LayerMappings::value_type>);
 
-    void init(const mpe::PlaybackSetupData &setup_data, const std::optional<midi::Program> &program_override,
+    void init(const mpe::PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
               const midi::channel_t max_channels) {
         check_fluid_channel_limit(max_channels);
         max_channels_ = max_channels;
-        program_override_ = program_override ? loia::Optional<midi::Program>(*program_override) : loia::nullopt;
+        program_override_ = program_override;
         uses_staff_layers_ = setup_data.supports_single_note_dynamics;
 
         if (program_override_.has_value()) {

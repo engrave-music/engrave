@@ -271,7 +271,7 @@ TEST(LayoutBounds, RetiredGraceSlashAndLedgerLinesLeaveNoCollisionBorrowers) {
     EXPECT_FALSE(contains_type(grace->shape(), ElementType::LEDGER_LINE));
     EXPECT_FALSE(contains_type(segment->staff_shape(0), ElementType::STEM_SLASH));
     EXPECT_FALSE(contains_type(segment->staff_shape(0), ElementType::LEDGER_LINE));
-    EXPECT_TRUE(std::isfinite(HorizontalSpacing::min_horizontal_distance(grace->shape(), main->shape(), grace->spatium())));
+    EXPECT_TRUE(loia::is_finite(HorizontalSpacing::min_horizontal_distance(grace->shape(), main->shape(), grace->spatium())));
     ASSERT_TRUE(document.edit(
         {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(main->eid()), "color", engrave::Color{20, 40, 60}})}));
     auto rendered = document.render({.format = engrave::RenderFormat::SVG});
@@ -337,7 +337,7 @@ TEST(LayoutBounds, WarmSlashedGraceBeamRegroupingRebuildsCollisionShapes) {
     const auto check = [&](int slashes) {
         EXPECT_EQ(std::ranges::count_if(notes, [](const Chord *chord) { return chord->stem_slash() != nullptr; }), slashes);
         for (const auto *chord : notes) {
-            EXPECT_TRUE(std::isfinite(
+            EXPECT_TRUE(loia::is_finite(
                 rendering::score::HorizontalSpacing::min_horizontal_distance(chord->shape(), main->shape(), chord->spatium())));
         }
     };

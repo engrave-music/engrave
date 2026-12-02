@@ -1,5 +1,7 @@
 #include "gpbeat.h"
 
+#include <loia/algo.h>
+
 namespace mu::iex::guitarpro {
 std::pair<int, GPRhythm::RhytmType> GPBeat::lenth() const { return rhythm->length(); }
 
@@ -16,5 +18,5 @@ void GPBeat::add_harmonic_mark_type(GPBeat::HarmonicMarkType type) {
     }
 }
 
-void GPBeat::sort_gp_notes() { std::sort(notes_value.begin(), notes_value.end(), compare_pitch); }
+void GPBeat::sort_gp_notes() { loia::sort(notes_value.begin(), notes_value.end(), compare_pitch); }
 } // namespace mu::iex::guitarpro

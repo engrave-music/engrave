@@ -21,13 +21,13 @@
  */
 #pragma once
 
-#include <optional>
 #include <tuple>
-#include <variant>
 #include <vector>
 
 #include <loia/algo.h>
+#include <loia/optional.h>
 #include <loia/traits.h>
+#include <loia/variant.h>
 
 #include "engraving/infrastructure/eid.h"
 #include "engraving/types/types.h"
@@ -44,8 +44,8 @@ struct AutomationPoint {
     using InValue = muse::mpe::AutomationPoint::InValue;
 
     muse::mpe::AutomationPoint value;
-    std::optional<EID> item_id; // valid if it was created from an engraving item (e.g., Dynamic)
-    bool generated = false;     // true if the point was generated automatically and hasn't been edited by the user
+    loia::Optional<EID> item_id; // valid if it was created from an engraving item (e.g., Dynamic)
+    bool generated = false;      // true if the point was generated automatically and hasn't been edited by the user
 
     bool operator==(const AutomationPoint &p) const { return value == p.value && item_id == p.item_id && generated == p.generated; }
 };
@@ -53,11 +53,11 @@ struct AutomationPoint {
 using utick_t = int;
 using AutomationCurve = muse::BTreeMap<utick_t, AutomationPoint>;
 
-inline std::optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return muse::mpe::ease(point.value); }
+inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return muse::mpe::ease(point.value); }
 
 inline muse::real_t resolve_in_value(const AutomationCurve &curve, AutomationCurve::const_iterator it) {
-    const std::optional<muse::real_t> prev_out_value =
-        it == curve.begin() ? std::nullopt : std::optional(std::prev(it)->second.value.out_value);
+    const loia::Optional<muse::real_t> prev_out_value =
+        it == curve.begin() ? loia::nullopt : loia::Optional(std::prev(it)->second.value.out_value);
     return muse::mpe::resolve_in_value(it->second.value, prev_out_value);
 }
 
@@ -84,17 +84,21 @@ struct AutomationCurveKey {
     //! NOTE: applies to a specific staff (and optionally voice) (e.g. Dynamics)
     struct StaffVoice {
         muse::ID staff_id;
-        std::optional<size_t> voice_idx;
+        loia::Optional<size_t> voice_idx;
 
         bool is_valid() const { return staff_id.is_valid(); }
 
         bool operator==(const StaffVoice &o) const { return staff_id == o.staff_id && voice_idx == o.voice_idx; }
 
-        bool operator<(const StaffVoice &o) const { return std::tie(staff_id, voice_idx) < std::tie(o.staff_id, o.voice_idx); }
+        bool operator<(const StaffVoice &o) const {
+            if (staff_id != o.staff_id) return staff_id < o.staff_id;
+            if (voice_idx.has_value() != o.voice_idx.has_value()) return !voice_idx.has_value();
+            return voice_idx.has_value() && *voice_idx < *o.voice_idx;
+        }
     };
 
-    //! NOTE: std::monostate scope means the key applies to the whole score (e.g. Tempo)
-    using Scope = std::variant<std::monostate, Instrument, StaffVoice>;
+    //! NOTE: loia::Monostate scope means the key applies to the whole score (e.g. Tempo)
+    using Scope = loia::Variant<loia::Monostate, Instrument, StaffVoice>;
 
     AutomationType type = AutomationType::UNKNOWN;
     Scope scope;
@@ -112,7 +116,7 @@ struct AutomationCurveKey {
         return key;
     }
 
-    static AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id, std::optional<size_t> voice_idx = std::nullopt) {
+    static AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id, loia::Optional<size_t> voice_idx = loia::nullopt) {
         AutomationCurveKey key;
         key.type = type;
         key.scope = StaffVoice{staff_id, voice_idx};
@@ -124,10 +128,10 @@ struct AutomationCurveKey {
             return false;
         }
 
-        return std::visit(
+        return loia::visit(
             [](const auto &s) {
                 using T = loia::decay_t<decltype(s)>;
-                if constexpr (loia::is_same_v<T, std::monostate>) {
+                if constexpr (loia::is_same_v<T, loia::Monostate>) {
                     return true;
                 } else {
                     return s.is_valid();
@@ -136,28 +140,28 @@ struct AutomationCurveKey {
             scope);
     }
 
-    bool is_global() const { return std::holds_alternative<std::monostate>(scope); }
+    bool is_global() const { return loia::holds_alternative<loia::Monostate>(scope); }
 
-    std::optional<InstrumentTrackId> track_id() const {
-        const Instrument *instrument = std::get_if<Instrument>(&scope);
-        return instrument ? std::optional(instrument->track_id) : std::nullopt;
+    loia::Optional<InstrumentTrackId> track_id() const {
+        const Instrument *instrument = loia::get_if<Instrument>(&scope);
+        return instrument ? loia::Optional(instrument->track_id) : loia::nullopt;
     }
 
-    std::optional<muse::ID> staff_id() const {
-        const StaffVoice *staff_voice = std::get_if<StaffVoice>(&scope);
-        return staff_voice ? std::optional(staff_voice->staff_id) : std::nullopt;
+    loia::Optional<muse::ID> staff_id() const {
+        const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
+        return staff_voice ? loia::Optional(staff_voice->staff_id) : loia::nullopt;
     }
 
-    std::optional<size_t> voice_idx() const {
-        const StaffVoice *staff_voice = std::get_if<StaffVoice>(&scope);
-        return staff_voice ? staff_voice->voice_idx : std::nullopt;
+    loia::Optional<size_t> voice_idx() const {
+        const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
+        return staff_voice ? staff_voice->voice_idx : loia::nullopt;
     }
 
     //! NOTE: same staff, but the shared (voice-independent) curve
     AutomationCurveKey without_voice() const {
         AutomationCurveKey copy = *this;
-        if (StaffVoice *staff_voice = std::get_if<StaffVoice>(&copy.scope)) {
-            staff_voice->voice_idx = std::nullopt;
+        if (StaffVoice *staff_voice = loia::get_if<StaffVoice>(&copy.scope)) {
+            staff_voice->voice_idx = loia::nullopt;
         }
         return copy;
     }
@@ -187,7 +191,7 @@ struct AutomationPointEdit {
     struct ErasePoint {};
 
     utick_t tick = 0; // destination tick for SetPoint/MovePoint, or the tick to erase for ErasePoint
-    std::variant<SetPoint, MovePoint, ErasePoint> change;
+    loia::Variant<SetPoint, MovePoint, ErasePoint> change;
 };
 
 using AutomationPointEdits = std::vector<AutomationPointEdit>;

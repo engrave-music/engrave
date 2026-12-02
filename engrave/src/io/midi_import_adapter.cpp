@@ -1,8 +1,8 @@
 #include "midi_import_adapter.h"
 
-#include <limits>
 #include <string>
 
+#include <loia/limits.h>
 #include <loia/traits.h>
 
 #include "importexport/midi/internal/midiimport/importmidi.h"
@@ -114,7 +114,7 @@ bool validate_track(loia::StrView data, loia::usize begin, loia::usize end) {
         if (!read_vlq(data, end, pos, delta)) {
             return false;
         }
-        if (ticks > std::numeric_limits<int>::max() - static_cast<loia::i64>(delta)) {
+        if (ticks > loia::max_value<int>() - static_cast<loia::i64>(delta)) {
             return false;
         }
         ticks += static_cast<loia::i64>(delta);

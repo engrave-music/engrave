@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "containers.h"
 #include "engravingitem.h"
 #include "global/fn.h"
@@ -538,8 +540,8 @@ public:
         RectF jianpu_accidental_box;
         RectF jianpu_ink_box;
         std::vector<JianpuOctaveDot *> jianpu_octave_dots;
-        std::optional<bool> visible;
-        std::optional<bool> ghost;
+        loia::Optional<bool> visible;
+        loia::Optional<bool> ghost;
         ld_field<bool> use_tablature = {"[Note] useTablature", false};
         ld_field<SymId> cached_notehead_sym = {"[Note] cachedNoteheadSym",
                                                SymId::NO_SYM};                      // use in draw to avoid recomputing at every update

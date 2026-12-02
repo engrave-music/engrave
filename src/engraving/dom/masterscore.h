@@ -25,6 +25,7 @@
 #include <memory>
 
 #include <loia/array.h>
+#include <loia/optional.h>
 
 #include "../infrastructure/eidregister.h"
 #include "engraving/infrastructure/localfileinfoprovider.h"
@@ -144,7 +145,7 @@ public:
     const TempoTimeline &tempo_timeline() const;
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
     bool set_tempo_multiplier(BeatsPerSecond val);
-    void set_tempo_timeline_override(std::optional<TempoTimeline> timeline);
+    void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
     RuntimeTempoState runtime_tempo_state() const;
     const TempoTimeline *tempo_timeline_override() const;
     void restore_runtime_tempo_state(RuntimeTempoState state);

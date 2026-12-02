@@ -22,10 +22,10 @@
 #pragma once
 
 #include <memory>
-#include <variant>
 #include <vector>
 
 #include <loia/traits.h>
+#include <loia/variant.h>
 
 #include "engraving/compat/writescorehook.h"
 #include "engraving/rw/xmlwriter.h"
@@ -50,7 +50,7 @@ struct WriteInOutData;
 namespace mu::engraving::write {
 
 struct Writer {
-    using Supported = std::variant<std::monostate>;
+    using Supported = loia::Variant<loia::Monostate>;
 
     template <typename T>
     static void check_supported_static(T item) {

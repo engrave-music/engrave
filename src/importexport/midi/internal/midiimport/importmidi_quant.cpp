@@ -24,8 +24,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <deque>
 #include <vector>
+
+#include <loia/limits.h>
+#include <loia/ring.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
@@ -518,7 +520,7 @@ struct QuantData {
 
 #ifndef NDEBUG
 
-bool are_all_voices_same(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
+bool are_all_voices_same(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
     auto it = chord_ids.begin();
     const int voice = chords.event(*it).voice;
     for (++it; it != chord_ids.end(); ++it) {
@@ -529,7 +531,7 @@ bool are_all_voices_same(const std::deque<MidiEventId> &chord_ids, const MidiTim
     return true;
 }
 
-bool are_chords_different(const std::deque<MidiEventId> &chord_ids) {
+bool are_chords_different(const loia::Ring<MidiEventId> &chord_ids) {
     muse::HashSet<MidiEventId> chord_set;
 
     for (const MidiEventId chord_id : chord_ids) {
@@ -644,11 +646,11 @@ bool are_tuplet_chords_consistent(const MidiTimeline<MidiChord> &chords) {
     return true;
 }
 
-bool are_tuplet_chords_consistent(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
+bool are_tuplet_chords_consistent(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
     auto it = chord_ids.begin();
     const bool is_in_tuplet = chords.event(*it).is_in_tuplet;
     const MidiEventId first_tuplet = chords.event(*it).tuplet;
-    for (it = std::next(it); it != chord_ids.end(); ++it) {
+    for (++it; it != chord_ids.end(); ++it) {
         const auto &c = chords.event(*it);
         if (is_in_tuplet && (!c.is_in_tuplet || c.tuplet != first_tuplet)) {
             return false;
@@ -660,7 +662,7 @@ bool are_tuplet_chords_consistent(const std::deque<MidiEventId> &chord_ids, cons
     return true;
 }
 
-bool are_chords_sorted_by_on_time(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
+bool are_chords_sorted_by_on_time(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
     for (size_t i = 0; i != chord_ids.size() - 1; ++i) {
         if (chords.tick(chord_ids[i]) >= chords.tick(chord_ids[i + 1])) {
             return false;
@@ -689,7 +691,7 @@ ReducedFraction quantize_to_small(const ReducedFraction &time, const ReducedFrac
     return quantized;
 }
 
-void find_metrical_levels(std::vector<QuantData> &data, const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+void find_metrical_levels(std::vector<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                           const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &tuplet_quant,
                           const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
     const auto divs_info = (tuplet_quant != ReducedFraction(-1, 1)) ?
@@ -704,7 +706,7 @@ void find_metrical_levels(std::vector<QuantData> &data, const std::deque<MidiEve
             d.positions.push_back(p);
         }
 
-        int min_level = std::numeric_limits<int>::max();
+        int min_level = loia::max_value<int>();
         while (true) {
             for (auto t = d.chord_range_start; t <= d.chord_range_end; t += d.quant) {
                 if (((t - bar_start) / d.quant_for_len).reduced().denominator() != 1) {
@@ -715,7 +717,7 @@ void find_metrical_levels(std::vector<QuantData> &data, const std::deque<MidiEve
                     min_level = level;
                 }
             }
-            if (min_level == std::numeric_limits<int>::max()) {
+            if (min_level == loia::max_value<int>()) {
                 d.quant_for_len /= 2;
 
                 assert(d.quant_for_len >= MChord::min_allowed_duration());
@@ -804,7 +806,7 @@ void find_chord_range_starts(std::vector<QuantData> &data, const MidiTimeline<Mi
     }
 }
 
-void find_quants(std::vector<QuantData> &data, const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+void find_quants(std::vector<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                  const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start, const ReducedFraction &range_end,
                  const ReducedFraction &basic_quant, const ReducedFraction &tuplet_quant, const ReducedFraction &bar_fraction) {
     for (auto it = chord_ids.begin(); it != chord_ids.end(); ++it) {
@@ -818,7 +820,7 @@ void find_quants(std::vector<QuantData> &data, const std::deque<MidiEventId> &ch
             len = range_end - range_start;
         }
         if (it != chord_ids.begin()) {
-            const MidiEventId prev_chord_id = *std::prev(it);
+            const MidiEventId prev_chord_id = *(it - 1);
             if (chord_tick - chords.tick(prev_chord_id) < len) {
                 len = chord_tick - chords.tick(prev_chord_id);
             }
@@ -845,7 +847,7 @@ void find_quants(std::vector<QuantData> &data, const std::deque<MidiEventId> &ch
     }
 }
 
-ReducedFraction find_tuplet_quant(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+ReducedFraction find_tuplet_quant(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                                   const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     ReducedFraction tuplet_quant(-1, 1);
     const auto &first_chord = chords.event(chord_ids.front());
@@ -858,7 +860,7 @@ ReducedFraction find_tuplet_quant(const std::deque<MidiEventId> &chord_ids, cons
     return tuplet_quant;
 }
 
-std::vector<QuantData> find_quant_data(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+std::vector<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                                        const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start,
                                        const ReducedFraction &range_end, const ReducedFraction &basic_quant,
                                        const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
@@ -884,7 +886,7 @@ struct QuantInfo {
 
 int find_last_chord_position(const std::vector<QuantData> &quant_data) {
     int pos_index = -1;
-    double min_penalty = std::numeric_limits<double>::max();
+    double min_penalty = loia::max_value<double>();
     const auto &last_positions = quant_data[quant_data.size() - 1].positions;
     for (size_t i = 0; i != last_positions.size(); ++i) {
         if (last_positions[i].penalty < min_penalty) {
@@ -931,7 +933,7 @@ void apply_dynamic_programming(std::vector<QuantData> &quant_data, const MidiTim
             }
 
             const QuantData &d_prev = quant_data[chord_index - 1];
-            double min_penalty = std::numeric_limits<double>::max();
+            double min_penalty = loia::max_value<double>();
             int min_pos = -1;
 
             for (size_t pos_prev = 0; pos_prev != d_prev.positions.size(); ++pos_prev) {
@@ -962,7 +964,7 @@ void apply_dynamic_programming(std::vector<QuantData> &quant_data, const MidiTim
     }
 }
 
-void quantize_on_times_in_range(const std::deque<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                                 const MidiTimeline<MidiTuplet::TupletData> &tuplets, muse::HashMap<MidiEventId, QuantInfo> &found_on_times,
                                 const ReducedFraction &range_start, const ReducedFraction &range_end, const ReducedFraction &basic_quant,
                                 const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
@@ -1057,7 +1059,7 @@ void quantize_off_times(MidiTimeline<MidiChord> &quantized_chords, const MidiTim
     }
 }
 
-void add_chords_from_prev_range(std::deque<MidiEventId> &chords_to_quant, const MidiTimeline<MidiChord> &chords, bool currently_in_tuplet,
+void add_chords_from_prev_range(loia::Ring<MidiEventId> &chords_to_quant, const MidiTimeline<MidiChord> &chords, bool currently_in_tuplet,
                                 int current_bar_index, int voice, const ReducedFraction &bar_start, const ReducedFraction &range_start,
                                 const ReducedFraction &basic_quant) {
     if (currently_in_tuplet) {
@@ -1103,7 +1105,7 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
         ReducedFraction bar_fraction(-1, 1);
         ReducedFraction bar_start(-1, 1);
         bool currently_in_tuplet = false;
-        std::deque<MidiEventId> chords_to_quant;
+        loia::Ring<MidiEventId> chords_to_quant;
 
         for (const auto entry : chords.entries()) {
             const auto &chord = entry.event;

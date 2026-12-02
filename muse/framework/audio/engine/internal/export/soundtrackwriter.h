@@ -21,8 +21,8 @@
  */
 
 #pragma once
-#include <atomic>
 
+#include <loia/atomic.h>
 #include <loia/optional.h>
 #include <loia/vec.h>
 
@@ -51,7 +51,7 @@ struct SoundTrackWriter {
         io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
         muse::UniqueFn<void(uint64_t) const> block_completed = {},
         loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
-        muse::UniqueFn<bool() const> cancelled = {}, std::atomic<bool> *encoder_stop = nullptr);
+        muse::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
     Ret write();
@@ -78,7 +78,7 @@ private:
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
     loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
-    std::atomic<bool> *encoder_stop_ = nullptr;
+    loia::Atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.
     loia::Vec<float> interm_buffer_;
@@ -89,6 +89,6 @@ private:
 
     encode::AudioEncoder encoder_ptr_;
 
-    std::atomic<bool> is_aborted_ = false;
+    loia::Atomic<bool> is_aborted_{false};
 };
 } // namespace muse::audio::soundtrack

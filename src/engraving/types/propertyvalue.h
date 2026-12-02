@@ -23,7 +23,8 @@
 
 #include <cassert>
 #include <memory>
-#include <variant>
+
+#include <loia/variant.h>
 
 #include "../types/symid.h"
 #include "../types/types.h"
@@ -338,9 +339,9 @@ struct PropertyValue {
 
     PType type() const noexcept;
 
-    bool is_enum() const noexcept { return type_ != PType::UNDEFINED && std::holds_alternative<EnumValue>(data_); }
+    bool is_enum() const noexcept { return type_ != PType::UNDEFINED && loia::holds_alternative<EnumValue>(data_); }
 
-    const String *string_value() const noexcept { return std::get_if<String>(&data_); }
+    const String *string_value() const noexcept { return loia::get_if<String>(&data_); }
 
     template <typename T>
     T value() const {
@@ -350,7 +351,7 @@ struct PropertyValue {
 
         if constexpr (std::is_enum_v<T>) {
             if constexpr (requires { enum_type(T{}); }) {
-                if (type_ == enum_type(T{})) return static_cast<T>(std::get<EnumValue>(data_).value);
+                if (type_ == enum_type(T{})) return static_cast<T>(loia::get<EnumValue>(data_).value);
             }
         }
         const T *at = get<T>();
@@ -365,7 +366,7 @@ struct PropertyValue {
             //! HACK Temporary hack for enum to int
             if constexpr (std::is_same<T, int>::value) {
                 if (is_enum()) {
-                    return std::get<EnumValue>(data_).value;
+                    return loia::get<EnumValue>(data_).value;
                 }
             }
 
@@ -473,9 +474,9 @@ private:
         bool operator==(const EnumValue &) const = default;
     };
 
-    using Storage = std::variant<std::monostate, EnumValue, bool, int, std::vector<int>, size_t, double, String, PointF, PairF, SizeF,
-                                 PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues, BeatsPerSecond,
-                                 GroupNodes, OrnamentInterval>;
+    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, std::vector<int>, size_t, double, String, PointF, PairF, SizeF,
+                                  PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues, BeatsPerSecond,
+                                  GroupNodes, OrnamentInterval>;
 
     static constexpr PType enum_type(SymId) { return PType::SYMID; }
 
@@ -608,17 +609,17 @@ private:
     }
 
     template <typename T, typename... Ts>
-    static constexpr bool stored_type(std::variant<Ts...> *) {
+    static constexpr bool stored_type(loia::Variant<Ts...> *) {
         return (std::is_same_v<T, Ts> || ...);
     }
 
     template <typename T>
     const T *get() const noexcept {
         if constexpr (std::is_same_v<T, PainterPath>) {
-            const auto *path = std::get_if<PathValue>(&data_);
+            const auto *path = loia::get_if<PathValue>(&data_);
             return path ? path->value.get() : nullptr;
         } else if constexpr (stored_type<T>(static_cast<Storage *>(nullptr))) {
-            return std::get_if<T>(&data_);
+            return loia::get_if<T>(&data_);
         } else {
             return nullptr;
         }

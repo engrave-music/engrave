@@ -21,9 +21,10 @@
  */
 #pragma once
 
-#include <optional>
-#include <variant>
 #include <vector>
+
+#include <loia/optional.h>
+#include <loia/variant.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/automationtypes.h"
@@ -65,7 +66,7 @@ struct ScoreAutomationController {
     const TempoTimeline &tempo_timeline(bool expand_repeats = true) const;
     void set_tempo_multiplier(const BeatsPerSecond &bps);
 
-    void set_tempo_timeline_override(std::optional<TempoTimeline> timeline);
+    void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
     RuntimeTempoState runtime_tempo_state() const { return {tempo_timeline_.tempo_multiplier(), tempo_timeline_override_}; }
 
@@ -106,7 +107,7 @@ private:
     struct AnacrusisMeasureInfo {
         const Measure *measure = nullptr;
         int tick_offset = 0;
-        std::optional<utick_t> next_measure_u_tick; // next measure in the same repeat pass, if any
+        loia::Optional<utick_t> next_measure_u_tick; // next measure in the same repeat pass, if any
     };
 
     using DynamicPriorities = muse::BTreeMap<AutomationCurveKey, muse::BTreeMap<utick_t, int>>;
@@ -118,7 +119,7 @@ private:
         utick_t clear_from_u_tick = 0;
         DynamicPriorities dynamic_priorities;
         MeasureRepeats measure_repeats;
-        std::optional<BeatsPerSecond> tempo_primo;
+        loia::Optional<BeatsPerSecond> tempo_primo;
         PausesMap pauses;
         PausesMap no_repeat_pauses; // repeat-agnostic twin of pauses
         std::vector<AnacrusisMeasureInfo> anacrusis_measures;
@@ -141,7 +142,7 @@ private:
 
         struct SingleNote {
             real_t value = 0;
-            std::optional<utick_t> next_tick; // tick of the next segment, if any (recovery point)
+            loia::Optional<utick_t> next_tick; // tick of the next segment, if any (recovery point)
         };
 
         struct Compound {
@@ -153,7 +154,7 @@ private:
         utick_t tick = 0;
         EID eid = EID::invalid();
         int priority = 0;
-        std::variant<Ordinary, SingleNote, Compound> kind = Ordinary{};
+        loia::Variant<Ordinary, SingleNote, Compound> kind = Ordinary{};
     };
 
     struct HairpinInfo {
@@ -162,8 +163,8 @@ private:
         EID eid = EID::invalid();
         int priority = 0;
         bool is_crescendo = false;
-        std::optional<real_t> nominal_value_from;
-        std::optional<real_t> nominal_value_to;
+        loia::Optional<real_t> nominal_value_from;
+        loia::Optional<real_t> nominal_value_to;
     };
 
     struct TempoOverride {
@@ -171,11 +172,12 @@ private:
         const AutomationCurve &curve;
     };
 
-    void update(const UpdateRequest &request, const AutomationCurveMap &curves, std::optional<TempoOverride> tempo_override = std::nullopt);
+    void update(const UpdateRequest &request, const AutomationCurveMap &curves,
+                loia::Optional<TempoOverride> tempo_override = loia::nullopt);
     void full_rebuild(const AutomationCurveMap &curves);
 
     static void copy_curves_for_rebuild(const AutomationCurveMap &curves, const StaffRange &range,
-                                        std::optional<TempoOverride> tempo_override, UpdateContext &ctx);
+                                        loia::Optional<TempoOverride> tempo_override, UpdateContext &ctx);
 
     static void add_segment_points(const Segment *segment, int tick_offset, const StaffRange &range, UpdateContext &ctx);
     static void add_dynamic_points(const Dynamic *dynamic, int tick_offset, const StaffRange &range, UpdateContext &ctx);
@@ -208,10 +210,10 @@ private:
     static void add_dynamic_point(AutomationCurve &curve, muse::BTreeMap<utick_t, int> &tick_prio_map, utick_t tick,
                                   const AutomationPoint &point, int priority);
     static void set_tempo_point(utick_t tick, int tick_offset, real_t normalized_bps, UpdateContext &ctx,
-                                std::optional<EID> item_id = std::nullopt);
+                                loia::Optional<EID> item_id = loia::nullopt);
     //! NOTE: for callers that already know no point exists at tick (e.g. via lower_bound) - skips the redundant lookup
     static void set_tempo_point(AutomationCurve::iterator hint, utick_t tick, int tick_offset, real_t normalized_bps, UpdateContext &ctx,
-                                std::optional<EID> item_id = std::nullopt);
+                                loia::Optional<EID> item_id = loia::nullopt);
     static void set_no_repeat_tempo_point(utick_t raw_tick, const AutomationPoint &point, UpdateContext &ctx);
 
     static std::vector<AutomationCurveKey> resolve_keys(const EngravingItem *item, AutomationType type, const StaffRange &range);
@@ -227,6 +229,6 @@ private:
     AutomationDataPtr automation_data_;
     TempoTimeline tempo_timeline_;
     TempoTimeline flattened_tempo_timeline_;
-    std::optional<TempoTimeline> tempo_timeline_override_;
+    loia::Optional<TempoTimeline> tempo_timeline_override_;
 };
 } // namespace mu::engraving

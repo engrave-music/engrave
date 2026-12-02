@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "beambase.h"
 #include "engravingitem.h"
 #include "property.h"
@@ -182,8 +184,8 @@ public:
     struct LayoutData : BeamBase::LayoutData {
         ~LayoutData();
         std::vector<BeamFragment *> fragments;
-        std::optional<std::vector<ChordRest *>> members;
-        std::optional<staff_idx_t> visual_staff_idx;
+        loia::Optional<std::vector<ChordRest *>> members;
+        loia::Optional<staff_idx_t> visual_staff_idx;
     };
     DECLARE_LAYOUTDATA_METHODS(Beam)
 

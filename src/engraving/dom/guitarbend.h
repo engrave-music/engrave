@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/optional.h>
+
 #include "engravingitem.h"
 #include "global/flatset.h"
 #include "global/fn.h"
@@ -138,7 +140,7 @@ public:
 
     void set_is_slack(bool v) { is_slack_ = v; }
 
-    std::optional<float> target_time_factor() const { return target_time_factor_; }
+    loia::Optional<float> target_time_factor() const { return target_time_factor_; }
 
     void set_target_time_factor(float v);
 
@@ -188,7 +190,7 @@ private:
     DirectionV dive_tab_pos_ = DirectionV::AUTO;
     VibratoType dip_vibrato_type_ = VibratoType::NONE;
     bool is_slack_ = false;
-    std::optional<float> target_time_factor_;
+    loia::Optional<float> target_time_factor_;
 };
 
 struct GuitarBendText; // forward decl

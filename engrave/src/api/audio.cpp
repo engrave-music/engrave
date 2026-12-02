@@ -10,19 +10,20 @@
 // into one temporary file in the engine's cache directory, which is then read
 // back in chunks and removed.
 
-#include <atomic>
-#include <cmath>
 #include <stdexcept>
 
+#include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include <engrave/document.h>
@@ -77,9 +78,9 @@ AudioMix to_mix(const music::AudioOutputParams &output) { return {output.volume_
 
 // A mix value the engine accepts; the ranges are the ones the host enforced.
 loia::Optional<Error> mix_error(loia::Optional<double> volume_db, loia::Optional<double> balance, loia::StrView label) {
-    if (volume_db && (!std::isfinite(*volume_db) || *volume_db < -120.0 || *volume_db > 24.0))
+    if (volume_db && (!loia::is_finite(*volume_db) || *volume_db < -120.0 || *volume_db > 24.0))
         return Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} volume_db must be finite and in [-120, 24]", label)};
-    if (balance && (!std::isfinite(*balance) || *balance < -1.0 || *balance > 1.0))
+    if (balance && (!loia::is_finite(*balance) || *balance < -1.0 || *balance > 1.0))
         return Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} balance must be finite and in [-1, 1]", label)};
     return loia::nullopt;
 }
@@ -87,13 +88,13 @@ loia::Optional<Error> mix_error(loia::Optional<double> volume_db, loia::Optional
 // The index of the SoundFont a track plays: the default (the first) unless the
 // track names one by index or by name.
 Result<int> soundfont_index(const SoundFontSelection &selection, const loia::Vec<loia::String> &fonts) {
-    if (std::holds_alternative<std::monostate>(selection)) return 0;
-    if (const auto *index = std::get_if<loia::i32>(&selection)) {
+    if (loia::holds_alternative<loia::Monostate>(selection)) return 0;
+    if (const auto *index = loia::get_if<loia::i32>(&selection)) {
         if (*index < 0 || static_cast<loia::usize>(*index) >= fonts.size())
             return fail(ErrorCode::INVALID_ARGUMENT, loia::format("no SoundFont {} of {}", *index, fonts.size()));
         return *index;
     }
-    const loia::String &name = std::get<loia::String>(selection);
+    const loia::String &name = loia::get<loia::String>(selection);
     for (loia::usize index = 0; index < fonts.size(); ++index) {
         if (fs::stem(fonts[index]) == name || fonts[index] == name) return static_cast<int>(index);
     }
@@ -191,22 +192,22 @@ loia::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered)
 } // namespace
 
 struct PreparedAudio::Impl {
-    Impl(std::atomic<bool> &job_active, music::PreparedAudioRender render, loia::u64 revision) noexcept
+    Impl(loia::Atomic<bool> &job_active, music::PreparedAudioRender render, loia::u64 revision) noexcept
         : job_active(job_active), render(loia::move(render)), revision(revision) {
         // Published only after allocation succeeds so allocation failure never poisons the lane.
-        job_active.store(true, std::memory_order_release);
+        job_active.store(true, loia::MemoryOrder::Release);
     }
 
     // The render graph is gone before the Engine may start another render or be released.
     ~Impl() {
         render = {};
-        job_active.store(false, std::memory_order_release);
+        job_active.store(false, loia::MemoryOrder::Release);
     }
 
     Impl(const Impl &) = delete;
     Impl &operator=(const Impl &) = delete;
 
-    std::atomic<bool> &job_active;
+    loia::Atomic<bool> &job_active;
     music::PreparedAudioRender render;
     loia::u64 revision = 0;
 };
@@ -238,7 +239,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     if (!format) return fail(ErrorCode::INVALID_ARGUMENT, "unrecognized audio format");
     if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
     EngineState &engine = *impl_->engine;
-    if (engine.audio_job_active.load(std::memory_order_acquire))
+    if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
     MasterScore &master = *impl_->project->master_score();
     const Result<int> excerpt_id = excerpt_id_of(master, options.score);
@@ -266,7 +267,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         if (options.bitrate_kbps < 32 || options.bitrate_kbps > 512)
             return fail(ErrorCode::INVALID_ARGUMENT, loia::format("bitrate_kbps must be between 32 and 512, not {}", options.bitrate_kbps));
     }
-    if (!std::isfinite(options.reverb_send) || options.reverb_send < 0.0 || options.reverb_send > 1.0)
+    if (!loia::is_finite(options.reverb_send) || options.reverb_send < 0.0 || options.reverb_send > 1.0)
         return fail(ErrorCode::INVALID_ARGUMENT, "reverb_send must be in [0, 1]");
     if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return loia::Unexpected(*error);
 

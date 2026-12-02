@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "thirdparty/beatroot/BeatTracker.h"
+#include <loia/limits.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
@@ -48,7 +49,7 @@ int beats_in_bar(const ReducedFraction &bar_fraction) {
 
 double find_chord_salience1(const ReducedFraction &on_time, const MidiChord &chord, double ticks_per_sec) {
     ReducedFraction duration(0, 1);
-    int pitch = std::numeric_limits<int>::max();
+    int pitch = loia::max_value<int>();
     int velocity = 0;
 
     for (const MidiNote &note : chord.notes) {
@@ -94,7 +95,7 @@ double find_chord_salience2(const ReducedFraction &, const MidiChord &chord, dou
 ::EventList prepare_chord_events(const MidiTimeline<MidiChord> &chords,
                                  double (*find_chord_salience)(const ReducedFraction &, const MidiChord &, double), double ticks_per_sec) {
     ::EventList events;
-    double min_salience = std::numeric_limits<double>::max();
+    double min_salience = loia::max_value<double>();
     for (const auto entry : chords.entries()) {
         const auto &on_time = entry.tick;
         const auto &chord = entry.event;

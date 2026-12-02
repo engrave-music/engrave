@@ -23,9 +23,10 @@
 #include "eidregister.h"
 
 #include <algorithm>
-#include <atomic>
-#include <limits>
 #include <stdexcept>
+
+#include <loia/atomic.h>
+#include <loia/limits.h>
 
 #include "dom/engravingitem.h"
 #include "dom/excerpt.h"
@@ -38,15 +39,15 @@
 using namespace mu::engraving;
 
 namespace {
-std::atomic<uint64_t> next_document{1};
+loia::Atomic<uint64_t> next_document{1};
 } // namespace
 
 EIDRegister::EIDRegister() {
     // Exhaustion is permanent: never wrap an incarnation and revive an old handle.
-    auto current = next_document.load(std::memory_order_relaxed);
+    auto current = next_document.load(loia::MemoryOrder::Relaxed);
     do {
-        if (current == std::numeric_limits<uint64_t>::max()) throw std::overflow_error("document handle space exhausted");
-    } while (!next_document.compare_exchange_weak(current, current + 1, std::memory_order_relaxed));
+        if (current == loia::max_value<uint64_t>()) throw std::overflow_error("document handle space exhausted");
+    } while (!next_document.compare_exchange_weak(current, current + 1, loia::MemoryOrder::Relaxed));
     document_ = current;
     slots_.emplace_back(); // slot zero is invalid
 }
@@ -62,7 +63,7 @@ SourceHandle EIDRegister::allocate_slot(EngravingObject *item, EID eid) {
     if (index) {
         free_slot_ = slots_[index].next_free;
     } else {
-        if (slots_.size() >= std::numeric_limits<uint32_t>::max()) throw std::overflow_error("source handle space exhausted");
+        if (slots_.size() >= loia::max_value<uint32_t>()) throw std::overflow_error("source handle space exhausted");
         index = static_cast<uint32_t>(slots_.size());
         slots_.emplace_back();
     }
@@ -81,7 +82,7 @@ void EIDRegister::retire_slot(SourceHandle handle) {
     slot.item = nullptr;
     slot.eid = EID::invalid();
     slot.live = slot.published = false;
-    if (slot.generation == std::numeric_limits<uint64_t>::max()) return;
+    if (slot.generation == loia::max_value<uint64_t>()) return;
     ++slot.generation;
     slot.next_free = free_slot_;
     free_slot_ = handle.slot;

@@ -7,9 +7,10 @@
 // the fingerprint, which is what a reopen has to reproduce.
 
 #include <algorithm>
-#include <memory>
 #include <string>
 #include <vector>
+
+#include <loia/arc.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/tests/harness/harness.h"
@@ -163,7 +164,7 @@ OpCase insert_case(std::string name, std::string fixture, int at, int count) {
         std::vector<ElementId> was;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -209,7 +210,7 @@ OpCase remove_case(std::string name, std::string fixture, int from, int count) {
         std::vector<std::vector<ElementId>> left;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -277,7 +278,7 @@ OpCase time_sig_case(std::string name, std::string fixture, int at, Fraction sig
         mu::engraving::Fraction tick;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -320,7 +321,7 @@ OpCase key_case(std::string name, std::string fixture, int at, int key, loia::Op
         std::vector<std::vector<Key>> was;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -370,7 +371,7 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
         std::vector<std::vector<ClefType>> was;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -420,7 +421,7 @@ OpCase break_case(std::string name, std::string fixture, int at, LayoutBreakType
         std::vector<bool> was;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

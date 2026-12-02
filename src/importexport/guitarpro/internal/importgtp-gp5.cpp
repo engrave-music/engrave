@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <limits>
+#include <loia/limits.h>
 
 #include "containers.h"
 #include "engraving/dom/arpeggio.h"
@@ -1018,7 +1018,7 @@ bool GuitarPro5::read(IODevice *io) {
         }
     }
     for (Note *start : slide_list) {
-        if (Note *end = slide_end_note(*start, std::numeric_limits<size_t>::max())) {
+        if (Note *end = slide_end_note(*start, loia::max_value<size_t>())) {
             glissando_note_pairs_.push_back({start, end});
         }
     }

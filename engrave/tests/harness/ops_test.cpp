@@ -3,21 +3,21 @@
 #include <cstddef>
 #include <cstdio>
 #include <iterator>
-#include <limits>
 #include <memory>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
@@ -379,7 +379,7 @@ TEST(Checkpoint, RestoresRuntimeTempoForPlayback) {
     timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
     master.set_tempo_timeline_override(timeline);
     ASSERT_TRUE((*document)->checkpoint("tempo"));
-    master.set_tempo_timeline_override(std::nullopt);
+    master.set_tempo_timeline_override(loia::nullopt);
     ASSERT_TRUE((*document)->restore_checkpoint("tempo"));
     // Four quarter notes at 4.5 beats per second last eight ninths of a second.
     EXPECT_DOUBLE_EQ(engrave::harness::master_of(**document).tempo_timeline().utick2utime(1920), 8.0 / 9.0);
@@ -414,7 +414,7 @@ TEST(Checkpoint, PreservesSubToleranceAuthoredOffset) {
     ASSERT_TRUE((*document)->checkpoint("small offset"));
     ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "offset", engrave::Point{2.0, 3.0}})));
     ASSERT_TRUE((*document)->restore_checkpoint("small offset"));
-    EXPECT_EQ(std::get<engrave::Point>(property(**document, note, "offset")), (engrave::Point{0.00005, -0.00003}));
+    EXPECT_EQ(loia::get<engrave::Point>(property(**document, note, "offset")), (engrave::Point{0.00005, -0.00003}));
     EXPECT_EQ(native_source(**document), before);
 }
 
@@ -741,7 +741,7 @@ TEST(EditAtomic, RestoresAfterRejectionDuringMeasureRewrite) {
 TEST(EditAtomic, RestoresAfterCommitThrows) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    constexpr auto exhausted = std::numeric_limits<std::uint64_t>::max();
+    constexpr auto exhausted = loia::max_value<std::uint64_t>();
     engrave::harness::master_of(**document).restore_source_revisions(exhausted, 10);
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();

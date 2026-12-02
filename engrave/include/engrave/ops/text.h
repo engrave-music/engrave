@@ -1,8 +1,7 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/string.h>
+#include <loia/tuple.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -35,6 +34,6 @@ struct Add {
     loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
-using TextOps = std::tuple<AddText, Add>;
+using TextOps = loia::Tuple<AddText, Add>;
 
 } // namespace engrave

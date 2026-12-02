@@ -34,6 +34,7 @@
 #include <vector>
 
 #include <loia/charconv.h>
+#include <loia/optional.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -484,7 +485,7 @@ struct TranspositionSpan {
     std::u16string_view pitch;
 };
 
-static std::optional<TranspositionSpan> find_transposition(std::u16string_view name, size_t from, bool accidental_required) {
+static loia::Optional<TranspositionSpan> find_transposition(std::u16string_view name, size_t from, bool accidental_required) {
     for (size_t start = from; start < name.size(); ++start) {
         size_t pitch = start;
         if (textscan::is_musicxml_space(name[start])) {
@@ -507,7 +508,7 @@ static std::optional<TranspositionSpan> find_transposition(std::u16string_view n
             return TranspositionSpan{start, std::min(end + 1, name.size()), value};
         }
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
 std::pair<String, String> process_instr_name(const String &name) {
@@ -5111,7 +5112,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
     words_text_.clear();
 }
 
-std::optional<double> substitute_tempo_note(String &words, bool sibelius, const String &font_family) {
+loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const String &font_family) {
     struct TempoNote {
         char16_t glyph;
         std::u16string_view symbol;
@@ -5139,17 +5140,17 @@ std::optional<double> substitute_tempo_note(String &words, bool sibelius, const 
     } else if (font_family == u"MetTimes Plain") {
         notes = met_times_notes;
     } else {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     const String plain = MScoreTextToMusicXml::to_plain_text(words.simplified());
     const auto text = plain.view();
     const auto last_digit = text.find_last_of(u"0123456789");
     if (last_digit == text.npos) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
-    std::optional<double> tempo;
+    loia::Optional<double> tempo;
     std::u16string result;
     size_t copied = 0;
     for (size_t line = 0; line < last_digit;) {

@@ -28,8 +28,9 @@
 */
 
 #include <iterator>
-#include <optional>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "articulation.h"
 #include "chordrest.h"
@@ -489,7 +490,7 @@ public:
         double dot_pos_x = 0.0;
         // The up note's y where the Jianpu voice bands last put it: the system's slur
         // segments were laid out against it (ChordLayout::layout_voice_offsets).
-        std::optional<double> jianpu_band_top;
+        loia::Optional<double> jianpu_band_top;
         std::vector<ParenthesisGroup> parentheses;
         Stem *stem = nullptr;
         Hook *hook = nullptr;

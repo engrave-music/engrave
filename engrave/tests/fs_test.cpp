@@ -3,12 +3,12 @@
 #include <engrave/fs_win32.h>
 #endif
 
-#include <random>
 #include <string>
 #include <string_view>
 #include <system_error>
 
 #include <loia/array.h>
+#include <loia/rng.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -30,10 +30,10 @@ struct TempDir {
     TempDir() {
         auto temp = efs::temp_directory_path();
         EXPECT_TRUE(temp) << (temp ? "" : temp.error().message.c_str());
-        std::random_device rd;
+        auto rng = loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(reinterpret_cast<loia::usize>(this)));
         for (int i = 0; i < 32; ++i) {
             const loia::String candidate =
-                efs::join(*temp, loia::String("engrave-fs-test-") + std::to_string(rd()) + "-" + std::to_string(rd()));
+                efs::join(*temp, loia::String("engrave-fs-test-") + std::to_string(rng.next_u32()) + "-" + std::to_string(rng.next_u32()));
             auto created = efs::create_directory(candidate);
             if (created.is_ok() && *created) {
                 path = candidate;

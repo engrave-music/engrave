@@ -24,10 +24,10 @@
 #define MUSE_AUDIO_FLUIDSEQUENCER_H
 
 #include <cstdint>
-#include <optional>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -350,7 +350,7 @@ protected:
     OnFlushedCallback on_main_stream_flushed_;
 
 public:
-    void init(const mpe::PlaybackSetupData &setup_data, const std::optional<midi::Program> &program_override, bool use_dynamic_events,
+    void init(const mpe::PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override, bool use_dynamic_events,
               midi::channel_t max_channels);
 
     struct ChannelExpressionLevel {

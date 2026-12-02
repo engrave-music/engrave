@@ -673,7 +673,7 @@ TEST(Handles, H12Addresses) {
     const auto missing = engrave::resolve(master, engrave::PageAddress{.score = {}, .index = 9999});
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, ErrorCode::STALE_HANDLE);
-    auto bad_kind = std::get<engrave::SegmentAddress>(*address);
+    auto bad_kind = loia::get<engrave::SegmentAddress>(*address);
     bad_kind.kind = "NoSuchSegment";
     const auto bad = engrave::resolve(master, engrave::Address{bad_kind});
     ASSERT_FALSE(bad);
@@ -691,10 +691,10 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     ASSERT_NE(segment, nullptr);
     const auto resolved_address = engrave::address_of(*segment);
     ASSERT_TRUE(resolved_address);
-    auto address = std::get<engrave::SegmentAddress>(*resolved_address);
+    auto address = loia::get<engrave::SegmentAddress>(*resolved_address);
     ASSERT_EQ(address.tick.num, 0);
-    const std::int64_t low = std::numeric_limits<int>::min();
-    const std::int64_t high = std::numeric_limits<int>::max();
+    const std::int64_t low = loia::min_value<int>();
+    const std::int64_t high = loia::max_value<int>();
 
     // The entire component range is accepted, including unreduced zero.
     for (const auto tick : {engrave::Fraction{0, 1}, {0, high - 1}, {0, high}}) {
@@ -718,7 +718,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     ASSERT_NE(later_segment, nullptr);
     const auto later_address = engrave::address_of(*later_segment);
     ASSERT_TRUE(later_address);
-    auto equivalent = std::get<engrave::SegmentAddress>(*later_address);
+    auto equivalent = loia::get<engrave::SegmentAddress>(*later_address);
     ASSERT_GT(equivalent.tick.num, 0);
     const std::int64_t scale = std::min(high / equivalent.tick.num, high / equivalent.tick.den);
     ASSERT_GT(scale, 1);
@@ -745,7 +745,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     later_measure->set_tick(old_measure_tick);
     later_segment->set_rtick(old_relative_tick);
     ASSERT_TRUE(wide_address);
-    const auto written_tick = std::get<engrave::SegmentAddress>(*wide_address).tick;
+    const auto written_tick = loia::get<engrave::SegmentAddress>(*wide_address).tick;
     EXPECT_EQ(written_tick.num, 2);
     EXPECT_EQ(written_tick.den, 1);
     ASSERT_TRUE(wide_position) << wide_position.error().message.c_str();
@@ -757,13 +757,13 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     for (const auto tick : {engrave::Fraction{low - 1, 1},
                             {high + 1, 1},
                             {4294967296LL, 1},
-                            {std::numeric_limits<std::int64_t>::min(), 1},
-                            {std::numeric_limits<std::int64_t>::max(), 1},
+                            {loia::min_value<std::int64_t>(), 1},
+                            {loia::max_value<std::int64_t>(), 1},
                             {0, high + 1},
-                            {0, std::numeric_limits<std::int64_t>::max()},
+                            {0, loia::max_value<std::int64_t>()},
                             {0, 0},
                             {0, -1},
-                            {0, std::numeric_limits<std::int64_t>::min()}}) {
+                            {0, loia::min_value<std::int64_t>()}}) {
         address.tick = tick;
         const auto found = (*document)->get(engrave::Ref{engrave::Address{address}});
         ASSERT_FALSE(found) << tick.num << '/' << tick.den;
@@ -915,7 +915,7 @@ TEST(Handles, RegistryHandlesAreDocumentScopedAndReadOnly) {
     EXPECT_EQ(a.entries(), before);
     EXPECT_EQ(a.item_from_handle({}), nullptr);
     auto invalid = handle;
-    invalid.slot = std::numeric_limits<uint32_t>::max();
+    invalid.slot = loia::max_value<uint32_t>();
     EXPECT_EQ(a.item_from_handle(invalid), nullptr);
     invalid = handle;
     ++invalid.generation;

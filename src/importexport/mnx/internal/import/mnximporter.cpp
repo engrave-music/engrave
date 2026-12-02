@@ -599,16 +599,16 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     score_->add_element(volta);
 }
 
-void MnxImporter::create_jump_or_marker(engraving::Measure *measure, std::variant<JumpType, MarkerType> type,
+void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Variant<JumpType, MarkerType> type,
                                         const loia::Optional<loia::String> &glyph_name) {
     constexpr track_idx_t cur_track_idx = 0; /// @todo more options as offered by new versions of mnx spec.
 
-    const ElementType element_type = std::holds_alternative<JumpType>(type) ? ElementType::JUMP : ElementType::MARKER;
+    const ElementType element_type = loia::holds_alternative<JumpType>(type) ? ElementType::JUMP : ElementType::MARKER;
 
     TextBase *item = to_text_base(Factory::create_item(element_type, measure));
     item->set_track(cur_track_idx);
 
-    std::visit(
+    loia::visit(
         [&](const auto &v) {
             using T = loia::decay_t<decltype(v)>;
 
@@ -621,7 +621,7 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, std::varian
                 to_marker(item)->set_marker_type(v);
                 to_marker(item)->reset_property(engraving::Pid::LABEL);
             } else {
-                static_assert(!sizeof(T), "Unhandled std::variant alternative in create_jump_or_marker");
+                static_assert(!sizeof(T), "Unhandled loia::Variant alternative in create_jump_or_marker");
             }
         },
         type);

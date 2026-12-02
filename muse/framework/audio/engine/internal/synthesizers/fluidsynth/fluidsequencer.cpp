@@ -25,9 +25,9 @@
 #include <bitset>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
 
+#include <loia/limits.h>
 #include <loia/optional.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
@@ -44,7 +44,7 @@ using namespace muse::mpe;
 static constexpr uint32_t ctrl_on = 127;
 static constexpr uint32_t ctrl_off = 0;
 
-void FluidSequencer::init(const PlaybackSetupData &setup_data, const std::optional<midi::Program> &program_override,
+void FluidSequencer::init(const PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
                           bool use_dynamic_events, const channel_t max_channels) {
 
     channels_.init(setup_data, program_override, max_channels);
@@ -472,7 +472,7 @@ tuning_t FluidSequencer::note_tuning(const mpe::pitch_level_t nominal_pitch_leve
 }
 
 velocity_t FluidSequencer::note_velocity(const mpe::NoteRecord &note, const loia::Span<const mpe::CurvePoint> expression_curve) const {
-    static constexpr midi::velocity_t max_supported_velocity = std::numeric_limits<midi::velocity_t>::max();
+    static constexpr midi::velocity_t max_supported_velocity = loia::max_value<midi::velocity_t>();
 
     if (note.velocity_override.has_value()) {
         velocity_t velocity = real_round(note.velocity_override.value() * max_supported_velocity, 0);

@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <optional>
-
 #include <loia/array.h>
+#include <loia/optional.h>
 
 #include "../types/types.h"
 #include "draw/types/painterpath.h"
@@ -156,7 +155,7 @@ private:
     bool has_source_offsets_ = false;
     loia::Array<PointF, 4> source_offsets_{};
 
-    std::optional<LegacyAbsolutePath> legacy_path_;
+    loia::Optional<LegacyAbsolutePath> legacy_path_;
 
     bool straight_ = false;
     bool wavy_ = false;

@@ -7,10 +7,10 @@
 
 #include <initializer_list>
 #include <iterator>
-#include <limits>
 #include <stdexcept>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -32,12 +32,12 @@ using Buf = loia::Vec<T>;
 namespace detail {
 template <loia::usize ElementSize>
 constexpr loia::u32 checked_total(loia::u64 size, loia::u64 count) {
-    constexpr loia::u64 limit = std::numeric_limits<loia::u32>::max();
+    constexpr loia::u64 limit = loia::max_value<loia::u32>();
     if (size > limit || count > limit - size) {
         throw StoreLimit{};
     }
     const loia::u64 total = size + count;
-    if (total > std::numeric_limits<loia::usize>::max() / ElementSize) {
+    if (total > loia::max_value<loia::usize>() / ElementSize) {
         throw StoreLimit{};
     }
     return static_cast<loia::u32>(total);

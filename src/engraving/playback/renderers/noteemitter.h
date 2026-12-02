@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <optional>
 #include <span>
 
+#include <loia/optional.h>
 #include <loia/vec.h>
 
 #include "mpe/flatevents.h"
@@ -19,7 +19,7 @@ struct BendPoint {
 
 struct BendCollector {
     loia::Vec<BendPoint> points;
-    std::optional<muse::mpe::ArticulationMap> start_articulations;
+    loia::Optional<muse::mpe::ArticulationMap> start_articulations;
 };
 
 struct NoteEmitter {

@@ -1,19 +1,19 @@
 #include "engrave/src/api/batch.h"
 
 #include <exception>
-#include <limits>
 #include <new>
 #include <stdexcept>
-#include <variant>
 
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
@@ -57,10 +57,10 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         if (steps->empty() || options.mode == EditMode::Prefix) {
             if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
         } else if (options.mode == EditMode::Atomic) {
-            if (impl_->revision == std::numeric_limits<loia::u64>::max())
+            if (impl_->revision == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
             auto &master = *impl_->project->master_score();
-            if (master.source_revision() == std::numeric_limits<loia::u64>::max())
+            if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
             if (guard.delta_rollback_eligible_) {
                 if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
@@ -230,11 +230,11 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
     auto check_property_op = [&](const Ref &ref, loia::StrView property) -> bool {
         const auto pid = pid_of(property);
         if (!is_delta_eligible_pid(pid)) return false;
-        if (std::holds_alternative<OpRef>(ref)) {
+        if (loia::holds_alternative<OpRef>(ref)) {
             // No op in a delta batch creates elements, so an OpRef will fail cleanly before mutating.
             return true;
         }
-        const auto *id = std::get_if<ElementId>(&ref);
+        const auto *id = loia::get_if<ElementId>(&ref);
         if (!id) return false;
         const auto found = resolve(master, *id);
         if (!found || !found->object) return false;
@@ -248,16 +248,16 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
 
     loia::usize layout_break_ops = 0;
     for (const auto &op : batch.ops) {
-        if (const auto *set_prop = std::get_if<SetProperty>(&op)) {
+        if (const auto *set_prop = loia::get_if<SetProperty>(&op)) {
             if (!check_property_op(set_prop->target, set_prop->property)) return {};
-        } else if (const auto *reset_prop = std::get_if<ResetProperty>(&op)) {
+        } else if (const auto *reset_prop = loia::get_if<ResetProperty>(&op)) {
             if (!check_property_op(reset_prop->target, reset_prop->property)) return {};
-        } else if (const auto *set_style = std::get_if<SetStyle>(&op)) {
+        } else if (const auto *set_style = loia::get_if<SetStyle>(&op)) {
             const auto sid = mu::engraving::MStyle::style_idx(muse::String::from_utf8(set_style->style));
             if (!is_delta_eligible_sid(sid)) return {};
-        } else if (const auto *brk = std::get_if<SetLayoutBreak>(&op)) {
+        } else if (const auto *brk = loia::get_if<SetLayoutBreak>(&op)) {
             if (++layout_break_ops > 1 || !brk->on || brk->kind == "section") return {};
-            const auto *id = std::get_if<ElementId>(&brk->measure);
+            const auto *id = loia::get_if<ElementId>(&brk->measure);
             if (!id) return {};
             const auto found = resolve(master, *id);
             if (!found || !found->object || !found->object->is_measure_base()) return {};
@@ -339,8 +339,8 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     if (state.dirty || state.rebuild_midi_mapping || !state.includes_hidden_staves || master.need_update_ticks_and_time_sig_map())
         return false;
     for (const auto &op : batch.ops) {
-        const auto *entry = std::get_if<EnterNotes>(&op);
-        if (!entry || !std::holds_alternative<RelativePosition>(entry->at) || entry->pitches.size() != 1) return false;
+        const auto *entry = loia::get_if<EnterNotes>(&op);
+        if (!entry || !loia::holds_alternative<RelativePosition>(entry->at) || entry->pitches.size() != 1) return false;
     }
     for (const auto *staff : master.staves())
         if (staff->links()) return false;
@@ -375,8 +375,8 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     loia::Vec<EntrySpan> spans;
     spans.reserve(batch.ops.size());
     for (const auto &op : batch.ops) {
-        const auto &entry = std::get<EnterNotes>(op);
-        const auto &at = std::get<RelativePosition>(entry.at);
+        const auto &entry = loia::get<EnterNotes>(op);
+        const auto &at = loia::get<RelativePosition>(entry.at);
         if (at.measure.index < 0 || static_cast<loia::usize>(at.measure.index) >= measures.size() || at.staff < 0 ||
             static_cast<loia::usize>(at.staff) >= master.nstaves() || at.voice != 0 || at.offset.num < 0 || entry.duration.num <= 0)
             return false;
@@ -426,24 +426,24 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
 
 Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector selector) const {
     const auto prepare = [&]() -> Result<Target> {
-        if (const auto *made = std::get_if<OpRef>(&ref)) {
+        if (const auto *made = loia::get_if<OpRef>(&ref)) {
             if (made->op >= op_) {
                 return fail(ErrorCode::INVALID_ARGUMENT,
                             loia::format("an OpRef names operation {}, which does not run before this one", made->op));
             }
             return Target{*made, field};
         }
-        if (const auto *index = std::get_if<MeasureIndex>(&ref)) {
+        if (const auto *index = loia::get_if<MeasureIndex>(&ref)) {
             if (selector != Selector::MEASURE) return fail(ErrorCode::INVALID_ARGUMENT, "a measure index is not accepted here");
             if (index->index < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the measure index must be nonnegative");
             return Target{*index, field};
         }
-        if (const auto *index = std::get_if<StaffIndex>(&ref)) {
+        if (const auto *index = loia::get_if<StaffIndex>(&ref)) {
             if (selector != Selector::STAFF) return fail(ErrorCode::INVALID_ARGUMENT, "a staff index is not accepted here");
             if (index->index < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the staff index must be nonnegative");
             return Target{*index, field};
         }
-        if (const auto *position = std::get_if<RelativePosition>(&ref)) {
+        if (const auto *position = loia::get_if<RelativePosition>(&ref)) {
             if (selector != Selector::POSITION) return fail(ErrorCode::INVALID_ARGUMENT, "a relative position is not accepted here");
             if (position->measure.index < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the measure index must be nonnegative");
             if (position->staff < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the staff index must be nonnegative");
@@ -452,10 +452,10 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
                 return fail(ErrorCode::INVALID_ARGUMENT, "offset must be a nonnegative fraction representable by the engine");
             return Target{*position, field};
         }
-        if (const auto *address = std::get_if<Address>(&ref)) {
+        if (const auto *address = loia::get_if<Address>(&ref)) {
             if (selector == Selector::MEASURE || selector == Selector::STAFF)
                 return fail(ErrorCode::INVALID_ARGUMENT, "an address cannot name a measure or staff");
-            const auto *segment = std::get_if<SegmentAddress>(address);
+            const auto *segment = loia::get_if<SegmentAddress>(address);
             if (!segment) {
                 const auto found = resolve(master_, *address);
                 if (!found) return loia::Unexpected(found.error());
@@ -471,7 +471,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
             return Target{*segment, field};
         }
-        const auto id = std::get<ElementId>(ref);
+        const auto id = loia::get<ElementId>(ref);
         const auto found = resolve(master_, id);
         if (!found) return loia::Unexpected(found.error());
         if (auto allowed = check_scope(*found->object); !allowed) return loia::Unexpected(allowed.error());
@@ -481,9 +481,9 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
 }
 
 Result<Target> EditContext::position_target(const EditAddress &at, bool chord_rest_only) const {
-    if (const auto *relative = std::get_if<RelativePosition>(&at)) return target(*relative, "at", Selector::POSITION);
-    const auto &address = std::get<Address>(at);
-    const auto *segment = std::get_if<SegmentAddress>(&address);
+    if (const auto *relative = loia::get_if<RelativePosition>(&at)) return target(*relative, "at", Selector::POSITION);
+    const auto &address = loia::get<Address>(at);
+    const auto *segment = loia::get_if<SegmentAddress>(&address);
     if (!segment || (chord_rest_only && segment->kind != "ChordRest"))
         return fail(ErrorCode::INVALID_ARGUMENT,
                     chord_rest_only ? "at: a ChordRest segment address is required" : "at: a segment address is required");
@@ -491,7 +491,7 @@ Result<Target> EditContext::position_target(const EditAddress &at, bool chord_re
 }
 
 Result<Target> EditContext::position_target(const EntryAddress &at) const {
-    return std::visit([this](const auto &value) { return position_target(EditAddress{value}, true); }, at);
+    return loia::visit([this](const auto &value) { return position_target(EditAddress{value}, true); }, at);
 }
 
 Result<void> EditContext::check_scope(const EngravingObject &object) const {
@@ -510,7 +510,7 @@ Result<mu::engraving::Measure *> EditContext::measure_at(MeasureIndex index) con
 
 Result<Position> EditContext::position(const Target &target) const {
     const auto locate = [&]() -> Result<Position> {
-        if (const auto *address = std::get_if<SegmentAddress>(&target.ref)) {
+        if (const auto *address = loia::get_if<SegmentAddress>(&target.ref)) {
             const auto measure = segment_measure(master_, *address);
             if (!measure) return loia::Unexpected(measure.error());
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
@@ -521,7 +521,7 @@ Result<Position> EditContext::position(const Target &target) const {
             return Position{*address, *measure};
         }
 
-        const auto &relative = std::get<RelativePosition>(target.ref);
+        const auto &relative = loia::get<RelativePosition>(target.ref);
         const auto measure = measure_at(relative.measure);
         if (!measure) return loia::Unexpected(measure.error());
         if (const auto staves = (*measure)->score()->nstaves(); static_cast<loia::usize>(relative.staff) >= staves)
@@ -547,7 +547,7 @@ Result<Position> EditContext::position(const Target &target) const {
 
 Result<mu::engraving::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
     const auto locate = [&]() -> Result<mu::engraving::Segment *> {
-        const bool relative = std::holds_alternative<RelativePosition>(target.ref);
+        const bool relative = loia::holds_alternative<RelativePosition>(target.ref);
         bool ambiguous = false;
         auto *segment = find_segment(*position.measure, position.address, &ambiguous);
         if (ambiguous)
@@ -597,18 +597,18 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
         return found->segment;
     }
     const auto locate = [&]() -> Result<EngravingObject *> {
-        if (const auto *measure = std::get_if<MeasureIndex>(&target.ref)) {
+        if (const auto *measure = loia::get_if<MeasureIndex>(&target.ref)) {
             const auto found = measure_at(*measure);
             if (!found) return loia::Unexpected(found.error());
             return *found;
         }
-        if (const auto *staff = std::get_if<StaffIndex>(&target.ref)) {
+        if (const auto *staff = loia::get_if<StaffIndex>(&target.ref)) {
             auto &score = scoped_score_ ? *scoped_score_ : master_;
             if (static_cast<loia::usize>(staff->index) >= score.nstaves())
                 return past_end(PositionError::Kind::STAFF, staff->index, score.nstaves(), ErrorCode::EDIT_REJECTED);
             return score.staff(staff->index);
         }
-        if (const auto *made = std::get_if<OpRef>(&target.ref)) {
+        if (const auto *made = loia::get_if<OpRef>(&target.ref)) {
             const auto &list = created_[made->op];
             if (made->item >= list.size()) {
                 return fail(ErrorCode::INVALID_ARGUMENT,
@@ -625,7 +625,7 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
             if (auto *object = master_.eid_register()->live_item(target.handle)) return object;
             return fail(ErrorCode::STALE_HANDLE, "the prepared source element is no longer live");
         }
-        const auto again = resolve(master_, std::get<ElementId>(target.ref));
+        const auto again = resolve(master_, loia::get<ElementId>(target.ref));
         if (!again) return loia::Unexpected(again.error());
         return again->object;
     };
@@ -698,7 +698,7 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
         context_.op_ = i;
-        auto step = std::visit(
+        auto step = loia::visit(
             [this](const auto &op) -> Result<Step> {
                 using Operation = loia::remove_cvref_t<decltype(op)>;
                 if constexpr (requires_master_score<Operation>) {
@@ -765,7 +765,7 @@ void EditDeltaLog::rollback(MasterScore &master) {
     loia::Vec<mu::engraving::Score *> style_scores;
     bool broke_automation = false;
     for (loia::usize idx = entries.size(); idx > 0; --idx) {
-        std::visit(
+        loia::visit(
             [&](const auto &entry) {
                 using T = loia::decay_t<decltype(entry)>;
                 if constexpr (loia::SameAs<T, PropertyDelta>) {
@@ -822,7 +822,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     auto &document = DocumentAccess::impl(document_);
     EditResult result{.revision = document.revision};
     if (steps.empty()) return result;
-    if (document.revision == std::numeric_limits<loia::u64>::max()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
+    if (document.revision == loia::max_value<loia::u64>()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
     auto &master = context_.master();
     auto *manager = master.transaction_manager();
     auto &registry = *master.eid_register();

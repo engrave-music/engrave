@@ -2,11 +2,11 @@
 #include "flatevents.h"
 
 #include <cmath>
-#include <limits>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/fn.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 
@@ -96,8 +96,8 @@ Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations
 
     const float ratio = static_cast<float>(average_pitch_range) / static_cast<float>(pitch_level_step);
     const float pattern_unit_ratio = pitch_level_step / static_cast<float>(one_percent);
-    constexpr double min_level = std::numeric_limits<pitch_level_t>::min();
-    constexpr double max_level = std::numeric_limits<pitch_level_t>::max();
+    constexpr double min_level = loia::min_value<pitch_level_t>();
+    constexpr double max_level = loia::max_value<pitch_level_t>();
     const auto scale = [=](pitch_level_t value) {
         return static_cast<pitch_level_t>(
             loia::clamp(real_round(static_cast<float>(value) * ratio * pattern_unit_ratio, 0), min_level, max_level));
@@ -124,8 +124,8 @@ Span append_expression_curve(TrackEvents &track, const NoteEmitInput &input, con
     }
 
     const double ratio = actual_dynamic_level / articulation_dynamic_level;
-    constexpr double min_level = std::numeric_limits<dynamic_level_t>::min();
-    constexpr double max_level = std::numeric_limits<dynamic_level_t>::max();
+    constexpr double min_level = loia::min_value<dynamic_level_t>();
+    constexpr double max_level = loia::max_value<dynamic_level_t>();
     const auto scale = [=](dynamic_level_t value) {
         return static_cast<dynamic_level_t>(loia::clamp(real_round(value * ratio, 0), min_level, max_level));
     };

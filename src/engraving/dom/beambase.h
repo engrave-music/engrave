@@ -22,6 +22,8 @@
 #ifndef MU_ENGRAVING_BEAMBASE_H
 #define MU_ENGRAVING_BEAMBASE_H
 
+#include <loia/optional.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -149,8 +151,8 @@ public:
         const Beam *beam = nullptr;
         const TremoloTwoChord *trem = nullptr;
         bool up = false;
-        std::optional<bool> computed_up;
-        std::optional<int> effective_cross_staff_move;
+        loia::Optional<bool> computed_up;
+        loia::Optional<int> effective_cross_staff_move;
         Fraction tick = Fraction(0, 1);
         double spatium = 0.;
         PointF start_anchor;

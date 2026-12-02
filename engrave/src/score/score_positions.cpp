@@ -3,11 +3,11 @@
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).
 #include "score_positions.h"
 
-#include <cmath>
-#include <limits>
 #include <stdexcept>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/masterscore.h"
@@ -23,7 +23,7 @@ namespace {
 using namespace mu::engraving;
 
 int checked_int(double value) {
-    if (!std::isfinite(value) || value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
+    if (!loia::is_finite(value) || value < loia::min_value<int>() || value > loia::max_value<int>())
         throw std::runtime_error("Position value exceeds supported integer range");
     return static_cast<int>(value);
 }

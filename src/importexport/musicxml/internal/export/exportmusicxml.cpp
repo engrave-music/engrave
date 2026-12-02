@@ -35,9 +35,11 @@
 
 #include "exportmusicxml.h"
 
+#include <algorithm>
 #include <cassert>
 #include <math.h>
-#include <optional>
+
+#include <loia/optional.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -4345,10 +4347,10 @@ static void part_group_start(XmlWriter &xml, int number, const BracketItem *cons
 //---------------------------------------------------------
 //   findMetronome
 //---------------------------------------------------------
-static std::optional<std::u16string_view> after_metronome_equals(std::u16string_view text) {
+static loia::Optional<std::u16string_view> after_metronome_equals(std::u16string_view text) {
     text = muse::textscan::trim_ascii_start(text);
     if (text.empty() || text.front() != u'=') {
-        return std::nullopt;
+        return loia::nullopt;
     }
     return muse::textscan::trim_ascii_start(text.substr(1));
 }

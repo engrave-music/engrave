@@ -26,7 +26,9 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
-#include <optional>
+
+#include <loia/limits.h>
+#include <loia/optional.h>
 
 #include "accidentalslayout.h"
 #include "arpeggiolayout.h"
@@ -1487,8 +1489,8 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
         const int delta = top_to_bottom ? -1 : 1;
         std::vector<LedgerLineData> vec_lines;
         double hw = 0.0;
-        double min_x = std::numeric_limits<double>::max();
-        double max_x = std::numeric_limits<double>::min();
+        double min_x = loia::max_value<double>();
+        double max_x = loia::min_positive<double>();
         int min_line = 0;
         int max_line = line_below;
 
@@ -2115,7 +2117,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // A lone voice keeps the place layout gave it. Each further baseline clears the previous
     // voice's reach below and its own reach above, starting at the top voice's unshifted
     // baseline.
-    std::array<std::optional<double>, voice_count> band_target_top{};
+    std::array<loia::Optional<double>, voice_count> band_target_top{};
     if (std::ranges::count_if(groups_by_voice, [](const auto &groups) { return !groups.empty(); }) >= 2) {
         double next_baseline = DBL_MAX;
         for (EngravingItem *e : groups_by_voice[top_voice].front()) {
@@ -2138,7 +2140,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 
     std::vector<Segment *> shifted_segments;
     for (voice_idx_t voice = 0; voice < voice_count; ++voice) {
-        const std::optional<double> target_top = band_target_top[voice];
+        const loia::Optional<double> target_top = band_target_top[voice];
         for (const std::vector<EngravingItem *> &segment_items : groups_by_voice[voice]) {
             double top = DBL_MAX;
             for (EngravingItem *e : segment_items) {

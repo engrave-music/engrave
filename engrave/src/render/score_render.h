@@ -1,7 +1,6 @@
 #pragma once
 
-#include <atomic>
-
+#include <loia/atomic.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -43,8 +42,8 @@ struct PngRaster {
     // Deflates the page and releases the surface; stops when shared_bytes + chunk
     // exceeds max_bytes or shared_stop becomes true, and throws std::runtime_error
     // on a Cairo failure.
-    EncodedPage encode(loia::Optional<loia::u64> max_bytes = {}, std::atomic<loia::u64> *shared_bytes = nullptr,
-                       const std::atomic<bool> *shared_stop = nullptr);
+    EncodedPage encode(loia::Optional<loia::u64> max_bytes = {}, loia::Atomic<loia::u64> *shared_bytes = nullptr,
+                       const loia::Atomic<bool> *shared_stop = nullptr);
 
     int page = 0, dpi = 0;
     double raster_seconds = 0, encode_seconds = 0;

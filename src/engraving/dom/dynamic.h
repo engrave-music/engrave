@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "textbase.h"
 
 namespace muse::draw {
@@ -62,7 +64,7 @@ public:
     Dynamic(const Dynamic &);
 
     struct LayoutData : TextBase::LayoutData {
-        std::optional<PlacementV> voice_placement;
+        loia::Optional<PlacementV> voice_placement;
     };
     DECLARE_LAYOUTDATA_METHODS(Dynamic)
 

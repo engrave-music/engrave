@@ -6,9 +6,12 @@
 // upstream's beam_data/jianpuBeam.mscx.
 
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/tuple.h>
 #include <loia/vec.h>
 
 #include "draw/fontmetrics.h"
@@ -140,7 +143,13 @@ TEST(Jianpu, AugmentationAndDiminutionLinesFollowTheDuration) {
 
     // A dot of a quarter or more is a line; a smaller one stays a dot. A dotted half is
     // "- -", a double-dotted half "- -" and a dot for the remaining eighth.
-    const std::tuple<DurationType, int, int> residual[] = {
+    struct ResidualCase {
+        DurationType type;
+        int dots;
+        int left;
+    };
+
+    const ResidualCase residual[] = {
         {DurationType::V_EIGHTH, 1, 1}, {DurationType::V_QUARTER, 1, 1}, {DurationType::V_QUARTER, 2, 2}, {DurationType::V_HALF, 1, 0},
         {DurationType::V_HALF, 2, 1},   {DurationType::V_WHOLE, 2, 0},   {DurationType::V_WHOLE, 3, 1},   {DurationType::V_BREVE, 0, 0},
     };
@@ -387,7 +396,7 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
                 EXPECT_TRUE(note->jianpu_accidental().is_empty());
                 EXPECT_TRUE(!note->accidental() || note->accidental()->ldata()->is_skip_draw());
                 const int octave = c_major_octave(note->pitch());
-                ASSERT_EQ(note->jianpu_octave_dots().size(), size_t(std::abs(octave))) << note->pitch();
+                ASSERT_EQ(note->jianpu_octave_dots().size(), size_t(loia::abs(octave))) << note->pitch();
                 for (const JianpuOctaveDot *dot : note->jianpu_octave_dots()) {
                     ++dotted;
                     EXPECT_EQ(dot->ldata()->above, octave > 0);
@@ -424,7 +433,7 @@ TEST(Jianpu, ChordDigitsStackHighestOnTopInOneColumn) {
     auto *chord = to_chord(chord_rests(master, 0).front());
     ASSERT_EQ(chord->notes().size(), 3u);
     const double x = chord->notes().front()->x();
-    double above = std::numeric_limits<double>::max();
+    double above = loia::max_value<double>();
     for (const Note *note : chord->notes()) {
         EXPECT_DOUBLE_EQ(note->x(), x);
         // notes() runs from low to high pitch; each digit sits above the previous one.
@@ -664,7 +673,7 @@ TEST(Jianpu, RestsInABeamGroupKeepTheirOwnUnderlines) {
     auto &master = master_of(**document);
     render(**document);
 
-    using Segments = std::vector<std::tuple<int, int, int>>;
+    using Segments = std::vector<loia::Tuple<int, int, int>>;
     const auto segments = [&](Fraction tick) {
         Segments result;
         const Beam *beam = chord_rest_at(master, tick)->beam();
@@ -1559,8 +1568,15 @@ TEST(Jianpu, KeyEditsKeepTheScoreKeyMode) {
     render(**document);
     ASSERT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "6=B");
     const auto id = engine_id(*keysig);
+
     // Three sharps are F# minor, four C# minor.
-    for (const auto &[property, key, label] : {std::tuple{"concertKey", 3, "6=F♯"}, std::tuple{"actualKey", 4, "6=C♯"}}) {
+    struct KeyCase {
+        const char *property;
+        int key;
+        const char *label;
+    };
+
+    for (const auto &[property, key, label] : {KeyCase{"concertKey", 3, "6=F♯"}, KeyCase{"actualKey", 4, "6=C♯"}}) {
         SCOPED_TRACE(property);
         const auto edited =
             (*document)->edit(engrave::Batch{.ops = loia::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});

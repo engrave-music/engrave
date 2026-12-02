@@ -21,6 +21,7 @@
 #include <loia/fmt.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "core_test_env.h"
@@ -221,11 +222,11 @@ TEST(ValueCodec, RoundTripsEveryType) {
     int opaque = 0;
     for (const PType type : all_types()) {
         if (type == PType::UNDEFINED) {
-            EXPECT_TRUE(std::holds_alternative<std::monostate>(engrave::api::to_value(type, PropertyValue())));
+            EXPECT_TRUE(loia::holds_alternative<loia::Monostate>(engrave::api::to_value(type, PropertyValue())));
             continue;
         }
         if (engrave::api::kind_of(type) == ValueKind::OPAQUE) {
-            EXPECT_TRUE(std::holds_alternative<Opaque>(engrave::api::to_value(type, opaque_sample(type)))) << int(type);
+            EXPECT_TRUE(loia::holds_alternative<Opaque>(engrave::api::to_value(type, opaque_sample(type)))) << int(type);
             ++opaque;
             continue;
         }
@@ -366,7 +367,7 @@ TEST(Describe, StylesCoverEveryStyleId) {
         const auto &style = styles[i];
         EXPECT_TRUE(names.insert(std::string(style.name.data(), style.name.size())).second) << "duplicate style " << style.name.c_str();
         EXPECT_FALSE(style.name.empty());
-        if (std::holds_alternative<std::monostate>(style.default_value)) continue;
+        if (loia::holds_alternative<loia::Monostate>(style.default_value)) continue;
         ++with_value;
         EXPECT_EQ(style.kind, engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
         EXPECT_EQ(style.unit, engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
@@ -423,8 +424,8 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
                 continue;
             }
             const Value mapped = engrave::api::to_value(mu::engraving::property_type(pid), value);
-            EXPECT_FALSE(std::holds_alternative<std::monostate>(mapped)) << type.type.c_str() << " / " << prop.name.c_str();
-            if (const auto *token = std::get_if<Enum>(&mapped); token && !prop.enum_tokens.empty()) {
+            EXPECT_FALSE(loia::holds_alternative<loia::Monostate>(mapped)) << type.type.c_str() << " / " << prop.name.c_str();
+            if (const auto *token = loia::get_if<Enum>(&mapped); token && !prop.enum_tokens.empty()) {
                 EXPECT_TRUE(contains(prop.enum_tokens, token->token))
                     << type.type.c_str() << " / " << prop.name.c_str() << ": token '" << token->token.c_str() << "' is not in the table";
             }

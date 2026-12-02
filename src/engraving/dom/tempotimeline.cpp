@@ -26,7 +26,8 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
-#include <limits>
+
+#include <loia/limits.h>
 
 #include "automation/tempovalues.h"
 #include "global/log.h"
@@ -76,13 +77,13 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
     auto authored_hint = authored.begin();
 
     for (auto it = std::next(tempo_curve.begin()); it != tempo_curve.end(); ++it) {
-        if (!std::holds_alternative<AutomationPoint::ExplicitArrival>(it->second.value.in_value)) {
+        if (!loia::holds_alternative<AutomationPoint::ExplicitArrival>(it->second.value.in_value)) {
             current_norm = it->second.value.out_value;
             continue;
         }
 
-        const std::optional<AutomationPoint::Ease> point_ease = ease(it->second);
-        const real_t arrival_norm = muse::mpe::resolve_in_value(it->second.value, std::nullopt);
+        const loia::Optional<AutomationPoint::Ease> point_ease = ease(it->second);
+        const real_t arrival_norm = muse::mpe::resolve_in_value(it->second.value, loia::nullopt);
         const bool is_flat = (!point_ease || point_ease->is_none()) && muse::real_is_equal(arrival_norm.raw(), current_norm.raw());
         if (is_flat) {
             anchor_u_tick = it->first;
@@ -219,8 +220,7 @@ int TempoTimeline::utime2utick(double time) const {
         return from.utick;
     }
     const double tick = static_cast<double>(from.utick) + std::round(delta);
-    return static_cast<int>(
-        std::clamp(tick, static_cast<double>(std::numeric_limits<int>::min()), static_cast<double>(std::numeric_limits<int>::max())));
+    return static_cast<int>(std::clamp(tick, static_cast<double>(loia::min_value<int>()), static_cast<double>(loia::max_value<int>())));
 }
 
 BeatsPerSecond TempoTimeline::tempo(int utick) const {

@@ -1,11 +1,11 @@
-#include <atomic>
 #include <cstdio>
 #include <exception>
-#include <limits>
 
 #include <loia/algo.h>
+#include <loia/atomic.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -89,7 +89,7 @@ struct PngEncoders {
     }
 
     void stop_and_join() {
-        stop.store(true, std::memory_order_relaxed);
+        stop.store(true, loia::MemoryOrder::Relaxed);
         shared.lock().unlock();
         work.notify_all();
         for (auto &thread : threads) thread.join();
@@ -102,8 +102,8 @@ struct PngEncoders {
             music::PngRaster raster;
             {
                 auto guard = shared.lock();
-                work.wait(guard, [&](const Shared &s) { return stop.load(std::memory_order_relaxed) || s.closed || !s.queue.empty(); });
-                if (stop.load(std::memory_order_relaxed) || guard->queue.empty()) return;
+                work.wait(guard, [&](const Shared &s) { return stop.load(loia::MemoryOrder::Relaxed) || s.closed || !s.queue.empty(); });
+                if (stop.load(loia::MemoryOrder::Relaxed) || guard->queue.empty()) return;
                 raster = loia::move(guard->queue.front());
                 guard->queue.erase(guard->queue.begin());
             }
@@ -129,11 +129,11 @@ struct PngEncoders {
                 guard->in_flight_bytes -= bytes;
                 if (failure) {
                     if (!guard->error) guard->error = loia::move(failure);
-                    stop.store(true, std::memory_order_relaxed);
+                    stop.store(true, loia::MemoryOrder::Relaxed);
                 } else if (status == music::PngRaster::EncodeStatus::LIMIT_EXCEEDED) {
                     guard->limit_exceeded = true;
-                    stop.store(true, std::memory_order_relaxed);
-                } else if (status == music::PngRaster::EncodeStatus::OK && !stop.load(std::memory_order_relaxed)) {
+                    stop.store(true, loia::MemoryOrder::Relaxed);
+                } else if (status == music::PngRaster::EncodeStatus::OK && !stop.load(loia::MemoryOrder::Relaxed)) {
                     guard->encoded[index] = loia::move(page_bytes);
                     guard->encode_seconds[index] = seconds;
                 }
@@ -147,8 +147,8 @@ struct PngEncoders {
     loia::CondVar work;
     muse::PollWait progress;
     loia::Vec<loia::Thread> threads;
-    std::atomic<bool> stop{false};
-    std::atomic<loia::u64> encoded_bytes{0};
+    loia::Atomic<bool> stop{false};
+    loia::Atomic<loia::u64> encoded_bytes{0};
 };
 
 // Empty when no worker thread could start.
@@ -178,7 +178,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
         return true;
     };
     for (loia::i32 page = first; page <= last; ++page) {
-        if (encoders.stop.load(std::memory_order_relaxed)) break;
+        if (encoders.stop.load(loia::MemoryOrder::Relaxed)) break;
         backend.page = page;
         auto raster = music::rasterize_png(context, &score, backend);
         if (!raster) return loia::Unexpected(loia::move(raster.error()));
@@ -331,7 +331,7 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
     bool limit_exceeded = false;
     const auto count = [&](loia::usize amount, loia::usize &items) {
         if (cancelled()) return false;
-        const auto limit = capture.max_bytes.value_or(std::numeric_limits<loia::u64>::max());
+        const auto limit = capture.max_bytes.value_or(loia::max_value<loia::u64>());
         if (bytes > limit || amount > limit - bytes) {
             limit_exceeded = true;
             return false;

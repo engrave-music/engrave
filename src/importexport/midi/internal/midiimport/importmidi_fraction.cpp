@@ -22,7 +22,8 @@
 #include "importmidi_fraction.h"
 
 #include <cassert>
-#include <limits>
+
+#include <loia/limits.h>
 
 #include "engraving/dom/mscore.h"
 
@@ -37,33 +38,33 @@ namespace mu::iex::midi {
 
 bool is_addition_overflow(int a, int b) // a + b
 {
-    return (b > 0 && a > (std::numeric_limits<int>::max() - b)) || (b < 0 && a < std::numeric_limits<int>::min() - b);
+    return (b > 0 && a > (loia::max_value<int>() - b)) || (b < 0 && a < loia::min_value<int>() - b);
 }
 
 bool is_subtraction_overflow(int a, int b) // a - b
 {
-    return (b > 0 && a < std::numeric_limits<int>::min() + b) || (b < 0 && a > std::numeric_limits<int>::max() + b);
+    return (b > 0 && a < loia::min_value<int>() + b) || (b < 0 && a > loia::max_value<int>() + b);
 }
 
 bool is_multiplication_overflow(int a, int b) // a * b
 {
     if (a > 0) {
         if (b > 0) {
-            if (a > std::numeric_limits<int>::max() / b) {
+            if (a > loia::max_value<int>() / b) {
                 return true;
             }
         } else {
-            if (b < std::numeric_limits<int>::min() / a) {
+            if (b < loia::min_value<int>() / a) {
                 return true;
             }
         }
     } else {
         if (b > 0) {
-            if (a < std::numeric_limits<int>::min() / b) {
+            if (a < loia::min_value<int>() / b) {
                 return true;
             }
         } else {
-            if (a != 0 && b < std::numeric_limits<int>::max() / a) {
+            if (a != 0 && b < loia::max_value<int>() / a) {
                 return true;
             }
         }
@@ -74,17 +75,17 @@ bool is_multiplication_overflow(int a, int b) // a * b
 
 bool is_division_overflow(int a, int b) // a / b
 {
-    return (b == 0) || ((a == std::numeric_limits<int>::min()) && (b == -1));
+    return (b == 0) || ((a == loia::min_value<int>()) && (b == -1));
 }
 
 bool is_remainder_overflow(int a, int b) // a % b
 {
-    return (b == 0) || ((a == std::numeric_limits<int>::min()) && (b == -1));
+    return (b == 0) || ((a == loia::min_value<int>()) && (b == -1));
 }
 
 bool is_unary_negation_overflow(int a) // -a
 {
-    return a == std::numeric_limits<int>::min();
+    return a == loia::min_value<int>();
 }
 
 #endif

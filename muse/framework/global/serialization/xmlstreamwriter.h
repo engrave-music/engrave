@@ -24,9 +24,9 @@
 
 #include <string>
 #include <string_view>
-#include <variant>
 
 #include <loia/box.h>
+#include <loia/variant.h>
 
 #include "global/io/iodevice.h"
 #include "global/types/string.h"
@@ -47,8 +47,8 @@ struct XmlStreamWriter {
     void set_round_trip_doubles(bool round_trip_doubles);
     bool round_trip_doubles() const;
 
-    using Value = std::variant<std::monostate, int, unsigned int, signed long int, unsigned long int, signed long long, unsigned long long,
-                               double, const char *, std::string_view, String>;
+    using Value = loia::Variant<loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long,
+                                unsigned long long, double, const char *, std::string_view, String>;
     using Attribute = std::pair<std::string_view, Value>;
     using Attributes = std::vector<Attribute>;
 

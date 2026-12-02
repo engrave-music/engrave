@@ -1,63 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <cstddef>
+#include <functional>
+#include <initializer_list>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
-#include <ankerl/unordered_dense.h>
+#include <loia/hash.h>
+#include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
-
-namespace ankerl::unordered_dense {
-
-template <>
-struct hash<loia::StrView> {
-    using is_avalanching = void;
-
-    [[nodiscard]] auto operator()(loia::StrView sv) const noexcept -> std::uint64_t {
-        return detail::hash_bytes(sv.size() ? sv.data() : "", sv.size());
-    }
-};
-
-template <>
-struct hash<loia::String> {
-    using is_avalanching = void;
-
-    [[nodiscard]] auto operator()(const loia::String &s) const noexcept -> std::uint64_t { return detail::hash_bytes(s.data(), s.size()); }
-};
-
-} // namespace ankerl::unordered_dense
+#include <loia/types.h>
+#include <loia/utility.h>
 
 namespace muse {
 
-template <class Key>
-using Hash = ankerl::unordered_dense::hash<Key>;
+namespace detail {
 
-// Transparent hash and equality for loia::String / loia::StrView / std::string / std::string_view / non-null C-string lookups.
-struct TransparentStringHash {
-    using is_transparent = void;
+template <class Key>
+concept LoiaHashable = loia::is_default_constructible_v<loia::Hash<loia::remove_cv_t<Key>>> &&
+                       requires(const loia::Hash<loia::remove_cv_t<Key>> &h, const Key &v) {
+                           { h(v) } -> loia::ConvertibleTo<loia::u64>;
+                       };
+
+} // namespace detail
+
+template <class Key, class Enable = void>
+struct Hash : std::hash<Key> {};
+
+template <class Key>
+struct Hash<Key, loia::enable_if_t<detail::LoiaHashable<Key>>> : loia::Hash<Key> {};
+
+template <class A, class B>
+struct Hash<std::pair<A, B>> {
     using is_avalanching = void;
 
-    [[nodiscard]] std::size_t operator()(loia::StrView sv) const noexcept {
-        return ankerl::unordered_dense::detail::hash_bytes(sv.size() ? sv.data() : "", sv.size());
+    [[nodiscard]] constexpr loia::u64 operator()(const std::pair<A, B> &p) const
+        noexcept(noexcept(Hash<loia::remove_cv_t<A>>{}(p.first)) && noexcept(Hash<loia::remove_cv_t<B>>{}(p.second))) {
+        return loia::hash_combine(static_cast<loia::u64>(Hash<loia::remove_cv_t<A>>{}(p.first)),
+                                  static_cast<loia::u64>(Hash<loia::remove_cv_t<B>>{}(p.second)));
     }
 };
 
-struct TransparentStringEqual {
-    using is_transparent = void;
-
-    [[nodiscard]] constexpr bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
-};
+using TransparentStringHash = loia::TransparentStrHash;
+using TransparentStringEqual = loia::TransparentStrEqual;
 
 template <class Key>
-struct KeyEqual {
-    [[nodiscard]] constexpr bool operator()(const Key &a, const Key &b) const noexcept(noexcept(a == b)) { return a == b; }
-};
+using KeyEqual = loia::EqualTo<Key>;
 
 template <class Key>
-inline constexpr bool is_string_key_v =
-    loia::SameAs<Key, loia::String> || loia::SameAs<Key, loia::StrView> || loia::SameAs<Key, std::string>;
+inline constexpr bool is_string_key_v = loia::SameAs<Key, loia::String> || loia::SameAs<Key, loia::StrView> ||
+                                        loia::SameAs<Key, std::string> || loia::SameAs<Key, std::string_view>;
 
 template <class Key>
 using DefaultHash = loia::conditional_t<is_string_key_v<Key>, TransparentStringHash, Hash<Key>>;
@@ -65,16 +61,358 @@ using DefaultHash = loia::conditional_t<is_string_key_v<Key>, TransparentStringH
 template <class Key>
 using DefaultKeyEqual = loia::conditional_t<is_string_key_v<Key>, TransparentStringEqual, KeyEqual<Key>>;
 
-template <class Key, class Value, class Hash = DefaultHash<Key>, class KeyEqual = DefaultKeyEqual<Key>>
-using HashMap = ankerl::unordered_dense::map<Key, Value, Hash, KeyEqual>;
+template <class Key, class Value, class H = DefaultHash<Key>, class Eq = DefaultKeyEqual<Key>>
+class HashMap : public loia::HashMap<Key, Value, H, Eq> {
+    using Base = loia::HashMap<Key, Value, H, Eq>;
 
-template <class Key, class Hash = DefaultHash<Key>, class KeyEqual = DefaultKeyEqual<Key>>
-using HashSet = ankerl::unordered_dense::set<Key, Hash, KeyEqual>;
+public:
+    using typename Base::const_iterator;
+    using typename Base::const_pointer;
+    using typename Base::const_reference;
+    using typename Base::difference_type;
+    using typename Base::hasher;
+    using typename Base::iterator;
+    using typename Base::key_equal;
+    using typename Base::key_type;
+    using typename Base::mapped_type;
+    using typename Base::pointer;
+    using typename Base::reference;
+    using typename Base::size_type;
+    using typename Base::value_type;
 
-template <class Key, class Value, class Hash = DefaultHash<Key>, class KeyEqual = DefaultKeyEqual<Key>>
-using SegmentedHashMap = ankerl::unordered_dense::segmented_map<Key, Value, Hash, KeyEqual>;
+    using Base::Base;
+    using Base::insert;
 
-template <class Key, class Hash = DefaultHash<Key>, class KeyEqual = DefaultKeyEqual<Key>>
-using SegmentedHashSet = ankerl::unordered_dense::segmented_set<Key, Hash, KeyEqual>;
+    HashMap() = default;
+    HashMap(const HashMap &) = default;
+    HashMap(HashMap &&) = default;
+    HashMap &operator=(const HashMap &) = default;
+    HashMap &operator=(HashMap &&) = default;
+
+    HashMap(std::initializer_list<value_type> init, size_type bucket_count = 0, const hasher &hash = hasher(),
+            const key_equal &eq = key_equal())
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+        : Base(bucket_count, hash, eq) {
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    HashMap &operator=(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+    {
+        this->clear();
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+        return *this;
+    }
+
+    void insert(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+    {
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    [[nodiscard]] mapped_type &at(const key_type &k) [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::HashMap::at");
+        }
+        return it->second;
+    }
+
+    [[nodiscard]] const mapped_type &at(const key_type &k) const [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::HashMap::at");
+        }
+        return it->second;
+    }
+
+    template <class KArg>
+        requires(loia::is_transparent_v<hasher> && loia::is_transparent_v<key_equal> &&
+                 !loia::SameAs<loia::remove_cvref_t<KArg>, key_type> && requires(const Base &b, const KArg &k) { b.find(k); })
+    [[nodiscard]] mapped_type &at(const KArg &k) [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::HashMap::at");
+        }
+        return it->second;
+    }
+
+    template <class KArg>
+        requires(loia::is_transparent_v<hasher> && loia::is_transparent_v<key_equal> &&
+                 !loia::SameAs<loia::remove_cvref_t<KArg>, key_type> && requires(const Base &b, const KArg &k) { b.find(k); })
+    [[nodiscard]] const mapped_type &at(const KArg &k) const [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::HashMap::at");
+        }
+        return it->second;
+    }
+
+    friend void swap(HashMap &lhs, HashMap &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+};
+
+template <class Key, class H = DefaultHash<Key>, class Eq = DefaultKeyEqual<Key>>
+class HashSet : public loia::HashSet<Key, H, Eq> {
+    using Base = loia::HashSet<Key, H, Eq>;
+
+public:
+    using typename Base::const_iterator;
+    using typename Base::const_pointer;
+    using typename Base::const_reference;
+    using typename Base::difference_type;
+    using typename Base::hasher;
+    using typename Base::iterator;
+    using typename Base::key_equal;
+    using typename Base::key_type;
+    using typename Base::pointer;
+    using typename Base::reference;
+    using typename Base::size_type;
+    using typename Base::value_type;
+
+    using Base::Base;
+    using Base::insert;
+
+    HashSet() = default;
+    HashSet(const HashSet &) = default;
+    HashSet(HashSet &&) = default;
+    HashSet &operator=(const HashSet &) = default;
+    HashSet &operator=(HashSet &&) = default;
+
+    HashSet(std::initializer_list<value_type> init, size_type bucket_count = 0, const hasher &hash = hasher(),
+            const key_equal &eq = key_equal())
+        requires(loia::is_copy_constructible_v<value_type>)
+        : Base(bucket_count, hash, eq) {
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    HashSet &operator=(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<value_type>)
+    {
+        this->clear();
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+        return *this;
+    }
+
+    void insert(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<value_type>)
+    {
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    friend void swap(HashSet &lhs, HashSet &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+};
+
+template <class Key, class Value, class H = DefaultHash<Key>, class Eq = DefaultKeyEqual<Key>>
+class SegmentedHashMap : public loia::SegmentedHashMap<Key, Value, H, Eq> {
+    using Base = loia::SegmentedHashMap<Key, Value, H, Eq>;
+
+public:
+    using typename Base::const_iterator;
+    using typename Base::const_pointer;
+    using typename Base::const_reference;
+    using typename Base::difference_type;
+    using typename Base::hasher;
+    using typename Base::iterator;
+    using typename Base::key_equal;
+    using typename Base::key_type;
+    using typename Base::mapped_type;
+    using typename Base::pointer;
+    using typename Base::reference;
+    using typename Base::size_type;
+    using typename Base::value_type;
+
+    using Base::Base;
+    using Base::insert;
+
+    SegmentedHashMap() = default;
+    SegmentedHashMap(const SegmentedHashMap &) = default;
+    SegmentedHashMap(SegmentedHashMap &&) = default;
+    SegmentedHashMap &operator=(const SegmentedHashMap &) = default;
+    SegmentedHashMap &operator=(SegmentedHashMap &&) = default;
+
+    SegmentedHashMap(std::initializer_list<value_type> init, size_type bucket_count = 0, const hasher &hash = hasher(),
+                     const key_equal &eq = key_equal())
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+        : Base(bucket_count, hash, eq) {
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    SegmentedHashMap &operator=(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+    {
+        this->clear();
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+        return *this;
+    }
+
+    void insert(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<key_type> && loia::is_copy_constructible_v<mapped_type>)
+    {
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    [[nodiscard]] mapped_type &at(const key_type &k) [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::SegmentedHashMap::at");
+        }
+        return it->second;
+    }
+
+    [[nodiscard]] const mapped_type &at(const key_type &k) const [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::SegmentedHashMap::at");
+        }
+        return it->second;
+    }
+
+    template <class KArg>
+        requires(loia::is_transparent_v<hasher> && loia::is_transparent_v<key_equal> &&
+                 !loia::SameAs<loia::remove_cvref_t<KArg>, key_type> && requires(const Base &b, const KArg &k) { b.find(k); })
+    [[nodiscard]] mapped_type &at(const KArg &k) [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::SegmentedHashMap::at");
+        }
+        return it->second;
+    }
+
+    template <class KArg>
+        requires(loia::is_transparent_v<hasher> && loia::is_transparent_v<key_equal> &&
+                 !loia::SameAs<loia::remove_cvref_t<KArg>, key_type> && requires(const Base &b, const KArg &k) { b.find(k); })
+    [[nodiscard]] const mapped_type &at(const KArg &k) const [[clang::lifetimebound]] {
+        auto it = this->find(k);
+        if (it == this->end()) {
+            throw std::out_of_range("muse::SegmentedHashMap::at");
+        }
+        return it->second;
+    }
+
+    friend void swap(SegmentedHashMap &lhs, SegmentedHashMap &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+};
+
+template <class Key, class H = DefaultHash<Key>, class Eq = DefaultKeyEqual<Key>>
+class SegmentedHashSet : public loia::SegmentedHashSet<Key, H, Eq> {
+    using Base = loia::SegmentedHashSet<Key, H, Eq>;
+
+public:
+    using typename Base::const_iterator;
+    using typename Base::const_pointer;
+    using typename Base::const_reference;
+    using typename Base::difference_type;
+    using typename Base::hasher;
+    using typename Base::iterator;
+    using typename Base::key_equal;
+    using typename Base::key_type;
+    using typename Base::pointer;
+    using typename Base::reference;
+    using typename Base::size_type;
+    using typename Base::value_type;
+
+    using Base::Base;
+    using Base::insert;
+
+    SegmentedHashSet() = default;
+    SegmentedHashSet(const SegmentedHashSet &) = default;
+    SegmentedHashSet(SegmentedHashSet &&) = default;
+    SegmentedHashSet &operator=(const SegmentedHashSet &) = default;
+    SegmentedHashSet &operator=(SegmentedHashSet &&) = default;
+
+    SegmentedHashSet(std::initializer_list<value_type> init, size_type bucket_count = 0, const hasher &hash = hasher(),
+                     const key_equal &eq = key_equal())
+        requires(loia::is_copy_constructible_v<value_type>)
+        : Base(bucket_count, hash, eq) {
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    SegmentedHashSet &operator=(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<value_type>)
+    {
+        this->clear();
+        this->reserve(init.size());
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+        return *this;
+    }
+
+    void insert(std::initializer_list<value_type> init)
+        requires(loia::is_copy_constructible_v<value_type>)
+    {
+        for (const auto &v : init) {
+            Base::insert(v);
+        }
+    }
+
+    friend void swap(SegmentedHashSet &lhs, SegmentedHashSet &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
+};
+
+template <class Key, class Value, class H, class Eq, class Pred>
+inline loia::usize erase_if(HashMap<Key, Value, H, Eq> &c, Pred pred) {
+    return c.erase_if(loia::move(pred));
+}
+
+template <class Key, class H, class Eq, class Pred>
+inline loia::usize erase_if(HashSet<Key, H, Eq> &c, Pred pred) {
+    return c.erase_if(loia::move(pred));
+}
+
+template <class Key, class Value, class H, class Eq, class Pred>
+inline loia::usize erase_if(SegmentedHashMap<Key, Value, H, Eq> &c, Pred pred) {
+    return c.erase_if(loia::move(pred));
+}
+
+template <class Key, class H, class Eq, class Pred>
+inline loia::usize erase_if(SegmentedHashSet<Key, H, Eq> &c, Pred pred) {
+    return c.erase_if(loia::move(pred));
+}
 
 } // namespace muse
+
+namespace loia {
+
+template <class Key, class Value, class H, class Eq>
+struct IsTriviallyRelocatable<muse::HashMap<Key, Value, H, Eq>>
+    : bool_constant<is_trivially_relocatable_v<H> && is_trivially_relocatable_v<Eq>> {};
+
+template <class Key, class H, class Eq>
+struct IsTriviallyRelocatable<muse::HashSet<Key, H, Eq>> : bool_constant<is_trivially_relocatable_v<H> && is_trivially_relocatable_v<Eq>> {
+};
+
+template <class Key, class Value, class H, class Eq>
+struct IsTriviallyRelocatable<muse::SegmentedHashMap<Key, Value, H, Eq>>
+    : bool_constant<is_trivially_relocatable_v<H> && is_trivially_relocatable_v<Eq>> {};
+
+template <class Key, class H, class Eq>
+struct IsTriviallyRelocatable<muse::SegmentedHashSet<Key, H, Eq>>
+    : bool_constant<is_trivially_relocatable_v<H> && is_trivially_relocatable_v<Eq>> {};
+
+} // namespace loia

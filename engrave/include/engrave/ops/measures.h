@@ -1,9 +1,8 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/tuple.h>
 #include <loia/types.h>
 
 #include <engrave/handle.h>
@@ -73,6 +72,6 @@ struct SetRepeatBarlines {
     loia::Optional<loia::i32> count;
 };
 
-using MeasureOps = std::tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;
+using MeasureOps = loia::Tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;
 
 } // namespace engrave

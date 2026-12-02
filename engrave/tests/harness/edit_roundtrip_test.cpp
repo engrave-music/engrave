@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -8,12 +7,14 @@
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/state.h"
@@ -68,7 +69,7 @@ std::string token(engrave::Document &document, const ElementId &id, const std::s
     const auto read = document.get(id, loia::Vec<loia::String>::of(loia::String(name.data(), name.size())));
     if (!read) return "error: " + engrave::harness::to_std(read.error().message);
     if (read->size() != 1) return "error: no single value";
-    const auto *value = std::get_if<Enum>(&read->front().value);
+    const auto *value = loia::get_if<Enum>(&read->front().value);
     return value ? engrave::harness::to_std(value->token) : "error: not an enum";
 }
 
@@ -102,8 +103,8 @@ enum struct Side { ABOVE, BELOW, NEITHER };
 Side side_of_notes(const loia::Vec<ElementInfo> &elements, const ElementId &id) {
     const auto item = std::ranges::find(elements, id, &ElementInfo::id);
     if (item == elements.end() || !item->box) return Side::NEITHER;
-    double top = std::numeric_limits<double>::max();
-    double bottom = std::numeric_limits<double>::lowest();
+    double top = loia::max_value<double>();
+    double bottom = loia::lowest_value<double>();
     for (const auto &element : elements) {
         if (element.type != "Note" || element.measure_index != item->measure_index || !element.box) continue;
         top = std::min(top, element.box->y);
@@ -238,7 +239,7 @@ TEST(VoicePlacement, CreationAboveSurvivesLayoutAndNativeRoundTrip) {
             ASSERT_NE(found, layout.end());
             SCOPED_TRACE(found->type.c_str());
             ASSERT_EQ(found->props.size(), 1u);
-            EXPECT_EQ(std::get<Enum>(found->props.front().value).token, "above");
+            EXPECT_EQ(loia::get<Enum>(found->props.front().value).token, "above");
             EXPECT_FALSE(found->props.front().styled);
             EXPECT_EQ(side_of_notes(layout, element_id), Side::ABOVE);
         }
@@ -286,7 +287,7 @@ TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
     const auto dynamic = id("l_l");
     const auto before = (*document)->get(dynamic, loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(before);
-    EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
+    EXPECT_EQ(loia::get<Enum>(before->front().value).token, "above");
     EXPECT_FALSE(before->front().styled);
 
     const auto after = (*document)->query(
@@ -295,7 +296,7 @@ TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
     ASSERT_EQ(found->props.size(), 1u);
-    EXPECT_EQ(std::get<Enum>(found->props.front().value).token, "above");
+    EXPECT_EQ(loia::get<Enum>(found->props.front().value).token, "above");
     EXPECT_FALSE(found->props.front().styled);
 }
 
@@ -315,7 +316,7 @@ TEST(MismatchedTie, PitchEditOfOneTiedNoteCommitsAndWarns) {
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 1u);
     EXPECT_FALSE(result->rejection);
-    EXPECT_EQ(std::get<std::int64_t>(engrave::harness::property(**document, id("G_G"), "pitch")), 62);
+    EXPECT_EQ(loia::get<std::int64_t>(engrave::harness::property(**document, id("G_G"), "pitch")), 62);
     const auto warnings = tie_warnings(*result);
     ASSERT_EQ(warnings.size(), 1u);
     for (const auto *named : {"H_H", "G_G", "J_J"}) EXPECT_TRUE(warnings.front().contains(named)) << warnings.front();
@@ -456,7 +457,7 @@ TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
     const auto dynamic = id("l_l");
     const auto before = (*document)->get(dynamic, loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(before) << before.error().message.c_str();
-    EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
+    EXPECT_EQ(loia::get<Enum>(before->front().value).token, "above");
 
     const auto after = (*document)->query(
         {.types = loia::Vec<loia::String>::of("Dynamic"), .props = loia::Vec<loia::String>::of("placement"), .layout_boxes = true});
@@ -464,7 +465,7 @@ TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
     ASSERT_EQ(found->props.size(), 1u);
-    EXPECT_EQ(std::get<Enum>(found->props.front().value).token, "below");
+    EXPECT_EQ(loia::get<Enum>(found->props.front().value).token, "below");
 }
 
 TEST(RestLayout, ZeroLineDistanceLaysOutWithoutUndefinedConversion) {

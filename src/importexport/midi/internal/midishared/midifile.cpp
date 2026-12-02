@@ -27,6 +27,8 @@
 #include <stdexcept>
 #include <string>
 
+#include <loia/algo.h>
+
 #include "containers.h"
 #include "global/btree.h"
 #include "global/io/writebudget.h"
@@ -831,7 +833,7 @@ void MidiFile::separate_channel() {
         if (nn <= 1) {
             continue;
         }
-        std::sort(channel.begin(), channel.end());
+        loia::sort(channel.begin(), channel.end());
         // -- split --
         // insert additional tracks, assign to them found channels
         for (size_t ii = 1; ii < nn; ++ii) {

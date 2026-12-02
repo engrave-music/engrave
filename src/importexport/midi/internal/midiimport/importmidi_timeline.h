@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
@@ -204,7 +204,7 @@ private:
         ReducedFraction tick;
         uint32_t self_idx = kNullIndex;
         uint32_t generation = 0;
-        std::optional<Event> value;
+        loia::Optional<Event> value;
     };
 
     struct SlotPage {

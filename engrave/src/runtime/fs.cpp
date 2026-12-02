@@ -6,11 +6,11 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <limits>
 #include <string>
 
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 
 #ifdef _WIN32
@@ -438,7 +438,7 @@ bool is_valid_utf8(loia::StrView text) noexcept {
 Result<std::wstring> to_wide(loia::StrView utf8) {
     if (has_nul(utf8)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
     if (utf8.empty()) return std::wstring{};
-    if (utf8.size() > static_cast<loia::usize>(std::numeric_limits<int>::max())) {
+    if (utf8.size() > static_cast<loia::usize>(loia::max_value<int>())) {
         return make_errc(std::errc::invalid_argument, "path exceeds maximum length");
     }
     const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
@@ -455,7 +455,7 @@ Result<loia::String> from_wide(std::wstring_view wide) {
         return make_errc(std::errc::invalid_argument, "wide path contains NUL character");
     }
     if (wide.empty()) return loia::String{};
-    if (wide.size() > static_cast<loia::usize>(std::numeric_limits<int>::max())) {
+    if (wide.size() > static_cast<loia::usize>(loia::max_value<int>())) {
         return make_errc(std::errc::invalid_argument, "wide path exceeds maximum length");
     }
     const int needed =
@@ -1514,7 +1514,7 @@ Result<void> copy_file(loia::StrView from, loia::StrView to, bool overwrite) {
 Result<void> resize_file(loia::StrView path, loia::u64 size) {
     if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
     if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
-    if (size > static_cast<loia::u64>(std::numeric_limits<loia::i64>::max())) {
+    if (size > static_cast<loia::u64>(loia::max_value<loia::i64>())) {
         return make_errc(std::errc::invalid_argument, "resize_file size out of range");
     }
 #ifdef _WIN32
@@ -1668,7 +1668,7 @@ Result<void> File::write_all(loia::Span<const loia::u8> data) {
 
 Result<void> File::seek(loia::u64 offset) {
     if (!handle_) return make_errc(std::errc::bad_file_descriptor, "file is not open");
-    if (offset > static_cast<loia::u64>(std::numeric_limits<loia::i64>::max())) {
+    if (offset > static_cast<loia::u64>(loia::max_value<loia::i64>())) {
         return make_errc(std::errc::invalid_argument, "seek offset out of range");
     }
     errno = 0;
@@ -1726,7 +1726,7 @@ Result<loia::String> read_file_string(loia::StrView path, loia::Optional<loia::u
         if (max_bytes && *sz > *max_bytes) {
             return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
         }
-        if (*sz <= static_cast<loia::u64>(std::numeric_limits<loia::usize>::max())) {
+        if (*sz <= static_cast<loia::u64>(loia::max_value<loia::usize>())) {
             result.reserve(static_cast<loia::usize>(*sz));
         }
     }
@@ -1751,7 +1751,7 @@ Result<loia::Vec<loia::u8>> read_file_bytes(loia::StrView path, loia::Optional<l
         if (max_bytes && *sz > *max_bytes) {
             return make_errc(std::errc::file_too_large, "file exceeds maximum read limit");
         }
-        if (*sz <= static_cast<loia::u64>(std::numeric_limits<loia::usize>::max())) {
+        if (*sz <= static_cast<loia::u64>(loia::max_value<loia::usize>())) {
             result.reserve(static_cast<loia::usize>(*sz));
         }
     }

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include <loia/array.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
 #include <zlib.h>
@@ -138,9 +139,9 @@ loia::Optional<Image> decode_png(loia::Span<const loia::u8> file, loia::String &
                 case 3: predicted = (left + above) / 2; break;
                 case 4: {
                     const int estimate = left + above - upper_left;
-                    const int to_left = std::abs(estimate - left);
-                    const int to_above = std::abs(estimate - above);
-                    const int to_upper_left = std::abs(estimate - upper_left);
+                    const int to_left = loia::abs(estimate - left);
+                    const int to_above = loia::abs(estimate - above);
+                    const int to_upper_left = loia::abs(estimate - upper_left);
                     predicted = to_left <= to_above && to_left <= to_upper_left ? left : to_above <= to_upper_left ? above : upper_left;
                     break;
                 }

@@ -22,8 +22,9 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 #include <string_view>
+
+#include <loia/optional.h>
 
 namespace mu::iex::midi {
 // General MIDI Level 1 program numbers
@@ -174,9 +175,9 @@ enum class GM1Program : std::uint8_t {
     GUNSHOT,
 };
 
-constexpr std::optional<GM1Program> to_gm1_program(const std::uint8_t v) {
+constexpr loia::Optional<GM1Program> to_gm1_program(const std::uint8_t v) {
     if (v > 127) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     return GM1Program{v};

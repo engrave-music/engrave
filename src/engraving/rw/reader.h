@@ -22,9 +22,9 @@
 #pragma once
 
 #include <memory>
-#include <variant>
 
 #include <loia/traits.h>
+#include <loia/variant.h>
 
 #include "../types/types.h"
 #include "types/ret.h"
@@ -66,7 +66,7 @@ struct Reader {
     muse::Ret read_score_file(Score *score, XmlReader &xml, ReadInOutData *out);
 
     using Supported =
-        std::variant<std::monostate, Accidental *, ChordRest *, Harmony *, Spanner *, StaffTypeChange *, Symbol *, Text *, Tuplet *>;
+        loia::Variant<loia::Monostate, Accidental *, ChordRest *, Harmony *, Spanner *, StaffTypeChange *, Symbol *, Text *, Tuplet *>;
 
     template <typename T>
     static void check_supported_static(T item) {

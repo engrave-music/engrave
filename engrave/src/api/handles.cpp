@@ -1,17 +1,16 @@
 #include "engrave/src/api/handles.h"
 
-#include <limits>
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/state.h"
@@ -60,8 +59,8 @@ constexpr int no_position = -1;
 loia::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
     const loia::i64 num = value.numerator64();
     const loia::i64 den = value.denominator64();
-    const auto low = std::numeric_limits<int>::min();
-    const auto high = std::numeric_limits<int>::max();
+    const auto low = loia::min_value<int>();
+    const auto high = loia::max_value<int>();
     if (den <= 0) return loia::nullopt;
     if (num >= low && num <= high && den <= high) return Fraction{num, den};
 
@@ -442,8 +441,7 @@ loia::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction valu
     const auto divisor = loia::gcd(value.num % value.den, value.den);
     value.num /= divisor;
     value.den /= divisor;
-    if (value.num < std::numeric_limits<int>::min() || value.num > std::numeric_limits<int>::max() ||
-        value.den > std::numeric_limits<int>::max())
+    if (value.num < loia::min_value<int>() || value.num > loia::max_value<int>() || value.den > loia::max_value<int>())
         return loia::nullopt;
     return mu::engraving::Fraction(static_cast<int>(value.num), static_cast<int>(value.den));
 }
@@ -452,8 +450,7 @@ Result<void> validate_segment_address(const SegmentAddress &address) {
     if (segment_type_of(address.kind) == SegmentType::INVALID)
         return fail(ErrorCode::INVALID_ARGUMENT, loia::format("'{}' is not a segment type", address.kind));
     const Fraction &tick = address.tick;
-    if (tick.num < std::numeric_limits<int>::min() || tick.num > std::numeric_limits<int>::max() || tick.den <= 0 ||
-        tick.den > std::numeric_limits<int>::max()) {
+    if (tick.num < loia::min_value<int>() || tick.num > loia::max_value<int>() || tick.den <= 0 || tick.den > loia::max_value<int>()) {
         return fail(ErrorCode::INVALID_ARGUMENT, "a segment tick must fit the engine's fraction with a positive denominator");
     }
     return {};
@@ -491,7 +488,7 @@ Error missing_segment(const SegmentAddress &address) {
 }
 
 Result<Resolved> resolve(MasterScore &master, const Address &address) {
-    return std::visit(
+    return loia::visit(
         [&master](const auto &value) -> Result<Resolved> {
             using T = loia::decay_t<decltype(value)>;
             if constexpr (loia::SameAs<T, SegmentAddress>) {

@@ -1,11 +1,12 @@
 // Evidence cases of AddText and Add.
 
-#include <cmath>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <loia/arc.h>
+#include <loia/math.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/tests/harness/harness.h"
@@ -151,7 +152,7 @@ std::string expect_tempo_text(Document &document, const SegmentAddress &at, std:
         if (tempo.xml_text().to_std_string() != text) continue;
         if (!item->eid().is_valid()) return "the new tempo text has no id";
         const double derived = tempo.tempo_bpm();
-        return std::abs(derived - bpm) < 0.01 ? std::string{} : to_std(loia::format("the tempo is {}, not {}", derived, bpm));
+        return loia::abs(derived - bpm) < 0.01 ? std::string{} : to_std(loia::format("the tempo is {}, not {}", derived, bpm));
     }
     return "the segment has no tempo text with the new text";
 }
@@ -175,7 +176,7 @@ OpCase add_text_case(std::string name, std::string fixture, std::size_t measure,
         SegmentAddress at;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -197,7 +198,7 @@ OpCase add_to_segment_case(std::string name, std::string fixture, std::size_t me
         SegmentAddress at;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -218,7 +219,7 @@ OpCase add_to_chord_case(std::string name, std::string fixture, std::string type
         ElementId chord;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

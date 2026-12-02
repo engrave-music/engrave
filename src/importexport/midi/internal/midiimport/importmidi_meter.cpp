@@ -22,7 +22,8 @@
 #include "importmidi_meter.h"
 
 #include <algorithm>
-#include <deque>
+
+#include <loia/ring.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/mscore.h"
@@ -466,7 +467,7 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
         nodes.insert({end_tick_in_bar, Node(level, level)});
     }
 
-    std::deque<std::pair<ReducedFraction, ReducedFraction>> gaps_to_process;
+    loia::Ring<std::pair<ReducedFraction, ReducedFraction>> gaps_to_process;
     gaps_to_process.push_back({start_tick_in_bar, end_tick_in_bar});
 
     while (!gaps_to_process.empty()) {

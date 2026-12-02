@@ -21,6 +21,9 @@
  */
 #include "bendchorddurationsplitter.h"
 
+#include <loia/algo.h>
+#include <loia/limits.h>
+
 #include "log.h"
 
 using namespace mu::engraving;
@@ -94,7 +97,7 @@ static std::vector<Fraction> fill_durations_by_proportions(const Fraction &total
 static std::vector<Fraction> brute_force_split(const Fraction &total_duration, const std::vector<Fraction> &proportions,
                                                int input_max_denominator) {
     auto durations = generate_durations(input_max_denominator);
-    std::sort(durations.begin(), durations.end());
+    loia::sort(durations.begin(), durations.end());
 
     if (proportions.size() == 2) {
         return brute_force_split_in_two(total_duration, proportions, durations);
@@ -153,7 +156,7 @@ static std::vector<Fraction> generate_durations(int input_max_denominator) {
 static Fraction find_closest_displayable_duration(const Fraction &total_duration, const Fraction &target_duration,
                                                   int requested_denominator, bool skip_first_best) {
     Fraction closest_fraction = Fraction(0, 1);
-    double min_difference = std::numeric_limits<double>::max();
+    double min_difference = loia::max_value<double>();
     int numerator = target_duration.numerator();
     int denominator = target_duration.denominator();
     const Fraction smallest_fraction(1, requested_denominator);

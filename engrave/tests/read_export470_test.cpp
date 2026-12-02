@@ -1470,8 +1470,17 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto &excerpts = master_of(**reopened).excerpts();
         ASSERT_EQ(excerpts.size(), 2u);
+
+        struct ExcerptCheck {
+            unsigned index;
+            const char *eid;
+            const char *name;
+            unsigned track;
+            double distance;
+        };
+
         for (const auto &[index, eid, name, track, distance] :
-             {std::tuple{0u, "F_F", "Upper winds", 1u, 7.25}, std::tuple{1u, "I_I", "Lower winds", 6u, 8.5}}) {
+             {ExcerptCheck{0u, "F_F", "Upper winds", 1u, 7.25}, ExcerptCheck{1u, "I_I", "Lower winds", 6u, 8.5}}) {
             const auto &excerpt = *excerpts[index];
             const auto &score = *excerpt.excerpt_score();
             EXPECT_EQ(excerpt.name().to_std_string(), name);

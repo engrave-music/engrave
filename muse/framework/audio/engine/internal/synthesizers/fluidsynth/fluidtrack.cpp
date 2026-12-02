@@ -22,11 +22,10 @@
 
 #include "fluidtrack.h"
 
-#include <atomic>
-#include <optional>
-
 #include <fluidsynth.h>
 #include <loia/algo.h>
+#include <loia/atomic.h>
+#include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/utility.h>
 
@@ -49,7 +48,7 @@ using namespace muse::mpe;
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 // Process-wide: a prepared render creates its tracks on the owner thread and may tear them down on another.
-static std::atomic<int> live_tracks = 0;
+static loia::Atomic<int> live_tracks{0};
 
 int FluidTrack::live_instances() { return live_tracks; }
 #endif
@@ -367,7 +366,7 @@ void FluidTrack::setup_sound(const PlaybackSetupData &setup_data) {
 
     sequencer_.set_on_channel_added(setup_channel);
 
-    sequencer_.init(setup_data, preset_ ? std::optional<midi::Program>(*preset_) : std::nullopt, setup_data.supports_single_note_dynamics,
+    sequencer_.init(setup_data, preset_ ? loia::Optional<midi::Program>(*preset_) : loia::nullopt, setup_data.supports_single_note_dynamics,
                     k_fluid_channel_count);
 
     for (const auto &voice : sequencer_.channels().data()) {

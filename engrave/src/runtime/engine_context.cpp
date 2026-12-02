@@ -1,8 +1,9 @@
 #include "engine_context.h"
 
-#include <atomic>
 #include <cstdio>
 #include <stdexcept>
+
+#include <loia/atomic.h>
 
 #include "draw/fontmetrics.h"
 #include "engrave/src/runtime/fonts_database.h"
@@ -34,7 +35,7 @@ using namespace muse::draw;
 using namespace mu::engraving;
 
 namespace {
-std::atomic<bool> s_context_active = false;
+loia::Atomic<bool> s_context_active = false;
 
 // The built-in text, music and tablature faces and their defaults (upstream's
 // EngravingModule::onInit).

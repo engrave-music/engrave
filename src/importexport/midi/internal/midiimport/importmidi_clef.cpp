@@ -25,6 +25,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <loia/limits.h>
+
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/clef.h"
@@ -71,7 +73,7 @@ private:
 };
 
 struct MinMaxPitch {
-    MinMaxPitch() : min_pitch_(std::numeric_limits<int>::max()), max_pitch_(-1) {}
+    MinMaxPitch() : min_pitch_(loia::max_value<int>()), max_pitch_(-1) {}
 
     MinMaxPitch(int min_pitch, int max_pitch) : min_pitch_(min_pitch), max_pitch_(max_pitch) {}
 
@@ -79,7 +81,7 @@ struct MinMaxPitch {
 
     int max_pitch() const { return max_pitch_; }
 
-    int empty() const { return min_pitch_ == std::numeric_limits<int>::max() || max_pitch_ == -1; }
+    int empty() const { return min_pitch_ == loia::max_value<int>() || max_pitch_ == -1; }
 
     void add_pitch(int pitch) {
         if (pitch < min_pitch_) {
@@ -326,7 +328,7 @@ void make_dynamic_programming_step(std::vector<std::vector<int>> &penalties, std
     for (int cur_clef = 0; cur_clef != 2; ++cur_clef) {
         const int significant_pitch = (cur_clef == 0) ? min_max_pitch.min_pitch() : min_max_pitch.max_pitch();
         const int pitch_penalty = find_pitch_penalty_for_clef(significant_pitch, cur_clef);
-        int min_penalty = std::numeric_limits<int>::max();
+        int min_penalty = loia::max_value<int>();
         int min_index = 0;
         for (int prev_clef = 0; prev_clef != 2; ++prev_clef) {
             int penalty = pitch_penalty;

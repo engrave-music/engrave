@@ -219,7 +219,7 @@ void MasterScore::restore_runtime_tempo_state(RuntimeTempoState state) {
     automation_controller_->restore_runtime_tempo_state(std::move(state));
 }
 
-void MasterScore::set_tempo_timeline_override(std::optional<TempoTimeline> timeline) {
+void MasterScore::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
     automation_controller_->set_tempo_timeline_override(std::move(timeline));
 }
 

@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -14,6 +13,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
@@ -177,7 +177,7 @@ TEST(MpeFlatMapTest, InsertDoesNotOverwriteAndMutations) {
     EXPECT_EQ(map.size(), 6u);
 
     FlatMap<int, int> trivial_map;
-    EXPECT_THROW(trivial_map.reserve(static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) + 1u), StoreLimit);
+    EXPECT_THROW(trivial_map.reserve(static_cast<std::size_t>(loia::max_value<std::uint32_t>()) + 1u), StoreLimit);
 }
 
 TEST(MpeFlatMapTest, EraseByKeyIteratorAndRange) {
@@ -337,7 +337,7 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
     ChannelMap traced;
     std::vector<test::ChannelCallbackEntry> callbacks;
     traced.on_channel_added = [&](const midi::channel_t ch, const midi::Program &prog) { callbacks.push_back({ch, prog}); };
-    traced.init(violin_sec, std::nullopt, 3);
+    traced.init(violin_sec, loia::nullopt, 3);
 
     EXPECT_EQ(traced.channel_count(), 1u);
     EXPECT_EQ(callbacks, test::expected_channel_init_callbacks());
@@ -361,7 +361,7 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
 
     // 2. Multi-articulation front-insertion shift/reallocation check with 16-channel budget
     ChannelMap channels;
-    channels.init(violin_sec, std::nullopt, 16);
+    channels.init(violin_sec, loia::nullopt, 16);
     ASSERT_EQ(channels.channel_count(), 1u);
 
     auto resolve = [&](staff_layer_idx_t staff, voice_layer_idx_t voice, ArticulationType type) {

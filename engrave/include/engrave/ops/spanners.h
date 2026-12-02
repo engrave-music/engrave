@@ -1,9 +1,8 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/tuple.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -77,6 +76,6 @@ struct AddTuplet {
     loia::i32 normal = 2;
 };
 
-using SpannerOps = std::tuple<AddSpanner, AddTie, AddTuplet, AddSpannerToBarEnd, AddVolta>;
+using SpannerOps = loia::Tuple<AddSpanner, AddTie, AddTuplet, AddSpannerToBarEnd, AddVolta>;
 
 } // namespace engrave

@@ -1490,7 +1490,7 @@ void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter, const Pain
     painter->draw_line(PointF(), item->pos2());
 }
 
-void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOptions &opt, std::optional<bool> visibility) {
+void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOptions &opt, loia::Optional<bool> visibility) {
     TRACE_DRAW_ITEM;
 
     painter->save();
@@ -1518,7 +1518,7 @@ void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOp
         }
     }
     painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->set_pen(visibility ? item->cur_color(*visibility, opt) : item->text_color(opt));
+    painter->set_pen(visibility.has_value() ? item->cur_color(*visibility, opt) : item->text_color(opt));
     for (const TextBlock &t : ldata->blocks) {
         draw(t, item, painter);
     }

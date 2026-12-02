@@ -1,7 +1,8 @@
 #pragma once
 #include <memory>
 #include <span>
-#include <variant>
+
+#include <loia/variant.h>
 
 #include "dom/score.h"
 #include "global/fn.h"
@@ -31,7 +32,7 @@ struct StyleValue {
 
 struct DetachedRoot {
     SourceHandle owner;
-    std::variant<SourceHandle, MStaff *, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
+    loia::Variant<SourceHandle, MStaff *, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
 };
 
 void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);

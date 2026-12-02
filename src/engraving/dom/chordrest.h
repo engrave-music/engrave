@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "../types/types.h"
 #include "durationelement.h"
 #include "fermata.h"
@@ -201,7 +203,7 @@ public:
         TabDurationSymbol *tab_dur = nullptr;
         std::vector<JianpuDurationLine *> jianpu_duration_lines;
         bool melisma_end = false;
-        std::optional<Beam *> rendered_beam;
+        loia::Optional<Beam *> rendered_beam;
         BeamSegment *beamlet = nullptr;
         ld_field<bool> up = {"[ChordRest] up", true}; // actual stem direction
     };

@@ -4,19 +4,18 @@
 // staves, the measures, the signatures - from the score code in
 // engrave/src/score/, so that a read says what the host's own tools said.
 
-#include <cmath>
-#include <limits>
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
@@ -102,8 +101,8 @@ PropertyRead read_property(const EngravingObject &object, Pid pid) {
         read.is_default = actual == fallback;
     } else if (fallback.is_valid()) {
         const Value default_value = api::to_value(type, fallback);
-        const auto *actual_fraction = std::get_if<Fraction>(&read.value);
-        const auto *default_fraction = std::get_if<Fraction>(&default_value);
+        const auto *actual_fraction = loia::get_if<Fraction>(&read.value);
+        const auto *default_fraction = loia::get_if<Fraction>(&default_value);
         // A written signature can carry meaning in its unreduced terms.
         read.is_default = actual_fraction && default_fraction ?
                               actual_fraction->num == default_fraction->num && actual_fraction->den == default_fraction->den :
@@ -344,7 +343,7 @@ void fill_signatures(Outline &outline, Score &score) {
                 SignatureInfo info;
                 info.type = "Tempo";
                 info.tick = whole_notes(item->tick().ticks());
-                info.bpm = std::round(tempo->tempo().val * 60.0 * 1e4) / 1e4;
+                info.bpm = loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4;
                 info.text = plain_text(tempo->plain_text());
                 if (takes_id(*tempo) && tempo->eid().is_valid()) info.id = from_engine(tempo->eid());
                 outline.signatures.push_back(loia::move(info));
@@ -423,7 +422,7 @@ Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterS
         last = last_index;
     }
     window.given = true;
-    if (window.first < 0 || last < window.first || last > last_index || last > std::numeric_limits<loia::i32>::max()) {
+    if (window.first < 0 || last < window.first || last > last_index || last > loia::max_value<loia::i32>()) {
         return fail(ErrorCode::INVALID_ARGUMENT,
                     loia::format("the measure window [{}, {}) is not inside the score's {} measure(s)", window.first, last, count));
     }
@@ -615,14 +614,14 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
     const auto read_target = [&]() -> Result<Resolved> {
-        return std::visit(
+        return loia::visit(
             [&](const auto &value) -> Result<Resolved> {
                 using T = loia::decay_t<decltype(value)>;
                 if constexpr (loia::SameAs<T, OpRef>) {
                     return fail(ErrorCode::INVALID_ARGUMENT, "an OpRef names an element of a batch, not of the document");
                 } else {
                     if constexpr (loia::SameAs<T, Address>) {
-                        const Result<void> prepared = std::visit(
+                        const Result<void> prepared = loia::visit(
                             [&](const auto &address) -> Result<void> {
                                 using A = loia::decay_t<decltype(address)>;
                                 if constexpr (loia::SameAs<A, PageAddress> || loia::SameAs<A, SystemAddress>) {

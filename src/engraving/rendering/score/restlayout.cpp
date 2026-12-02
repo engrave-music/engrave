@@ -25,7 +25,8 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
-#include <limits>
+
+#include <loia/limits.h>
 
 #include "beamlayout.h"
 #include "chordlayout.h"
@@ -50,8 +51,8 @@ int clamp_to_int(double value) {
     if (std::isnan(value)) {
         return 0;
     }
-    constexpr double k_min = static_cast<double>(std::numeric_limits<int>::min());
-    constexpr double k_max = static_cast<double>(std::numeric_limits<int>::max());
+    constexpr double k_min = static_cast<double>(loia::min_value<int>());
+    constexpr double k_max = static_cast<double>(loia::max_value<int>());
     return static_cast<int>(std::clamp(value, k_min, k_max));
 }
 

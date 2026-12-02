@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/optional.h>
+
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -37,7 +39,7 @@ public:
     Expression(const Expression &expression);
 
     struct LayoutData : TextBase::LayoutData {
-        std::optional<PlacementV> voice_placement;
+        loia::Optional<PlacementV> voice_placement;
     };
     DECLARE_LAYOUTDATA_METHODS(Expression)
 

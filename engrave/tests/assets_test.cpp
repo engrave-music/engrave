@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <cmath>
 #include <iostream>
 #include <stdexcept>
 
 #include <ft2build.h>
+#include <loia/box.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/thread.h>
@@ -115,7 +116,7 @@ int main(int argc, char **argv) {
                    public_fonts.back().path == info.path && public_fonts.back().content_fingerprint == info.content_hash,
                "Public font metadata does not match the active retained font");
         const auto after = engine->horizontal_advance(font, sample);
-        expect(before > 0 && after > 0 && std::abs(after - before) > 0.01,
+        expect(before > 0 && after > 0 && loia::abs(after - before) > 0.01,
                "Cached fallback was not invalidated; choose an unregistered font");
         // A family that only ships a Medium/Bold face (FreeType flags it bold)
         // must still satisfy the regular lookup with that registered face.
@@ -125,7 +126,7 @@ int main(int argc, char **argv) {
             muse::draw::Font bold_font(font);
             bold_font.set_bold(true);
             bold_advance = engine->horizontal_advance(bold_font, sample);
-            expect(std::abs(after - bold_advance) < 0.0001, "Regular lookup of a bold-only family did not use the registered face");
+            expect(loia::abs(after - bold_advance) < 0.0001, "Regular lookup of a bold-only family did not use the registered face");
         }
         // Every face size borrows the same registry bytes. Replacing the active
         // resource must leave already-created faces usable until they die.
@@ -136,11 +137,11 @@ int main(int argc, char **argv) {
                 const auto *record = music::find_record(*table, borrowed.key);
                 expect(record && borrowed.data.data() == record->bytes->const_data(), "Runtime font lookup copied resource bytes");
             }
-            std::vector<std::unique_ptr<muse::draw::FontFaceFT>> faces;
+            loia::Vec<loia::Box<muse::draw::FontFaceFT>> faces;
             for (int size = 10; size < 20; ++size) {
-                auto face = std::make_unique<muse::draw::FontFaceFT>();
+                auto face = loia::make_box<muse::draw::FontFaceFT>();
                 expect(face->load({borrowed.key, muse::draw::Font::Type::TEXT, size}, borrowed, false), "Cannot load borrowed font face");
-                faces.push_back(std::move(face));
+                faces.push_back(loia::move(face));
             }
             const auto padded_path = engrave::fs::join(out, "replacement.ttf");
             {
@@ -162,7 +163,7 @@ int main(int argc, char **argv) {
         expect(assets.fonts().size() == initial_count + 1, "Deduplication added a font");
         muse::draw::Font folded(muse::draw::Font::FontFamily(muse::String::from_utf8(family).to_lower()), muse::draw::Font::Type::TEXT);
         folded.set_point_size_f(12);
-        expect(std::abs(engine->horizontal_advance(folded, sample) - after) < 0.0001, "Family lookup lost case-insensitivity");
+        expect(loia::abs(engine->horizontal_advance(folded, sample) - after) < 0.0001, "Family lookup lost case-insensitivity");
         expect(bool(engrave::fs::write_file_string(input, "invalid-font")), "Cannot overwrite test font");
         bool bad_rejected = false;
         try {
@@ -172,7 +173,7 @@ int main(int argc, char **argv) {
         }
         expect(bad_rejected && assets.fonts().size() == initial_count + 1, "Bad font changed registry");
         expect(read(info.path) == bytes, "Cached font changed with source file");
-        expect(std::abs(engine->horizontal_advance(font, sample) - after) < 0.0001, "Bad input changed font engine state");
+        expect(loia::abs(engine->horizontal_advance(font, sample) - after) < 0.0001, "Bad input changed font engine state");
         bool thread_rejected = false, engine_thread_rejected = false;
         loia::Thread other([&] {
             try {

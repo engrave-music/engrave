@@ -25,10 +25,11 @@
 #include <array>
 #include <cstdint>
 #include <iterator>
-#include <limits>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <loia/limits.h>
 
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/instrtemplate.h"
@@ -335,7 +336,7 @@ static int count_missing_pitches(const muse::BTreeSet<int> &p1, const muse::BTre
 static const InstrumentTemplate *find_closest_instrument(const GM1Program program, const muse::BTreeSet<int> &pitches,
                                                          const bool is_drum_track) {
     int max_less_program = -1;
-    int min_missing_pitches = std::numeric_limits<int>::max();
+    int min_missing_pitches = loia::max_value<int>();
     const InstrumentTemplate *closest_template = nullptr;
 
     for (const InstrumentGroup *group : instrument_catalog().groups) {
@@ -348,7 +349,7 @@ static const InstrumentTemplate *find_closest_instrument(const GM1Program progra
             }
 
             if (is_drum_track) {
-                int missing_pitches = std::numeric_limits<int>::max();
+                int missing_pitches = loia::max_value<int>();
                 if (templ->drumset) {
                     const muse::BTreeSet<int> drum_pitches = find_not_empty_drum_pitches(templ->drumset);
                     missing_pitches = count_missing_pitches(pitches, drum_pitches);
@@ -468,7 +469,7 @@ static std::vector<const InstrumentTemplate *> find_instruments_for_program(cons
 }
 
 static std::pair<int, int> find_min_max_pitch(const MTrack &track) {
-    int min_pitch = std::numeric_limits<int>::max();
+    int min_pitch = loia::max_value<int>();
     int max_pitch = -1;
 
     for (const auto entry : track.chords.entries()) {

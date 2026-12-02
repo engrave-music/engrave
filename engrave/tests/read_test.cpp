@@ -371,12 +371,12 @@ TEST(Read, FingeringSourceReadsDeferLayoutUntilGeometryAddresses) {
         const auto layouts = master.layout_state.whole_count + master.layout_state.range_count;
         const auto placement = document.get(id, loia::Vec<loia::String>::of("placement"));
         ASSERT_TRUE(placement);
-        EXPECT_EQ(std::get<engrave::Enum>(placement->front().value).token, "above");
+        EXPECT_EQ(loia::get<engrave::Enum>(placement->front().value).token, "above");
         EXPECT_TRUE(placement->front().is_default);
         const auto query =
             document.query({.types = loia::Vec<loia::String>::of("Fingering"), .props = loia::Vec<loia::String>::of("placement")});
         ASSERT_TRUE(query);
-        EXPECT_EQ(std::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
+        EXPECT_EQ(loia::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, layouts);
         if (!warm) {
             EXPECT_FALSE(document.outline()->pages.has_value());
@@ -438,7 +438,7 @@ TEST(Read, ExplicitFingeringPlacementSurvivesColdAndWarmSave) {
         (*reopened)->query({.types = loia::Vec<loia::String>::of("Fingering"), .props = loia::Vec<loia::String>::of("placement")});
     ASSERT_TRUE(query);
     ASSERT_EQ(query->elements.size(), 1u);
-    EXPECT_EQ(std::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
+    EXPECT_EQ(loia::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
     const auto resolved = engrave::resolve(master_of(**reopened), query->elements.front().id);
     ASSERT_TRUE(resolved);
     EXPECT_EQ(to_fingering(resolved->object)->property_flags(Pid::PLACEMENT), PropertyFlags::UNSTYLED);
@@ -507,7 +507,14 @@ TEST(Read, TabTieAndBendFrettingIsFinalBeforeFirstLayout) {
     auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
-    std::vector<std::tuple<mu::engraving::Note *, int, int>> fretting;
+
+    struct Fretting {
+        mu::engraving::Note *note;
+        int fret;
+        int string;
+    };
+
+    std::vector<Fretting> fretting;
     for (auto *object : engrave::document_objects(master)) {
         if (object->is_note()) {
             auto *note = mu::engraving::to_note(object);
@@ -629,7 +636,7 @@ TEST(Read, DeadNoteHeadReadKeepsTheAuthoredGroup) {
         auto value = document.get(id, loia::Vec<loia::String>::of("head"));
         ASSERT_TRUE(value);
         ASSERT_EQ(value->size(), 1u);
-        EXPECT_EQ(std::get<engrave::Enum>(value->front().value).token, "normal");
+        EXPECT_EQ(loia::get<engrave::Enum>(value->front().value).token, "normal");
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, warm ? 1u : 0u);
     }
 }
@@ -946,7 +953,7 @@ TEST(Read, LedgerLinesBelongToLayoutAndPreserveNormalizedSource) {
     EXPECT_TRUE(chord->ledger_lines().empty());
     EXPECT_FALSE(chord->has_layout_data());
     auto source_properties = [&] {
-        std::vector<std::tuple<EID, Pid, PropertyValue, PropertyFlags>> values;
+        std::vector<loia::Tuple<EID, Pid, PropertyValue, PropertyFlags>> values;
         for (const auto *object : engrave::document_objects(master)) {
             if (!engrave::takes_id(*object)) continue;
             values.emplace_back(object->eid(), Pid::END, PropertyValue{}, PropertyFlags::NOSTYLE);
@@ -957,7 +964,7 @@ TEST(Read, LedgerLinesBelongToLayoutAndPreserveNormalizedSource) {
         return values;
     };
     auto source_structure = [&] {
-        std::vector<std::tuple<const EngravingObject *, const EngravingObject *, EID>> structure;
+        std::vector<loia::Tuple<const EngravingObject *, const EngravingObject *, EID>> structure;
         for (const auto *object : engrave::document_objects(master)) {
             if (!engrave::takes_id(*object)) continue;
             for (const auto *ancestor = object; ancestor; ancestor = ancestor->ownership_parent()) {
@@ -2962,9 +2969,16 @@ TEST(Read, LegacyMmrMarkersRestoreTheCorrectSourceEndpoint) {
     using namespace mu::engraving;
     const auto fixture = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/mmr/legacy_source_ownership.mscx");
     for (const auto version : {"4.60", "5.00"}) {
+        struct MarkerCase {
+            const char *type;
+            const char *style;
+            const char *label;
+            bool at_end;
+        };
+
         for (const auto &[type, style, label, at_end] :
-             {std::tuple{"fine", "repeat_right", "fine", true}, std::tuple{"coda", "repeat_right", "coda", true},
-              std::tuple{"user", "repeat_right", "custom-end", true}, std::tuple{"user", "repeat_left", "custom-start", false}}) {
+             {MarkerCase{"fine", "repeat_right", "fine", true}, MarkerCase{"coda", "repeat_right", "coda", true},
+              MarkerCase{"user", "repeat_right", "custom-end", true}, MarkerCase{"user", "repeat_left", "custom-start", false}}) {
             SCOPED_TRACE(std::string(version) + ":" + label);
             auto source = read_text(fixture);
             source.replace(source.find("5.00"), 4, version);
@@ -3601,7 +3615,7 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
 
 TEST(Read, RepeatChangeAndTieInOneBatchMatchSeparateBatches) {
     using namespace mu::engraving;
-    std::vector<std::tuple<int, bool, bool>> expected;
+    std::vector<loia::Tuple<int, bool, bool>> expected;
     loia::Vec<loia::u8> expected_midi;
     for (bool combined : {false, true}) {
         auto opened = g_engine->open(as_bytes(repeat_edit_xml), {.format = engrave::Format::MUSIC_XML});
@@ -3622,7 +3636,7 @@ TEST(Read, RepeatChangeAndTieInOneBatchMatchSeparateBatches) {
         }
         ASSERT_NE(note->tie_for(), nullptr);
         ASSERT_NE(note->tie_for()->tie_jump_points(), nullptr);
-        std::vector<std::tuple<int, bool, bool>> actual;
+        std::vector<loia::Tuple<int, bool, bool>> actual;
         for (const auto *point : *note->tie_for()->tie_jump_points()) {
             actual.emplace_back(point->note()->tick().ticks(), point->active(), point->following_note());
         }
@@ -3731,7 +3745,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     master.set_tempo_timeline_override(override);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 1.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(1920), 1.0);
-    master.set_tempo_timeline_override(std::nullopt);
+    master.set_tempo_timeline_override(loia::nullopt);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 2.0);
     AutomationPoint point;
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
@@ -3753,10 +3767,18 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
 
 TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
     using namespace mu::engraving;
+
+    struct ReplayCase {
+        const char *type;
+        Pid property;
+        PropertyValue replacement;
+        const char *fixture;
+    };
+
     for (const auto &[type, property, replacement, fixture] :
-         {std::tuple{"Volta", Pid::VOLTA_ENDING, PropertyValue::from_value(std::vector<int>{2}),
+         {ReplayCase{"Volta", Pid::VOLTA_ENDING, PropertyValue::from_value(std::vector<int>{2}),
                      "tests/data/inputs/golden/repeat_with_2_voltas.mscx"},
-          std::tuple{"Jump", Pid::JUMP_TO, PropertyValue(muse::String(u"invalid-target")),
+          ReplayCase{"Jump", Pid::JUMP_TO, PropertyValue(muse::String(u"invalid-target")),
                      "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
         auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
         ASSERT_TRUE(document) << type;
@@ -3890,8 +3912,8 @@ TEST(Read, PositionsExpandRepeatsInRawPageUnitsWithoutEditing) {
         EXPECT_GT(positions->page_height, 12000.0);
         EXPECT_GT(positions->elements[0].sy, 0.0);
         if (kind == engrave::PositionKind::SEGMENT) {
-            EXPECT_EQ(positions->elements[0].x, std::trunc(positions->elements[0].x));
-            EXPECT_EQ(positions->elements[0].y, std::trunc(positions->elements[0].y));
+            EXPECT_EQ(positions->elements[0].x, loia::trunc(positions->elements[0].x));
+            EXPECT_EQ(positions->elements[0].y, loia::trunc(positions->elements[0].y));
         }
     }
     EXPECT_EQ(document.revision(), revision);
@@ -4005,8 +4027,8 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
             EXPECT_DOUBLE_EQ(element.sy, music::json_as<double>(music::json_at(expected, "sy")));
             EXPECT_EQ(element.page, music::json_as<int>(music::json_at(expected, "page")));
             if (kind == engrave::PositionKind::SEGMENT) {
-                EXPECT_EQ(element.x, std::trunc(element.x));
-                EXPECT_EQ(element.y, std::trunc(element.y));
+                EXPECT_EQ(element.x, loia::trunc(element.x));
+                EXPECT_EQ(element.y, loia::trunc(element.y));
             }
         }
         for (std::size_t i = 0; i < positions->events.size(); ++i) {
@@ -4059,7 +4081,7 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
     const auto pitches = [](const engrave::QueryResult &notes) {
         std::vector<std::int64_t> result;
         for (const auto &note : notes.elements) {
-            if (!note.props.empty()) result.push_back(std::get<std::int64_t>(note.props.front().value));
+            if (!note.props.empty()) result.push_back(loia::get<std::int64_t>(note.props.front().value));
         }
         std::ranges::sort(result);
         return result;
@@ -4602,8 +4624,8 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
     ASSERT_NE(fixture, g_corpus.end());
     auto document = open_path(*fixture);
     ASSERT_TRUE(document);
-    const auto max = std::numeric_limits<std::int64_t>::max();
-    const auto min = std::numeric_limits<std::int64_t>::min();
+    const auto max = loia::max_value<std::int64_t>();
+    const auto min = loia::min_value<std::int64_t>();
 
     engrave::Query request;
     request.types = loia::Vec<loia::String>::of("Note");
@@ -4656,8 +4678,8 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
         expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "invalid upper denominator");
         request.to_tick.reset();
     }
-    const auto max32 = std::numeric_limits<std::int32_t>::max();
-    const auto min32 = std::numeric_limits<std::int32_t>::min();
+    const auto max32 = loia::max_value<std::int32_t>();
+    const auto min32 = loia::min_value<std::int32_t>();
     for (const auto [first, count] :
          {std::pair{max32, std::int32_t{1}}, std::pair{max32, max32}, std::pair{min32, min32}, std::pair{std::int32_t{0}, min32}}) {
         request.first_measure = first;
@@ -4710,7 +4732,7 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     const auto written = (*document)->get(id, loia::Vec<loia::String>::of("timesig"));
     ASSERT_TRUE(written);
     ASSERT_EQ(written->size(), 1u);
-    const auto actual = std::get<engrave::Fraction>(written->front().value);
+    const auto actual = loia::get<engrave::Fraction>(written->front().value);
     EXPECT_EQ(actual.num, 2);
     EXPECT_EQ(actual.den, 2);
     EXPECT_FALSE(written->front().is_default); // the default is written as 4/4
@@ -4816,7 +4838,7 @@ TEST(Read, GetReadsProperties) {
     ASSERT_TRUE(pitch) << pitch.error().message.c_str();
     ASSERT_EQ(pitch->size(), 1u);
     EXPECT_EQ((*pitch)[0].name, "pitch");
-    EXPECT_TRUE(std::holds_alternative<std::int64_t>((*pitch)[0].value));
+    EXPECT_TRUE(loia::holds_alternative<std::int64_t>((*pitch)[0].value));
     EXPECT_FALSE((*pitch)[0].styled);
     EXPECT_FALSE((*pitch)[0].is_default) << "pitch has no default to be";
 
@@ -4853,7 +4875,7 @@ TEST(Read, GetReadsProperties) {
     ASSERT_TRUE(changed) << changed.error().message.c_str();
     EXPECT_FALSE((*changed)[0].styled) << "a value the element sets is still reported as styled";
     EXPECT_FALSE((*changed)[0].is_default) << "a value the element sets is reported as the default";
-    EXPECT_EQ(std::get<double>((*changed)[0].value), 2.5);
+    EXPECT_EQ(loia::get<double>((*changed)[0].value), 2.5);
 
     {
         Command command(master);
@@ -5796,7 +5818,7 @@ TEST(Read, CapoAutoDisplayRefreshesWithoutChangingAuthoredText) {
             EXPECT_EQ(capo->plain_text(), muse::String::from_std_string(authored));
             auto text = (*opened)->get(engrave::from_engine(capo->eid()), loia::Vec<loia::String>::of("text"));
             ASSERT_TRUE(text);
-            EXPECT_EQ(std::get<loia::String>(text->front().value), authored);
+            EXPECT_EQ(loia::get<loia::String>(text->front().value), authored);
         };
         expect_source();
         master.ensure_layout();
@@ -7948,7 +7970,7 @@ TEST(Read, S14MovedBeamRenderingPreservesSourceTrackAndRevision) {
     for (int pass = 0; pass != 3; ++pass) {
         const auto track = document.get(id, loia::Vec<loia::String>::of("TRACK"));
         ASSERT_TRUE(track);
-        EXPECT_EQ(std::get<int64_t>(track->front().value), 0);
+        EXPECT_EQ(loia::get<int64_t>(track->front().value), 0);
         const auto found = document.query({.types = loia::Vec<loia::String>::of("Beam"), .staves = loia::Vec<loia::i32>::of(0)});
         ASSERT_TRUE(found);
         ASSERT_EQ(found->elements.size(), 1u);

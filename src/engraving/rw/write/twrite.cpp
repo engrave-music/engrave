@@ -21,7 +21,6 @@
  */
 #include "twrite.h"
 
-#include <limits>
 #include <stdexcept>
 
 #include <loia/charconv.h>

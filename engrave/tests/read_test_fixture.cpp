@@ -168,8 +168,8 @@ const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView 
 std::int64_t int_property(const engrave::ElementInfo &element, loia::StrView name) {
     const PropertyRead *read = property(element, name);
     EXPECT_NE(read, nullptr) << element.type.c_str() << " " << engrave::to_string(element.id).c_str() << " has no " << to_std_view(name);
-    if (!read || !std::holds_alternative<std::int64_t>(read->value)) return -1;
-    return std::get<std::int64_t>(read->value);
+    if (!read || !loia::holds_alternative<std::int64_t>(read->value)) return -1;
+    return loia::get<std::int64_t>(read->value);
 }
 
 // The rows a query reports, in the same form as oracle_rows.
@@ -189,7 +189,7 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, muse::BTreeMult
         } else if (element.type == "TimeSig") {
             const PropertyRead *read = property(element, "timesig");
             EXPECT_NE(read, nullptr) << "a TimeSig has no timesig";
-            const auto &sig = std::get<engrave::Fraction>(read->value);
+            const auto &sig = loia::get<engrave::Fraction>(read->value);
             rows.insert(to_std_string(loia::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den)));
         } else {
             ADD_FAILURE() << "the comparison covers no " << element.type.c_str();

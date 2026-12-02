@@ -4,13 +4,13 @@
 
 #include "engine_audio.h"
 
-#include <atomic>
 #include <cstdlib>
 #include <exception>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include <loia/atomic.h>
 #include <loia/fmt.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
@@ -111,7 +111,7 @@ struct EngineAudio::State {
     // Held from prepare_score_audio() until its render session is gone. The
     // release store publishes the teardown (FluidSynth sample unloads, shared
     // SoundFont reference counts, the pool) to the next acquirer.
-    std::atomic<bool> render_active{false};
+    loia::Atomic<bool> render_active{false};
 };
 
 struct PreparedAudioRender::Impl {
@@ -119,14 +119,14 @@ struct PreparedAudioRender::Impl {
 
     ~Impl() {
         session.reset();
-        if (owns_lane) state.render_active.store(false, std::memory_order_release);
+        if (owns_lane) state.render_active.store(false, loia::MemoryOrder::Release);
     }
 
     Impl(const Impl &) = delete;
     Impl &operator=(const Impl &) = delete;
 
     bool acquire_lane() noexcept {
-        owns_lane = !state.render_active.exchange(true, std::memory_order_acquire);
+        owns_lane = !state.render_active.exchange(true, loia::MemoryOrder::Acquire);
         return owns_lane;
     }
 
@@ -361,7 +361,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     };
     const loia::Span<const loia::String> soundfont_paths = setup.soundfonts;
     // A live render session borrows the repository, its cached fonts and the configuration.
-    if (state.render_active.load(std::memory_order_acquire)) return fail("cannot change the audio setup while an audio render is active");
+    if (state.render_active.load(loia::MemoryOrder::Acquire)) return fail("cannot change the audio setup while an audio render is active");
     if (setup.audio_threads < 0) return fail(loia::format("audio thread count must not be negative: {}", setup.audio_threads));
     const std::vector<std::string> soundfont_paths_std = to_std_string_vec(soundfont_paths);
     if (state.services_initialized) {
@@ -461,7 +461,7 @@ bool engine_audio_initialized(const EngineAudio &audio) {
     return state.services_initialized && !state.resources.soundfont_id.empty();
 }
 
-bool engine_audio_render_active(const EngineAudio &audio) { return audio.state().render_active.load(std::memory_order_acquire); }
+bool engine_audio_render_active(const EngineAudio &audio) { return audio.state().render_active.load(loia::MemoryOrder::Acquire); }
 
 loia::usize engine_audio_worker_threads(const EngineAudio &audio) {
     const auto &pool = audio.state().synthesis_pool;
@@ -859,9 +859,11 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
 
     // An encoder thread writes the file in an async render and must not run the user callback; it
     // sees only the stop flag that the writer raises from this thread.
-    std::atomic<bool> encoder_stop{false};
+    loia::Atomic<bool> encoder_stop{false};
     const auto caller = loia::this_thread::id();
-    const auto device_cancelled = [&] { return loia::this_thread::id() == caller ? poll() : encoder_stop.load(std::memory_order_relaxed); };
+    const auto device_cancelled = [&] {
+        return loia::this_thread::id() == caller ? poll() : encoder_stop.load(loia::MemoryOrder::Relaxed);
+    };
     const auto remove_output = [output_path]() -> loia::Optional<loia::String> {
         auto removed = engrave::fs::remove(output_path);
         if (!removed.is_ok()) return removed.error().message;

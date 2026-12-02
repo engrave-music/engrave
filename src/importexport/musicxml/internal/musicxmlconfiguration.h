@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "io/path.h"
 
@@ -51,17 +51,17 @@ struct MusicXmlConfiguration {
 
     bool need_use_default_font() const;
     void set_need_use_default_font(bool value);
-    void set_need_use_default_font_override(std::optional<bool> value);
+    void set_need_use_default_font_override(loia::Optional<bool> value);
 
     bool need_ask_about_applying_new_style() const;
     void set_need_ask_about_applying_new_style(bool value);
 
     bool infer_text_type() const;
     void set_infer_text_type(bool value);
-    void set_infer_text_type_override(std::optional<bool> value);
+    void set_infer_text_type_override(loia::Optional<bool> value);
 
 private:
-    std::optional<bool> need_use_default_font_override_;
-    std::optional<bool> infer_text_type_override_;
+    loia::Optional<bool> need_use_default_font_override_;
+    loia::Optional<bool> infer_text_type_override_;
 };
 } // namespace mu::iex::musicxml

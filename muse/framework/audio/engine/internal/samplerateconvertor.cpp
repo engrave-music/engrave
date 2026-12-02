@@ -22,9 +22,9 @@
 #include "samplerateconvertor.h"
 
 #include <cmath>
-#include <limits>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 
 #include "log.h"
 
@@ -143,7 +143,7 @@ inline double zero_bessel(double x) {
     double s = 1, y = 1;
     int m = 1;
 
-    while (y > std::numeric_limits<float>::min()) {
+    while (y > loia::min_positive<float>()) {
         m += 2;
         y *= x * x / (4 * m * m);
         s += s * y;

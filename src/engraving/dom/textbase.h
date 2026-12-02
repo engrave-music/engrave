@@ -22,10 +22,11 @@
 
 #pragma once
 
-#include <variant>
 #include <vector>
 
+#include <loia/optional.h>
 #include <loia/small_vec.h>
+#include <loia/variant.h>
 
 #include "../types/types.h"
 #include "draw/fontmetrics.h"
@@ -48,7 +49,7 @@ enum class VerticalAlignment : signed char { ALIGN_UNDEFINED = -1, ALIGN_NORMAL,
 
 enum class FormatId : char { BOLD, ITALIC, UNDERLINE, STRIKE, VALIGN, FONT_SIZE, FONT_FAMILY };
 
-using FormatValue = std::variant<std::monostate, bool, int, double, String>;
+using FormatValue = loia::Variant<loia::Monostate, bool, int, double, String>;
 
 struct CharFormat {
     CharFormat() = default;
@@ -414,8 +415,8 @@ public:
     struct LayoutData : public EngravingItem::LayoutData {
         std::vector<TextBlock> blocks;
         bool layout_invalid = true;
-        std::optional<AlignH> position;
-        std::optional<AlignV> vertical_align;
+        loia::Optional<AlignH> position;
+        loia::Optional<AlignV> vertical_align;
 
         RectF frame;
 

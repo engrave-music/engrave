@@ -24,9 +24,9 @@
 
 #include <cmath>
 #include <string>
-#include <variant>
 #include <vector>
 
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "automatablevalue.h"
@@ -537,7 +537,7 @@ struct TransportEvent {
     static TransportEvent seek(secs_t pos) { return {Type::SEEK, SeekData{pos}}; }
 
     Type type = Type::UNKNOWN;
-    std::variant<std::monostate, SeekData> data;
+    loia::Variant<loia::Monostate, SeekData> data;
 };
 
 using TransportEvents = loia::Vec<TransportEvent>;

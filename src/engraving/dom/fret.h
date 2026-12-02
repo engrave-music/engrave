@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include <loia/optional.h>
+
 #include "draw/types/font.h"
 #include "engravingitem.h"
 #include "global/flatmap.h"
@@ -247,7 +249,7 @@ public:
     };
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::optional<double> diagram_scale;
+        loia::Optional<double> diagram_scale;
         double string_line_width = 0.0;
         double nut_line_width = 0.0;
         double nut_y = 0.0;

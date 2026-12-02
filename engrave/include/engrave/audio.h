@@ -1,13 +1,12 @@
 #pragma once
 
-#include <variant>
-
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include <engrave/error.h>
@@ -56,7 +55,7 @@ struct AudioTracks {
 // Which SoundFont a track plays: nothing for the Engine's default (the first of
 // current SoundFont list), an index into that list, a current file's stem, or
 // its path from Engine::capabilities() encoded as UTF-8 with '/' separators.
-using SoundFontSelection = std::variant<std::monostate, loia::i32, loia::String>;
+using SoundFontSelection = loia::Variant<loia::Monostate, loia::i32, loia::String>;
 
 // One track's overrides. A field that is unset keeps the document's default, as
 // audio_tracks reports it.

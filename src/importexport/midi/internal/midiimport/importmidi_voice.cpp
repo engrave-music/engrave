@@ -24,8 +24,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <limits>
 #include <vector>
+
+#include <loia/limits.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/mscore.h"
@@ -206,7 +207,7 @@ int find_optimal_split_point(MidiEventId chord_id, const TimeSigMap *sigmap, con
     int opt_split = -1;
 
     if (!all_notes_have_equal_length(notes)) {
-        int min_note_count = std::numeric_limits<int>::max();
+        int min_note_count = loia::max_value<int>();
 
         for (int split_point = 1; split_point != notes.size(); ++split_point) {
             // optimization: don't split notes with equal durations
@@ -438,7 +439,7 @@ int find_average_high_pitch(const std::vector<MidiNote> &notes, int split_point)
 VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const std::vector<VoiceSplit> &possible_splits,
                            int split_point) {
     // to minimize <pitch distance, voice>
-    std::pair<int, int> min_error{std::numeric_limits<int>::max(), std::numeric_limits<int>::max()};
+    std::pair<int, int> min_error{loia::max_value<int>(), loia::max_value<int>()};
     int best_split = -1;
 
     const auto &chord = chords.event(chord_id);

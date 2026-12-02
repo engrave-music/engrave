@@ -21,6 +21,8 @@
  */
 #include "pagelayout.h"
 
+#include <loia/optional.h>
+
 #include "arpeggiolayout.h"
 #include "beamlayout.h"
 #include "chordbracketlayout.h"
@@ -506,7 +508,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
         if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line())) continue;
         if (span->is_ottava() && span->staff()->staff_type()->is_tab_staff()) continue;
 
-        std::optional<PlacementV> placement;
+        loia::Optional<PlacementV> placement;
         if (span->is_hairpin()) {
             auto *hairpin = to_hairpin(span);
             hairpin->mutldata()->voice_placement = hairpin->directed_placement();

@@ -26,8 +26,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <limits>
-#include <optional>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -265,7 +263,7 @@ struct LoweredNote {
     muse::mpe::duration_t actual_duration = 0;
     std::span<const muse::mpe::DynamicPoint> dynamic_curve;
     std::vector<BendPoint> bend_points;
-    std::optional<int> bend_reset_tick;
+    loia::Optional<int> bend_reset_tick;
 };
 
 const InstrChannel *resolve_track_channel(const MasterScore *master, const Instrument *instr,
@@ -975,7 +973,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 const std::span<const muse::mpe::DynamicPoint> curve = events.layer_points(layer);
                 if (curve.empty()) continue;
 
-                std::optional<int> last_level;
+                loia::Optional<int> last_level;
                 muse::mpe::resample_curve(curve, k_dynamic_step_us, [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
                     const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
                     if (last_level == level) return true;
@@ -1053,7 +1051,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 continue;
             }
 
-            std::optional<uint8_t> allocated;
+            loia::Optional<uint8_t> allocated;
             for (uint8_t c = 0; c < 16; ++c) {
                 if ((reserved & (1u << c)) != 0) continue;
                 if (dyn_channels[c].free_at_tick <= n.start_tick) {

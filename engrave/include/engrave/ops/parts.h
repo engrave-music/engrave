@@ -1,9 +1,8 @@
 #pragma once
 
-#include <tuple>
-
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/tuple.h>
 #include <loia/vec.h>
 
 #include <engrave/handle.h>
@@ -43,6 +42,6 @@ struct GenerateExcerpts {
     loia::Vec<Ref> parts;
 };
 
-using PartOps = std::tuple<AddPart, RemovePart, AddStaff, RemoveStaff, GenerateExcerpts>;
+using PartOps = loia::Tuple<AddPart, RemovePart, AddStaff, RemoveStaff, GenerateExcerpts>;
 
 } // namespace engrave

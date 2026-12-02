@@ -2,10 +2,12 @@
 
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include <loia/box.h>
+#include <loia/optional.h>
 
 #include "global/stringutils.h"
 #include <engrave/fs.h>
@@ -22,7 +24,7 @@ namespace music::test {
 
 namespace {
 #if defined(TEST_HAS_ENGRAVING)
-std::unique_ptr<music::EngineContext> s_context;
+loia::Optional<loia::Box<music::EngineContext>> s_context;
 #endif
 
 bool is_valid_assets_dir(loia::StrView p) {
@@ -189,7 +191,7 @@ void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config
 
     // 1. The engine context (file system, fonts, engraving services, MusicXML
     //    configuration, instrument templates), torn down by teardown_test_environment().
-    s_context = std::make_unique<music::EngineContext>(config.assets_dir);
+    s_context = loia::make_box<music::EngineContext>(config.assets_dir);
 
     // 2. Set MScore test flags
     mu::engraving::MScore::test_mode = true;
@@ -198,13 +200,13 @@ void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config
     mu::engraving::ScoreRW::set_root_path(muse::String::from_std_string(config.engraving_data_dir));
 
     // Configure the context-owned service directly; no mock or leaked service.
-    auto &configurator = *s_context->engraving().configuration;
+    auto &configurator = *(*s_context)->engraving().configuration;
     configurator.set_displayed_default_color(muse::draw::Color::black, false);
     configurator.set_displayed_default_color(muse::draw::Color::black, true);
     configurator.set_debugging_options(::music::test::s_debug_opt);
     configurator.read_external_images = true;
 
-    mu::engraving::ScoreRW::set_services(&s_context->engraving());
+    mu::engraving::ScoreRW::set_services(&(*s_context)->engraving());
 #endif
 }
 

@@ -1,6 +1,5 @@
 #include "score_render.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -11,6 +10,8 @@
 #include <cairo/cairo-svg.h>
 #include <cairo/cairo.h>
 #include <loia/algo.h>
+#include <loia/atomic.h>
+#include <loia/math.h>
 #include <loia/time.h>
 #include <loia/utility.h>
 
@@ -33,27 +34,27 @@ struct PaintLimitExceeded {};
 struct BoundedStream {
     loia::String bytes;
     loia::Optional<loia::u64> max_bytes;
-    std::atomic<loia::u64> *shared_bytes = nullptr;
-    const std::atomic<bool> *shared_stop = nullptr;
+    loia::Atomic<loia::u64> *shared_bytes = nullptr;
+    const loia::Atomic<bool> *shared_stop = nullptr;
     bool limit_exceeded = false;
     bool stopped = false;
 };
 
 cairo_status_t append_bytes(void *context, const unsigned char *bytes, unsigned length) noexcept {
     auto &stream = *static_cast<BoundedStream *>(context);
-    if (stream.shared_stop && stream.shared_stop->load(std::memory_order_relaxed)) {
+    if (stream.shared_stop && stream.shared_stop->load(loia::MemoryOrder::Relaxed)) {
         stream.stopped = true;
         return CAIRO_STATUS_WRITE_ERROR;
     }
     if (stream.max_bytes) {
         if (stream.shared_bytes) {
-            loia::u64 used = stream.shared_bytes->load(std::memory_order_relaxed);
+            loia::u64 used = stream.shared_bytes->load(loia::MemoryOrder::Relaxed);
             for (;;) {
                 if (length > *stream.max_bytes || used > *stream.max_bytes - length) {
                     stream.limit_exceeded = true;
                     return CAIRO_STATUS_WRITE_ERROR;
                 }
-                if (stream.shared_bytes->compare_exchange_weak(used, used + length, std::memory_order_relaxed)) break;
+                if (stream.shared_bytes->compare_exchange_weak(used, used + length, loia::MemoryOrder::Relaxed)) break;
             }
         } else if (length > *stream.max_bytes || stream.bytes.size() > *stream.max_bytes - length) {
             stream.limit_exceeded = true;
@@ -138,7 +139,7 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         dpi = options.png_dpi;
     }
     const double width = inches.width() * dpi, height = inches.height() * dpi;
-    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0 || width > 32767 || height > 32767 ||
+    if (!loia::is_finite(width) || !loia::is_finite(height) || width <= 0 || height <= 0 || width > 32767 || height > 32767 ||
         width * height > 64e6)
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "Page dimensions exceed rendering limit"});
     BoundedStream stream;
@@ -150,7 +151,8 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     else if (format == "svg")
         surface = cairo_svg_surface_create_for_stream(append_bytes, &stream, width, height);
     else if (format == "png")
-        surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(std::ceil(width)), static_cast<int>(std::ceil(height)));
+        surface =
+            cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(loia::ceil(width)), static_cast<int>(loia::ceil(height)));
     else
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported render format"});
     auto surface_guard = loia::make_defer([surface] {
@@ -167,7 +169,7 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     });
     check(cairo_status(context));
     // Vector surfaces start with an unbounded clip, which Cairo cannot enumerate.
-    cairo_rectangle(context, 0, 0, std::ceil(width), std::ceil(height));
+    cairo_rectangle(context, 0, 0, loia::ceil(width), loia::ceil(height));
     cairo_clip(context);
     if (format == "png" && !options.transparent) {
         cairo_save(context);
@@ -303,8 +305,8 @@ loia::usize PngRaster::bytes() const noexcept {
            static_cast<loia::usize>(cairo_image_surface_get_height(surface_));
 }
 
-PngRaster::EncodedPage PngRaster::encode(loia::Optional<loia::u64> max_bytes, std::atomic<loia::u64> *shared_bytes,
-                                         const std::atomic<bool> *shared_stop) {
+PngRaster::EncodedPage PngRaster::encode(loia::Optional<loia::u64> max_bytes, loia::Atomic<loia::u64> *shared_bytes,
+                                         const loia::Atomic<bool> *shared_stop) {
     cairo_surface_t *surface = loia::exchange(surface_, nullptr);
     auto surface_guard = loia::make_defer([surface] {
         if (surface) cairo_surface_destroy(surface);

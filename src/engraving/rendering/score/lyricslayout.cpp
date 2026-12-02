@@ -354,7 +354,7 @@ void LyricsLayout::layout_dashes(LyricsLineSegment *item) {
     }
 }
 
-Lyrics *LyricsLayout::find_next_lyrics(const ChordRest *end_chord_rest, int verse_number, std::optional<PlacementV> placement) {
+Lyrics *LyricsLayout::find_next_lyrics(const ChordRest *end_chord_rest, int verse_number, loia::Optional<PlacementV> placement) {
     if (!end_chord_rest) {
         return nullptr;
     }

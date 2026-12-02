@@ -25,10 +25,10 @@
 #include <array>
 #include <compare>
 #include <cstdint>
-#include <limits>
-#include <optional>
 #include <string_view>
 
+#include <loia/limits.h>
+#include <loia/optional.h>
 #include <loia/sync.h>
 
 using namespace muse;
@@ -36,7 +36,7 @@ using namespace mu::engraving;
 
 namespace {
 constexpr auto symbol_count = static_cast<size_t>(SymId::LAST_SYM) + 1;
-static_assert(symbol_count - 1 <= std::numeric_limits<uint16_t>::max());
+static_assert(symbol_count - 1 <= loia::max_value<uint16_t>());
 
 constexpr std::strong_ordering compare_names(std::string_view left, std::string_view right) {
     // Match AsciiStringView's length-first ordering.
@@ -3832,7 +3832,7 @@ constexpr auto symbol_labels = [] {
 
 struct LabelSlot {
     loia::OnceFlag ready;
-    std::optional<TranslatableString> value;
+    loia::Optional<TranslatableString> value;
 };
 
 struct LegacyAlias {

@@ -22,13 +22,13 @@
 #pragma once
 
 #include <string>
-#include <variant>
 #include <vector>
 
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "global/flatmap.h"
@@ -234,7 +234,7 @@ private:
     loia::Optional<ValMap> do_to_map() const;
 
     //! NOTE Should be sync with valueType method
-    using Value = std::variant<std::monostate, bool, int, int64_t, double, std::string, ValList, ValMapBox>;
+    using Value = loia::Variant<loia::Monostate, bool, int, int64_t, double, std::string, ValList, ValMapBox>;
     Value val_;
     Type type_ = Type::UNDEFINED;
 };

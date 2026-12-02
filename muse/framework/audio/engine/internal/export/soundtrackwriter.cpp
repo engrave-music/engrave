@@ -116,7 +116,7 @@ struct SoundTrackWriter::AsyncEncoder {
     AsyncEncoder &operator=(const AsyncEncoder &) = delete;
 
     bool start() {
-        stop_.store(false, std::memory_order_relaxed);
+        stop_.store(false, loia::MemoryOrder::Relaxed);
         // The encoder computes in the render's pinned FP mode, as it would on the calling thread.
         const ScopedDenormalGuard::Mode mode = ScopedDenormalGuard::capture_mode();
         auto spawned = loia::Thread::try_spawn([this, mode] { run(mode); });
@@ -170,7 +170,7 @@ struct SoundTrackWriter::AsyncEncoder {
         auto state = state_.lock();
         for (;;) {
             report(state);
-            if (!stop_.load(std::memory_order_relaxed)) {
+            if (!stop_.load(loia::MemoryOrder::Relaxed)) {
                 state.unlock();
                 if (poll_encoding()) request_stop();
                 state = state_.lock();
@@ -203,7 +203,7 @@ private:
     }
 
     void request_stop() {
-        stop_.store(true, std::memory_order_relaxed);
+        stop_.store(true, loia::MemoryOrder::Relaxed);
         { const auto guard = state_.lock(); }
         work_cv_.notify_all();
     }
@@ -229,7 +229,7 @@ private:
 
     void run(const ScopedDenormalGuard::Mode mode) {
         const ScopedDenormalGuard::WorkerScope fp_guard(mode);
-        const auto stopping = [this] { return stop_.load(std::memory_order_relaxed); };
+        const auto stopping = [this] { return stop_.load(loia::MemoryOrder::Relaxed); };
         OfflineCancellation cancellation(stopping);
         OfflineCancellation::EncodingScope phase;
         Outcome outcome = Outcome::ABORTED;
@@ -258,7 +258,7 @@ private:
         {
             OfflineTimer timer(timing.encode);
             if (!writer_.make_encoder(encoder)) return Outcome::NO_ENCODER;
-            if (stop_.load(std::memory_order_relaxed)) return Outcome::ABORTED;
+            if (stop_.load(loia::MemoryOrder::Relaxed)) return Outcome::ABORTED;
             if (!encoder->begin(writer_.total_samples_)) return Outcome::NO_ENCODER;
         }
         for (;;) {
@@ -266,9 +266,9 @@ private:
             {
                 auto state = state_.lock();
                 work_cv_.wait(state, [this](const State &s) {
-                    return s.produced != s.consumed || s.closed || stop_.load(std::memory_order_relaxed);
+                    return s.produced != s.consumed || s.closed || stop_.load(loia::MemoryOrder::Relaxed);
                 });
-                if (stop_.load(std::memory_order_relaxed)) return Outcome::ABORTED;
+                if (stop_.load(loia::MemoryOrder::Relaxed)) return Outcome::ABORTED;
                 if (state->produced == state->consumed) break;
                 slot = &slots_[state->consumed % k_slots];
             }
@@ -276,7 +276,7 @@ private:
             // As on the calling thread, a failed or throwing stream is still ended unless cancelled;
             // keep the primary encode failure or exception if finalization itself throws.
             const auto end_failed_stream = [&] {
-                if (stop_.load(std::memory_order_relaxed)) return;
+                if (stop_.load(loia::MemoryOrder::Relaxed)) return;
                 try {
                     OfflineTimer timer(timing.encode);
                     encoder->end();
@@ -314,7 +314,7 @@ private:
     }
 
     SoundTrackWriter &writer_;
-    std::atomic<bool> &stop_;
+    loia::Atomic<bool> &stop_;
     loia::Thread thread_;
     loia::Mutex<State> state_;
     loia::CondVar work_cv_;
@@ -334,7 +334,7 @@ SoundTrackWriter::SoundTrackWriter(
     io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
     muse::UniqueFn<void(uint64_t) const> block_completed,
     loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
-    muse::UniqueFn<bool() const> cancelled, std::atomic<bool> *encoder_stop)
+    muse::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
     : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {
     if (!source_) {

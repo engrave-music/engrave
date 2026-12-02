@@ -25,6 +25,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <loia/optional.h>
+
 #include "beamgrouping.h"
 #include "chord.h"
 #include "containers.h"
@@ -390,7 +392,7 @@ std::vector<ChordRest *> Beam::source_elements() const {
 }
 
 std::pair<int, int> Beam::source_staff_move_bounds() const {
-    std::optional<std::pair<int, int>> bounds;
+    loia::Optional<std::pair<int, int>> bounds;
     for (const auto *member : source_elements()) {
         if (!member->is_chord()) continue;
         const int move = member->staff_move();

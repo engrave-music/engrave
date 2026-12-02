@@ -21,6 +21,8 @@
  */
 #include "benddataprocessorsplitchord.h"
 
+#include <loia/algo.h>
+
 #include "benddatacontextsplitchord.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/guitarbend.h"
@@ -163,9 +165,9 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
         return;
     }
 
-    std::sort(start_chord_notes.begin(), start_chord_notes.end(), [](Note *l, Note *r) { return l->pitch() < r->pitch(); });
+    loia::sort(start_chord_notes.begin(), start_chord_notes.end(), [](Note *l, Note *r) { return l->pitch() < r->pitch(); });
 
-    std::sort(end_chord_notes.begin(), end_chord_notes.end(), [](Note *l, Note *r) { return l->pitch() < r->pitch(); });
+    loia::sort(end_chord_notes.begin(), end_chord_notes.end(), [](Note *l, Note *r) { return l->pitch() < r->pitch(); });
     for (size_t note_index = 0; note_index < end_chord_notes.size(); note_index++) {
         Note *start_note = start_chord_notes[note_index];
         Note *note = end_chord_notes[note_index];

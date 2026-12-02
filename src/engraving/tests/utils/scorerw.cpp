@@ -22,10 +22,10 @@
 
 #include "scorerw.h"
 
-#include <random>
 #include <stdexcept>
 
 #include <loia/fmt.h>
+#include <loia/rng.h>
 #include <loia/string.h>
 
 #include "engrave/src/api/handles.h"
@@ -107,10 +107,11 @@ String ScoreRW::scratch_path(const String &name) {
         // false when the name already exists, so each process reserves a directory of its own.
         const auto temp = engrave::fs::temp_directory_path();
         if (!temp) throw std::runtime_error("ScoreRW: cannot resolve temp directory");
-        std::random_device entropy;
+        loia::Xoshiro256 entropy =
+            loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(static_cast<loia::u64>(reinterpret_cast<loia::usize>(&dir))));
         loia::String candidate;
         for (;;) {
-            candidate = engrave::fs::join(*temp, loia::format("engrave-score-rw-{}{}", entropy(), entropy()));
+            candidate = engrave::fs::join(*temp, loia::format("engrave-score-rw-{}{}", entropy.next_u32(), entropy.next_u32()));
             const auto created = engrave::fs::create_directory(candidate);
             if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch directory");
             if (*created) break;

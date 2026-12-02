@@ -648,13 +648,13 @@ FormatValue CharFormat::format_value(FormatId id) const {
 
 void CharFormat::set_format_value(FormatId id, const FormatValue &val) {
     switch (id) {
-        case FormatId::BOLD: set_bold(std::get<bool>(val)); break;
-        case FormatId::ITALIC: set_italic(std::get<bool>(val)); break;
-        case FormatId::UNDERLINE: set_underline(std::get<bool>(val)); break;
-        case FormatId::STRIKE: set_strike(std::get<bool>(val)); break;
-        case FormatId::VALIGN: valign_ = static_cast<VerticalAlignment>(std::get<int>(val)); break;
-        case FormatId::FONT_SIZE: font_size_ = std::get<double>(val); break;
-        case FormatId::FONT_FAMILY: font_family_ = std::get<String>(val); break;
+        case FormatId::BOLD: set_bold(loia::get<bool>(val)); break;
+        case FormatId::ITALIC: set_italic(loia::get<bool>(val)); break;
+        case FormatId::UNDERLINE: set_underline(loia::get<bool>(val)); break;
+        case FormatId::STRIKE: set_strike(loia::get<bool>(val)); break;
+        case FormatId::VALIGN: valign_ = static_cast<VerticalAlignment>(loia::get<int>(val)); break;
+        case FormatId::FONT_SIZE: font_size_ = loia::get<double>(val); break;
+        case FormatId::FONT_FAMILY: font_family_ = loia::get<String>(val); break;
     }
 }
 

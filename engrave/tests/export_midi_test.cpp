@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>

@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_SHAPE_H
 #define MU_ENGRAVING_SHAPE_H
 
-#include <optional>
+#include <loia/optional.h>
 
 #include "draw/types/geometry.h"
 #include "draw/types/transform.h"
@@ -144,9 +144,9 @@ struct Shape {
 
     std::vector<RectF> to_rects() const;
 
-    std::optional<ShapeElement> find_if(muse::FnRef<bool(const ShapeElement &)> func) const;
-    std::optional<ShapeElement> find_first(ElementType type) const;
-    std::optional<ShapeElement> get_first() const;
+    loia::Optional<ShapeElement> find_if(muse::FnRef<bool(const ShapeElement &)> func) const;
+    loia::Optional<ShapeElement> find_first(ElementType type) const;
+    loia::Optional<ShapeElement> get_first() const;
 
     void remove_invisibles();
     void remove_types(const muse::FlatSet<ElementType> &types);

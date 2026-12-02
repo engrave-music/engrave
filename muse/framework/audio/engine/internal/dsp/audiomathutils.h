@@ -24,7 +24,6 @@
 #define MUSE_AUDIO_AUDIOMATHUTILS_H
 
 #include <cstdlib>
-#include <limits>
 
 #include <loia/algo.h>
 

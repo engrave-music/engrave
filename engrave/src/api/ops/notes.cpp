@@ -6,6 +6,7 @@
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
@@ -175,7 +176,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
         const auto tick = *to_reduced_engine_fraction(at.tick);
         auto *measure = location->measure;
         Score *score = measure->score();
-        const bool relative = std::holds_alternative<RelativePosition>(target.ref);
+        const bool relative = loia::holds_alternative<RelativePosition>(target.ref);
         const auto found = context.segment(*location, target, true);
         if (!found) return loia::Unexpected(found.error());
         Segment *start = *found;

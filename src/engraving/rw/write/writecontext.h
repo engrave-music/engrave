@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/optional.h>
+
 #include "containers.h"
 #include "engraving/dom/score.h"
 #include "global/btree.h"
@@ -90,7 +92,7 @@ struct WriteContext {
 
     bool should_write_range() const { return range_value.has_value(); }
 
-    const std::optional<WriteRange> &range() const { return range_value; }
+    const loia::Optional<WriteRange> &range() const { return range_value; }
 
     void set_range(const WriteRange &v) { range_value = v; }
 
@@ -121,6 +123,6 @@ private:
     bool transaction_snapshot_value{false};
     muse::HashMap<const void *, EID> standalone_links;
 
-    std::optional<WriteRange> range_value;
+    loia::Optional<WriteRange> range_value;
 };
 } // namespace mu::engraving::write

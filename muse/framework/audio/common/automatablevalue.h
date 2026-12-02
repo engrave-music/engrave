@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <variant>
-
 #include <loia/algo.h>
+#include <loia/variant.h>
 
 #include "global/types/number.h"
 #include "global/types/secs.h"
@@ -41,14 +40,14 @@ struct AutomatableValue {
 
     AutomatableValue(const AutomationEnvelope &envelope) : value_(envelope) {}
 
-    bool has_automation() const noexcept { return std::holds_alternative<AutomationEnvelope>(value_); }
+    bool has_automation() const noexcept { return loia::holds_alternative<AutomationEnvelope>(value_); }
 
     T evaluate_at(muse::secs_t pos, T min, T max) const noexcept {
-        if (const T *v = std::get_if<T>(&value_)) {
+        if (const T *v = loia::get_if<T>(&value_)) {
             return loia::clamp(*v, min, max);
         }
 
-        const AutomationEnvelope &envelope = std::get<AutomationEnvelope>(value_);
+        const AutomationEnvelope &envelope = loia::get<AutomationEnvelope>(value_);
         if (envelope.empty()) {
             return T{};
         }
@@ -58,11 +57,11 @@ struct AutomatableValue {
         return loia::clamp(mapped, min, max);
     }
 
-    const std::variant<T, AutomationEnvelope> &value() const noexcept { return value_; }
+    const loia::Variant<T, AutomationEnvelope> &value() const noexcept { return value_; }
 
     bool operator==(const AutomatableValue &other) const noexcept { return value_ == other.value_; }
 
 private:
-    std::variant<T, AutomationEnvelope> value_;
+    loia::Variant<T, AutomationEnvelope> value_;
 };
 } // namespace muse::audio

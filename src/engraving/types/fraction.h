@@ -23,8 +23,9 @@
 
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <numeric>
+
+#include <loia/limits.h>
 
 #include "constants.h"
 #include "global/types/string.h"
@@ -56,7 +57,7 @@ public:
     constexpr int64_t denominator64() const noexcept { return denominator_; }
 
     /// Use this when you need to initialize a Fraction to an arbitrary high value
-    static constexpr Fraction max() noexcept { return Fraction(std::numeric_limits<int>::max(), 1); }
+    static constexpr Fraction max() noexcept { return Fraction(loia::max_value<int>(), 1); }
 
     constexpr void set_numerator(int v) noexcept { numerator_ = v; }
 

@@ -23,9 +23,8 @@
 #ifndef MUSE_MPE_PLAYBACKSETUPDATA_H
 #define MUSE_MPE_PLAYBACKSETUPDATA_H
 
-#include <optional>
-
 #include <loia/algo.h>
+#include <loia/optional.h>
 #include <loia/utility.h>
 
 #include "soundid.h"
@@ -35,8 +34,8 @@ struct PlaybackSetupData {
     String id;
     StringList sub_categories;
 
-    std::optional<std::string> score_id;
-    std::optional<std::string> music_xml_sound_id;
+    loia::Optional<std::string> score_id;
+    loia::Optional<std::string> music_xml_sound_id;
 
     SoundCategory category = SoundCategory::UNDEFINED;
 

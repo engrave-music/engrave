@@ -2,18 +2,19 @@
 // Native runtime font services and retained asset storage.
 #include "runtime_assets.h"
 
-#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <memory>
-#include <random>
 #include <stdexcept>
 #include <system_error>
 
 #include <ft2build.h>
+#include <loia/arc.h>
+#include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
 #include <loia/optional.h>
+#include <loia/rng.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -61,11 +62,11 @@ struct CacheStore {
             base_dir = loia::move(*temp);
         }
 
-        std::random_device random;
+        auto rng = loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(reinterpret_cast<loia::usize>(this)));
         for (int attempt = 0; attempt < 64; ++attempt) {
-            static std::atomic<loia::u64> sequence{0};
-            const loia::String name =
-                loia::format("musescore-runtime-fonts-{}-{}-{}", random(), random(), sequence.fetch_add(1, std::memory_order_relaxed));
+            static loia::Atomic<loia::u64> sequence{0};
+            const loia::String name = loia::format("musescore-runtime-fonts-{}-{}-{}", rng.next_u32(), rng.next_u32(),
+                                                   sequence.fetch_add(1, loia::MemoryOrder::Relaxed));
             const loia::String candidate = efs::join(base_dir, name);
 
             auto created = efs::create_directory(candidate);
@@ -328,7 +329,7 @@ struct RuntimeAssets::Impl {
 RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retained) {
     RuntimeFontInfo result = retained.info;
 
-    const std::shared_ptr<const ActiveTable> current = (*database)->active_table();
+    const loia::Arc<const ActiveTable> current = (*database)->active_table();
     loia::usize index = current->size();
     bool already_active = false;
     for (loia::usize i = 0; i < current->size(); ++i) {
@@ -343,7 +344,7 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
         return result;
     }
 
-    auto next = std::make_shared<ActiveTable>(*current);
+    auto next = loia::make_arc<ActiveTable>(*current);
     if (index < next->size()) {
         (*next)[index] = retained;
     } else {
@@ -352,7 +353,7 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
 
     auto new_engine = create_engine(**database);
 
-    std::shared_ptr<const ActiveTable> published = loia::move(next);
+    loia::Arc<const ActiveTable> published = loia::move(next);
     (*proxy_engine)->set_engine(loia::move(new_engine));
     (*database)->publish(published);
     return result;
@@ -363,7 +364,7 @@ RuntimeAssets::RuntimeAssets(loia::StrView cache_root) : impl_(loia::make_box<Im
         loia::ignore = efs::create_directories(cache_root);
     }
     impl_->cache_store = std::make_shared<CacheStore>(loia::String(cache_root));
-    impl_->database = loia::make_box<RuntimeFontsDatabase>(std::make_shared<ActiveTable>());
+    impl_->database = loia::make_box<RuntimeFontsDatabase>(loia::make_arc<ActiveTable>());
     impl_->cairo_fonts = loia::make_box<draw::CairoFontCache>(**impl_->database);
     impl_->proxy_engine = loia::make_box<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(**impl_->database));
     impl_->provider = loia::make_box<draw::FontProvider>(**impl_->database, **impl_->proxy_engine);
@@ -433,8 +434,8 @@ RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
     const loia::String content_hash_value = content_fingerprint(bytes);
 
     const int font_id = d.next_font_id;
-    static std::atomic<loia::u64> file_sequence{0};
-    const loia::String file_name = loia::format("font_{}_{}.ttf", font_id, file_sequence.fetch_add(1, std::memory_order_relaxed));
+    static loia::Atomic<loia::u64> file_sequence{0};
+    const loia::String file_name = loia::format("font_{}_{}.ttf", font_id, file_sequence.fetch_add(1, loia::MemoryOrder::Relaxed));
     const loia::String destination = efs::join(d.cache_store->dir(), file_name);
     TempFileGuard cache_file_guard(destination);
 
@@ -460,8 +461,8 @@ RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
     record.key = key;
     record.bytes = loia::move(shared_bytes);
 
-    const std::shared_ptr<const ActiveTable> current = (*d.database)->active_table();
-    auto next_active = std::make_shared<ActiveTable>(*current);
+    const loia::Arc<const ActiveTable> current = (*d.database)->active_table();
+    auto next_active = loia::make_arc<ActiveTable>(*current);
     bool replaced = false;
     for (FontRecord &existing : *next_active) {
         if (existing.key == record.key) {
@@ -480,7 +481,7 @@ RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
     RuntimeFontInfo result = record.info;
     auto new_engine = create_engine(**d.database);
 
-    std::shared_ptr<const ActiveTable> published = loia::move(next_active);
+    loia::Arc<const ActiveTable> published = loia::move(next_active);
     (*d.proxy_engine)->set_engine(loia::move(new_engine));
     (*d.database)->publish(published);
     d.retained_fonts.swap(next_retained);
@@ -493,7 +494,7 @@ loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     const Impl &d = *impl_;
     d.owner.check();
 
-    const std::shared_ptr<const ActiveTable> active = (*d.database)->active_table();
+    const loia::Arc<const ActiveTable> active = (*d.database)->active_table();
     loia::Vec<RuntimeFontInfo> result;
     result.reserve(active->size());
     for (const FontRecord &record : *active) {

@@ -23,7 +23,6 @@
 #pragma once
 
 #include <cstdint>
-#include <limits>
 
 #include <loia/algo.h>
 #include <loia/traits.h>

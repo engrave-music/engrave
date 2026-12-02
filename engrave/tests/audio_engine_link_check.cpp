@@ -5,7 +5,6 @@
 // output tests and engine_audio_probe.
 
 #include <iostream>
-#include <memory>
 
 #include "audio/engine/audioservices.h"
 #include "audio/engine/internal/offlinerendersession.h"

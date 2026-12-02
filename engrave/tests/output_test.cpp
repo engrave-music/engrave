@@ -23,6 +23,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
 #include <loia/span.h>
@@ -956,11 +957,12 @@ TEST(FontResources, RegistryViewsAreStableAcrossLookupReplacementAndRemoval) {
 }
 
 TEST(FontResources, CairoLeaseKeepsRegistryBytesAliveAfterRegistryDestruction) {
-    auto database = std::make_unique<music::RuntimeFontsDatabase>(std::make_shared<music::ActiveTable>());
+    loia::Optional<loia::Box<music::RuntimeFontsDatabase>> database =
+        loia::make_box<music::RuntimeFontsDatabase>(loia::make_arc<music::ActiveTable>());
     const muse::draw::FontDataKey key(u"retained resource");
-    ASSERT_GE(database->add_font(key, std::make_shared<muse::io::Buffer>(muse::ByteArray("retained bytes"))), 0);
-    const auto view = database->font_data(key, muse::draw::Font::Type::TEXT);
-    const auto lease = database->retain_font(view.key);
+    ASSERT_GE((*database)->add_font(key, std::make_shared<muse::io::Buffer>(muse::ByteArray("retained bytes"))), 0);
+    const auto view = (*database)->font_data(key, muse::draw::Font::Type::TEXT);
+    const auto lease = (*database)->retain_font(view.key);
     database.reset();
     EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(view.data.data()), view.data.size()), "retained bytes");
     EXPECT_TRUE(bool(lease));

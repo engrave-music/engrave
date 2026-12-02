@@ -26,13 +26,13 @@
 #include <cstring>
 #include <exception>
 #include <iterator>
-#include <limits>
 #include <string_view>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 #include <utf8.h>
@@ -98,7 +98,7 @@ static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, u
 static int to_int_helper(std::string_view sv, bool *ok, int base) {
     bool negative = false;
     unsigned long long mag = 0;
-    constexpr unsigned long long max_pos = static_cast<unsigned long long>(std::numeric_limits<int>::max());
+    constexpr unsigned long long max_pos = static_cast<unsigned long long>(loia::max_value<int>());
     constexpr unsigned long long max_neg = max_pos + 1ULL;
     if (!parse_int_magnitude(sv, base, negative, mag) || mag > (negative ? max_neg : max_pos)) {
         if (ok) {
@@ -112,7 +112,7 @@ static int to_int_helper(std::string_view sv, bool *ok, int base) {
     }
     if (negative) {
         if (mag == max_neg) {
-            return std::numeric_limits<int>::min();
+            return loia::min_value<int>();
         }
         return -static_cast<int>(mag);
     }
@@ -122,7 +122,7 @@ static int to_int_helper(std::string_view sv, bool *ok, int base) {
 static unsigned int to_uint_helper(std::string_view sv, bool *ok, int base) {
     bool negative = false;
     unsigned long long mag = 0;
-    if (!parse_int_magnitude(sv, base, negative, mag) || negative || mag > std::numeric_limits<unsigned int>::max()) {
+    if (!parse_int_magnitude(sv, base, negative, mag) || negative || mag > loia::max_value<unsigned int>()) {
         if (ok) {
             *ok = false;
         }

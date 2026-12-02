@@ -27,6 +27,7 @@
 #include <stdexcept>
 
 #include <loia/charconv.h>
+#include <loia/optional.h>
 
 #include "../../compat/midi/midicoreevent.h"
 #include "../../dom/accidental.h"
@@ -584,7 +585,7 @@ void TRead::read(TextBase *t, XmlReader &xml, ReadContext &ctx) {
 void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     /// This property was written in the wrong order from 4.6.0-4.6.2
     /// It was written before the text style and was reset on initialising the text style
-    std::optional<double> symbol_size;
+    loia::Optional<double> symbol_size;
 
     while (e.read_next_start_element()) {
         const AsciiStringView tag(e.name());
@@ -651,7 +652,7 @@ void TRead::read(StaffTextBase *t, XmlReader &xml, ReadContext &ctx) {
 
     /// This property was written in the wrong order from 4.6.0-4.6.2
     /// It was written before the text style and was reset on initialising the text style
-    std::optional<double> symbol_size;
+    loia::Optional<double> symbol_size;
 
     while (xml.read_next_start_element()) {
         const AsciiStringView tag(xml.name());
@@ -1650,7 +1651,7 @@ void TRead::read(Accidental *a, XmlReader &e, ReadContext &ctx) {
 void TRead::read(Marker *m, XmlReader &e, ReadContext &ctx) {
     /// This property was written in the wrong order from 4.6.0-4.6.2
     /// It was written before the text style and was reset on initialising the text style
-    std::optional<double> symbol_size;
+    loia::Optional<double> symbol_size;
 
     while (e.read_next_start_element()) {
         const AsciiStringView tag(e.name());

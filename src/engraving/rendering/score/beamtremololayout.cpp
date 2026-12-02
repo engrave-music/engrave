@@ -24,6 +24,8 @@
 
 #include <array>
 
+#include <loia/limits.h>
+
 #include "../dom/beam.h"
 #include "../dom/chord.h"
 #include "../dom/chordrest.h"
@@ -829,18 +831,18 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
     Chord *top_last = nullptr;
     Chord *bottom_first = nullptr;
     Chord *bottom_last = nullptr;
-    int max_middle_top_line = std::numeric_limits<int>::min();    // lowest note in the top staff
-    int min_middle_bottom_line = std::numeric_limits<int>::max(); // highest note in the bottom staff
-    int prev_top_line = max_middle_top_line;                      // previous note's line position (top)
-    int prev_bottom_line = min_middle_bottom_line;                // previous note's line position (bottom)
+    int max_middle_top_line = loia::min_value<int>();    // lowest note in the top staff
+    int min_middle_bottom_line = loia::max_value<int>(); // highest note in the bottom staff
+    int prev_top_line = max_middle_top_line;             // previous note's line position (top)
+    int prev_bottom_line = min_middle_bottom_line;       // previous note's line position (bottom)
     // if the immediate neighbor of one of the two 'outside' notes on either the top or bottom
     // are the same as that outside note, we need to record it so that we can add a 1/4 space slant.
     bool second_top_is_same = false;
     bool second_bottom_is_same = false;
     bool penultimate_top_is_same = false;
     bool penultimate_bottom_is_same = false;
-    double max_y = std::numeric_limits<double>::max();
-    double min_y = std::numeric_limits<double>::min();
+    double max_y = loia::max_value<double>();
+    double min_y = loia::min_positive<double>();
     // Get switches between above & below the beam
     // The direction is neutral if there is more than one switch
     bool prev_below_beam = ldata->elements.front()->is_below_cross_beam(item);

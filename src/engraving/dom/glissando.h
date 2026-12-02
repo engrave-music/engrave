@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "../types/types.h"
 #include "engravingitem.h"
 #include "line.h"
@@ -80,9 +82,9 @@ public:
 
     static Note *guess_initial_note(Chord *chord);
 
-    std::optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
+    loia::Optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
 
-    void set_is_harp_gliss(std::optional<bool> v) { is_harp_gliss_ = v; }
+    void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
     // overridden inherited methods
     Glissando *clone() const override { return new Glissando(*this); }
@@ -106,6 +108,6 @@ protected:
 
 private:
 
-    std::optional<bool> is_harp_gliss_ = std::nullopt;
+    loia::Optional<bool> is_harp_gliss_ = loia::nullopt;
 };
 } // namespace mu::engraving

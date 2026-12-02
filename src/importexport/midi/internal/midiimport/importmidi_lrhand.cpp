@@ -22,9 +22,10 @@
 #include "importmidi_lrhand.h"
 
 #include <cstdlib>
-#include <limits>
-#include <optional>
 #include <vector>
+
+#include <loia/limits.h>
+#include <loia/optional.h>
 
 #include "global/btree.h"
 #include "importmidi_chord.h"
@@ -42,7 +43,7 @@ bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_progra
     const int octave = 12;
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
-        int min_pitch = std::numeric_limits<int>::max();
+        int min_pitch = loia::max_value<int>();
         int max_pitch = 0;
         for (const auto &note : c.notes) {
             if (note.pitch < min_pitch) {
@@ -88,7 +89,7 @@ struct ChordSplitData {
 
 int find_last_split_point(const std::vector<ChordSplitData> &splits) {
     int split_point = -1;
-    int min_penalty = std::numeric_limits<int>::max();
+    int min_penalty = loia::max_value<int>();
     const auto &possible_splits = splits[splits.size() - 1].possible_splits;
 
     for (size_t i = 0; i != possible_splits.size(); ++i) {
@@ -323,7 +324,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
 
             if (pos > 0) {
                 int best_prev_split_point = -1;
-                int min_penalty = std::numeric_limits<int>::max();
+                int min_penalty = loia::max_value<int>();
                 const auto &prev_notes = *prev_notes_ptr;
 
                 for (int prev_split_point = 0; prev_split_point <= prev_notes.size(); ++prev_split_point) {
@@ -358,7 +359,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
 // maybe todo later: if range of right-hand chords > OCTAVE
 // => assign all bottom right-hand chords to another, third track
 
-std::optional<MTrack> split_staff(MTrack &track) {
+loia::Optional<MTrack> split_staff(MTrack &track) {
     auto &chords = track.chords;
     MChord::sort_notes_by_pitch(chords);
     std::vector<ChordSplitData> splits = find_splits(chords);
@@ -369,7 +370,7 @@ std::optional<MTrack> split_staff(MTrack &track) {
     split_chords(splits, left_hand_chords, chords);
 
     if (left_hand_chords.empty()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
     MTrack left_hand_track(track);
     left_hand_track.chords = std::move(left_hand_chords);

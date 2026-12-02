@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/optional.h>
+
 #include "draw/types/painterpath.h"
 #include "spanner.h"
 
@@ -133,7 +135,7 @@ public:
     ~SlurTie();
 
     struct LayoutData : Spanner::LayoutData {
-        std::optional<bool> up;
+        loia::Optional<bool> up;
     };
     DECLARE_LAYOUTDATA_METHODS(SlurTie)
 

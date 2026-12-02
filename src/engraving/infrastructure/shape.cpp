@@ -23,6 +23,8 @@
 
 #include <cfloat>
 
+#include <loia/limits.h>
+
 #include "dom/engravingitem.h"
 #include "draw/painter.h"
 #include "global/flatset.h"
@@ -51,7 +53,7 @@ Shape::Shape(const std::vector<RectF> &rects, const EngravingItem *p) {
 //---------------------------------------------------------
 
 void Shape::add_horizontal_spacing(EngravingItem *item, double left_edge, double right_edge) {
-    constexpr double eps = 100 * std::numeric_limits<double>::epsilon();
+    constexpr double eps = 100 * loia::epsilon<double>();
     if (left_edge == right_edge) { // HACK zero-width shapes collide with everything currently.
         right_edge += eps;
     }
@@ -169,29 +171,29 @@ RectF Shape::bbox() const {
     return result;
 }
 
-std::optional<ShapeElement> Shape::find_if(muse::FnRef<bool(const ShapeElement &)> func) const {
+loia::Optional<ShapeElement> Shape::find_if(muse::FnRef<bool(const ShapeElement &)> func) const {
     auto it = std::find_if(elements_.begin(), elements_.end(), func);
     if (it == elements_.end()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
-    return std::make_optional(*it);
+    return *it;
 }
 
-std::optional<ShapeElement> Shape::find_first(ElementType type) const {
+loia::Optional<ShapeElement> Shape::find_first(ElementType type) const {
     for (const ShapeElement &i : elements_) {
         if (i.item() && i.item()->type() == type) {
-            return std::make_optional(i);
+            return i;
         }
     }
 
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-std::optional<ShapeElement> Shape::get_first() const {
+loia::Optional<ShapeElement> Shape::get_first() const {
     if (elements_.empty()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
-    return std::make_optional(elements_.at(0));
+    return elements_.at(0);
 }
 
 //-------------------------------------------------------------------

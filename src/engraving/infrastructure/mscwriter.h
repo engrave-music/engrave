@@ -21,7 +21,8 @@
  */
 #pragma once
 #include <utility>
-#include <variant>
+
+#include <loia/variant.h>
 
 #include "io/iodevice.h"
 #include "io/path.h"
@@ -133,29 +134,29 @@ private:
 
     struct Writer {
         template <typename T, typename... Args>
-        explicit Writer(std::in_place_type_t<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
+        explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
 
         muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path) {
-            return std::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
+            return loia::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
         }
 
         void close() {
-            return std::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
+            return loia::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
         }
 
         bool is_opened() const {
-            return std::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
         }
 
         bool has_error() const {
-            return std::visit([&](auto &backend) -> bool { return backend.has_error(); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.has_error(); }, implementation);
         }
 
         bool add_file_data(const muse::String &file_name, const muse::ByteArray &data) {
-            return std::visit([&](auto &backend) -> bool { return backend.add_file_data(file_name, data); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.add_file_data(file_name, data); }, implementation);
         }
 
-        std::variant<ZipFileWriter, DirWriter, XmlFileWriter, MemoryWriter> implementation;
+        loia::Variant<ZipFileWriter, DirWriter, XmlFileWriter, MemoryWriter> implementation;
     };
 
     Writer *writer() const;

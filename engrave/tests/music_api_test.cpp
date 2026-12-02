@@ -127,7 +127,7 @@ TEST(MusicRead, ExpressiveMarksCarryTheirAuthoredValuesAndAnchors) {
     EXPECT_EQ(later->staves[0].clef, "F");
     EXPECT_TRUE(bar.repeat_start);
     EXPECT_TRUE(second.repeat_end);
-    EXPECT_EQ(std::ranges::count_if(bar.markings, [](const auto &mark) { return std::holds_alternative<BarlineMark>(mark.payload); }), 1);
+    EXPECT_EQ(std::ranges::count_if(bar.markings, [](const auto &mark) { return loia::holds_alternative<BarlineMark>(mark.payload); }), 1);
     EXPECT_EQ(second.markings.size(), 2u);
     EXPECT_EQ(find_mark(second, "B_g"), nullptr);
 
@@ -138,43 +138,64 @@ TEST(MusicRead, ExpressiveMarksCarryTheirAuthoredValuesAndAnchors) {
         static const MarkMusic empty;
         return empty;
     };
-    EXPECT_EQ(std::get<DynamicMark>(mark("B_J").payload).value, "p");
-    const auto &modified = std::get<DynamicMark>(mark("B_X").payload);
+    EXPECT_EQ(loia::get<DynamicMark>(mark("B_J").payload).value, "p");
+    const auto &modified = loia::get<DynamicMark>(mark("B_X").payload);
     EXPECT_EQ(modified.value, "mf");
     EXPECT_EQ(modified.custom_text, "mezzoforte");
-    EXPECT_EQ(std::get<DynamicMark>(mark("B_b").payload).value, "sfz");
+    EXPECT_EQ(loia::get<DynamicMark>(mark("B_b").payload).value, "sfz");
     ASSERT_NE(find_mark(second, "B_c"), nullptr);
-    EXPECT_EQ(std::get<DynamicMark>(find_mark(second, "B_c")->payload).value, "quasi niente");
-    EXPECT_EQ(std::get<FermataMark>(mark("B_K").payload).symbol, "fermataAbove");
-    EXPECT_EQ(std::get<HarmonyMark>(mark("B_I").payload).text, "Cm7");
+    EXPECT_EQ(loia::get<DynamicMark>(find_mark(second, "B_c")->payload).value, "quasi niente");
+    EXPECT_EQ(loia::get<FermataMark>(mark("B_K").payload).symbol, "fermataAbove");
+    EXPECT_EQ(loia::get<HarmonyMark>(mark("B_I").payload).text, "Cm7");
+
+    struct TextCase {
+        const char *id;
+        TextMark::Kind kind;
+        const char *text;
+    };
+
     for (const auto &[id, kind, text] : {
-             std::tuple{"B_E", TextMark::Kind::SYSTEM, "With motion"},
-             std::tuple{"B_F", TextMark::Kind::REHEARSAL, "A"},
-             std::tuple{"B_G", TextMark::Kind::STAFF, "leggiero & clear"},
-             std::tuple{"B_H", TextMark::Kind::EXPRESSION, "dolce"},
+             TextCase{"B_E", TextMark::Kind::SYSTEM, "With motion"},
+             TextCase{"B_F", TextMark::Kind::REHEARSAL, "A"},
+             TextCase{"B_G", TextMark::Kind::STAFF, "leggiero & clear"},
+             TextCase{"B_H", TextMark::Kind::EXPRESSION, "dolce"},
          }) {
         EXPECT_FALSE(mark(id).attachment);
-        const auto &value = std::get<TextMark>(mark(id).payload);
+        const auto &value = loia::get<TextMark>(mark(id).payload);
         EXPECT_EQ(value.kind, kind);
         EXPECT_EQ(value.text, text);
     }
+
+    struct ArticCase {
+        const char *id;
+        const char *symbol;
+        bool ornament;
+    };
+
     for (const auto &[id, symbol, ornament] : {
-             std::tuple{"B_M", "articStaccatoAbove", false},
-             std::tuple{"B_O", "ornamentTurn", true},
-             std::tuple{"B_j", "articTenutoAbove", false},
-             std::tuple{"B_Q", "articAccentAbove", false},
-             std::tuple{"B_R", "ornamentMordent", true},
+             ArticCase{"B_M", "articStaccatoAbove", false},
+             ArticCase{"B_O", "ornamentTurn", true},
+             ArticCase{"B_j", "articTenutoAbove", false},
+             ArticCase{"B_Q", "articAccentAbove", false},
+             ArticCase{"B_R", "ornamentMordent", true},
          }) {
         const auto &row = mark(id);
         expect_fraction(row.offset, 0, 1);
         EXPECT_EQ(row.scope, MarkScope::VOICE);
         ASSERT_TRUE(row.attachment);
         EXPECT_EQ(row.attachment->event, element_id_from_string("B_P"));
-        const auto &value = std::get<ArticulationMark>(row.payload);
+        const auto &value = loia::get<ArticulationMark>(row.payload);
         EXPECT_EQ(value.symbol, symbol);
         EXPECT_EQ(value.ornament, ornament);
     }
-    for (const auto &[id, ordinal, chord] : {std::tuple{"B_M", 0, "B_L"}, std::tuple{"B_O", 1, "B_N"}}) {
+
+    struct GraceCase {
+        const char *id;
+        int ordinal;
+        const char *chord;
+    };
+
+    for (const auto &[id, ordinal, chord] : {GraceCase{"B_M", 0, "B_L"}, GraceCase{"B_O", 1, "B_N"}}) {
         const auto &grace = mark(id).attachment->grace;
         ASSERT_TRUE(grace);
         EXPECT_FALSE(grace->after);
@@ -187,13 +208,21 @@ TEST(MusicRead, ExpressiveMarksCarryTheirAuthoredValuesAndAnchors) {
     EXPECT_EQ(after_grace->ordinal, 0);
     EXPECT_EQ(after_grace->chord, element_id_from_string("B_i"));
     EXPECT_FALSE(mark("B_Q").attachment->grace);
+
+    struct LyricCase {
+        const char *id;
+        int verse;
+        const char *syllabic;
+        const char *text;
+    };
+
     for (const auto &[id, verse, syllabic, text] : {
-             std::tuple{"B_S", 0, "begin", "glo"},
-             std::tuple{"B_T", 1, "single", "light"},
-             std::tuple{"B_Y", 0, "middle", "ri"},
-             std::tuple{"B_Z", 0, "end", "a"},
+             LyricCase{"B_S", 0, "begin", "glo"},
+             LyricCase{"B_T", 1, "single", "light"},
+             LyricCase{"B_Y", 0, "middle", "ri"},
+             LyricCase{"B_Z", 0, "end", "a"},
          }) {
-        const auto &value = std::get<LyricMark>(mark(id).payload);
+        const auto &value = loia::get<LyricMark>(mark(id).payload);
         EXPECT_EQ(value.verse, verse);
         EXPECT_EQ(value.syllabic, syllabic);
         EXPECT_EQ(value.text, text);
@@ -204,12 +233,12 @@ TEST(MusicRead, ExpressiveMarksCarryTheirAuthoredValuesAndAnchors) {
             EXPECT_FALSE(value.melisma_ticks);
         }
     }
-    EXPECT_EQ(std::get<ArpeggioMark>(mark("B_U").payload).subtype, "up");
-    EXPECT_EQ(std::get<TremoloMark>(mark("B_V").payload).subtype, "r16");
-    EXPECT_FALSE(std::get<TremoloMark>(mark("B_V").payload).two_chord);
+    EXPECT_EQ(loia::get<ArpeggioMark>(mark("B_U").payload).subtype, "up");
+    EXPECT_EQ(loia::get<TremoloMark>(mark("B_V").payload).subtype, "r16");
+    EXPECT_FALSE(loia::get<TremoloMark>(mark("B_V").payload).two_chord);
     const auto *pair = find_mark(second, "B_e");
     ASSERT_NE(pair, nullptr);
-    const auto &tremolo = std::get<TremoloMark>(pair->payload);
+    const auto &tremolo = loia::get<TremoloMark>(pair->payload);
     EXPECT_TRUE(tremolo.two_chord);
     EXPECT_EQ(tremolo.subtype, "c16");
     EXPECT_EQ(pair->attachment->event, element_id_from_string("B_d"));
@@ -220,9 +249,9 @@ TEST(MusicRead, ExpressiveMarksCarryTheirAuthoredValuesAndAnchors) {
     expect_fraction(tremolo.end->offset, 1, 2);
 
     EXPECT_EQ(find_mark(bar, "B_A"), nullptr);
-    EXPECT_EQ(std::get<ClefMark>(mark("B_W").payload).clef, "F");
+    EXPECT_EQ(loia::get<ClefMark>(mark("B_W").payload).clef, "F");
     expect_fraction(mark("B_W").offset, 1, 4);
-    EXPECT_EQ(std::get<BarlineMark>(mark("B_a").payload).subtype, "double");
+    EXPECT_EQ(loia::get<BarlineMark>(mark("B_a").payload).subtype, "double");
     expect_fraction(mark("B_a").offset, 1, 1);
     ASSERT_GE(bar.markings.size(), 3u);
     EXPECT_EQ(bar.markings[0].id, element_id_from_string("B_E"));
@@ -340,11 +369,11 @@ TEST(MusicRead, MarksRespectStaffVoiceAndExcerptSelections) {
     const auto &excerpt_bar = excerpt->measures.front();
     EXPECT_EQ(system_count(excerpt_bar), 2);
     EXPECT_TRUE(std::ranges::any_of(excerpt_bar.markings, [](const auto &mark) {
-        const auto *text = std::get_if<TextMark>(&mark.payload);
+        const auto *text = loia::get_if<TextMark>(&mark.payload);
         return text && text->text == "bass only" && mark.staff == 0 && mark.id;
     }));
     EXPECT_FALSE(
-        std::ranges::any_of(excerpt_bar.markings, [](const auto &mark) { return std::holds_alternative<DynamicMark>(mark.payload); }));
+        std::ranges::any_of(excerpt_bar.markings, [](const auto &mark) { return loia::holds_alternative<DynamicMark>(mark.payload); }));
 }
 
 TEST(MusicRead, ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave) {
@@ -356,7 +385,7 @@ TEST(MusicRead, ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave) {
     const auto mark_id = [&](std::string_view id) { return *find_mark(bar, id)->id; };
     for (auto id : {"B_G", "B_T", "B_K", "B_Q", "B_F", "B_H", "B_I", "B_J", "C_B"}) ASSERT_NE(find_mark(bar, id), nullptr) << id;
     EXPECT_EQ(find_mark(bar, "C_A"), nullptr);
-    EXPECT_EQ(std::get<HarmonyMark>(find_mark(bar, "C_B")->payload).text, "G7");
+    EXPECT_EQ(loia::get<HarmonyMark>(find_mark(bar, "C_B")->payload).text, "G7");
     const auto signature = [](const MeasureMusic &measure, std::string_view kind) -> const SignatureInfo * {
         const auto found = std::ranges::find(measure.signature_changes, loia::String(loia::StrView(kind)), &SignatureInfo::type);
         return found == measure.signature_changes.end() ? nullptr : &*found;
@@ -391,15 +420,15 @@ TEST(MusicRead, ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave) {
         EXPECT_EQ(signature(restored, "KeySig")->key, 3);
         EXPECT_DOUBLE_EQ(signature(restored, "Tempo")->bpm, 150);
         for (auto id : {"B_G", "B_T", "B_F", "B_H", "B_R", "B_I", "B_J", "B_S", "C_B"}) ASSERT_NE(find_mark(restored, id), nullptr) << id;
-        EXPECT_EQ(std::get<TextMark>(find_mark(restored, "B_G")->payload).text, "sostenuto");
-        EXPECT_EQ(std::get<LyricMark>(find_mark(restored, "B_T")->payload).text, "shine");
-        EXPECT_EQ(std::get<TextMark>(find_mark(restored, "B_F")->payload).text, "B");
-        EXPECT_EQ(std::get<TextMark>(find_mark(restored, "B_H")->payload).text, "cantabile");
-        EXPECT_EQ(std::get<ArticulationMark>(find_mark(restored, "B_R")->payload).symbol, "ornamentMordent");
-        EXPECT_EQ(std::get<DynamicMark>(find_mark(restored, "B_J")->payload).value, "f");
-        EXPECT_EQ(std::get<LyricMark>(find_mark(restored, "B_S")->payload).text, "glo");
-        EXPECT_EQ(std::get<HarmonyMark>(find_mark(restored, "B_I")->payload).text, "Dm7");
-        EXPECT_EQ(std::get<HarmonyMark>(find_mark(restored, "C_B")->payload).text, "A7");
+        EXPECT_EQ(loia::get<TextMark>(find_mark(restored, "B_G")->payload).text, "sostenuto");
+        EXPECT_EQ(loia::get<LyricMark>(find_mark(restored, "B_T")->payload).text, "shine");
+        EXPECT_EQ(loia::get<TextMark>(find_mark(restored, "B_F")->payload).text, "B");
+        EXPECT_EQ(loia::get<TextMark>(find_mark(restored, "B_H")->payload).text, "cantabile");
+        EXPECT_EQ(loia::get<ArticulationMark>(find_mark(restored, "B_R")->payload).symbol, "ornamentMordent");
+        EXPECT_EQ(loia::get<DynamicMark>(find_mark(restored, "B_J")->payload).value, "f");
+        EXPECT_EQ(loia::get<LyricMark>(find_mark(restored, "B_S")->payload).text, "glo");
+        EXPECT_EQ(loia::get<HarmonyMark>(find_mark(restored, "B_I")->payload).text, "Dm7");
+        EXPECT_EQ(loia::get<HarmonyMark>(find_mark(restored, "C_B")->payload).text, "A7");
         EXPECT_EQ(find_mark(restored, "B_K"), nullptr);
         EXPECT_EQ(find_mark(restored, "B_Q"), nullptr);
 
@@ -445,13 +474,13 @@ TEST(MusicRead, LinkedAndGeneratedCopiesDoNotCreateEditableMarkings) {
     ASSERT_NE(find_mark(bar, "B_E"), nullptr);
     EXPECT_TRUE(std::ranges::none_of(bar.markings, [&](const auto &mark) { return mark.id == copy_id; }));
     const auto staff_mark = std::ranges::find_if(bar.markings, [](const auto &mark) {
-        const auto *text = std::get_if<TextMark>(&mark.payload);
+        const auto *text = loia::get_if<TextMark>(&mark.payload);
         return text && text->text == "leggiero & clear";
     });
     ASSERT_NE(staff_mark, bar.markings.end());
     EXPECT_FALSE(staff_mark->id);
     EXPECT_TRUE(std::ranges::none_of(bar.markings, [](const auto &mark) {
-        const auto *text = std::get_if<TextMark>(&mark.payload);
+        const auto *text = loia::get_if<TextMark>(&mark.payload);
         return text && text->text == "layout copy";
     }));
 }
@@ -500,13 +529,20 @@ TEST(MusicRead, VoiceAssignmentsCoverSelectedTracksAcrossThePart) {
         const auto window = (*document)->read_music(test.range);
         ASSERT_TRUE(window) << window.error().message.c_str();
         const auto &bar = window->measures.front();
+
+        struct ScopeCase {
+            const char *id;
+            MarkScope scope;
+            bool present;
+        };
+
         for (const auto &[id, scope, present] : {
-                 std::tuple{"A_A", MarkScope::INSTRUMENT, true},
-                 std::tuple{"A_C", MarkScope::INSTRUMENT, true},
-                 std::tuple{"A_B", MarkScope::STAFF, test.staff_wide},
-                 std::tuple{"A_D", MarkScope::STAFF, test.staff_wide},
-                 std::tuple{"A_E", MarkScope::VOICE, test.voice_only},
-                 std::tuple{"A_F", MarkScope::VOICE, test.voice_only},
+                 ScopeCase{"A_A", MarkScope::INSTRUMENT, true},
+                 ScopeCase{"A_C", MarkScope::INSTRUMENT, true},
+                 ScopeCase{"A_B", MarkScope::STAFF, test.staff_wide},
+                 ScopeCase{"A_D", MarkScope::STAFF, test.staff_wide},
+                 ScopeCase{"A_E", MarkScope::VOICE, test.voice_only},
+                 ScopeCase{"A_F", MarkScope::VOICE, test.voice_only},
              }) {
             SCOPED_TRACE(id);
             const auto *mark = find_mark(bar, id);
@@ -557,7 +593,7 @@ TEST(MusicRead, LinkedStaffMarkingsRetainTheirOwnIdsAndAttachments) {
                 const auto *mark = find_mark(*measure, id);
                 ASSERT_NE(mark, nullptr);
                 EXPECT_EQ(mark->staff, staff);
-                if (std::holds_alternative<TextMark>(mark->payload)) {
+                if (loia::holds_alternative<TextMark>(mark->payload)) {
                     EXPECT_EQ(mark->scope, MarkScope::STAFF);
                     EXPECT_FALSE(mark->attachment);
                 } else {
@@ -593,7 +629,7 @@ TEST(MusicRead, LinkedSystemTextCopiesConsumeTheScanBudget) {
             ASSERT_TRUE(small) << small.error().message.c_str();
             EXPECT_EQ(std::ranges::count_if(small->measures.front().markings,
                                             [&](const auto &mark) {
-                                                const auto *value = std::get_if<TextMark>(&mark.payload);
+                                                const auto *value = loia::get_if<TextMark>(&mark.payload);
                                                 return value && value->text == text;
                                             }),
                       1);
@@ -699,14 +735,14 @@ TEST(MusicRead, MidScoreContextAndExactNotatedEvents) {
     ASSERT_EQ(bar.voices[1].events.size(), 1u);
     const auto &events = bar.voices[0].events;
     ASSERT_EQ(events.size(), 5u);
-    const auto &principal = std::get<ChordMusic>(events[0].body);
+    const auto &principal = loia::get<ChordMusic>(events[0].body);
     expect_fraction(events[0].offset, 0, 1);
-    const auto &pitch = std::get<PitchedNote>(principal.notes[0].pitch);
+    const auto &pitch = loia::get<PitchedNote>(principal.notes[0].pitch);
     EXPECT_EQ(pitch.midi, 60);
     expect_pitch(pitch.concert, StepName::B, 1, 3);
     expect_pitch(pitch.written, StepName::C, 2, 4);
     ASSERT_TRUE(principal.notes[0].incoming);
-    const auto &prior = std::get<ChordMusic>(pickup->measures[0].voices[0].events[0].body).notes[0];
+    const auto &prior = loia::get<ChordMusic>(pickup->measures[0].voices[0].events[0].body).notes[0];
     ASSERT_TRUE(prior.outgoing);
     EXPECT_EQ(principal.notes[0].incoming->other_note, prior.id);
     EXPECT_EQ(prior.outgoing->other_note, principal.notes[0].id);
@@ -728,13 +764,13 @@ TEST(MusicRead, MidScoreContextAndExactNotatedEvents) {
     EXPECT_EQ(events[1].tuplet_path, loia::Vec<ElementId>::of(tuplet.id));
     EXPECT_EQ(events[2].tuplet_path, loia::Vec<ElementId>::of(tuplet.id));
     expect_fraction(events[2].offset, 5, 24);
-    EXPECT_FALSE(std::get<RestMusic>(events[2].body).measure_rest);
-    const auto &flat = std::get<PitchedNote>(std::get<ChordMusic>(events[1].body).notes[0].pitch);
+    EXPECT_FALSE(loia::get<RestMusic>(events[2].body).measure_rest);
+    const auto &flat = loia::get<PitchedNote>(loia::get<ChordMusic>(events[1].body).notes[0].pitch);
     EXPECT_EQ(flat.midi, 59);
     expect_pitch(flat.concert, StepName::C, -1, 4);
     expect_pitch(flat.written, StepName::D, -1, 4);
     ASSERT_EQ(window->measures[1].voices.size(), 1u);
-    EXPECT_TRUE(std::get<RestMusic>(window->measures[1].voices[0].events[0].body).measure_rest);
+    EXPECT_TRUE(loia::get<RestMusic>(window->measures[1].voices[0].events[0].body).measure_rest);
 
     const auto huge = (*document)->read_music({.measure_count = 129});
     read_test::expect_code(huge, ErrorCode::RESOURCE_LIMIT, "measure capture limit");
@@ -757,10 +793,10 @@ TEST(MusicRead, UnmappedPercussionKeysSurviveReadback) {
     const auto window = (*document)->read_music({});
     ASSERT_TRUE(window) << window.error().message.c_str();
     EXPECT_TRUE(window->staves[0].uses_drumset);
-    const auto &chord = std::get<ChordMusic>(window->measures[0].voices[0].events[0].body);
+    const auto &chord = loia::get<ChordMusic>(window->measures[0].voices[0].events[0].body);
     ASSERT_EQ(chord.notes.size(), 2u);
     for (const auto &note : chord.notes) {
-        const auto &drum = std::get<DrumNote>(note.pitch);
+        const auto &drum = loia::get<DrumNote>(note.pitch);
         if (drum.key == 36) {
             EXPECT_EQ(drum.kit_name, "Custom low drum");
         } else {
@@ -768,7 +804,7 @@ TEST(MusicRead, UnmappedPercussionKeysSurviveReadback) {
             EXPECT_EQ(drum.kit_name, loia::nullopt);
         }
     }
-    EXPECT_NE(std::get<DrumNote>(chord.notes[0].pitch).key, std::get<DrumNote>(chord.notes[1].pitch).key);
+    EXPECT_NE(loia::get<DrumNote>(chord.notes[0].pitch).key, loia::get<DrumNote>(chord.notes[1].pitch).key);
 }
 
 TEST(MusicRead, HornAndOctaveTranspositionDoNotUsePlaybackPitch) {
@@ -792,7 +828,7 @@ TEST(MusicRead, HornAndOctaveTranspositionDoNotUsePlaybackPitch) {
     const auto &voices = window->measures[0].voices;
     ASSERT_EQ(voices.size(), 2u);
     const auto pitch_of = [](const VoiceEvents &voice) {
-        return std::get<PitchedNote>(std::get<ChordMusic>(voice.events[0].body).notes[0].pitch);
+        return loia::get<PitchedNote>(loia::get<ChordMusic>(voice.events[0].body).notes[0].pitch);
     };
     const auto horn = pitch_of(voices[0]);
     EXPECT_EQ(horn.midi, 53);
@@ -856,8 +892,8 @@ TEST(MusicRead, OverlappingSpansRetainEndpointsInLinkedPart) {
         const auto slur = std::ranges::find(window->spanners, loia::String("Slur"), &SpanMusic::type);
         ASSERT_NE(slur, window->spanners.end());
         EXPECT_EQ(slur->end_element, window->measures[0].voices[0].events[0].id);
-        const auto &notes = std::get<ChordMusic>(window->measures[0].voices[0].events[0].body).notes;
-        EXPECT_EQ(std::get<PitchedNote>(notes[0].pitch).midi, 60);
+        const auto &notes = loia::get<ChordMusic>(window->measures[0].voices[0].events[0].body).notes;
+        EXPECT_EQ(loia::get<PitchedNote>(notes[0].pitch).midi, 60);
     }
     ASSERT_TRUE((*document)->page_count());
     const auto laid_out = (*document)->read_music({.first_measure = 1});
@@ -980,7 +1016,7 @@ TEST(MusicRead, NoteOwnedLineCrossesAWindowWithoutEitherAnchor) {
     EXPECT_EQ(line.start.measure_index, 0);
     EXPECT_EQ(line.end.measure_index, 2);
     const auto &bar = window->measures[0];
-    const auto &body = std::get<RestMusic>(bar.voices[0].events[0].body);
+    const auto &body = loia::get<RestMusic>(bar.voices[0].events[0].body);
     EXPECT_EQ(body.measure_repeat_count, 1);
 
     const auto full = (*document)->read_music({.measure_count = 3});
@@ -1190,7 +1226,7 @@ TEST(MusicWrite, PianoPhraseCrossesPickupAndMeterChangeWithSelectiveTies) {
         EXPECT_EQ(voices[1].staff, 0);
         EXPECT_EQ(voices[1].voice, 1);
         expect_fraction(voices[1].events[1].offset, 1, 8);
-        EXPECT_TRUE(std::holds_alternative<RestMusic>(voices[1].events[0].body));
+        EXPECT_TRUE(loia::holds_alternative<RestMusic>(voices[1].events[0].body));
         EXPECT_EQ(voices[2].staff, 1);
         EXPECT_EQ(voices[2].voice, 0);
         expect_fraction(voices[2].events[1].offset, 1, 4);
@@ -1251,7 +1287,7 @@ TEST(MusicWrite, ConcertAndWrittenEnharmonicsRoundTripOnClarinet) {
         const auto window = copy->read_music({.first_measure = 2});
         ASSERT_TRUE(window) << window.error().message.c_str();
         const auto &events = window->measures[0].voices[0].events;
-        auto pitch_at = [&](std::size_t index) { return std::get<PitchedNote>(std::get<ChordMusic>(events[index].body).notes[0].pitch); };
+        auto pitch_at = [&](std::size_t index) { return loia::get<PitchedNote>(loia::get<ChordMusic>(events[index].body).notes[0].pitch); };
         const auto concert_sharp = pitch_at(0);
         EXPECT_EQ(concert_sharp.midi, 60);
         expect_pitch(concert_sharp.concert, StepName::B, 1, 3);
@@ -1311,8 +1347,8 @@ TEST(MusicWrite, TupletMembersAndOrderedGracesSurviveNativeSave) {
         expect_fraction(events[1].offset, 1, 8);
         expect_fraction(events[2].offset, 5, 24);
         expect_fraction(events[3].offset, 7, 24);
-        EXPECT_TRUE(std::holds_alternative<RestMusic>(events[3].body));
-        const auto &first = std::get<ChordMusic>(events[1].body);
+        EXPECT_TRUE(loia::holds_alternative<RestMusic>(events[3].body));
+        const auto &first = loia::get<ChordMusic>(events[1].body);
         ASSERT_EQ(first.before.size(), 2u);
         ASSERT_EQ(first.after.size(), 2u);
         EXPECT_EQ(first.before[0].kind, GraceKind::Appoggiatura);
@@ -1348,11 +1384,11 @@ TEST(MusicWrite, CustomKitAcceptsKeysAndRejectsMixedPitches) {
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto window = (*reopened)->read_music({});
     ASSERT_TRUE(window) << window.error().message.c_str();
-    const auto &entered = std::get<ChordMusic>(window->measures[0].voices[0].events[1].body);
+    const auto &entered = loia::get<ChordMusic>(window->measures[0].voices[0].events[1].body);
     ASSERT_EQ(entered.notes.size(), 1u);
-    EXPECT_EQ(std::get<DrumNote>(entered.notes[0].pitch).kit_name, "Custom low drum");
+    EXPECT_EQ(loia::get<DrumNote>(entered.notes[0].pitch).kit_name, "Custom low drum");
     const auto revision = (*document)->revision();
-    auto &notes = std::get<PhraseEvent>(phrase.lanes[0].items[0]).notes;
+    auto &notes = loia::get<PhraseEvent>(phrase.lanes[0].items[0]).notes;
     notes.push_back(PhraseNote{c4});
     const auto mixed = (*document)->write_phrase(phrase);
     read_test::expect_code(mixed, ErrorCode::INVALID_ARGUMENT, "mixed pitched and drum notes");
@@ -1581,7 +1617,7 @@ TEST(MusicWrite, GraceDurationUsesAnExactNotatedFraction) {
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
     const auto music = (*document)->read_music({});
     ASSERT_TRUE(music) << music.error().message.c_str();
-    const auto &chord = std::get<ChordMusic>(music->measures[0].voices[0].events[0].body);
+    const auto &chord = loia::get<ChordMusic>(music->measures[0].voices[0].events[0].body);
     ASSERT_EQ(chord.before.size(), 1u);
     EXPECT_EQ(chord.before[0].kind, GraceKind::Acciaccatura);
     expect_fraction(chord.before[0].written_duration, 3, 256);

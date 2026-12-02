@@ -21,7 +21,8 @@
  */
 #pragma once
 #include <utility>
-#include <variant>
+
+#include <loia/variant.h>
 
 #include "io/iodevice.h"
 #include "io/path.h"
@@ -134,37 +135,37 @@ private:
 
     struct Reader {
         template <typename T, typename... Args>
-        explicit Reader(std::in_place_type_t<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
+        explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
 
         muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path) {
-            return std::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
+            return loia::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
         }
 
         void close() {
-            return std::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
+            return loia::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
         }
 
         bool is_opened() const {
-            return std::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
         }
 
         bool is_container() const {
-            return std::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
         }
 
         muse::StringList file_list() const {
-            return std::visit([&](auto &backend) -> muse::StringList { return backend.file_list(); }, implementation);
+            return loia::visit([&](auto &backend) -> muse::StringList { return backend.file_list(); }, implementation);
         }
 
         bool file_exists(const muse::String &file_name) const {
-            return std::visit([&](auto &backend) -> bool { return backend.file_exists(file_name); }, implementation);
+            return loia::visit([&](auto &backend) -> bool { return backend.file_exists(file_name); }, implementation);
         }
 
         muse::ByteArray file_data(const muse::String &file_name) const {
-            return std::visit([&](auto &backend) -> muse::ByteArray { return backend.file_data(file_name); }, implementation);
+            return loia::visit([&](auto &backend) -> muse::ByteArray { return backend.file_data(file_name); }, implementation);
         }
 
-        std::variant<ZipFileReader, DirReader, XmlFileReader, MemoryReader> implementation;
+        loia::Variant<ZipFileReader, DirReader, XmlFileReader, MemoryReader> implementation;
     };
 
     Reader *reader() const;

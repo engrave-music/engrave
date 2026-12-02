@@ -32,14 +32,14 @@
 #include "score_metadata.h"
 
 #include <cfloat>
-#include <cmath>
-#include <limits>
 #include <stdexcept>
 #include <string>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -260,7 +260,7 @@ loia::Pair<int, std::string> tempo(const Score *score) {
         for (const EngravingItem *annotation : annotations) {
             if (annotation && annotation->is_tempo_text()) {
                 const TempoText *tt = to_tempo_text(annotation);
-                tempo = static_cast<int>(std::round(tt->tempo().to_bpm().val));
+                tempo = static_cast<int>(loia::round(tt->tempo().to_bpm().val));
                 tempo_text = tt->xml_text();
             }
         }
@@ -281,7 +281,7 @@ bool parse_part_id(loia::StrView text, loia::u64 &value) {
         }
 
         const loia::u64 digit = static_cast<loia::u64>(ch - '0');
-        if (parsed > (std::numeric_limits<loia::u64>::max() - digit) / 10) {
+        if (parsed > (loia::max_value<loia::u64>() - digit) / 10) {
             return false;
         }
         parsed = parsed * 10 + digit;
@@ -393,8 +393,8 @@ Json parts_json_array(const Score *score) {
 Json page_format_json(const MStyle &style) {
     loia::JsonObject format = loia::JsonObject::sorted();
     // The metadata schema reports whole points rounded from the style dimensions.
-    format.set("height", static_cast<int>(std::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch)));
-    format.set("width", static_cast<int>(std::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch)));
+    format.set("height", static_cast<int>(loia::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch)));
+    format.set("width", static_cast<int>(loia::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch)));
     format.set("twosided", bool_to_string(style.style_b(Sid::PAGE_TWOSIDED)));
 
     return Json(loia::move(format));

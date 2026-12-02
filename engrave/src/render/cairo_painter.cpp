@@ -11,10 +11,8 @@
 
 #include "cairo_painter.h"
 
-#include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -23,9 +21,12 @@
 #include <cairo/cairo.h>
 #include <ft2build.h>
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -48,7 +49,7 @@
 namespace muse::draw {
 namespace {
 
-bool is_finite(double v) { return std::isfinite(v); }
+bool is_finite(double v) { return loia::is_finite(v); }
 
 bool finite_rect(const RectF &r) { return is_finite(r.x()) && is_finite(r.y()) && is_finite(r.width()) && is_finite(r.height()); }
 
@@ -60,8 +61,8 @@ bool finite_transform(const Transform &t) {
 }
 
 bool nearly_equal(double a, double b) {
-    const double diff = std::abs(a - b);
-    const double scale = loia::max(1.0, loia::max(std::abs(a), std::abs(b)));
+    const double diff = loia::abs(a - b);
+    const double scale = loia::max(1.0, loia::max(loia::abs(a), loia::abs(b)));
     return diff <= 1e-9 * scale;
 }
 
@@ -80,7 +81,7 @@ void unique_coordinates(loia::Vec<double> &values) {
     for (loia::usize read = 1; read < values.size(); ++read) {
         const double a = values[write - 1];
         const double b = values[read];
-        if (std::abs(a - b) > 1e-9 * loia::max(1.0, loia::max(std::abs(a), std::abs(b)))) {
+        if (loia::abs(a - b) > 1e-9 * loia::max(1.0, loia::max(loia::abs(a), loia::abs(b)))) {
             values[write++] = b;
         }
     }
@@ -160,7 +161,7 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
             auto previous = previous_spans.find(span);
             if (previous != previous_spans.end()) {
                 cairo_rectangle_t &rect = result[previous->second];
-                if (std::abs(rect.y + rect.height - y0) <= 1e-9 * loia::max(1.0, std::abs(y0))) {
+                if (loia::abs(rect.y + rect.height - y0) <= 1e-9 * loia::max(1.0, loia::abs(y0))) {
                     rect.height = y1 - rect.y;
                     current_spans[span] = previous->second;
                     return;
@@ -280,8 +281,21 @@ struct CairoStateGuard {
     cairo_t *cr;
 };
 
+struct FtLibrary {
+    FT_Library raw = nullptr;
+
+    explicit FtLibrary(FT_Library lib) noexcept : raw(lib) {}
+
+    ~FtLibrary() {
+        if (raw) FT_Done_FreeType(raw);
+    }
+
+    FtLibrary(const FtLibrary &) = delete;
+    FtLibrary &operator=(const FtLibrary &) = delete;
+};
+
 struct FtFaceEntry {
-    std::shared_ptr<FT_LibraryRec_> library;
+    loia::Optional<loia::Arc<FtLibrary>> library;
     FontDataKey key;
     loia::Span<const loia::u8> data;
     std::shared_ptr<const void> resource_owner;
@@ -316,7 +330,7 @@ struct CachedFont {
     CachedFont(const CachedFont &) = delete;
     CachedFont &operator=(const CachedFont &) = delete;
 
-    std::shared_ptr<FtFaceEntry> entry = std::make_shared<FtFaceEntry>();
+    loia::Arc<FtFaceEntry> entry = loia::make_arc<FtFaceEntry>();
     mutable loia::Array<cairo_font_face_t *, 4> cairo_faces{};
 
     ~CachedFont() {
@@ -335,11 +349,11 @@ struct CachedFont {
         // Cairo can reuse a face for the same FT_Face; synthesis flags must not
         // mutate the face used by a previously rendered plain style.
         FT_Face &variant = entry->variant_faces[index];
-        if (!variant && FT_New_Memory_Face(entry->library.get(), entry->data.data(), static_cast<FT_Long>(entry->data.size()),
+        if (!variant && FT_New_Memory_Face((*entry->library)->raw, entry->data.data(), static_cast<FT_Long>(entry->data.size()),
                                            entry->ft->face_index, &variant) != 0) {
             throw std::runtime_error("CairoPainter: cannot create independent font style face");
         }
-        auto owner = loia::make_box<std::shared_ptr<FtFaceEntry>>(entry);
+        auto owner = loia::make_box<loia::Arc<FtFaceEntry>>(entry);
         cairo_font_face_t *face = cairo_ft_font_face_create_for_ft_face(variant, 0);
         cairo_status_t status = cairo_font_face_status(face);
         if (status != CAIRO_STATUS_SUCCESS) {
@@ -369,7 +383,7 @@ struct CachedFont {
         // reference. The user data holds the FT resources without a cycle.
         static cairo_user_data_key_t key;
         status = cairo_font_face_set_user_data(face, &key, owner.get(), [](void *data) {
-            loia::ignore = loia::Box<std::shared_ptr<FtFaceEntry>>::from_raw(static_cast<std::shared_ptr<FtFaceEntry> *>(data));
+            loia::ignore = loia::Box<loia::Arc<FtFaceEntry>>::from_raw(static_cast<loia::Arc<FtFaceEntry> *>(data));
         });
         if (status != CAIRO_STATUS_SUCCESS) {
             cairo_font_face_destroy(face);
@@ -387,7 +401,7 @@ struct CachedFont {
 struct CairoFontCache::Impl {
     explicit Impl(const music::RuntimeFontsDatabase &fonts) : db(fonts) {}
 
-    std::shared_ptr<CachedFont> get(const Font &font) {
+    loia::Arc<CachedFont> get(const Font &font) {
         const FontDataKey requested = data_key_for_font(font);
         if (!requested.valid()) {
             throw std::runtime_error("CairoPainter: text drawing requires a non-empty font family");
@@ -399,7 +413,7 @@ struct CairoFontCache::Impl {
         const CacheKey request_key{requested, type};
 
         const auto active = db.active_table();
-        if (active != active_) {
+        if (!active_ || active != *active_) {
             // A published registry can change both fallback resolution and the
             // bytes selected for an existing family/style. Only request aliases
             // expire; resolved faces remain alive for Cairo surfaces using them.
@@ -422,7 +436,7 @@ struct CairoFontCache::Impl {
         const ActualKey actual_key{font_data.key, type, record ? record->bytes : nullptr};
         auto actual_it = by_actual_.find(actual_key);
         if (actual_it != by_actual_.end()) {
-            by_request_[request_key] = actual_it->second;
+            by_request_.insert_or_assign(request_key, actual_it->second);
             return actual_it->second;
         }
 
@@ -431,16 +445,16 @@ struct CairoFontCache::Impl {
             if (FT_Init_FreeType(&library) != 0) {
                 throw std::runtime_error("CairoPainter: FT_Init_FreeType failed");
             }
-            ft_library_ = std::shared_ptr<FT_LibraryRec_>(library, FT_Done_FreeType);
+            ft_library_ = loia::make_arc<FtLibrary>(library);
         }
 
-        if (font_data.data.size() > static_cast<size_t>(std::numeric_limits<FT_Long>::max())) {
+        if (font_data.data.size() > static_cast<size_t>(loia::max_value<FT_Long>())) {
             throw std::runtime_error("CairoPainter: font file is too large for FreeType");
         }
 
-        auto cached = std::make_shared<CachedFont>();
+        auto cached = loia::make_arc<CachedFont>();
         auto &entry = cached->entry;
-        entry->library = ft_library_;
+        entry->library = *ft_library_;
         entry->key = font_data.key;
         entry->resource_owner = db.retain_font(font_data.key);
         entry->data = font_data.data;
@@ -448,7 +462,7 @@ struct CairoFontCache::Impl {
             throw std::runtime_error("CairoPainter: empty font file");
         }
 
-        FT_Error ft_error = new_matching_memory_face(ft_library_.get(), entry->data.data(), static_cast<FT_Long>(entry->data.size()),
+        FT_Error ft_error = new_matching_memory_face((*ft_library_)->raw, entry->data.data(), static_cast<FT_Long>(entry->data.size()),
                                                      font_data.key, &entry->ft);
         if (ft_error != 0 || !entry->ft) {
             throw std::runtime_error(
@@ -472,8 +486,8 @@ struct CairoFontCache::Impl {
             entry->hb_upem = entry->ft_upem;
         }
 
-        by_actual_[actual_key] = cached;
-        by_request_[request_key] = cached;
+        by_actual_.insert_or_assign(actual_key, cached);
+        by_request_.insert_or_assign(request_key, cached);
         return cached;
     }
 
@@ -496,10 +510,10 @@ private:
     };
 
     const music::RuntimeFontsDatabase &db;
-    std::shared_ptr<const music::ActiveTable> active_;
-    std::shared_ptr<FT_LibraryRec_> ft_library_;
-    muse::FlatMap<ActualKey, std::shared_ptr<CachedFont>> by_actual_;
-    muse::FlatMap<CacheKey, std::shared_ptr<CachedFont>> by_request_;
+    loia::Optional<loia::Arc<const music::ActiveTable>> active_;
+    loia::Optional<loia::Arc<FtLibrary>> ft_library_;
+    muse::FlatMap<ActualKey, loia::Arc<CachedFont>> by_actual_;
+    muse::FlatMap<CacheKey, loia::Arc<CachedFont>> by_request_;
 };
 
 CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(loia::make_box<Impl>(fonts)) {}
@@ -619,7 +633,7 @@ private:
     void update_view_transform();
     void set_source_color(const Color &color);
     double font_size_pixels(const Font &font) const;
-    std::shared_ptr<CachedFont> face_for(const Font &font);
+    loia::Arc<CachedFont> face_for(const Font &font);
 
     void build_path(const PainterPath &path);
     void apply_pen();
@@ -733,7 +747,7 @@ void CairoPainter::Impl::validate_affine(const Transform &transform) const {
     if (!finite_transform(transform)) {
         throw std::runtime_error("CairoPainter: non-finite transform");
     }
-    if (std::abs(transform.m13()) > 1e-12 || std::abs(transform.m23()) > 1e-12 || std::abs(transform.m33() - 1.0) > 1e-12) {
+    if (loia::abs(transform.m13()) > 1e-12 || loia::abs(transform.m23()) > 1e-12 || loia::abs(transform.m33() - 1.0) > 1e-12) {
         throw std::runtime_error("CairoPainter: projective transforms are not supported by Cairo");
     }
 }
@@ -961,7 +975,7 @@ double CairoPainter::Impl::font_size_pixels(const Font &font) const {
     throw std::runtime_error("CairoPainter: font has neither a point size nor a pixel size");
 }
 
-std::shared_ptr<CachedFont> CairoPainter::Impl::face_for(const Font &font) { return fonts.impl_->get(font); }
+loia::Arc<CachedFont> CairoPainter::Impl::face_for(const Font &font) { return fonts.impl_->get(font); }
 
 void CairoPainter::Impl::apply_pen() {
     if (state.pen.style() == PenStyle::NO_PEN) {
@@ -1013,8 +1027,8 @@ void CairoPainter::Impl::apply_pen() {
             if (!(unit > 0.0)) {
                 cairo_matrix_t ctm;
                 cairo_get_matrix(cr, &ctm);
-                const double scale_x = std::hypot(ctm.xx, ctm.yx);
-                const double scale_y = std::hypot(ctm.xy, ctm.yy);
+                const double scale_x = loia::hypot(ctm.xx, ctm.yx);
+                const double scale_y = loia::hypot(ctm.xy, ctm.yy);
                 const double scale = (scale_x + scale_y) / 2.0;
                 unit = (is_finite(scale) && scale > 0.0) ? 1.0 / scale : 1.0;
             }
@@ -1032,7 +1046,7 @@ void CairoPainter::Impl::apply_pen() {
                 dashes.push_back(dash);
             }
 
-            if (all_zero || dashes.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+            if (all_zero || dashes.size() > static_cast<size_t>(loia::max_value<int>())) {
                 cairo_set_dash(cr, nullptr, 0, 0.0);
             } else {
                 cairo_set_dash(cr, dashes.data(), static_cast<int>(dashes.size()), 0.0);
@@ -1084,10 +1098,10 @@ loia::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
     rects.reserve(list->num_rectangles > 0 ? static_cast<size_t>(list->num_rectangles) : 0u);
     for (int i = 0; i < list->num_rectangles; ++i) {
         const cairo_rectangle_t &user_rect = list->rectangles[i];
-        double min_x = std::numeric_limits<double>::max();
-        double min_y = std::numeric_limits<double>::max();
-        double max_x = std::numeric_limits<double>::lowest();
-        double max_y = std::numeric_limits<double>::lowest();
+        double min_x = loia::max_value<double>();
+        double min_y = loia::max_value<double>();
+        double max_x = loia::lowest_value<double>();
+        double max_y = loia::lowest_value<double>();
 
         const double xs[2] = {user_rect.x, user_rect.x + user_rect.width};
         const double ys[2] = {user_rect.y, user_rect.y + user_rect.height};
@@ -1122,10 +1136,10 @@ cairo_rectangle_t CairoPainter::Impl::device_bounds(const RectF &rect) const {
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
 
-    double min_x = std::numeric_limits<double>::max();
-    double min_y = std::numeric_limits<double>::max();
-    double max_x = std::numeric_limits<double>::lowest();
-    double max_y = std::numeric_limits<double>::lowest();
+    double min_x = loia::max_value<double>();
+    double min_y = loia::max_value<double>();
+    double max_x = loia::lowest_value<double>();
+    double max_y = loia::lowest_value<double>();
 
     const double xs[2] = {rect.left(), rect.right()};
     const double ys[2] = {rect.top(), rect.bottom()};
@@ -1461,7 +1475,7 @@ ShapedLine CairoPainter::Impl::shape_text(const FtFaceEntry &entry, const Font &
     if (text.empty()) {
         return line;
     }
-    if (text.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    if (text.size() > static_cast<size_t>(loia::max_value<int>())) {
         throw std::runtime_error("CairoPainter: text is too long");
     }
 
@@ -1685,7 +1699,7 @@ void CairoPainter::Impl::draw_shaped_line(const CachedFont &cached, const Font &
     if (line.glyphs.empty()) {
         return;
     }
-    if (line.glyphs.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    if (line.glyphs.size() > static_cast<size_t>(loia::max_value<int>())) {
         throw std::runtime_error("CairoPainter: glyph run is too long");
     }
 

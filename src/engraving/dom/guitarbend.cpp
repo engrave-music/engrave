@@ -327,7 +327,7 @@ bool GuitarBend::set_property(Pid property_id, const PropertyValue &v) {
             if (v.is_valid()) {
                 set_target_time_factor(v.to_real());
             } else {
-                target_time_factor_ = std::nullopt;
+                target_time_factor_ = loia::nullopt;
             }
             break;
         case Pid::BEND_END_TIME_FACTOR: set_end_time_factor(v.to_real()); break;

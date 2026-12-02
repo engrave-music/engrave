@@ -111,7 +111,7 @@ void MusicXmlConfiguration::set_need_use_default_font(bool value) {
     settings()->set_shared_value(::migration_apply_edwin_for_xml, Val(value));
 }
 
-void MusicXmlConfiguration::set_need_use_default_font_override(std::optional<bool> value) { need_use_default_font_override_ = value; }
+void MusicXmlConfiguration::set_need_use_default_font_override(loia::Optional<bool> value) { need_use_default_font_override_ = value; }
 
 bool MusicXmlConfiguration::need_ask_about_applying_new_style() const {
     return !settings()->value(::migration_not_ask_again_key).to_bool();
@@ -131,4 +131,4 @@ bool MusicXmlConfiguration::infer_text_type() const {
 
 void MusicXmlConfiguration::set_infer_text_type(bool value) { settings()->set_shared_value(::musicxml_import_infer_text_type, Val(value)); }
 
-void MusicXmlConfiguration::set_infer_text_type_override(std::optional<bool> value) { infer_text_type_override_ = value; }
+void MusicXmlConfiguration::set_infer_text_type_override(loia::Optional<bool> value) { infer_text_type_override_ = value; }

@@ -23,7 +23,8 @@
 #include "wavencoder.h"
 
 #include <cstring>
-#include <limits>
+
+#include <loia/limits.h>
 
 #include "../dsp/audiomathutils.h"
 #include "audio/common/audioerrors.h"
@@ -131,7 +132,7 @@ bool WavEncoder::patch_header_sizes() {
     }
 
     const uint64_t data_bytes = end_pos - pcm_start_pos_;
-    if (data_bytes > std::numeric_limits<uint32_t>::max() || end_pos - 8 > std::numeric_limits<uint32_t>::max()) {
+    if (data_bytes > loia::max_value<uint32_t>() || end_pos - 8 > loia::max_value<uint32_t>()) {
         LOGE() << "WAV export: file size exceeds 32-bit chunk limits";
         return false;
     }

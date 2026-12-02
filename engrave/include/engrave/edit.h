@@ -1,10 +1,9 @@
 #pragma once
 
-#include <tuple>
-#include <variant>
-
 #include <loia/optional.h>
+#include <loia/tuple.h>
 #include <loia/types.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include <engrave/error.h>
@@ -23,12 +22,12 @@ template <typename... Groups>
 struct OpVariant;
 
 template <typename... Ops>
-struct OpVariant<std::tuple<Ops...>> {
-    using type = std::variant<Ops...>;
+struct OpVariant<loia::Tuple<Ops...>> {
+    using type = loia::Variant<Ops...>;
 };
 
 template <typename... A, typename... B, typename... Rest>
-struct OpVariant<std::tuple<A...>, std::tuple<B...>, Rest...> : OpVariant<std::tuple<A..., B...>, Rest...> {};
+struct OpVariant<loia::Tuple<A...>, loia::Tuple<B...>, Rest...> : OpVariant<loia::Tuple<A..., B...>, Rest...> {};
 } // namespace detail
 
 // One operation of an edit batch. Each group of operations is declared in its

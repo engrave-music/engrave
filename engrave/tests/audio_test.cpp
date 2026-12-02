@@ -11,7 +11,6 @@
 // validated, and D4 holds: a second render in this process equals a fresh one.
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -21,6 +20,7 @@
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -58,7 +58,7 @@ struct Wav {
         if (samples.empty()) return 0.0;
         double sum = 0.0;
         for (const float sample : samples) sum += double(sample) * sample;
-        return std::sqrt(sum / double(samples.size()));
+        return loia::sqrt(sum / double(samples.size()));
     }
 };
 

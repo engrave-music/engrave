@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include <loia/arc.h>
+
 #include "engrave/src/api/handles.h"
 #include "engrave/tests/harness/harness.h"
 #include "engraving/dom/excerpt.h"
@@ -90,7 +92,7 @@ OpCase add_part(std::string name, std::string fixture, std::string instrument, l
         std::string instrument;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     shared->instrument = instrument;
     return {
         .name = std::move(name),
@@ -117,7 +119,7 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
         bool excerpt_part = false;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -151,7 +153,7 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
 OpCase add_staff(std::string name, std::string fixture) {
     struct Shared : State {};
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -186,7 +188,7 @@ OpCase add_staff(std::string name, std::string fixture) {
 OpCase remove_staff(std::string name, std::string fixture, std::size_t index) {
     struct Shared : State {};
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
@@ -216,7 +218,7 @@ OpCase excerpts(std::string name, std::string fixture, std::size_t parts) {
         std::size_t made = 0;
     };
 
-    auto shared = std::make_shared<Shared>();
+    auto shared = loia::make_arc<Shared>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),

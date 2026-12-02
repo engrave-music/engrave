@@ -2,9 +2,7 @@
 // Failure injection for the offline writer, with recovery through the public API.
 
 #include <algorithm>
-#include <atomic>
 #include <cfenv>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -15,11 +13,14 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <type_traits>
 #include <vector>
 
+#include <loia/atomic.h>
+#include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -28,6 +29,7 @@
 #include <loia/thread.h>
 #include <loia/time.h>
 #include <loia/traits.h>
+#include <loia/tuple.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -511,7 +513,7 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
         int write_polls = 0;
         std::latch work_started{1};
         std::latch signal_sent{1};
-        std::atomic<bool> external{false};
+        loia::Atomic<bool> external{false};
         music::AudioRenderRequest request;
         request.output_path = path;
         request.cancelled = [&] {
@@ -619,7 +621,7 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
             const auto check = [] {
                 AudioResources resources;
                 AudioEngineConfiguration config;
-                const auto events = std::make_unique<mpe::TrackEvents>();
+                const auto events = loia::make_box<mpe::TrackEvents>();
                 FluidTrackSource node(resources, config.render_settings(), {44100, 4096, 2}, {}, *events);
                 node.set_output_spec({44100, 4096, 2});
                 // No resource resolves: the first apply fails after consuming the borrow.
@@ -709,12 +711,12 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
         int model_polls = 0, stage_polls = 0;
         std::latch model_start{1};
         std::latch external_set{1};
-        std::atomic<bool> external{false};
+        loia::Atomic<bool> external{false};
         loia::Thread transport;
         if (phase == 1)
             transport = loia::Thread([&] {
                 model_start.wait();
-                external.store(true, std::memory_order_release);
+                external.store(true, loia::MemoryOrder::Release);
                 external_set.count_down();
             });
         music::AudioRenderRequest request;
@@ -738,12 +740,12 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
                     model_start.count_down();
                     return false;
                 }
-                if (model_polls == 500 && !external.load(std::memory_order_acquire)) {
+                if (model_polls == 500 && !external.load(loia::MemoryOrder::Acquire)) {
                     external_set.wait();
                     return false;
                 }
             }
-            if (external.load(std::memory_order_acquire) && !cancelled) {
+            if (external.load(loia::MemoryOrder::Acquire) && !cancelled) {
                 EXPECT_EQ(muse::audio::OfflineCancellation::phase, Phase::PLAYBACK_MODEL);
                 cancelled = true;
             }
@@ -848,8 +850,8 @@ TEST(AudioInternal, MidiTimelineSlicesAndLimits) {
     // 1. checked_grow enforces uint32_t bounds and throws StoreLimit.
     EXPECT_EQ(checked_grow(0, 0), 0u);
     EXPECT_EQ(checked_grow(10, 20), 30u);
-    EXPECT_THROW(loia::ignore = checked_grow(static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) + 1, 0), StoreLimit);
-    EXPECT_THROW(loia::ignore = checked_grow(std::numeric_limits<std::uint32_t>::max(), 1), StoreLimit);
+    EXPECT_THROW(loia::ignore = checked_grow(static_cast<std::size_t>(loia::max_value<std::uint32_t>()) + 1, 0), StoreLimit);
+    EXPECT_THROW(loia::ignore = checked_grow(loia::max_value<std::uint32_t>(), 1), StoreLimit);
 
     // 2. ChannelMap::init enforces k_fluid_channel_count (16) even in release builds.
     {
@@ -974,7 +976,7 @@ TEST(AudioInternal, BoundedStableSortAndDedupCancellation) {
 
     // 0. Block-sort offset arithmetic near the uint32 limit terminates without wrapping (tested without allocating).
     {
-        constexpr std::uint32_t max_u32 = std::numeric_limits<std::uint32_t>::max();
+        constexpr std::uint32_t max_u32 = loia::max_value<std::uint32_t>();
         constexpr std::uint32_t last_aligned = max_u32 - (max_u32 % ExposedSequencer::k_sort_block_size); // 4,294,959,104
         for (const std::uint32_t total : {last_aligned + 1u, last_aligned + 4096u, max_u32 - 1u, max_u32}) {
             std::uint32_t offset = last_aligned - ExposedSequencer::k_sort_block_size;
@@ -1585,11 +1587,11 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
 TEST(AudioInternal, AmplitudeValuePointHandlesIntMinWithoutOverflow) {
     using namespace muse::mpe;
     ExpressionCurve curve;
-    curve.emplace(0, std::numeric_limits<dynamic_level_t>::min());
-    curve.emplace(5000, std::numeric_limits<dynamic_level_t>::max());
+    curve.emplace(0, loia::min_value<dynamic_level_t>());
+    curve.emplace(5000, loia::max_value<dynamic_level_t>());
     const auto [pos, level] = curve.amplitude_value_point();
     EXPECT_EQ(pos, 0);
-    EXPECT_EQ(level, std::numeric_limits<dynamic_level_t>::min());
+    EXPECT_EQ(level, loia::min_value<dynamic_level_t>());
 }
 
 TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
@@ -1624,7 +1626,7 @@ TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
         const auto curve = track.expression_curve(track.notes.front());
         ASSERT_EQ(curve.size(), 1u);
         EXPECT_EQ(curve.front().at, 0);
-        EXPECT_EQ(curve.front().value, std::numeric_limits<dynamic_level_t>::min());
+        EXPECT_EQ(curve.front().value, loia::min_value<dynamic_level_t>());
     }
 }
 
@@ -1640,10 +1642,9 @@ TEST(AudioInternal, EmitsAverageOfCombinedArticulationExpressionOffsets) {
     constexpr duration_t duration = 100'000;
     constexpr dynamic_level_t expected_average = -1073741825;
     ArticulationMap applied;
-    applied.emplace(
-        ArticulationType::STACCATO,
-        ArticulationAppliedData({ArticulationType::STACCATO, make_pattern(std::numeric_limits<dynamic_level_t>::min()), 0, duration}, 0,
-                                hundred_percent));
+    applied.emplace(ArticulationType::STACCATO,
+                    ArticulationAppliedData({ArticulationType::STACCATO, make_pattern(loia::min_value<dynamic_level_t>()), 0, duration}, 0,
+                                            hundred_percent));
     applied.emplace(ArticulationType::MARCATO,
                     ArticulationAppliedData({ArticulationType::MARCATO, make_pattern(-2), 0, duration}, 0, hundred_percent));
     applied.update_occupied_range(ArticulationType::STACCATO, 0, hundred_percent / 2);
@@ -1684,7 +1685,7 @@ TEST(AudioInternal, DynamicAutomationLayersCompareByValue) {
 TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     muse::audio::engine::WorkerPool pool;
     const auto owner = loia::this_thread::id();
-    std::vector<std::atomic<int>> runs(200);
+    std::vector<loia::Atomic<int>> runs(200);
     loia::Mutex<muse::BTreeSet<loia::ThreadId>> threads;
     const auto count_task = [&](std::size_t index) {
         runs[index].fetch_add(1);
@@ -1701,7 +1702,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     EXPECT_EQ(pool.started_threads(), 4u);
 
     // A task in flight runs to its own cancellation check; run() returns only after it does.
-    std::atomic<int> started{0}, finished{0};
+    loia::Atomic<int> started{0}, finished{0};
     loia::Mutex<bool> stop_gate{false};
     loia::CondVar stop_cv;
     const auto reset_stop_gate = [&] { *stop_gate.lock() = false; };
@@ -1770,7 +1771,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     check_counts();
     // Starting a second block while one is in flight is rejected without disturbing the running block.
     std::latch entered{1}, release{1};
-    std::atomic<int> started_gated{0}, completed{0};
+    loia::Atomic<int> started_gated{0}, completed{0};
     const auto gated_task = [&](std::size_t) {
         if (started_gated.fetch_add(1) == 0) entered.count_down();
         release.wait();
@@ -1978,7 +1979,7 @@ TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-hook.wav");
-    using Captured = std::tuple<loia::u32, loia::u32, loia::u64>;
+    using Captured = loia::Tuple<loia::u32, loia::u32, loia::u64>;
     const auto capture = [&](int threads) {
         set_audio_threads(document, threads);
         loia::Vec<Captured> events;
@@ -2136,7 +2137,7 @@ struct EncoderRecord {
     muse::BTreeSet<loia::ThreadId> threads;
     int begun = 0, encoded = 0, ended = 0;
     // Read by the caller's cancellation callback while the encoder runs.
-    std::atomic<int> blocks{0};
+    loia::Atomic<int> blocks{0};
     bool hold_encode = false;
     loia::Mutex<bool> gate{false};
     loia::CondVar gate_cv;
@@ -2272,7 +2273,7 @@ TEST(AudioInternal, IntegerWavSamplesAreTheConvertedFloatRender) {
         for (loia::usize i = 0; i < samples; ++i) {
             float value;
             std::memcpy(&value, float_wav.data() + header + i * 4, 4);
-            const auto expected = static_cast<loia::i32>(std::round(std::clamp(value, -1.0f, 1.0f) * scale));
+            const auto expected = static_cast<loia::i32>(loia::round(std::clamp(value, -1.0f, 1.0f) * scale));
             loia::u32 actual = 0;
             for (loia::usize b = 0; b < width; ++b) actual |= static_cast<loia::u32>(pcm[header + i * width + b]) << (8 * b);
             const loia::u32 mask = (1u << bits) - 1;
@@ -2587,8 +2588,8 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
     EXPECT_EQ(prepared->source_revision(), revision);
 
     Signal started, paused, resume;
-    std::atomic<bool> done{false};
-    std::atomic<int> foreign_polls{0};
+    loia::Atomic<bool> done{false};
+    loia::Atomic<int> foreign_polls{0};
     RunResult result;
     loia::u64 source_revision = 0;
     loia::Thread runner([&, held = loia::move(*prepared)]() mutable {
@@ -2606,7 +2607,7 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
         source_revision = held.source_revision();
         // Destroyed off the owner thread: the graph is gone before the engine is free again.
         { const auto finished = loia::move(held); }
-        done.store(true, std::memory_order_release);
+        done.store(true, loia::MemoryOrder::Release);
     });
 
     const auto owner_work = [&] {
@@ -2654,7 +2655,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
         auto prepared = document.prepare_audio({});
         ASSERT_TRUE(prepared);
         Signal started, paused, resume;
-        std::atomic<bool> done{false};
+        loia::Atomic<bool> done{false};
         RunResult result;
         loia::Thread runner([held = loia::move(*prepared), &output, &started, &paused, &resume, &done, &result]() mutable {
             int polls = 0;
@@ -2668,7 +2669,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
             });
             // Destroy on the run thread so teardown overlaps owner-thread set_soundfonts.
             { const auto finished = loia::move(held); }
-            done.store(true, std::memory_order_release);
+            done.store(true, loia::MemoryOrder::Release);
         });
         const auto owner_work = [&] {
             ASSERT_TRUE(started.wait());
@@ -2676,7 +2677,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
             // loader and font): first while the render synthesizes from the cached fonts,
             // then while it is held mid-render and during background teardown.
             int rounds = 0;
-            while ((!paused.is_set() && !done.load(std::memory_order_acquire)) || rounds < 2) {
+            while ((!paused.is_set() && !done.load(loia::MemoryOrder::Acquire)) || rounds < 2) {
                 EXPECT_TRUE(g_engine->set_soundfonts(replacement));
                 EXPECT_TRUE(g_engine->set_soundfonts(g_soundfonts));
                 ++rounds;
@@ -2687,7 +2688,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
             ASSERT_FALSE(refused);
             EXPECT_EQ(refused.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
             resume.set();
-            while (!done.load(std::memory_order_acquire)) EXPECT_TRUE(g_engine->set_soundfonts(replacement));
+            while (!done.load(loia::MemoryOrder::Acquire)) EXPECT_TRUE(g_engine->set_soundfonts(replacement));
         };
         owner_work();
         runner.join();
@@ -2831,7 +2832,7 @@ TEST(AudioInternal, BackgroundRunCancellationStaysOnTheRunThread) {
         SCOPED_TRACE(throws ? "throwing callback" : "cancelling callback");
         auto prepared = document.prepare_audio({});
         ASSERT_TRUE(prepared);
-        std::atomic<int> foreign_polls{0};
+        loia::Atomic<int> foreign_polls{0};
         RunResult result;
         bool threw = false;
         loia::Thread([&] {

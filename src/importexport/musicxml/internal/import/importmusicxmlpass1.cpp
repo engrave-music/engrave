@@ -22,6 +22,7 @@
 
 #include "importmusicxmlpass1.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "../shared/musicxmlsupport.h"

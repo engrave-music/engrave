@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_semantic.h"
 
-#include <cmath>
 #include <string>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/math.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
@@ -123,7 +123,7 @@ loia::JsonObject text_item(const EngravingItem *item) {
     }
     if (item->is_tempo_text()) {
         // Quarter-note BPM rounded like test_roundtrip.py rounds <tempo> (beats per second there).
-        out.set("bpm", std::round(to_tempo_text(item)->tempo().val * 60.0 * 1e4) / 1e4);
+        out.set("bpm", loia::round(to_tempo_text(item)->tempo().val * 60.0 * 1e4) / 1e4);
     } else if (item->is_dynamic()) {
         out.set("dynamic", str(TConv::to_xml(to_dynamic(item)->dynamic_type())));
     } else if (item->is_harmony()) {
@@ -479,7 +479,7 @@ json semantic_dump(MasterScore *score) {
     // per resampled gradual-change step and per pause, keyed by score tick.
     loia::JsonArray tempo;
     for (const TempoTimePoint &point : score->tempo_timeline(false).points()) {
-        tempo.push_back(json_array_of(point.utick, std::round(point.bps * 60.0 * 1e4) / 1e4));
+        tempo.push_back(json_array_of(point.utick, loia::round(point.bps * 60.0 * 1e4) / 1e4));
     }
     out.set("tempoMap", loia::move(tempo));
 

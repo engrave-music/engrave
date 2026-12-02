@@ -1,12 +1,12 @@
 #pragma once
 
 #include <compare>
-#include <variant>
 
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/variant.h>
 
 #include <engrave/value.h>
 
@@ -64,7 +64,7 @@ struct SpannerSegmentAddress {
     loia::i32 index = 0;
 };
 
-using Address = std::variant<SegmentAddress, PageAddress, SystemAddress, SpannerSegmentAddress>;
+using Address = loia::Variant<SegmentAddress, PageAddress, SystemAddress, SpannerSegmentAddress>;
 
 // The item-th element that the op-th operation of the same batch created.
 struct OpRef {
@@ -88,8 +88,8 @@ struct RelativePosition {
     Fraction offset{}; // whole-note units from the measure's start
 };
 
-using Ref = std::variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition>;
-using EditAddress = std::variant<Address, RelativePosition>;
-using EntryAddress = std::variant<SegmentAddress, RelativePosition>;
+using Ref = loia::Variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition>;
+using EditAddress = loia::Variant<Address, RelativePosition>;
+using EntryAddress = loia::Variant<SegmentAddress, RelativePosition>;
 
 } // namespace engrave

@@ -81,10 +81,7 @@ cc_library(
     deps = [
         ":engrave_fs",
         ":public_headers",
-        "@amc",
         "@loia",
-        "@gtl",
-        "@unordered_dense",
         "@zlib",
     ],
 )
@@ -141,9 +138,7 @@ cc_library(
     includes = ["muse/framework/mpe"],
     deps = [
         ":muse_global",
-        "@amc",
         "@loia",
-        "@unordered_dense",
     ],
 )
 
@@ -228,7 +223,6 @@ cc_library(
     visibility = ["//visibility:private"],
     deps = [
         "@loia",
-        "@unordered_dense",
     ],
 )
 
@@ -306,11 +300,9 @@ cc_library(
     deps = [
         ":muse_global",
         ":muse_mpe",
-        "@amc",
         "@loia",
         "@dyn",
         "@fluidsynth",
-        "@unordered_dense",
     ],
 )
 
@@ -496,9 +488,7 @@ cc_binary(
         ":engrave_core_internal",
         ":muse_midi_sequencer",
         ":test_harness_headers",
-        "@amc",
         "@gtest",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -528,9 +518,7 @@ cc_binary(
         ":muse_global",
         ":probe_internal_headers",
         ":test_harness_headers",
-        "@amc",
         "@loia",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -542,8 +530,6 @@ cc_binary(
         deps = [
             ":engrave_core_internal",
             ":test_harness_headers",
-            "@amc",
-            "@unordered_dense",
         ] + WIN_MANIFEST_DEPS,
     )
     for name in [
@@ -565,8 +551,6 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -582,8 +566,6 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -661,9 +643,7 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
         "@gtest",
-        "@unordered_dense",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
@@ -739,8 +719,6 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -770,8 +748,6 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -787,8 +763,6 @@ cc_binary(
     deps = [
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -802,10 +776,8 @@ cc_binary(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     deps = [
-        "@amc",
         "@loia",
         "@dyn",
-        "@unordered_dense",
     ],
 )
 
@@ -818,8 +790,6 @@ cc_binary(
     deps = [
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -833,7 +803,5 @@ cc_binary(
     deps = [
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@amc",
-        "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )

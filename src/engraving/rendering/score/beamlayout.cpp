@@ -24,7 +24,8 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
-#include <limits>
+
+#include <loia/limits.h>
 
 #include "beamtremololayout.h"
 #include "chordlayout.h"
@@ -237,8 +238,8 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
         return;
     }
 
-    item->set_min_move(std::numeric_limits<int>::max());
-    item->set_max_move(std::numeric_limits<int>::min());
+    item->set_min_move(loia::max_value<int>());
+    item->set_max_move(loia::min_value<int>());
     double mag = 0.0;
 
     item->note_positions().clear();
@@ -887,8 +888,8 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
         if (std::isnan(value)) {
             return 0;
         }
-        constexpr double k_min = static_cast<double>(std::numeric_limits<int>::min());
-        constexpr double k_max = static_cast<double>(std::numeric_limits<int>::max());
+        constexpr double k_min = static_cast<double>(loia::min_value<int>());
+        constexpr double k_max = static_cast<double>(loia::max_value<int>());
         return static_cast<int>(std::clamp(value, k_min, k_max));
     };
 
@@ -903,8 +904,8 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
     if (!rest_is_locked) {
         double overlap = (rest_to_beam_padding - rest_to_beam_clearance);
         int line_moves = clamp_to_int(std::ceil(overlap / line_distance));
-        if (line_moves == std::numeric_limits<int>::min()) {
-            line_moves = std::numeric_limits<int>::max();
+        if (line_moves == loia::min_value<int>()) {
+            line_moves = loia::max_value<int>();
         }
         line_moves *= up ? 1 : -1;
         double y_move = line_moves * line_distance;
@@ -974,7 +975,7 @@ void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, cons
 
     bool level_has_beam = false;
     int level = 0;
-    constexpr size_t no_last_chord = std::numeric_limits<size_t>::max();
+    constexpr size_t no_last_chord = loia::max_value<size_t>();
     size_t num_cr = chord_rests.size();
     bool french_style_beams = ctx.conf().style_b(Sid::FRENCH_STYLE_BEAMS);
     // A Jianpu rest is beamed like a chord, so none of the rest special cases apply.

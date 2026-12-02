@@ -21,8 +21,10 @@
  */
 #include "eid.h"
 
-#include <random>
 #include <string>
+
+#include <loia/rng.h>
+#include <loia/types.h>
 
 #include "global/log.h"
 
@@ -170,11 +172,14 @@ EID EID::from_std_string(const loia::StrView s) {
 }
 
 EID EID::new_unique() {
-    static std::random_device s_device;
-    thread_local static std::mt19937_64 s_engine(s_device());
-    thread_local static std::uniform_int_distribution<uint64_t> s_unif_dist;
+    thread_local static loia::Xoshiro256 s_engine = []() {
+        if (auto rng = loia::Xoshiro256::from_os()) {
+            return *rng;
+        }
+        return loia::Xoshiro256(static_cast<loia::u64>(reinterpret_cast<loia::usize>(&s_engine)));
+    }();
 
-    return EID(s_unif_dist(s_engine), s_unif_dist(s_engine));
+    return EID(s_engine.next_u64(), s_engine.next_u64());
 }
 
 // FOR UNIT TESTING

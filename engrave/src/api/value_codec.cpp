@@ -1,15 +1,16 @@
 #include "engrave/src/api/value_codec.h"
 
-#include <limits>
 #include <vector>
 
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engraving/types/bps.h"
@@ -62,7 +63,7 @@ Result<PropertyValue> fail(ValueKind expected) {
 
 // A caller's integer has to fit what the engine stores: a narrowing conversion that
 // wraps or truncates is a value the caller did not ask for.
-bool fits_int(loia::i64 value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
+bool fits_int(loia::i64 value) { return value >= loia::min_value<int>() && value <= loia::max_value<int>(); }
 
 Result<PropertyValue> out_of_range(loia::StrView what) {
     return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} is out of range", what)});
@@ -762,24 +763,24 @@ Value to_value(PType type, const PropertyValue &value) {
 Result<PropertyValue> from_value(PType type, const Value &value) {
     switch (type) {
         case PType::BOOL:
-            if (const auto *v = std::get_if<bool>(&value)) return PropertyValue(*v);
+            if (const auto *v = loia::get_if<bool>(&value)) return PropertyValue(*v);
             return fail(ValueKind::BOOL);
         case PType::INT:
-            if (const auto *v = std::get_if<loia::i64>(&value)) {
+            if (const auto *v = loia::get_if<loia::i64>(&value)) {
                 if (!fits_int(*v)) return out_of_range(loia::format("the int {}", *v));
                 return PropertyValue(int(*v));
             }
             return fail(ValueKind::INT);
         case PType::SIZE_T:
-            if (const auto *v = std::get_if<loia::i64>(&value)) {
-                if (*v < 0 || static_cast<loia::u64>(*v) > std::numeric_limits<loia::usize>::max()) {
+            if (const auto *v = loia::get_if<loia::i64>(&value)) {
+                if (*v < 0 || static_cast<loia::u64>(*v) > loia::max_value<loia::usize>()) {
                     return out_of_range(loia::format("the size {}", *v));
                 }
                 return PropertyValue(size_t(*v));
             }
             return fail(ValueKind::INT);
         case PType::INT_VEC:
-            if (const auto *v = std::get_if<loia::Vec<loia::i64>>(&value)) {
+            if (const auto *v = loia::get_if<loia::Vec<loia::i64>>(&value)) {
                 std::vector<int> ints;
                 ints.reserve(v->size());
                 for (const loia::i64 entry : *v) {
@@ -790,249 +791,249 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             }
             return fail(ValueKind::INT_LIST);
         case PType::REAL:
-            if (const auto *v = std::get_if<double>(&value)) return PropertyValue(*v);
+            if (const auto *v = loia::get_if<double>(&value)) return PropertyValue(*v);
             return fail(ValueKind::REAL);
         case PType::SPATIUM:
-            if (const auto *v = std::get_if<double>(&value)) return PropertyValue(Spatium(*v));
+            if (const auto *v = loia::get_if<double>(&value)) return PropertyValue(Spatium(*v));
             return fail(ValueKind::REAL);
         case PType::ABSOLUTE:
-            if (const auto *v = std::get_if<double>(&value)) return PropertyValue(*v);
+            if (const auto *v = loia::get_if<double>(&value)) return PropertyValue(*v);
             return fail(ValueKind::REAL);
         case PType::TEMPO:
-            if (const auto *v = std::get_if<double>(&value)) return PropertyValue(BeatsPerSecond(*v));
+            if (const auto *v = loia::get_if<double>(&value)) return PropertyValue(BeatsPerSecond(*v));
             return fail(ValueKind::REAL);
         case PType::STRING:
-            if (const auto *v = std::get_if<loia::String>(&value)) {
+            if (const auto *v = loia::get_if<loia::String>(&value)) {
                 return PropertyValue(muse::String::from_utf8(*v));
             }
             return fail(ValueKind::STRING);
         case PType::POINT:
-            if (const auto *v = std::get_if<Point>(&value)) return PropertyValue(PointF(v->x, v->y));
+            if (const auto *v = loia::get_if<Point>(&value)) return PropertyValue(PointF(v->x, v->y));
             return fail(ValueKind::POINT);
         case PType::PAIR_REAL:
-            if (const auto *v = std::get_if<Point>(&value)) return PropertyValue(PairF(v->x, v->y));
+            if (const auto *v = loia::get_if<Point>(&value)) return PropertyValue(PairF(v->x, v->y));
             return fail(ValueKind::POINT);
         case PType::SIZE:
-            if (const auto *v = std::get_if<Size>(&value)) return PropertyValue(SizeF(v->w, v->h));
+            if (const auto *v = loia::get_if<Size>(&value)) return PropertyValue(SizeF(v->w, v->h));
             return fail(ValueKind::SIZE);
         case PType::SCALE:
-            if (const auto *v = std::get_if<Size>(&value)) return PropertyValue(ScaleF(v->w, v->h));
+            if (const auto *v = loia::get_if<Size>(&value)) return PropertyValue(ScaleF(v->w, v->h));
             return fail(ValueKind::SIZE);
         case PType::COLOR:
-            if (const auto *v = std::get_if<engrave::Color>(&value)) return PropertyValue(mu::engraving::Color(v->r, v->g, v->b, v->a));
+            if (const auto *v = loia::get_if<engrave::Color>(&value)) return PropertyValue(mu::engraving::Color(v->r, v->g, v->b, v->a));
             return fail(ValueKind::COLOR);
         case PType::FRACTION:
-            if (const auto *v = std::get_if<engrave::Fraction>(&value)) {
+            if (const auto *v = loia::get_if<engrave::Fraction>(&value)) {
                 if (!fits_int(v->num) || !fits_int(v->den)) return out_of_range("a fraction term");
                 return PropertyValue(mu::engraving::Fraction(int(v->num), int(v->den)));
             }
             return fail(ValueKind::FRACTION);
         case PType::ALIGN_H:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<AlignH>(token->token, AlignH::HCENTER);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<AlignH>(token->token, AlignH::HCENTER);
             return fail(ValueKind::ENUM);
         case PType::AUTO_CUSTOM_HIDE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<AutoCustomHide>(token->token, AutoCustomHide::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<AutoCustomHide>(token->token, AutoCustomHide::AUTO);
             return fail(ValueKind::ENUM);
         case PType::AUTO_ON_OFF:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<AutoOnOff>(token->token, AutoOnOff::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<AutoOnOff>(token->token, AutoOnOff::AUTO);
             return fail(ValueKind::ENUM);
         case PType::BARLINE_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<BarLineType>(token->token, BarLineType::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<BarLineType>(token->token, BarLineType::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::BEAM_MODE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<BeamMode>(token->token, BeamMode::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<BeamMode>(token->token, BeamMode::AUTO);
             return fail(ValueKind::ENUM);
         case PType::CHANGE_METHOD:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<ChangeMethod>(token->token, ChangeMethod::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<ChangeMethod>(token->token, ChangeMethod::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::CHORD_PRESET_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<ChordStylePreset>(token->token, ChordStylePreset::STANDARD);
             return fail(ValueKind::ENUM);
         case PType::CLEF_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<ClefType>(token->token, ClefType::G);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<ClefType>(token->token, ClefType::G);
             return fail(ValueKind::ENUM);
         case PType::DIRECTION_H:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<DirectionH>(token->token, DirectionH::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<DirectionH>(token->token, DirectionH::AUTO);
             return fail(ValueKind::ENUM);
         case PType::DIRECTION_V:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<DirectionV>(token->token, DirectionV::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<DirectionV>(token->token, DirectionV::AUTO);
             return fail(ValueKind::ENUM);
         case PType::DYNAMIC_SPEED:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<DynamicSpeed>(token->token, DynamicSpeed::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<DynamicSpeed>(token->token, DynamicSpeed::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::DYNAMIC_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<DynamicType>(token->token, DynamicType::OTHER);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<DynamicType>(token->token, DynamicType::OTHER);
             return fail(ValueKind::ENUM);
         case PType::GLISS_STYLE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<GlissandoStyle>(token->token, GlissandoStyle::CHROMATIC);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<GlissandoStyle>(token->token, GlissandoStyle::CHROMATIC);
             return fail(ValueKind::ENUM);
         case PType::GLISS_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<GlissandoType>(token->token, GlissandoType::STRAIGHT);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<GlissandoType>(token->token, GlissandoType::STRAIGHT);
             return fail(ValueKind::ENUM);
         case PType::INSTRUMENT_LABEL_VISIBILITY:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<InstrumentLabelVisibility>(token->token, InstrumentLabelVisibility::AUTO);
             return fail(ValueKind::ENUM);
         case PType::INSTRUMENT_NAMES_ALIGN:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<InstrumentNamesAlign>(token->token, InstrumentNamesAlign::RIGHT_RIGHT);
             return fail(ValueKind::ENUM);
         case PType::INSTRUMENT_NAMES_FORMAT:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<InstrumentNamesFormat>(token->token, InstrumentNamesFormat::NAME_IN_TRANSP_NUM);
             return fail(ValueKind::ENUM);
         case PType::KEY_MODE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<KeyMode>(token->token, KeyMode::NONE);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<KeyMode>(token->token, KeyMode::NONE);
             return fail(ValueKind::ENUM);
         case PType::KEY:
-            if (const auto *token = std::get_if<Enum>(&value)) {
+            if (const auto *token = loia::get_if<Enum>(&value)) {
                 // TConv names the engine's unset sentinel "invalid"; it is not a key a caller can pick.
                 if (token->token == "invalid") return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown token 'invalid'"});
                 return enum_value<Key>(token->token, Key::C);
             }
             return fail(ValueKind::ENUM);
         case PType::JIANPU_NUMBERING:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<JianpuNumbering>(token->token, JianpuNumbering::FOLLOW_SCORE_KEY);
             return fail(ValueKind::ENUM);
         case PType::LAYOUTBREAK_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<LayoutBreakType>(token->token, LayoutBreakType::NOBREAK);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<LayoutBreakType>(token->token, LayoutBreakType::NOBREAK);
             return fail(ValueKind::ENUM);
         case PType::LINE_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<LineType>(token->token, LineType::SOLID);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<LineType>(token->token, LineType::SOLID);
             return fail(ValueKind::ENUM);
         case PType::LH_TAPPING_SYMBOL:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<LHTappingSymbol>(token->token, LHTappingSymbol::DOT);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<LHTappingSymbol>(token->token, LHTappingSymbol::DOT);
             return fail(ValueKind::ENUM);
         case PType::LYRICS_DASH_SYSTEM_START_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<LyricsDashSystemStart>(token->token, LyricsDashSystemStart::STANDARD);
             return fail(ValueKind::ENUM);
         case PType::MARKER_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<MarkerType>(token->token, MarkerType::USER);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<MarkerType>(token->token, MarkerType::USER);
             return fail(ValueKind::ENUM);
         case PType::MEASURE_NUMBER_PLACEMENT:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<MeasureNumberPlacement>(token->token, MeasureNumberPlacement::ABOVE_SYSTEM);
             return fail(ValueKind::ENUM);
         case PType::NOTEHEAD_GROUP:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<NoteHeadGroup>(token->token, NoteHeadGroup::HEAD_NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<NoteHeadGroup>(token->token, NoteHeadGroup::HEAD_NORMAL);
             return fail(ValueKind::ENUM);
         case PType::NOTEHEAD_SCHEME:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<NoteHeadScheme>(token->token, NoteHeadScheme::HEAD_AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<NoteHeadScheme>(token->token, NoteHeadScheme::HEAD_AUTO);
             return fail(ValueKind::ENUM);
         case PType::NOTEHEAD_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<NoteHeadType>(token->token, NoteHeadType::HEAD_AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<NoteHeadType>(token->token, NoteHeadType::HEAD_AUTO);
             return fail(ValueKind::ENUM);
         case PType::NOTE_SPELLING_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<NoteSpellingType>(token->token, NoteSpellingType::STANDARD);
             return fail(ValueKind::ENUM);
         case PType::ORIENTATION:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<Orientation>(token->token, Orientation::VERTICAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<Orientation>(token->token, Orientation::VERTICAL);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_STYLE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<OrnamentStyle>(token->token, OrnamentStyle::DEFAULT);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<OrnamentStyle>(token->token, OrnamentStyle::DEFAULT);
             return fail(ValueKind::ENUM);
         case PType::PARENTHESES_MODE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<ParenthesesMode>(token->token, ParenthesesMode::NONE);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<ParenthesesMode>(token->token, ParenthesesMode::NONE);
             return fail(ValueKind::ENUM);
         case PType::PARTIAL_SPANNER_DIRECTION:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<PartialSpannerDirection>(token->token, PartialSpannerDirection::OUTGOING);
             return fail(ValueKind::ENUM);
         case PType::PLACEMENT_H:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<PlacementH>(token->token, PlacementH::LEFT);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<PlacementH>(token->token, PlacementH::LEFT);
             return fail(ValueKind::ENUM);
         case PType::PLACEMENT_V:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<PlacementV>(token->token, PlacementV::ABOVE);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<PlacementV>(token->token, PlacementV::ABOVE);
             return fail(ValueKind::ENUM);
         case PType::PLAYTECH_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<PlayingTechniqueType>(token->token, PlayingTechniqueType::NATURAL);
             return fail(ValueKind::ENUM);
         case PType::PLAY_COUNT_PRESET:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<RepeatPlayCountPreset>(token->token, RepeatPlayCountPreset::X_N);
             return fail(ValueKind::ENUM);
         case PType::RH_TAPPING_SYMBOL:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<RHTappingSymbol>(token->token, RHTappingSymbol::T);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<RHTappingSymbol>(token->token, RHTappingSymbol::T);
             return fail(ValueKind::ENUM);
         case PType::SHARED_LABEL_ORIENTATION:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<SharedLabelOrientation>(token->token, SharedLabelOrientation::HORIZONTAL);
             return fail(ValueKind::ENUM);
         case PType::TEMPOCHANGE_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<GradualTempoChangeType>(token->token, GradualTempoChangeType::UNDEFINED);
             return fail(ValueKind::ENUM);
         case PType::TEXT_PLACE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TextPlace>(token->token, TextPlace::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TextPlace>(token->token, TextPlace::AUTO);
             return fail(ValueKind::ENUM);
         case PType::TEXT_STYLE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TextStyleType>(token->token, TextStyleType::DEFAULT);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TextStyleType>(token->token, TextStyleType::DEFAULT);
             return fail(ValueKind::ENUM);
         case PType::TIE_DOTS_PLACEMENT:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TieDotsPlacement>(token->token, TieDotsPlacement::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TieDotsPlacement>(token->token, TieDotsPlacement::AUTO);
             return fail(ValueKind::ENUM);
         case PType::TIE_PLACEMENT:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TiePlacement>(token->token, TiePlacement::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TiePlacement>(token->token, TiePlacement::AUTO);
             return fail(ValueKind::ENUM);
         case PType::TIMESIG_MARGIN:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<TimeSigVSMargin>(token->token, TimeSigVSMargin::HANG_INTO_MARGIN);
             return fail(ValueKind::ENUM);
         case PType::TIMESIG_PLACEMENT:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TimeSigPlacement>(token->token, TimeSigPlacement::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TimeSigPlacement>(token->token, TimeSigPlacement::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::TIMESIG_STYLE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<TimeSigStyle>(token->token, TimeSigStyle::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<TimeSigStyle>(token->token, TimeSigStyle::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::VELO_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<VeloType>(token->token, VeloType::OFFSET_VAL);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<VeloType>(token->token, VeloType::OFFSET_VAL);
             return fail(ValueKind::ENUM);
         case PType::VIBRATO_LINE_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<VibratoType>(token->token, VibratoType::NONE);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<VibratoType>(token->token, VibratoType::NONE);
             return fail(ValueKind::ENUM);
         case PType::VOICE_ASSIGNMENT:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<VoiceAssignment>(token->token, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
             return fail(ValueKind::ENUM);
         case PType::ACTION_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<ActionIconType>(token->token, ActionIconType::UNDEFINED);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<ActionIconType>(token->token, ActionIconType::UNDEFINED);
             return fail(ValueKind::ENUM);
         case PType::CAPO_TRANSPOSE_MODE:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<CapoParams::TransposeMode>(token->token, CapoParams::TransposeMode::PLAYBACK_ONLY);
             return fail(ValueKind::ENUM);
         case PType::SYMID:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<SymId>(token->token, SymId::NO_SYM);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<SymId>(token->token, SymId::NO_SYM);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_INTERVAL:
-            if (const auto *token = std::get_if<Enum>(&value))
+            if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value_text<OrnamentInterval>(token->token, ::mu::engraving::default_ornament_interval);
             return fail(ValueKind::ENUM);
         case PType::ALIGN:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value_text<Align>(token->token, Align());
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value_text<Align>(token->token, Align());
             return fail(ValueKind::ENUM);
         case PType::ACCIDENTAL_ROLE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<AccidentalRole>(token->token, AccidentalRole::AUTO);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<AccidentalRole>(token->token, AccidentalRole::AUTO);
             return fail(ValueKind::ENUM);
         case PType::HOOK_TYPE:
-            if (const auto *token = std::get_if<Enum>(&value)) return enum_value<HookType>(token->token, HookType::NONE);
+            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<HookType>(token->token, HookType::NONE);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_SHOW_ACCIDENTAL:
-            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
             return fail(ValueKind::INT);
         case PType::CLEF_TO_BARLINE_POS:
-            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
             return fail(ValueKind::INT);
         case PType::SLUR_STYLE_TYPE:
-            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(SlurStyleType(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(SlurStyleType(*v));
             return fail(ValueKind::INT);
         case PType::NOTELINE_PLACEMENT_TYPE:
-            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
             return fail(ValueKind::INT);
         case PType::DRAW_PATH:
         case PType::GROUPS:

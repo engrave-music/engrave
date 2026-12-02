@@ -29,7 +29,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 
 #include <loia/optional.h>
 
@@ -610,7 +609,7 @@ public:
 
     const TempoTimeline &tempo_timeline() const;
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
-    void set_tempo_timeline_override(std::optional<TempoTimeline> timeline);
+    void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
     virtual size_t npages() const { return pages().size(); }
 

@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_FINGERING_H
 #define MU_ENGRAVING_FINGERING_H
 
+#include <loia/optional.h>
+
 #include "../types/types.h"
 #include "textbase.h"
 
@@ -49,7 +51,7 @@ public:
     PlacementV calculate_placement() const;
 
     struct LayoutData : TextBase::LayoutData {
-        std::optional<PlacementV> placed;
+        loia::Optional<PlacementV> placed;
     };
     DECLARE_LAYOUTDATA_METHODS(Fingering)
 

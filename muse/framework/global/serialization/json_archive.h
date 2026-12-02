@@ -2,9 +2,9 @@
 #pragma once
 
 #include <cmath>
-#include <limits>
 
 #include <loia/json.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 
 namespace muse::json {
@@ -20,7 +20,7 @@ inline constexpr loia::JsonWriteOptions k_pretty_archive_opts{
     const auto number = value.try_f64();
     if (!number) return loia::nullopt;
     const double rounded = std::round(*number);
-    if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
+    if (rounded >= loia::min_value<int>() && rounded <= loia::max_value<int>()) {
         return static_cast<int>(rounded);
     }
     return loia::nullopt;

@@ -1236,7 +1236,9 @@ Err PowerTab::read() {
                 while (int(sec.beats.size()) < staves) {
                     sec.beats.push_back({});
                 }
-                parts[i].insert(parts[i].end(), std::make_move_iterator(sec.beats[i].begin()), std::make_move_iterator(sec.beats[i].end()));
+                for (auto &beat : sec.beats[i]) {
+                    parts[i].push_back(std::move(beat));
+                }
                 sec.beats[i].clear();
             }
         }
@@ -1244,8 +1246,9 @@ Err PowerTab::read() {
         for (auto &sec : song.track1.sections) {
             for (int i = 0; i < staves; ++i) {
                 if (!parts[i].empty()) {
-                    parts[i].insert(parts[i].end(), std::make_move_iterator(sec.beats[i].begin()),
-                                    std::make_move_iterator(sec.beats[i].end()));
+                    for (auto &beat : sec.beats[i]) {
+                        parts[i].push_back(std::move(beat));
+                    }
                     sec.beats[i] = std::move(parts[i]);
                     parts[i].clear();
                 }

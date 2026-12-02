@@ -3,8 +3,9 @@
 
 #include <compare>
 #include <cstdint>
-#include <optional>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "../infrastructure/eid.h"
 #include "property.h"
@@ -88,7 +89,7 @@ AuthoredOverrideTable *authored_override_table(EngravingItem *owner);
 const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner);
 EngravingItem *authored_override_owner(const EngravingItem &item);
 // Values use engine property units; the table retains normalized wire coordinates.
-std::optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
+loia::Optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags);
 bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
 void set_layout_child_key(EngravingItem &item, AuthoredChildKey key);
