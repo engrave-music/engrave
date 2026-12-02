@@ -130,9 +130,10 @@ void EngravingFont::ensure_load() {
     base::JsonReader reader(source);
     bool ok = reader.begin_object();
     if (ok) {
-        base::String key;
+        base::StrView key{};
+        base::String scratch;
         bool first = true;
-        while (reader.next_object_key(first, key)) {
+        while (reader.next_object_key_view(first, key, scratch)) {
             if (key == "glyphsWithAnchors") {
                 ok = reader.read_dom(parsed.anchors);
             } else if (key == "glyphsWithAlternates") {

@@ -155,8 +155,9 @@ struct JsonCodec<mu::iex::mnxio::model::Id> {
         if (r.has_error()) return false;
         r.skip_ws();
         const usize start = r.offset();
-        String raw;
-        if (!r.read_string(raw)) return false;
+        StrView raw{};
+        String scratch;
+        if (!r.read_string_view(raw, scratch)) return false;
         const std::string_view sv(raw.data(), raw.size());
         if (!mu::iex::mnxio::model::is_valid_id(sv)) {
             err.code = JsonErrorCode::ConstraintViolated;
@@ -179,8 +180,9 @@ struct JsonCodec<mu::iex::mnxio::model::SimpleColor> {
         if (r.has_error()) return false;
         r.skip_ws();
         const usize start = r.offset();
-        String raw;
-        if (!r.read_string(raw)) return false;
+        StrView raw{};
+        String scratch;
+        if (!r.read_string_view(raw, scratch)) return false;
         const std::string_view sv(raw.data(), raw.size());
         if (!mu::iex::mnxio::model::is_valid_simple_color(sv)) {
             err.code = JsonErrorCode::ConstraintViolated;
@@ -206,16 +208,17 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
         if (!r.begin_object()) return false;
         out.clear();
         muse::HashSet<std::string> seen;
-        String key;
+        StrView key{};
+        String scratch;
         usize key_start = 0;
         bool first = true;
-        while (r.next_object_key_with_offset(first, key, key_start)) {
+        while (r.next_object_key_view_with_offset(first, key, key_start, scratch)) {
             std::string owned_key(key.data(), key.size());
             if (!seen.insert(owned_key).second) {
                 err.code = JsonErrorCode::DuplicateKey;
                 err.offset = key_start;
                 err.detail.assign("duplicate key");
-                err.prepend_field(key.view());
+                err.prepend_field(key);
                 return false;
             }
             r.skip_ws();
@@ -226,7 +229,7 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
             if (!parsed) {
                 err = move(parsed.error());
                 err.offset += val_start;
-                err.prepend_field(key.view());
+                err.prepend_field(key);
                 return false;
             }
             out.emplace_back(std::move(owned_key), std::move(*parsed));
