@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <base/box.h>
-#include <base/optional.h>
+#include <loia/box.h>
+#include <loia/optional.h>
 
 #include "../synthesizers/fluidsynth/fluidtrack.h"
 #include "audio/common/audiotypes.h"
@@ -71,7 +71,7 @@ private:
     MidiEventSink sink_;
     // Borrowed only until initial setup. The export flat store outlives that call.
     const mpe::TrackEvents *initial_data_;
-    base::Optional<base::Box<synth::FluidTrack>> synth_;
+    loia::Optional<loia::Box<synth::FluidTrack>> synth_;
 };
 
 } // namespace muse::audio::engine

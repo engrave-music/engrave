@@ -8,12 +8,12 @@
 #include <string_view>
 #include <system_error>
 
-#include <base/array.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/array.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -25,15 +25,15 @@ namespace {
 namespace efs = engrave::fs;
 
 struct TempDir {
-    base::String path;
+    loia::String path;
 
     TempDir() {
         auto temp = efs::temp_directory_path();
         EXPECT_TRUE(temp) << (temp ? "" : temp.error().message.c_str());
         std::random_device rd;
         for (int i = 0; i < 32; ++i) {
-            const base::String candidate =
-                efs::join(*temp, base::String("engrave-fs-test-") + std::to_string(rd()) + "-" + std::to_string(rd()));
+            const loia::String candidate =
+                efs::join(*temp, loia::String("engrave-fs-test-") + std::to_string(rd()) + "-" + std::to_string(rd()));
             auto created = efs::create_directory(candidate);
             if (created.is_ok() && *created) {
                 path = candidate;
@@ -45,7 +45,7 @@ struct TempDir {
 
     ~TempDir() {
         if (!path.empty()) {
-            base::ignore = efs::remove_all(path);
+            loia::ignore = efs::remove_all(path);
         }
     }
 
@@ -66,7 +66,7 @@ TEST(EngraveFs, Utf8Validation) {
 
 #ifdef _WIN32
 TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
-    const base::String utf8 = "C:/dir/\xE9\x9F\xB3\xF0\x9D\x84\x9E/test.mscz";
+    const loia::String utf8 = "C:/dir/\xE9\x9F\xB3\xF0\x9D\x84\x9E/test.mscz";
     auto w = efs::to_wide(utf8);
     ASSERT_TRUE(w) << w.error().message.c_str();
     auto back = efs::from_wide(*w);
@@ -74,7 +74,7 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     EXPECT_EQ(*back, utf8);
 
     // Embedded NUL and invalid UTF-8 rejected.
-    EXPECT_FALSE(efs::to_wide(base::StrView("a\0b", 3)));
+    EXPECT_FALSE(efs::to_wide(loia::StrView("a\0b", 3)));
     EXPECT_FALSE(efs::to_wide("\xFF\xFE"));
     auto nul_wide = efs::from_wide(std::wstring_view(L"a\0b", 3));
     ASSERT_FALSE(nul_wide);
@@ -91,8 +91,8 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     EXPECT_EQ(r2.error().code, std::errc::illegal_byte_sequence);
 
     // to_native_wide normalizes long paths before adding \\?\ and preserves explicit device paths.
-    const base::String long_seg = base::String::repeated('a', 130);
-    const base::String long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
+    const loia::String long_seg = loia::String::repeated('a', 130);
+    const loia::String long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
     auto native_drive = efs::to_native_wide(long_drive);
     ASSERT_TRUE(native_drive) << native_drive.error().message.c_str();
     EXPECT_TRUE(native_drive->starts_with(L"\\\\?\\C:\\"));
@@ -100,14 +100,14 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     EXPECT_EQ(native_drive->find(L"skip"), std::wstring::npos);
     EXPECT_EQ(native_drive->find(L'/'), std::wstring::npos);
 
-    const base::String long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
+    const loia::String long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
     auto native_unc = efs::to_native_wide(long_unc);
     ASSERT_TRUE(native_unc) << native_unc.error().message.c_str();
     EXPECT_TRUE(native_unc->starts_with(L"\\\\?\\UNC\\server\\share\\"));
     EXPECT_EQ(native_unc->find(L".."), std::wstring::npos);
     EXPECT_EQ(native_unc->find(L"skip"), std::wstring::npos);
 
-    const base::String verbatim = R"(\\?\C:\keep\..\verbatim)";
+    const loia::String verbatim = R"(\\?\C:\keep\..\verbatim)";
     auto native_verbatim = efs::to_native_wide(verbatim);
     ASSERT_TRUE(native_verbatim) << native_verbatim.error().message.c_str();
     EXPECT_EQ(*native_verbatim, L"\\\\?\\C:\\keep\\..\\verbatim");
@@ -199,7 +199,7 @@ TEST(EngraveFs, LexicalSlicesAndNormalization) {
 
 TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     TempDir root;
-    const base::String sub = efs::join(root.path, "dir-\xE9\x9F\xB3\xE6\xA5\xBD", "nested-\xF0\x9D\x84\x9E");
+    const loia::String sub = efs::join(root.path, "dir-\xE9\x9F\xB3\xE6\xA5\xBD", "nested-\xF0\x9D\x84\x9E");
     auto created = efs::create_directories(sub);
     ASSERT_TRUE(created.is_ok()) << created.error().message.c_str();
     EXPECT_TRUE(*created);
@@ -211,8 +211,8 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     ASSERT_TRUE(dup.is_ok()) << dup.error().message.c_str();
     EXPECT_FALSE(*dup);
 
-    const base::String file_path = efs::join(sub, "score-\xC3\xA9-\xF0\x9F\x8E\xBC.bin");
-    const base::String payload("hello\0world\xFF", 12);
+    const loia::String file_path = efs::join(sub, "score-\xC3\xA9-\xF0\x9F\x8E\xBC.bin");
+    const loia::String payload("hello\0world\xFF", 12);
     ASSERT_TRUE(efs::write_file_string(file_path, payload));
     EXPECT_TRUE(efs::exists(file_path));
     EXPECT_TRUE(efs::is_regular_file(file_path));
@@ -249,7 +249,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     EXPECT_GT(*space, 0u);
 
     // copy_file with overwrite=false rejects existing destination; overwrite=true succeeds.
-    const base::String copy_path = efs::join(sub, "copy.bin");
+    const loia::String copy_path = efs::join(sub, "copy.bin");
     ASSERT_TRUE(efs::copy_file(file_path, copy_path, false));
     auto dup_copy = efs::copy_file(file_path, copy_path, false);
     ASSERT_FALSE(dup_copy);
@@ -271,7 +271,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     EXPECT_EQ(entries->size(), 2u);
 
     // rename replaces destination.
-    const base::String moved_path = efs::join(sub, "moved.bin");
+    const loia::String moved_path = efs::join(sub, "moved.bin");
     ASSERT_TRUE(efs::rename(copy_path, moved_path));
     EXPECT_FALSE(efs::exists(copy_path));
     EXPECT_TRUE(efs::is_regular_file(moved_path));
@@ -296,20 +296,20 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
 TEST(EngraveFs, CanonicalWeaklyCanonicalAndRelative) {
     TempDir root;
-    const base::String sub = efs::join(root.path, "alpha", "beta");
+    const loia::String sub = efs::join(root.path, "alpha", "beta");
     ASSERT_TRUE(efs::create_directories(sub).is_ok());
 
     auto canon_root = efs::canonical(root.path);
     ASSERT_TRUE(canon_root) << canon_root.error().message.c_str();
     EXPECT_TRUE(efs::is_absolute(*canon_root));
 
-    const base::String messy = efs::join(root.path, "alpha/./beta/../beta");
+    const loia::String messy = efs::join(root.path, "alpha/./beta/../beta");
     auto canon_sub = efs::canonical(messy);
     ASSERT_TRUE(canon_sub) << canon_sub.error().message.c_str();
     EXPECT_EQ(*canon_sub, efs::join(*canon_root, "alpha", "beta"));
 
     // Missing tail preserves normalized suffix over canonicalized existing prefix.
-    const base::String missing = efs::join(root.path, "alpha/missing/../target.pdf");
+    const loia::String missing = efs::join(root.path, "alpha/missing/../target.pdf");
     auto weak = efs::weakly_canonical(missing);
     ASSERT_TRUE(weak) << weak.error().message.c_str();
     EXPECT_EQ(*weak, efs::join(*canon_root, "alpha", "target.pdf"));
@@ -321,16 +321,16 @@ TEST(EngraveFs, CanonicalWeaklyCanonicalAndRelative) {
 
 TEST(EngraveFs, FileStreamingReadWriteSeekAndClose) {
     TempDir root;
-    const base::String path = efs::join(root.path, "stream.bin");
+    const loia::String path = efs::join(root.path, "stream.bin");
 
     {
         auto f = efs::File::open(path, efs::OpenMode::WRITE_TRUNCATE);
         ASSERT_TRUE(f) << f.error().message.c_str();
-        const base::Array<base::u8, 6> initial = {base::u8{1}, base::u8{2}, base::u8{3}, base::u8{4}, base::u8{5}, base::u8{6}};
+        const loia::Array<loia::u8, 6> initial = {loia::u8{1}, loia::u8{2}, loia::u8{3}, loia::u8{4}, loia::u8{5}, loia::u8{6}};
         ASSERT_TRUE(f->write_all(initial));
         EXPECT_EQ(f->tell().value_or(0), 6u);
         ASSERT_TRUE(f->seek(2));
-        const base::Array<base::u8, 2> patch = {base::u8{99}, base::u8{100}};
+        const loia::Array<loia::u8, 2> patch = {loia::u8{99}, loia::u8{100}};
         ASSERT_TRUE(f->write_all(patch));
         ASSERT_TRUE(f->close());
     }
@@ -338,34 +338,34 @@ TEST(EngraveFs, FileStreamingReadWriteSeekAndClose) {
     {
         auto f = efs::File::open(path, efs::OpenMode::READ);
         ASSERT_TRUE(f) << f.error().message.c_str();
-        base::Array<base::u8, 4> buf{};
-        base::Vec<base::u8> all;
+        loia::Array<loia::u8, 4> buf{};
+        loia::Vec<loia::u8> all;
         for (;;) {
             auto n = f->read(buf);
             ASSERT_TRUE(n) << n.error().message.c_str();
             if (*n == 0) break;
-            all.append_range(base::Span<const base::u8>(buf.data(), *n));
+            all.append_range(loia::Span<const loia::u8>(buf.data(), *n));
         }
         ASSERT_EQ(all.size(), 6u);
-        EXPECT_EQ(all[0], base::u8{1});
-        EXPECT_EQ(all[1], base::u8{2});
-        EXPECT_EQ(all[2], base::u8{99});
-        EXPECT_EQ(all[3], base::u8{100});
-        EXPECT_EQ(all[4], base::u8{5});
-        EXPECT_EQ(all[5], base::u8{6});
+        EXPECT_EQ(all[0], loia::u8{1});
+        EXPECT_EQ(all[1], loia::u8{2});
+        EXPECT_EQ(all[2], loia::u8{99});
+        EXPECT_EQ(all[3], loia::u8{100});
+        EXPECT_EQ(all[4], loia::u8{5});
+        EXPECT_EQ(all[5], loia::u8{6});
     }
 }
 
 TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     TempDir root;
-    const base::String target_dir = efs::join(root.path, "real_dir");
-    const base::String sentinel = efs::join(target_dir, "keep.txt");
+    const loia::String target_dir = efs::join(root.path, "real_dir");
+    const loia::String sentinel = efs::join(target_dir, "keep.txt");
     ASSERT_TRUE(efs::create_directory(target_dir).is_ok());
     ASSERT_TRUE(efs::write_file_string(sentinel, "precious"));
 
-    const base::String link_parent = efs::join(root.path, "holder");
+    const loia::String link_parent = efs::join(root.path, "holder");
     ASSERT_TRUE(efs::create_directory(link_parent).is_ok());
-    const base::String link_path = efs::join(link_parent, "dir_link");
+    const loia::String link_path = efs::join(link_parent, "dir_link");
 
     auto linked = efs::create_symlink(target_dir, link_path, true);
     if (!linked) {
@@ -386,7 +386,7 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     EXPECT_FALSE(target_read->empty());
 
     // Trailing separator on directory symlink must still be recognized as a symlink and never descend into target_dir.
-    const base::String link_with_slash = link_path + "/";
+    const loia::String link_with_slash = link_path + "/";
     EXPECT_TRUE(efs::is_symlink(link_with_slash));
     auto lst_slash = efs::symlink_status(link_with_slash);
     ASSERT_TRUE(lst_slash) << lst_slash.error().message.c_str();
@@ -399,7 +399,7 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     EXPECT_EQ(*removed_slash, 1u);
     EXPECT_FALSE(efs::exists(link_path));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
-    EXPECT_EQ(efs::read_file_string(sentinel).value_or(base::String("")), "precious");
+    EXPECT_EQ(efs::read_file_string(sentinel).value_or(loia::String("")), "precious");
 
     // Same invariant for direct remove(".../dir_link/") and remove_all on parent directory.
     ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
@@ -418,13 +418,13 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
 
 TEST(EngraveFs, WeaklyCanonicalResolvesSymlinkBeforeDotDot) {
     TempDir root;
-    const base::String real_dir = efs::join(root.path, "real");
-    const base::String real_sub = efs::join(real_dir, "sub");
+    const loia::String real_dir = efs::join(root.path, "real");
+    const loia::String real_sub = efs::join(real_dir, "sub");
     ASSERT_TRUE(efs::create_directories(real_sub).is_ok());
-    const base::String sibling = efs::join(real_dir, "sibling.txt");
+    const loia::String sibling = efs::join(real_dir, "sibling.txt");
     ASSERT_TRUE(efs::write_file_string(sibling, "ok"));
 
-    const base::String link_path = efs::join(root.path, "link");
+    const loia::String link_path = efs::join(root.path, "link");
     auto linked = efs::create_symlink(real_sub, link_path, true);
     if (!linked) {
         GTEST_SKIP() << "symlink creation unavailable: " << linked.error().message.c_str();
@@ -444,7 +444,7 @@ TEST(EngraveFs, WeaklyCanonicalResolvesSymlinkBeforeDotDot) {
 
 TEST(EngraveFs, CopyFileRejectsSelfCopyWithoutTruncating) {
     TempDir root;
-    const base::String file = efs::join(root.path, "original.txt");
+    const loia::String file = efs::join(root.path, "original.txt");
     ASSERT_TRUE(efs::write_file_string(file, "keep-intact"));
 
     auto self_copy = efs::copy_file(file, file, true);
@@ -454,7 +454,7 @@ TEST(EngraveFs, CopyFileRejectsSelfCopyWithoutTruncating) {
     EXPECT_EQ(*content, "keep-intact");
 
 #ifndef _WIN32
-    const base::String hardlink = efs::join(root.path, "hardlink.txt");
+    const loia::String hardlink = efs::join(root.path, "hardlink.txt");
     ASSERT_EQ(::link(file.c_str(), hardlink.c_str()), 0);
     auto hardlink_copy = efs::copy_file(file, hardlink, true);
     EXPECT_FALSE(hardlink_copy);

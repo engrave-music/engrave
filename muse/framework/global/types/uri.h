@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "global/io/path.h"
@@ -128,7 +128,7 @@ struct UriQuery {
 private:
 
     void parse_params(const std::string &str, Params &out) const;
-    void extract_quoted_strings(const std::string &str, base::Vec<std::string> &out) const;
+    void extract_quoted_strings(const std::string &str, loia::Vec<std::string> &out) const;
 
     Uri uri_;
     Params params_;

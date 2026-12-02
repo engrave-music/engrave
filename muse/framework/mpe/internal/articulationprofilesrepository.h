@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <base/array.h>
-#include <base/optional.h>
+#include <loia/array.h>
+#include <loia/optional.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "io/path.h"
@@ -31,7 +31,7 @@
 
 namespace muse::mpe {
 struct ArticulationProfilesRepository {
-    base::Optional<ArticulationsProfilePtr> default_profile_override;
+    loia::Optional<ArticulationsProfilePtr> default_profile_override;
 
     explicit ArticulationProfilesRepository(io::NativeFileSystem &file_system) : file_system_(file_system) {}
 
@@ -44,7 +44,7 @@ private:
     io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullptr is still a cache hit).
-    mutable base::Array<base::Optional<ArticulationsProfilePtr>, static_cast<size_t>(SoundCategory::LAST)> default_profiles_;
+    mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<size_t>(SoundCategory::LAST)> default_profiles_;
 
     io::NativeFileSystem &file_system_;
 };

@@ -25,7 +25,7 @@
 #include <variant>
 #include <vector>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "engraving/compat/writescorehook.h"
 #include "engraving/rw/xmlwriter.h"
@@ -54,7 +54,7 @@ struct Writer {
 
     template <typename T>
     static void check_supported_static(T item) {
-        if constexpr (base::is_same_v<T, const EngravingItem *> || base::is_same_v<T, EngravingItem *>) {
+        if constexpr (loia::is_same_v<T, const EngravingItem *> || loia::is_same_v<T, EngravingItem *>) {
             // supported
         } else {
             [[maybe_unused]] Supported check(item);

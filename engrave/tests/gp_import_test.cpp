@@ -20,12 +20,12 @@
 #include <string_view>
 #include <vector>
 
-#include <base/fmt.h>
-#include <base/span.h>
-#include <base/string.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <gtest/gtest.h>
+#include <loia/fmt.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/state.h"
@@ -188,7 +188,7 @@ TEST(GuitarProImport, CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMiss
 </voice>
 </Measure></Staff></Score></museScore>)";
 
-    auto opened = g_engine->open(base::as_bytes(base::Span<const char>(xml.data(), xml.size())));
+    auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     MasterScore *master = engrave::DocumentAccess::master_score(**opened);
     ASSERT_NE(master, nullptr);
@@ -262,9 +262,9 @@ TEST(GuitarProImport, CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMiss
 
 TEST(GuitarProImport, GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPartner) {
     using namespace mu::engraving;
-    base::Vec<base::u8> gp3;
+    loia::Vec<loia::u8> gp3;
     auto push_u8 = [&](uint8_t v) { gp3.push_back(v); };
-    auto push_i8 = [&](int8_t v) { gp3.push_back(static_cast<base::u8>(v)); };
+    auto push_i8 = [&](int8_t v) { gp3.push_back(static_cast<loia::u8>(v)); };
     auto push_i32 = [&](int32_t v) {
         const uint32_t u = static_cast<uint32_t>(v);
         push_u8(static_cast<uint8_t>(u & 0xffu));
@@ -415,7 +415,7 @@ TEST(GuitarProImport, GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPa
 
 /// Little-endian Guitar Pro 3-5 primitives.
 struct GpWriter {
-    base::Vec<base::u8> bytes;
+    loia::Vec<loia::u8> bytes;
 
     void u8(uint8_t v) { bytes.push_back(v); }
 
@@ -426,7 +426,7 @@ struct GpWriter {
         for (int shift = 0; shift < 32; shift += 8) u8(static_cast<uint8_t>((u >> shift) & 0xffu));
     }
 
-    void zeros(size_t n) { bytes.resize(bytes.size() + n, base::u8{0}); }
+    void zeros(size_t n) { bytes.resize(bytes.size() + n, loia::u8{0}); }
 
     void delphi(std::string_view s) {
         i32(static_cast<int32_t>(s.size() + 1));
@@ -455,7 +455,7 @@ struct SlideBeat {
 ///   bar 3: s4f5 slide, s3f1, s2f1, s4f7
 /// Guitar 2 plays s2f9 as two eighths and a quarter at the start of bar 1, so it has a note on
 /// the first slide's string at the rest of guitar 1, and nothing in bars 2 and 3.
-base::Vec<base::u8> slide_file(int major_version) {
+loia::Vec<loia::u8> slide_file(int major_version) {
     const bool gp5 = major_version == 5;
     const std::vector<std::vector<SlideBeat>> guitar1 = {
         {{0, 2, 2, true}, {0}, {0, 2, 4}, {0, 1, 5, true}},
@@ -579,9 +579,9 @@ base::Vec<base::u8> slide_file(int major_version) {
 }
 
 /// Every glissando of the score, as "track tick string fret -> track tick string fret".
-base::Vec<base::String> glissandi(mu::engraving::Score *score) {
+loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
     using namespace mu::engraving;
-    base::Vec<base::String> rows;
+    loia::Vec<loia::String> rows;
     for (Segment *seg = score->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {
         for (EngravingItem *el : seg->elist()) {
             if (!el || !el->is_chord()) continue;
@@ -590,7 +590,7 @@ base::Vec<base::String> glissandi(mu::engraving::Score *score) {
                     if (!sp->is_glissando() || !sp->end_element() || !sp->end_element()->is_note()) continue;
                     const Note *end = to_note(sp->end_element());
                     EXPECT_EQ(std::ranges::count(end->spanner_back(), sp), 1);
-                    rows.push_back(base::format("{} {} s{} f{} -> {} {} s{} f{}", note->track(), note->tick().ticks(), note->string(),
+                    rows.push_back(loia::format("{} {} s{} f{} -> {} {} s{} f{}", note->track(), note->tick().ticks(), note->string(),
                                                 note->fret(), end->track(), end->tick().ticks(), end->string(), end->fret()));
                 }
             }
@@ -625,8 +625,8 @@ TEST(GuitarProImport, GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack) 
     expect_slide_layout(master);
 
     // Quarter = 480 ticks. The slide from s4f5 at bar 3 finds its string only in the third chord.
-    const base::Vec<base::String> expected =
-        base::Vec<base::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7", "0 2400 s0 f1 -> 0 3360 s0 f3");
+    const loia::Vec<loia::String> expected =
+        loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7", "0 2400 s0 f1 -> 0 3360 s0 f3");
     EXPECT_EQ(glissandi(master), expected);
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
@@ -638,7 +638,7 @@ TEST(GuitarProImport, GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack) {
     ASSERT_NE(master, nullptr);
     expect_slide_layout(master);
 
-    const base::Vec<base::String> expected = base::Vec<base::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
+    const loia::Vec<loia::String> expected = loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
                                                                          "0 2400 s0 f1 -> 0 3360 s0 f3", "0 3840 s4 f5 -> 0 5280 s4 f7");
     EXPECT_EQ(glissandi(master), expected);
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));

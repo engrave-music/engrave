@@ -21,7 +21,7 @@
  */
 #include "engravingfont.h"
 
-#include <base/json.h>
+#include <loia/json.h>
 
 #include "../style/styledef.h"
 #include "dom/mscore.h"
@@ -44,9 +44,9 @@ using namespace muse::draw;
 using namespace mu::engraving;
 
 struct EngravingFont::Metadata {
-    base::Json anchors;
-    base::Json alternates;
-    base::Json defaults;
+    loia::Json anchors;
+    loia::Json alternates;
+    loia::Json defaults;
 };
 
 // =============================================
@@ -125,13 +125,13 @@ void EngravingFont::ensure_load() {
     const ByteArray metadata = metadata_device_->read_all();
     metadata_device_->close();
 
-    const base::StrView source(metadata.const_char(), metadata.size());
+    const loia::StrView source(metadata.const_char(), metadata.size());
     Metadata parsed;
-    base::JsonReader reader(source);
+    loia::JsonReader reader(source);
     bool ok = reader.begin_object();
     if (ok) {
-        base::StrView key{};
-        base::String scratch;
+        loia::StrView key{};
+        loia::String scratch;
         bool first = true;
         while (reader.next_object_key_view(first, key, scratch)) {
             if (key == "glyphsWithAnchors") {
@@ -154,7 +154,7 @@ void EngravingFont::ensure_load() {
         ok = ok && !reader.has_error() && reader.expect_eof();
     }
     if (!ok) {
-        LOGE() << "Invalid glyph metadata for " << name_ << ": " << base::format_json_error(reader.error(), source).view();
+        LOGE() << "Invalid glyph metadata for " << name_ << ": " << loia::format_json_error(reader.error(), source).view();
         return;
     }
 
@@ -331,19 +331,19 @@ static const struct GlyphWithAlternates {
 
 void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
     for (const GlyphWithAlternates &glyph : ::glyphs_with_alternates) {
-        const base::JsonRef glyph_entry = metadata.alternates[glyph.key];
+        const loia::JsonRef glyph_entry = metadata.alternates[glyph.key];
         if (!glyph_entry) continue;
 
         for (const auto &alternate : glyph_entry["alternates"].elements()) {
-            if (alternate["name"].str_or() != base::StrView(glyph.alternate_key)) continue;
+            if (alternate["name"].str_or() != loia::StrView(glyph.alternate_key)) continue;
 
             bool ok;
             Smufl::Code code;
-            const base::StrView main = alternate["codepoint"].str_or();
+            const loia::StrView main = alternate["codepoint"].str_or();
             const auto smufl_code = String::from_std_string(std::string(main.data(), main.size())).mid(2).to_u_int(&ok, 16);
             if (ok) code.smufl_code = smufl_code;
 
-            const base::StrView other = alternate["alternateCodepoint"].str_or();
+            const loia::StrView other = alternate["alternateCodepoint"].str_or();
             const auto music_sym_block_code = String::from_std_string(std::string(other.data(), other.size())).mid(2).to_u_int(&ok, 16);
             if (ok) code.music_sym_block_code = music_sym_block_code;
 
@@ -359,7 +359,7 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
 
         if (sym_id == SymId::NO_SYM) {
             for (auto &alternate : ::glyphs_with_alternates) {
-                if (base::StrView(alternate.alternate_key) == sym_name.view()) {
+                if (loia::StrView(alternate.alternate_key) == sym_name.view()) {
                     sym_id = alternate.alternate_sym_id;
                     break;
                 }
@@ -373,7 +373,7 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
         }
 
         Sym &sym = this->sym(sym_id);
-        static const muse::HashMap<base::StrView, SmuflAnchorId> smufl_anchor_id_names{
+        static const muse::HashMap<loia::StrView, SmuflAnchorId> smufl_anchor_id_names{
             {"stemDownNW", SmuflAnchorId::STEM_DOWN_NW},      {"stemUpSE", SmuflAnchorId::STEM_UP_SE},
             {"stemDownSW", SmuflAnchorId::STEM_DOWN_SW},      {"stemUpNW", SmuflAnchorId::STEM_UP_NW},
             {"cutOutNE", SmuflAnchorId::CUT_OUT_NE},          {"cutOutNW", SmuflAnchorId::CUT_OUT_NW},
@@ -408,15 +408,15 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         // it will receive the value for the key of `this` EngravingDefault.
         // This is done for compatibility with fonts made for older SMuFL versions:
         // in newer versions, some settings have been split into two.
-        std::vector<base::StrView> child_keys = {};
+        std::vector<loia::StrView> child_keys = {};
 
         EngravingDefault(const std::vector<Sid> &sids) : sids(sids), child_keys() {}
 
-        EngravingDefault(const std::vector<Sid> &sids, const std::vector<base::StrView> &child_keys) : sids(sids), child_keys(child_keys) {}
+        EngravingDefault(const std::vector<Sid> &sids, const std::vector<loia::StrView> &child_keys) : sids(sids), child_keys(child_keys) {}
     };
 
     // https://w3c.github.io/smufl/latest/specification/engravingdefaults.html
-    static const muse::HashMap<base::StrView, EngravingDefault> engraving_defaults_mapping = {
+    static const muse::HashMap<loia::StrView, EngravingDefault> engraving_defaults_mapping = {
         // "textFontFamily" not supported
         {"staffLineThickness", {{Sid::STAFF_LINE_WIDTH}}},
         {"stemThickness", {{Sid::STEM_WIDTH}}},
@@ -448,14 +448,14 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         {"tupletBracketThickness", {{Sid::TUPLET_BRACKET_WIDTH}}},
         {"hBarThickness", {{Sid::MM_REST_H_BAR_THICKNESS}}}};
 
-    const auto apply_engraving_default = [&](this const auto &self, base::StrView key, const PropertyValue &value) -> void {
+    const auto apply_engraving_default = [&](this const auto &self, loia::StrView key, const PropertyValue &value) -> void {
         auto search = engraving_defaults_mapping.find(key);
         if (search != engraving_defaults_mapping.cend()) {
             for (Sid sid : search->second.sids) {
                 engraving_defaults_.insert({sid, value});
             }
 
-            for (const base::StrView child_key : search->second.child_keys) {
+            for (const loia::StrView child_key : search->second.child_keys) {
                 if (!defaults->contains(child_key)) {
                     self(child_key, value);
                 }

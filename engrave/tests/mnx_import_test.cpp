@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include <base/span.h>
 #include <gtest/gtest.h>
+#include <loia/span.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/state.h"
@@ -35,18 +35,18 @@ Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump
 // duration, tie, lyric and articulation semantics; byte/path equality below
 // still compares the complete event dump, including every imported rest.
 Json sounding_events(const Json &dump) {
-    base::JsonArray out_staves;
+    loia::JsonArray out_staves;
     for (const auto &staff : dump.elements()) {
-        base::JsonArray out_voices;
+        loia::JsonArray out_voices;
         for (const auto &voice : staff.elements()) {
-            base::JsonArray notes;
+            loia::JsonArray notes;
             for (const auto &event : voice.elements())
                 if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord") notes.push_back(event);
-            out_voices.push_back(base::move(notes));
+            out_voices.push_back(loia::move(notes));
         }
-        out_staves.push_back(base::move(out_voices));
+        out_staves.push_back(loia::move(out_voices));
     }
-    return Json(base::move(out_staves));
+    return Json(loia::move(out_staves));
 }
 
 TEST(MnxImport, UpstreamSemanticReferences) {
@@ -64,7 +64,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
             // reader fills its leading tuplet gap. Use the MNX source's explicit
             // two 3:2 groups as the independent oracle, without changing that reader.
             const auto dump = events(**opened);
-            base::JsonArray actual;
+            loia::JsonArray actual;
             for (unsigned voice = 0; voice < 2; ++voice)
                 for (const auto &event : dump[0][voice].elements())
                     if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord")
@@ -74,7 +74,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
                                                        music::json_array_of(0, 960, 320, 72), music::json_array_of(0, 1280, 320, 69),
                                                        music::json_array_of(0, 1600, 320, 67), music::json_array_of(1, 0, 320, 64),
                                                        music::json_array_of(1, 320, 640, 65));
-            EXPECT_TRUE(music::json_equal(Json(base::move(actual)), expected));
+            EXPECT_TRUE(music::json_equal(Json(loia::move(actual)), expected));
             EXPECT_EQ(music::json_as<std::string>(music::json_at(dump[0][0][0], "kind")), "rest");
             EXPECT_EQ(music::json_as<int>(music::json_at(dump[0][0][0], "ticks")), 320);
             const auto voice1 = dump[0][1].elements();
@@ -88,7 +88,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
         // Byte input without a name exercises JSON content detection.
         std::ifstream in(entry.path(), std::ios::binary);
         const std::string bytes{std::istreambuf_iterator<char>(in), {}};
-        auto sniffed = engine->open(base::as_bytes(base::Span<const char>(bytes)));
+        auto sniffed = engine->open(loia::as_bytes(loia::Span<const char>(bytes)));
         ASSERT_TRUE(sniffed) << sniffed.error().message.c_str();
         EXPECT_TRUE(music::json_equal(events(**opened), events(**sniffed)));
     }
@@ -118,28 +118,28 @@ auto &mnx_out = engrave::test::core_env().mnx_out;
 Json core_content(engrave::Document &doc) {
     const auto dump = music::semantic_dump(engrave::DocumentAccess::master_score(doc));
     const auto &events_arr = music::json_at(dump, "events");
-    base::JsonArray notes;
-    base::JsonArray rests;
+    loia::JsonArray notes;
+    loia::JsonArray rests;
     for (size_t staff = 0; staff < events_arr.size(); ++staff)
         for (size_t voice = 0; voice < events_arr[staff].size(); ++voice)
             for (const auto &event : events_arr[staff][voice].elements()) {
-                const auto kind = music::json_as<base::StrView>(music::json_at(event, "kind"));
+                const auto kind = music::json_as<loia::StrView>(music::json_at(event, "kind"));
                 if (kind == "rest") {
                     rests.push_back(music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks")));
                     continue;
                 }
                 if (kind != "chord") continue;
-                base::JsonArray pitches;
+                loia::JsonArray pitches;
                 for (const auto &note : music::json_at(event, "notes").elements()) pitches.push_back(music::json_at(note, "pitch"));
                 notes.push_back(
-                    music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks"), base::move(pitches)));
+                    music::json_array_of(staff, voice, music::json_at(event, "tick"), music::json_at(event, "ticks"), loia::move(pitches)));
             }
-    base::JsonObject result;
+    loia::JsonObject result;
     result.set("parts", music::json_at(dump, "parts").size());
     result.set("measures", music::json_at(dump, "measures").size());
-    result.set("notes", base::move(notes));
-    result.set("rests", base::move(rests));
-    return Json(base::move(result));
+    result.set("notes", loia::move(notes));
+    result.set("rests", loia::move(rests));
+    return Json(loia::move(result));
 }
 
 TEST(MnxExport, SchemaAndCoreRoundtrip) {
@@ -163,7 +163,7 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
             out << bytes;
             ASSERT_TRUE(out.good());
         }
-        auto imported = engine->open(base::as_bytes(base::Span<const char>(bytes)), {.format = engrave::Format::MNX});
+        auto imported = engine->open(loia::as_bytes(loia::Span<const char>(bytes)), {.format = engrave::Format::MNX});
         ASSERT_TRUE(imported) << imported.error().message.c_str();
         EXPECT_TRUE(music::json_equal(core_content(**imported), before));
     }
@@ -197,7 +197,7 @@ TEST(MnxImport, UnrepresentableTuplet) {
         {"content":[{"type":"tuplet","inner":{"multiple":2,"duration":{"base":"quarter"}},"outer":{"multiple":1,"duration":{"base":"quarter","dots":5}},
         "content":[{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":5}}]}]},
         {"duration":{"base":"half"},"rest":{}},{"duration":{"base":"128th"},"rest":{}}]}]}]}]})";
-    EXPECT_TRUE(engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX}));
+    EXPECT_TRUE(engine->open(loia::as_bytes(loia::Span<const char>(input)), {.format = engrave::Format::MNX}));
 }
 
 // Valid documents with content MuseScore cannot represent as written import without failing:
@@ -209,7 +209,7 @@ TEST(MnxImport, UnrepresentableContentImports) {
         const std::string input = R"({"mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}},{}]},"parts":[{"measures":[)"
                                   R"({"sequences":[]},{)" +
                                   measure_extra + R"("sequences":[{"content":[)" + content + R"(]}]}]}]})";
-        auto opened = engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX});
+        auto opened = engine->open(loia::as_bytes(loia::Span<const char>(input)), {.format = engrave::Format::MNX});
         EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str()) << "\n" << input;
     };
     const std::string chord =
@@ -232,7 +232,7 @@ TEST(MnxImport, UnrepresentableContentImports) {
 TEST(MnxImport, InvalidInputAndRecovery) {
     for (const std::string input :
          {"{", "{}", "{\"mnx\":{\"version\":27}}", "{\"mnx\":{\"version\":27},\"global\":{\"measures\":[]},\"parts\":[]}"}) {
-        auto opened = engine->open(base::as_bytes(base::Span<const char>(input)), {.format = engrave::Format::MNX});
+        auto opened = engine->open(loia::as_bytes(loia::Span<const char>(input)), {.format = engrave::Format::MNX});
         EXPECT_FALSE(opened);
         if (!opened) EXPECT_EQ(opened.error().code, engrave::ErrorCode::INVALID_INPUT);
     }

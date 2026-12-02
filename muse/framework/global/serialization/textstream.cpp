@@ -21,9 +21,9 @@
  */
 #include "textstream.h"
 
-#include <base/array.h>
-#include <base/charconv.h>
-#include <base/span.h>
+#include <loia/array.h>
+#include <loia/charconv.h>
+#include <loia/span.h>
 
 #include "global/io/iodevice.h"
 #include "global/io/writebudget.h"
@@ -61,8 +61,8 @@ TextStream &TextStream::operator<<(char ch) {
 
 TextStream &TextStream::operator<<(const int32_t val) {
     // ceil(log_10(2^31)) = 10 (+ sign)
-    base::Array<char, 11> buf{};
-    const auto written = base::to_chars(buf.span(), val);
+    loia::Array<char, 11> buf{};
+    const auto written = loia::to_chars(buf.span(), val);
     IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
     write(written->data(), written->size());
@@ -72,8 +72,8 @@ TextStream &TextStream::operator<<(const int32_t val) {
 
 TextStream &TextStream::operator<<(const uint32_t val) {
     // ceil(log_10(2^32)) = 10
-    base::Array<char, 10> buf{};
-    const auto written = base::to_chars(buf.span(), val);
+    loia::Array<char, 10> buf{};
+    const auto written = loia::to_chars(buf.span(), val);
     IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
     write(written->data(), written->size());
@@ -81,12 +81,12 @@ TextStream &TextStream::operator<<(const uint32_t val) {
 }
 
 TextStream &TextStream::operator<<(double val) {
-    base::Array<char, base::kMaxFloatChars> buf{};
+    loia::Array<char, loia::kMaxFloatChars> buf{};
 
     // emulate std::stringstream default behavior
     constexpr int precision = 6;
     const auto written =
-        round_trip_doubles_ ? base::to_chars(buf.span(), val) : base::to_chars(buf.span(), val, base::FloatFormat::General, precision);
+        round_trip_doubles_ ? loia::to_chars(buf.span(), val) : loia::to_chars(buf.span(), val, loia::FloatFormat::General, precision);
     IF_ASSERT_FAILED(written.has_value()) { return *this; }
     write(written->data(), written->size());
 
@@ -95,8 +95,8 @@ TextStream &TextStream::operator<<(double val) {
 
 TextStream &TextStream::operator<<(const int64_t val) {
     // ceil(log_10(2^63)) = 20 (+ sign)
-    base::Array<char, 21> buf{};
-    const auto written = base::to_chars(buf.span(), val);
+    loia::Array<char, 21> buf{};
+    const auto written = loia::to_chars(buf.span(), val);
     IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
     write(written->data(), written->size());
@@ -106,8 +106,8 @@ TextStream &TextStream::operator<<(const int64_t val) {
 
 TextStream &TextStream::operator<<(const uint64_t val) {
     // ceil(log_10(2^64)) = 20
-    base::Array<char, 20> buf{};
-    const auto written = base::to_chars(buf.span(), val);
+    loia::Array<char, 20> buf{};
+    const auto written = loia::to_chars(buf.span(), val);
     IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
     write(written->data(), written->size());
@@ -115,9 +115,9 @@ TextStream &TextStream::operator<<(const uint64_t val) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const char *s) { return operator<<(base::StrView{s}); }
+TextStream &TextStream::operator<<(const char *s) { return operator<<(loia::StrView{s}); }
 
-TextStream &TextStream::operator<<(const base::StrView str) {
+TextStream &TextStream::operator<<(const loia::StrView str) {
     write(str.data(), str.size());
     return *this;
 }
@@ -142,13 +142,13 @@ void TextStream::write(const char *ch, size_t len) {
     if (budget && !budget->charge(len)) throw io::WriteBudgetStop{};
     while (budget && budget->cancelled && len > 4096) {
         const auto *first = reinterpret_cast<const uint8_t *>(ch);
-        buf_.append_range(base::Span<const uint8_t>(first, 4096));
+        buf_.append_range(loia::Span<const uint8_t>(first, 4096));
         if (device_ && buf_.size() > ::textstream_buffersize) flush();
         if (!budget->poll()) throw io::WriteBudgetStop{};
         ch += 4096;
         len -= 4096;
     }
-    buf_.append_range(base::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
+    buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
     if (device_ && buf_.size() > ::textstream_buffersize) {
         flush();
         if (budget && !budget->poll()) throw io::WriteBudgetStop{};

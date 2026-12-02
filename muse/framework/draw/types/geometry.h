@@ -27,10 +27,10 @@
 #include <string>
 #include <utility>
 
-#include <base/algo.h>
-#include <base/charconv.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/charconv.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "global/logstream.h"
 #include "global/realfn.h"
@@ -39,7 +39,7 @@
 namespace muse {
 template <typename T>
 inline bool geometry_is_equal(T a1, T a2) noexcept {
-    if constexpr (base::is_same_v<T, double>) {
+    if constexpr (loia::is_same_v<T, double>) {
         return real_is_equal(a1, a2);
     } else {
         return a1 == a2;
@@ -143,14 +143,14 @@ private:
 namespace detail {
 template <typename T>
 inline void append_dump_number(std::string &out, T val) {
-    if constexpr (base::is_integral_v<T>) {
-        char buf[base::kMaxIntChars]{};
-        if (const auto written = base::to_chars(base::Span<char>(buf), val)) {
+    if constexpr (loia::is_integral_v<T>) {
+        char buf[loia::kMaxIntChars]{};
+        if (const auto written = loia::to_chars(loia::Span<char>(buf), val)) {
             out.append(written->data(), written->size());
         }
     } else {
         char buf[32]{};
-        if (const auto written = base::to_chars(base::Span<char>(buf), static_cast<double>(val), base::FloatFormat::General, 6)) {
+        if (const auto written = loia::to_chars(loia::Span<char>(buf), static_cast<double>(val), loia::FloatFormat::General, 6)) {
             out.append(written->data(), written->size());
         }
     }
@@ -558,8 +558,8 @@ struct Rect : RectX<int> {
 // Polygon
 // ====================================
 template <typename T>
-struct PolygonX : base::Vec<PointX<T>> {
-    using Base = base::Vec<PointX<T>>;
+struct PolygonX : loia::Vec<PointX<T>> {
+    using Base = loia::Vec<PointX<T>>;
 
     inline PolygonX() noexcept = default;
 
@@ -643,11 +643,11 @@ RectX<T> RectX<T>::united(const RectX<T> &r) const noexcept {
         right += w_;
     }
     if (r.w_.is_negative()) {
-        left = base::min(left, r.x_.raw() + r.w_.raw());
-        right = base::max(right, r.x_.raw());
+        left = loia::min(left, r.x_.raw() + r.w_.raw());
+        right = loia::max(right, r.x_.raw());
     } else {
-        left = base::min(left, r.x_.raw());
-        right = base::max(right, r.x_.raw() + r.w_.raw());
+        left = loia::min(left, r.x_.raw());
+        right = loia::max(right, r.x_.raw() + r.w_.raw());
     }
 
     double top = y_;
@@ -658,11 +658,11 @@ RectX<T> RectX<T>::united(const RectX<T> &r) const noexcept {
         bottom += h_;
     }
     if (r.h_.is_negative()) {
-        top = base::min(top, r.y_.raw() + r.h_.raw());
-        bottom = base::max(bottom, r.y_.raw());
+        top = loia::min(top, r.y_.raw() + r.h_.raw());
+        bottom = loia::max(bottom, r.y_.raw());
     } else {
-        top = base::min(top, r.y_.raw());
-        bottom = base::max(bottom, r.y_.raw() + r.h_.raw());
+        top = loia::min(top, r.y_.raw());
+        bottom = loia::max(bottom, r.y_.raw() + r.h_.raw());
     }
     return RectX<T>(left, top, right - left, bottom - top);
 }
@@ -716,10 +716,10 @@ RectX<T> RectX<T>::intersected(const RectX<T> &r) const noexcept {
         return RectX<T>();
     }
     RectX<T> tmp;
-    tmp.x_ = base::max(l1, l2);
-    tmp.y_ = base::max(t1, t2);
-    tmp.w_ = base::min(r1, r2) - tmp.x_;
-    tmp.h_ = base::min(b1, b2) - tmp.y_;
+    tmp.x_ = loia::max(l1, l2);
+    tmp.y_ = loia::max(t1, t2);
+    tmp.w_ = loia::min(r1, r2) - tmp.x_;
+    tmp.h_ = loia::min(b1, b2) - tmp.y_;
     return tmp;
 }
 
@@ -859,8 +859,8 @@ bool RectX<T>::contains(const RectX<T> &r) const noexcept {
 template <typename T>
 T RectX<T>::distance_to(const PointX<T> &p) const noexcept {
     NumberT<T> dx =
-        base::max(base::max(static_cast<double>(bottom_left().x() - p.x()), 0.0), static_cast<double>(p.x() - bottom_right().x()));
-    NumberT<T> dy = base::max(base::max(static_cast<double>(bottom_left().y() - p.y()), 0.0), static_cast<double>(p.y() - top_left().y()));
+        loia::max(loia::max(static_cast<double>(bottom_left().x() - p.x()), 0.0), static_cast<double>(p.x() - bottom_right().x()));
+    NumberT<T> dy = loia::max(loia::max(static_cast<double>(bottom_left().y() - p.y()), 0.0), static_cast<double>(p.y() - top_left().y()));
     return std::sqrt(dx * dx + dy * dy);
 }
 

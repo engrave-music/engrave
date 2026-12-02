@@ -23,7 +23,7 @@
 
 #include <memory>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "engraving/rendering/paintoptions.h"
 #include "engraving/types/types.h"
@@ -152,11 +152,11 @@ struct ScoreRenderer {
 
 private:
     template <typename T, typename... Ts>
-    static constexpr bool is_supported_ptr_v = base::is_pointer_v<T> && (base::is_convertible_v<T, Ts *> || ...);
+    static constexpr bool is_supported_ptr_v = loia::is_pointer_v<T> && (loia::is_convertible_v<T, Ts *> || ...);
 
     template <typename T>
     static constexpr bool is_supported_v =
-        base::is_same_v<T, EngravingItem *> ||
+        loia::is_same_v<T, EngravingItem *> ||
         is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Bracket, Clef, Dynamic, FiguredBassItem, FretDiagram, Harmony, Image,
                            IndicatorIcon, KeySig, LedgerLine, SLine, LineSegment, Lyrics, NoteDot, Parenthesis, Rest, Spanner, Slur,
                            SlurTie, Spacer, StaffText, Stem, TextBase, Text, TimeSig>;

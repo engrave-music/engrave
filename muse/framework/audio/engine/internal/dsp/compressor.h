@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_COMPRESSOR_H
 #define MUSE_AUDIO_COMPRESSOR_H
 
-#include <base/box.h>
+#include <loia/box.h>
 
 #include "envelopefilterconfig.h"
 
@@ -54,7 +54,7 @@ private:
     bool is_active_ = false;
 };
 
-using CompressorPtr = base::Box<Compressor>;
+using CompressorPtr = loia::Box<Compressor>;
 } // namespace muse::audio::dsp
 
 #endif // MUSE_AUDIO_COMPRESSOR_H

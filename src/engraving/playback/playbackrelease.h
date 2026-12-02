@@ -4,7 +4,7 @@
 #include <exception>
 #include <iterator>
 
-#include <base/optional.h>
+#include <loia/optional.h>
 
 #include "global/fn.h"
 
@@ -32,7 +32,7 @@ void drain_playback_back(Container &items, const Step &step) {
 
 // As with PlaybackScore release, finish cleanup before rethrowing a latched cancellation.
 template <class Release>
-void release_playback_polled(base::Optional<muse::FnRef<void()>> checkpoint, Release release) {
+void release_playback_polled(loia::Optional<muse::FnRef<void()>> checkpoint, Release release) {
     std::exception_ptr error;
     const auto poll = [&] {
         if (checkpoint && !error) {

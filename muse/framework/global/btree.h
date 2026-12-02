@@ -3,8 +3,8 @@
 
 #include <utility>
 
-#include <base/utility.h>
 #include <gtl/btree.hpp>
+#include <loia/utility.h>
 
 namespace muse {
 
@@ -25,20 +25,20 @@ struct BTreeMap : gtl::btree_map<Key, Value, Compare> {
     template <class M>
     std::pair<iterator, bool> insert_or_assign(const key_type &key, M &&obj) {
         if (auto it = this->find(key); it != this->end()) {
-            it->second = base::forward<M>(obj);
+            it->second = loia::forward<M>(obj);
             return {it, false};
         }
         // gtl::btree_map::emplace materializes value_type before splitting nodes.
-        return this->emplace(key, base::forward<M>(obj));
+        return this->emplace(key, loia::forward<M>(obj));
     }
 
     template <class M>
     std::pair<iterator, bool> insert_or_assign(key_type &&key, M &&obj) {
         if (auto it = this->find(key); it != this->end()) {
-            it->second = base::forward<M>(obj);
+            it->second = loia::forward<M>(obj);
             return {it, false};
         }
-        return this->emplace(base::move(key), base::forward<M>(obj));
+        return this->emplace(loia::move(key), loia::forward<M>(obj));
     }
 
     friend void swap(BTreeMap &lhs, BTreeMap &rhs) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }

@@ -1,11 +1,11 @@
-#include <base/algo.h>
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engraving/dom/dummyparent.h"
@@ -30,19 +30,19 @@ using mu::engraving::Part;
 using mu::engraving::Score;
 using mu::engraving::Staff;
 
-base::Unexpected<Error> invalid(base::String message) { return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::move(message)}); }
+loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
 Result<Part *> part_at(EditContext &context, const Target &target) {
     auto object = context.object(target);
-    if (!object) return base::Unexpected(object.error());
-    if (!(*object)->is_part()) return invalid(base::format("{} is not a part", (*object)->type_name()));
+    if (!object) return loia::Unexpected(object.error());
+    if (!(*object)->is_part()) return invalid(loia::format("{} is not a part", (*object)->type_name()));
     return mu::engraving::to_part(*object);
 }
 
 Result<Staff *> staff_at(EditContext &context, const Target &target) {
     auto object = context.object(target);
-    if (!object) return base::Unexpected(object.error());
-    if (!(*object)->is_staff()) return invalid(base::format("{} is not a staff", (*object)->type_name()));
+    if (!object) return loia::Unexpected(object.error());
+    if (!(*object)->is_staff()) return invalid(loia::format("{} is not a staff", (*object)->type_name()));
     return mu::engraving::to_staff(*object);
 }
 
@@ -57,8 +57,8 @@ Part *copy_of(Score &score, const ID &id) {
 // The excerpts that show a part, and those that exist for it: an excerpt with an
 // initial part goes when that part goes, one that shows it as a guest loses it.
 struct Excerpts {
-    base::Vec<Excerpt *> initial;
-    base::Vec<Excerpt *> guests;
+    loia::Vec<Excerpt *> initial;
+    loia::Vec<Excerpt *> guests;
 
     Excerpts(MasterScore &master, const ID &id) {
         for (Excerpt *excerpt : master.excerpts()) {
@@ -71,22 +71,22 @@ struct Excerpts {
 
 Result<Step> prepare(EditContext &context, const AddPart &op) {
     const mu::engraving::InstrumentIndex found = mu::engraving::search_template_index_for_id(muse::String::from_utf8(op.instrument_id));
-    if (!found.instr_template) return invalid(base::format("no instrument '{}'", op.instrument_id));
-    base::Optional<Target> before;
+    if (!found.instr_template) return invalid(loia::format("no instrument '{}'", op.instrument_id));
+    loia::Optional<Target> before;
     if (op.before) {
         auto target = context.target(*op.before, "before");
-        if (!target) return base::Unexpected(target.error());
+        if (!target) return loia::Unexpected(target.error());
         before = *target;
     }
     const mu::engraving::InstrumentTemplate *templ = found.instr_template;
     return [templ, before](EditContext &context) -> Result<void> {
         MasterScore &master = context.master();
-        base::usize at = master.parts().size();
+        loia::usize at = master.parts().size();
         if (before) {
             auto part = part_at(context, *before);
-            if (!part) return base::Unexpected(part.error());
+            if (!part) return loia::Unexpected(part.error());
             if ((*part)->score() != &master) return invalid("only a part of the master score is ordered here");
-            at = static_cast<base::usize>(base::find(master.parts().begin(), master.parts().end(), *part) - master.parts().begin());
+            at = static_cast<loia::usize>(loia::find(master.parts().begin(), master.parts().end(), *part) - master.parts().begin());
         }
         Part *part = new Part(&master);
         part->init_from_instr_template(templ);
@@ -94,7 +94,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
         context.created(part);
         // The staves follow their part: the engine's own helper inserts them first,
         // when the part is not in the score yet, which lands them at the end.
-        for (base::usize i = 0; i < templ->staff_count; ++i) {
+        for (loia::usize i = 0; i < templ->staff_count; ++i) {
             Staff *staff = mu::engraving::Factory::create_staff(part);
             mu::engraving::StaffType *type = staff->staff_type(mu::engraving::Fraction(0, 1));
             master.undo_insert_staff(staff, i);
@@ -107,10 +107,10 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
 
 Result<Step> prepare(EditContext &context, const RemovePart &op) {
     auto target = context.target(op.part, "part");
-    if (!target) return base::Unexpected(target.error());
+    if (!target) return loia::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto found = part_at(context, target);
-        if (!found) return base::Unexpected(found.error());
+        if (!found) return loia::Unexpected(found.error());
         Part *part = *found;
         Score *score = part->score();
         // An excerpt's own part is a projection of a part of the master score. The editor's
@@ -137,10 +137,10 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
 
 Result<Step> prepare(EditContext &context, const AddStaff &op) {
     auto target = context.target(op.part, "part");
-    if (!target) return base::Unexpected(target.error());
+    if (!target) return loia::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto found = part_at(context, target);
-        if (!found) return base::Unexpected(found.error());
+        if (!found) return loia::Unexpected(found.error());
         Part *part = *found;
         Score *score = part->score();
         if (score->is_master()) {
@@ -162,11 +162,11 @@ Result<Step> prepare(EditContext &context, const AddStaff &op) {
 
 Result<Step> prepare(EditContext &context, const RemoveStaff &op) {
     auto target = context.target(op.staff, "staff", Selector::STAFF);
-    if (!target) return base::Unexpected(target.error());
+    if (!target) return loia::Unexpected(target.error());
     if (target->object && !target->object->is_staff()) return invalid("staff: a staff is required");
     return [target = *target](EditContext &context) -> Result<void> {
         auto found = staff_at(context, target);
-        if (!found) return base::Unexpected(found.error());
+        if (!found) return loia::Unexpected(found.error());
         Staff *staff = *found;
         Score *score = staff->score();
         if (staff->part()->nstaves() <= 1) return invalid("an instrument's last staff goes with the instrument");
@@ -184,19 +184,19 @@ Result<Step> prepare(EditContext &context, const RemoveStaff &op) {
 
 Result<Step> prepare(EditContext &context, const GenerateExcerpts &op) {
     if (op.parts.empty()) return invalid("no parts named");
-    base::Vec<Target> targets;
+    loia::Vec<Target> targets;
     targets.reserve(op.parts.size());
     for (const Ref &ref : op.parts) {
         auto target = context.target(ref, "parts");
-        if (!target) return base::Unexpected(target.error());
+        if (!target) return loia::Unexpected(target.error());
         targets.push_back(*target);
     }
     return [targets](EditContext &context) -> Result<void> {
         MasterScore &master = context.master();
-        base::Vec<Part *> parts;
+        loia::Vec<Part *> parts;
         for (const Target &target : targets) {
             auto found = part_at(context, target);
-            if (!found) return base::Unexpected(found.error());
+            if (!found) return loia::Unexpected(found.error());
             Part *part = *found;
             if (part->score() != &master) return invalid("an excerpt is generated from a part of the master score");
             parts.push_back(part);

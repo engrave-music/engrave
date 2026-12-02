@@ -21,9 +21,9 @@
  */
 #include "version.h"
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/utility.h>
 
 #include "log.h"
 
@@ -31,8 +31,8 @@ static const muse::Char suffix_delimiter = '-';
 
 using namespace muse;
 
-static base::Array<int, 3> parse_version(const muse::String &version_string, bool &ok) {
-    base::Array<int, 3> result{0, 0, 0};
+static loia::Array<int, 3> parse_version(const muse::String &version_string, bool &ok) {
+    loia::Array<int, 3> result{0, 0, 0};
 
     if (version_string.is_empty()) {
         ok = false;
@@ -67,7 +67,7 @@ static base::Array<int, 3> parse_version(const muse::String &version_string, boo
     return result;
 }
 
-static base::Pair<String, int> parse_version_suffix(const String &suffix, bool &ok) {
+static loia::Pair<String, int> parse_version_suffix(const String &suffix, bool &ok) {
     if (suffix.is_empty()) {
         ok = false;
         return {String(), 0};
@@ -86,7 +86,7 @@ Version::Version(const String &version_str) {
     String version = version_str.left(version_str.index_of(::suffix_delimiter));
 
     bool ok = true;
-    base::Array<int, 3> version_components = parse_version(version, ok);
+    loia::Array<int, 3> version_components = parse_version(version, ok);
     if (!ok) {
         return;
     }
@@ -116,7 +116,7 @@ int Version::suffix_version() const { return suffix_version_; }
 
 void Version::set_suffix(const String &suffix) {
     bool ok = true;
-    base::Pair<String, int> version_suffix = parse_version_suffix(suffix, ok);
+    loia::Pair<String, int> version_suffix = parse_version_suffix(suffix, ok);
     if (!ok) {
         return;
     }
@@ -162,10 +162,10 @@ bool Version::operator<(const Version &other) const {
 
                 static StringList suffixes{u"dev", u"alpha", u"beta", u"rc"};
 
-                auto current_it = base::find_if(suffixes.cbegin(), suffixes.cend(),
+                auto current_it = loia::find_if(suffixes.cbegin(), suffixes.cend(),
                                                 [suffix = suffix_](const String &s) { return s.starts_with(suffix); });
 
-                auto update_it = base::find_if(suffixes.cbegin(), suffixes.cend(),
+                auto update_it = loia::find_if(suffixes.cbegin(), suffixes.cend(),
                                                [suffix = other.suffix()](const String &s) { return s.starts_with(suffix); });
 
                 if (current_it == suffixes.cend() || update_it == suffixes.cend()) {

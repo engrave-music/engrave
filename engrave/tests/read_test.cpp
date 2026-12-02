@@ -73,7 +73,7 @@ TEST(Read, LiveVersionAndRevisionMacrosKeepSourceProvenanceAfterEdit) {
     EXPECT_TRUE(before.contains(version));
     EXPECT_TRUE(before.contains(u"abcdef1"));
     auto *note = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0))->notes().front();
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetPitch{engrave::from_engine(note->eid()), 64})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{engrave::from_engine(note->eid()), 64})}));
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
     EXPECT_EQ(master.pages().front()->header_text(1)->plain_text(), before);
     EXPECT_EQ(master.mscore_version(), version);
@@ -84,7 +84,7 @@ TEST(Read, SourceTextResetPreservesCharactersWithoutLayout) {
     using namespace mu::engraving;
     for (const char *property : {"fontStyle", "FONT_SIZE", "family"}) {
         for (bool together : {false, true}) {
-            SCOPED_TRACE(base::format("{} batch={}", property, together).c_str());
+            SCOPED_TRACE(loia::format("{} batch={}", property, together).c_str());
             ItemLayoutSpy spy;
             auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});
             ASSERT_TRUE(opened);
@@ -93,13 +93,13 @@ TEST(Read, SourceTextResetPreservesCharactersWithoutLayout) {
             auto *text = staff_text_of(master);
             ASSERT_NE(text, nullptr);
             const auto id = engrave::from_engine(text->eid());
-            const engrave::Op set = engrave::SetProperty{id, "text", base::String("<b>hello</b>\nworld <sym>accidentalSharp</sym>")};
+            const engrave::Op set = engrave::SetProperty{id, "text", loia::String("<b>hello</b>\nworld <sym>accidentalSharp</sym>")};
             const engrave::Op reset = engrave::ResetProperty{id, property};
             if (together)
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(set, reset)}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(set, reset)}));
             else {
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(set)}));
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(reset)}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(set)}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(reset)}));
             }
             EXPECT_TRUE(text->xml_text().contains(u"hello"));
             EXPECT_TRUE(text->xml_text().contains(u"world"));
@@ -123,12 +123,12 @@ TEST(Read, LongSourceTextPreservesFormattedBlocks) {
     const muse::String markup = u"<b>" + long_run + u"&lt;\U0001D11E</b>\n\n<i>tail</i><sym>accidentalSharp</sym>";
     text->set_xml_text(markup);
     TextBase::LayoutData data;
-    const auto start = base::SteadyClock::now();
+    const auto start = loia::SteadyClock::now();
     text->create_blocks(&data, true);
     const auto plain = text->plain_text();
-    const auto elapsed = base::SteadyClock::now() - start;
+    const auto elapsed = loia::SteadyClock::now() - start;
     RecordProperty("parse_and_read_ms", elapsed.as_s_f64() * 1000.0);
-    EXPECT_LT(elapsed, base::Duration::s(1));
+    EXPECT_LT(elapsed, loia::Duration::s(1));
 
     EXPECT_EQ(text->xml_text(), markup);
     EXPECT_EQ(plain, long_run + u"<\U0001D11E\n\ntail\uE262");
@@ -166,7 +166,7 @@ TEST(Read, SourceTextFormattingReadsAgreeBeforeAndAfterRender) {
     const auto markup = text->xml_text();
     const auto flags = text->property_flags(Pid::FONT_FACE);
     const auto id = engrave::from_engine(text->eid());
-    const auto properties = base::Vec<base::String>::of("fontStyle", "FONT_SIZE", "family", "TEXT_SCRIPT_ALIGN");
+    const auto properties = loia::Vec<loia::String>::of("fontStyle", "FONT_SIZE", "family", "TEXT_SCRIPT_ALIGN");
     const auto before = document.get(id, properties);
     ASSERT_TRUE(before) << before.error().message.c_str();
     EXPECT_EQ(text->get_property(Pid::FONT_STYLE).to_int(), static_cast<int>(FontStyle::BOLD));
@@ -202,8 +202,8 @@ TEST(Read, UnchangedSourceFormattingPreservesMarkupAndUnlaidConstruction) {
     ASSERT_NE(text, nullptr);
     const auto markup = text->xml_text();
     const auto id = engrave::from_engine(text->eid());
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "FONT_SIZE", text->size()},
-                                                          engrave::SetProperty{id, "family", base::String(text->family().to_std_string())},
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "FONT_SIZE", text->size()},
+                                                          engrave::SetProperty{id, "family", loia::String(text->family().to_std_string())},
                                                           engrave::SetProperty{id, "fontStyle", std::int64_t(text->font_style())})}));
     EXPECT_EQ(text->xml_text(), markup);
     std::unique_ptr<Dynamic> unlaid(Factory::create_dynamic(master.dummy()));
@@ -214,7 +214,7 @@ TEST(Read, UnchangedSourceFormattingPreservesMarkupAndUnlaidConstruction) {
 
 TEST(Read, WholeTextFormattingMatchesEagerSourceAndRenderWithoutItemLayout) {
     using namespace mu::engraving;
-    base::Vec<base::Vec<base::u8>> pages;
+    loia::Vec<loia::Vec<loia::u8>> pages;
     muse::String markup;
     for (bool eager : {true, false}) {
         auto source = formatted_text_fixture();
@@ -230,8 +230,8 @@ TEST(Read, WholeTextFormattingMatchesEagerSourceAndRenderWithoutItemLayout) {
         const auto count = master.layout_state.whole_count + master.layout_state.range_count;
         {
             ItemLayoutSpy spy;
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "FONT_SIZE", 14.0},
-                                                                  engrave::SetProperty{id, "family", base::String("Leland Text")},
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "FONT_SIZE", 14.0},
+                                                                  engrave::SetProperty{id, "family", loia::String("Leland Text")},
                                                                   engrave::SetProperty{id, "fontStyle", std::int64_t(0)})}));
             EXPECT_EQ(text->get_property(Pid::FONT_SIZE).to_double(), 14.0);
             EXPECT_EQ(text->get_property(Pid::FONT_FACE).value<muse::String>(), u"Leland Text");
@@ -343,10 +343,10 @@ TEST(Read, OutlineCountsAreAbsentUntilCurrentAndMetadataIgnoresDisplayPositions)
     ASSERT_TRUE(current);
     EXPECT_EQ(current->pages, *count);
     EXPECT_EQ(current->title, initial->title);
-    const auto notes = document.query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
+    const auto notes = document.query({.types = loia::Vec<loia::String>::of("Note"), .limit = 1});
     ASSERT_TRUE(notes);
     ASSERT_FALSE(notes->elements.empty());
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetPitch{notes->elements.front().id, 67})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{notes->elements.front().id, 67})}));
     auto dirty = document.outline();
     ASSERT_TRUE(dirty);
     EXPECT_FALSE(dirty->pages.has_value());
@@ -362,19 +362,19 @@ TEST(Read, FingeringSourceReadsDeferLayoutUntilGeometryAddresses) {
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
-    auto fingers = document.query({.types = base::Vec<base::String>::of("Fingering"), .props = base::Vec<base::String>::of("placement")});
+    auto fingers = document.query({.types = loia::Vec<loia::String>::of("Fingering"), .props = loia::Vec<loia::String>::of("placement")});
     ASSERT_TRUE(fingers);
     ASSERT_EQ(fingers->elements.size(), 1u);
     const auto id = fingers->elements.front().id;
     for (bool warm : {false, true}) {
         SCOPED_TRACE(warm);
         const auto layouts = master.layout_state.whole_count + master.layout_state.range_count;
-        const auto placement = document.get(id, base::Vec<base::String>::of("placement"));
+        const auto placement = document.get(id, loia::Vec<loia::String>::of("placement"));
         ASSERT_TRUE(placement);
         EXPECT_EQ(std::get<engrave::Enum>(placement->front().value).token, "above");
         EXPECT_TRUE(placement->front().is_default);
         const auto query =
-            document.query({.types = base::Vec<base::String>::of("Fingering"), .props = base::Vec<base::String>::of("placement")});
+            document.query({.types = loia::Vec<loia::String>::of("Fingering"), .props = loia::Vec<loia::String>::of("placement")});
         ASSERT_TRUE(query);
         EXPECT_EQ(std::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, layouts);
@@ -393,10 +393,10 @@ TEST(Read, FingeringSourceReadsDeferLayoutUntilGeometryAddresses) {
     ASSERT_NE(begin, std::string::npos);
     EXPECT_EQ(saved_xml.substr(begin, saved_xml.find("</Fingering>", begin) - begin).find("<placement>"), std::string::npos);
     master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
-    ASSERT_TRUE(document.get(engrave::Address{engrave::PageAddress{}}, base::Vec<base::String>::of("visible")));
+    ASSERT_TRUE(document.get(engrave::Address{engrave::PageAddress{}}, loia::Vec<loia::String>::of("visible")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 2u);
     master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
-    ASSERT_TRUE(document.get(engrave::Address{engrave::SystemAddress{}}, base::Vec<base::String>::of("visible")));
+    ASSERT_TRUE(document.get(engrave::Address{engrave::SystemAddress{}}, loia::Vec<loia::String>::of("visible")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 3u);
 }
 
@@ -435,7 +435,7 @@ TEST(Read, ExplicitFingeringPlacementSurvivesColdAndWarmSave) {
     ASSERT_TRUE(reopened);
     ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
     const auto query =
-        (*reopened)->query({.types = base::Vec<base::String>::of("Fingering"), .props = base::Vec<base::String>::of("placement")});
+        (*reopened)->query({.types = loia::Vec<loia::String>::of("Fingering"), .props = loia::Vec<loia::String>::of("placement")});
     ASSERT_TRUE(query);
     ASSERT_EQ(query->elements.size(), 1u);
     EXPECT_EQ(std::get<engrave::Enum>(query->elements.front().props.front().value).token, "above");
@@ -453,10 +453,10 @@ TEST(Read, SpannerSegmentAddressPreparesFreshDisplaySegments) {
     auto spanners = master.spanner_list();
     ASSERT_FALSE(spanners.empty());
     const auto id = engrave::from_engine(spanners.front()->eid());
-    ASSERT_TRUE(document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, base::Vec<base::String>::of("visible")));
+    ASSERT_TRUE(document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, loia::Vec<loia::String>::of("visible")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 1u);
     master.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
-    ASSERT_TRUE(document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, base::Vec<base::String>::of("visible")));
+    ASSERT_TRUE(document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, loia::Vec<loia::String>::of("visible")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 2u);
 }
 
@@ -476,7 +476,7 @@ TEST(Read, SemanticDocumentBoundariesDeferAllLayoutUntilFirstRender) {
         EXPECT_TRUE(master.normalize_state.includes_hidden_staves);
         EXPECT_FALSE(master.normalize_state.dirty);
         ASSERT_TRUE(document->outline());
-        ASSERT_TRUE(document->query({.types = base::Vec<base::String>::of("Note")}));
+        ASSERT_TRUE(document->query({.types = loia::Vec<loia::String>::of("Note")}));
     }
     auto &document = **native;
     auto &master = master_of(document);
@@ -484,16 +484,16 @@ TEST(Read, SemanticDocumentBoundariesDeferAllLayoutUntilFirstRender) {
     const auto id = engrave::from_engine(note->eid());
     EXPECT_FALSE(note->has_layout_data());
     for (int pitch : {62, 64, 65}) {
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetPitch{id, pitch})}));
-        ASSERT_TRUE(document.query({.types = base::Vec<base::String>::of("Note")}));
-        ASSERT_TRUE(document.get(id, base::Vec<base::String>::of("pitch")));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{id, pitch})}));
+        ASSERT_TRUE(document.query({.types = loia::Vec<loia::String>::of("Note")}));
+        ASSERT_TRUE(document.get(id, loia::Vec<loia::String>::of("pitch")));
         EXPECT_FALSE(note->has_layout_data());
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
     }
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     for (auto *score : master.score_list()) EXPECT_EQ(score->layout_state.whole_count + score->layout_state.range_count, 0u);
     EXPECT_EQ(ItemLayoutSpy::count, 0u);
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
@@ -534,7 +534,7 @@ TEST(Read, HiddenStaffEditPublishesNormalizedLinesWithoutLayout) {
     master.parts().front()->set_show(false);
     note->set_line(invalid_line);
     master.set_layout_all();
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetPitch{id, note->pitch() + 12})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{id, note->pitch() + 12})}));
     EXPECT_EQ(note->line(), line - 7);
     EXPECT_TRUE(master.normalize_state.includes_hidden_staves);
     EXPECT_FALSE(master.normalize_state.dirty);
@@ -543,7 +543,7 @@ TEST(Read, HiddenStaffEditPublishesNormalizedLinesWithoutLayout) {
 }
 
 TEST(Read, DeferredEditSequenceMatchesEagerAndBatchedOutput) {
-    base::Vec<base::Vec<base::u8>> expected_pages;
+    loia::Vec<loia::Vec<loia::u8>> expected_pages;
     std::string expected_semantics;
     for (int lane = 0; lane < 3; ++lane) {
         auto opened = g_engine->open(write470_fixture());
@@ -554,13 +554,13 @@ TEST(Read, DeferredEditSequenceMatchesEagerAndBatchedOutput) {
             mu::engraving::to_chord(master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST)->element(0))->notes().front();
         const auto id = engrave::from_engine(note->eid());
         const auto ops =
-            base::Vec<engrave::Op>::of(engrave::SetPitch{id, 73, 21}, engrave::SetPitch{id, 64, 18}, engrave::SetPitch{id, 65, 13});
+            loia::Vec<engrave::Op>::of(engrave::SetPitch{id, 73, 21}, engrave::SetPitch{id, 64, 18}, engrave::SetPitch{id, 65, 13});
         if (lane == 0) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         if (lane == 2) {
             ASSERT_TRUE(document.edit({ops}));
         } else {
             for (const auto &op : ops) {
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(op)}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(op)}));
                 if (lane == 0) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             }
         }
@@ -626,7 +626,7 @@ TEST(Read, DeadNoteHeadReadKeepsTheAuthoredGroup) {
     const auto id = engrave::from_engine(note->eid());
     for (bool warm : {false, true}) {
         if (warm) master.ensure_layout();
-        auto value = document.get(id, base::Vec<base::String>::of("head"));
+        auto value = document.get(id, loia::Vec<loia::String>::of("head"));
         ASSERT_TRUE(value);
         ASSERT_EQ(value->size(), 1u);
         EXPECT_EQ(std::get<engrave::Enum>(value->front().value).token, "normal");
@@ -662,7 +662,7 @@ TEST(Read, BendRemovalPreservesAuthoredNoteAppearance) {
     ASSERT_NE(bend, nullptr);
     auto *end_note = bend->end_note();
     ASSERT_NE(end_note, nullptr);
-    ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(engrave::Remove{engrave::from_engine(bend->eid())})}));
+    ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::Remove{engrave::from_engine(bend->eid())})}));
     EXPECT_TRUE(end_note->ghost());
     EXPECT_FALSE(end_note->visible());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
@@ -710,7 +710,7 @@ TEST(Read, DerivedClefAndTimeSigFlagsRejectPropertyEdits) {
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
     for (const auto [type, pid] : {std::pair{"Clef", Pid::SMALL}, std::pair{"TimeSig", Pid::SYSTEM_FLAG}}) {
-        const auto found = (*opened)->query({.types = base::Vec<base::String>::of(type), .limit = 1});
+        const auto found = (*opened)->query({.types = loia::Vec<loia::String>::of(type), .limit = 1});
         ASSERT_TRUE(found);
         ASSERT_FALSE(found->elements.empty());
         const auto id = found->elements.front().id;
@@ -719,7 +719,7 @@ TEST(Read, DerivedClefAndTimeSigFlagsRejectPropertyEdits) {
         auto *item = to_engraving_item(resolved->object);
         EXPECT_EQ(engrave::api::settable(type, pid), false);
         EXPECT_FALSE(item->set_property(pid, true));
-        auto edit = (*opened)->edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, base::String(engrave::api::name_of(pid)), true})});
+        auto edit = (*opened)->edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, loia::String(engrave::api::name_of(pid)), true})});
         ASSERT_FALSE(edit);
         EXPECT_EQ(edit.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
     }
@@ -941,7 +941,7 @@ TEST(Read, LedgerLinesBelongToLayoutAndPreserveNormalizedSource) {
     auto &master = master_of(document);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     auto *note = chord->up_note();
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetPitch{engrave::from_engine(note->eid()), 96})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{engrave::from_engine(note->eid()), 96})}));
     EXPECT_FALSE(chord->has_layout_data());
     EXPECT_TRUE(chord->ledger_lines().empty());
     EXPECT_FALSE(chord->has_layout_data());
@@ -1026,21 +1026,21 @@ TEST(Read, NormalizeRepairsNoteOwnedLinesAfterMeasureInsertion) {
 TEST(Read, NoteAnchoredLineEndsMatchAcrossLegacyReadAndNativeReadback) {
     using namespace mu::engraving;
     const auto chord = [](int pitch, int tpc, std::string_view spanners) {
-        return to_std_string(base::format("<Chord><durationType>16th</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>",
+        return to_std_string(loia::format("<Chord><durationType>16th</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>",
                                           spanners, pitch, tpc));
     };
     const auto start = [](std::string_view type) {
         return to_std_string(
-            base::format("<Spanner type=\"{}\"><{}/><next><location><fractions>1/16</fractions></location></next></Spanner>", type, type));
+            loia::format("<Spanner type=\"{}\"><{}/><next><location><fractions>1/16</fractions></location></next></Spanner>", type, type));
     };
     const auto end = [](std::string_view type) {
         return to_std_string(
-            base::format("<Spanner type=\"{}\"><prev><location><fractions>-1/16</fractions></location></prev></Spanner>", type));
+            loia::format("<Spanner type=\"{}\"><prev><location><fractions>-1/16</fractions></location></prev></Spanner>", type));
     };
     const auto score = [&](bool lines) {
         const auto line = [&](std::string_view part) { return lines ? std::string(part) : std::string(); };
         return to_std_string(
-            base::format("<museScore version=\"4.60\"><Score><Division>480</Division><Part><Staff id=\"1\"/>"
+            loia::format("<museScore version=\"4.60\"><Score><Division>480</Division><Part><Staff id=\"1\"/>"
                          "<Instrument id=\"piano\"><trackName>Piano</trackName><instrumentId>keyboard.piano</instrumentId>"
                          "</Instrument></Part><Staff id=\"1\"><Measure><voice><TimeSig><sigN>1</sigN><sigD>4</sigD></TimeSig>"
                          "{}{}{}{}</voice></Measure></Staff></Score></museScore>",
@@ -1146,7 +1146,7 @@ TEST(Read, TimeSigRewriteReanchorsCrossBoundaryNoteOwnedLines) {
         disposed_handles.push_back(registry.enroll(*n));
     }
 
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(m2->eid()), {3, 4}})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(m2->eid()), {3, 4}})}));
 
     for (const SourceHandle &handle : disposed_handles) {
         EXPECT_EQ(registry.item_from_handle(handle), nullptr);
@@ -1361,7 +1361,7 @@ TEST(Read, TimeSigRewriteKeepsNoteLinesOnGeneratedTieContinuations) {
     for (const Anchor anchor : {Anchor::ENDS_ON_CONTINUATION, Anchor::START_TO_CONTINUATION, Anchor::GRACE_ON_CONTINUATION}) {
         // 4/4 joins the two halves of the split E4 back into one measure; in 5/8 the first half is split again at 5/8.
         for (const engrave::Fraction meter : {engrave::Fraction{4, 4}, engrave::Fraction{5, 8}}) {
-            SCOPED_TRACE(base::format("anchor {} meter {}/{}", static_cast<int>(anchor), meter.num, meter.den).c_str());
+            SCOPED_TRACE(loia::format("anchor {} meter {}/{}", static_cast<int>(anchor), meter.num, meter.den).c_str());
             auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
             ASSERT_TRUE(opened) << opened.error().message.c_str();
             auto &document = **opened;
@@ -1369,7 +1369,7 @@ TEST(Read, TimeSigRewriteKeepsNoteLinesOnGeneratedTieContinuations) {
 
             // 3/4 splits E4 (2/4, a half) at the barline 3/4 into a quarter and a continuation tied by a generated tie.
             ASSERT_TRUE(document.edit(
-                {base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+                {loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
             Chord *c4 = chord_at(master, Fraction(0, 1));
             Chord *e4 = chord_at(master, Fraction(2, 4));
             Chord *continuation = chord_at(master, Fraction(3, 4));
@@ -1405,7 +1405,7 @@ TEST(Read, TimeSigRewriteKeepsNoteLinesOnGeneratedTieContinuations) {
             engrave::assign_missing_ids(master);
 
             ASSERT_TRUE(document.edit(
-                {base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+                {loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
             const auto lines = live_note_lines(master);
             ASSERT_EQ(lines.size(), 1u);
@@ -1445,10 +1445,10 @@ TEST(Read, TimeSigRewriteStillJoinsUnanchoredGeneratedTieContinuations) {
     auto &document = **opened;
     auto &master = master_of(document);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
     ASSERT_NE(chord_at(master, Fraction(3, 4)), nullptr);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
     const Chord *e4 = chord_at(master, Fraction(2, 4));
     ASSERT_NE(e4, nullptr);
     EXPECT_EQ(e4->ticks(), Fraction(1, 2));
@@ -1477,13 +1477,13 @@ TEST(Read, TimeSigRewritesRetireInternalNoteOwnedLines) {
     engrave::assign_missing_ids(master);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}, engrave::Fraction{2, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_lines;
         for (Spanner *line : live_note_lines(master)) old_lines.push_back(registry.enroll(*line));
         ASSERT_EQ(old_lines.size(), 2u);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         for (const SourceHandle &handle : old_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
         EXPECT_EQ(parked_note_lines(master), 0u);
@@ -1526,7 +1526,7 @@ TEST(Read, RemoveMeasuresRetiresInternalAndCrossingNoteOwnedLines) {
     const SourceHandle internal_handle = registry.enroll(*internal);
 
     const auto second = engrave::from_engine(master.first_measure()->next_measure()->eid());
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::RemoveMeasures{second, second})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::RemoveMeasures{second, second})}));
 
     EXPECT_EQ(registry.item_from_handle(crossing_handle), nullptr);
     EXPECT_EQ(registry.item_from_handle(internal_handle), nullptr);
@@ -1565,12 +1565,12 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
     ASSERT_EQ(live_note_lines(master).size(), 2u);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_lines;
         for (Spanner *line : live_note_lines(master)) old_lines.push_back(registry.enroll(*line));
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         for (const SourceHandle &handle : old_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
         EXPECT_EQ(parked_note_lines(master), 0u);
@@ -1595,8 +1595,8 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerExcerpt) {
     auto &document = **opened;
     auto &master = master_of(document);
     auto &registry = *master.eid_register();
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-        engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+        engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     Score *part = master.excerpts().front()->excerpt_score();
     ASSERT_NE(part, nullptr);
@@ -1613,7 +1613,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerExcerpt) {
     ASSERT_EQ(live_note_lines(*part).size(), 1u);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_lines;
         for (Score *score : {static_cast<Score *>(&master), part}) {
             for (Spanner *line : live_note_lines(*score)) old_lines.push_back(registry.enroll(*line));
@@ -1621,7 +1621,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerExcerpt) {
         ASSERT_EQ(old_lines.size(), 2u);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         for (const SourceHandle &handle : old_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
         const auto master_lines = live_note_lines(master);
@@ -1648,8 +1648,8 @@ TEST(Read, TimeSigRewritePreservesExcerptOnlyNoteOwnedLines) {
     auto &document = **opened;
     auto &master = master_of(document);
     auto &registry = *master.eid_register();
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-        engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+        engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     Score *part = master.excerpts().front()->excerpt_score();
     ASSERT_NE(part, nullptr);
@@ -1657,7 +1657,7 @@ TEST(Read, TimeSigRewritePreservesExcerptOnlyNoteOwnedLines) {
     // Split E4 at 3/4 first so we also cover an excerpt-only line anchored on a generated-tie continuation.
     // Rewriting 8/4 into 3/4 produces three 3/4 measures (9/4), shifting the untouched 4/4 B4 measure to 9/4.
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
     {
         Command cmd(master);
         Chord *part_c4_chord = chord_at(*part, Fraction(0, 1));
@@ -1685,13 +1685,13 @@ TEST(Read, TimeSigRewritePreservesExcerptOnlyNoteOwnedLines) {
     ASSERT_EQ(live_note_lines(*part).size(), 2u);
 
     for (const engrave::Fraction meter : {engrave::Fraction{4, 4}, engrave::Fraction{2, 4}, engrave::Fraction{4, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_part_lines;
         for (Spanner *line : live_note_lines(*part)) old_part_lines.push_back(registry.enroll(*line));
         ASSERT_EQ(old_part_lines.size(), 2u);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         for (const SourceHandle &handle : old_part_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
         EXPECT_TRUE(live_note_lines(master).empty());
@@ -1763,13 +1763,13 @@ TEST(Read, TimeSigRewritePreservesNonPrimaryLinkedStaffNoteLines) {
     ASSERT_EQ(live_note_lines(master).size(), 3u);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}, engrave::Fraction{2, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_lines;
         for (Spanner *line : live_note_lines(master)) old_lines.push_back(registry.enroll(*line));
         ASSERT_EQ(old_lines.size(), 3u);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         for (const SourceHandle &handle : old_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
         EXPECT_EQ(parked_note_lines(master), 0u);
@@ -1816,8 +1816,8 @@ TEST(Read, TimeSigRewriteKeepsPrimaryNoteLineUnlinked) {
         Excerpt::clone_staff(staff, linked);
         cmd.commit();
     }
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-        engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+        engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *excerpt = master.excerpts().front()->excerpt_score();
     {
@@ -1832,7 +1832,7 @@ TEST(Read, TimeSigRewriteKeepsPrimaryNoteLineUnlinked) {
     engrave::assign_missing_ids(master);
 
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
     const auto lines = live_note_lines(master);
     ASSERT_EQ(lines.size(), 1u);
     expect_line_on(lines.front(), 60, Fraction(0, 1), 62, Fraction(1, 4));
@@ -1845,9 +1845,9 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
     using namespace mu::engraving;
     std::string xml(note_line_rewrite_xml);
     for (const auto &[pitch, tpc, added_pitch, added_tpc] : {std::array{60, 14, 64, 18}, std::array{62, 16, 65, 13}}) {
-        const auto needle = to_std_string(base::format("<Note><pitch>{}</pitch><tpc>{}</tpc></Note>", pitch, tpc));
+        const auto needle = to_std_string(loia::format("<Note><pitch>{}</pitch><tpc>{}</tpc></Note>", pitch, tpc));
         xml.replace(xml.find(needle), needle.size(),
-                    base::format("<Note><pitch>{}</pitch><tpc>{}</tpc><string>1</string><fret>1</fret></Note>"
+                    loia::format("<Note><pitch>{}</pitch><tpc>{}</tpc><string>1</string><fret>1</fret></Note>"
                                  "<Note><pitch>{}</pitch><tpc>{}</tpc><string>2</string><fret>9</fret></Note>",
                                  pitch, tpc, added_pitch, added_tpc)
                         .c_str());
@@ -1884,7 +1884,7 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
         auto lines = live_note_lines(master);
         ASSERT_EQ(lines.size(), 2u);
         if (lines.front()->staff_idx() != 0) std::swap(lines.front(), lines.back());
@@ -1906,8 +1906,8 @@ static void expect_time_sig_rewrite_preserves_excerpt_grace_ties(bool with_line)
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto &document = **opened;
     auto &master = master_of(document);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-        engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+        engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *excerpt = master.excerpts().front()->excerpt_score();
     auto *outside = chord_at(*excerpt, Fraction(2, 1))->up_note();
@@ -1947,7 +1947,7 @@ static void expect_time_sig_rewrite_preserves_excerpt_grace_ties(bool with_line)
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}, engrave::Fraction{2, 4}}) {
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
         EXPECT_TRUE(live_note_lines(master).empty());
         EXPECT_TRUE(chord_at(master, Fraction(1, 4))->grace_notes().empty());
         const auto &graces = chord_at(*excerpt, Fraction(1, 4))->grace_notes();
@@ -2006,8 +2006,8 @@ TEST(Read, TimeSigRewriteKeepsTieIntoAfterGraceOnLastFragment) {
             master.undo_add_element(line, false);
             cmd.commit();
         }
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-            engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+            engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
         ASSERT_EQ(master.excerpts().size(), 1u);
         auto *excerpt = master.excerpts().front()->excerpt_score();
         if (!linked) {
@@ -2026,7 +2026,7 @@ TEST(Read, TimeSigRewriteKeepsTieIntoAfterGraceOnLastFragment) {
         engrave::assign_missing_ids(master);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
         const Fraction split_tick(3, 4);
         for (Score *score : {static_cast<Score *>(&master), excerpt}) {
             auto *first = chord_at(*score, start_tick);
@@ -2071,8 +2071,8 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto &document = **opened;
     auto &master = master_of(document);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-        engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+        engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     Score *part = master.excerpts().front()->excerpt_score();
     ASSERT_NE(part, nullptr);
@@ -2128,9 +2128,9 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
     engrave::assign_missing_ids(master);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
-        SCOPED_TRACE(base::format("meter {}/{}", meter.num, meter.den).c_str());
+        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
         const auto master_lines = live_note_lines(master);
         const auto part_lines = live_note_lines(*part);
@@ -2269,7 +2269,7 @@ TEST(Read, TimeSigRewriteKeepsAfterGraceBeforeGeneratedTieContinuation) {
     };
     for (const bool in_tuplet : {false, true}) {
         for (const bool linked : {false, true}) {
-            SCOPED_TRACE(base::format("tuplet {} linked {}", in_tuplet, linked).c_str());
+            SCOPED_TRACE(loia::format("tuplet {} linked {}", in_tuplet, linked).c_str());
             auto opened = g_engine->open(as_bytes(in_tuplet ? split_tuplet_xml : note_line_rewrite_xml));
             ASSERT_TRUE(opened) << opened.error().message.c_str();
             auto &document = **opened;
@@ -2278,7 +2278,7 @@ TEST(Read, TimeSigRewriteKeepsAfterGraceBeforeGeneratedTieContinuation) {
                 ASSERT_TRUE(split_tuplet_into_two_four(master));
             } else {
                 ASSERT_TRUE(document.edit(
-                    {base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
+                    {loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
             }
 
             const Fraction start_tick = in_tuplet ? Fraction(1, 3) : Fraction(1, 2);
@@ -2294,8 +2294,8 @@ TEST(Read, TimeSigRewriteKeepsAfterGraceBeforeGeneratedTieContinuation) {
             }
             if (linked) add_after_grace(first);
 
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
             ASSERT_EQ(master.excerpts().size(), 1u);
             auto *excerpt = master.excerpts().front()->excerpt_score();
             auto *excerpt_first = chord_at(*excerpt, start_tick);
@@ -2311,7 +2311,7 @@ TEST(Read, TimeSigRewriteKeepsAfterGraceBeforeGeneratedTieContinuation) {
             engrave::assign_missing_ids(master);
 
             ASSERT_TRUE(document.edit(
-                {base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
+                {loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
 
             for (Score *score : {static_cast<Score *>(&master), excerpt}) {
                 SCOPED_TRACE(score == &master ? "master" : "excerpt");
@@ -2358,7 +2358,7 @@ TEST(Read, TimeSigRewriteKeepsNoteLinesOnSplitTupletContinuations) {
         ASSERT_TRUE(cont->up_note()->tie_back() && cont->up_note()->tie_back()->generated());
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
         const Chord *c4 = chord_at(master, Fraction(0, 1));
         const Chord *e4 = chord_at(master, Fraction(1, 3));
         const Chord *g4 = chord_at(master, Fraction(2, 3));
@@ -2416,7 +2416,7 @@ TEST(Read, TimeSigRewriteKeepsNoteLinesOnSplitTupletContinuations) {
         engrave::assign_missing_ids(master);
 
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
 
         const Chord *new_c4 = chord_at(master, Fraction(0, 1));
         const Chord *new_e4_first = chord_at(master, Fraction(1, 3));
@@ -2610,7 +2610,7 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
     using namespace mu::engraving;
     const auto score = [](std::string_view first, std::string_view last, std::string_view display) {
         return to_std_string(
-            base::format(R"(<Score><Division>480</Division><Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
+            loia::format(R"(<Score><Division>480</Division><Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
 <Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part><Staff id="1">
 <Measure><eid>{}</eid><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType></Rest></voice></Measure>
 <Measure><multiMeasureRest>2</multiMeasureRest><eid>{}</eid><mmRestLast>{}</mmRestLast>
@@ -2773,7 +2773,7 @@ TEST(Read, MmrRenderKeepsSemanticQueryAndOutlineSourceIdentity) {
     const auto before = document.outline();
     ASSERT_TRUE(before);
     engrave::Query query;
-    query.types = base::Vec<base::String>::of("Tempo", "TimeSig", "Clef");
+    query.types = loia::Vec<loia::String>::of("Tempo", "TimeSig", "Clef");
     const auto before_items = document.query(query);
     ASSERT_TRUE(before_items);
     ASSERT_TRUE(document.page_count());
@@ -2798,7 +2798,7 @@ TEST(Read, MmrRenderKeepsSemanticQueryAndOutlineSourceIdentity) {
         EXPECT_EQ(a.tick, b.tick);
     }
     EXPECT_EQ(tempo->ownership_parent(), segment);
-    EXPECT_TRUE(document.get(id, base::Vec<base::String>::of("text")));
+    EXPECT_TRUE(document.get(id, loia::Vec<loia::String>::of("text")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
     query.layout_boxes = true;
     const auto boxes = document.query(query);
@@ -2855,7 +2855,7 @@ TEST(Read, InsertBeforeRenderedMmrKeepsTempoAndRepeatMarkersOnSourceMeasures) {
     ASSERT_NE(first->mm_rest(), nullptr);
     const auto count = master.layout_state.whole_count + master.layout_state.range_count;
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::InsertMeasures{.before = engrave::Ref{engrave::from_engine(first->eid())}, .count = 1})}));
+        {loia::Vec<engrave::Op>::of(engrave::InsertMeasures{.before = engrave::Ref{engrave::from_engine(first->eid())}, .count = 1})}));
     EXPECT_EQ(tempo->find_measure(), first);
     EXPECT_EQ(marker->find_measure(), first);
     EXPECT_EQ(jump->find_measure(), last);
@@ -2863,7 +2863,7 @@ TEST(Read, InsertBeforeRenderedMmrKeepsTempoAndRepeatMarkersOnSourceMeasures) {
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).tempo(0).val, 2.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).tempo(1920).val, 1.0);
     EXPECT_EQ(master.repeat_list(true).ticks(), 5 * whole_note_ticks);
-    EXPECT_TRUE(document.get(engrave::from_engine(marker->eid()), base::Vec<base::String>::of("text")));
+    EXPECT_TRUE(document.get(engrave::from_engine(marker->eid()), loia::Vec<loia::String>::of("text")));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
 }
 
@@ -2887,7 +2887,7 @@ TEST(Read, MmrBreathPauseSurvivesSourceLengthChangeWithoutLayout) {
     ASSERT_TRUE(document.page_count());
     ASSERT_NE(first->mm_rest(), nullptr);
     const auto count = master.layout_state.whole_count + master.layout_state.range_count;
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
         engrave::SetProperty{engrave::Ref{engrave::from_engine(first->eid())}, "timesigActual", engrave::Fraction{2, 1}})}));
     EXPECT_EQ(breath->find_measure(), last);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(master.end_tick().ticks()), before + 2.0);
@@ -2913,12 +2913,12 @@ TEST(Read, ExcerptClonesSourceAfterRenderedMmrBoundaryBecomesStale) {
     ASSERT_TRUE(document.page_count());
     ASSERT_NE(first->next_measure()->mm_rest(), nullptr);
     const auto count = master.layout_state.whole_count + master.layout_state.range_count;
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
         engrave::SetProperty{engrave::Ref{engrave::from_engine(first->eid())}, "timesigActual", engrave::Fraction{2, 1}})}));
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *part_score = master.excerpts().front()->excerpt_score();
     ASSERT_NE(part_score, nullptr);
@@ -2941,7 +2941,7 @@ TEST(Read, NativeMasterExportLeavesGeneratedExcerptsCold) {
         const auto outline = document.outline();
         ASSERT_TRUE(outline);
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
         ASSERT_EQ(master.excerpts().size(), 1u);
         auto *part = master.excerpts().front()->excerpt_score();
         ASSERT_NE(part, nullptr);
@@ -2971,7 +2971,7 @@ TEST(Read, LegacyMmrMarkersRestoreTheCorrectSourceEndpoint) {
             const auto jump = source.find("<Jump>");
             const auto jump_end = source.find("</Jump>", jump) + std::string("</Jump>").size();
             source.replace(jump, jump_end - jump,
-                           base::format("<Marker><style>{}</style><label>{}</label><markerType>{}</markerType><text>{}</text></Marker>",
+                           loia::format("<Marker><style>{}</style><label>{}</label><markerType>{}</markerType><text>{}</text></Marker>",
                                         style, label, type, label)
                                .c_str());
             const bool fine = std::string_view(type) == "fine";
@@ -3558,9 +3558,9 @@ TEST(Read, InstrumentLabelNumberFlags500) {
     for (bool long_flag : {false, true}) {
         for (bool short_flag : {false, true}) {
             for (bool short_first : {false, true}) {
-                SCOPED_TRACE(base::format("long={}, short={}, short_first={}", long_flag, short_flag, short_first).c_str());
-                const auto long_xml = to_std_string(base::format("<showNumberLong>{}</showNumberLong>", int(long_flag)));
-                const auto short_xml = to_std_string(base::format("<showNumberShort>{}</showNumberShort>", int(short_flag)));
+                SCOPED_TRACE(loia::format("long={}, short={}, short_first={}", long_flag, short_flag, short_first).c_str());
+                const auto long_xml = to_std_string(loia::format("<showNumberLong>{}</showNumberLong>", int(long_flag)));
+                const auto short_xml = to_std_string(loia::format("<showNumberShort>{}</showNumberShort>", int(short_flag)));
                 std::string xml = fixture;
                 xml.replace(position, short_tag.size(), short_first ? short_xml + long_xml : long_xml + short_xml);
                 check_roundtrip(xml, long_flag, short_flag);
@@ -3602,7 +3602,7 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
 TEST(Read, RepeatChangeAndTieInOneBatchMatchSeparateBatches) {
     using namespace mu::engraving;
     std::vector<std::tuple<int, bool, bool>> expected;
-    base::Vec<base::u8> expected_midi;
+    loia::Vec<loia::u8> expected_midi;
     for (bool combined : {false, true}) {
         auto opened = g_engine->open(as_bytes(repeat_edit_xml), {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
@@ -3612,13 +3612,13 @@ TEST(Read, RepeatChangeAndTieInOneBatchMatchSeparateBatches) {
         auto *note = to_chord(repeat_measure->first(SegmentType::CHORD_REST)->element(0))->up_note();
         const auto repeat_ref = engrave::Ref{engrave::from_engine(repeat_measure->eid())};
         const auto note_ref = engrave::Ref{engrave::from_engine(note->eid())};
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", false})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", false})}));
         if (combined) {
             ASSERT_TRUE(document.edit(
-                {base::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", true}, engrave::AddTie{note_ref})}));
+                {loia::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", true}, engrave::AddTie{note_ref})}));
         } else {
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", true})}));
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::AddTie{note_ref})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{repeat_ref, "repeatEnd", true})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::AddTie{note_ref})}));
         }
         ASSERT_NE(note->tie_for(), nullptr);
         ASSERT_NE(note->tie_for()->tie_jump_points(), nullptr);
@@ -3658,7 +3658,7 @@ TEST(Read, ActualMeasureLengthRefreshesFollowingTempo) {
     EXPECT_EQ(following->tick().ticks(), 3840);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).tempo(3839).val, 2.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).tempo(3840).val, 1.0);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
         engrave::SetProperty{engrave::Ref{engrave::from_engine(measure->eid())}, "timesigActual", engrave::Fraction{1, 2}})}));
     EXPECT_EQ(following->tick().ticks(), 2880);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).tempo(2879).val, 2.0);
@@ -3741,11 +3741,11 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     master.init_automation();
     EXPECT_EQ(master.automation_data()->curve(tempo_key).at(480), authored);
     EXPECT_FALSE(master.automation_data()->curve(tempo_key).at(480).generated);
-    const auto measures = document.query({.types = base::Vec<base::String>::of("Measure")});
+    const auto measures = document.query({.types = loia::Vec<loia::String>::of("Measure")});
     ASSERT_TRUE(measures);
     ASSERT_FALSE(measures->elements.empty());
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::InsertMeasures{.before = engrave::Ref{measures->elements.front().id}, .count = 1})}));
+        {loia::Vec<engrave::Op>::of(engrave::InsertMeasures{.before = engrave::Ref{measures->elements.front().id}, .count = 1})}));
     const auto &shifted = master.automation_data()->curve(tempo_key);
     ASSERT_TRUE(shifted.contains(2400));
     EXPECT_EQ(shifted.at(2400), authored);
@@ -3805,11 +3805,11 @@ TEST(Read, GeometryBoundaryReusesFreshLayout) {
         ASSERT_TRUE((*document)->render({}));
         ASSERT_TRUE((*document)->page_count());
         ASSERT_TRUE((*document)->positions(engrave::PositionKind::MEASURE));
-        ASSERT_TRUE((*document)->query({.types = base::Vec<base::String>::of("Note"), .layout_boxes = true}));
+        ASSERT_TRUE((*document)->query({.types = loia::Vec<loia::String>::of("Note"), .layout_boxes = true}));
         ASSERT_TRUE((*document)->export_score({.format = engrave::Format::MSCX}));
     }
     EXPECT_EQ(layout_count(master), count + 1);
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
     const auto after_edit = layout_count(master);
     EXPECT_EQ(after_edit, count + 1); // Edits preserve pending geometry until the boundary.
     ASSERT_TRUE((*document)->render({}));
@@ -4017,7 +4017,7 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
     EXPECT_EQ((*document)->revision(), revision);
     const ElementId missing{0x1234, 0x5678};
     expect_code((*document)->positions(engrave::PositionKind::MEASURE, {missing}), ErrorCode::NOT_FOUND, "missing score");
-    const auto notes = (*document)->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
+    const auto notes = (*document)->query({.types = loia::Vec<loia::String>::of("Note"), .limit = 1});
     ASSERT_TRUE(notes);
     ASSERT_FALSE(notes->elements.empty());
     expect_code((*document)->positions(engrave::PositionKind::MEASURE, {notes->elements.front().id}), ErrorCode::INVALID_ARGUMENT,
@@ -4042,18 +4042,18 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
     const auto full = (*document)->outline();
     ASSERT_TRUE(full);
     ASSERT_GE(full->parts.size(), 2u);
-    const engrave::Batch create{base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(full->parts[1].id)})};
+    const engrave::Batch create{loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(full->parts[1].id)})};
     ASSERT_TRUE((*document)->edit(create));
     const auto with_excerpt = (*document)->outline();
     ASSERT_TRUE(with_excerpt);
     ASSERT_EQ(with_excerpt->excerpts.size(), 1u);
     const engrave::ScoreSel selection{with_excerpt->excerpts.front().id};
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
     const auto source = (*document)->outline(selection);
     ASSERT_TRUE(source);
     ASSERT_EQ(source->parts.size(), 1u);
     const auto source_notes = (*document)->query(
-        {.score = selection, .types = base::Vec<base::String>::of("Note"), .props = base::Vec<base::String>::of("pitch")});
+        {.score = selection, .types = loia::Vec<loia::String>::of("Note"), .props = loia::Vec<loia::String>::of("pitch")});
     ASSERT_TRUE(source_notes);
     ASSERT_FALSE(source_notes->elements.empty());
     const auto pitches = [](const engrave::QueryResult &notes) {
@@ -4092,7 +4092,7 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
             EXPECT_EQ(part->title, source->title);
         }
         const auto notes =
-            (*reopened)->query({.types = base::Vec<base::String>::of("Note"), .props = base::Vec<base::String>::of("pitch")});
+            (*reopened)->query({.types = loia::Vec<loia::String>::of("Note"), .props = loia::Vec<loia::String>::of("pitch")});
         ASSERT_TRUE(notes);
         EXPECT_EQ(pitches(*notes), pitches(*source_notes));
         if (format == engrave::Format::MSCX || format == engrave::Format::MSCZ) {
@@ -4105,7 +4105,7 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
     const ElementId missing{0x1234, 0x5678};
     expect_code((*document)->export_score({.format = engrave::Format::MSCZ, .score = {missing}}), ErrorCode::NOT_FOUND,
                 "missing excerpt export");
-    const auto master_notes = (*document)->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
+    const auto master_notes = (*document)->query({.types = loia::Vec<loia::String>::of("Note"), .limit = 1});
     ASSERT_TRUE(master_notes);
     ASSERT_FALSE(master_notes->elements.empty());
     expect_code((*document)->export_score({.format = engrave::Format::MUSIC_XML, .score = {master_notes->elements.front().id}}),
@@ -4125,7 +4125,7 @@ TEST(Read, MscxMasterExportRetainsStyle) {
     const auto original = (*document)->outline();
     ASSERT_TRUE(original);
     ASSERT_FALSE(original->excerpts.empty());
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
     const auto exported = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(exported);
     auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
@@ -4185,7 +4185,7 @@ TEST(Read, ScoreCaptureLimitsAndCancellation) {
 TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
     using namespace mu::engraving;
     using namespace mu::iex::midi;
-    const auto parse_smf = [](base::Span<const base::u8> bytes) {
+    const auto parse_smf = [](loia::Span<const loia::u8> bytes) {
         muse::ByteArray raw(reinterpret_cast<const char *>(bytes.data()), bytes.size());
         muse::io::Buffer buf(&raw);
         EXPECT_TRUE(buf.open(muse::io::IODevice::READ_ONLY));
@@ -4253,7 +4253,7 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
         const auto exp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = true});
         const auto unexp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = false});
         ASSERT_TRUE(exp && unexp);
-        const auto count_notes = [&](base::Span<const base::u8> b) {
+        const auto count_notes = [&](loia::Span<const loia::u8> b) {
             int n = 0;
             for (const MidiTrack &tr : parse_smf(b).tracks()) {
                 for (const auto &[tick, ev] : tr.events()) {
@@ -4333,7 +4333,7 @@ TEST(Read, StandaloneExcerptKeepsLinksBetweenItsOwnStaves) {
     ASSERT_TRUE(outline);
     ASSERT_EQ(outline->parts.size(), 1u);
     EXPECT_EQ(outline->parts.front().staves.size(), 2u);
-    const auto notes = (*reopened)->query({.types = base::Vec<base::String>::of("Note")});
+    const auto notes = (*reopened)->query({.types = loia::Vec<loia::String>::of("Note")});
     ASSERT_TRUE(notes);
     EXPECT_TRUE(std::ranges::any_of(notes->elements, [](const auto &note) { return note.links.size() >= 2; }));
 }
@@ -4395,17 +4395,17 @@ TEST(Read, OutlineDescribesTheScore) {
         if (!document) continue;
         SCOPED_TRACE(path.string());
         MasterScore &master = master_of(**document);
-        const auto metadata = music::score_metadata(&master, base::Span<const music::ScoreMetadataTrack>{});
+        const auto metadata = music::score_metadata(&master, loia::Span<const music::ScoreMetadataTrack>{});
         const auto outline = (*document)->outline();
         ASSERT_TRUE(outline) << outline.error().message.c_str();
 
         // The metadata fields are the engine's own derivation.
-        EXPECT_EQ(outline->title, music::json_as<base::String>(music::json_at(metadata, "title")));
-        EXPECT_EQ(outline->subtitle, music::json_as<base::String>(music::json_at(metadata, "subtitle")));
-        EXPECT_EQ(outline->composer, music::json_as<base::String>(music::json_at(metadata, "composer")));
-        EXPECT_EQ(outline->poet, music::json_as<base::String>(music::json_at(metadata, "poet")));
-        EXPECT_EQ(outline->timesig, music::json_as<base::String>(music::json_at(metadata, "timesig")));
-        EXPECT_EQ(outline->mscore_version, music::json_as<base::String>(music::json_at(metadata, "mscoreVersion")));
+        EXPECT_EQ(outline->title, music::json_as<loia::String>(music::json_at(metadata, "title")));
+        EXPECT_EQ(outline->subtitle, music::json_as<loia::String>(music::json_at(metadata, "subtitle")));
+        EXPECT_EQ(outline->composer, music::json_as<loia::String>(music::json_at(metadata, "composer")));
+        EXPECT_EQ(outline->poet, music::json_as<loia::String>(music::json_at(metadata, "poet")));
+        EXPECT_EQ(outline->timesig, music::json_as<loia::String>(music::json_at(metadata, "timesig")));
+        EXPECT_EQ(outline->mscore_version, music::json_as<loia::String>(music::json_at(metadata, "mscoreVersion")));
         EXPECT_EQ(outline->file_version, music::json_as<int>(music::json_at(metadata, "fileVersion")));
         EXPECT_EQ(outline->pages, music::json_as<int>(music::json_at(metadata, "pages")));
         EXPECT_EQ(outline->measure_count, music::json_as<int>(music::json_at(metadata, "measures")));
@@ -4418,8 +4418,8 @@ TEST(Read, OutlineDescribesTheScore) {
         ASSERT_EQ(outline->parts.size(), parts.size());
         for (std::size_t i = 0; i < outline->parts.size(); ++i) {
             const engrave::PartInfo &part = outline->parts[i];
-            EXPECT_EQ(part.name, music::json_as<base::String>(music::json_at(parts[i], "name")));
-            EXPECT_EQ(part.instrument_id, music::json_as<base::String>(music::json_at(parts[i], "instrumentId")));
+            EXPECT_EQ(part.name, music::json_as<loia::String>(music::json_at(parts[i], "name")));
+            EXPECT_EQ(part.instrument_id, music::json_as<loia::String>(music::json_at(parts[i], "instrumentId")));
             EXPECT_TRUE((*document)->get(part.id).has_value()) << "the part id does not resolve";
             ASSERT_FALSE(part.staves.empty());
             for (const engrave::StaffInfo &staff : part.staves) {
@@ -4449,31 +4449,31 @@ TEST(Read, OutlineDescribesTheScore) {
         for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
             const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
-            expected.insert(to_std_string(base::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
+            expected.insert(to_std_string(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
                                                        music::json_as<std::size_t>(music::json_at(signature, "staff")))));
         }
         muse::BTreeMultiSet<std::string> actual;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type == "Tempo") continue;
             actual.insert(to_std_string(
-                base::format("{} tick={} staff={}", signature.type, static_cast<int>(ticks_of(signature.tick)), signature.staff)));
+                loia::format("{} tick={} staff={}", signature.type, static_cast<int>(ticks_of(signature.tick)), signature.staff)));
         }
         EXPECT_EQ(expected, actual) << "the outline's signatures are not the dump's";
 
         // The tempo markings are the dump's annotations of that type.
         muse::BTreeMultiSet<std::string> expected_tempi;
         for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
-            if (music::json_as<base::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
+            if (music::json_as<loia::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
             expected_tempi.insert(
-                to_std_string(base::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
+                to_std_string(loia::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
                                            music::json_as<double>(music::json_at(annotation, "bpm")),
-                                           music::json_as<base::StrView>(music::json_at(annotation, "text")))));
+                                           music::json_as<loia::StrView>(music::json_at(annotation, "text")))));
         }
         muse::BTreeMultiSet<std::string> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type != "Tempo") continue;
             actual_tempi.insert(to_std_string(
-                base::format("tick={} bpm={} text={}", static_cast<int>(ticks_of(signature.tick)), signature.bpm, signature.text)));
+                loia::format("tick={} bpm={} text={}", static_cast<int>(ticks_of(signature.tick)), signature.bpm, signature.text)));
         }
         EXPECT_EQ(expected_tempi, actual_tempi) << "the outline's tempo markings are not the dump's";
     }
@@ -4496,12 +4496,12 @@ TEST(Read, FiltersAndPagingAgree) {
     ASSERT_GT(full->total, 20u) << "the corpus score is too small to page";
     EXPECT_FALSE(full->next_cursor);
 
-    const auto ids = [](base::Span<const engrave::ElementInfo> elements) {
-        std::vector<base::String> result;
+    const auto ids = [](loia::Span<const engrave::ElementInfo> elements) {
+        std::vector<loia::String> result;
         for (const auto &element : elements) result.push_back(engrave::to_string(element.id));
         return result;
     };
-    const std::vector<base::String> order = ids(full->elements);
+    const std::vector<loia::String> order = ids(full->elements);
 
     // The same query twice is the same answer, in the same order.
     const auto again = (*document)->query(all);
@@ -4528,7 +4528,7 @@ TEST(Read, FiltersAndPagingAgree) {
 
     // A type filter selects exactly the rows of that type.
     engrave::Query typed;
-    typed.types = base::Vec<base::String>::of("Note");
+    typed.types = loia::Vec<loia::String>::of("Note");
     typed.limit = engrave::max_query_results;
     const auto notes = (*document)->query(typed);
     ASSERT_TRUE(notes) << notes.error().message.c_str();
@@ -4538,7 +4538,7 @@ TEST(Read, FiltersAndPagingAgree) {
     for (const auto &element : notes->elements) EXPECT_EQ(element.type, "Note");
 
     // Adjacent measure windows tile the score.
-    std::vector<base::String> tiled;
+    std::vector<loia::String> tiled;
     for (std::size_t first = 0; first < measures; ++first) {
         engrave::Query window;
         window.first_measure = static_cast<std::int32_t>(first);
@@ -4553,7 +4553,7 @@ TEST(Read, FiltersAndPagingAgree) {
     }
     // Every element the whole-score query reported for a measure is in exactly one
     // window; the score and its parts and staves are in none.
-    std::vector<base::String> in_measures;
+    std::vector<loia::String> in_measures;
     for (const auto &element : full->elements) {
         if (element.measure_index >= 0) in_measures.push_back(engrave::to_string(element.id));
     }
@@ -4565,7 +4565,7 @@ TEST(Read, FiltersAndPagingAgree) {
     // the rest.
     if (master_of(**document).nstaves() > 1) {
         engrave::Query staff;
-        staff.staves = base::Vec<base::i32>::of(1);
+        staff.staves = loia::Vec<loia::i32>::of(1);
         staff.limit = engrave::max_query_results;
         const auto on_staff = (*document)->query(staff);
         ASSERT_TRUE(on_staff) << on_staff.error().message.c_str();
@@ -4575,7 +4575,7 @@ TEST(Read, FiltersAndPagingAgree) {
         for (const auto &element : on_staff->elements) EXPECT_EQ(element.staff, 1);
     }
     engrave::Query voice;
-    voice.voices = base::Vec<base::i32>::of(2);
+    voice.voices = loia::Vec<loia::i32>::of(2);
     voice.limit = engrave::max_query_results;
     const auto in_voice = (*document)->query(voice);
     ASSERT_TRUE(in_voice) << in_voice.error().message.c_str();
@@ -4605,7 +4605,7 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
     const auto min = std::numeric_limits<std::int64_t>::min();
 
     engrave::Query request;
-    request.types = base::Vec<base::String>::of("Note");
+    request.types = loia::Vec<loia::String>::of("Note");
     const auto all = (*document)->query(request);
     ASSERT_TRUE(all);
     ASSERT_GT(all->total, 0u);
@@ -4675,14 +4675,14 @@ TEST(Read, SubTickPositionStaysInTheMeasureBeforeTheBarline) {
     const auto first_id = engrave::from_engine(first->eid());
     const engrave::SegmentAddress at{first_id, 0, 0, {3, 4}, "ChordRest"};
     const auto entered = document.edit(
-        {base::Vec<engrave::Op>::of(engrave::EnterNotes{at, {1, 4}, base::Vec<engrave::Pitch>::of(engrave::Pitch{60, base::nullopt})})});
+        {loia::Vec<engrave::Op>::of(engrave::EnterNotes{at, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60, loia::nullopt})})});
     ASSERT_TRUE(entered) << entered.error().message.c_str();
     ASSERT_FALSE(entered->rejection) << entered->rejection->error.message.c_str();
     auto *chord = master.find_cr({3, 4}, 0);
     ASSERT_TRUE(chord && chord->is_chord());
     chord->segment()->set_rtick({7679, 7680});
 
-    const auto query = document.query({.types = base::Vec<base::String>::of("Chord"), .first_measure = 0, .measure_count = 1});
+    const auto query = document.query({.types = loia::Vec<loia::String>::of("Chord"), .first_measure = 0, .measure_count = 1});
     ASSERT_TRUE(query);
     ASSERT_EQ(query->elements.size(), 1u);
     EXPECT_EQ(query->elements.front().tick, (engrave::Fraction{7679, 7680}));
@@ -4696,7 +4696,7 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     auto document = open_path(*fixture);
     ASSERT_TRUE(document);
     engrave::Query request;
-    request.types = base::Vec<base::String>::of("TimeSig");
+    request.types = loia::Vec<loia::String>::of("TimeSig");
     const auto signatures = (*document)->query(request);
     ASSERT_TRUE(signatures);
     ASSERT_FALSE(signatures->elements.empty());
@@ -4705,7 +4705,7 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     ASSERT_TRUE(found);
     auto *signature = static_cast<mu::engraving::TimeSig *>(found->object);
     signature->set_sig(mu::engraving::Fraction(2, 2));
-    const auto written = (*document)->get(id, base::Vec<base::String>::of("timesig"));
+    const auto written = (*document)->get(id, loia::Vec<loia::String>::of("timesig"));
     ASSERT_TRUE(written);
     ASSERT_EQ(written->size(), 1u);
     const auto actual = std::get<engrave::Fraction>(written->front().value);
@@ -4714,7 +4714,7 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     EXPECT_FALSE(written->front().is_default); // the default is written as 4/4
 
     signature->set_sig(mu::engraving::Fraction(4, 4));
-    const auto default_value = (*document)->get(id, base::Vec<base::String>::of("timesig"));
+    const auto default_value = (*document)->get(id, loia::Vec<loia::String>::of("timesig"));
     ASSERT_TRUE(default_value);
     ASSERT_EQ(default_value->size(), 1u);
     EXPECT_TRUE(default_value->front().is_default);
@@ -4734,16 +4734,16 @@ TEST(Read, LimitsAreEnforced) {
     request.limit = engrave::max_query_results + 1;
     expect_code((*document)->query(request), ErrorCode::RESOURCE_LIMIT, "a limit over the cap");
     request.limit = engrave::max_query_results;
-    request.types = base::Vec<base::String>::of("NoSuchType");
+    request.types = loia::Vec<loia::String>::of("NoSuchType");
     expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "an unknown type");
     request.types = {};
-    request.props = base::Vec<base::String>::of("noSuchProperty");
+    request.props = loia::Vec<loia::String>::of("noSuchProperty");
     expect_code((*document)->query(request), ErrorCode::NOT_FOUND, "an unknown property name");
     request.props = {};
-    request.staves = base::Vec<base::i32>::of(99);
+    request.staves = loia::Vec<loia::i32>::of(99);
     expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a staff the score has not");
     request.staves = {};
-    request.voices = base::Vec<base::i32>::of(4);
+    request.voices = loia::Vec<loia::i32>::of(4);
     expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a voice over 3");
     request.voices = {};
     request.first_measure = 0;
@@ -4777,7 +4777,7 @@ TEST(Read, LimitsAreEnforced) {
         command.commit();
     }
     engrave::Query everything;
-    everything.types = base::Vec<base::String>::of("Measure");
+    everything.types = loia::Vec<loia::String>::of("Measure");
     const auto too_many = (*document)->query(everything);
     ASSERT_FALSE(too_many) << "a query over " << everything.types.front().c_str() << " elements succeeded";
     EXPECT_EQ(too_many.error().code, ErrorCode::RESOURCE_LIMIT);
@@ -4798,7 +4798,7 @@ TEST(Read, GetReadsProperties) {
 
     // A note: the properties the catalogue lists for its type, and pitch among them.
     engrave::Query notes;
-    notes.types = base::Vec<base::String>::of("Note");
+    notes.types = loia::Vec<loia::String>::of("Note");
     const auto found = (*document)->query(notes);
     ASSERT_TRUE(found) << found.error().message.c_str();
     ASSERT_FALSE(found->elements.empty()) << "no note in the corpus score";
@@ -4810,7 +4810,7 @@ TEST(Read, GetReadsProperties) {
     for (const PropertyRead &read : *all) names.insert(to_std_string(read.name));
     EXPECT_EQ(names.size(), all->size()) << "a property is reported twice";
     EXPECT_TRUE(names.contains("pitch"));
-    const auto pitch = (*document)->get(note_id, base::Vec<base::String>::of("pitch"));
+    const auto pitch = (*document)->get(note_id, loia::Vec<loia::String>::of("pitch"));
     ASSERT_TRUE(pitch) << pitch.error().message.c_str();
     ASSERT_EQ(pitch->size(), 1u);
     EXPECT_EQ((*pitch)[0].name, "pitch");
@@ -4820,7 +4820,7 @@ TEST(Read, GetReadsProperties) {
 
     // A dynamic: minDistance is a style's value until the element sets one.
     engrave::Query dynamics;
-    dynamics.types = base::Vec<base::String>::of("Dynamic");
+    dynamics.types = loia::Vec<loia::String>::of("Dynamic");
     const auto dynamic_found = (*document)->query(dynamics);
     ASSERT_TRUE(dynamic_found) << dynamic_found.error().message.c_str();
     ASSERT_FALSE(dynamic_found->elements.empty()) << "no dynamic in the corpus score";
@@ -4833,7 +4833,7 @@ TEST(Read, GetReadsProperties) {
         dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
-    auto styled = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto styled = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
     ASSERT_TRUE(styled) << styled.error().message.c_str();
     ASSERT_EQ(styled->size(), 1u);
     EXPECT_TRUE((*styled)[0].styled) << "minDistance is not reported as styled";
@@ -4847,7 +4847,7 @@ TEST(Read, GetReadsProperties) {
                                               mu::engraving::PropertyFlags::UNSTYLED);
         command.commit();
     }
-    auto changed = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto changed = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
     ASSERT_TRUE(changed) << changed.error().message.c_str();
     EXPECT_FALSE((*changed)[0].styled) << "a value the element sets is still reported as styled";
     EXPECT_FALSE((*changed)[0].is_default) << "a value the element sets is reported as the default";
@@ -4860,15 +4860,15 @@ TEST(Read, GetReadsProperties) {
         dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
-    auto reset = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto reset = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
     ASSERT_TRUE(reset) << reset.error().message.c_str();
     EXPECT_TRUE((*reset)[0].styled) << "a reset property did not go back to its style";
     EXPECT_TRUE((*reset)[0].is_default) << "a reset property is not the default again";
 
     // A property name the catalogue does not know, and one the type does not have.
-    const auto unknown = (*document)->get(note_id, base::Vec<base::String>::of("noSuchProperty"));
+    const auto unknown = (*document)->get(note_id, loia::Vec<loia::String>::of("noSuchProperty"));
     expect_code(unknown, ErrorCode::NOT_FOUND, "an unknown property name");
-    const auto foreign = (*document)->get(dynamic_id, base::Vec<base::String>::of("concertClefType"));
+    const auto foreign = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("concertClefType"));
     expect_code(foreign, ErrorCode::INVALID_ARGUMENT, "a property of another type");
     // A reference only a batch can use.
     expect_code((*document)->get(engrave::OpRef{}), ErrorCode::INVALID_ARGUMENT, "an OpRef");
@@ -4883,7 +4883,7 @@ TEST(Read, LayoutBoxesComeFromTheLayout) {
     ASSERT_GT(*outline->pages, 0);
 
     engrave::Query request;
-    request.types = base::Vec<base::String>::of("Measure");
+    request.types = loia::Vec<loia::String>::of("Measure");
     request.layout_boxes = true;
     const auto measures = (*document)->query(request);
     ASSERT_TRUE(measures) << measures.error().message.c_str();
@@ -4903,7 +4903,7 @@ TEST(Read, LayoutBoxesComeFromTheLayout) {
 
     // Without the flag, no box is filled in.
     engrave::Query plain;
-    plain.types = base::Vec<base::String>::of("Measure");
+    plain.types = loia::Vec<loia::String>::of("Measure");
     const auto bare = (*document)->query(plain);
     ASSERT_TRUE(bare) << bare.error().message.c_str();
     for (const auto &measure : bare->elements) EXPECT_FALSE(measure.box);
@@ -4918,7 +4918,7 @@ TEST(Read, ErrorsForStaleAndMissingReferences) {
     ASSERT_TRUE(outline) << outline.error().message.c_str();
 
     engrave::Query notes;
-    notes.types = base::Vec<base::String>::of("Note");
+    notes.types = loia::Vec<loia::String>::of("Note");
     const auto found = (*document)->query(notes);
     ASSERT_TRUE(found) << found.error().message.c_str();
     ASSERT_FALSE(found->elements.empty());
@@ -5033,8 +5033,8 @@ TEST(Read, HiddenLeadingTupletRestPreservesFollowingNotes) {
         auto document = g_engine->open(as_bytes(xml));
         ASSERT_TRUE(document) << document.error().message.c_str();
         engrave::Query query;
-        query.types = base::Vec<base::String>::of("Note");
-        query.props = base::Vec<base::String>::of("pitch");
+        query.types = loia::Vec<loia::String>::of("Note");
+        query.props = loia::Vec<loia::String>::of("pitch");
         const auto notes = (*document)->query(query);
         ASSERT_TRUE(notes);
         muse::BTreeMultiSet<Row> actual;
@@ -5042,12 +5042,12 @@ TEST(Read, HiddenLeadingTupletRestPreservesFollowingNotes) {
         const muse::BTreeMultiSet<Row> expected = {note_row(320, 0, 0, 74), note_row(640, 0, 0, 72), note_row(960, 0, 0, 72),
                                                    note_row(1280, 0, 0, 69), note_row(1600, 0, 0, 67)};
         EXPECT_EQ(actual, expected);
-        query.types = base::Vec<base::String>::of("Chord");
+        query.types = loia::Vec<loia::String>::of("Chord");
         const auto chords = (*document)->query(query);
         ASSERT_TRUE(chords);
         ASSERT_EQ(chords->elements.size(), 5u);
         for (const auto &chord : chords->elements) EXPECT_EQ(ticks_of(chord.duration), 320);
-        query.types = base::Vec<base::String>::of("Rest");
+        query.types = loia::Vec<loia::String>::of("Rest");
         const auto rests = (*document)->query(query);
         ASSERT_TRUE(rests);
         ASSERT_EQ(rests->elements.size(), 1u);
@@ -5057,7 +5057,7 @@ TEST(Read, HiddenLeadingTupletRestPreservesFollowingNotes) {
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved);
         ASSERT_TRUE(reopened);
-        query.types = base::Vec<base::String>::of("Note");
+        query.types = loia::Vec<loia::String>::of("Note");
         const auto roundtrip = (*reopened)->query(query);
         ASSERT_TRUE(roundtrip);
         actual.clear();
@@ -5109,9 +5109,9 @@ TEST(Read, MusicXmlDynamicsVelocityIsBoundedBeforeConversion) {
     };
     for (const auto &c : cases) {
         SCOPED_TRACE(c.value);
-        const auto direction = to_std_string(base::format(
+        const auto direction = to_std_string(loia::format(
             R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", c.value));
-        auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "", to_std_string(base::format("dynamics=\"{}\"", c.value)))),
+        auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "", to_std_string(loia::format("dynamics=\"{}\"", c.value)))),
                                      {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
         const auto check = [&](engrave::Document &document) {
@@ -5119,7 +5119,7 @@ TEST(Read, MusicXmlDynamicsVelocityIsBoundedBeforeConversion) {
             ASSERT_EQ(dynamics.size(), 1u);
             EXPECT_EQ(dynamics.front()->get_property(mu::engraving::Pid::VELOCITY).to_int(), c.direction);
             engrave::Query query;
-            query.types = base::Vec<base::String>::of("Note");
+            query.types = loia::Vec<loia::String>::of("Note");
             const auto notes = document.query(query);
             ASSERT_TRUE(notes);
             ASSERT_EQ(notes->elements.size(), 1u);
@@ -5137,7 +5137,7 @@ TEST(Read, MusicXmlDynamicsVelocityIsBoundedBeforeConversion) {
     auto plain = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
     ASSERT_TRUE(plain);
     engrave::Query query;
-    query.types = base::Vec<base::String>::of("Note");
+    query.types = loia::Vec<loia::String>::of("Note");
     const auto notes = (*plain)->query(query);
     ASSERT_TRUE(notes);
     ASSERT_EQ(notes->elements.size(), 1u);
@@ -5146,7 +5146,7 @@ TEST(Read, MusicXmlDynamicsVelocityIsBoundedBeforeConversion) {
     EXPECT_EQ(static_cast<mu::engraving::Note *>(note->object)->user_velocity(), 0);
 
     const std::string long_number(100000, '9');
-    const auto direction = to_std_string(base::format(
+    const auto direction = to_std_string(loia::format(
         R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", long_number));
     auto large = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
     ASSERT_TRUE(large);
@@ -5207,9 +5207,9 @@ TEST(Read, MusicXmlDynamicsContainersAndLiteralSafety) {
     };
     for (bool notation : {false, true}) {
         for (const auto &c : cases) {
-            SCOPED_TRACE(base::format("notation={}, {}", notation, c.children).c_str());
-            const auto container = to_std_string(base::format("<dynamics>{}</dynamics>", c.children));
-            const auto direction = to_std_string(base::format("<direction><direction-type>{}</direction-type></direction>", container));
+            SCOPED_TRACE(loia::format("notation={}, {}", notation, c.children).c_str());
+            const auto container = to_std_string(loia::format("<dynamics>{}</dynamics>", c.children));
+            const auto direction = to_std_string(loia::format("<direction><direction-type>{}</direction-type></direction>", container));
             const auto xml = dynamics_musicxml(notation ? "" : direction, notation ? container : "");
             auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(opened);
@@ -5256,7 +5256,7 @@ TEST(Read, MusicXmlDynamicsSeparateContainersKeepStyleAndTiming) {
         const std::string containers = R"(<dynamics color="#FF0000" placement="above" enclosure="circle" print-object="no"><p/></dynamics>
 <dynamics color="#0000FF" placement="below" enclosure="rectangle"><f/></dynamics><dynamics/>)";
         const auto direction = to_std_string(
-            base::format(R"(<direction placement="below"><direction-type>{}</direction-type><offset>1</offset></direction>)", containers));
+            loia::format(R"(<direction placement="below"><direction-type>{}</direction-type><offset>1</offset></direction>)", containers));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(notation ? "" : direction, notation ? containers : "")),
                                      {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
@@ -5332,9 +5332,9 @@ TEST(Read, MusicXmlSingleDynamicsKeepNativeBehavior) {
     };
     for (bool notation : {false, true}) {
         for (const auto &c : cases) {
-            SCOPED_TRACE(base::format("notation={}, tag={}", notation, c.tag).c_str());
-            const auto container = to_std_string(base::format("<dynamics><{}/></dynamics>", c.tag));
-            const auto direction = to_std_string(base::format("<direction><direction-type>{}</direction-type></direction>", container));
+            SCOPED_TRACE(loia::format("notation={}, tag={}", notation, c.tag).c_str());
+            const auto container = to_std_string(loia::format("<dynamics><{}/></dynamics>", c.tag));
+            const auto direction = to_std_string(loia::format("<direction><direction-type>{}</direction-type></direction>", container));
             auto opened = g_engine->open(as_bytes(dynamics_musicxml(notation ? "" : direction, notation ? container : "")),
                                          {.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(opened);
@@ -5383,7 +5383,7 @@ TEST(Read, MusicXmlGroupedDynamicsSoundOverrideAndReimport) {
     for (const std::string children : {"<ff/><pp/>", "<f/><p/>"}) {
         for (bool sound : {false, true}) {
             const auto direction =
-                to_std_string(base::format("<direction><direction-type><dynamics>{}</dynamics></direction-type>{}</direction>", children,
+                to_std_string(loia::format("<direction><direction-type><dynamics>{}</dynamics></direction-type>{}</direction>", children,
                                            sound ? "<sound dynamics=\"50\"/>" : ""));
             auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(opened);
@@ -5412,7 +5412,7 @@ TEST(Read, MusicXmlGroupedDynamicsSoundOverrideAndReimport) {
 TEST(Read, MusicXmlLiteralDynamicsExportReimport) {
     for (const std::string literal : {"A &amp; B &lt; C", "&lt;sym&gt;dynamicForte&lt;/sym&gt;", "&lt;sym&gt;f&lt;/sym&gt;"}) {
         const auto direction =
-            to_std_string(base::format("<direction><direction-type><dynamics><other-dynamics>{}</other-dynamics></dynamics>"
+            to_std_string(loia::format("<direction><direction-type><dynamics><other-dynamics>{}</other-dynamics></dynamics>"
                                        "</direction-type></direction>",
                                        literal));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
@@ -5435,8 +5435,8 @@ TEST(Read, MusicXmlOrdinarySingleDynamicsSerializeAsStandardTags) {
     using mu::engraving::DynamicType;
     for (bool notation : {false, true}) {
         for (const std::string tag : {"f", "fp"}) {
-            const auto container = to_std_string(base::format("<dynamics><{}/></dynamics>", tag));
-            const auto direction = to_std_string(base::format("<direction><direction-type>{}</direction-type></direction>", container));
+            const auto container = to_std_string(loia::format("<dynamics><{}/></dynamics>", tag));
+            const auto direction = to_std_string(loia::format("<direction><direction-type>{}</direction-type></direction>", container));
             auto opened = g_engine->open(as_bytes(dynamics_musicxml(notation ? "" : direction, notation ? container : "")),
                                          {.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(opened);
@@ -5455,14 +5455,14 @@ TEST(Read, MusicXmlOrdinarySingleDynamicsSerializeAsStandardTags) {
             const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(saved);
             const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-            EXPECT_NE(xml.find(to_std_string(base::format("<{}/>", tag))), std::string::npos);
+            EXPECT_NE(xml.find(to_std_string(loia::format("<{}/>", tag))), std::string::npos);
         }
     }
 }
 
 TEST(Read, MusicXmlSingleSmuflDynamicsExportReimport) {
     for (const std::string name : {"dynamicSforzato", "noteheadBlack", "dynamicForte"}) {
-        const auto direction = to_std_string(base::format("<direction><direction-type><dynamics><other-dynamics smufl=\"{}\"/>"
+        const auto direction = to_std_string(loia::format("<direction><direction-type><dynamics><other-dynamics smufl=\"{}\"/>"
                                                           "</dynamics></direction-type></direction>",
                                                           name));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
@@ -5473,7 +5473,7 @@ TEST(Read, MusicXmlSingleSmuflDynamicsExportReimport) {
         ASSERT_TRUE(reopened);
         const auto dynamics = imported_dynamics(**reopened);
         ASSERT_EQ(dynamics.size(), 1u);
-        EXPECT_EQ(dynamics.front()->xml_text().to_std_string(), to_std_string(base::format("<sym>{}</sym>", name)));
+        EXPECT_EQ(dynamics.front()->xml_text().to_std_string(), to_std_string(loia::format("<sym>{}</sym>", name)));
     }
 }
 
@@ -5492,7 +5492,7 @@ TEST(Read, MusicXmlGroupedSmuflDynamicsExportReimport) {
           "<other-dynamics>&lt;sym&gt;f&lt;/sym&gt; &amp; </other-dynamics><other-dynamics smufl=\"dynamicSforzato\"/>"}) {
         SCOPED_TRACE(children);
         const auto direction =
-            to_std_string(base::format("<direction><direction-type><dynamics>{}</dynamics></direction-type></direction>", children));
+            to_std_string(loia::format("<direction><direction-type><dynamics>{}</dynamics></direction-type></direction>", children));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
         const auto original = imported_dynamics(**opened);
@@ -5555,7 +5555,7 @@ TEST(Read, MusicXmlGroupedWhitespaceRetainsType) {
           "<f/><other-dynamics>&#32;</other-dynamics><p/>"}) {
         SCOPED_TRACE(children);
         const auto direction =
-            to_std_string(base::format("<direction><direction-type><dynamics>{}</dynamics></direction-type></direction>", children));
+            to_std_string(loia::format("<direction><direction-type><dynamics>{}</dynamics></direction-type></direction>", children));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
         const auto original = imported_dynamics(**opened);
@@ -5577,7 +5577,7 @@ TEST(Read, MusicXmlGroupedWhitespaceRetainsType) {
 
 TEST(Read, MusicXmlSingleOtherDynamicLettersExportText) {
     for (const std::string letter : {"m", "r", "s", "z"}) {
-        const auto direction = to_std_string(base::format(
+        const auto direction = to_std_string(loia::format(
             "<direction><direction-type><dynamics><other-dynamics>{}</other-dynamics></dynamics></direction-type></direction>", letter));
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(opened);
@@ -5587,7 +5587,7 @@ TEST(Read, MusicXmlSingleOtherDynamicLettersExportText) {
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(saved);
         const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-        EXPECT_NE(xml.find(to_std_string(base::format("<other-dynamics>{}</other-dynamics>", letter))), std::string::npos);
+        EXPECT_NE(xml.find(to_std_string(loia::format("<other-dynamics>{}</other-dynamics>", letter))), std::string::npos);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(reopened);
         const auto dynamics = imported_dynamics(**reopened);
@@ -5681,7 +5681,7 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
     const auto temp_root = std::filesystem::temp_directory_path();
     std::filesystem::path run_dir;
     for (int attempt = 0; attempt < 64; ++attempt) {
-        const auto tick = base::SteadyClock::now().since_epoch().as_ns();
+        const auto tick = loia::SteadyClock::now().since_epoch().as_ns();
         const auto candidate = temp_root / ("engrave_read_s22_" + std::to_string(tick) + "_" + std::to_string(attempt));
         std::error_code mkdir_ec;
         if (std::filesystem::create_directory(candidate, mkdir_ec)) {
@@ -5799,9 +5799,9 @@ TEST(Read, CapoAutoDisplayRefreshesWithoutChangingAuthoredText) {
         const auto expect_source = [&] {
             EXPECT_EQ(capo->xml_text(), muse::String::from_std_string(authored));
             EXPECT_EQ(capo->plain_text(), muse::String::from_std_string(authored));
-            auto text = (*opened)->get(engrave::from_engine(capo->eid()), base::Vec<base::String>::of("text"));
+            auto text = (*opened)->get(engrave::from_engine(capo->eid()), loia::Vec<loia::String>::of("text"));
             ASSERT_TRUE(text);
-            EXPECT_EQ(std::get<base::String>(text->front().value), authored);
+            EXPECT_EQ(std::get<loia::String>(text->front().value), authored);
         };
         expect_source();
         master.ensure_layout();
@@ -6290,13 +6290,13 @@ TEST(Read, PartSpannerRelinkClearsLocalPiecesWithoutCopyingMasterOverrides) {
                     ASSERT_NE(piece_owner, nullptr);
                     if (overrides) {
                         if (unlink_first)
-                            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+                            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                                 engrave::SetProperty{engrave::from_engine(piece_owner->eid()), property, false})}));
                         EXPECT_EQ(piece_owner->authored_overrides.find(key, Pid::OFFSET)->value, PropertyValue(PointF(0.75, -1)));
                         EXPECT_EQ(piece_owner->authored_overrides.find(key, Pid::COLOR)->value.value<muse::draw::Color>(),
                                   muse::draw::Color(10, 80, 160));
                         ASSERT_TRUE(document.edit(
-                            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(piece_owner->eid()), property, true})}));
+                            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(piece_owner->eid()), property, true})}));
                         EXPECT_EQ(piece_owner->authored_overrides.find(key, position ? Pid::OFFSET : Pid::SUBTYPE), nullptr);
                         SCOPED_TRACE(legacy_override_write(piece_owner));
                         auto bytes = document.export_score({.format = engrave::Format::MSCZ});
@@ -6363,7 +6363,7 @@ TEST(Read, BendTextOffsetRetainsPhysicalPositionAcrossColdStyleChangeAndSave) {
 <offset x="0.5" y="-0.25"/><text>full</text></GuitarBendText></Segment></GuitarBend>)");
         auto opened = g_engine->open(as_bytes(xml));
         ASSERT_TRUE(opened);
-        ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "bendFontSpatiumDependent", !dependent})}));
+        ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{{}, "bendFontSpatiumDependent", !dependent})}));
         auto bytes = (*opened)->export_score({.format = engrave::Format::MSCZ});
         ASSERT_TRUE(bytes);
         auto reopened = g_engine->open(*bytes, {.format = engrave::Format::MSCZ});
@@ -6548,7 +6548,7 @@ TEST(Read, ImportedDotColorAndColdVisibilitySurviveCloneAndLayout) {
         chord->add(copy);
         engrave::assign_missing_ids(master);
         ASSERT_TRUE(
-            (*opened)->edit({base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(copy->eid()), "visible", false})}));
+            (*opened)->edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(copy->eid()), "visible", false})}));
         EXPECT_TRUE(copy->dots().empty());
         ASSERT_TRUE((*opened)->page_count());
         ASSERT_EQ(copy->dots().size(), 1u);
@@ -6568,7 +6568,7 @@ TEST(Read, DeleteLinkedRestsRemovesEmptySegments) {
         const auto outline = (*opened)->outline();
         ASSERT_TRUE(outline);
         ASSERT_TRUE((*opened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+            {loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
         const auto check = [](MasterScore &score, size_t expected) {
             ASSERT_EQ(score.excerpts().size(), 1u);
             for (auto *part : {static_cast<Score *>(&score), score.excerpts().front()->excerpt_score()}) {
@@ -6593,7 +6593,7 @@ TEST(Read, DeleteLinkedRestsRemovesEmptySegments) {
         auto *owner = from_part ? part : &master;
         auto *first = owner->first_measure()->first(SegmentType::CHORD_REST)->element(0);
         ASSERT_TRUE((*opened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::SetDuration{engrave::from_engine(first->eid()), engrave::Fraction{1, 1}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetDuration{engrave::from_engine(first->eid()), engrave::Fraction{1, 1}})}));
         check(master, 1);
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, layouts);
         EXPECT_EQ(part->layout_state.whole_count + part->layout_state.range_count, part_layouts);
@@ -6625,7 +6625,7 @@ TEST(Read, RestDotsStayColdUntilLayoutAndRespectSourceVisibility) {
             auto *rest = to_rest(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
             if (!authored_hidden_dot)
                 ASSERT_TRUE((*opened)->edit(
-                    {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "visible", false})}));
+                    {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "visible", false})}));
             const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX, .native_version = "5.00"});
             ASSERT_TRUE(saved) << saved.error().message.c_str();
             auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
@@ -6668,7 +6668,7 @@ TEST(Read, RetainedDotsFollowStaffRemoval) {
     EXPECT_TRUE(std::ranges::none_of(rest->children(), [](auto *item) { return item->is_note_dot(); }));
     const auto outline = (*opened)->outline();
     ASSERT_TRUE(outline);
-    ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(engrave::RemoveStaff{outline->parts.front().staves.front().id})}));
+    ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::RemoveStaff{outline->parts.front().staves.front().id})}));
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_NE(note->dot(0), nullptr);
     ASSERT_NE(rest->dot(0), nullptr);
@@ -6758,7 +6758,7 @@ TEST(Read, PublicStemSlashEditReachesTheRenderedGraceBeam) {
     auto *first = main->grace_notes().front();
     ASSERT_NE(first->beam(), nullptr);
     EXPECT_EQ(first->authored_beam(), nullptr);
-    const auto edited = document.edit({base::Vec<engrave::Op>::of(
+    const auto edited = document.edit({loia::Vec<engrave::Op>::of(
         engrave::SetProperty{engrave::from_engine(main->eid()), "color", engrave::Color{20, 40, 60}},
         engrave::SetProperty{engrave::from_engine(main->grace_notes().back()->eid()), "showStemSlash", false})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
@@ -6803,11 +6803,11 @@ TEST(Read, S16RemovingDuplicatePageBreakPreservesFollowingRepeat) {
             const auto page_id = engrave::from_engine(page->eid());
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             const auto layouts = layout_count(master);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{section_id})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{section_id})}));
             EXPECT_FALSE(measure->section_break());
             EXPECT_TRUE(measure->page_break());
-            if (remove_all) ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{page_id})}));
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            if (remove_all) ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{page_id})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(bar->eid()), "BARLINE_TYPE", engrave::Enum{"end"}})}));
             EXPECT_EQ(measure->next_measure()->repeat_start(), !remove_all);
             EXPECT_EQ(measure->page_break(), !remove_all);
@@ -6838,9 +6838,9 @@ TEST(Read, S16RestAnchorUsesEffectiveBeamMode) {
             ASSERT_NE(beam, nullptr);
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             const auto layouts = layout_count(master);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::SetProperty{engrave::from_engine(rest->eid()), "BeamMode", engrave::Enum{base::String(mode)}})}));
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::SetProperty{engrave::from_engine(rest->eid()), "BeamMode", engrave::Enum{loia::String(mode)}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
             const auto expected = mode == "begin" || mode == "mid" ? DirectionV::DOWN : DirectionV::AUTO;
             EXPECT_EQ(first->stem_direction(), expected);
@@ -6882,11 +6882,11 @@ TEST(Read, S16GraceBeamValidationIncludesPrecedingMembers) {
                 if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 const auto layouts = layout_count(master);
                 const auto id = engrave::from_engine(beam->eid());
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}})}));
                 EXPECT_EQ(beam->cross_staff_move(), -1);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-2}})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-2}})}));
                 EXPECT_EQ(beam->cross_staff_move(), -1);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
                 EXPECT_EQ(beam->direction(), DirectionV::AUTO);
                 for (auto *note : notes) EXPECT_EQ(note->stem_direction(), DirectionV::AUTO);
                 EXPECT_EQ(layout_count(master), layouts);
@@ -6921,7 +6921,7 @@ TEST(Read, S16GraceAnchorRespectsBeamBoundaries) {
                 if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 const auto layouts = layout_count(master);
                 const auto id = engrave::from_engine(beam->eid());
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
                                                                       engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
                 const bool cross = boundary == "end";
                 EXPECT_EQ(beam->cross_staff_move(), cross ? -1 : 0);
@@ -6952,8 +6952,8 @@ TEST(Read, S17LayoutBreakReplacementRemovesConflictingElements) {
                 auto *measure = master.first_measure();
                 if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 const auto layouts = layout_count(master);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                    engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), base::String(replacement), true})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                    engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), loia::String(replacement), true})}));
                 EXPECT_EQ(layout_count(master), layouts);
                 const bool coexist = (old == "page" && replacement == "section") || (old == "section" && replacement == "page");
                 const auto check = [&](bool on) {
@@ -6977,8 +6977,8 @@ TEST(Read, S17LayoutBreakReplacementRemovesConflictingElements) {
                 check(true);
                 ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 check(true);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                    engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), base::String(replacement), false})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                    engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), loia::String(replacement), false})}));
                 check(false);
                 ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 check(false);
@@ -7006,13 +7006,13 @@ TEST(Read, S17SectionReplacementInvalidatesRepeatTraversal) {
         EXPECT_EQ(master.repeat_list(true).ticks(), 1440);
         const auto layouts = layout_count(master);
         const auto id = engrave::from_engine(master.first_measure()->eid());
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{id, "nobreak", true})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{id, "nobreak", true})}));
         master.update_repeat_list(false);
         EXPECT_EQ(master.repeat_list(true).ticks(), 1920);
         EXPECT_EQ(layout_count(master), layouts);
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         EXPECT_EQ(master.repeat_list(true).ticks(), 1920);
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{id, "section", true})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{id, "section", true})}));
         master.update_repeat_list(false);
         EXPECT_EQ(master.repeat_list(true).ticks(), 1440);
     }
@@ -7091,8 +7091,8 @@ TEST(Read, S18BreakSubtypeEditsRemoveSiblingsAndRepeatBoundary) {
                 // Without a section boundary the end repeat includes both quarters.
                 EXPECT_EQ(master.repeat_list(true).ticks(), 1440);
                 const auto layouts = layout_count(master);
-                const auto result = document.edit({base::Vec<engrave::Op>::of(
-                    engrave::SetProperty{target_id, "LAYOUT_BREAK", engrave::Enum{base::String(replacement)}})});
+                const auto result = document.edit({loia::Vec<engrave::Op>::of(
+                    engrave::SetProperty{target_id, "LAYOUT_BREAK", engrave::Enum{loia::String(replacement)}})});
                 ASSERT_TRUE(result);
                 ASSERT_FALSE(result->rejection);
                 EXPECT_FALSE(engrave::resolve(master, sibling_id));
@@ -7139,13 +7139,13 @@ TEST(Read, S18BreakSubtypeBatchFailurePreservesTheBatchContract) {
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         const auto preflight =
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}},
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}},
                                                       engrave::SetProperty{section, "unknown-property", int64_t{1}})});
         ASSERT_FALSE(preflight);
         EXPECT_FALSE(preflight.error().poisoned);
         expect_s18_breaks(measure, {LayoutBreakType::SECTION, LayoutBreakType::PAGE});
         const auto prefix = document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}}, engrave::Remove{section})});
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}}, engrave::Remove{section})});
         ASSERT_TRUE(prefix);
         ASSERT_TRUE(prefix->rejection);
         EXPECT_EQ(prefix->applied, 1u);
@@ -7166,8 +7166,8 @@ TEST(Read, S18DirectBreakSubtypeEditsRemoveLinkedSiblings) {
         auto opened = g_engine->open(as_bytes(s18_break_fixture(s18_break_xml("section") + s18_break_xml("page"))));
         ASSERT_TRUE(opened);
         auto &master = master_of(**opened);
-        ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(
-            engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+        ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(
+            engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
         ASSERT_EQ(master.excerpts().size(), 1u);
         auto *part = master.excerpts().front()->excerpt_score();
         ASSERT_NE(part, nullptr);
@@ -7182,7 +7182,7 @@ TEST(Read, S18DirectBreakSubtypeEditsRemoveLinkedSiblings) {
         other->add(page_copy);
         expect_s18_breaks(other, {LayoutBreakType::SECTION, LayoutBreakType::PAGE});
         if (active) {
-            ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(page->eid()), "LAYOUT_BREAK", engrave::Enum{"line"}})}));
         } else {
             page->set_layout_break_type(LayoutBreakType::LINE);
@@ -7218,7 +7218,7 @@ TEST(Read, S19DuplicateSubtypeEditPreservesIdentityAndFollowingRepeat) {
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         const auto edited =
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{section_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{section_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
         ASSERT_TRUE(edited);
         ASSERT_FALSE(edited->rejection);
         const auto check = [&](engrave::Document &doc) {
@@ -7231,12 +7231,12 @@ TEST(Read, S19DuplicateSubtypeEditPreservesIdentityAndFollowingRepeat) {
             EXPECT_FALSE(doc.get(page_id));
             EXPECT_TRUE(first->next_measure()->repeat_start());
         };
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(measure->end_bar_line()->eid()), "BARLINE_TYPE", engrave::Enum{"end"}})}));
         check(document);
         EXPECT_EQ(layout_count(master), layouts);
         ASSERT_TRUE(document.checkpoint("single page"));
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{section_id})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{section_id})}));
         ASSERT_TRUE(document.restore_checkpoint("single page"));
         check(document);
         for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
@@ -7262,8 +7262,8 @@ TEST(Read, S19LocalReplacementPreservesIndependentExcerptBreak) {
             ASSERT_TRUE(opened);
             auto &document = **opened;
             auto &master = master_of(document);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
             ASSERT_EQ(master.excerpts().size(), 1u);
             auto *part = master.excerpts().front()->excerpt_score();
             ASSERT_NE(part, nullptr);
@@ -7281,7 +7281,7 @@ TEST(Read, S19LocalReplacementPreservesIndependentExcerptBreak) {
             const auto layouts = layout_count(master);
             const auto part_layouts = layout_count(*part);
             const auto independent =
-                document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{excerpt_break_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
+                document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{excerpt_break_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
             ASSERT_TRUE(independent);
             ASSERT_FALSE(independent->rejection);
             expect_s18_breaks(measure, {LayoutBreakType::SECTION, LayoutBreakType::PAGE});
@@ -7289,8 +7289,8 @@ TEST(Read, S19LocalReplacementPreservesIndependentExcerptBreak) {
             const auto replaced =
                 measure_break ?
                     document.edit(
-                        {base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), "line", true})}) :
-                    document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}})});
+                        {loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{engrave::from_engine(measure->eid()), "line", true})}) :
+                    document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}})});
             ASSERT_TRUE(replaced);
             ASSERT_FALSE(replaced->rejection);
             const auto check = [&](engrave::Document &doc) {
@@ -7335,8 +7335,8 @@ TEST(Read, S20MasterSectionTogglePreservesIndependentExcerptPage) {
         ASSERT_TRUE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-            engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+            engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
         auto *part = master.excerpts().front()->excerpt_score();
         auto *section = part->first_measure()->section_break_element();
         ASSERT_NE(section, nullptr);
@@ -7345,14 +7345,14 @@ TEST(Read, S20MasterSectionTogglePreservesIndependentExcerptPage) {
         const auto master_page_id = engrave::from_engine(master.first_measure()->el().back()->eid());
         if (warm) ASSERT_NO_FATAL_FAILURE(render_s20_scores(document));
         const auto independent =
-            document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{excerpt_break_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
+            document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{excerpt_break_id, "LAYOUT_BREAK", engrave::Enum{"page"}})});
         ASSERT_TRUE(independent);
         ASSERT_FALSE(independent->rejection);
         EXPECT_FALSE(section->is_property_linked_to_master(Pid::LAYOUT_BREAK));
         expect_s18_breaks(master.first_measure(), {LayoutBreakType::SECTION, LayoutBreakType::PAGE});
         expect_s18_breaks(part->first_measure(), {LayoutBreakType::PAGE});
         const auto removed = document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{engrave::from_engine(master.first_measure()->eid()), "section", false})});
+            {loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{engrave::from_engine(master.first_measure()->eid()), "section", false})});
         ASSERT_TRUE(removed);
         ASSERT_FALSE(removed->rejection);
         const auto check = [&](engrave::Document &doc) {
@@ -7381,8 +7381,8 @@ TEST(Read, S20MasterSectionReadditionRetainsSingleExcerptSection) {
             ASSERT_TRUE(opened);
             auto &document = **opened;
             auto &master = master_of(document);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
             auto *part = master.excerpts().front()->excerpt_score();
             const auto excerpt_break_id = engrave::from_engine(part->first_measure()->section_break_element()->eid());
             const auto measure_id = engrave::from_engine(master.first_measure()->eid());
@@ -7390,13 +7390,13 @@ TEST(Read, S20MasterSectionReadditionRetainsSingleExcerptSection) {
             if (warm) ASSERT_NO_FATAL_FAILURE(render_s20_scores(document));
             const auto replaced =
                 measure_break ?
-                    document.edit({base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{measure_id, "line", true})}) :
-                    document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}})});
+                    document.edit({loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{measure_id, "line", true})}) :
+                    document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}})});
             ASSERT_TRUE(replaced);
             ASSERT_FALSE(replaced->rejection);
             expect_s18_breaks(master.first_measure(), {LayoutBreakType::LINE});
             expect_s18_breaks(part->first_measure(), {LayoutBreakType::SECTION});
-            const auto added = document.edit({base::Vec<engrave::Op>::of(engrave::SetLayoutBreak{measure_id, "section", true})});
+            const auto added = document.edit({loia::Vec<engrave::Op>::of(engrave::SetLayoutBreak{measure_id, "section", true})});
             ASSERT_TRUE(added);
             ASSERT_FALSE(added->rejection);
             const auto master_break_id = engrave::from_engine(master.first_measure()->section_break_element()->eid());
@@ -7427,18 +7427,18 @@ TEST(Read, S20MasterSectionAdditionDisplacesExcerptConflictsAndKeepsPage) {
             ASSERT_TRUE(opened);
             auto &document = **opened;
             auto &master = master_of(document);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
             auto *part = master.excerpts().front()->excerpt_score();
             if (warm) ASSERT_NO_FATAL_FAILURE(render_s20_scores(document));
-            const auto independent = document.edit({base::Vec<engrave::Op>::of(
-                engrave::SetLayoutBreak{engrave::from_engine(part->first_measure()->eid()), base::String(type), true})});
+            const auto independent = document.edit({loia::Vec<engrave::Op>::of(
+                engrave::SetLayoutBreak{engrave::from_engine(part->first_measure()->eid()), loia::String(type), true})});
             ASSERT_TRUE(independent);
             ASSERT_FALSE(independent->rejection);
             ASSERT_EQ(part->first_measure()->el().size(), 1u);
             const auto excerpt_break_id = engrave::from_engine(part->first_measure()->el().front()->eid());
             expect_s18_breaks(master.first_measure(), {});
-            const auto added = document.edit({base::Vec<engrave::Op>::of(
+            const auto added = document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetLayoutBreak{engrave::from_engine(master.first_measure()->eid()), "section", true})});
             ASSERT_TRUE(added);
             ASSERT_FALSE(added->rejection);
@@ -7510,7 +7510,7 @@ TEST(Read, S17GraceBeamEditsRespectSeparateAuthoredOwnership) {
     using namespace mu::engraving;
     for (bool after : {false, true}) {
         for (bool warm : {false, true}) {
-            base::Vec<base::u8> unslashed_svg;
+            loia::Vec<loia::u8> unslashed_svg;
             for (bool slashed : {false, true}) {
                 SCOPED_TRACE(slashed);
                 SCOPED_TRACE(after);
@@ -7562,7 +7562,7 @@ TEST(Read, S17GraceBeamEditsRespectSeparateAuthoredOwnership) {
                 }
                 const auto layouts = layout_count(master);
                 const auto id = engrave::from_engine(beam->eid());
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
                                                                       engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
                 EXPECT_EQ(beam->cross_staff_move(), 0);
                 EXPECT_EQ(beam->direction(), DirectionV::DOWN);
@@ -7641,11 +7641,11 @@ TEST(Read, S18AuthoredBeamOwnersPartitionUnanchoredMembers) {
                 if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                 check();
                 const auto layouts = layout_count(master);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                     engrave::SetProperty{engrave::from_engine(second->eid()), "StemDirection", engrave::Enum{"down"}})}));
                 EXPECT_EQ(to_chord(notes[0])->stem_direction(), DirectionV::AUTO);
                 EXPECT_EQ(to_chord(notes[1])->stem_direction(), DirectionV::AUTO);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                     engrave::SetProperty{engrave::from_engine(first->eid()), "StemDirection", engrave::Enum{"up"}})}));
                 EXPECT_EQ(to_chord(notes[0])->stem_direction(), cross_staff ? DirectionV::AUTO : DirectionV::UP);
                 EXPECT_EQ(to_chord(notes[1])->stem_direction(), cross_staff ? DirectionV::AUTO : DirectionV::UP);
@@ -7722,7 +7722,7 @@ TEST(Read, S17SourceBeamGroupsMatchRenderedTransitions) {
                     EXPECT_EQ(layout_count(master), 0u);
                     if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
                     const auto layouts = layout_count(master);
-                    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+                    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                         engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
                     for (int i = 0; i < 3; ++i)
                         EXPECT_EQ(to_chord(notes[i])->stem_direction(),
@@ -7764,7 +7764,7 @@ TEST(Read, S17MiddleBeamAnchorIncludesPrecedingCrossStaffChord) {
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         const auto id = engrave::from_engine(beam->eid());
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
                                                               engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
         EXPECT_EQ(beam->cross_staff_move(), -1);
         EXPECT_EQ(beam->direction(), DirectionV::AUTO);
@@ -7800,7 +7800,7 @@ TEST(Read, S17EndRestAnchorIncludesFollowingMidChords) {
             EXPECT_FALSE(rest->has_layout_data());
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             const auto layouts = layout_count(master);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
             EXPECT_EQ(beam->direction(), DirectionV::DOWN);
             EXPECT_EQ(first->stem_direction(), DirectionV::DOWN);
@@ -7870,7 +7870,7 @@ TEST(Read, NativeBeamDirectionRespectsCrossMeasureBoundaries) {
             ASSERT_NE(first->authored_beam(), nullptr);
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             const auto layouts = layout_count(master);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(first->authored_beam()->eid()), "StemDirection", engrave::Enum{"down"}})}));
             EXPECT_EQ(first->stem_direction(), DirectionV::DOWN);
             EXPECT_EQ(second->stem_direction(), boundary.empty() ? DirectionV::DOWN : DirectionV::AUTO);
@@ -7897,7 +7897,7 @@ TEST(Read, NativeGraceBeamDirectionFollowsSourceGraceList) {
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
         for (const auto *grace : main->grace_notes()) EXPECT_EQ(grace->stem_direction(), DirectionV::DOWN);
         EXPECT_EQ(main->stem_direction(), DirectionV::AUTO);
         EXPECT_EQ(layout_count(master), layouts);
@@ -7920,11 +7920,11 @@ TEST(Read, S14DormantBeamDirectionUsesAuthoredMembers) {
         auto *beam = first->authored_beam();
         ASSERT_NE(beam, nullptr);
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(beam->eid()), "StemDirection", engrave::Enum{"down"}})}));
         EXPECT_EQ(beam->direction(), DirectionV::DOWN);
         EXPECT_EQ(first->stem_direction(), DirectionV::DOWN);
         EXPECT_EQ(second->stem_direction(), DirectionV::AUTO);
@@ -7951,10 +7951,10 @@ TEST(Read, S14MovedBeamRenderingPreservesSourceTrackAndRevision) {
     const auto id = engrave::from_engine(beam->eid());
     const auto revision = document.revision();
     for (int pass = 0; pass != 3; ++pass) {
-        const auto track = document.get(id, base::Vec<base::String>::of("TRACK"));
+        const auto track = document.get(id, loia::Vec<loia::String>::of("TRACK"));
         ASSERT_TRUE(track);
         EXPECT_EQ(std::get<int64_t>(track->front().value), 0);
-        const auto found = document.query({.types = base::Vec<base::String>::of("Beam"), .staves = base::Vec<base::i32>::of(0)});
+        const auto found = document.query({.types = loia::Vec<loia::String>::of("Beam"), .staves = loia::Vec<loia::i32>::of(0)});
         ASSERT_TRUE(found);
         ASSERT_EQ(found->elements.size(), 1u);
         EXPECT_EQ(found->elements.front().id, id);
@@ -7993,14 +7993,14 @@ TEST(Read, S14EndBarlinePreservesRepeatOnlyAtAuthoredBoundaries) {
             ASSERT_EQ(bar->bar_line_type(), BarLineType::DOUBLE);
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             if (boundary == "removed-line") {
-                const auto breaks = document.query({.types = base::Vec<base::String>::of("LayoutBreak")});
+                const auto breaks = document.query({.types = loia::Vec<loia::String>::of("LayoutBreak")});
                 ASSERT_TRUE(breaks);
                 ASSERT_EQ(breaks->elements.size(), 1u);
-                ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{breaks->elements.front().id})}));
+                ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{breaks->elements.front().id})}));
             }
             const auto layouts = layout_count(master);
             const auto changed = document.edit(
-                {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(bar->eid()), "BARLINE_TYPE", engrave::Enum{"end"}})});
+                {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(bar->eid()), "BARLINE_TYPE", engrave::Enum{"end"}})});
             ASSERT_TRUE(changed) << changed.error().message.c_str();
             EXPECT_EQ(measure->next_measure()->repeat_start(), !boundary.empty() && boundary != "removed-line");
             EXPECT_EQ(layout_count(master), layouts);
@@ -8027,14 +8027,14 @@ TEST(Read, LayoutBreakSubtypeEditsControlFollowingRepeatWithoutLayout) {
             auto &document = **opened;
             auto &master = master_of(document);
             auto *measure = master.first_measure();
-            const auto breaks = document.query({.types = base::Vec<base::String>::of("LayoutBreak")});
+            const auto breaks = document.query({.types = loia::Vec<loia::String>::of("LayoutBreak")});
             ASSERT_TRUE(breaks);
             ASSERT_EQ(breaks->elements.size(), 1u);
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             const auto layouts = layout_count(master);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
-                engrave::SetProperty{breaks->elements.front().id, "LAYOUT_BREAK", engrave::Enum{base::String(target)}})}));
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+                engrave::SetProperty{breaks->elements.front().id, "LAYOUT_BREAK", engrave::Enum{loia::String(target)}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
                 engrave::SetProperty{engrave::from_engine(measure->end_bar_line()->eid()), "BARLINE_TYPE", engrave::Enum{"end"}})}));
             EXPECT_EQ(measure->next_measure()->repeat_start(), target != "nobreak");
             EXPECT_EQ(layout_count(master), layouts);
@@ -8092,7 +8092,7 @@ TEST(Read, StartRepeatBarlineEditsUseAuthoredBoundaries) {
                 }
                 const auto layouts = layout_count(master);
                 ASSERT_TRUE(document.edit(
-                    {base::Vec<engrave::Op>::of(engrave::SetProperty{bar_id, "BARLINE_TYPE", engrave::Enum{base::String(type)}})}));
+                    {loia::Vec<engrave::Op>::of(engrave::SetProperty{bar_id, "BARLINE_TYPE", engrave::Enum{loia::String(type)}})}));
                 EXPECT_EQ(measure->repeat_start(), type == "end-repeat" && boundary != "wrapped");
                 if (auto *prev = measure->prev_measure()) {
                     EXPECT_EQ(prev->repeat_end(), boundary == "wrapped" && type == "end-repeat");
@@ -8131,22 +8131,22 @@ TEST(Read, S14BeamCrossStaffValidationUsesCurrentSourceMoves) {
         auto *beam = first->authored_beam();
         ASSERT_NE(beam, nullptr);
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "staffMove", int64_t{1}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "staffMove", int64_t{1}})}));
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         const auto layouts = layout_count(master);
         const auto id = engrave::from_engine(beam->eid());
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}},
                                                               engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
         EXPECT_EQ(beam->cross_staff_move(), -1);
         EXPECT_EQ(beam->direction(), DirectionV::AUTO);
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(second->eid()), "staffMove", int64_t{0}},
             engrave::SetProperty{id, "crossStaffMove", int64_t{0}}, engrave::SetProperty{id, "StemDirection", engrave::Enum{"down"}})}));
         EXPECT_EQ(beam->cross_staff_move(), 0);
         EXPECT_EQ(beam->direction(), DirectionV::DOWN);
         EXPECT_EQ(first->stem_direction(), DirectionV::DOWN);
         EXPECT_EQ(second->stem_direction(), DirectionV::DOWN);
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "crossStaffMove", int64_t{-1}})}));
         EXPECT_EQ(beam->cross_staff_move(), 0);
         EXPECT_EQ(layout_count(master), layouts);
     }
@@ -8168,11 +8168,11 @@ TEST(Read, AuthoredBeamPositionSurvivesRegroupingAndFullLayout) {
     ASSERT_NE(authored, nullptr);
     ASSERT_TRUE(document.page_count());
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
     ASSERT_TRUE(document.page_count());
     EXPECT_EQ(first->beam(), nullptr);
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"auto"}})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"auto"}})}));
     const auto range = document.render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(range);
     EXPECT_EQ(first->beam(), authored);
@@ -8186,18 +8186,18 @@ TEST(Read, AuthoredBeamPositionSurvivesRegroupingAndFullLayout) {
     EXPECT_EQ(first->beam(), authored);
     EXPECT_TRUE(engrave::resolve(master, engrave::from_engine(authored->eid())));
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(authored->eid()), "BEAM_POS", engrave::Point{5.25, 6.75}},
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(authored->eid()), "BEAM_POS", engrave::Point{5.25, 6.75}},
                                     engrave::SetProperty{engrave::from_engine(authored->eid()), "noSlope", true})}));
     ASSERT_TRUE(document.page_count());
     EXPECT_DOUBLE_EQ(authored->beam_fragments().front()->py1[0] / authored->spatium(), 6.0);
     EXPECT_DOUBLE_EQ(authored->beam_fragments().front()->py2[0] / authored->spatium(), 6.0);
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->eid()), "color", engrave::Color{20, 40, 60}},
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->eid()), "color", engrave::Color{20, 40, 60}},
                                     engrave::SetProperty{engrave::from_engine(authored->eid()), "StemDirection", engrave::Enum{"down"}})}));
     EXPECT_EQ(first->stem_direction(), DirectionV::DOWN);
     EXPECT_EQ(second->stem_direction(), DirectionV::DOWN);
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})}));
     ASSERT_TRUE(document.page_count());
     EXPECT_EQ(second->stem_direction(), DirectionV::DOWN);
     const auto saved = document.export_score({.format = engrave::Format::MSCX});
@@ -8235,7 +8235,7 @@ TEST(Read, IndividualTabStemSuppressionOnlyDetachesRenderedBeams) {
         EXPECT_EQ(*cold, *warm);
         if (authored) EXPECT_TRUE(engrave::resolve(master, engrave::from_engine(first->authored_beam()->eid())));
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->eid()), "color", engrave::Color{20, 40, 60}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->eid()), "color", engrave::Color{20, 40, 60}})}));
         ASSERT_TRUE(document.page_count());
         master.layout_data_store()->clear();
         ASSERT_TRUE(document.page_count());
@@ -8257,7 +8257,7 @@ TEST(Read, AutomaticBeamsStayOutsideSourceAndHandlesAcrossRegrouping) {
     auto *second = to_chord(first->segment()->next(SegmentType::CHORD_REST)->element(0));
     const auto cold = document.export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(cold);
-    const auto cold_beams = document.query({.types = base::Vec<base::String>::of("Beam")});
+    const auto cold_beams = document.query({.types = loia::Vec<loia::String>::of("Beam")});
     ASSERT_TRUE(cold_beams);
     EXPECT_TRUE(cold_beams->elements.empty());
     ASSERT_TRUE(document.page_count());
@@ -8272,8 +8272,8 @@ TEST(Read, AutomaticBeamsStayOutsideSourceAndHandlesAcrossRegrouping) {
     engrave::assign_missing_ids(master);
     EXPECT_FALSE(engrave::resolve(master, engrave::from_engine(first->beam()->eid())));
     EXPECT_FALSE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->beam()->eid()), "growLeft", 0.5})}));
-    const auto warm_beams = document.query({.types = base::Vec<base::String>::of("Beam")});
+        document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(first->beam()->eid()), "growLeft", 0.5})}));
+    const auto warm_beams = document.query({.types = loia::Vec<loia::String>::of("Beam")});
     ASSERT_TRUE(warm_beams);
     EXPECT_TRUE(warm_beams->elements.empty());
     const auto warm = document.export_score({.format = engrave::Format::MSCX});
@@ -8285,7 +8285,7 @@ TEST(Read, AutomaticBeamsStayOutsideSourceAndHandlesAcrossRegrouping) {
     ASSERT_TRUE(document.page_count());
     ASSERT_NE(first->beamlet(), nullptr);
     const auto edited = document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})});
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(second->eid()), "BeamMode", engrave::Enum{"no"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     EXPECT_EQ(first->beam(), nullptr);
     master.do_layout_range(Fraction(0, 1), Fraction(1, 1));
@@ -8357,14 +8357,14 @@ TEST(Read, BeamManualLegacyOrdinalsAndDirectionsSurviveLayout) {
         std::unique_ptr<Beam> copy(restored->clone());
         EXPECT_EQ(copy->authored_overrides.entries.size(), source.size());
         const auto edited = (*document)->edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "BEAM_POS", engrave::Point{5.25, 6.75}},
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "BEAM_POS", engrave::Point{5.25, 6.75}},
                                         engrave::SetProperty{beam_id, "noSlope", true}, engrave::SetProperty{beam_id, "growLeft", 0.5})});
         ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_DOUBLE_EQ(beam->beam_pos().first, 6.0);
         EXPECT_DOUBLE_EQ(beam->beam_pos().second, 6.0);
         EXPECT_DOUBLE_EQ(beam->grow_left(), 0.5);
         const auto same =
-            (*document)->edit({base::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "BEAM_POS", engrave::Point{6.0, 6.0}})});
+            (*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "BEAM_POS", engrave::Point{6.0, 6.0}})});
         ASSERT_TRUE(same);
         EXPECT_EQ(same->revision, edited->revision);
         const auto authored = beam->elements();
@@ -8429,23 +8429,23 @@ TEST(Read, PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart) {
         const auto outline = (*opened)->outline();
         ASSERT_TRUE(outline);
         ASSERT_TRUE((*opened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+            {loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
         auto *source = find_tremolo(master);
         auto *part = find_tremolo(*master.excerpts().front()->excerpt_score());
         ASSERT_NE(source, nullptr);
         ASSERT_NE(part, nullptr);
-        ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(
+        ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(source->eid()), "BEAM_POS", engrave::Point{5.25, 6.75}})}));
         EXPECT_EQ(part->beam_pos(), muse::PairF(5.25, 6.75));
         ASSERT_TRUE(part->is_position_linked_to_master());
         auto *target = from_part ? part : source;
-        ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(engrave::ResetProperty{engrave::from_engine(target->eid()), "BEAM_POS"})}));
+        ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::ResetProperty{engrave::from_engine(target->eid()), "BEAM_POS"})}));
         EXPECT_EQ(source->beam_pos(), from_part ? muse::PairF(5.25, 6.75) : muse::PairF(0.0, 0.0));
         EXPECT_EQ(part->beam_pos(), muse::PairF(0.0, 0.0));
         EXPECT_EQ(part->is_position_linked_to_master(), !from_part);
         EXPECT_EQ(target->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, uint8_t(target->direction_idx())}, Pid::BEAM_POS),
                   nullptr);
-        ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(
+        ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(source->eid()), "BEAM_POS", engrave::Point{-1.25, -2.5}})}));
         auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
@@ -8666,23 +8666,23 @@ TEST(Read, S14AuthoredGeometryPropertiesGetAndQueryWithoutLayout) {
         const char *property = beam ? "BEAM_POS" : "path";
         const engrave::Value expected = beam ? engrave::Value{engrave::Point{1.25, 2.5}} : engrave::Value{engrave::Opaque{"draw_path"}};
         const char *type = beam ? "Beam" : "ChordLine";
-        auto found = document.query({.types = base::Vec<base::String>::of(type)});
+        auto found = document.query({.types = loia::Vec<loia::String>::of(type)});
         ASSERT_TRUE(found);
         ASSERT_EQ(found->elements.size(), 1u);
         const auto id = found->elements.front().id;
         for (int pass = 0; pass != 2; ++pass) {
             const auto layouts = layout_count(master);
-            const auto value = document.get(id, base::Vec<base::String>::of(property));
+            const auto value = document.get(id, loia::Vec<loia::String>::of(property));
             ASSERT_TRUE(value) << value.error().message.c_str();
             ASSERT_EQ(value->size(), 1u);
             EXPECT_EQ(value->front().value, expected);
             ASSERT_TRUE(document.get(id));
-            const auto query = document.query({.types = base::Vec<base::String>::of(type), .props = base::Vec<base::String>::of(property)});
+            const auto query = document.query({.types = loia::Vec<loia::String>::of(type), .props = loia::Vec<loia::String>::of(property)});
             ASSERT_TRUE(query);
             ASSERT_EQ(query->elements.size(), 1u);
             EXPECT_EQ(query->elements.front().props.front().value, expected);
             EXPECT_EQ(layout_count(master), layouts);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{id, "color", engrave::Color{20, 40, 60}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "color", engrave::Color{20, 40, 60}})}));
         }
         EXPECT_EQ(layout_count(master), 0u);
     }
@@ -8760,10 +8760,10 @@ TEST(Read, ChordLineOffsetsEachAndCombined500) {
         for (const std::string type : {"1", "2", "3", "4"}) {
             for (bool small : {false, true}) {
                 for (bool before : {false, true}) {
-                    SCOPED_TRACE(base::format("mask={} type={} small={} before={}", mask, type, small, before).c_str());
+                    SCOPED_TRACE(loia::format("mask={} type={} small={} before={}", mask, type, small, before).c_str());
                     std::string tags;
                     for (size_t i = 0; i < 4; ++i) {
-                        if (mask & (1 << i)) tags += base::format("<o{} x=\"{}\" y=\"{}\"/>", i + 1, input[i].x(), input[i].y()).c_str();
+                        if (mask & (1 << i)) tags += loia::format("<o{} x=\"{}\" y=\"{}\"/>", i + 1, input[i].x(), input[i].y()).c_str();
                     }
                     auto xml = fixture;
                     xml.replace(begin, end - begin, "");
@@ -8948,7 +8948,7 @@ TEST(Read, ChordLineZeroMissingAndMalformedOffsets) {
         auto lines = offset_test_lines(master_of(**document));
         ASSERT_EQ(lines.size(), 1u);
         EXPECT_EQ(lines[0]->has_source_offsets(), !tags.empty());
-        EXPECT_EQ(lines[0]->source_offsets(), (base::Array<muse::PointF, 4>{}));
+        EXPECT_EQ(lines[0]->source_offsets(), (loia::Array<muse::PointF, 4>{}));
         auto saved = (*document)->export_score({.format = engrave::Format::MSCX, .native_version = "5.00"});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved);
@@ -9034,13 +9034,13 @@ TEST(Read, SuppressedStemOverridesKeepPartLinksAcrossNativeSave) {
         auto opened = g_engine->open(as_bytes(xml));
         ASSERT_TRUE(opened);
         auto &document = **opened;
-        const auto chords = document.query({.types = base::Vec<base::String>::of("Chord"), .limit = 1});
+        const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord"), .limit = 1});
         ASSERT_TRUE(chords);
-        ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{chords->elements.front().id, "noStem", suppressed})}));
+        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{chords->elements.front().id, "noStem", suppressed})}));
         const auto outline = document.outline();
         ASSERT_TRUE(outline);
         ASSERT_TRUE(
-            document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+            document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
         const auto saved = document.export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
         const std::string saved_xml(reinterpret_cast<const char *>(saved->data()), saved->size());
@@ -9048,7 +9048,7 @@ TEST(Read, SuppressedStemOverridesKeepPartLinksAcrossNativeSave) {
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
         ASSERT_TRUE(reopened);
         ASSERT_TRUE((*reopened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{chords->elements.front().id, "StemDirection", engrave::Enum{"down"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{chords->elements.front().id, "StemDirection", engrave::Enum{"down"}})}));
         auto &master = master_of(**reopened);
         ASSERT_FALSE(master.excerpts().empty());
         auto *part = master.excerpts().front()->excerpt_score();
@@ -9074,7 +9074,7 @@ TEST(Read, ParenthesisAndStemLinksFollowTheirChord) {
     const auto outline = (*opened)->outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        (*opened)->edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        (*opened)->edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     auto *part = master.excerpts().front()->excerpt_score();
     auto *clone = to_chord(part->first_measure()->first(SegmentType::CHORD_REST)->element(0));
     const auto linked = legacy_override_write(clone);
@@ -9115,7 +9115,7 @@ TEST(Read, RemovingParenthesisGroupRebuildsShapeAndClearsItsOffset) {
     auto &master = master_of(**opened);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_TRUE((*opened)->edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->find_note(60)->eid()), "visible", false},
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->find_note(60)->eid()), "visible", false},
                                     engrave::SetProperty{engrave::from_engine(chord->find_note(60)->eid()), "visible", true})}));
     ASSERT_TRUE((*opened)->page_count());
     EXPECT_TRUE(chord->layout_parentheses().front().left->visible());
@@ -9134,7 +9134,7 @@ TEST(Read, ParenthesisMembershipKeepsColdPartGroupsIndependent) {
     const auto outline = (*opened)->outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        (*opened)->edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        (*opened)->edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     auto *source = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     auto *part = master.excerpts().front()->excerpt_score();
     auto *clone = to_chord(part->first_measure()->first(SegmentType::CHORD_REST)->element(0));
@@ -9163,7 +9163,7 @@ TEST(Read, CheckpointAfterRemovingRenderedGhostDoesNotReadCachedMembership) {
     auto *ghost = chord->find_note(60);
     ASSERT_NE(ghost, nullptr);
     const auto id = engrave::from_engine(ghost->eid());
-    ASSERT_TRUE((*opened)->edit({base::Vec<engrave::Op>::of(engrave::Remove{engrave::Ref{id}})}));
+    ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::Remove{engrave::Ref{id}})}));
     ASSERT_TRUE((*opened)->checkpoint("removed ghost"));
     ASSERT_TRUE((*opened)->restore_checkpoint("removed ghost"));
     auto *restored = to_chord(master_of(**opened).first_measure()->first(SegmentType::CHORD_REST)->element(0));
@@ -9181,7 +9181,7 @@ TEST(Read, PublicTupletNumberStyleSavesAndReopensCold) {
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     auto *tuplet = chord->tuplet();
     ASSERT_NE(tuplet, nullptr);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(tuplet->eid()), "FONT_SIZE", 17.0})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(tuplet->eid()), "FONT_SIZE", 17.0})}));
     EXPECT_EQ(tuplet->number(), nullptr);
     auto saved = document.export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
@@ -9206,7 +9206,7 @@ TEST(Read, StyleChangesDoNotAuthorOutputOverrides) {
     auto &document = **opened;
     auto &master = master_of(document);
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "stemWidth", 0.1875})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{{}, "stemWidth", 0.1875})}));
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
     master.scan_elements([](EngravingItem *item) {
         if (const auto *table = authored_override_table(item)) EXPECT_TRUE(table->entries.empty());
@@ -9269,7 +9269,7 @@ TEST(Read, GenericRestParenthesesKeepAuthoredColorWithoutTableCarriers) {
         auto &master = master_of(document);
         auto *rest = to_rest(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "parentheses", engrave::Enum{"both"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "parentheses", engrave::Enum{"both"}})}));
         EXPECT_EQ(rest->parentheses_mode(), ParenthesesMode::BOTH);
         auto saved = document.export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
@@ -9388,12 +9388,12 @@ TEST(Read, LinkedRestParenthesesSaveAfterPublicMasterAndPartEdits) {
         const auto outline = (*opened)->outline();
         ASSERT_TRUE(outline);
         ASSERT_TRUE((*opened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+            {loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
         auto *part = master.excerpts().front()->excerpt_score();
         auto *score = from_part ? part : &master;
         auto *rest = to_rest(score->first_measure()->first(SegmentType::CHORD_REST)->element(0));
         ASSERT_TRUE((*opened)->edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "parentheses", engrave::Enum{"both"}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(rest->eid()), "parentheses", engrave::Enum{"both"}})}));
         auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved) << saved.error().message.c_str();
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
@@ -9425,7 +9425,7 @@ TEST(Read, OwnerColorKeepsGeneratedStemAndDotDefaultsAfterColdSave) {
     auto &master = master_of(**opened);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_TRUE((*opened)->edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->eid()), "color", engrave::Color{24, 80, 120}})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->eid()), "color", engrave::Color{24, 80, 120}})}));
     auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
@@ -9459,7 +9459,7 @@ TEST(Read, SegmentTextUsesTheAuthoredTextStyleDefaultsAfterRecreation) {
     auto *bend = static_cast<GuitarBend *>(master.eid_register()->item_from_eid(EID::from_std_string(std::string_view("F_F"))));
     ASSERT_NE(bend, nullptr);
     ASSERT_TRUE((*opened)->edit(
-        {base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "titleFontSize", 23.0}, engrave::SetStyle{{}, "bendFontSize", 11.0})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetStyle{{}, "titleFontSize", 23.0}, engrave::SetStyle{{}, "bendFontSize", 11.0})}));
     const AuthoredChildKey text{AuthoredChildRole::SEGMENT_TEXT};
     ASSERT_TRUE(set_child_override(*bend, text, Pid::TEXT_STYLE, PropertyValue::from_value(TextStyleType::TITLE), PropertyFlags::NOSTYLE));
     auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});

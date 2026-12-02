@@ -22,8 +22,8 @@
 #ifndef MUSE_DRAW_BRUSH_H
 #define MUSE_DRAW_BRUSH_H
 
-#include <base/algo.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/vec.h>
 
 #include "color.h"
 #include "drawtypes.h"
@@ -61,12 +61,12 @@ struct LinearGradient {
             }
         }
 
-        auto it = base::lower_bound(color_stops_.begin(), color_stops_.end(), position,
+        auto it = loia::lower_bound(color_stops_.begin(), color_stops_.end(), position,
                                     [](const ColorStop &stop, double pos) { return stop.position < pos; });
         color_stops_.insert(it, ColorStop{position, color});
     }
 
-    inline const base::Vec<ColorStop> &color_stops() const { return color_stops_; }
+    inline const loia::Vec<ColorStop> &color_stops() const { return color_stops_; }
 
     inline bool operator==(const LinearGradient &o) const {
         return start_ == o.start_ && final_stop_ == o.final_stop_ && color_stops_ == o.color_stops_;
@@ -77,7 +77,7 @@ struct LinearGradient {
 private:
     PointF start_;
     PointF final_stop_;
-    base::Vec<ColorStop> color_stops_;
+    loia::Vec<ColorStop> color_stops_;
 };
 
 struct Brush {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "fontfacedu.h"
 
@@ -14,7 +14,7 @@ struct FontFace {
     FontFace() = default;
 
     bool load(const FaceKey &key, FontData font_data, bool is_symbol_mode) {
-        return face_.load(key, base::move(font_data), is_symbol_mode);
+        return face_.load(key, loia::move(font_data), is_symbol_mode);
     }
 
     const FaceKey &key() const { return face_.key(); }
@@ -35,7 +35,7 @@ struct FontFace {
 
     f26dot6_t line_width() const { return face_.line_width(); }
 
-    base::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const { return face_.glyphs(text, text_length); }
+    loia::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const { return face_.glyphs(text, text_length); }
 
     glyph_idx_t glyph_index(char32_t ucs4) const { return face_.glyph_index(ucs4); }
 

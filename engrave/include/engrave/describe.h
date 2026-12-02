@@ -1,7 +1,7 @@
 #pragma once
 
-#include <base/string.h>
-#include <base/vec.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include <engrave/value.h>
 
@@ -11,13 +11,13 @@ namespace engrave {
 struct PropInfo {
     // The name an edit or a read uses: the property's MSCX name, or its engine name
     // when that is empty or shared with another property (all names are unique).
-    base::String name;
+    loia::String name;
     ValueKind kind = ValueKind::OPAQUE;
     Unit unit = Unit::NONE;
     // The accepted MSCX tokens of an Enum kind, in TConv order.  Empty for the
     // kinds that are not enum and for the enum types whose token set is open
     // (SYMID) or composite (Align, OrnamentInterval).
-    base::Vec<base::String> enum_tokens;
+    loia::Vec<loia::String> enum_tokens;
     // The engine's setProperty takes it, and it is not a structural property
     // (track, tick, generated, selected, pitch, tpc) that only structural
     // operations may change.
@@ -26,21 +26,21 @@ struct PropInfo {
     bool link = false;
     // "position", "text", "appearance" or "none": how the property propagates
     // between a score and its parts.
-    base::String group;
+    loia::String group;
 };
 
 // One element type of the engine, named by its MSCX type name.
 struct TypeInfo {
-    base::String type;         // e.g. "Note"
-    base::Vec<PropInfo> props; // sorted by name; empty for a type whose getProperty answers nothing
+    loia::String type;         // e.g. "Note"
+    loia::Vec<PropInfo> props; // sorted by name; empty for a type whose getProperty answers nothing
 };
 
 // One score style.
 struct StyleInfo {
-    base::String name; // the Sid name, e.g. "pageWidth"
+    loia::String name; // the Sid name, e.g. "pageWidth"
     ValueKind kind = ValueKind::OPAQUE;
     Unit unit = Unit::NONE;
-    base::Vec<base::String> enum_tokens;
+    loia::Vec<loia::String> enum_tokens;
     Value default_value;
 };
 

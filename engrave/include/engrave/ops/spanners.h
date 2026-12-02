@@ -2,10 +2,10 @@
 
 #include <tuple>
 
-#include <base/optional.h>
-#include <base/string.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -24,10 +24,10 @@ namespace engrave {
 // A type the engine creates some other way (a tie, a glissando, a volta) is
 // InvalidArgument: AddTie is the tie's operation.
 struct AddSpanner {
-    base::String type;
+    loia::String type;
     Ref start;
     Ref end;
-    base::Vec<base::Pair<base::String, Value>> props;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
 struct MeasureEnd {
@@ -36,17 +36,17 @@ struct MeasureEnd {
 
 // Places a segment-anchored line through the trailing edge of an authored measure.
 struct AddSpannerToBarEnd {
-    base::String type;
+    loia::String type;
     Ref start;
     MeasureEnd end;
-    base::Vec<base::Pair<base::String, Value>> props;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
 // The bracket spans both named measures, even when they are the same measure.
 struct AddVolta {
     Ref first_measure;
     Ref last_measure;
-    base::Vec<int> endings;
+    loia::Vec<int> endings;
     bool closed = true;
 };
 
@@ -61,7 +61,7 @@ struct AddTie {
     Ref note;
     // An explicit destination must be a contiguous principal note of the same
     // pitch and track. Existing continuation ties lead to the source piece.
-    base::Optional<Ref> end_note;
+    loia::Optional<Ref> end_note;
 };
 
 // Divides every chord or rest from first to last into a tuplet of actual notes in

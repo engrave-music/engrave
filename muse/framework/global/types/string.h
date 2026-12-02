@@ -27,9 +27,9 @@
 #include <string_view>
 #include <vector>
 
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "bytearray.h"
 #include "containers.h"
@@ -294,7 +294,7 @@ struct String {
     static String from_utf16_be(const ByteArray &data);
 
     static String from_utf8(const char *str);
-    static String from_utf8(base::StrView str);
+    static String from_utf8(loia::StrView str);
     static String from_utf8(const ByteArray &data);
     ByteArray to_utf8() const;
 
@@ -303,7 +303,7 @@ struct String {
 
     static String from_std_string(const std::string &str);
     std::string to_std_string() const;
-    base::String to_base_string() const;
+    loia::String to_loia_string() const;
     std::u16string to_std_u16_string() const;
 
     std::u16string_view view() const noexcept { return data_; }
@@ -412,7 +412,7 @@ struct String {
 private:
     const std::u16string &const_str() const noexcept { return data_; }
 
-    void do_args(std::u16string &out, base::Span<const std::u16string_view> args) const;
+    void do_args(std::u16string &out, loia::Span<const std::u16string_view> args) const;
 
     std::u16string data_;
 };

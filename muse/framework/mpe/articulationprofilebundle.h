@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "internal/articulationprofilesrepository.h"
 #include "mpetypes.h"
@@ -9,7 +9,7 @@
 namespace muse::mpe {
 // Owner-thread lookup at first use; direct population needs no repository.
 struct ArticulationProfileBundle {
-    mutable base::Array<ArticulationsProfilePtr, static_cast<std::size_t>(SoundCategory::LAST)> profiles;
+    mutable loia::Array<ArticulationsProfilePtr, static_cast<std::size_t>(SoundCategory::LAST)> profiles;
     const ArticulationProfilesRepository *repository = nullptr;
 
     ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
@@ -23,6 +23,6 @@ struct ArticulationProfileBundle {
     }
 
 private:
-    mutable base::Array<bool, static_cast<std::size_t>(SoundCategory::LAST)> resolved_{};
+    mutable loia::Array<bool, static_cast<std::size_t>(SoundCategory::LAST)> resolved_{};
 };
 } // namespace muse::mpe

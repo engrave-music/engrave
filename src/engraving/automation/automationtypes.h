@@ -26,8 +26,8 @@
 #include <variant>
 #include <vector>
 
-#include <base/algo.h>
-#include <base/traits.h>
+#include <loia/algo.h>
+#include <loia/traits.h>
 
 #include "engraving/infrastructure/eid.h"
 #include "engraving/types/types.h"
@@ -126,8 +126,8 @@ struct AutomationCurveKey {
 
         return std::visit(
             [](const auto &s) {
-                using T = base::decay_t<decltype(s)>;
-                if constexpr (base::is_same_v<T, std::monostate>) {
+                using T = loia::decay_t<decltype(s)>;
+                if constexpr (loia::is_same_v<T, std::monostate>) {
                     return true;
                 } else {
                     return s.is_valid();
@@ -201,8 +201,8 @@ struct AutomationChanges {
     bool is_empty() const { return !is_full_reset && affected_keys.empty(); }
 
     void extend(utick_t from, utick_t to) {
-        tick_from = (tick_from < 0) ? from : base::min(tick_from, from);
-        tick_to = base::max(tick_to, to);
+        tick_from = (tick_from < 0) ? from : loia::min(tick_from, from);
+        tick_to = loia::max(tick_to, to);
     }
 
     void extend(const AutomationCurveKey &key, utick_t from, utick_t to) {

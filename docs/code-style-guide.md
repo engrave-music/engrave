@@ -15,32 +15,32 @@ Enforced by [.clang-tidy](../.clang-tidy):
 
 ## Basic Types
 
-Prefer the concise fixed-width and pointer-sized aliases from `<base/types.h>` (compiler built-in aliases with zero `<cstdint>` or `<cstddef>` include; also re-exported by `<base/traits.h>` and `base::types`):
+Prefer the concise fixed-width and pointer-sized aliases from `<loia/types.h>` (compiler built-in aliases with zero `<cstdint>` or `<cstddef>` include; also re-exported by `<loia/traits.h>` and `loia::types`):
 
 ```cpp
-#include <base/types.h>
+#include <loia/types.h>
 
-// Fixed-width, pointer-sized, and floating-point aliases in namespace base (and base::types):
-// base::i8, base::i16, base::i32, base::i64
-// base::u8, base::u16, base::u32, base::u64
-// base::isize, base::usize, base::iptr, base::uptr
-// base::f32, base::f64
+// Fixed-width, pointer-sized, and floating-point aliases in namespace loia (and loia::types):
+// loia::i8, loia::i16, loia::i32, loia::i64
+// loia::u8, loia::u16, loia::u32, loia::u64
+// loia::isize, loia::usize, loia::iptr, loia::uptr
+// loia::f32, loia::f64
 ```
 
-Use `engrave-music/base` (`@base`, `<base/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<vector>`, `<string>`, `<memory>`, `<format>`, `<charconv>`, `<cstdint>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
+Use `engrave-music/loia` (`@loia`, `<loia/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<vector>`, `<string>`, `<memory>`, `<format>`, `<charconv>`, `<cstdint>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
 
-- Views & sum types: `base::StrView` (`npos`-free; `find*`/`rfind*` return `base::Optional<base::usize>`), `base::Span`, `base::Array`, `base::Optional` (including `base::Optional<T&>` and niche-optimized `base::Optional<base::Box<T>>` / `base::Optional<base::FnRef<Sig>>`), `base::Expected` (including `base::Expected<T&, E>`; check `Optional<bool>` and `Expected<bool, E>` explicitly via `.has_value()` / `.is_ok()`), non-null `base::FnRef`, `base::Pair`, `base::Defer`.
-- Owned containers & pointers: `base::Vec<T>` (1.5× growth, `Vec::filled(count, val)`, `realloc`/`memmove` fast paths via `base::TriviallyRelocatable<T>`), `base::SmallVec<T, N>` (non-self-referential inline storage), `base::String` (24-byte non-self-referential SSO, `npos`-free, `String::repeated(ch, count)` / `append_repeated` / `assign_repeated`), non-null deep-`const` `base::Box<T>` (use 8-byte niche `base::Optional<base::Box<T>>` when nullable and `base::move(b).into_raw()` to release), backed by the centralized link-time allocator seam (`<base/alloc.h>`).
-- Formatting, charconv & concurrency: `base::format` / `base::format_to` / `base::StrBuf` (`consteval`-checked `<base/fmt.h>`), locale-independent `<base/charconv.h>` (`base::from_chars` / `base::from_chars_prefix` / `base::to_chars` / `base::append_chars` for radix `[2, 36]` integers and IEEE-754 floats with shortest round-trip and `base::FloatFormat::{General, Fixed, Scientific}`; keep `<charconv>` only for C99 hex floats in `muse::String::to_double` / `muse::AsciiStringView::to_double`), data-owning `base::Mutex<T>` (or `base::Mutex<void>`) with `base::MutexGuard<T>`, predicate-required `base::CondVar`, `base::OnceFlag`/`base::call_once`, auto-joining `base::Thread` with built-in `base::StopToken` (and `base::Thread::spawn_detached`), and `base::Duration`/`base::SteadyClock`/`base::SystemClock`/`base::SystemTime`.
-- Public `engrave/include/engrave/` headers use `@base` (`base::String`, `base::StrView`, `base::Vec`, `base::Span`, `base::u8`, `base::Optional`, `base::Expected`, `base::Box`, `<engrave/fn.h>`, `<engrave/fs.h>`) with no JSON, third-party container, or engine-internal leaks.
+- Views & sum types: `loia::StrView` (`npos`-free; `find*`/`rfind*` return `loia::Optional<loia::usize>`), `loia::Span`, `loia::Array`, `loia::Optional` (including `loia::Optional<T&>` and niche-optimized `loia::Optional<loia::Box<T>>` / `loia::Optional<loia::FnRef<Sig>>`), `loia::Expected` (including `loia::Expected<T&, E>`; check `Optional<bool>` and `Expected<bool, E>` explicitly via `.has_value()` / `.is_ok()`), non-null `loia::FnRef`, `loia::Pair`, `loia::Defer`.
+- Owned containers & pointers: `loia::Vec<T>` (1.5× growth, `Vec::filled(count, val)`, `realloc`/`memmove` fast paths via `loia::TriviallyRelocatable<T>`), `loia::SmallVec<T, N>` (non-self-referential inline storage), `loia::String` (24-byte non-self-referential SSO, `npos`-free, `String::repeated(ch, count)` / `append_repeated` / `assign_repeated`), non-null deep-`const` `loia::Box<T>` (use 8-byte niche `loia::Optional<loia::Box<T>>` when nullable and `loia::move(b).into_raw()` to release), backed by the centralized link-time allocator seam (`<loia/alloc.h>`).
+- Formatting, charconv & concurrency: `loia::format` / `loia::format_to` / `loia::StrBuf` (`consteval`-checked `<loia/fmt.h>`), locale-independent `<loia/charconv.h>` (`loia::from_chars` / `loia::from_chars_prefix` / `loia::to_chars` / `loia::append_chars` for radix `[2, 36]` integers and IEEE-754 floats with shortest round-trip and `loia::FloatFormat::{General, Fixed, Scientific}`; keep `<charconv>` only for C99 hex floats in `muse::String::to_double` / `muse::AsciiStringView::to_double`), data-owning `loia::Mutex<T>` (or `loia::Mutex<void>`) with `loia::MutexGuard<T>`, predicate-required `loia::CondVar`, `loia::OnceFlag`/`loia::call_once`, auto-joining `loia::Thread` with built-in `loia::StopToken` (and `loia::Thread::spawn_detached`), and `loia::Duration`/`loia::SteadyClock`/`loia::SystemClock`/`loia::SystemTime`.
+- Public `engrave/include/engrave/` headers use `@loia` (`loia::String`, `loia::StrView`, `loia::Vec`, `loia::Span`, `loia::u8`, `loia::Optional`, `loia::Expected`, `loia::Box`, `<engrave/fn.h>`, `<engrave/fs.h>`) with no JSON, third-party container, or engine-internal leaks.
 
 ## Structs and Data Layout
 
 Always use `struct`, do not use `class` for custom types. This avoids `public:` boilerplate in struct definitions and inheritance lists.
 
 - **Separate data from behavior**: Keep data as plain `struct` definitions with free functions or focused systems rather than monolithic stateful OOP hierarchies.
-- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership (`base::Box<T>`) or flat storage works. Avoid copies on hot paths by passing views (`base::StrView`, `base::Span`) or references.
-- **Data-oriented layout, relocatability, and typed pools**: Prefer homogeneous contiguous typed pools (`base::Vec<T>`, `base::SmallVec<T, N>`, or `muse::SlabPool` when pointer stability is required) referenced by compact integer indices, spans, or tagged handles — over both pointer-chasing node graphs and heterogeneous polymorphic arrays (`std::vector<std::variant<...>>` or `std::vector<dyn::Box<...>>`). Plain Rule-of-Zero aggregates automatically propagate `base::TriviallyRelocatable<T>` from their fields; custom non-self-referential owning types can opt in safely via `using trivially_relocatable_self = MyType;` or specializing `base::IsTriviallyRelocatable<MyType>`.
+- **Owned value semantics**: Value types own their data. Do not add copy-on-write wrappers, reference-counted buffers, or `std::shared_ptr` ownership graphs where single ownership (`loia::Box<T>`) or flat storage works. Avoid copies on hot paths by passing views (`loia::StrView`, `loia::Span`) or references.
+- **Data-oriented layout, relocatability, and typed pools**: Prefer homogeneous contiguous typed pools (`loia::Vec<T>`, `loia::SmallVec<T, N>`, or `muse::SlabPool` when pointer stability is required) referenced by compact integer indices, spans, or tagged handles — over both pointer-chasing node graphs and heterogeneous polymorphic arrays (`std::vector<std::variant<...>>` or `std::vector<dyn::Box<...>>`). Plain Rule-of-Zero aggregates automatically propagate `loia::TriviallyRelocatable<T>` from their fields; custom non-self-referential owning types can opt in safely via `using trivially_relocatable_self = MyType;` or specializing `loia::IsTriviallyRelocatable<MyType>`.
 
 ## Polymorphism and Callables
 
@@ -51,17 +51,17 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
 - **Closed sum types via `std::variant`**: Use `std::variant` only for genuine sum-type payloads where the set of alternatives is small and closed and callers mainly add new operations (such as wire DTOs, command/AST nodes, or small cold metadata unions). Avoid `std::vector<std::variant<...>>` for hot-path or large domain stores, and avoid pulling wide variants into widely included headers because every consumer inherits all alternative definitions.
 - **Single-signature callables**:
   - **Non-storing inline callbacks**: When a callback does not cross a compilation boundary and is not stored, prefer a template parameter (`template <class Fn>`).
-  - **Non-owning synchronous callbacks**: Use non-null `muse::FnRef<Sig>` (`"global/fn.h"`) internally or `engrave::FnRef<Sig>` (`<engrave/fn.h>`) in public APIs — a 16-byte trivially copyable view with zero heap allocation and no `<dyn/dyn.h>` include. Wrap optional callbacks in 16-byte niche-optimized `base::Optional<FnRef<Sig>> = base::nullopt`.
-  - **Owning stored callbacks**: Use `base::UniqueFn<Sig>` (`<base/unique_fn.h>`, aliased as `muse::UniqueFn<Sig>` in `"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers rely only on `@base` (including `<engrave/fn.h>`), `<engrave/fs.h>` (with Windows UTF-16 helpers isolated in `<engrave/fs_win32.h>`), and minimal standard vocabulary (`std::variant`, `std::tuple`, `std::error_code`) — never `std::function`, `<filesystem>`, JSON, or third-party container headers.
+  - **Non-owning synchronous callbacks**: Use non-null `muse::FnRef<Sig>` (`"global/fn.h"`) internally or `engrave::FnRef<Sig>` (`<engrave/fn.h>`) in public APIs — a 16-byte trivially copyable view with zero heap allocation and no `<dyn/dyn.h>` include. Wrap optional callbacks in 16-byte niche-optimized `loia::Optional<FnRef<Sig>> = loia::nullopt`.
+  - **Owning stored callbacks**: Use `loia::UniqueFn<Sig>` (`<loia/unique_fn.h>`, aliased as `muse::UniqueFn<Sig>` in `"global/unique_fn.h"`) instead of `std::function` — self-contained with 32-byte SBO and no `<dyn/dyn.h>` include. Public `engrave/include/engrave/` headers rely only on `@loia` (including `<engrave/fn.h>`), `<engrave/fs.h>` (with Windows UTF-16 helpers isolated in `<engrave/fs_win32.h>`), and minimal standard vocabulary (`std::variant`, `std::tuple`, `std::error_code`) — never `std::function`, `<filesystem>`, JSON, or third-party container headers.
 
 ## Containers and JSON
 
 - **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use the thin internal vocabulary headers under `muse/framework/global/` instead of including third-party container headers directly:
-  - `muse::HashMap`, `muse::HashSet`, `muse::SegmentedHashMap`, `muse::SegmentedHashSet`, and `muse::Hash` (`"global/hashmap.h"`, backed by `ankerl::unordered_dense`) for lookup-only data (`base::String` and `std::string` keys support transparent `base::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
+  - `muse::HashMap`, `muse::HashSet`, `muse::SegmentedHashMap`, `muse::SegmentedHashSet`, and `muse::Hash` (`"global/hashmap.h"`, backed by `ankerl::unordered_dense`) for lookup-only data (`loia::String` and `std::string` keys support transparent `loia::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
   - `muse::BTreeMap`, `muse::BTreeSet`, `muse::BTreeMultiMap`, `muse::BTreeMultiSet` (`"global/btree.h"`, backed by `gtl::btree_*` with `gtl::Less<Key>` default comparator for transparent lookup and three-way comparisons) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign`).
-  - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `base::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
-  - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `base::Vec<base::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
-- **JSON via `<base/json.h>` and `<base/json_reflect.h>`**: Prefer reflected structs (`base::from_json` / `base::to_json`, `JsonMeta`, `JsonNullPolicy::Reject` / `json_reject_null`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `base::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `base::JsonReader` / `base::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `base::String` when strings or keys are inspected transiently rather than owned). Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
+  - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `loia::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
+  - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `loia::Vec<loia::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
+- **JSON via `<loia/json.h>` and `<loia/json_reflect.h>`**: Prefer reflected structs (`loia::from_json` / `loia::to_json`, `JsonMeta`, `JsonNullPolicy::Reject` / `json_reject_null`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `loia::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `loia::JsonReader` / `loia::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `loia::String` when strings or keys are inspected transiently rather than owned). Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
 - **No Boost**: Do not introduce Boost dependencies.
 
 ## Headers
@@ -78,7 +78,7 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 #include <string_view>
 
 // 3. Third-party headers
-#include <base/json.h>
+#include <loia/json.h>
 #include <dyn/dyn.h>
 
 // 4. Project headers (muse/..., engraving/..., engrave/...)
@@ -89,10 +89,10 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 
 ## Unused Values, Assertions, and Error Handling
 
-- **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `base::ignore = expr;` (or `std::ignore = expr;` when `<tuple>` is already included), never `(void)` casts.
+- **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `loia::ignore = expr;` (or `std::ignore = expr;` when `<tuple>` is already included), never `(void)` casts.
 - **Assertions and panic**: Use `<cassert>` `assert(...)` for internal preconditions checked in debug builds, `std::unreachable()` for impossible branches, and small local `check(condition, message)` / `panic(message)` helpers for invariants that must stay checked in release builds.
 - **Error handling**: Distinguish the 3 kinds of failures by asking who can act on the failure:
-  - **Expected failures** (invalid arguments, malformed score/JSON input, unknown IDs, resource limits): the immediate caller acts on it — return `base::Expected` (`Result<T>`), never throw.
+  - **Expected failures** (invalid arguments, malformed score/JSON input, unknown IDs, resource limits): the immediate caller acts on it — return `loia::Expected` (`Result<T>`), never throw.
   - **Rare failures** (unexpected OS failures or internal store limits whose only sensible handler is a distant recovery boundary): throw a runtime exception.
   - **Fatal failures** (owner-thread or global-invariant corruption): no caller can recover — terminate or panic.
 

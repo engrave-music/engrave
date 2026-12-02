@@ -2,13 +2,13 @@
 
 #include <variant>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include <engrave/error.h>
 #include <engrave/fn.h>
@@ -26,7 +26,7 @@ enum struct AudioFormat {
     MP3,  // 128 kbps
 };
 
-base::StrView to_string(AudioFormat format) noexcept;
+loia::StrView to_string(AudioFormat format) noexcept;
 
 // One track's mix values, in the score's audiosettings.json representation.
 struct AudioMix {
@@ -39,36 +39,36 @@ struct AudioMix {
 // One playback track of the selected score, in the order the engine plays and
 // AudioOptions names them.
 struct AudioTrackInfo {
-    base::i32 track = 0; // the value AudioTrackOptions::track uses
-    base::String part_id;
-    base::String instrument_id;
-    base::String part_name;
-    base::String instrument_name;
+    loia::i32 track = 0; // the value AudioTrackOptions::track uses
+    loia::String part_id;
+    loia::String instrument_id;
+    loia::String part_name;
+    loia::String instrument_name;
     bool chord_symbols = false; // the part's chord-symbol pseudo track, always muted
     AudioMix mix;               // the document's default for this track
 };
 
 struct AudioTracks {
-    base::Vec<AudioTrackInfo> tracks;
+    loia::Vec<AudioTrackInfo> tracks;
     AudioMix master; // the document's default master volume and balance
 };
 
 // Which SoundFont a track plays: nothing for the Engine's default (the first of
 // current SoundFont list), an index into that list, a current file's stem, or
 // its path from Engine::capabilities() encoded as UTF-8 with '/' separators.
-using SoundFontSelection = std::variant<std::monostate, base::i32, base::String>;
+using SoundFontSelection = std::variant<std::monostate, loia::i32, loia::String>;
 
 // One track's overrides. A field that is unset keeps the document's default, as
 // audio_tracks reports it.
 struct AudioTrackOptions {
-    base::i32 track = 0;
-    base::Optional<double> volume_db;
-    base::Optional<double> balance;
-    base::Optional<bool> mute;
-    base::Optional<bool> solo;
+    loia::i32 track = 0;
+    loia::Optional<double> volume_db;
+    loia::Optional<double> balance;
+    loia::Optional<bool> mute;
+    loia::Optional<bool> solo;
     SoundFontSelection soundfont;
     // Reserved: selecting a preset is not supported and answers Unsupported.
-    base::String preset;
+    loia::String preset;
 };
 
 struct AudioOptions {
@@ -77,19 +77,19 @@ struct AudioOptions {
     // Encoder settings; 0 keeps the format's default. bitrate_kbps applies to
     // Opus and MP3 (32..512); bit_depth to WAV (16, 24 or 32) and FLAC
     // (16 or 24).
-    base::i32 bitrate_kbps = 0;
-    base::i32 bit_depth = 0;
+    loia::i32 bitrate_kbps = 0;
+    loia::i32 bit_depth = 0;
     bool use_repeats = true;
-    base::Optional<double> master_volume_db;
-    base::Optional<double> master_balance;
-    base::Vec<AudioTrackOptions> tracks;
+    loia::Optional<double> master_volume_db;
+    loia::Optional<double> master_balance;
+    loia::Vec<AudioTrackOptions> tracks;
     // The Muse Reverb aux return; the send is 0..1 and defaults to the 0.30
     // desktop mixes use. With the reverb off the render is the dry mix.
     bool reverb = true;
     double reverb_send = 0.30;
     // 0 takes the Engine's rate, which EngineOptions::audio_sample_rate fixed;
     // any other value must equal it, and is Unsupported when it does not.
-    base::i32 sample_rate = 0;
+    loia::i32 sample_rate = 0;
     // Hard limits on the seekable intermediate encoded file. max_bytes limits
     // its final extent (and therefore bytes sent to the sink); max_write_bytes
     // separately counts every successful write, including header rewrites.
@@ -99,24 +99,24 @@ struct AudioOptions {
     // tail. The engine renders stereo at sample_rate: WAV grows with rate and
     // bit depth; FLAC also depends on compressibility; lossy formats depend on
     // bitrate, packet/container overhead and the encoder's final flush.
-    base::Optional<base::u64> max_bytes;
-    base::Optional<base::u64> max_write_bytes;
+    loia::Optional<loia::u64> max_bytes;
+    loia::Optional<loia::u64> max_write_bytes;
     // Same callback contract as CaptureOptions: owner thread, no reentry;
     // exceptions propagate. Polled during setup, then per synthesis block (and
     // about every millisecond while tracks synthesize in parallel) and
     // encoded-file write, including finalization. No sink is called when
     // cancellation is observed. prepare_audio polls it during setup only;
     // PreparedAudio::run takes its own callback.
-    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
+    loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
 };
 
 // Receives the finished encoded stream in chunks after the intermediate file has
 // been finalized. An exception thrown by the sink reaches the caller.
-using ByteSink = FnRef<void(base::Span<const base::u8> chunk)>;
+using ByteSink = FnRef<void(loia::Span<const loia::u8> chunk)>;
 
 struct AudioRenderResult {
-    base::u64 bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
-    base::u64 frames = 0; // sample frames the engine rendered
+    loia::u64 bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
+    loia::u64 frames = 0; // sample frames the engine rendered
     double seconds = 0.0; // the encoded span: play time plus the 3 s tail
 };
 
@@ -146,16 +146,16 @@ struct PreparedAudio {
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
     // Document; its exceptions propagate after cleanup.
-    Result<AudioRenderResult> run(base::StrView output_path, base::Optional<FnRef<bool()>> cancelled = base::nullopt);
+    Result<AudioRenderResult> run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt);
 
     // Document::revision() when prepare_audio ran.
-    base::u64 source_revision() const noexcept;
+    loia::u64 source_revision() const noexcept;
 
 private:
     friend struct Document;
     struct Impl;
-    explicit PreparedAudio(base::Box<Impl> impl) noexcept;
-    base::Optional<base::Box<Impl>> impl_;
+    explicit PreparedAudio(loia::Box<Impl> impl) noexcept;
+    loia::Optional<loia::Box<Impl>> impl_;
 };
 
 } // namespace engrave

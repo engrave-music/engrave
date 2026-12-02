@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <exception>
 
-#include <base/optional.h>
+#include <loia/optional.h>
 
 #include "global/fn.h"
 
@@ -14,11 +14,11 @@ namespace muse::io {
 // deliberately conservative; a stopped budget never invokes a callback again.
 struct WriteBudget {
     enum class Failure { NONE, LIMIT, CANCELLED };
-    base::Optional<std::uint64_t> output;
-    base::Optional<std::uint64_t> working;
-    base::Optional<std::uint64_t> archive_entry;
+    loia::Optional<std::uint64_t> output;
+    loia::Optional<std::uint64_t> working;
+    loia::Optional<std::uint64_t> archive_entry;
     std::uint64_t archive_written = 0;
-    base::Optional<muse::FnRef<bool() const>> cancelled = base::nullopt;
+    loia::Optional<muse::FnRef<bool() const>> cancelled = loia::nullopt;
     std::uint64_t charged = 0;
     Failure failure = Failure::NONE;
     std::exception_ptr callback_error;

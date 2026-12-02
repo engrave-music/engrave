@@ -22,7 +22,7 @@
 #ifndef MUSE_GLOBAL_FLAGS_H
 #define MUSE_GLOBAL_FLAGS_H
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 namespace muse {
 struct Flag {
@@ -46,10 +46,10 @@ template <typename Enum>
 struct Flags {
 private:
     static_assert(sizeof(Enum) <= sizeof(int));
-    static_assert(base::is_enum_v<Enum>);
+    static_assert(loia::is_enum_v<Enum>);
 
 public:
-    typedef base::conditional_t<base::is_unsigned_v<base::underlying_type_t<Enum>>, unsigned int, signed int> Int;
+    typedef loia::conditional_t<loia::is_unsigned_v<loia::underlying_type_t<Enum>>, unsigned int, signed int> Int;
 
     typedef Enum enum_type;
 

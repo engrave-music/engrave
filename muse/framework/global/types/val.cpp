@@ -25,8 +25,8 @@
 #include <limits>
 #include <string_view>
 
-#include <base/charconv.h>
-#include <base/utility.h>
+#include <loia/charconv.h>
+#include <loia/utility.h>
 
 #include "log.h"
 
@@ -35,7 +35,7 @@ using namespace muse;
 static const std::string val_true("true");
 static const std::string val_false("false");
 
-ValMapBox::ValMapBox() : ptr(base::make_box<ValMap>()) {}
+ValMapBox::ValMapBox() : ptr(loia::make_box<ValMap>()) {}
 
 ValMapBox ValMapBox::from_map(const ValMap &map) {
     ValMapBox box;
@@ -43,13 +43,13 @@ ValMapBox ValMapBox::from_map(const ValMap &map) {
     return box;
 }
 
-ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? base::make_box<ValMap>(**other.ptr) : base::make_box<ValMap>()) {}
+ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? loia::make_box<ValMap>(**other.ptr) : loia::make_box<ValMap>()) {}
 
 ValMapBox::ValMapBox(ValMapBox &&) noexcept = default;
 
 ValMapBox &ValMapBox::operator=(const ValMapBox &other) {
     if (this != &other) {
-        ptr = other.ptr ? base::make_box<ValMap>(**other.ptr) : base::make_box<ValMap>();
+        ptr = other.ptr ? loia::make_box<ValMap>(**other.ptr) : loia::make_box<ValMap>();
     }
     return *this;
 }
@@ -215,9 +215,9 @@ static std::string double_to_string(double n, int prec = 6) {
     if (prec < 0) {
         return {};
     }
-    base::StrBuf out;
-    base::append_chars(out, n, base::FloatFormat::Fixed, prec);
-    base::StrView s = out.view();
+    loia::StrBuf out;
+    loia::append_chars(out, n, loia::FloatFormat::Fixed, prec);
+    loia::StrView s = out.view();
     if (s.empty()) {
         return {};
     }
@@ -382,9 +382,9 @@ static int hex_digit(char c) {
     return -1;
 }
 
-static base::Optional<std::string> unquote(base::StrView token) {
+static loia::Optional<std::string> unquote(loia::StrView token) {
     if (token.size() < 2 || token.front() != '"') {
-        return base::nullopt;
+        return loia::nullopt;
     }
 
     std::string result;
@@ -403,18 +403,18 @@ static base::Optional<std::string> unquote(base::StrView token) {
                 case 't': result.push_back('\t'); break;
                 case 'u': {
                     if (i + 4 >= token.size()) {
-                        return base::nullopt;
+                        return loia::nullopt;
                     }
                     int code = 0;
                     for (int h = 0; h < 4; ++h) {
                         const int digit = hex_digit(token[i + 1 + h]);
                         if (digit < 0) {
-                            return base::nullopt;
+                            return loia::nullopt;
                         }
                         code = (code << 4) | digit;
                     }
                     if (code >= 0xd800 && code <= 0xdfff) {
-                        return base::nullopt;
+                        return loia::nullopt;
                     }
                     if (code < 0x80) {
                         result.push_back(static_cast<char>(code));
@@ -429,7 +429,7 @@ static base::Optional<std::string> unquote(base::StrView token) {
                     i += 4;
                     break;
                 }
-                default: return base::nullopt;
+                default: return loia::nullopt;
             }
             escaped = false;
             continue;
@@ -440,13 +440,13 @@ static base::Optional<std::string> unquote(base::StrView token) {
         }
         if (c == '"') {
             if (i != token.size() - 1) {
-                return base::nullopt;
+                return loia::nullopt;
             }
             return result;
         }
         result.push_back(c);
     }
-    return base::nullopt;
+    return loia::nullopt;
 }
 
 //! NOTE Quoted text is not structural: commas, colons and brackets inside it are data.
@@ -484,7 +484,7 @@ bool ValJson::to_string(const ValList &list, std::string &str) {
         }
     }
     out.push_back(']');
-    str = base::move(out);
+    str = loia::move(out);
     return true;
 }
 
@@ -502,7 +502,7 @@ bool ValJson::to_string(const ValMap &map, std::string &str) {
         sep = ", ";
     }
     out.push_back('}');
-    str = base::move(out);
+    str = loia::move(out);
     return true;
 }
 
@@ -510,7 +510,7 @@ bool ValJson::from_string(const std::string &str, ValList &list) { return parse_
 
 bool ValJson::from_string(const std::string &str, ValMap &map) { return parse_map(str, map); }
 
-base::StrView ValJson::trim(base::StrView str) {
+loia::StrView ValJson::trim(loia::StrView str) {
     while (!str.empty() && std::isspace(static_cast<unsigned char>(str.front()))) {
         str.remove_prefix(1);
     }
@@ -520,7 +520,7 @@ base::StrView ValJson::trim(base::StrView str) {
     return str;
 }
 
-bool ValJson::is_integer_token(base::StrView str) {
+bool ValJson::is_integer_token(loia::StrView str) {
     if (str.empty()) {
         return false;
     }
@@ -536,7 +536,7 @@ bool ValJson::is_integer_token(base::StrView str) {
     return true;
 }
 
-bool ValJson::is_double_token(base::StrView str) {
+bool ValJson::is_double_token(loia::StrView str) {
     if (str.empty()) {
         return false;
     }
@@ -556,7 +556,7 @@ bool ValJson::is_double_token(base::StrView str) {
     return has_dot && has_digit;
 }
 
-bool ValJson::split_top_level(base::StrView str, base::Vec<base::StrView> &out) {
+bool ValJson::split_top_level(loia::StrView str, loia::Vec<loia::StrView> &out) {
     out.clear();
     if (str.empty()) {
         return true;
@@ -592,11 +592,11 @@ bool ValJson::split_top_level(base::StrView str, base::Vec<base::StrView> &out) 
     return true;
 }
 
-base::Optional<base::usize> ValJson::top_level_colon(base::StrView str) {
+loia::Optional<loia::usize> ValJson::top_level_colon(loia::StrView str) {
     int depth = 0;
     bool in_string = false;
     bool escaped = false;
-    for (base::usize i = 0; i < str.size(); ++i) {
+    for (loia::usize i = 0; i < str.size(); ++i) {
         const char c = str[i];
         if (skip_quoted(in_string, escaped, c)) {
             continue;
@@ -605,26 +605,26 @@ base::Optional<base::usize> ValJson::top_level_colon(base::StrView str) {
             ++depth;
         } else if (c == ']' || c == '}') {
             if (depth == 0) {
-                return base::nullopt;
+                return loia::nullopt;
             }
             --depth;
         } else if (c == ':' && depth == 0) {
             return i;
         }
     }
-    return base::nullopt;
+    return loia::nullopt;
 }
 
-base::Optional<Val> ValJson::parse_value(base::StrView token) {
+loia::Optional<Val> ValJson::parse_value(loia::StrView token) {
     token = trim(token);
     if (token.empty()) {
-        return base::nullopt;
+        return loia::nullopt;
     }
 
     if (token.front() == '"') {
         auto text = unquote(token);
         if (!text) {
-            return base::nullopt;
+            return loia::nullopt;
         }
         return Val(*text);
     }
@@ -632,7 +632,7 @@ base::Optional<Val> ValJson::parse_value(base::StrView token) {
     if (token.front() == '[') {
         ValList list;
         if (!parse_list(token, list)) {
-            return base::nullopt;
+            return loia::nullopt;
         }
         return Val(list);
     }
@@ -640,7 +640,7 @@ base::Optional<Val> ValJson::parse_value(base::StrView token) {
     if (token.front() == '{') {
         ValMap map;
         if (!parse_map(token, map)) {
-            return base::nullopt;
+            return loia::nullopt;
         }
         return Val(map);
     }
@@ -658,7 +658,7 @@ base::Optional<Val> ValJson::parse_value(base::StrView token) {
             size_t consumed = 0;
             const long long value = std::stoll(text, &consumed);
             if (consumed != text.size()) {
-                return base::nullopt;
+                return loia::nullopt;
             }
             if (value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max()) {
                 return Val(static_cast<int>(value));
@@ -674,7 +674,7 @@ base::Optional<Val> ValJson::parse_value(base::StrView token) {
             size_t consumed = 0;
             const double value = std::stod(text, &consumed);
             if (consumed != text.size()) {
-                return base::nullopt;
+                return loia::nullopt;
             }
             return Val(value);
         } catch (const std::exception &) {
@@ -685,20 +685,20 @@ base::Optional<Val> ValJson::parse_value(base::StrView token) {
     return Val(text);
 }
 
-bool ValJson::parse_list(base::StrView str, ValList &list) {
+bool ValJson::parse_list(loia::StrView str, ValList &list) {
     str = trim(str);
     if (str.size() < 2 || str.front() != '[' || str.back() != ']') {
         return false;
     }
 
-    base::Vec<base::StrView> parts;
+    loia::Vec<loia::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
 
     ValList result;
     result.reserve(parts.size());
-    for (const base::StrView part : parts) {
+    for (const loia::StrView part : parts) {
         auto value = parse_value(part);
         if (!value) {
             return false;
@@ -706,30 +706,30 @@ bool ValJson::parse_list(base::StrView str, ValList &list) {
         result.push_back(*value);
     }
 
-    list = base::move(result);
+    list = loia::move(result);
     return true;
 }
 
-bool ValJson::parse_map(base::StrView str, ValMap &map) {
+bool ValJson::parse_map(loia::StrView str, ValMap &map) {
     str = trim(str);
     if (str.size() < 2 || str.front() != '{' || str.back() != '}') {
         return false;
     }
 
-    base::Vec<base::StrView> parts;
+    loia::Vec<loia::StrView> parts;
     if (!split_top_level(trim(str.substr(1, str.size() - 2)), parts)) {
         return false;
     }
 
     ValMap result;
-    for (const base::StrView part : parts) {
-        const base::StrView entry = trim(part);
+    for (const loia::StrView part : parts) {
+        const loia::StrView entry = trim(part);
         const auto colon = top_level_colon(entry);
         if (!colon) {
             return false;
         }
 
-        const base::StrView raw_key = trim(entry.substr(0, *colon));
+        const loia::StrView raw_key = trim(entry.substr(0, *colon));
         if (raw_key.empty()) {
             return false;
         }
@@ -739,7 +739,7 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
             if (!parsed_key) {
                 return false;
             }
-            key = base::move(*parsed_key);
+            key = loia::move(*parsed_key);
         } else {
             key.assign(raw_key.data(), raw_key.size());
         }
@@ -748,9 +748,9 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
         if (!value) {
             return false;
         }
-        result[base::move(key)] = *value;
+        result[loia::move(key)] = *value;
     }
 
-    map = base::move(result);
+    map = loia::move(result);
     return true;
 }

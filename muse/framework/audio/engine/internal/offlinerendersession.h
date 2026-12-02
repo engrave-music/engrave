@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/time.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/time.h>
+#include <loia/vec.h>
 
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
@@ -59,14 +59,14 @@ struct OfflineRenderSession {
     std::size_t track_count() const noexcept { return tracks_.size(); }
 private:
     struct Slot {
-        base::Vec<float> buffer;
+        loia::Vec<float> buffer;
         bool processed = false;
         bool silent = true;
     };
 
     struct Track {
-        base::Optional<base::Box<FluidTrackSource>> source;
-        base::Vec<base::Box<fx::ReverbProcessor>> effects;
+        loia::Optional<loia::Box<FluidTrackSource>> source;
+        loia::Vec<loia::Box<fx::ReverbProcessor>> effects;
         OfflineControl control;
         OfflineSignal signal;
         AuxSendsParams sends;
@@ -88,7 +88,7 @@ private:
     OfflineRenderSettings config_;
     muse::UniqueFn<void(const midi::Event &) const> sink_;
     OutputSpec spec_;
-    base::Vec<Track> tracks_;
+    loia::Vec<Track> tracks_;
     Track reverb_;
     // Aux 2 has no input, effects or sends; retain its cancellation checkpoint.
     bool has_reverb_ = false;
@@ -98,8 +98,8 @@ private:
     TrackId last_id_ = ::muse::audio::master_track_id;
     WorkerPool *pool_ = nullptr;
     std::size_t threads_ = 1;
-    base::Optional<std::size_t> granted_workers_;
-    base::Vec<std::size_t> order_;
+    loia::Optional<std::size_t> granted_workers_;
+    loia::Vec<std::size_t> order_;
     // The slot the next process() mixes.
     int slot_ = 0;
     // Parameters of the block on the pool. Set before a block starts and read by its tasks.
@@ -116,6 +116,6 @@ private:
     const BlockTask block_task_{this};
     // Non-zero while a prefetched block of that size has started and not been finished.
     samples_t prefetched_frames_ = 0;
-    base::TimePoint prefetch_start_{};
+    loia::TimePoint prefetch_start_{};
 };
 } // namespace muse::audio::engine

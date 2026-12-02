@@ -4,31 +4,31 @@
 #include <memory>
 #include <stdexcept>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/thread.h>
-#include <base/utility.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/thread.h>
+#include <loia/utility.h>
 
 #include "draw/internal/fontsengine.h"
 
 namespace music {
 struct RuntimeFontsOwner {
-    base::ThreadId owner = base::this_thread::id();
+    loia::ThreadId owner = loia::this_thread::id();
     bool installed = true;
 
     void check() const {
         if (!installed) {
             throw std::runtime_error("Runtime font services are not installed");
         }
-        if (base::this_thread::id() != owner) {
+        if (loia::this_thread::id() != owner) {
             throw std::runtime_error("Runtime font services called from a non-owner thread");
         }
     }
 };
 
 struct RuntimeFontsEngine {
-    RuntimeFontsEngine(const RuntimeFontsOwner &owner, std::shared_ptr<void> cache_store, base::Box<muse::draw::FontsEngine> engine)
-        : owner_(owner), cache_store_(base::move(cache_store)), engine_(base::move(engine)) {}
+    RuntimeFontsEngine(const RuntimeFontsOwner &owner, std::shared_ptr<void> cache_store, loia::Box<muse::draw::FontsEngine> engine)
+        : owner_(owner), cache_store_(loia::move(cache_store)), engine_(loia::move(engine)) {}
 
     ~RuntimeFontsEngine() {
         engine_.reset();
@@ -38,7 +38,7 @@ struct RuntimeFontsEngine {
     // The caller has already checked ownership and prepared the new engine.
     // Replacing the engine drops every upstream cached face, so replacements
     // and reactivations cannot keep using the old face.
-    void set_engine(base::Optional<base::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = base::move(engine); }
+    void set_engine(loia::Optional<loia::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = loia::move(engine); }
 
     // The render cache is optional (FontRenderCache is a no-op without a
     // directory); forward it so a caller can opt in.
@@ -104,6 +104,6 @@ private:
 
     const RuntimeFontsOwner &owner_;
     std::shared_ptr<void> cache_store_;
-    base::Optional<base::Box<muse::draw::FontsEngine>> engine_;
+    loia::Optional<loia::Box<muse::draw::FontsEngine>> engine_;
 };
 } // namespace music

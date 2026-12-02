@@ -23,7 +23,7 @@
 
 #include <vector>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../dom/property.h"
 #include "../types/propertyvalue.h"
@@ -50,7 +50,7 @@ public:
         inline PType value_type() const { return default_value.type(); }
     };
 
-    static const base::Array<StyleValue, size_t(Sid::STYLES)> style_values;
+    static const loia::Array<StyleValue, size_t(Sid::STYLES)> style_values;
 
     static double default_smufl_point_size();
 };

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <base/sync.h>
-#include <base/time.h>
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/sync.h>
+#include <loia/time.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 namespace muse {
 // A coordinator's bounded wait for state guarded by an external mutex: it
@@ -21,8 +21,8 @@ struct PollWait {
 
     // `guard` must hold `mutex`; it is released during the wait and re-locked before returning.
     template <class T, class Pred>
-        requires((!base::is_void_v<T> && base::Invocable<Pred &, const T &>) || base::Invocable<Pred &>)
-    void wait([[maybe_unused]] base::Mutex<T> &mutex, base::MutexGuard<T> &guard, Pred &&pred) {
+        requires((!loia::is_void_v<T> && loia::Invocable<Pred &, const T &>) || loia::Invocable<Pred &>)
+    void wait([[maybe_unused]] loia::Mutex<T> &mutex, loia::MutexGuard<T> &guard, Pred &&pred) {
 #ifdef _WIN32
         if (event_) {
             if (eval_pred(guard, pred)) return;
@@ -32,20 +32,20 @@ struct PollWait {
             return;
         }
 #endif
-        base::ignore = cv_.wait_for(guard, base::Duration::ms(1), base::forward<Pred>(pred));
+        loia::ignore = cv_.wait_for(guard, loia::Duration::ms(1), loia::forward<Pred>(pred));
     }
 private:
 #ifdef _WIN32
     template <class T, class Pred>
-    static bool eval_pred(const base::MutexGuard<T> &guard, Pred &pred) {
-        if constexpr (!base::is_void_v<T>) {
-            if constexpr (base::Invocable<Pred &, const T &>) {
-                return static_cast<bool>(base::invoke(pred, *guard));
+    static bool eval_pred(const loia::MutexGuard<T> &guard, Pred &pred) {
+        if constexpr (!loia::is_void_v<T>) {
+            if constexpr (loia::Invocable<Pred &, const T &>) {
+                return static_cast<bool>(loia::invoke(pred, *guard));
             } else {
-                return static_cast<bool>(base::invoke(pred));
+                return static_cast<bool>(loia::invoke(pred));
             }
         } else {
-            return static_cast<bool>(base::invoke(pred));
+            return static_cast<bool>(loia::invoke(pred));
         }
     }
 
@@ -56,6 +56,6 @@ private:
     // condition variable.
     void *event_ = nullptr, *timer_ = nullptr;
 #endif
-    base::CondVar cv_;
+    loia::CondVar cv_;
 };
 } // namespace muse

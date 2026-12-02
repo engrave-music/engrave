@@ -6,10 +6,10 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include <base/box.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -46,7 +46,7 @@ struct SlabPool {
     }
 
     template <typename... Args>
-    base::Pair<std::uint32_t, T *> emplace(Owner *owner, Args &&...args) {
+    loia::Pair<std::uint32_t, T *> emplace(Owner *owner, Args &&...args) {
         assert(owner);
         const auto slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
@@ -71,7 +71,7 @@ struct SlabPool {
             }
         } guard{*this, chunk, local, slot, storage};
 
-        T *ptr = base::construct_at(reinterpret_cast<T *>(storage.bytes), base::forward<Args>(args)...);
+        T *ptr = loia::construct_at(reinterpret_cast<T *>(storage.bytes), loia::forward<Args>(args)...);
         guard.constructed = true;
         chunk.meta[local].owner = owner;
         chunk.live_mask |= bit(local);
@@ -95,7 +95,7 @@ struct SlabPool {
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
         assert(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
-        base::destroy_at(ptr);
+        loia::destroy_at(ptr);
         assert(in_flight_count_ > 0);
         --in_flight_count_;
         auto &storage = chunk.storage[local];
@@ -107,7 +107,7 @@ struct SlabPool {
     // The callback must detach the passed owner. It may also erase, emplace, or release chunks once empty.
     // Insertions into already visited chunks are left for another pass.
     template <typename Fn>
-    void drain_owners(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &>) {
+    void drain_owners(Fn &&fn) noexcept(loia::is_nothrow_invocable_v<Fn &, Owner &>) {
         if (empty()) return;
         for (std::size_t i = 0; i < chunks_.size(); ++i) {
             while (i < chunks_.size() && chunks_[i]->live_mask != 0) {
@@ -119,16 +119,16 @@ struct SlabPool {
 
     // Callbacks can modify payloads. Membership must stay fixed during iteration.
     template <typename Fn>
-    void for_each_live(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
-        for_each_live_slot([&](Chunk &chunk, std::size_t local) noexcept(base::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
+    void for_each_live(Fn &&fn) noexcept(loia::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
+        for_each_live_slot([&](Chunk &chunk, std::size_t local) noexcept(loia::is_nothrow_invocable_v<Fn &, Owner &, T &>) {
             fn(*chunk.meta[local].owner, *payload(chunk, local));
         });
     }
 
     template <typename Fn>
-    void for_each_live_data(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, T &>) {
+    void for_each_live_data(Fn &&fn) noexcept(loia::is_nothrow_invocable_v<Fn &, T &>) {
         for_each_live_slot(
-            [&](Chunk &chunk, std::size_t local) noexcept(base::is_nothrow_invocable_v<Fn &, T &>) { fn(*payload(chunk, local)); });
+            [&](Chunk &chunk, std::size_t local) noexcept(loia::is_nothrow_invocable_v<Fn &, T &>) { fn(*payload(chunk, local)); });
     }
 
     // Releases chunk storage only when no live, constructing, or detached slots remain.
@@ -155,7 +155,7 @@ private:
     };
 
     struct alignas(T) SlotStorage {
-        base::u8 bytes[sizeof(T)];
+        loia::u8 bytes[sizeof(T)];
     };
 
     struct Chunk {
@@ -203,7 +203,7 @@ private:
         }
         if (next_fresh_ == invalid_slot) throw std::length_error("slab pool slot limit");
         if (next_fresh_ / ChunkSize == chunks_.size()) {
-            chunks_.push_back(base::make_box<Chunk>());
+            chunks_.push_back(loia::make_box<Chunk>());
             auto &chunk = *chunks_.back();
             poison(chunk.storage, sizeof(chunk.storage));
         }
@@ -216,7 +216,7 @@ private:
     }
 
     template <typename Fn>
-    void for_each_live_slot(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Chunk &, std::size_t>) {
+    void for_each_live_slot(Fn &&fn) noexcept(loia::is_nothrow_invocable_v<Fn &, Chunk &, std::size_t>) {
         if (empty()) return;
         for (auto &chunk : chunks_) {
             for (auto live = chunk->live_mask; live != 0; live &= live - 1) {
@@ -225,7 +225,7 @@ private:
         }
     }
 
-    base::Vec<base::Box<Chunk>> chunks_;
+    loia::Vec<loia::Box<Chunk>> chunks_;
     std::uint32_t live_count_ = 0;
     std::uint32_t in_flight_count_ = 0;
     std::uint32_t next_fresh_ = 0;

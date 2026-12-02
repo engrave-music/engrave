@@ -174,7 +174,7 @@ void UriQuery::parse_params(const std::string &uri, Params &out) const {
     strings::trim(params_str);
 
     muse::HashMap<std::string, std::string> placeholders;
-    base::Vec<std::string> quotes_strings;
+    loia::Vec<std::string> quotes_strings;
     extract_quoted_strings(params_str, quotes_strings);
     for (size_t i = 0; i < quotes_strings.size(); ++i) {
         std::string key = "s" + std::to_string(i);
@@ -219,7 +219,7 @@ void UriQuery::parse_params(const std::string &uri, Params &out) const {
     }
 }
 
-void UriQuery::extract_quoted_strings(const std::string &str, base::Vec<std::string> &out) const {
+void UriQuery::extract_quoted_strings(const std::string &str, loia::Vec<std::string> &out) const {
     //! NOTE It is necessary to get substrings limited to single quotes from a string
     //! Example - "path='path/to/file.jpg'"
 

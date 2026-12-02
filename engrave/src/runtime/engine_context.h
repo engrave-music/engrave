@@ -1,7 +1,7 @@
 #pragma once
 
-#include <base/box.h>
-#include <base/str_view.h>
+#include <loia/box.h>
+#include <loia/str_view.h>
 
 namespace muse::io {
 struct NativeFileSystem;
@@ -38,7 +38,7 @@ struct EngineContext {
     // before any process state changes; std::runtime_error for a second context
     // in the process or a failed initialisation. Failed initialisation tears
     // down the partial context so another attempt can proceed.
-    explicit EngineContext(base::StrView assets, base::StrView cache_root = {});
+    explicit EngineContext(loia::StrView assets, loia::StrView cache_root = {});
     ~EngineContext();
 
     EngineContext(const EngineContext &) = delete;
@@ -58,6 +58,6 @@ private:
     mutable EngineAudio *audio_ = nullptr;
     mutable void (*audio_deleter_)(EngineAudio *) = nullptr;
     struct Impl;
-    mutable base::Box<Impl> impl_;
+    mutable loia::Box<Impl> impl_;
 };
 } // namespace music

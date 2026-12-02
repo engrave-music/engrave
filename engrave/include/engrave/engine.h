@@ -1,12 +1,12 @@
 #pragma once
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include <engrave/describe.h>
 #include <engrave/document.h>
@@ -17,20 +17,20 @@ namespace engrave {
 
 struct EngineOptions {
     // Runtime assets: engraving/, fonts/, mpe/ and templates/ (UTF-8 path).
-    base::String resources;
+    loia::String resources;
     // Parent of the engine's cache directory; empty means the system
     // temporary directory (UTF-8 path).
-    base::String cache_dir;
+    loia::String cache_dir;
     // Extra text fonts, added in order (UTF-8 paths).
-    base::Vec<base::String> fonts;
+    loia::Vec<loia::String> fonts;
     // SoundFonts the audio renderer may use, in order; the first is the default
     // one every track plays unless its AudioOptions name another. The audio
     // engine itself starts on the first render_audio, because it is
     // process-global and costs a synthesizer per font (UTF-8 paths).
-    base::Vec<base::String> soundfonts;
+    loia::Vec<loia::String> soundfonts;
     // The audio sample rate, in Hz. Fixed for the Engine: its audio context is
     // created with it, so AudioOptions::sample_rate must agree.
-    base::i32 audio_sample_rate = 44100;
+    loia::i32 audio_sample_rate = 44100;
     // Sequential element ids instead of random ones, so that two opens of the same
     // file agree.  Only for tests that never round-trip a score: the sequence
     // collides with the ids a read-back score already has, and the reader then
@@ -48,18 +48,18 @@ struct EngineOptions {
     // (PreparedAudio::run invokes its cancellation callback on the thread
     // calling run()), and a render with one active track never fans out its
     // synthesis.
-    base::i32 audio_threads = 0;
+    loia::i32 audio_threads = 0;
 };
 
 struct Capabilities {
-    base::String engine_version; // written into saved scores, e.g. "5.0.0"
-    base::Vec<Format> import_formats;
-    base::Vec<Format> export_formats;
+    loia::String engine_version; // written into saved scores, e.g. "5.0.0"
+    loia::Vec<Format> import_formats;
+    loia::Vec<Format> export_formats;
     // Render formats and audio encoders this build has.
-    base::Vec<RenderFormat> render_formats;
-    base::Vec<AudioFormat> audio_formats;
-    base::Vec<base::String> soundfonts; // current ordered selection (UTF-8 paths)
-    base::i32 audio_sample_rate = 0;
+    loia::Vec<RenderFormat> render_formats;
+    loia::Vec<AudioFormat> audio_formats;
+    loia::Vec<loia::String> soundfonts; // current ordered selection (UTF-8 paths)
+    loia::i32 audio_sample_rate = 0;
 };
 
 // An active runtime text font, as registered by EngineOptions::fonts or add_font.
@@ -67,52 +67,52 @@ struct Capabilities {
 // same bytes are registered again and must not be compared across Engines.
 struct RuntimeFontInfo {
     int id = 0;
-    base::String family;
+    loia::String family;
     bool bold = false;
     bool italic = false;
     // Absolute UTF-8 path to the engine-owned copy, not the caller's source file.
     // Treat it as read-only. It remains available until the Engine and its
     // Documents are destroyed, even if another font replaces this entry.
     // A snapshot does not extend that lifetime.
-    base::String path;
+    loia::String path;
     // crc32:<8 lowercase hex>:<byte size>; non-cryptographic and may collide.
-    base::String content_fingerprint;
+    loia::String content_fingerprint;
 };
 
 struct TemplateInfo {
-    base::String id;       // e.g. "Treble_Clef"
-    base::String title;    // e.g. "Treble Clef"
-    base::String category; // e.g. "General"
-    base::String path;     // UTF-8 path to the template's .mscx
+    loia::String id;       // e.g. "Treble_Clef"
+    loia::String title;    // e.g. "Treble Clef"
+    loia::String category; // e.g. "General"
+    loia::String path;     // UTF-8 path to the template's .mscx
 };
 
 struct DrumInfo {
     int key = 0;
     int line = 0;
     int default_voice = 0;
-    base::String name;
+    loia::String name;
 };
 
 struct InstrumentInfo {
-    base::String id;
-    base::String name;
-    base::String group_id;
+    loia::String id;
+    loia::String name;
+    loia::String group_id;
     int staff_count = 0;
     Transposition transpose;
     bool uses_drumset = false;
-    base::Vec<DrumInfo> drums;
+    loia::Vec<DrumInfo> drums;
 };
 
 // Byte inputs and file paths other than uncompressed score XML use this limit.
-inline constexpr base::usize max_input_bytes = 8 * 1024 * 1024;
-inline constexpr base::usize max_uncompressed_file_bytes = 64 * 1024 * 1024;
+inline constexpr loia::usize max_input_bytes = 8 * 1024 * 1024;
+inline constexpr loia::usize max_uncompressed_file_bytes = 64 * 1024 * 1024;
 
 struct OpenOptions {
     // Unset: detect the format from the content, then from the extension of
     // filename_hint.
-    base::Optional<Format> format;
+    loia::Optional<Format> format;
     // Only its extension is used. open(path) defaults it to the path.
-    base::String filename_hint;
+    loia::String filename_hint;
     // Reject a score whose element ids are malformed or duplicated. By default
     // such a score opens, the affected elements get fresh ids, and a warning
     // diagnostic says how many were repaired.
@@ -122,12 +122,12 @@ struct OpenOptions {
 // Exactly one of template_id and template_path must be set. Parts, measures,
 // key and tempo come from the template.
 struct CreateOptions {
-    base::String template_id;   // a TemplateInfo::id
-    base::String template_path; // UTF-8 path to an .mscx in an MSCX directory
-    base::String title;
-    base::String subtitle;
-    base::String composer;
-    base::String lyricist;
+    loia::String template_id;   // a TemplateInfo::id
+    loia::String template_path; // UTF-8 path to an .mscx in an MSCX directory
+    loia::String title;
+    loia::String subtitle;
+    loia::String composer;
+    loia::String lyricist;
 };
 
 // A process can use one engine runtime at a time. Every call on an Engine
@@ -137,7 +137,7 @@ struct Engine {
     // Validates options before checking whether an Engine or its Documents
     // still hold the runtime. In that case create returns Unsupported.
     // A failed initialization releases the runtime for retry.
-    static Result<base::Box<Engine>> create(const EngineOptions &options);
+    static Result<loia::Box<Engine>> create(const EngineOptions &options);
 
     ~Engine();
     Engine(const Engine &) = delete;
@@ -148,12 +148,12 @@ struct Engine {
     // Register an immutable copy of a text font. NotFound for a missing file,
     // InvalidInput for an unusable font. Existing documents keep their revision;
     // their next layout-dependent call relays out all scores.
-    Result<void> add_font(base::StrView file);
+    Result<void> add_font(loia::StrView file);
 
     // Snapshot of active runtime text fonts, excluding bundled fonts. Its size
     // is the registration count. A replacement for the same family and style
     // occupies the existing slot; the returned values are independent copies.
-    base::Vec<RuntimeFontInfo> runtime_fonts() const;
+    loia::Vec<RuntimeFontInfo> runtime_fonts() const;
 
     // Replace the ordered SoundFont list, validating and retaining file copies.
     // Empty disables audio. Validation does not start audio or refresh the live
@@ -162,30 +162,30 @@ struct Engine {
     // capabilities().soundfonts returns the retained paths usable in AudioOptions.
     // NotFound for missing files, InvalidInput for malformed files. Failure keeps
     // the previous selection (validated copies may remain cached until shutdown).
-    Result<void> set_soundfonts(const base::Vec<base::String> &files);
+    Result<void> set_soundfonts(const loia::Vec<loia::String> &files);
 
     // The templates listed in resources/templates/categories.json, in that
     // file's order.
-    base::Vec<TemplateInfo> templates() const;
+    loia::Vec<TemplateInfo> templates() const;
 
     // Catalog order, with the first definition of each ID used by AddPart.
-    base::Vec<InstrumentInfo> instruments() const;
+    loia::Vec<InstrumentInfo> instruments() const;
 
     // Unsupported for MSCX/MSCZ written before MuseScore 4.6 (mscVersion < 460).
-    Result<base::Box<Document>> open(base::Span<const base::u8> data, const OpenOptions &options = {});
+    Result<loia::Box<Document>> open(loia::Span<const loia::u8> data, const OpenOptions &options = {});
     // Unsupported for MSCX/MSCZ written before MuseScore 4.6 (mscVersion < 460).
-    Result<base::Box<Document>> open(base::StrView file, const OpenOptions &options = {});
+    Result<loia::Box<Document>> open(loia::StrView file, const OpenOptions &options = {});
 
     // A new score from a template, at revision 1.
-    Result<base::Box<Document>> create_document(const CreateOptions &options);
+    Result<loia::Box<Document>> create_document(const CreateOptions &options);
 
     // The catalogue: every element type the engine recognises, sorted by name,
     // with the properties its class handles, and every style in style id order.
     // The tables are static; no score is read.  NotFound for a type name the
     // engine does not know.
-    base::Vec<TypeInfo> describe() const;
-    Result<TypeInfo> describe(base::StrView type) const;
-    base::Vec<StyleInfo> describe_styles() const;
+    loia::Vec<TypeInfo> describe() const;
+    Result<TypeInfo> describe(loia::StrView type) const;
+    loia::Vec<StyleInfo> describe_styles() const;
 
 private:
     struct PrivateTag {
@@ -194,10 +194,10 @@ private:
     struct Impl;
 
 public:
-    Engine(PrivateTag, base::Box<Impl> impl);
+    Engine(PrivateTag, loia::Box<Impl> impl);
 
 private:
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 
 } // namespace engrave

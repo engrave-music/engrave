@@ -13,12 +13,12 @@
 #include <utility>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/utility.h>
 #include <gtest/gtest.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/utility.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/state.h"
@@ -48,14 +48,14 @@ using namespace mu::iex::midi;
 
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
-base::Optional<base::Box<engrave::Document>> open_mscx(base::StrView xml) {
-    const base::Span<const base::u8> bytes(reinterpret_cast<const base::u8 *>(xml.data()), xml.size());
+loia::Optional<loia::Box<engrave::Document>> open_mscx(loia::StrView xml) {
+    const loia::Span<const loia::u8> bytes(reinterpret_cast<const loia::u8 *>(xml.data()), xml.size());
     auto opened = engine().open(bytes, {.format = engrave::Format::MSCX});
     EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str());
-    return opened ? base::Optional<base::Box<engrave::Document>>(base::move(*opened)) : base::nullopt;
+    return opened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*opened)) : loia::nullopt;
 }
 
-MidiFile parse_smf(base::Span<const base::u8> bytes) {
+MidiFile parse_smf(loia::Span<const loia::u8> bytes) {
     muse::ByteArray raw(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     muse::io::Buffer buf(&raw);
     EXPECT_TRUE(buf.open(muse::io::IODevice::READ_ONLY));

@@ -24,8 +24,8 @@
 #include <cassert>
 #include <typeinfo>
 
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "global/asserts.h"
 
@@ -62,7 +62,7 @@ struct VBox;
 // An inherited classof still tests the declaring class's exact tag.
 template <typename T>
 concept DeclaresItemType = requires(const T &item) {
-    requires base::is_same_v<decltype(&T::declared_item_type), decltype(item.declared_item_type()) (T::*)() const noexcept>;
+    requires loia::is_same_v<decltype(&T::declared_item_type), decltype(item.declared_item_type()) (T::*)() const noexcept>;
 };
 
 template <typename Tag>
@@ -135,55 +135,55 @@ constexpr bool is_text_base_concrete_type(Tag type) noexcept {
 }
 
 template <typename T, typename From>
-    requires DeclaresItemType<T> || base::is_same_v<T, ChordRest> || base::is_same_v<T, MeasureBase> || base::is_same_v<T, SLine> ||
-             base::is_same_v<T, Spanner> || base::is_same_v<T, StaffTextBase> || base::is_same_v<T, TextBase> ||
-             base::is_same_v<T, TextLineBase>
+    requires DeclaresItemType<T> || loia::is_same_v<T, ChordRest> || loia::is_same_v<T, MeasureBase> || loia::is_same_v<T, SLine> ||
+             loia::is_same_v<T, Spanner> || loia::is_same_v<T, StaffTextBase> || loia::is_same_v<T, TextBase> ||
+             loia::is_same_v<T, TextLineBase>
 bool item_type_allows(const From *item) noexcept {
     const auto type = item->type();
     using Tag = decltype(type);
-    if constexpr (base::is_same_v<T, Arpeggio>) {
+    if constexpr (loia::is_same_v<T, Arpeggio>) {
         return type == Tag::ARPEGGIO || type == Tag::CHORD_BRACKET;
-    } else if constexpr (base::is_same_v<T, Articulation>) {
+    } else if constexpr (loia::is_same_v<T, Articulation>) {
         return type == Tag::ARTICULATION || type == Tag::ORNAMENT || type == Tag::TAPPING;
-    } else if constexpr (base::is_same_v<T, BeamBase>) {
+    } else if constexpr (loia::is_same_v<T, BeamBase>) {
         return type == Tag::BEAM || type == Tag::TREMOLO_TWOCHORD;
-    } else if constexpr (base::is_same_v<T, ChordRest>) {
+    } else if constexpr (loia::is_same_v<T, ChordRest>) {
         return type == Tag::CHORD || type == Tag::REST || type == Tag::MMREST || type == Tag::MEASURE_REPEAT;
-    } else if constexpr (base::is_same_v<T, LyricsLine>) {
+    } else if constexpr (loia::is_same_v<T, LyricsLine>) {
         return type == Tag::LYRICSLINE || type == Tag::PARTIAL_LYRICSLINE;
-    } else if constexpr (base::is_same_v<T, LyricsLineSegment>) {
+    } else if constexpr (loia::is_same_v<T, LyricsLineSegment>) {
         return type == Tag::LYRICSLINE_SEGMENT || type == Tag::PARTIAL_LYRICSLINE_SEGMENT;
-    } else if constexpr (base::is_same_v<T, MeasureBase>) {
+    } else if constexpr (loia::is_same_v<T, MeasureBase>) {
         return type == Tag::MEASURE || type == Tag::HBOX || type == Tag::VBOX || type == Tag::TBOX || type == Tag::FBOX;
-    } else if constexpr (base::is_same_v<T, Part>) {
+    } else if constexpr (loia::is_same_v<T, Part>) {
         return type == Tag::PART || type == Tag::SHARED_PART;
-    } else if constexpr (base::is_same_v<T, Rest>) {
+    } else if constexpr (loia::is_same_v<T, Rest>) {
         return type == Tag::REST || type == Tag::MMREST || type == Tag::MEASURE_REPEAT;
-    } else if constexpr (base::is_same_v<T, SLine>) {
+    } else if constexpr (loia::is_same_v<T, SLine>) {
         return is_s_line_concrete_type(type);
-    } else if constexpr (base::is_same_v<T, Slur>) {
+    } else if constexpr (loia::is_same_v<T, Slur>) {
         return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF || type == Tag::TAPPING_HALF_SLUR;
-    } else if constexpr (base::is_same_v<T, SlurSegment>) {
+    } else if constexpr (loia::is_same_v<T, SlurSegment>) {
         return type == Tag::SLUR_SEGMENT || type == Tag::HAMMER_ON_PULL_OFF_SEGMENT || type == Tag::TAPPING_HALF_SLUR_SEGMENT;
-    } else if constexpr (base::is_same_v<T, Spanner>) {
+    } else if constexpr (loia::is_same_v<T, Spanner>) {
         return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF || type == Tag::TAPPING_HALF_SLUR || type == Tag::TIE ||
                type == Tag::LAISSEZ_VIB || type == Tag::PARTIAL_TIE || is_s_line_concrete_type(type);
-    } else if constexpr (base::is_same_v<T, StaffTextBase>) {
+    } else if constexpr (loia::is_same_v<T, StaffTextBase>) {
         return type == Tag::STAFF_TEXT || type == Tag::STAVE_SHARING_LABEL || type == Tag::SYSTEM_TEXT || type == Tag::TRIPLET_FEEL ||
                type == Tag::PLAYTECH_ANNOTATION || type == Tag::CAPO || type == Tag::STRING_TUNINGS;
-    } else if constexpr (base::is_same_v<T, Symbol>) {
+    } else if constexpr (loia::is_same_v<T, Symbol>) {
         return type == Tag::SYMBOL || type == Tag::HOOK || type == Tag::NOTEHEAD || type == Tag::SYSTEM_DIVIDER;
-    } else if constexpr (base::is_same_v<T, SystemText>) {
+    } else if constexpr (loia::is_same_v<T, SystemText>) {
         return type == Tag::SYSTEM_TEXT || type == Tag::TRIPLET_FEEL;
-    } else if constexpr (base::is_same_v<T, TextBase>) {
+    } else if constexpr (loia::is_same_v<T, TextBase>) {
         return is_text_base_concrete_type(type);
-    } else if constexpr (base::is_same_v<T, TextLineBase>) {
+    } else if constexpr (loia::is_same_v<T, TextLineBase>) {
         return is_text_line_base_concrete_type(type);
-    } else if constexpr (base::is_same_v<T, Tie>) {
+    } else if constexpr (loia::is_same_v<T, Tie>) {
         return type == Tag::TIE || type == Tag::LAISSEZ_VIB || type == Tag::PARTIAL_TIE;
-    } else if constexpr (base::is_same_v<T, TieSegment>) {
+    } else if constexpr (loia::is_same_v<T, TieSegment>) {
         return type == Tag::TIE_SEGMENT || type == Tag::LAISSEZ_VIB_SEGMENT || type == Tag::PARTIAL_TIE_SEGMENT;
-    } else if constexpr (base::is_same_v<T, VBox>) {
+    } else if constexpr (loia::is_same_v<T, VBox>) {
         return type == Tag::VBOX || type == Tag::TBOX || type == Tag::FBOX;
     } else {
         return T::classof(type);
@@ -192,7 +192,7 @@ bool item_type_allows(const From *item) noexcept {
 
 template <typename To, typename From>
 bool is_classof(From *p) noexcept {
-    using ResultType = base::remove_pointer_t<To>;
+    using ResultType = loia::remove_pointer_t<To>;
     return p ? ResultType::classof(p) : false;
 }
 
@@ -204,10 +204,10 @@ enum class CastMode {
 
 template <typename To, typename From>
 To item_cast(From from, CastMode mode = CastMode::CHECK) noexcept {
-    if constexpr (base::is_convertible_v<From, To>) {
+    if constexpr (loia::is_convertible_v<From, To>) {
         return static_cast<To>(from);
     } else {
-        using Target = base::remove_cv_t<base::remove_pointer_t<To>>;
+        using Target = loia::remove_cv_t<loia::remove_pointer_t<To>>;
         To casted;
         if constexpr (requires {
                           static_cast<To>(from);
@@ -267,12 +267,12 @@ struct Visitor {
 
     template <typename... Types, typename... Args>
     static bool visit(TypeList<Types...> types, Args &&...args) {
-        return visit(Policy::MAY_BE_NOT_FOUND, types, base::forward<Args>(args)...);
+        return visit(Policy::MAY_BE_NOT_FOUND, types, loia::forward<Args>(args)...);
     }
 
     template <typename... Types, typename... Args>
     static bool visit(Policy policy, TypeList<Types...> types, Args &&...args) {
-        bool found = visit_helper(types, base::forward<Args>(args)...);
+        bool found = visit_helper(types, loia::forward<Args>(args)...);
         if (policy == Policy::SHOULD_BE_FOUND) {
             DO_ASSERT(found);
         }
@@ -289,7 +289,7 @@ private:
     static bool visit_helper(TypeList<Head, Tail...>, Args &&...args) {
         bool found = Impl::template do_visit<Head>(args...);
         if (!found) {
-            found = visit_helper(TypeList<Tail...>{}, base::forward<Args>(args)...);
+            found = visit_helper(TypeList<Tail...>{}, loia::forward<Args>(args)...);
         }
         return found;
     }

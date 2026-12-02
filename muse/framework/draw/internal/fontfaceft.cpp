@@ -23,10 +23,10 @@
 
 #include <cmath>
 
-#include <base/array.h>
-#include <base/span.h>
-#include <base/utility.h>
 #include <ft2build.h>
+#include <loia/array.h>
+#include <loia/span.h>
+#include <loia/utility.h>
 
 #include "global/hashmap.h"
 
@@ -48,7 +48,7 @@ static const hb_tag_t clig_tag = HB_TAG('c', 'l', 'i', 'g'); // contextual ligat
 static const hb_tag_t dlig_tag = HB_TAG('d', 'l', 'i', 'g'); // contextual ligature substitution
 static const hb_tag_t hlig_tag = HB_TAG('h', 'l', 'i', 'g'); // contextual ligature substitution
 
-static constexpr base::Array<hb_feature_t, 5> hb_features = {{{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+static constexpr loia::Array<hb_feature_t, 5> hb_features = {{{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
                                                               {::liga_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
                                                               {::clig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
                                                               {::dlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
@@ -90,7 +90,7 @@ struct HeightMetrics {
 };
 
 struct muse::draw::FData {
-    base::Span<const uint8_t> font_data;
+    loia::Span<const uint8_t> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
     mutable muse::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
@@ -168,7 +168,7 @@ static HeightMetrics calculate_height_metrics(FData *data, int pixel_size) {
 
 static void initialize_height_metrics(FData *data, int pixel_size) { data->height_metrics = calculate_height_metrics(data, pixel_size); }
 
-FontFaceFT::FontFaceFT() : data_(base::make_box<FData>()) {}
+FontFaceFT::FontFaceFT() : data_(loia::make_box<FData>()) {}
 
 FontFaceFT::~FontFaceFT() {
     if (data_->hb_font) {
@@ -224,12 +224,12 @@ const FaceKey &FontFaceFT::key() const { return key_; }
 
 bool FontFaceFT::is_symbol_mode() const { return is_symbol_mode_; }
 
-base::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) const {
+loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length) const {
     if (text_length < 1) {
         return {};
     }
 
-    base::Vec<ShapedGlyph> result;
+    loia::Vec<ShapedGlyph> result;
     if (is_symbol_mode_) {
         for (int i = 0; i < text_length; ++i) {
             glyph_idx_t idx = glyph_index(text[i]);
@@ -241,7 +241,7 @@ base::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
             p.x_advance = sm->linear_advance;
             p.cluster = static_cast<uint32_t>(i);
 
-            result.push_back(base::move(p));
+            result.push_back(loia::move(p));
         }
     } else {
         hb_buffer_t *hb_buffer = hb_buffer_create();

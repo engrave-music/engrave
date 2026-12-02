@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <utility>
 
-#include <base/fmt.h>
+#include <loia/fmt.h>
 
 #include "global/hashmap.h"
 #include "music.h"
@@ -112,8 +112,8 @@ std::string key_token(std::string_view key) {
 }
 
 template <class... Args>
-std::string fmt_std(base::FormatString<base::type_identity_t<Args>...> fmt, const Args &...args) {
-    const base::String s = base::format(fmt, args...);
+std::string fmt_std(loia::FormatString<loia::type_identity_t<Args>...> fmt, const Args &...args) {
+    const loia::String s = loia::format(fmt, args...);
     return std::string(s.data(), s.size());
 }
 

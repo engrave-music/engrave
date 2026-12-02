@@ -4,10 +4,10 @@
 
 #include <memory>
 
-#include <base/box.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 namespace muse::draw {
 struct CairoFontCache;
@@ -20,18 +20,18 @@ struct RuntimeFontsEngine;
 
 struct RuntimeFontInfo {
     int id = 0;
-    base::String family;
+    loia::String family;
     bool bold = false;
     bool italic = false;
-    base::String path;
+    loia::String path;
     // crc32:<8 lowercase hex>:<byte size>; identity only, not a security hash.
-    base::String content_hash;
+    loia::String content_hash;
 };
 
 struct RuntimeSoundFontInfo {
-    base::String path;
+    loia::String path;
     // Same non-cryptographic identity format as RuntimeFontInfo.
-    base::String content_hash;
+    loia::String content_hash;
 };
 
 // The engine's font database/engine/provider and its retained runtime fonts and
@@ -41,7 +41,7 @@ struct RuntimeSoundFontInfo {
 struct RuntimeAssets {
     // cacheRoot is the parent directory of the runtime cache directory; empty
     // selects the system temporary directory.
-    explicit RuntimeAssets(base::StrView cache_root = {});
+    explicit RuntimeAssets(loia::StrView cache_root = {});
     ~RuntimeAssets();
 
     RuntimeAssets(const RuntimeAssets &) = delete;
@@ -66,18 +66,18 @@ struct RuntimeAssets {
     // A family whose only faces are not regular (e.g. a Medium face that FreeType
     // flags bold) also satisfies regular lookups when upstream has no such family.
     // The score layer owns relayout.
-    RuntimeFontInfo add_font(base::StrView source_path);
+    RuntimeFontInfo add_font(loia::StrView source_path);
 
     // Returns an immutable snapshot of the currently selected fonts.
-    base::Vec<RuntimeFontInfo> fonts() const;
+    loia::Vec<RuntimeFontInfo> fonts() const;
 
     // Copies and validates a SoundFont. The immutable retained path remains valid
     // until shutdown and the last lease. Owner-thread only.
-    RuntimeSoundFontInfo freeze_sound_font(base::StrView source_path);
+    RuntimeSoundFontInfo freeze_sound_font(loia::StrView source_path);
 
 private:
     struct Impl;
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 
 } // namespace music

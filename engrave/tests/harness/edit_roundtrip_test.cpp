@@ -9,15 +9,15 @@
 #include <string_view>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <gtest/gtest.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/state.h"
 #include "engrave/src/runtime/score_io.h"
@@ -46,23 +46,23 @@ using engrave::harness::find_id;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-base::Optional<base::Box<engrave::Document>> open(std::string_view name) {
+loia::Optional<loia::Box<engrave::Document>> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
-    if (found == g_corpus.end()) return base::nullopt;
+    if (found == g_corpus.end()) return loia::nullopt;
     const std::string path = utf8_path(*found);
-    auto document = g_engine->open(base::StrView(path.data(), path.size()));
+    auto document = g_engine->open(loia::StrView(path.data(), path.size()));
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
-    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
+    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
-base::Optional<base::Box<engrave::Document>> reopen(engrave::Document &document, Format format) {
+loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document, Format format) {
     auto saved = document.export_score({.format = format});
     EXPECT_TRUE(saved) << saved.error().message.c_str();
-    if (!saved) return base::nullopt;
+    if (!saved) return loia::nullopt;
     auto reopened = g_engine->open(saved->as_span(), {.format = format});
     EXPECT_TRUE(reopened) << reopened.error().message.c_str();
-    return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
+    return reopened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*reopened)) : loia::nullopt;
 }
 
 std::string native_source(engrave::Document &document) {
@@ -73,7 +73,7 @@ std::string native_source(engrave::Document &document) {
 }
 
 std::string token(engrave::Document &document, const ElementId &id, const std::string &name) {
-    const auto read = document.get(id, base::Vec<base::String>::of(base::String(name.data(), name.size())));
+    const auto read = document.get(id, loia::Vec<loia::String>::of(loia::String(name.data(), name.size())));
     if (!read) return "error: " + engrave::harness::to_std(read.error().message);
     if (read->size() != 1) return "error: no single value";
     const auto *value = std::get_if<Enum>(&read->front().value);
@@ -81,33 +81,33 @@ std::string token(engrave::Document &document, const ElementId &id, const std::s
 }
 
 // What layout draws of a spanner: its first segment. A query boxes the spanner itself.
-base::Optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &id) {
+loia::Optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &id) {
     const auto &source = static_cast<const mu::engraving::Spanner &>(engrave::harness::element(document, id));
     const auto *copy = engrave::harness::master_of(document).layout_copy(source);
     const auto *segment = static_cast<const mu::engraving::Spanner &>(copy ? *copy : source).front_segment();
-    if (!segment) return base::nullopt;
+    if (!segment) return loia::nullopt;
     const auto box = segment->page_bounding_rect(mu::engraving::LdAccess::MAYBE_NOTINITED);
     return engrave::LayoutBox{0, box.x(), box.y(), box.width(), box.height()};
 }
 
 // The staff-0 elements of the given types with their page boxes.
-base::Vec<ElementInfo> laid_out(engrave::Document &document, base::Vec<base::String> types) {
-    types.push_back(base::String("Note"));
-    auto result = document.query({.types = base::move(types),
-                                  .staves = base::Vec<base::i32>::of(0),
-                                  .props = base::Vec<base::String>::of("placement"),
+loia::Vec<ElementInfo> laid_out(engrave::Document &document, loia::Vec<loia::String> types) {
+    types.push_back(loia::String("Note"));
+    auto result = document.query({.types = loia::move(types),
+                                  .staves = loia::Vec<loia::i32>::of(0),
+                                  .props = loia::Vec<loia::String>::of("placement"),
                                   .layout_boxes = true});
     EXPECT_TRUE(result) << result.error().message.c_str();
     if (!result) return {};
     for (auto &element : result->elements)
         if (element.type == "HairPin") element.box = first_segment_box(document, element.id);
-    return base::move(result->elements);
+    return loia::move(result->elements);
 }
 
 enum struct Side { ABOVE, BELOW, NEITHER };
 
 // Where an element sits against the notes of its own measure.
-Side side_of_notes(const base::Vec<ElementInfo> &elements, const ElementId &id) {
+Side side_of_notes(const loia::Vec<ElementInfo> &elements, const ElementId &id) {
     const auto item = std::ranges::find(elements, id, &ElementInfo::id);
     if (item == elements.end() || !item->box) return Side::NEITHER;
     double top = std::numeric_limits<double>::max();
@@ -126,7 +126,7 @@ Side side_of_notes(const base::Vec<ElementInfo> &elements, const ElementId &id) 
 TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     auto document = open("layout_elements.mscx");
     ASSERT_TRUE(document);
-    const base::Vec<base::String> types = base::Vec<base::String>::of("Dynamic", "Expression", "HairPin");
+    const loia::Vec<loia::String> types = loia::Vec<loia::String>::of("Dynamic", "Expression", "HairPin");
     std::vector<ElementId> ids;
     for (const auto &type : types) ids.push_back(find_id(**document, std::string_view(type.data(), type.size())));
     const auto before = native_source(**document);
@@ -144,7 +144,7 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     EXPECT_FALSE(edited->rejection);
     EXPECT_EQ(edited->revision, 2u);
-    const auto edited_expression = (*document)->get(ids[1], base::Vec<base::String>::of("placement"));
+    const auto edited_expression = (*document)->get(ids[1], loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(edited_expression);
     EXPECT_FALSE(edited_expression->front().styled);
     for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -186,7 +186,7 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
     engrave::Batch reset;
     for (const auto &id : ids) reset.ops.push_back(ResetProperty{id, "placement"});
     ASSERT_TRUE((*document)->edit(reset));
-    const auto reset_expression = (*document)->get(ids[1], base::Vec<base::String>::of("placement"));
+    const auto reset_expression = (*document)->get(ids[1], loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(reset_expression);
     EXPECT_TRUE(reset_expression->front().styled);
     for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -204,29 +204,29 @@ TEST(VoicePlacement, PlacementEditMovesDirectionItemsAboveAndSurvivesSaving) {
 
 // Two notes, G_G and J_J, both pitch 60, joined by tie H_H; ties_mismatched.mscx
 // has J_J at pitch 62.
-base::Optional<base::Box<engrave::Document>> open_ties(std::string_view name) {
-    const base::String path = engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470"),
-                                                base::StrView(name.data(), name.size()));
+loia::Optional<loia::Box<engrave::Document>> open_ties(std::string_view name) {
+    const loia::String path = engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470"),
+                                                loia::StrView(name.data(), name.size()));
     auto document = g_engine->open(path.view());
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
-    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
+    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 ElementId id(std::string_view text) {
-    const auto parsed = engrave::element_id_from_string(base::StrView(text.data(), text.size()));
+    const auto parsed = engrave::element_id_from_string(loia::StrView(text.data(), text.size()));
     if (!parsed) throw std::invalid_argument(std::string(text) + " is not an element id");
     return *parsed;
 }
 
 TEST(VoicePlacement, CreationAboveSurvivesLayoutAndNativeRoundTrip) {
-    using Prop = base::Pair<base::String, engrave::Value>;
-    using Props = base::Vec<Prop>;
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    using Props = loia::Vec<Prop>;
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
     const engrave::Address at = engrave::SegmentAddress{id("C_C"), 0, 0, {0, 1}, "ChordRest"};
-    const auto result = (*document)->edit({base::Vec<engrave::Op>::of(
+    const auto result = (*document)->edit({loia::Vec<engrave::Op>::of(
         engrave::Op{engrave::Add{at, "Dynamic", Props::of(Prop{"DYNAMIC_TYPE", Enum{"ff"}}, Prop{"placement", Enum{"above"}})}},
-        engrave::Op{engrave::Add{at, "Expression", Props::of(Prop{"text", base::String("dolce")}, Prop{"placement", Enum{"above"}})}},
+        engrave::Op{engrave::Add{at, "Expression", Props::of(Prop{"text", loia::String("dolce")}, Prop{"placement", Enum{"above"}})}},
         engrave::Op{engrave::AddSpanner{"HairPin", id("F_F"), id("I_I"), Props::of(Prop{"placement", Enum{"above"}})}})});
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
@@ -240,7 +240,7 @@ TEST(VoicePlacement, CreationAboveSurvivesLayoutAndNativeRoundTrip) {
     }
 
     const auto verify = [&ids](engrave::Document &score) {
-        const auto layout = laid_out(score, base::Vec<base::String>::of("Dynamic", "Expression", "HairPin"));
+        const auto layout = laid_out(score, loia::Vec<loia::String>::of("Dynamic", "Expression", "HairPin"));
         for (const ElementId &element_id : ids) {
             const auto found = std::ranges::find(layout, element_id, &ElementInfo::id);
             ASSERT_NE(found, layout.end());
@@ -265,20 +265,20 @@ TEST(VoicePlacement, AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp) {
     ASSERT_TRUE(document);
     const auto dynamic = find_id(**document, "Dynamic");
     const auto styled = (*document)->edit(
-        {base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "dynamicsHairpinVoiceBasedPlacement", Enum{"up"}}})});
+        {loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{loia::nullopt, "dynamicsHairpinVoiceBasedPlacement", Enum{"up"}}})});
     ASSERT_TRUE(styled) << styled.error().message.c_str();
     ASSERT_FALSE(styled->rejection) << styled->rejection->error.message.c_str();
     EXPECT_EQ(token(**document, dynamic, "direction"), "auto");
     EXPECT_EQ(token(**document, dynamic, "placement"), "above");
-    const auto dynamic_prop = (*document)->get(dynamic, base::Vec<base::String>::of("placement"));
+    const auto dynamic_prop = (*document)->get(dynamic, loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(dynamic_prop);
     EXPECT_FALSE(dynamic_prop->front().styled);
-    const auto layout = laid_out(**document, base::Vec<base::String>::of("Dynamic"));
+    const auto layout = laid_out(**document, loia::Vec<loia::String>::of("Dynamic"));
     EXPECT_EQ(side_of_notes(layout, dynamic), Side::ABOVE);
     EXPECT_EQ(token(**document, dynamic, "placement"), "above");
 
     for (int i = 0; i < 2; ++i) {
-        const auto reset = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{ResetProperty{dynamic, "placement"}})});
+        const auto reset = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{ResetProperty{dynamic, "placement"}})});
         ASSERT_TRUE(reset) << reset.error().message.c_str();
         EXPECT_EQ(reset->applied, 1u);
         EXPECT_EQ(reset->revision, styled->revision);
@@ -287,18 +287,18 @@ TEST(VoicePlacement, AutomaticPlacementReadsStyleAndRepeatedResetIsANoOp) {
 }
 
 TEST(VoicePlacement, CenteredDynamicPlacementMatchesBeforeAndAfterLayout) {
-    const base::String path =
+    const loia::String path =
         engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
     auto document = g_engine->open(path.view());
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto dynamic = id("l_l");
-    const auto before = (*document)->get(dynamic, base::Vec<base::String>::of("placement"));
+    const auto before = (*document)->get(dynamic, loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(before);
     EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
     EXPECT_FALSE(before->front().styled);
 
     const auto after = (*document)->query(
-        {.types = base::Vec<base::String>::of("Dynamic"), .props = base::Vec<base::String>::of("placement"), .layout_boxes = true});
+        {.types = loia::Vec<loia::String>::of("Dynamic"), .props = loia::Vec<loia::String>::of("placement"), .layout_boxes = true});
     ASSERT_TRUE(after) << after.error().message.c_str();
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
@@ -319,7 +319,7 @@ std::vector<std::string> tie_warnings(const engrave::EditResult &result) {
 TEST(MismatchedTie, PitchEditOfOneTiedNoteCommitsAndWarns) {
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
-    const auto result = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}})});
+    const auto result = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}})});
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 1u);
     EXPECT_FALSE(result->rejection);
@@ -333,7 +333,7 @@ TEST(MismatchedTie, PitchEditOfBothTiedNotesInOneBatchDoesNotWarn) {
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
     const auto result =
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}}, engrave::Op{SetPitch{id("J_J"), 62, 16}})});
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 62, 16}}, engrave::Op{SetPitch{id("J_J"), 62, 16}})});
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 2u);
     EXPECT_TRUE(tie_warnings(*result).empty());
@@ -343,7 +343,7 @@ TEST(MismatchedTie, NoOpPitchEditOfMismatchedTieDoesNotWarn) {
     auto document = open_ties("ties_mismatched.mscx");
     ASSERT_TRUE(document);
     const auto revision = (*document)->revision();
-    const auto result = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 60, 14}})});
+    const auto result = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("G_G"), 60, 14}})});
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 1u);
     EXPECT_EQ(result->revision, revision);
@@ -355,11 +355,11 @@ TEST(MismatchedTie, EditsThatLeaveNoMismatchedTieDoNotWarn) {
         auto document = open_ties("ties_mismatched.mscx");
         ASSERT_TRUE(document);
         const auto recolored =
-            (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("G_G"), "color", engrave::Color{255, 0, 0}}})});
+            (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("G_G"), "color", engrave::Color{255, 0, 0}}})});
         ASSERT_TRUE(recolored) << recolored.error().message.c_str();
         EXPECT_EQ(recolored->revision, 2u);
         EXPECT_TRUE(recolored->diagnostics.empty());
-        const auto repaired = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("J_J"), 60, 14}})});
+        const auto repaired = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("J_J"), 60, 14}})});
         ASSERT_TRUE(repaired) << repaired.error().message.c_str();
         EXPECT_EQ(repaired->revision, 3u);
         EXPECT_TRUE(tie_warnings(*repaired).empty());
@@ -367,7 +367,7 @@ TEST(MismatchedTie, EditsThatLeaveNoMismatchedTieDoNotWarn) {
     auto document = open_ties("ties.mscx");
     ASSERT_TRUE(document);
     const auto recolored =
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("J_J"), "color", engrave::Color{0, 0, 255}}})});
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetProperty{id("J_J"), "color", engrave::Color{0, 0, 255}}})});
     ASSERT_TRUE(recolored) << recolored.error().message.c_str();
     EXPECT_TRUE(recolored->diagnostics.empty());
 }
@@ -379,14 +379,14 @@ std::string read_file_text(const std::filesystem::path &path) {
     return out.str();
 }
 
-base::Span<const base::u8> to_bytes(std::string_view text) { return base::as_bytes(base::Span<const char>(text.data(), text.size())); }
+loia::Span<const loia::u8> to_bytes(std::string_view text) { return loia::as_bytes(loia::Span<const char>(text.data(), text.size())); }
 
 TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric) {
     // Symmetric linked tie: master + linked staff both have linked ties -> single deduplicated warning.
     {
         auto document = open("linked_parts.mscx");
         ASSERT_TRUE(document);
-        const auto result = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
+        const auto result = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
         ASSERT_TRUE(result) << result.error().message.c_str();
         const auto warnings = tie_warnings(*result);
         ASSERT_EQ(warnings.size(), 1u);
@@ -421,7 +421,7 @@ TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric
 
     auto document = g_engine->open(to_bytes(xml), {.format = Format::MSCX});
     ASSERT_TRUE(document) << document.error().message.c_str();
-    const auto result = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
+    const auto result = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{SetPitch{id("I_I"), 74}})});
     ASSERT_TRUE(result) << result.error().message.c_str();
     const auto warnings = tie_warnings(*result);
     ASSERT_EQ(warnings.size(), 1u);
@@ -464,12 +464,12 @@ TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
 
     // Pre-layout reflects score-wide Staff::show(); layout hides empty Staff 1 on system 1.
     const auto dynamic = id("l_l");
-    const auto before = (*document)->get(dynamic, base::Vec<base::String>::of("placement"));
+    const auto before = (*document)->get(dynamic, loia::Vec<loia::String>::of("placement"));
     ASSERT_TRUE(before) << before.error().message.c_str();
     EXPECT_EQ(std::get<Enum>(before->front().value).token, "above");
 
     const auto after = (*document)->query(
-        {.types = base::Vec<base::String>::of("Dynamic"), .props = base::Vec<base::String>::of("placement"), .layout_boxes = true});
+        {.types = loia::Vec<loia::String>::of("Dynamic"), .props = loia::Vec<loia::String>::of("placement"), .layout_boxes = true});
     ASSERT_TRUE(after) << after.error().message.c_str();
     const auto found = std::ranges::find(after->elements, dynamic, &ElementInfo::id);
     ASSERT_NE(found, after->elements.end());
@@ -487,7 +487,7 @@ TEST(RestLayout, ZeroLineDistanceLaysOutWithoutUndefinedConversion) {
 
     auto document = g_engine->open(to_bytes(xml), {.format = Format::MSCX});
     ASSERT_TRUE(document) << document.error().message.c_str();
-    const auto laid_out_rests = (*document)->query({.types = base::Vec<base::String>::of("Rest"), .layout_boxes = true});
+    const auto laid_out_rests = (*document)->query({.types = loia::Vec<loia::String>::of("Rest"), .layout_boxes = true});
     ASSERT_TRUE(laid_out_rests) << laid_out_rests.error().message.c_str();
     EXPECT_FALSE(laid_out_rests->elements.empty());
 }

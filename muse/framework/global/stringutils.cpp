@@ -23,8 +23,8 @@
 
 #include <cctype>
 
-#include <base/algo.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/vec.h>
 
 bool muse::strings::replace(std::string &str, const std::string &from, const std::string &to) {
     size_t start_pos = str.find(from);
@@ -147,11 +147,11 @@ std::string muse::strings::join(const std::vector<std::string> &strs, const std:
 }
 
 void muse::strings::ltrim(std::string &s) {
-    s.erase(s.begin(), base::find_if(s.begin(), s.end(), [](unsigned char ch) { return !std::isspace(ch); }));
+    s.erase(s.begin(), loia::find_if(s.begin(), s.end(), [](unsigned char ch) { return !std::isspace(ch); }));
 }
 
 void muse::strings::rtrim(std::string &s) {
-    s.erase(base::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
+    s.erase(loia::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
 }
 
 void muse::strings::trim(std::string &s) {
@@ -255,7 +255,7 @@ size_t muse::strings::levenshtein_distance(const std::string &s1, const std::str
     size_t N1 = s1.length();
     size_t N2 = s2.length();
     size_t i, j;
-    base::Vec<size_t> V;
+    loia::Vec<size_t> V;
     V.resize(N2 + 1);
 
     for (i = 0; i <= N2; i++) {
@@ -270,7 +270,7 @@ size_t muse::strings::levenshtein_distance(const std::string &s1, const std::str
             if (s1[i] == s2[j]) {
                 V[j + 1] = corner;
             } else {
-                V[j + 1] = base::min(V[j], base::min(upper, corner)) + 1;
+                V[j + 1] = loia::min(V[j], loia::min(upper, corner)) + 1;
             }
             corner = upper;
         }

@@ -25,8 +25,8 @@
 
 #include <cstdio>
 
-#include <base/utility.h>
 #include <fluidsynth.h>
+#include <loia/utility.h>
 #include <sfloader/fluid_defsfont.h>
 #include <sfloader/fluid_sfont.h>
 
@@ -81,7 +81,7 @@ inline void *open_sound_font(const char *filename) {
     SoundFontData sf_data;
     sf_data.file_stream = stream;
 
-    file_cache_bridge->emplace(filename, base::move(sf_data));
+    file_cache_bridge->emplace(filename, loia::move(sf_data));
 
     return stream;
 }

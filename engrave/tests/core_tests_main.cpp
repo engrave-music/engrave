@@ -4,10 +4,10 @@
 #include <cstdlib>
 #include <string_view>
 
-#include <base/span.h>
-#include <base/string.h>
-#include <base/utility.h>
 #include <gtest/gtest.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "core_test_env.h"
 #include "global/hashmap.h"
@@ -53,9 +53,9 @@ CoreTestEnv &core_env() {
     return env;
 }
 
-void CoreTestEnv::set_engine(base::Optional<base::Box<engrave::Engine>> replacement) {
+void CoreTestEnv::set_engine(loia::Optional<loia::Box<engrave::Engine>> replacement) {
     describe_anchor.reset();
-    engine_storage = base::move(replacement);
+    engine_storage = loia::move(replacement);
     engine = engine_storage ? engine_storage->get() : nullptr;
     handles_test::g_engine = engine;
     read_test::g_engine = engine;
@@ -66,12 +66,12 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
         const std::string anchor =
             R"(<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><note><rest/><duration>4</duration></note></measure></part></score-partwise>)";
-        auto opened = engine->open(base::as_bytes(base::Span<const char>(anchor.data(), anchor.size())));
+        auto opened = engine->open(loia::as_bytes(loia::Span<const char>(anchor.data(), anchor.size())));
         if (!opened) {
             std::fprintf(stderr, "Engine::open (describe anchor): %s\n", opened.error().message.c_str());
             std::exit(1);
         }
-        describe_anchor = base::move(*opened);
+        describe_anchor = loia::move(*opened);
     }
     return **describe_anchor;
 }
@@ -126,7 +126,7 @@ int main(int argc, char **argv) {
         // Failure before binding services must leave startup retryable.
         if (!env.deterministic) {
             const std::string missing_path = (env.assets / "c5-missing-resources").string();
-            auto missing = engrave::Engine::create({.resources = base::String(missing_path.data(), missing_path.size())});
+            auto missing = engrave::Engine::create({.resources = loia::String(missing_path.data(), missing_path.size())});
             if (missing || missing.error().code != engrave::ErrorCode::NOT_FOUND) {
                 std::fprintf(stderr, "C5 startup failure did not leave services unbound\n");
                 return 1;
@@ -134,12 +134,12 @@ int main(int argc, char **argv) {
         }
         const std::string assets_path = env.assets.string();
         auto created = engrave::Engine::create(
-            {.resources = base::String(assets_path.data(), assets_path.size()), .deterministic_ids = env.deterministic});
+            {.resources = loia::String(assets_path.data(), assets_path.size()), .deterministic_ids = env.deterministic});
         if (!created) {
             std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", created.error().message.c_str());
             return 1;
         }
-        env.set_engine(base::move(*created));
+        env.set_engine(loia::move(*created));
     }
 
     handles_test::g_program = env.program;
@@ -154,6 +154,6 @@ int main(int argc, char **argv) {
 
     const int result = RUN_ALL_TESTS();
 
-    env.set_engine(base::nullopt);
+    env.set_engine(loia::nullopt);
     return result;
 }

@@ -116,7 +116,7 @@ static constexpr int char_to_int(char c) {
 
 // The half a base64 string encodes; false when it is empty, longer than a uint64
 // needs, or contains a character outside the alphabet.
-static bool base64_str_to_int64(const base::StrView s, uint64_t &result) {
+static bool base64_str_to_int64(const loia::StrView s, uint64_t &result) {
     if (s.empty() || s.size() > EID::max_uin_t64_bas_e64_size) {
         return false;
     }
@@ -152,9 +152,9 @@ std::string EID::to_std_string() const {
     return base64_repr;
 }
 
-EID EID::from_std_string(const std::string &s) { return from_std_string(base::StrView(s)); }
+EID EID::from_std_string(const std::string &s) { return from_std_string(loia::StrView(s)); }
 
-EID EID::from_std_string(const base::StrView s) {
+EID EID::from_std_string(const loia::StrView s) {
     const auto separator = s.find(::separator_constant);
     if (!separator || s.find(::separator_constant, *separator + 1).has_value()) {
         return EID::invalid();

@@ -34,14 +34,14 @@ void expect(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
 
-void save(const std::filesystem::path &path, base::StrView bytes) {
+void save(const std::filesystem::path &path, loia::StrView bytes) {
     std::ofstream stream(path, std::ios::binary);
     stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     stream.close();
     expect(bool(stream), "Cannot write test output");
 }
 
-base::String finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
+loia::String finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
     engrave::assign_missing_ids(*project->master_score());
     return music::export_native_score(context, project, "mscz", 0).value();
 }

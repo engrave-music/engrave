@@ -31,7 +31,7 @@ bool enabled(Level level);
 
 class LogInput {
 public:
-    LogInput(base::StrView type, base::StrView tag, Color);
+    LogInput(loia::StrView type, loia::StrView tag, Color);
     ~LogInput();
     LogInput(const LogInput &) = delete;
     LogInput &operator=(const LogInput &) = delete;
@@ -41,8 +41,8 @@ public:
     Stream &stream(const char *format, ...);
 
 private:
-    base::StrView m_type;
-    base::StrView m_tag;
+    loia::StrView m_type;
+    loia::StrView m_tag;
     Stream m_stream;
 };
 } // namespace kors::logger

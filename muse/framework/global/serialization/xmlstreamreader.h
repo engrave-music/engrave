@@ -24,7 +24,7 @@
 
 #include <vector>
 
-#include <base/box.h>
+#include <loia/box.h>
 
 #include "global/flatmap.h"
 #include "io/iodevice.h"
@@ -110,7 +110,7 @@ private:
     void try_parse_entity(Xml *xml);
     String node_value(const Xml *xml) const;
 
-    base::Box<Xml> xml_;
+    loia::Box<Xml> xml_;
     TokenType token_ = TokenType::NO_TOKEN;
 
     muse::FlatMap<String, String> entities_;

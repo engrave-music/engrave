@@ -9,11 +9,11 @@
 #include <string_view>
 #include <vector>
 
-#include <base/box.h>
-#include <base/string.h>
-#include <base/time.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/string.h>
+#include <loia/time.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
 #include "audio/engine/internal/offlinetiming.h"
@@ -36,17 +36,17 @@ void install_allocation_hooks();
 #endif
 
 namespace {
-using Clock = base::SteadyClock;
+using Clock = loia::SteadyClock;
 
-base::String utf8(const std::filesystem::path &p) {
+loia::String utf8(const std::filesystem::path &p) {
     auto s = p.generic_u8string();
-    return base::String(reinterpret_cast<const char *>(s.data()), s.size());
+    return loia::String(reinterpret_cast<const char *>(s.data()), s.size());
 }
 
-double milliseconds(base::TimePoint a, base::TimePoint b) { return (b - a).as_s_f64() * 1000.0; }
+double milliseconds(loia::TimePoint a, loia::TimePoint b) { return (b - a).as_s_f64() * 1000.0; }
 } // namespace
 
-int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine>> &engine) {
+int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine>> &engine) {
     try {
         if (argc < 5)
             throw std::invalid_argument("playback_probe ASSETS FONT SCORE OUTDIR [--rate N] [--no-repeats] [--no-reverb] [--mute-part N] "
@@ -92,15 +92,15 @@ int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine
         if (!engine) {
             auto created = engrave::Engine::create(engine_options);
             if (!created) throw std::runtime_error(created.error().message.c_str());
-            engine = base::move(*created);
+            engine = loia::move(*created);
         }
         auto document = (*engine)->open(argv[3]);
         if (!document) throw std::runtime_error(document.error().message.c_str());
         auto &context = engrave::DocumentAccess::context(**document);
         auto *master = engrave::DocumentAccess::master_score(**document);
-        base::String error;
+        loia::String error;
         if (!music::initialize_engine_audio(context.audio(),
-                                            music::EngineAudioSetup{base::Vec<base::String>::of(base::String(argv[2])), rate}, &error))
+                                            music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate}, &error))
             throw std::runtime_error(error.c_str());
         if (request.excerpt_id >= 0) music::generate_score_excerpts(master);
         auto tracks = music::engine_audio_tracks(master, request.excerpt_id);
@@ -132,21 +132,21 @@ int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine
             };
         }
 
-        base::TimePoint requested{}, observed{};
-        base::TimePoint release_poll{};
+        loia::TimePoint requested{}, observed{};
+        loia::TimePoint release_poll{};
         std::vector<double> release_batches;
         release_batches.reserve(1024);
         int polls = 0;
         request.cancelled = [&] {
             if (measure && OfflineCancellation::phase == OfflineCancellation::Phase::EVENT_RELEASE) {
                 const auto now = Clock::now();
-                if (release_poll != base::TimePoint{}) release_batches.push_back(milliseconds(release_poll, now));
+                if (release_poll != loia::TimePoint{}) release_batches.push_back(milliseconds(release_poll, now));
                 release_poll = now;
             } else {
                 release_poll = {};
             }
-            if (requested != base::TimePoint{}) {
-                if (observed == base::TimePoint{}) observed = Clock::now();
+            if (requested != loia::TimePoint{}) {
+                if (observed == loia::TimePoint{}) observed = Clock::now();
                 return true;
             }
             if (static_cast<int>(OfflineCancellation::phase) == cancel_phase && cancel_phase && ++polls == cancel_poll) {
@@ -186,7 +186,7 @@ int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine
                   << '\n';
         }
         if (cancel_phase) {
-            if (result.failure != music::AudioRenderResult::Failure::CANCELLED || observed == base::TimePoint{} ||
+            if (result.failure != music::AudioRenderResult::Failure::CANCELLED || observed == loia::TimePoint{} ||
                 std::filesystem::exists(dir / "audio.wav"))
                 throw std::runtime_error("cancellation did not complete at requested phase");
             stats << "request_to_observed_ms " << milliseconds(requested, observed) << "\nobserved_to_return_ms "
@@ -238,10 +238,10 @@ int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine
 
 // Each invocation owns fresh requests, streams and capture callbacks; the Engine survives the sequence.
 int main(int argc, char **argv) {
-    base::Optional<base::Box<engrave::Engine>> engine;
-    base::Vec<char *> args(argv, argv + argc);
-    base::Vec<base::Pair<char *, char *>> next;
-    for (base::usize i = 5; i < args.size();) {
+    loia::Optional<loia::Box<engrave::Engine>> engine;
+    loia::Vec<char *> args(argv, argv + argc);
+    loia::Vec<loia::Pair<char *, char *>> next;
+    for (loia::usize i = 5; i < args.size();) {
         if (std::string_view(args[i]) == "--next") {
             if (i + 2 >= args.size()) return 2;
             next.emplace_back(args[i + 1], args[i + 2]);

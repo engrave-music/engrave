@@ -4,14 +4,14 @@
 
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingobject.h"
@@ -34,32 +34,32 @@ using namespace mu::engraving;
 
 namespace {
 
-constexpr base::usize max_region_measures = 128;
-constexpr base::usize max_note_results = 4096;
-constexpr base::usize max_projection_measures = 1024;
-constexpr base::usize max_projection_notes = 16384;
-constexpr base::usize max_projection_spans = 4096;
-constexpr base::usize max_projection_parts = 256;
-constexpr base::usize projection_block_measures = 128;
+constexpr loia::usize max_region_measures = 128;
+constexpr loia::usize max_note_results = 4096;
+constexpr loia::usize max_projection_measures = 1024;
+constexpr loia::usize max_projection_notes = 16384;
+constexpr loia::usize max_projection_spans = 4096;
+constexpr loia::usize max_projection_parts = 256;
+constexpr loia::usize projection_block_measures = 128;
 
-base::Vec<Measure *> standard_measures(Score *score) {
-    base::Vec<Measure *> measures;
+loia::Vec<Measure *> standard_measures(Score *score) {
+    loia::Vec<Measure *> measures;
     for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
         measures.push_back(measure);
     }
     return measures;
 }
 
-base::String stable_eid_string(const EngravingObject *object) {
+loia::String stable_eid_string(const EngravingObject *object) {
     if (!object) throw std::runtime_error("Cannot assign an EID to a null score object");
     EID eid = object->eid();
     if (!eid.is_valid()) eid = object->assign_new_eid();
     if (!eid.is_valid()) throw std::runtime_error("Failed to assign a stable score EID");
-    return base::String(eid.to_std_string());
+    return loia::String(eid.to_std_string());
 }
 
-base::Vec<staff_idx_t> part_staff_indices(Score *score, Part *part) {
-    base::Vec<staff_idx_t> result;
+loia::Vec<staff_idx_t> part_staff_indices(Score *score, Part *part) {
+    loia::Vec<staff_idx_t> result;
     if (!part) throw std::invalid_argument("Score region part is null");
     for (Staff *staff : part->staves()) {
         const staff_idx_t index = score->staff_idx(staff);
@@ -86,18 +86,18 @@ Part *item_part(EngravingItem *item) {
 // measure list and the spanner map are scanned once so a whole-score snapshot
 // does not repeat that work for every 128-measure block.
 struct QueryCapture {
-    base::Vec<Measure *> measures;
-    muse::HashMap<const Measure *, base::usize> measure_indices;
-    muse::HashMap<const Measure *, base::String> measure_ids;
+    loia::Vec<Measure *> measures;
+    muse::HashMap<const Measure *, loia::usize> measure_indices;
+    muse::HashMap<const Measure *, loia::String> measure_ids;
     muse::HashMap<const Part *, muse::HashSet<const Chord *>> spanned_chords;
-    base::Vec<Spanner *> spanners;
+    loia::Vec<Spanner *> spanners;
 };
 
 QueryCapture make_query_capture(Score *score) {
     QueryCapture capture;
     capture.measures = standard_measures(score);
     capture.measure_indices.reserve(capture.measures.size());
-    for (base::usize i = 0; i < capture.measures.size(); ++i) capture.measure_indices.emplace(capture.measures[i], i);
+    for (loia::usize i = 0; i < capture.measures.size(); ++i) capture.measure_indices.emplace(capture.measures[i], i);
 
     // Chord-anchored slurs and other spanners are not exposed through Note's
     // spanner lists, so collect their chords per part in the same pass.
@@ -123,22 +123,22 @@ QueryCapture make_query_capture(Score *score) {
     return capture;
 }
 
-base::String measure_id(QueryCapture &capture, Measure *measure) {
+loia::String measure_id(QueryCapture &capture, Measure *measure) {
     const auto found = capture.measure_ids.find(measure);
     if (found != capture.measure_ids.end()) return found->second;
-    base::String id = stable_eid_string(measure);
+    loia::String id = stable_eid_string(measure);
     capture.measure_ids.emplace(measure, id);
     return id;
 }
 
 // Measure and segment anchors carry no meaningful voice; every other anchor
 // must match the requested voice, when one was requested.
-bool voice_matches(base::Optional<unsigned> voice, const EngravingItem *anchor) {
+bool voice_matches(loia::Optional<unsigned> voice, const EngravingItem *anchor) {
     if (!voice || !anchor || anchor->is_measure() || anchor->is_segment()) return true;
     return static_cast<unsigned>(anchor->voice()) == *voice;
 }
 
-bool anchor_inside(const QueryCapture &capture, Part *part, base::usize first, base::usize last, EngravingItem *anchor) {
+bool anchor_inside(const QueryCapture &capture, Part *part, loia::usize first, loia::usize last, EngravingItem *anchor) {
     if (!anchor) return false;
     // Note/chord/rest anchors must match the selected part.
     if (!anchor->is_measure() && !anchor->is_segment()) {
@@ -154,11 +154,11 @@ bool anchor_inside(const QueryCapture &capture, Part *part, base::usize first, b
 // Captures the notes of one part/measure window. note_limit caps the returned
 // notes; the whole-score snapshot passes the remaining projection capacity so
 // the public 4096-note region cap is not inherited by its blocks.
-base::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Part *part, base::usize part_index, base::usize first,
-                                         base::usize last, base::Span<const unsigned> voices, base::Optional<unsigned> voice,
-                                         base::Optional<base::usize> note_limit, bool detect_cross_region, bool &cross_region) {
-    base::Vec<NoteView> notes;
-    const base::Vec<staff_idx_t> staff_indices = part_staff_indices(score, part);
+loia::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Part *part, loia::usize part_index, loia::usize first,
+                                         loia::usize last, loia::Span<const unsigned> voices, loia::Optional<unsigned> voice,
+                                         loia::Optional<loia::usize> note_limit, bool detect_cross_region, bool &cross_region) {
+    loia::Vec<NoteView> notes;
+    const loia::Vec<staff_idx_t> staff_indices = part_staff_indices(score, part);
     // An anchor in another voice is outside the requested voice window rather
     // than a reason to ignore the whole tie or spanner.
     const auto inside = [&](EngravingItem *anchor) {
@@ -167,7 +167,7 @@ base::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Pa
     const auto spanned = capture.spanned_chords.find(part);
     const auto *spanned_chords = spanned == capture.spanned_chords.end() ? nullptr : &spanned->second;
 
-    for (base::usize index = first; index < last; ++index) {
+    for (loia::usize index = first; index < last; ++index) {
         Measure *measure = capture.measures[index];
         for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
             for (const staff_idx_t staff_index : staff_indices) {
@@ -186,12 +186,12 @@ base::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Pa
                         }
 
                         Measure *note_measure = chord->measure();
-                        base::usize note_measure_index = index;
+                        loia::usize note_measure_index = index;
                         const auto measure_pos = capture.measure_indices.find(note_measure);
                         if (measure_pos != capture.measure_indices.end()) {
                             note_measure_index = measure_pos->second;
                         }
-                        const base::String note_measure_id = measure_id(capture, note_measure ? note_measure : measure);
+                        const loia::String note_measure_id = measure_id(capture, note_measure ? note_measure : measure);
 
                         const bool tied = note->tie_for() != nullptr || note->tie_back() != nullptr;
                         const bool is_spanned = !note->spanner_for().empty() || !note->spanner_back().empty() ||
@@ -206,7 +206,7 @@ base::Vec<NoteView> capture_region_notes(QueryCapture &capture, Score *score, Pa
                             }
                         }
                         if (detect_cross_region && !cross_region && is_spanned) {
-                            const auto crosses = [&](base::Span<Spanner *const> spanners) {
+                            const auto crosses = [&](loia::Span<Spanner *const> spanners) {
                                 for (Spanner *spanner : spanners) {
                                     if (!spanner) continue;
                                     EngravingItem *start = spanner->start_element();
@@ -246,21 +246,21 @@ ScoreRegionView query_score_region(mu::engraving::MasterScore *score, const Scor
     Part *part = parts[region.part_index];
 
     QueryCapture capture = make_query_capture(score);
-    const base::Vec<Measure *> &measures = capture.measures;
+    const loia::Vec<Measure *> &measures = capture.measures;
     if (region.first_measure > measures.size() || region.measure_count > measures.size() - region.first_measure) {
         throw std::invalid_argument("Score region measure range is out of bounds");
     }
 
     ScoreRegionView view;
-    const base::usize first = region.first_measure;
-    const base::usize last = first + region.measure_count;
+    const loia::usize first = region.first_measure;
+    const loia::usize last = first + region.measure_count;
     view.measures.reserve(region.measure_count);
-    for (base::usize index = first; index < last; ++index) {
+    for (loia::usize index = first; index < last; ++index) {
         Measure *measure = measures[index];
         view.measures.push_back({measure_id(capture, measure), index, measure->tick().ticks(), measure->ticks().ticks()});
     }
 
-    base::Vec<unsigned> voices;
+    loia::Vec<unsigned> voices;
     if (region.voice) {
         voices.push_back(*region.voice);
     } else {
@@ -321,38 +321,38 @@ ScoreReadProjection snapshot_score_projection(mu::engraving::MasterScore *score)
     if (capture.spanners.size() > ::music::max_projection_spans) return unavailable("Score exceeds 4096-spanner snapshot limit");
 
     projection.measures.reserve(capture.measures.size());
-    for (base::usize index = 0; index < capture.measures.size(); ++index) {
+    for (loia::usize index = 0; index < capture.measures.size(); ++index) {
         Measure *measure = capture.measures[index];
         projection.measures.push_back({measure_id(capture, measure), index, measure->tick().ticks(), measure->ticks().ticks()});
     }
 
-    base::Vec<unsigned> all_voices;
+    loia::Vec<unsigned> all_voices;
     for (unsigned voice = 0; voice < static_cast<unsigned>(::mu::engraving::voices); ++voice) all_voices.push_back(voice);
 
-    for (base::usize part = 0; part < projection.part_count; ++part) {
-        for (base::usize first = 0; first < capture.measures.size(); first += ::music::projection_block_measures) {
-            const base::usize count = base::min(::music::projection_block_measures, capture.measures.size() - first);
-            const base::usize remaining = ::music::max_projection_notes - projection.notes.size();
+    for (loia::usize part = 0; part < projection.part_count; ++part) {
+        for (loia::usize first = 0; first < capture.measures.size(); first += ::music::projection_block_measures) {
+            const loia::usize count = loia::min(::music::projection_block_measures, capture.measures.size() - first);
+            const loia::usize remaining = ::music::max_projection_notes - projection.notes.size();
             bool unused_cross_region = false;
-            base::Vec<NoteView> notes;
+            loia::Vec<NoteView> notes;
             try {
-                notes = capture_region_notes(capture, score, score->parts()[part], part, first, first + count, all_voices, base::nullopt,
+                notes = capture_region_notes(capture, score, score->parts()[part], part, first, first + count, all_voices, loia::nullopt,
                                              remaining, false, unused_cross_region);
             } catch (const ScoreQueryLimit &) {
                 return unavailable("Score exceeds 16384-note snapshot limit");
             }
             projection.notes.reserve(projection.notes.size() + notes.size());
             for (NoteView &note : notes) {
-                projection.notes.push_back(base::move(note));
+                projection.notes.push_back(loia::move(note));
             }
         }
     }
 
-    const auto part_index = [&](const Part *part) -> base::Optional<base::usize> {
+    const auto part_index = [&](const Part *part) -> loia::Optional<loia::usize> {
         const auto &parts = score->parts();
-        const auto it = base::find(parts.begin(), parts.end(), part);
+        const auto it = loia::find(parts.begin(), parts.end(), part);
         if (it == parts.end()) return {};
-        return static_cast<base::usize>(it - parts.begin());
+        return static_cast<loia::usize>(it - parts.begin());
     };
     const auto endpoint = [&](EngravingItem *item) {
         ScoreSpanEndpoint result;
@@ -397,13 +397,13 @@ ScoreReadProjection snapshot_score_projection(mu::engraving::MasterScore *score)
 
 ScoreRegionView query_score_projection(const ScoreReadProjection &projection, const ScoreRegion &region) {
     if (!projection.complete)
-        throw ScoreQueryLimit(base::format("Score projection unavailable: {}", projection.unavailable_reason).c_str());
+        throw ScoreQueryLimit(loia::format("Score projection unavailable: {}", projection.unavailable_reason).c_str());
     if (region.part_index >= projection.part_count || region.measure_count > ::music::max_region_measures ||
         (region.voice && *region.voice >= ::mu::engraving::voices) || region.first_measure > projection.measures.size() ||
         region.measure_count > projection.measures.size() - region.first_measure)
         throw std::invalid_argument("Score projection region is out of bounds");
     ScoreRegionView result;
-    const base::usize first = region.first_measure, end = first + region.measure_count;
+    const loia::usize first = region.first_measure, end = first + region.measure_count;
     result.measures.assign(projection.measures.begin() + first, projection.measures.begin() + end);
     for (const auto &note : projection.notes) {
         if (note.part_index != region.part_index || note.measure_index < first || note.measure_index >= end ||

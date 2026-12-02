@@ -23,7 +23,7 @@
 
 #include <cstring>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 using namespace muse;
 
@@ -108,9 +108,9 @@ uint8_t ByteArray::operator[](size_t pos) const { return at(pos); }
 
 uint8_t &ByteArray::operator[](size_t pos) { return data_.at(pos < size() ? pos : data_.size()); }
 
-ByteArray ByteArray::left(size_t len) const { return ByteArray(const_data(), base::min(len, size())); }
+ByteArray ByteArray::left(size_t len) const { return ByteArray(const_data(), loia::min(len, size())); }
 
 ByteArray ByteArray::right(size_t len) const {
-    len = base::min(len, size());
+    len = loia::min(len, size());
     return ByteArray(const_data() + size() - len, len);
 }

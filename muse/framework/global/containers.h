@@ -24,10 +24,10 @@
 #include <iterator>
 #include <vector>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "flatset.h"
 #include "sortedrange.h"
@@ -38,12 +38,12 @@ static constexpr size_t nidx = static_cast<size_t>(-1);
 // vector
 template <typename T>
 inline bool contains(const std::vector<T> &vec, const T &v) {
-    return base::find(vec.cbegin(), vec.cend(), v) != vec.cend();
+    return loia::find(vec.cbegin(), vec.cend(), v) != vec.cend();
 }
 
 template <typename T, typename Predicate>
 inline bool contains_if(const std::vector<T> &vec, Predicate &&pred) {
-    return base::find_if(vec.cbegin(), vec.cend(), base::forward<Predicate>(pred)) != vec.cend();
+    return loia::find_if(vec.cbegin(), vec.cend(), loia::forward<Predicate>(pred)) != vec.cend();
 }
 
 template <typename T>
@@ -52,7 +52,7 @@ inline T value(const std::vector<T> &vec, size_t idx) {
         return vec.at(idx);
     }
 
-    if constexpr (base::is_pointer_v<T>) {
+    if constexpr (loia::is_pointer_v<T>) {
         return nullptr;
     } else {
         return T();
@@ -66,7 +66,7 @@ inline bool remove(std::vector<T> &vec, const T &v) {
     for (auto it = vec.begin(); it != vec.end(); ++it) {
         if (!(*it == v)) {
             if (dst != it) {
-                *dst = base::move(*it);
+                *dst = loia::move(*it);
             }
             ++dst;
         }
@@ -82,7 +82,7 @@ inline bool remove_if(std::vector<T> &vec, Predicate p) {
     for (auto it = vec.begin(); it != vec.end(); ++it) {
         if (!p(*it)) {
             if (dst != it) {
-                *dst = base::move(*it);
+                *dst = loia::move(*it);
             }
             ++dst;
         }
@@ -126,19 +126,19 @@ inline bool move_item(std::vector<T> &vec, size_t old_idx, size_t new_idx) {
         return false;
     }
 
-    new_idx = base::min(vec.size() - 1, new_idx);
+    new_idx = loia::min(vec.size() - 1, new_idx);
 
-    T item = base::move(vec[old_idx]);
+    T item = loia::move(vec[old_idx]);
     if (old_idx > new_idx) {
         for (size_t i = old_idx; i > new_idx; --i) {
-            vec[i] = base::move(vec[i - 1]);
+            vec[i] = loia::move(vec[i - 1]);
         }
     } else {
         for (size_t i = old_idx; i < new_idx; ++i) {
-            vec[i] = base::move(vec[i + 1]);
+            vec[i] = loia::move(vec[i + 1]);
         }
     }
-    vec[new_idx] = base::move(item);
+    vec[new_idx] = loia::move(item);
 
     return true;
 }
@@ -177,14 +177,14 @@ inline void join(std::vector<T> &l1, const std::vector<T> &l2) {
     l1.insert(l1.end(), l2.begin(), l2.end());
 }
 
-template <typename T, base::usize size>
-inline bool contains(const base::Array<T, size> &s, const T &v) {
-    return base::find(s.begin(), s.end(), v) != s.end();
+template <typename T, loia::usize size>
+inline bool contains(const loia::Array<T, size> &s, const T &v) {
+    return loia::find(s.begin(), s.end(), v) != s.end();
 }
 
 template <typename Container, typename T>
 inline size_t index_of(const Container &c, const T &v) {
-    auto it = base::find(c.cbegin(), c.cend(), v);
+    auto it = loia::find(c.cbegin(), c.cend(), v);
     if (it != c.cend()) {
         return std::distance(c.cbegin(), it);
     }
@@ -193,7 +193,7 @@ inline size_t index_of(const Container &c, const T &v) {
 
 template <typename Container, typename K>
     requires requires(const Container &c, const K &key) {
-        { c.find(key) != c.end() } -> base::ConvertibleTo<bool>;
+        { c.find(key) != c.end() } -> loia::ConvertibleTo<bool>;
     }
 inline bool contains(const Container &c, const K &key) {
     return c.find(key) != c.end();
@@ -207,7 +207,7 @@ template <typename Container, typename T>
             c.end();
         })
 inline bool contains(const Container &c, const T &v) {
-    return base::find(c.begin(), c.end(), v) != c.end();
+    return loia::find(c.begin(), c.end(), v) != c.end();
 }
 
 template <typename Map>
@@ -310,7 +310,7 @@ template <typename Map, typename K>
 inline auto take(Map &m, const K &k) -> typename Map::mapped_type {
     auto it = m.find(k);
     if (it != m.end()) {
-        auto v = base::move(it->second);
+        auto v = loia::move(it->second);
         m.erase(it);
         return v;
     }
@@ -325,7 +325,7 @@ inline auto sorted_upper_bound(Container &c, const Key &k) {
     if constexpr (requires { c.upper_bound(k); }) {
         return c.upper_bound(k);
     } else {
-        return base::upper_bound(c.begin(), c.end(), k, [](const Key &key, const auto &entry) { return key < entry_key(entry); });
+        return loia::upper_bound(c.begin(), c.end(), k, [](const Key &key, const auto &entry) { return key < entry_key(entry); });
     }
 }
 

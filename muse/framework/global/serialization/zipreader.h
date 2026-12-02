@@ -24,8 +24,8 @@
 
 #include <vector>
 
-#include <base/box.h>
-#include <base/span.h>
+#include <loia/box.h>
+#include <loia/span.h>
 
 #include "global/io/iodevice.h"
 #include "global/io/path.h"
@@ -44,7 +44,7 @@ struct ZipReader {
         bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };
 
-    static bool starts_with_entry(const ByteArray &data, base::Span<const uint8_t> name);
+    static bool starts_with_entry(const ByteArray &data, loia::Span<const uint8_t> name);
 
     explicit ZipReader(const io::PathT &file_path);
     explicit ZipReader(io::IODevice *device);
@@ -63,7 +63,7 @@ struct ZipReader {
 
 private:
     struct Impl;
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
     io::PathT file_path_;
 };
 

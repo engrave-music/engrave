@@ -19,19 +19,19 @@
 #include <stdexcept>
 #include <string>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/box.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>
 #include <ft2build.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/box.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "global/hashmap.h"
 
@@ -63,7 +63,7 @@ bool finite_transform(const Transform &t) {
 
 bool nearly_equal(double a, double b) {
     const double diff = std::abs(a - b);
-    const double scale = base::max(1.0, base::max(std::abs(a), std::abs(b)));
+    const double scale = loia::max(1.0, loia::max(std::abs(a), std::abs(b)));
     return diff <= 1e-9 * scale;
 }
 
@@ -75,14 +75,14 @@ bool transform_nearly_equal(const Transform &a, const Transform &b) {
 
 bool is_space_char(char16_t c) { return muse::Char::is_space(c); }
 
-void unique_coordinates(base::Vec<double> &values) {
-    base::sort(values.begin(), values.end());
+void unique_coordinates(loia::Vec<double> &values) {
+    loia::sort(values.begin(), values.end());
     if (values.empty()) return;
-    base::usize write = 1;
-    for (base::usize read = 1; read < values.size(); ++read) {
+    loia::usize write = 1;
+    for (loia::usize read = 1; read < values.size(); ++read) {
         const double a = values[write - 1];
         const double b = values[read];
-        if (std::abs(a - b) > 1e-9 * base::max(1.0, base::max(std::abs(a), std::abs(b)))) {
+        if (std::abs(a - b) > 1e-9 * loia::max(1.0, loia::max(std::abs(a), std::abs(b)))) {
             values[write++] = b;
         }
     }
@@ -93,8 +93,8 @@ void unique_coordinates(base::Vec<double> &values) {
 //! result is a set of disjoint rectangles representing background minus the
 //! union of masks.  This keeps PDF/SVG clipping vector-accurate instead of
 //! snapping to integer device pixels, and handles overlapping masks.
-base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background, base::Span<const cairo_rectangle_t> masks) {
-    base::Vec<cairo_rectangle_t> result;
+loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background, loia::Span<const cairo_rectangle_t> masks) {
+    loia::Vec<cairo_rectangle_t> result;
     if (!(background.width > 0.0) || !(background.height > 0.0)) {
         return result;
     }
@@ -102,15 +102,15 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
     const double background_top = background.y;
     const double background_bottom = background.y + background.height;
 
-    base::Vec<double> ys;
+    loia::Vec<double> ys;
     ys.push_back(background_top);
     ys.push_back(background_bottom);
     for (const cairo_rectangle_t &mask : masks) {
         if (!(mask.width > 0.0) || !(mask.height > 0.0)) {
             continue;
         }
-        const double top = base::max(background_top, mask.y);
-        const double bottom = base::min(background_bottom, mask.y + mask.height);
+        const double top = loia::max(background_top, mask.y);
+        const double bottom = loia::min(background_bottom, mask.y + mask.height);
         if (bottom > top) {
             ys.push_back(top);
             ys.push_back(bottom);
@@ -124,7 +124,7 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
     const double background_left = background.x;
     const double background_right = background.x + background.width;
 
-    muse::FlatMap<base::Pair<double, double>, size_t> previous_spans;
+    muse::FlatMap<loia::Pair<double, double>, size_t> previous_spans;
     for (size_t yi = 0; yi + 1 < ys.size(); ++yi) {
         const double y0 = ys[yi];
         const double y1 = ys[yi + 1];
@@ -133,7 +133,7 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
         }
 
         const double cy = (y0 + y1) / 2.0;
-        base::Vec<base::Pair<double, double>> blocked;
+        loia::Vec<loia::Pair<double, double>> blocked;
         for (const cairo_rectangle_t &mask : masks) {
             if (mask.width <= 0.0 || mask.height <= 0.0) {
                 continue;
@@ -142,27 +142,27 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
                 blocked.push_back({mask.x, mask.x + mask.width});
             }
         }
-        base::sort(blocked.begin(), blocked.end());
+        loia::sort(blocked.begin(), blocked.end());
 
-        base::Vec<base::Pair<double, double>> merged;
-        for (const base::Pair<double, double> &interval : blocked) {
+        loia::Vec<loia::Pair<double, double>> merged;
+        for (const loia::Pair<double, double> &interval : blocked) {
             if (merged.empty() || interval.first > merged.back().second) {
                 merged.push_back(interval);
             } else {
-                merged.back().second = base::max(merged.back().second, interval.second);
+                merged.back().second = loia::max(merged.back().second, interval.second);
             }
         }
 
-        muse::FlatMap<base::Pair<double, double>, size_t> current_spans;
+        muse::FlatMap<loia::Pair<double, double>, size_t> current_spans;
         auto emit_run = [&](double x0, double x1) {
             if (!(x1 > x0)) {
                 return;
             }
-            const base::Pair<double, double> span{x0, x1};
+            const loia::Pair<double, double> span{x0, x1};
             auto previous = previous_spans.find(span);
             if (previous != previous_spans.end()) {
                 cairo_rectangle_t &rect = result[previous->second];
-                if (std::abs(rect.y + rect.height - y0) <= 1e-9 * base::max(1.0, std::abs(y0))) {
+                if (std::abs(rect.y + rect.height - y0) <= 1e-9 * loia::max(1.0, std::abs(y0))) {
                     rect.height = y1 - rect.y;
                     current_spans[span] = previous->second;
                     return;
@@ -178,14 +178,14 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
         };
 
         double cursor = background_left;
-        for (const base::Pair<double, double> &interval : merged) {
+        for (const loia::Pair<double, double> &interval : merged) {
             if (interval.second <= cursor) {
                 continue;
             }
             if (interval.first > cursor) {
-                emit_run(cursor, base::min(interval.first, background_right));
+                emit_run(cursor, loia::min(interval.first, background_right));
             }
-            cursor = base::max(cursor, interval.second);
+            cursor = loia::max(cursor, interval.second);
             if (cursor >= background_right) {
                 break;
             }
@@ -194,7 +194,7 @@ base::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
             emit_run(cursor, background_right);
         }
 
-        previous_spans = base::move(current_spans);
+        previous_spans = loia::move(current_spans);
     }
 
     return result;
@@ -219,8 +219,8 @@ std::u16string normalize_text(const std::u16string &in, bool expand_tabs) {
     return out;
 }
 
-base::Vec<std::u16string> split_paragraphs(const std::u16string &text) {
-    base::Vec<std::u16string> out;
+loia::Vec<std::u16string> split_paragraphs(const std::u16string &text) {
+    loia::Vec<std::u16string> out;
     size_t start = 0;
     for (size_t i = 0; i < text.size(); ++i) {
         if (text[i] == u'\n') {
@@ -232,7 +232,7 @@ base::Vec<std::u16string> split_paragraphs(const std::u16string &text) {
     return out;
 }
 
-std::u16string join_with_spaces(base::Span<const std::u16string> paragraphs) {
+std::u16string join_with_spaces(loia::Span<const std::u16string> paragraphs) {
     std::u16string out;
     for (size_t i = 0; i < paragraphs.size(); ++i) {
         if (i > 0) {
@@ -287,7 +287,7 @@ struct CairoStateGuard {
 struct FtFaceEntry {
     std::shared_ptr<FT_LibraryRec_> library;
     FontDataKey key;
-    base::Span<const base::u8> data;
+    loia::Span<const loia::u8> data;
     std::shared_ptr<const void> resource_owner;
     FT_Face ft = nullptr;
     hb_face_t *hb = nullptr;
@@ -298,7 +298,7 @@ struct FtFaceEntry {
     int height = 0;
     int underline_position_value = 0;
     int underline_thickness_value = 0;
-    base::Array<FT_Face, 4> variant_faces{};
+    loia::Array<FT_Face, 4> variant_faces{};
 
     ~FtFaceEntry() {
         for (FT_Face variant : variant_faces) {
@@ -321,7 +321,7 @@ struct CachedFont {
     CachedFont &operator=(const CachedFont &) = delete;
 
     std::shared_ptr<FtFaceEntry> entry = std::make_shared<FtFaceEntry>();
-    mutable base::Array<cairo_font_face_t *, 4> cairo_faces{};
+    mutable loia::Array<cairo_font_face_t *, 4> cairo_faces{};
 
     ~CachedFont() {
         for (cairo_font_face_t *face : cairo_faces) {
@@ -343,13 +343,13 @@ struct CachedFont {
                                            entry->ft->face_index, &variant) != 0) {
             throw std::runtime_error("CairoPainter: cannot create independent font style face");
         }
-        auto owner = base::make_box<std::shared_ptr<FtFaceEntry>>(entry);
+        auto owner = loia::make_box<std::shared_ptr<FtFaceEntry>>(entry);
         cairo_font_face_t *face = cairo_ft_font_face_create_for_ft_face(variant, 0);
         cairo_status_t status = cairo_font_face_status(face);
         if (status != CAIRO_STATUS_SUCCESS) {
             cairo_font_face_destroy(face);
             throw std::runtime_error(
-                base::format("CairoPainter: cannot create Cairo FT font face: {}", cairo_status_to_string(status)).c_str());
+                loia::format("CairoPainter: cannot create Cairo FT font face: {}", cairo_status_to_string(status)).c_str());
         }
 
         if (synth_bold || synth_italic) {
@@ -365,7 +365,7 @@ struct CachedFont {
             if (status != CAIRO_STATUS_SUCCESS) {
                 cairo_font_face_destroy(face);
                 throw std::runtime_error(
-                    base::format("CairoPainter: cannot configure synthesized font face: {}", cairo_status_to_string(status)).c_str());
+                    loia::format("CairoPainter: cannot configure synthesized font face: {}", cairo_status_to_string(status)).c_str());
             }
         }
 
@@ -373,14 +373,14 @@ struct CachedFont {
         // reference. The user data holds the FT resources without a cycle.
         static cairo_user_data_key_t key;
         status = cairo_font_face_set_user_data(face, &key, owner.get(), [](void *data) {
-            base::ignore = base::Box<std::shared_ptr<FtFaceEntry>>::from_raw(static_cast<std::shared_ptr<FtFaceEntry> *>(data));
+            loia::ignore = loia::Box<std::shared_ptr<FtFaceEntry>>::from_raw(static_cast<std::shared_ptr<FtFaceEntry> *>(data));
         });
         if (status != CAIRO_STATUS_SUCCESS) {
             cairo_font_face_destroy(face);
             throw std::runtime_error(
-                base::format("CairoPainter: cannot retain FT font resources: {}", cairo_status_to_string(status)).c_str());
+                loia::format("CairoPainter: cannot retain FT font resources: {}", cairo_status_to_string(status)).c_str());
         }
-        base::ignore = base::move(owner).into_raw();
+        loia::ignore = loia::move(owner).into_raw();
         slot = face;
         return slot;
     }
@@ -417,8 +417,8 @@ struct CairoFontCache::Impl {
 
         const FontData font_data = db.font_data(requested, type);
         if (!font_data.valid()) {
-            throw std::runtime_error(base::format("CairoPainter: music::RuntimeFontsDatabase returned no font data for family '{}'",
-                                                  requested.family().id().to_base_string())
+            throw std::runtime_error(loia::format("CairoPainter: music::RuntimeFontsDatabase returned no font data for family '{}'",
+                                                  requested.family().id().to_loia_string())
                                          .c_str());
         }
 
@@ -456,7 +456,7 @@ struct CairoFontCache::Impl {
                                                      font_data.key, &entry->ft);
         if (ft_error != 0 || !entry->ft) {
             throw std::runtime_error(
-                base::format("CairoPainter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().to_base_string())
+                loia::format("CairoPainter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().to_loia_string())
                     .c_str());
         }
 
@@ -482,7 +482,7 @@ struct CairoFontCache::Impl {
     }
 
 private:
-    using CacheKey = base::Pair<FontDataKey, Font::Type>;
+    using CacheKey = loia::Pair<FontDataKey, Font::Type>;
 
     // Retain immutable runtime byte identity so replacements get new faces,
     // reactivation reuses old faces, and an identity can never be recycled.
@@ -506,7 +506,7 @@ private:
     muse::FlatMap<CacheKey, std::shared_ptr<CachedFont>> by_request_;
 };
 
-CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(base::make_box<Impl>(fonts)) {}
+CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(loia::make_box<Impl>(fonts)) {}
 
 CairoFontCache::~CairoFontCache() = default;
 
@@ -514,24 +514,24 @@ namespace {
 
 struct ShapedLine {
     std::u16string text;
-    base::Vec<cairo_glyph_t> glyphs;
-    base::Vec<unsigned int> clusters;
+    loia::Vec<cairo_glyph_t> glyphs;
+    loia::Vec<unsigned int> clusters;
     double width = 0.0;
 };
 
 double ascent_for(const FtFaceEntry &entry, double pixel_size) {
-    return base::max(0.0, double(entry.ascender) * pixel_size / double(entry.ft_upem));
+    return loia::max(0.0, double(entry.ascender) * pixel_size / double(entry.ft_upem));
 }
 
 double descent_for(const FtFaceEntry &entry, double pixel_size) {
-    return base::max(0.0, -double(entry.descender) * pixel_size / double(entry.ft_upem));
+    return loia::max(0.0, -double(entry.descender) * pixel_size / double(entry.ft_upem));
 }
 
 double line_height_for(const FtFaceEntry &entry, double pixel_size) {
     const double asc = ascent_for(entry, pixel_size);
     const double desc = descent_for(entry, pixel_size);
     double height = double(entry.height) * pixel_size / double(entry.ft_upem);
-    height = base::max(height, asc + desc);
+    height = loia::max(height, asc + desc);
     if (!(height > 0.0)) {
         height = pixel_size;
     }
@@ -560,7 +560,7 @@ struct CairoPainter::Impl {
         CompositionMode composition = CompositionMode::SOURCE_OVER;
         bool clipping_enabled = true;
         bool has_user_clip = false;
-        base::Vec<cairo_rectangle_t> user_clip_rects;
+        loia::Vec<cairo_rectangle_t> user_clip_rects;
     };
 
     struct CachedSurface {
@@ -574,8 +574,8 @@ struct CairoPainter::Impl {
     double dpi = 1200.0;
     bool active = true;
     State state;
-    base::Vec<State> stack;
-    base::Vec<cairo_rectangle_t> base_clip;
+    loia::Vec<State> stack;
+    loia::Vec<cairo_rectangle_t> base_clip;
     // PDF/SVG surfaces may report CLIP_NOT_REPRESENTABLE even for an unclipped
     // context.  In that case we conservatively assume the surface bounds.
     bool base_clip_known = true;
@@ -585,10 +585,10 @@ struct CairoPainter::Impl {
     ~Impl();
 
     bool is_active() const;
-    void begin_target(base::StrView name);
+    void begin_target(loia::StrView name);
     void before_end_target_hook(Painter *painter);
     bool end_target(bool end_draw);
-    void begin_object(base::StrView name);
+    void begin_object(loia::StrView name);
     void end_object();
 
     void set_antialiasing(bool arg);
@@ -613,7 +613,7 @@ struct CairoPainter::Impl {
 
     bool has_clipping() const;
     void set_clip_rect(const RectF &rect);
-    void set_mask(const RectF &background, base::Span<const RectF> mask_rects);
+    void set_mask(const RectF &background, loia::Span<const RectF> mask_rects);
     void set_clipping(bool enable);
 
 private:
@@ -629,17 +629,17 @@ private:
     void apply_pen();
     void apply_brush_source();
 
-    base::Vec<cairo_rectangle_t> copy_clip_rects();
+    loia::Vec<cairo_rectangle_t> copy_clip_rects();
     cairo_rectangle_t device_bounds(const RectF &rect) const;
     void reset_to_base_clip();
-    void apply_device_clip_rects(base::Span<const cairo_rectangle_t> rects);
+    void apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects);
     void clear_user_clip();
 
     ShapedLine shape_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text);
     double measure_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text);
-    base::Vec<std::u16string> wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph, double max_width,
+    loia::Vec<std::u16string> wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph, double max_width,
                                              bool anywhere);
-    base::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text, const RectF &rect,
+    loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text, const RectF &rect,
                                        TextFlags text_flags);
     void apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
@@ -664,7 +664,7 @@ CairoPainter::Impl::Impl(cairo_t *context, CairoFontCache &font_cache, double de
 
     const cairo_status_t status = cairo_status(cr);
     if (status != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error(base::format("CairoPainter: cairo context is in error state: {}", cairo_status_to_string(status)).c_str());
+        throw std::runtime_error(loia::format("CairoPainter: cairo context is in error state: {}", cairo_status_to_string(status)).c_str());
     }
 
     state.font = Font();
@@ -711,13 +711,13 @@ CairoPainter::Impl::~Impl() {
 void CairoPainter::Impl::ensure_ok(const char *what) const {
     const cairo_status_t status = cairo_status(cr);
     if (status != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error(base::format("CairoPainter: {}: {}", what, cairo_status_to_string(status)).c_str());
+        throw std::runtime_error(loia::format("CairoPainter: {}: {}", what, cairo_status_to_string(status)).c_str());
     }
 }
 
 bool CairoPainter::Impl::is_active() const { return active; }
 
-void CairoPainter::Impl::begin_target(base::StrView) {}
+void CairoPainter::Impl::begin_target(loia::StrView) {}
 
 void CairoPainter::Impl::before_end_target_hook(Painter *) {}
 
@@ -731,7 +731,7 @@ bool CairoPainter::Impl::end_target(bool end_draw) {
     return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 }
 
-void CairoPainter::Impl::begin_object(base::StrView) {}
+void CairoPainter::Impl::begin_object(loia::StrView) {}
 
 void CairoPainter::Impl::end_object() {}
 
@@ -894,7 +894,7 @@ void CairoPainter::Impl::set_composition_mode(CompositionMode mode) {
     switch (mode) {
         case CompositionMode::SOURCE_OVER: op = CAIRO_OPERATOR_OVER; break;
         case CompositionMode::HARD_LIGHT: op = CAIRO_OPERATOR_HARD_LIGHT; break;
-        default: throw std::runtime_error(base::format("CairoPainter: unsupported composition mode {}", static_cast<int>(mode)).c_str());
+        default: throw std::runtime_error(loia::format("CairoPainter: unsupported composition mode {}", static_cast<int>(mode)).c_str());
     }
 
     state.composition = mode;
@@ -945,16 +945,16 @@ void CairoPainter::Impl::restore() {
     }
     cairo_restore(cr);
     ensure_ok("restore");
-    state = base::move(stack.back());
+    state = loia::move(stack.back());
     stack.pop_back();
 }
 
 void CairoPainter::Impl::set_source_color(const Color &color) {
     const Color c = color.is_valid() ? color : Color::black;
-    const double alpha = base::clamp(c.alpha(), 0, 255) / 255.0;
-    const double red = base::clamp(c.red(), 0, 255) / 255.0;
-    const double green = base::clamp(c.green(), 0, 255) / 255.0;
-    const double blue = base::clamp(c.blue(), 0, 255) / 255.0;
+    const double alpha = loia::clamp(c.alpha(), 0, 255) / 255.0;
+    const double red = loia::clamp(c.red(), 0, 255) / 255.0;
+    const double green = loia::clamp(c.green(), 0, 255) / 255.0;
+    const double blue = loia::clamp(c.blue(), 0, 255) / 255.0;
     cairo_set_source_rgba(cr, red, green, blue, alpha);
 }
 
@@ -1028,7 +1028,7 @@ void CairoPainter::Impl::apply_pen() {
                 const double scale = (scale_x + scale_y) / 2.0;
                 unit = (is_finite(scale) && scale > 0.0) ? 1.0 / scale : 1.0;
             }
-            base::Vec<double> dashes;
+            loia::Vec<double> dashes;
             dashes.reserve(pattern.size());
             bool all_zero = true;
             for (double value : pattern) {
@@ -1049,7 +1049,7 @@ void CairoPainter::Impl::apply_pen() {
             }
         } break;
         default:
-            throw std::runtime_error(base::format("CairoPainter: unsupported pen style {}", static_cast<int>(state.pen.style())).c_str());
+            throw std::runtime_error(loia::format("CairoPainter: unsupported pen style {}", static_cast<int>(state.pen.style())).c_str());
     }
 
     ensure_ok("pen");
@@ -1061,15 +1061,15 @@ void CairoPainter::Impl::apply_brush_source() {
         case BrushStyle::SOLID_PATTERN: set_source_color(state.brush.color()); return;
         default:
             throw std::runtime_error(
-                base::format("CairoPainter: unsupported brush style {}", static_cast<int>(state.brush.style())).c_str());
+                loia::format("CairoPainter: unsupported brush style {}", static_cast<int>(state.brush.style())).c_str());
     }
 }
 
 // --------------------------------------------------------------- clipping
 
-base::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
+loia::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
     cairo_rectangle_list_t *list = cairo_copy_clip_rectangle_list(cr);
-    auto list_guard = base::make_defer([list] {
+    auto list_guard = loia::make_defer([list] {
         if (list) cairo_rectangle_list_destroy(list);
     });
     if (!list) {
@@ -1078,7 +1078,7 @@ base::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
 
     if (list->status != CAIRO_STATUS_SUCCESS) {
         throw std::runtime_error(
-            base::format("CairoPainter: clip region is not representable as rectangles: {}", cairo_status_to_string(list->status)).c_str());
+            loia::format("CairoPainter: clip region is not representable as rectangles: {}", cairo_status_to_string(list->status)).c_str());
     }
     if (list->num_rectangles > 0 && !list->rectangles) {
 
@@ -1092,7 +1092,7 @@ base::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
 
-    base::Vec<cairo_rectangle_t> rects;
+    loia::Vec<cairo_rectangle_t> rects;
     rects.reserve(list->num_rectangles > 0 ? static_cast<size_t>(list->num_rectangles) : 0u);
     for (int i = 0; i < list->num_rectangles; ++i) {
         const cairo_rectangle_t &user_rect = list->rectangles[i];
@@ -1112,10 +1112,10 @@ base::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
 
                     throw std::runtime_error("CairoPainter: clip rectangle maps to non-finite device coordinates");
                 }
-                min_x = base::min(min_x, px);
-                min_y = base::min(min_y, py);
-                max_x = base::max(max_x, px);
-                max_y = base::max(max_y, py);
+                min_x = loia::min(min_x, px);
+                min_y = loia::min(min_y, py);
+                max_x = loia::max(max_x, px);
+                max_y = loia::max(max_y, py);
             }
         }
 
@@ -1149,10 +1149,10 @@ cairo_rectangle_t CairoPainter::Impl::device_bounds(const RectF &rect) const {
             if (!is_finite(px) || !is_finite(py)) {
                 throw std::runtime_error("CairoPainter: clip rectangle maps to non-finite device coordinates");
             }
-            min_x = base::min(min_x, px);
-            min_y = base::min(min_y, py);
-            max_x = base::max(max_x, px);
-            max_y = base::max(max_y, py);
+            min_x = loia::min(min_x, px);
+            min_y = loia::min(min_y, py);
+            max_x = loia::max(max_x, px);
+            max_y = loia::max(max_y, py);
         }
     }
 
@@ -1192,7 +1192,7 @@ void CairoPainter::Impl::reset_to_base_clip() {
     ensure_ok("reset clip");
 }
 
-void CairoPainter::Impl::apply_device_clip_rects(base::Span<const cairo_rectangle_t> rects) {
+void CairoPainter::Impl::apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects) {
     cairo_matrix_t saved;
     cairo_get_matrix(cr, &saved);
 
@@ -1252,7 +1252,7 @@ void CairoPainter::Impl::set_clip_rect(const RectF &rect) {
     state.has_user_clip = true;
 }
 
-void CairoPainter::Impl::set_mask(const RectF &background, base::Span<const RectF> mask_rects) {
+void CairoPainter::Impl::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) {
     if (!active) {
         return;
     }
@@ -1269,7 +1269,7 @@ void CairoPainter::Impl::set_mask(const RectF &background, base::Span<const Rect
     }
 
     const cairo_rectangle_t background_device = device_bounds(bg);
-    base::Vec<cairo_rectangle_t> mask_devices;
+    loia::Vec<cairo_rectangle_t> mask_devices;
     mask_devices.reserve(mask_rects.size());
     for (const RectF &raw_rect : mask_rects) {
         const RectF rect = raw_rect.normalized();
@@ -1282,7 +1282,7 @@ void CairoPainter::Impl::set_mask(const RectF &background, base::Span<const Rect
         }
     }
 
-    base::Vec<cairo_rectangle_t> clip_rects = subtract_rects(background_device, mask_devices);
+    loia::Vec<cairo_rectangle_t> clip_rects = subtract_rects(background_device, mask_devices);
     const bool clipping_enabled = state.clipping_enabled;
 
     reset_to_base_clip();
@@ -1292,7 +1292,7 @@ void CairoPainter::Impl::set_mask(const RectF &background, base::Span<const Rect
     }
     ensure_ok("setMask");
 
-    state.user_clip_rects = base::move(clip_rects);
+    state.user_clip_rects = loia::move(clip_rects);
     state.has_user_clip = true;
 }
 
@@ -1435,7 +1435,7 @@ void CairoPainter::Impl::draw_polygon(const PointF *points, size_t point_count, 
             fill_rule = CAIRO_FILL_RULE_WINDING;
             break;
         case PolygonMode::POLYLINE: fill = false; break;
-        default: throw std::runtime_error(base::format("CairoPainter: unsupported polygon mode {}", static_cast<int>(mode)).c_str());
+        default: throw std::runtime_error(loia::format("CairoPainter: unsupported polygon mode {}", static_cast<int>(mode)).c_str());
     }
 
     const bool has_brush = fill && state.brush.style() != BrushStyle::NO_BRUSH;
@@ -1551,9 +1551,9 @@ double CairoPainter::Impl::measure_text(const FtFaceEntry &entry, const Font &fo
     return shape_text(entry, font, text).width;
 }
 
-base::Vec<std::u16string> CairoPainter::Impl::wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph,
+loia::Vec<std::u16string> CairoPainter::Impl::wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph,
                                                              double max_width, bool anywhere) {
-    base::Vec<std::u16string> lines;
+    loia::Vec<std::u16string> lines;
     if (paragraph.empty()) {
         lines.push_back(paragraph);
         return lines;
@@ -1611,22 +1611,22 @@ base::Vec<std::u16string> CairoPainter::Impl::wrap_paragraph(const FtFaceEntry &
     return lines;
 }
 
-base::Vec<ShapedLine> CairoPainter::Impl::layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text,
+loia::Vec<ShapedLine> CairoPainter::Impl::layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text,
                                                        const RectF &rect, TextFlags text_flags) {
     bool wrap = text_flags.test_flag(TEXT_WORD_WRAP) || text_flags.test_flag(TEXT_WRAP_ANYWHERE);
     const bool anywhere = text_flags.test_flag(TEXT_WRAP_ANYWHERE);
     const double max_width = rect.width();
 
-    base::Vec<std::u16string> paragraphs = split_paragraphs(text);
+    loia::Vec<std::u16string> paragraphs = split_paragraphs(text);
     if (text_flags.test_flag(TEXT_SINGLE_LINE)) {
-        paragraphs = base::Vec<std::u16string>::of(join_with_spaces(paragraphs));
+        paragraphs = loia::Vec<std::u16string>::of(join_with_spaces(paragraphs));
         wrap = false;
     }
 
-    base::Vec<ShapedLine> lines;
+    loia::Vec<ShapedLine> lines;
     for (const std::u16string &paragraph : paragraphs) {
         if (wrap && max_width > 0.0) {
-            const base::Vec<std::u16string> wrapped = wrap_paragraph(entry, font, paragraph, max_width, anywhere);
+            const loia::Vec<std::u16string> wrapped = wrap_paragraph(entry, font, paragraph, max_width, anywhere);
             for (const std::u16string &line : wrapped) {
                 lines.push_back(shape_text(entry, font, line));
             }
@@ -1670,7 +1670,7 @@ void CairoPainter::Impl::draw_text_decorations(const FtFaceEntry &entry, const F
     const double ascent = ascent_for(entry, pixel_size);
     double thickness = double(entry.underline_thickness_value) * scale;
     if (!(thickness > 0.0)) {
-        thickness = base::max(1.0, pixel_size * 0.05);
+        thickness = loia::max(1.0, pixel_size * 0.05);
     }
 
     CairoStateGuard guard(cr);
@@ -1709,7 +1709,7 @@ void CairoPainter::Impl::draw_shaped_line(const CachedFont &cached, const Font &
     apply_font_state(cached, font, pixel_size);
     set_source_color(state.pen.color());
 
-    auto is_space = base::Vec<char>::filled(line.glyphs.size(), 0);
+    auto is_space = loia::Vec<char>::filled(line.glyphs.size(), 0);
     size_t space_count = 0;
     for (size_t i = 0; i < line.glyphs.size(); ++i) {
         const size_t cluster = line.clusters[i];
@@ -1724,7 +1724,7 @@ void CairoPainter::Impl::draw_shaped_line(const CachedFont &cached, const Font &
         extra = (target_width - line.width) / double(space_count);
     }
 
-    base::Vec<cairo_glyph_t> glyphs = line.glyphs;
+    loia::Vec<cairo_glyph_t> glyphs = line.glyphs;
     double shift = 0.0;
     for (size_t i = 0; i < glyphs.size(); ++i) {
         glyphs[i].x += x + shift;
@@ -1747,7 +1747,7 @@ void CairoPainter::Impl::draw_text_at_point(const Font &font, const PointF &poin
     const double pixel_size = font_size_pixels(font);
     const double line_height = line_height_for(*entry, pixel_size);
 
-    const base::Vec<std::u16string> paragraphs = split_paragraphs(normalize_text(text.to_std_u16_string(), true));
+    const loia::Vec<std::u16string> paragraphs = split_paragraphs(normalize_text(text.to_std_u16_string(), true));
 
     double baseline = point.y();
     for (const std::u16string &paragraph : paragraphs) {
@@ -1763,7 +1763,7 @@ void CairoPainter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, 
     const auto &entry = cached->entry;
     const double pixel_size = font_size_pixels(font);
     const std::u16string prepared = normalize_text(text.to_std_u16_string(), true);
-    base::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
+    loia::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
     if (lines.empty()) {
         return;
     }
@@ -1783,7 +1783,7 @@ void CairoPainter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, 
         first_baseline = rect.y() + (rect.height() - block_height) / 2.0 + ascent;
     }
 
-    base::Optional<CairoStateGuard> clip_guard;
+    loia::Optional<CairoStateGuard> clip_guard;
     if (!text_flags.test_flag(TEXT_DONT_CLIP) && rect.is_valid()) {
         clip_guard.emplace(cr);
         cairo_new_path(cr);
@@ -1886,7 +1886,7 @@ cairo_surface_t *CairoPainter::Impl::pixmap_surface(const Pixmap &pm) {
     }
     const cairo_status_t status = cairo_surface_status(surface);
     if (status != CAIRO_STATUS_SUCCESS) {
-        const base::String message = base::format("CairoPainter: cannot decode PNG Pixmap: {}", cairo_status_to_string(status));
+        const loia::String message = loia::format("CairoPainter: cannot decode PNG Pixmap: {}", cairo_status_to_string(status));
         cairo_surface_destroy(surface);
         throw std::runtime_error(message.c_str());
     }
@@ -1937,8 +1937,8 @@ void CairoPainter::Impl::draw_pixmap(const PointF &point, const Pixmap &pm) {
         throw std::runtime_error("CairoPainter: cannot allocate a Cairo source pattern for Pixmap");
     }
     if (cairo_pattern_status(pattern) != CAIRO_STATUS_SUCCESS) {
-        const base::String message =
-            base::format("CairoPainter: cannot create Pixmap source pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
+        const loia::String message =
+            loia::format("CairoPainter: cannot create Pixmap source pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
         cairo_pattern_destroy(pattern);
         throw std::runtime_error(message.c_str());
     }
@@ -1993,8 +1993,8 @@ void CairoPainter::Impl::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, 
         throw std::runtime_error("CairoPainter: cannot allocate a tiled Cairo pattern for Pixmap");
     }
     if (cairo_pattern_status(pattern) != CAIRO_STATUS_SUCCESS) {
-        const base::String message =
-            base::format("CairoPainter: cannot create tiled Pixmap pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
+        const loia::String message =
+            loia::format("CairoPainter: cannot create tiled Pixmap pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
         cairo_pattern_destroy(pattern);
         throw std::runtime_error(message.c_str());
     }
@@ -2010,7 +2010,7 @@ void CairoPainter::Impl::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, 
 // -------------------------------------------------------- CairoPainter glue
 
 CairoPainter::CairoPainter(cairo_t *context, CairoFontCache &font_cache, double device_dpi)
-    : impl_(base::make_box<Impl>(context, font_cache, device_dpi)) {}
+    : impl_(loia::make_box<Impl>(context, font_cache, device_dpi)) {}
 
 CairoPainter::~CairoPainter() = default;
 
@@ -2018,13 +2018,13 @@ cairo_t *CairoPainter::cairo_context() const { return impl_->cr; }
 
 bool CairoPainter::is_active() const { return impl_->is_active(); }
 
-void CairoPainter::begin_target(base::StrView name) { impl_->begin_target(name); }
+void CairoPainter::begin_target(loia::StrView name) { impl_->begin_target(name); }
 
 void CairoPainter::before_end_target_hook(Painter *painter) { impl_->before_end_target_hook(painter); }
 
 bool CairoPainter::end_target(bool end_draw) { return impl_->end_target(end_draw); }
 
-void CairoPainter::begin_object(base::StrView name) { impl_->begin_object(name); }
+void CairoPainter::begin_object(loia::StrView name) { impl_->begin_object(name); }
 
 void CairoPainter::end_object() { impl_->end_object(); }
 
@@ -2066,7 +2066,7 @@ const Transform &CairoPainter::transform() const {
 
 void CairoPainter::draw_path(const PainterPath &path) { impl_->draw_path(path); }
 
-void CairoPainter::draw_polygon(const PointF *points, base::usize point_count, PolygonMode mode) {
+void CairoPainter::draw_polygon(const PointF *points, loia::usize point_count, PolygonMode mode) {
     impl_->draw_polygon(points, point_count, mode);
 }
 
@@ -2088,7 +2088,7 @@ bool CairoPainter::has_clipping() const { return impl_->has_clipping(); }
 
 void CairoPainter::set_clip_rect(const RectF &rect) { impl_->set_clip_rect(rect); }
 
-void CairoPainter::set_mask(const RectF &background, base::Span<const RectF> mask_rects) { impl_->set_mask(background, mask_rects); }
+void CairoPainter::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) { impl_->set_mask(background, mask_rects); }
 
 void CairoPainter::set_clipping(bool enable) { impl_->set_clipping(enable); }
 } // namespace muse::draw

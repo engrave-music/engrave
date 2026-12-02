@@ -28,7 +28,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include <base/optional.h>
+#include <loia/optional.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
 #include "audio/engine/internal/playbackcapture.h"
@@ -53,15 +53,15 @@ void FluidSequencer::init(const PlaybackSetupData &setup_data, const std::option
 
 bool FluidSequencer::uses_dynamic_events() const { return use_dynamic_events_; }
 
-base::Vec<FluidSequencer::ChannelExpressionLevel> FluidSequencer::current_expression_levels() const {
-    base::Vec<ChannelExpressionLevel> result;
+loia::Vec<FluidSequencer::ChannelExpressionLevel> FluidSequencer::current_expression_levels() const {
+    loia::Vec<ChannelExpressionLevel> result;
 
     if (!use_dynamic_events_) {
         return result;
     }
 
     for (const mpe::DynamicLayer &layer : dynamic_layers_) {
-        const base::Span<const mpe::DynamicPoint> curve = layer_points(layer);
+        const loia::Span<const mpe::DynamicPoint> curve = layer_points(layer);
         if (curve.empty()) {
             continue;
         }
@@ -128,7 +128,7 @@ void FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
 const ChannelMap &FluidSequencer::channels() const { return channels_; }
 
 void FluidSequencer::set_on_channel_added(muse::UniqueFn<void(midi::channel_t, const midi::Program &) const> on_channel_added) {
-    channels_.on_channel_added = base::move(on_channel_added);
+    channels_.on_channel_added = loia::move(on_channel_added);
 }
 
 int FluidSequencer::last_staff() const { return last_staff_; }
@@ -196,7 +196,7 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
             destination.clear();
             return false;
         }
-        const base::Span<const mpe::DynamicPoint> curve = layer_points(layer);
+        const loia::Span<const mpe::DynamicPoint> curve = layer_points(layer);
         auto voice_it = channels_.data().find(layer.layer);
         if (voice_it == channels_.data().cend()) {
             continue;
@@ -210,7 +210,7 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
             channels.set(mapping.first);
         }
 
-        base::Optional<int> last_level;
+        loia::Optional<int> last_level;
 
         mpe::resample_curve(curve, step_interval_us, [&](mpe::timestamp_t t, muse::real_t normalized) -> bool {
             if (++sample_steps >= k_poll_stride) {
@@ -250,8 +250,8 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
 
 bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe::TrackEvents &events, const mpe::NoteRecord &note,
                                     SostenutoTimeAndDurations &sostenuto_time_and_durations, const bool is_main_stream) {
-    const base::Span<const mpe::ArticulationRecord> articulations = events.note_articulations(note);
-    const base::Span<const mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
+    const loia::Span<const mpe::ArticulationRecord> articulations = events.note_articulations(note);
+    const loia::Span<const mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
     const channel_t channel_idx = channels_.resolve_channel_for_event(note, articulations);
     const note_idx_t note_idx = note_index(note.nominal_pitch_level);
     const velocity_t velocity = note_velocity(note, events.expression_curve(note));
@@ -351,13 +351,13 @@ void FluidSequencer::add_control_change(engine::MidiTimeline &destination, const
 }
 
 bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note,
-                                     const base::Span<const mpe::CurvePoint> pitch_curve, const mpe::ArticulationRecord &art_meta,
+                                     const loia::Span<const mpe::CurvePoint> pitch_curve, const mpe::ArticulationRecord &art_meta,
                                      const channel_t channel_idx) {
     constexpr std::uint32_t k_poll_stride = 4096;
     std::uint32_t work = 0;
 
     const timestamp_t note_timestamp_to = note.actual_timestamp + note.actual_duration;
-    const timestamp_t pitch_bend_timestamp_to = base::min(art_meta.timestamp + art_meta.overall_duration, note_timestamp_to);
+    const timestamp_t pitch_bend_timestamp_to = loia::min(art_meta.timestamp + art_meta.overall_duration, note_timestamp_to);
 
     add_pitch_bend(destination, pitch_bend_timestamp_to, channel_idx, 8192);
 
@@ -381,7 +381,7 @@ bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mp
         //! NOTE: Increasing this number results in fewer points being interpolated
         constexpr mpe::pitch_level_t point_weight = mpe::pitch_level_step / 25;
         size_t point_count = std::abs(next_it->value - curr_it->value) / point_weight;
-        point_count = base::max(point_count, size_t(1));
+        point_count = loia::max(point_count, size_t(1));
 
         const auto points = lerp(curr_point, next_point, point_count);
 
@@ -460,7 +460,7 @@ bool FluidSequencer::add_sostenuto_events(engine::MidiTimeline &destination,
 note_idx_t FluidSequencer::note_index(const mpe::pitch_level_t pitch_level) const {
     float step_count = mpe::zero_pitch_level_midi_equivalent + pitch_level / static_cast<float>(mpe::pitch_level_step);
 
-    return base::clamp(step_count, 0.f, 127.f);
+    return loia::clamp(step_count, 0.f, 127.f);
 }
 
 tuning_t FluidSequencer::note_tuning(const mpe::pitch_level_t nominal_pitch_level, const int note_idx) const {
@@ -471,18 +471,18 @@ tuning_t FluidSequencer::note_tuning(const mpe::pitch_level_t nominal_pitch_leve
     return tuning_pitch_level / static_cast<float>(mpe::pitch_level_step);
 }
 
-velocity_t FluidSequencer::note_velocity(const mpe::NoteRecord &note, const base::Span<const mpe::CurvePoint> expression_curve) const {
+velocity_t FluidSequencer::note_velocity(const mpe::NoteRecord &note, const loia::Span<const mpe::CurvePoint> expression_curve) const {
     static constexpr midi::velocity_t max_supported_velocity = std::numeric_limits<midi::velocity_t>::max();
 
     if (note.velocity_override.has_value()) {
         velocity_t velocity = real_round(note.velocity_override.value() * max_supported_velocity, 0);
-        return base::clamp<velocity_t>(velocity, 0, max_supported_velocity);
+        return loia::clamp<velocity_t>(velocity, 0, max_supported_velocity);
     }
 
     if (use_dynamic_events_) {
         float fraction = expression_curve.empty() ? 0.5f : mpe::velocity_fraction(expression_curve);
         velocity_t result = real_round(fraction * max_supported_velocity, 0);
-        return base::clamp<velocity_t>(result, 0, max_supported_velocity);
+        return loia::clamp<velocity_t>(result, 0, max_supported_velocity);
     }
 
     dynamic_level_t dynamic_level = expression_curve.empty() ? note.nominal_dynamic_level : mpe::max_amplitude_level(expression_curve);
@@ -512,7 +512,7 @@ int FluidSequencer::expression_level(const mpe::dynamic_level_t dynamic_level) c
 
     dynamic_level_t result = real_round(min_supported_volume + (step_count * volume_step), 0);
 
-    return base::clamp((int) result, min_supported_volume, max_supported_volume);
+    return loia::clamp((int) result, min_supported_volume, max_supported_volume);
 }
 
 int FluidSequencer::pitch_bend_level(const mpe::pitch_level_t pitch_level) const {
@@ -522,5 +522,5 @@ int FluidSequencer::pitch_bend_level(const mpe::pitch_level_t pitch_level) const
 
     int offset = pitch_level_steps * pitch_bend_semitone_step;
 
-    return base::clamp(8192 + offset, 0, 16383);
+    return loia::clamp(8192 + offset, 0, 16383);
 }

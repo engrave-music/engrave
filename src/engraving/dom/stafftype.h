@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../style/sid.h"
 #include "../types/types.h"
@@ -59,9 +59,9 @@ struct TablatureFretFont {
     double def_size = 9.0;                                                      // the default size of the font
     double def_y_offset = 0.0;                                                  // the default Y displacement
     Char x_char = u'X';                                                         // the char to use for 'x'
-    base::Array<String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
-    base::Array<String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
-    base::Array<Char, ::mu::engraving::num_of_letterfrets> display_letter;      // the char to use for letter frets
+    loia::Array<String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
+    loia::Array<String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
+    loia::Array<Char, ::mu::engraving::num_of_letterfrets> display_letter;      // the char to use for letter frets
 };
 
 enum class TabVal : char {

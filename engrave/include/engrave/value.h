@@ -3,9 +3,9 @@
 #include <compare>
 #include <variant>
 
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace engrave {
 
@@ -27,15 +27,15 @@ namespace detail {
 
 // Compare positive-denominator fractions without multiplying their terms. Each
 // reciprocal reverses the order; unsigned magnitudes also cover INT64_MIN.
-constexpr std::strong_ordering compare_fraction(base::i64 a, base::i64 b, base::i64 c, base::i64 d) {
+constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::i64 c, loia::i64 d) {
     if (a < 0 && c >= 0) return std::strong_ordering::less;
     if (a >= 0 && c < 0) return std::strong_ordering::greater;
-    const auto magnitude = [](base::i64 n) {
-        const auto bits = static_cast<base::u64>(n);
-        return n < 0 ? base::u64{0} - bits : bits;
+    const auto magnitude = [](loia::i64 n) {
+        const auto bits = static_cast<loia::u64>(n);
+        return n < 0 ? loia::u64{0} - bits : bits;
     };
-    base::u64 an = magnitude(a), ad = static_cast<base::u64>(b);
-    base::u64 cn = magnitude(c), cd = static_cast<base::u64>(d);
+    loia::u64 an = magnitude(a), ad = static_cast<loia::u64>(b);
+    loia::u64 cn = magnitude(c), cd = static_cast<loia::u64>(d);
     bool reversed = a < 0;
     for (;;) {
         const auto aq = an / ad, cq = cn / cd;
@@ -68,8 +68,8 @@ struct Transposition {
 // denominator is positive and the terms are not necessarily reduced. Ordering
 // and equality compare values; inspect num and den to distinguish notation.
 struct Fraction {
-    base::i64 num = 0;
-    base::i64 den = 1;
+    loia::i64 num = 0;
+    loia::i64 den = 1;
 
     constexpr std::strong_ordering operator<=>(const Fraction &other) const {
         // Invalid denominators are outside the API contract. Keep them safely
@@ -101,10 +101,10 @@ struct Size {
 };
 
 struct Color {
-    base::u8 r = 0;
-    base::u8 g = 0;
-    base::u8 b = 0;
-    base::u8 a = 255;
+    loia::u8 r = 0;
+    loia::u8 g = 0;
+    loia::u8 b = 0;
+    loia::u8 a = 255;
 
     bool operator==(const Color &) const = default;
 };
@@ -115,7 +115,7 @@ struct Color {
 // from two tokens, AccidentalRole and HookType use numbers); their tokens are still
 // accepted and produced.
 struct Enum {
-    base::String token;
+    loia::String token;
 
     bool operator==(const Enum &) const = default;
 };
@@ -123,7 +123,7 @@ struct Enum {
 // A value the engine keeps as an object and the API does not map: read-only.
 // type is the property value type's name, e.g. "draw_path".
 struct Opaque {
-    base::String type;
+    loia::String type;
 
     bool operator==(const Opaque &) const = default;
 };
@@ -131,6 +131,6 @@ struct Opaque {
 // The value of one property or style.  A default-constructed Value is
 // std::monostate: no value at all.
 using Value =
-    std::variant<std::monostate, bool, base::i64, double, base::String, Fraction, Point, Size, Color, Enum, base::Vec<base::i64>, Opaque>;
+    std::variant<std::monostate, bool, loia::i64, double, loia::String, Fraction, Point, Size, Color, Enum, loia::Vec<loia::i64>, Opaque>;
 
 } // namespace engrave

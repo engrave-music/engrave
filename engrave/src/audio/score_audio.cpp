@@ -10,15 +10,15 @@
 #include <stdexcept>
 #include <string>
 
-#include <base/algo.h>
-#include <base/json.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/json.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/part.h"
@@ -37,10 +37,10 @@ using mu::engraving::Part;
 using mu::engraving::Score;
 
 // audiosettings.json is tiny; reject pathological archives before parsing.
-constexpr base::usize max_audio_settings_bytes = 1024 * 1024;
-constexpr base::usize max_audio_settings_tracks = 4096;
+constexpr loia::usize max_audio_settings_bytes = 1024 * 1024;
+constexpr loia::usize max_audio_settings_tracks = 4096;
 
-void apply_settings_output(AudioOutputParams &output, base::JsonRef settings) {
+void apply_settings_output(AudioOutputParams &output, loia::JsonRef settings) {
     if (const auto volume = settings["volumeDb"].try_f64(); volume && *volume >= -120.0 && *volume <= 24.0) {
         output.volume_db = *volume;
     }
@@ -50,33 +50,34 @@ void apply_settings_output(AudioOutputParams &output, base::JsonRef settings) {
 }
 
 template <class Output>
-void apply_solo_mute(Output &output, base::JsonRef state) {
+void apply_solo_mute(Output &output, loia::JsonRef state) {
     if (const auto solo = state["solo"].try_bool(); solo.has_value()) output.solo = *solo;
     if (const auto mute = state["mute"].try_bool(); mute.has_value()) output.muted = *mute;
 }
 
 template <class Fn>
-void for_each_track(base::JsonRef settings, Fn apply) {
+void for_each_track(loia::JsonRef settings, Fn apply) {
     const auto tracks = settings["tracks"].elements();
     if (tracks.size() > max_audio_settings_tracks) return;
     for (const auto &track : tracks) {
         const auto part = track["partId"].try_str();
         const auto instrument = track["instrumentId"].try_str();
         if (part && instrument) {
-            apply(TrackIdentityKey{base::String(*part), base::String(*instrument)}, track);
+            apply(TrackIdentityKey{loia::String(*part), loia::String(*instrument)}, track);
         }
     }
 }
 
 } // namespace
 
-base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
+loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
+
     if (!score) {
         throw std::invalid_argument("score_audio: score must not be null");
     }
 
-    base::Vec<ScoreAudioTrackInfo> result;
-    base::usize part_index = 0;
+    loia::Vec<ScoreAudioTrackInfo> result;
+    loia::usize part_index = 0;
     for (const Part *part : score->parts()) {
         if (!part) {
             ++part_index;
@@ -98,26 +99,26 @@ base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
 
             ScoreAudioTrackInfo info;
             info.id = id;
-            info.part_id = base::String(part->id().to_std_string());
-            info.instrument_id = id.instrument_id.to_base_string();
-            info.part_name = part->part_name().to_base_string();
-            info.instrument_name = instrument->track_name().to_base_string();
+            info.part_id = loia::String(part->id().to_std_string());
+            info.instrument_id = id.instrument_id.to_loia_string();
+            info.part_name = part->part_name().to_loia_string();
+            info.instrument_name = instrument->track_name().to_loia_string();
             info.chord_symbols = false;
             info.part_index = part_index;
-            result.push_back(base::move(info));
+            result.push_back(loia::move(info));
         }
 
         if (part->has_chord_symbol()) {
             ScoreAudioTrackInfo info;
             info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
-            info.part_id = base::String(part->id().to_std_string());
-            info.instrument_id = info.id.instrument_id.to_base_string();
-            info.part_name = part->part_name().to_base_string();
+            info.part_id = loia::String(part->id().to_std_string());
+            info.instrument_id = info.id.instrument_id.to_loia_string();
+            info.part_name = part->part_name().to_loia_string();
             // Mirror PlaybackController's mixer title for the pseudo track.
             info.instrument_name = "Chords." + info.part_name;
             info.chord_symbols = true;
             info.part_index = part_index;
-            result.push_back(base::move(info));
+            result.push_back(loia::move(info));
         }
 
         ++part_index;
@@ -128,35 +129,35 @@ base::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
 
 namespace {
 
-const muse::ZipReader::FileInfo *find_zip_entry(base::Span<const muse::ZipReader::FileInfo> entries, base::StrView name) {
+const muse::ZipReader::FileInfo *find_zip_entry(loia::Span<const muse::ZipReader::FileInfo> entries, loia::StrView name) {
     for (const auto &entry : entries) {
-        if (base::StrView(entry.file_path.to_std_string()) == name) {
+        if (loia::StrView(entry.file_path.to_std_string()) == name) {
             return &entry;
         }
     }
     return nullptr;
 }
 
-base::Optional<base::Json> read_audio_settings(muse::ZipReader &zip, base::Span<const muse::ZipReader::FileInfo> entries,
-                                               base::StrView file_path) {
+loia::Optional<loia::Json> read_audio_settings(muse::ZipReader &zip, loia::Span<const muse::ZipReader::FileInfo> entries,
+                                               loia::StrView file_path) {
     const auto *entry = find_zip_entry(entries, file_path);
-    if (!entry || entry->size > max_audio_settings_bytes) return base::nullopt;
+    if (!entry || entry->size > max_audio_settings_bytes) return loia::nullopt;
 
     const muse::ByteArray bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
-    if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return base::nullopt;
-    const base::StrView text(bytes.const_char(), bytes.size());
-    auto settings = base::parse_json(text, {.max_depth = 64});
-    if (!settings || !settings->is_object()) return base::nullopt;
-    return base::move(*settings);
+    if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return loia::nullopt;
+    const loia::StrView text(bytes.const_char(), bytes.size());
+    auto settings = loia::parse_json(text, {.max_depth = 64});
+    if (!settings || !settings->is_object()) return loia::nullopt;
+    return loia::move(*settings);
 }
 
 } // namespace
 
-ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
+ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
     ScoreAudioMixDefaults result;
     if (mscz_bytes.size() < 4) return result;
     try {
-        muse::io::ByteView buffer(base::Span<const base::u8>(reinterpret_cast<const base::u8 *>(mscz_bytes.data()), mscz_bytes.size()));
+        muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(mscz_bytes.data()), mscz_bytes.size()));
         if (!buffer.open(muse::io::IODevice::READ_ONLY)) return result;
         muse::ZipReader zip(&buffer);
         if (zip.has_error()) return result;
@@ -166,54 +167,54 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
 
         if (const auto settings = read_audio_settings(zip, file_infos, "audiosettings.json")) {
             apply_settings_output(result.master, (*settings)["master"]);
-            for_each_track(*settings, [&](auto key, base::JsonRef track) {
+            for_each_track(*settings, [&](auto key, loia::JsonRef track) {
                 AudioOutputParams output;
                 apply_settings_output(output, track["out"]);
                 apply_solo_mute(output, track["soloMuteState"]);
-                result.tracks.emplace(base::move(key), output);
+                result.tracks.emplace(loia::move(key), output);
             });
         }
 
-        base::Vec<base::String> excerpt_names;
+        loia::Vec<loia::String> excerpt_names;
         for (const auto &entry : file_infos) {
-            const base::String path(entry.file_path.to_std_string());
+            const loia::String path(entry.file_path.to_std_string());
             if (path.starts_with("Excerpts/") && (path.ends_with(".mscx") || path.ends_with(".MSCX"))) {
                 const auto slash = path.find('/', 9);
                 if (slash) {
-                    base::String name = path.substr(9, *slash - 9);
-                    if (!name.empty() && base::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                        excerpt_names.push_back(base::move(name));
+                    loia::String name = path.substr(9, *slash - 9);
+                    if (!name.empty() && loia::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
+                        excerpt_names.push_back(loia::move(name));
                     }
                 }
             }
         }
         for (const auto &entry : file_infos) {
-            const base::String path(entry.file_path.to_std_string());
+            const loia::String path(entry.file_path.to_std_string());
             if (path.starts_with("Excerpts/") && path.ends_with("/audiosettings.json")) {
-                base::String name = path.substr(9, path.size() - 9 - 18);
-                if (!name.empty() && base::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
-                    excerpt_names.push_back(base::move(name));
+                loia::String name = path.substr(9, path.size() - 9 - 18);
+                if (!name.empty() && loia::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
+                    excerpt_names.push_back(loia::move(name));
                 }
             }
         }
 
         result.excerpt_tracks_by_index.resize(excerpt_names.size());
-        for (base::usize i = 0; i < excerpt_names.size(); ++i) {
-            const base::String &name = excerpt_names[i];
-            const base::String file_path = "Excerpts/" + name + "/audiosettings.json";
+        for (loia::usize i = 0; i < excerpt_names.size(); ++i) {
+            const loia::String &name = excerpt_names[i];
+            const loia::String file_path = "Excerpts/" + name + "/audiosettings.json";
             const auto settings = read_audio_settings(zip, file_infos, file_path);
             if (!settings) continue;
             const auto *tracks_arr = (*settings)["tracks"].try_array();
             if (!tracks_arr || tracks_arr->size() > max_audio_settings_tracks) continue;
 
             TrackSoloMuteMap solo_mute_map;
-            for_each_track(*settings, [&](auto key, base::JsonRef track) {
+            for_each_track(*settings, [&](auto key, loia::JsonRef track) {
                 TrackSoloMute state;
                 apply_solo_mute(state, track["soloMuteState"]);
-                solo_mute_map.emplace(base::move(key), state);
+                solo_mute_map.emplace(loia::move(key), state);
             });
             result.excerpt_tracks_by_index[i] = solo_mute_map;
-            result.excerpt_tracks_by_name[name] = base::move(solo_mute_map);
+            result.excerpt_tracks_by_name[name] = loia::move(solo_mute_map);
         }
     } catch (...) {
         // A damaged archive or unexpected JSON shape is not a score-open error.
@@ -222,14 +223,14 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
     return result;
 }
 
-AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, base::Span<const ScoreAudioTrackInfo> tracks, int excerpt_id,
-                                 base::StrView excerpt_name) {
+AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks, int excerpt_id,
+                                 loia::StrView excerpt_name) {
     const TrackSoloMuteMap *excerpt_solo_mute = excerpt_id >= 0 ? defaults.get_excerpt_map(excerpt_id, excerpt_name) : nullptr;
 
     AudioMix mix;
     mix.master = defaults.master;
     mix.tracks.reserve(tracks.size());
-    for (base::usize index = 0; index < tracks.size(); ++index) {
+    for (loia::usize index = 0; index < tracks.size(); ++index) {
         const ScoreAudioTrackInfo &track = tracks[index];
         AudioOutputParams output;
         const TrackIdentityKey key{track.part_id, track.instrument_id};
@@ -252,11 +253,11 @@ AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, base::Sp
                 }
             }
         }
-        mix.tracks.push_back(AudioTrackParams{static_cast<base::i64>(index), output});
+        mix.tracks.push_back(AudioTrackParams{static_cast<loia::i64>(index), output});
     }
 
     derive_force_mute(mix);
-    for (base::usize index = 0; index < tracks.size(); ++index) {
+    for (loia::usize index = 0; index < tracks.size(); ++index) {
         if (tracks[index].chord_symbols) {
             mix.tracks[index].output.muted = true;
             mix.tracks[index].output.force_mute = true;

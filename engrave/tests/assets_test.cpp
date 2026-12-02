@@ -6,11 +6,11 @@
 #include <iterator>
 #include <stdexcept>
 
-#include <base/optional.h>
-#include <base/string.h>
-#include <base/thread.h>
-#include <base/vec.h>
 #include <ft2build.h>
+#include <loia/optional.h>
+#include <loia/string.h>
+#include <loia/thread.h>
+#include <loia/vec.h>
 
 #include "engrave/src/score/json.h"
 #include FT_FREETYPE_H
@@ -36,9 +36,9 @@ std::string read(const std::filesystem::path &p) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-base::String utf8(const std::filesystem::path &p) {
+loia::String utf8(const std::filesystem::path &p) {
     auto v = p.u8string();
-    return base::String(reinterpret_cast<const char *>(v.data()), v.size());
+    return loia::String(reinterpret_cast<const char *>(v.data()), v.size());
 }
 
 struct FontFixture {
@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
         expect(read(std::filesystem::u8path(info.path.c_str())) == bytes, "Cached font changed with source file");
         expect(std::abs(engine->horizontal_advance(font, sample) - after) < 0.0001, "Bad input changed font engine state");
         bool thread_rejected = false, engine_thread_rejected = false;
-        base::Thread other([&] {
+        loia::Thread other([&] {
             try {
                 assets.fonts();
             } catch (const std::exception &) {
@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
         expect(thread_rejected && engine_thread_rejected, "Font service accepted wrong thread");
         const auto active = assets.fonts();
         expect(active.back().content_hash == info.content_hash, "Font fingerprint changed");
-        base::JsonObject result = base::JsonObject::sorted();
+        loia::JsonObject result = loia::JsonObject::sorted();
         result.set("status", "passed");
         result.set("family", family);
         result.set("id", info.id);
@@ -217,7 +217,7 @@ int main(int argc, char **argv) {
         result.set("immutableCopy", true);
         result.set("caseInsensitive", true);
         result.set("wrongThreadRejected", true);
-        base::Optional<base::JsonObject> soundfont_obj;
+        loia::Optional<loia::JsonObject> soundfont_obj;
         if (argc == 5) {
             const auto sound_bytes = read(std::filesystem::u8path(argv[4]));
             const auto sound_input = out / "mutable-input.sf2";
@@ -247,7 +247,7 @@ int main(int argc, char **argv) {
                    "Rejected SoundFont leaked a cache file");
             expect(read(std::filesystem::u8path(sound.path.c_str())) == sound_bytes, "Source mutation altered retained SoundFont");
             bool wrong_thread = false;
-            base::Thread wrong([&] {
+            loia::Thread wrong([&] {
                 try {
                     assets.freeze_sound_font(sound.path);
                 } catch (const std::exception &) {
@@ -256,13 +256,13 @@ int main(int argc, char **argv) {
             });
             wrong.join();
             expect(wrong_thread, "SoundFont accepted wrong owner thread");
-            base::JsonObject sf = base::JsonObject::sorted();
+            loia::JsonObject sf = loia::JsonObject::sorted();
             sf.set("cachedPath", sound.path.c_str());
             sf.set("contentHash", sound.content_hash.c_str());
             sf.set("sourceBytes", sound_bytes.size());
             sf.set("invalidRejected", true);
             sf.set("immutableCopy", true);
-            soundfont_obj = base::move(sf);
+            soundfont_obj = loia::move(sf);
         }
         if (argc == 5) {
             auto &audio = context.audio();
@@ -273,7 +273,7 @@ int main(int argc, char **argv) {
                 std::ofstream f(sound_input_value, std::ios::binary | std::ios::trunc);
                 f.write(sound_bytes_value.data(), sound_bytes_value.size());
             }
-            expect(bool(public_engine->set_soundfonts(base::Vec<base::String>::of(utf8(sound_input_value)))),
+            expect(bool(public_engine->set_soundfonts(loia::Vec<loia::String>::of(utf8(sound_input_value)))),
                    "Cannot select valid SoundFont");
             const auto selection = public_engine->capabilities().soundfonts;
             expect(selection.size() == 1 && selection[0] != utf8(sound_input_value), "SoundFont selection was not retained");
@@ -283,7 +283,7 @@ int main(int argc, char **argv) {
                 f.write("RIFF\x04\0\0\0sfbk", 12);
             }
             expect(read(std::filesystem::u8path(selection[0].c_str())) == sound_bytes_value, "Retained SoundFont changed with its source");
-            const auto invalid = public_engine->set_soundfonts(base::Vec<base::String>::of(utf8(sound_input_value)));
+            const auto invalid = public_engine->set_soundfonts(loia::Vec<loia::String>::of(utf8(sound_input_value)));
             expect(!invalid && invalid.error().code == engrave::ErrorCode::INVALID_INPUT, "Invalid SoundFont was accepted");
             expect(public_engine->capabilities().soundfonts == selection, "Invalid selection changed capabilities");
             expect(!music::engine_audio_initialized(audio), "Failed SoundFont selection started audio services");
@@ -292,9 +292,9 @@ int main(int argc, char **argv) {
                 f << "invalid-soundfont";
             }
             soundfont_obj->set("publicSelectionDeferredAudio", true);
-            result.set("soundfont", base::move(*soundfont_obj));
+            result.set("soundfont", loia::move(*soundfont_obj));
         }
-        { auto doomed = base::move(document); }
+        { auto doomed = loia::move(document); }
         auto lease = assets.retain();
         assets.shutdown();
         expect(std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Outstanding lease lost its font file");
@@ -306,12 +306,12 @@ int main(int argc, char **argv) {
         if (const auto *sf = result.find_value("soundfont"))
             expect(!std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>((*sf)["cachedPath"]))),
                    "SoundFont cache survived runtime shutdown");
-        { auto doomed = base::move(public_engine); }
+        { auto doomed = loia::move(public_engine); }
         expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");
         result.set("contextTeardown", true);
         result.set("shutdownCleanup", true);
         result.set("leaseDeferredCleanup", true);
-        const music::Json result_json(base::move(result));
+        const music::Json result_json(loia::move(result));
         std::ofstream report(out / "evidence.json");
         report << music::dump_json(result_json, 2);
         report.close();

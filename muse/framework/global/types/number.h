@@ -5,7 +5,7 @@
 #include <cmath>
 #include <limits>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "global/logstream.h"
 
@@ -38,7 +38,7 @@ inline constexpr bool is_equal(T v1, T v2) noexcept {
     if constexpr (std::numeric_limits<T>::is_integer) {
         return v1 == v2;
     } else {
-        return std::abs(v1 - v2) <= base::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
+        return std::abs(v1 - v2) <= loia::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
     }
 }
 
@@ -196,32 +196,32 @@ using real_t = NumberT<double>;
 
 template <typename T>
 const T &min(const T &a, const T &b) {
-    return base::min(a, b);
+    return loia::min(a, b);
 }
 
 template <typename T>
 const T &min(const NumberT<T> &a, const T &b) {
-    return base::min(a.raw(), b);
+    return loia::min(a.raw(), b);
 }
 
 template <typename T>
 const T &min(const T &a, const NumberT<T> &b) {
-    return base::min(a, b.raw());
+    return loia::min(a, b.raw());
 }
 
 template <typename T>
 const T &max(const T &a, const T &b) {
-    return base::max(a, b);
+    return loia::max(a, b);
 }
 
 template <typename T>
 const T &max(const NumberT<T> &a, const T &b) {
-    return base::max(a.raw(), b);
+    return loia::max(a.raw(), b);
 }
 
 template <typename T>
 const T &max(const T &a, const NumberT<T> &b) {
-    return base::max(a, b.raw());
+    return loia::max(a, b.raw());
 }
 
 template <typename T>

@@ -2,7 +2,7 @@
 #pragma once
 
 //! NOTE: FlatMap (playback DoD design 4.3). Sorted contiguous (key, value) vector backed by
-//! base::Vec<FlatMapEntry<K, V>>. Compatible with the sorted-range helpers in global/sortedrange.h
+//! loia::Vec<FlatMapEntry<K, V>>. Compatible with the sorted-range helpers in global/sortedrange.h
 //! via two-member aggregate destructuring.
 
 #include <cstddef>
@@ -12,10 +12,10 @@
 #include <limits>
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "sortedrange.h"
 
@@ -27,12 +27,12 @@ struct StoreLimit {
 };
 
 template <class T>
-    requires base::is_trivially_copyable_v<T>
-using Buf = base::Vec<T>;
+    requires loia::is_trivially_copyable_v<T>
+using Buf = loia::Vec<T>;
 
 template <class T = std::byte>
 constexpr std::uint32_t checked_grow(std::uint64_t size, std::uint64_t count) {
-    static_assert(base::is_trivially_copyable_v<T>);
+    static_assert(loia::is_trivially_copyable_v<T>);
     constexpr std::uint64_t limit = std::numeric_limits<std::uint32_t>::max();
     if (size > limit || count > limit - size) {
         throw StoreLimit{};
@@ -51,8 +51,8 @@ void reserve_checked(Buf<T> &buf, std::uint64_t count) {
 
 template <class T, class... Args>
 T &emplace_checked(Buf<T> &buf, Args &&...args) {
-    base::ignore = checked_grow<T>(buf.size(), 1);
-    return buf.emplace_back(base::forward<Args>(args)...);
+    loia::ignore = checked_grow<T>(buf.size(), 1);
+    return buf.emplace_back(loia::forward<Args>(args)...);
 }
 
 //! Aggregate (key, value) entry that stays trivially copyable whenever K and V are, unlike
@@ -75,13 +75,13 @@ struct FlatMapEntry {
     }
 };
 
-template <class K, class V, class Compare = base::Less>
+template <class K, class V, class Compare = loia::Less>
 struct FlatMap {
     using key_type = K;
     using mapped_type = V;
     using value_type = FlatMapEntry<K, V>;
     using key_compare = Compare;
-    using Storage = base::Vec<value_type>;
+    using Storage = loia::Vec<value_type>;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
     using reference = value_type &;
@@ -95,9 +95,9 @@ struct FlatMap {
 
     FlatMap() = default;
 
-    explicit FlatMap(Compare comp) : comp_(base::move(comp)) {}
+    explicit FlatMap(Compare comp) : comp_(loia::move(comp)) {}
 
-    FlatMap(std::initializer_list<value_type> init, Compare comp = Compare{}) : comp_(base::move(comp)) {
+    FlatMap(std::initializer_list<value_type> init, Compare comp = Compare{}) : comp_(loia::move(comp)) {
         reserve(init.size());
         for (const value_type &entry : init) {
             insert(entry);
@@ -105,7 +105,7 @@ struct FlatMap {
     }
 
     template <class InputIt>
-    FlatMap(InputIt first, InputIt last, Compare comp = Compare{}) : comp_(base::move(comp)) {
+    FlatMap(InputIt first, InputIt last, Compare comp = Compare{}) : comp_(loia::move(comp)) {
         insert(first, last);
     }
 
@@ -144,22 +144,22 @@ struct FlatMap {
     void reserve(size_type count) { data_.reserve(check_grow_total(0, count)); }
 
     iterator lower_bound(const K &key) {
-        return base::lower_bound(data_.begin(), data_.end(), key,
+        return loia::lower_bound(data_.begin(), data_.end(), key,
                                  [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
     }
 
     const_iterator lower_bound(const K &key) const {
-        return base::lower_bound(data_.begin(), data_.end(), key,
+        return loia::lower_bound(data_.begin(), data_.end(), key,
                                  [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
     }
 
     iterator upper_bound(const K &key) {
-        return base::upper_bound(data_.begin(), data_.end(), key,
+        return loia::upper_bound(data_.begin(), data_.end(), key,
                                  [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
     }
 
     const_iterator upper_bound(const K &key) const {
-        return base::upper_bound(data_.begin(), data_.end(), key,
+        return loia::upper_bound(data_.begin(), data_.end(), key,
                                  [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
     }
 
@@ -195,34 +195,34 @@ struct FlatMap {
 
     V &operator[](const K &key) { return try_emplace(key).first->second; }
 
-    V &operator[](K &&key) { return try_emplace(base::move(key)).first->second; }
+    V &operator[](K &&key) { return try_emplace(loia::move(key)).first->second; }
 
     template <class... Args>
-    base::Pair<iterator, bool> try_emplace(const K &key, Args &&...args) {
+    loia::Pair<iterator, bool> try_emplace(const K &key, Args &&...args) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{key, V(base::forward<Args>(args)...)}), true};
+        return {data_.insert(it, value_type{key, V(loia::forward<Args>(args)...)}), true};
     }
 
     template <class... Args>
-    base::Pair<iterator, bool> try_emplace(K &&key, Args &&...args) {
+    loia::Pair<iterator, bool> try_emplace(K &&key, Args &&...args) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{base::move(key), V(base::forward<Args>(args)...)}), true};
+        return {data_.insert(it, value_type{loia::move(key), V(loia::forward<Args>(args)...)}), true};
     }
 
     template <class KArg, class... Args>
-    base::Pair<iterator, bool> emplace(KArg &&key, Args &&...args) {
-        return try_emplace(K(base::forward<KArg>(key)), base::forward<Args>(args)...);
+    loia::Pair<iterator, bool> emplace(KArg &&key, Args &&...args) {
+        return try_emplace(K(loia::forward<KArg>(key)), loia::forward<Args>(args)...);
     }
 
-    base::Pair<iterator, bool> insert(const value_type &value) {
+    loia::Pair<iterator, bool> insert(const value_type &value) {
         const iterator it = lower_bound(value.first);
         if (it != data_.end() && !comp_(value.first, it->first)) {
             return {it, false};
@@ -231,18 +231,18 @@ struct FlatMap {
         return {data_.insert(it, value), true};
     }
 
-    base::Pair<iterator, bool> insert(value_type &&value) {
+    loia::Pair<iterator, bool> insert(value_type &&value) {
         const iterator it = lower_bound(value.first);
         if (it != data_.end() && !comp_(value.first, it->first)) {
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, base::move(value)), true};
+        return {data_.insert(it, loia::move(value)), true};
     }
 
     iterator insert(const_iterator /*hint*/, const value_type &value) { return insert(value).first; }
 
-    iterator insert(const_iterator /*hint*/, value_type &&value) { return insert(base::move(value)).first; }
+    iterator insert(const_iterator /*hint*/, value_type &&value) { return insert(loia::move(value)).first; }
 
     template <class InputIt>
     void insert(InputIt first, InputIt last) {
@@ -254,25 +254,25 @@ struct FlatMap {
     void insert(std::initializer_list<value_type> init) { insert(init.begin(), init.end()); }
 
     template <class M>
-    base::Pair<iterator, bool> insert_or_assign(const K &key, M &&obj) {
+    loia::Pair<iterator, bool> insert_or_assign(const K &key, M &&obj) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
-            it->second = base::forward<M>(obj);
+            it->second = loia::forward<M>(obj);
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{key, V(base::forward<M>(obj))}), true};
+        return {data_.insert(it, value_type{key, V(loia::forward<M>(obj))}), true};
     }
 
     template <class M>
-    base::Pair<iterator, bool> insert_or_assign(K &&key, M &&obj) {
+    loia::Pair<iterator, bool> insert_or_assign(K &&key, M &&obj) {
         const iterator it = lower_bound(key);
         if (it != data_.end() && !comp_(key, it->first)) {
-            it->second = base::forward<M>(obj);
+            it->second = loia::forward<M>(obj);
             return {it, false};
         }
         check_grow();
-        return {data_.insert(it, value_type{base::move(key), V(base::forward<M>(obj))}), true};
+        return {data_.insert(it, value_type{loia::move(key), V(loia::forward<M>(obj))}), true};
     }
 
     iterator erase(const_iterator pos) { return data_.erase(pos); }
@@ -313,7 +313,7 @@ private:
         return static_cast<std::uint32_t>(total);
     }
 
-    void check_grow(std::uint64_t count = 1) const { base::ignore = check_grow_total(data_.size(), count); }
+    void check_grow(std::uint64_t count = 1) const { loia::ignore = check_grow_total(data_.size(), count); }
 
     Storage data_;
 #if defined(_MSC_VER)
@@ -324,10 +324,10 @@ private:
 };
 } // namespace muse
 
-namespace base {
+namespace loia {
 template <class K, class V>
 struct IsTriviallyRelocatable<muse::FlatMapEntry<K, V>> : bool_constant<is_trivially_relocatable_v<K> && is_trivially_relocatable_v<V>> {};
 
 template <class K, class V, class Compare>
 struct IsTriviallyRelocatable<muse::FlatMap<K, V, Compare>> : bool_constant<is_trivially_relocatable_v<Compare>> {};
-} // namespace base
+} // namespace loia

@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-#include <base/charconv.h>
+#include <loia/charconv.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -951,10 +951,10 @@ static int music_xml_dynamic_velocity(const String &value, int minimum, int fall
         if (++first == last || *first == '+' || *first == '-') return fallback;
     }
 
-    const auto parsed = base::from_chars<double>(base::StrView(first, static_cast<base::usize>(last - first)));
+    const auto parsed = loia::from_chars<double>(loia::StrView(first, static_cast<loia::usize>(last - first)));
     if (!parsed) {
-        if (parsed.error() == base::ParseNumError::Underflow) return minimum;
-        if (parsed.error() == base::ParseNumError::Overflow) return *first == '-' ? minimum : 127;
+        if (parsed.error() == loia::ParseNumError::Underflow) return minimum;
+        if (parsed.error() == loia::ParseNumError::Overflow) return *first == '-' ? minimum : 127;
         return fallback;
     }
     const double percent = *parsed;
@@ -1105,7 +1105,7 @@ static String dynamic_literal_marker_prefix(const String &text) {
     size_t offset = 0;
     while ((offset = input.find(prefix, offset)) != std::string::npos) {
         const size_t begin = offset + prefix.size();
-        const auto parsed = base::from_chars_prefix<size_t>(base::StrView(input.data() + begin, input.size() - begin));
+        const auto parsed = loia::from_chars_prefix<size_t>(loia::StrView(input.data() + begin, input.size() - begin));
         if (parsed && parsed->rest.starts_with('_')) {
             used.insert(parsed->value);
         }

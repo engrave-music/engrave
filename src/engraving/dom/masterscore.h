@@ -24,7 +24,7 @@
 
 #include <memory>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../infrastructure/eidregister.h"
 #include "engraving/infrastructure/localfileinfoprovider.h"
@@ -281,7 +281,7 @@ private:
     CmdState cmd_state_; // modified during cmd processing
     bool updates_locked_ = false;
 
-    base::Array<Fraction, 2> loop_boundaries_; ///< 0 - LoopIn, 1 - LoopOut
+    loia::Array<Fraction, 2> loop_boundaries_; ///< 0 - LoopIn, 1 - LoopOut
 
     int midi_port_count_ = 0; // A count of ALSA midi out ports
     std::vector<MidiMapping> midi_mapping_;

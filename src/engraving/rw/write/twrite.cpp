@@ -24,7 +24,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include <base/charconv.h>
+#include <loia/charconv.h>
 
 #include "../../infrastructure/rtti.h"
 #include "../../style/textstyle.h"
@@ -1280,7 +1280,7 @@ void TWrite::write_tuplet_end(DurationElement *item, XmlWriter &xml, WriteContex
 
 static muse::String chord_line_number_text(double value) {
     char buffer[64];
-    const auto written = base::to_chars(base::Span<char>(buffer), value, base::FloatFormat::General, 17);
+    const auto written = loia::to_chars(loia::Span<char>(buffer), value, loia::FloatFormat::General, 17);
     if (!written) {
         throw std::runtime_error("Native coordinate serialization failed");
     }

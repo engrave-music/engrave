@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include <base/str_view.h>
+#include <loia/str_view.h>
 
 #include "engrave/src/api/state.h"
 #include <engrave/audio.h>
@@ -10,7 +10,7 @@
 
 namespace engrave {
 
-void check(bool condition, base::StrView message) noexcept {
+void check(bool condition, loia::StrView message) noexcept {
     if (condition) [[likely]]
         return;
     std::fprintf(stderr, "engrave: contract violation: %.*s\n", static_cast<int>(message.size()), message.data());
@@ -18,7 +18,7 @@ void check(bool condition, base::StrView message) noexcept {
     std::abort();
 }
 
-base::StrView to_string(ErrorCode code) noexcept {
+loia::StrView to_string(ErrorCode code) noexcept {
     switch (code) {
         case ErrorCode::INVALID_ARGUMENT: return "InvalidArgument";
         case ErrorCode::INVALID_INPUT: return "InvalidInput";
@@ -36,7 +36,7 @@ base::StrView to_string(ErrorCode code) noexcept {
     return "Unknown";
 }
 
-base::StrView to_string(Format format) noexcept {
+loia::StrView to_string(Format format) noexcept {
     switch (format) {
         case Format::MSCZ: return "MSCZ";
         case Format::MSCX: return "MSCX";
@@ -49,7 +49,7 @@ base::StrView to_string(Format format) noexcept {
     return "Unknown";
 }
 
-base::StrView to_string(RenderFormat format) noexcept {
+loia::StrView to_string(RenderFormat format) noexcept {
     switch (format) {
         case RenderFormat::PDF: return "PDF";
         case RenderFormat::PNG: return "PNG";
@@ -58,7 +58,7 @@ base::StrView to_string(RenderFormat format) noexcept {
     return "Unknown";
 }
 
-base::StrView to_string(AudioFormat format) noexcept {
+loia::StrView to_string(AudioFormat format) noexcept {
     switch (format) {
         case AudioFormat::WAV: return "WAV";
         case AudioFormat::FLAC: return "FLAC";

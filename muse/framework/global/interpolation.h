@@ -24,7 +24,7 @@
 
 #include <cstddef>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 namespace muse::interpolation {
 struct Point {
@@ -32,12 +32,12 @@ struct Point {
     double y = 0.0;
 };
 
-inline base::Vec<Point> lerp(const Point &start, const Point &end, std::size_t steps) {
+inline loia::Vec<Point> lerp(const Point &start, const Point &end, std::size_t steps) {
     if (steps == 0) {
         return {};
     }
 
-    base::Vec<Point> result;
+    loia::Vec<Point> result;
     result.reserve(steps + 1);
 
     const double dx = end.x - start.x;

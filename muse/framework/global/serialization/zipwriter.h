@@ -24,7 +24,7 @@
 
 #include <string>
 
-#include <base/box.h>
+#include <loia/box.h>
 
 namespace muse {
 struct ByteArray;
@@ -52,7 +52,7 @@ private:
     void flush();
 
     struct Impl;
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
     io::IODevice *device_ = nullptr;
 };
 } // namespace muse

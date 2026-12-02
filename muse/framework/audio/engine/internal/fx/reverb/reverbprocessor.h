@@ -26,8 +26,8 @@
 #include <cstdint>
 #include <string>
 
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
 
@@ -93,7 +93,7 @@ private:
 
     struct ParameterInfo {
         std::string name;
-        base::Pair<float, float> range;
+        loia::Pair<float, float> range;
     };
 
     void get_parameter_info(int32_t index, ParameterInfo &info);
@@ -112,16 +112,16 @@ private:
     struct Processor {
         struct Parameter {
             std::string name;
-            base::Pair<float, float> value_range;
+            loia::Pair<float, float> value_range;
             float current_value;
 
             Parameter() : value_range{0.f, 1.f}, current_value(0.f) {}
         };
 
-        base::Vec<Parameter> param;
+        loia::Vec<Parameter> param;
 
         void allocate_parameters(int num);
-        void setup_parameter(int index, const std::string &name, base::Pair<float, float> value_range, float initial_value);
+        void setup_parameter(int index, const std::string &name, loia::Pair<float, float> value_range, float initial_value);
         bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, int32_t maximum_block_size);
 
         audioch_t audio_channels_count_value = 0;

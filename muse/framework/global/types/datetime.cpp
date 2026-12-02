@@ -24,9 +24,9 @@
 #include <cassert>
 #include <ctime>
 
-#include <base/algo.h>
-#include <base/str_view.h>
-#include <base/time.h>
+#include <loia/algo.h>
+#include <loia/str_view.h>
+#include <loia/time.h>
 
 #include "string.h"
 
@@ -38,17 +38,17 @@ using namespace muse;
 static Date date_from_tm(const std::tm &tm) { return Date(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday); }
 
 static void to_tm(std::tm &tm, const Date &d) {
-    tm.tm_year = base::max(d.year() - 1900, 0);
-    tm.tm_mon = base::max(d.month() - 1, 0);
-    tm.tm_mday = base::max(d.day(), 1);
+    tm.tm_year = loia::max(d.year() - 1900, 0);
+    tm.tm_mon = loia::max(d.month() - 1, 0);
+    tm.tm_mday = loia::max(d.day(), 1);
 }
 
 static Time time_from_tm(const std::tm &tm) { return Time(tm.tm_hour, tm.tm_min, tm.tm_sec); }
 
 static void to_tm(std::tm &tm, const Time &t) {
-    tm.tm_hour = base::max(t.hour(), 0);
-    tm.tm_min = base::max(t.minute(), 0);
-    tm.tm_sec = base::max(t.second(), 0);
+    tm.tm_hour = loia::max(t.hour(), 0);
+    tm.tm_min = loia::max(t.minute(), 0);
+    tm.tm_sec = loia::max(t.second(), 0);
 }
 
 static DateTime datetime_from_tm(const std::tm &tm) { return DateTime(date_from_tm(tm), time_from_tm(tm)); }
@@ -122,7 +122,7 @@ int64_t Date::days_to(const Date &d) const {
 }
 
 Date Date::current_date() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(loia::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;
@@ -144,13 +144,13 @@ String Date::to_string(DateFormat format) const {
     return String();
 }
 
-static void skip_ascii_ws(base::StrView &sv) {
+static void skip_ascii_ws(loia::StrView &sv) {
     while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r' || sv.front() == '\n')) {
         sv.remove_prefix(1);
     }
 }
 
-static bool parse_digits(base::StrView &sv, size_t max_digits, int &out) {
+static bool parse_digits(loia::StrView &sv, size_t max_digits, int &out) {
     if (sv.empty() || sv.front() < '0' || sv.front() > '9') {
         return false;
     }
@@ -165,7 +165,7 @@ static bool parse_digits(base::StrView &sv, size_t max_digits, int &out) {
     return true;
 }
 
-static bool consume_char(base::StrView &sv, char expected) {
+static bool consume_char(loia::StrView &sv, char expected) {
     if (sv.empty() || sv.front() != expected) {
         return false;
     }
@@ -173,7 +173,7 @@ static bool consume_char(base::StrView &sv, char expected) {
     return true;
 }
 
-static bool parse_iso_date(base::StrView &sv, std::tm &tm) {
+static bool parse_iso_date(loia::StrView &sv, std::tm &tm) {
     skip_ascii_ws(sv);
     int year = 0;
     if (!parse_digits(sv, 4, year)) {
@@ -199,7 +199,7 @@ static bool parse_iso_date(base::StrView &sv, std::tm &tm) {
     return true;
 }
 
-static bool parse_iso_time(base::StrView &sv, std::tm &tm) {
+static bool parse_iso_time(loia::StrView &sv, std::tm &tm) {
     skip_ascii_ws(sv);
     int hour = 0;
     if (!parse_digits(sv, 2, hour) || hour > 23) {
@@ -228,7 +228,7 @@ static bool parse_iso_time(base::StrView &sv, std::tm &tm) {
 Date Date::from_string_iso_format(const String &str) {
     std::tm tm = {};
     const std::string utf8 = str.to_std_string();
-    base::StrView sv(utf8);
+    loia::StrView sv(utf8);
     parse_iso_date(sv, tm);
     return date_from_tm(tm);
 }
@@ -246,7 +246,7 @@ int Time::minute() const { return minute_; }
 int Time::second() const { return second_; }
 
 Time Time::current_time() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(loia::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;
@@ -271,7 +271,7 @@ String Time::to_string(DateFormat format) const {
 Time Time::from_string_iso_format(const String &str) {
     std::tm tm = {};
     const std::string utf8 = str.to_std_string();
-    base::StrView sv(utf8);
+    loia::StrView sv(utf8);
     parse_iso_time(sv, tm);
     return time_from_tm(tm);
 }
@@ -286,7 +286,7 @@ const Date &DateTime::date() const { return date_; }
 const Time &DateTime::time() const { return time_; }
 
 DateTime DateTime::current_date_time() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(loia::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;
@@ -312,7 +312,7 @@ String DateTime::to_string(DateFormat format) const {
 DateTime DateTime::from_string_iso_format(const String &str) {
     std::tm tm = {};
     const std::string utf8 = str.to_std_string();
-    base::StrView sv(utf8);
+    loia::StrView sv(utf8);
     if (parse_iso_date(sv, tm) && consume_char(sv, 'T')) {
         parse_iso_time(sv, tm);
     }

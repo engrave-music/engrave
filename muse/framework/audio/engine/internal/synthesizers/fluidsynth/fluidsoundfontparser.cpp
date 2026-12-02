@@ -22,8 +22,8 @@
 
 #include "fluidsoundfontparser.h"
 
-#include <base/utility.h>
 #include <fluidsynth.h>
+#include <loia/utility.h>
 
 #include "defer.h"
 #include "sfloader/fluid_defsfont.h"
@@ -81,7 +81,7 @@ RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath
         SoundFontPreset preset;
         preset.program = midi::Program(bank, program);
         preset.name = name;
-        meta.presets.emplace_back(base::move(preset));
+        meta.presets.emplace_back(loia::move(preset));
     }
 
     return RetVal<SoundFontMeta>::make_ok(meta);

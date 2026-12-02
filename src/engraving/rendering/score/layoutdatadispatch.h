@@ -3,8 +3,8 @@
 
 #include <cstddef>
 
-#include <base/array.h>
-#include <base/traits.h>
+#include <loia/array.h>
+#include <loia/traits.h>
 
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
@@ -69,7 +69,7 @@ struct LayoutDataBinding {
     static constexpr std::size_t chunk_size = ChunkSize;
 
     template <typename Action>
-    static constexpr void bind(auto &table, base::Array<bool, 256> &seen) {
+    static constexpr void bind(auto &table, loia::Array<bool, 256> &seen) {
         const auto invoke = +[](Action &action) -> decltype(auto) { return action.template operator()<Data>(); };
         if constexpr (sizeof...(Types) == 0) {
             table.fill(invoke);
@@ -87,14 +87,14 @@ struct LayoutDataBinding {
 
 template <typename... Bindings>
 struct LayoutDataDispatch {
-    static_assert(base::is_same_v<base::underlying_type_t<ElementType>, unsigned char>);
+    static_assert(loia::is_same_v<loia::underlying_type_t<ElementType>, unsigned char>);
 
     template <typename Action>
     static decltype(auto) dispatch(ElementType type, Action action) {
         using Result = decltype(action.template operator()<EngravingItem::LayoutData>());
         static constexpr auto table = [] {
-            base::Array<Result (*)(Action &), 256> result{};
-            base::Array<bool, 256> seen{};
+            loia::Array<Result (*)(Action &), 256> result{};
+            loia::Array<bool, 256> seen{};
             (Bindings::template bind<Action>(result, seen), ...);
             return result;
         }();

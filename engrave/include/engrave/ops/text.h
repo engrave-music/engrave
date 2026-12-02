@@ -2,9 +2,9 @@
 
 #include <tuple>
 
-#include <base/string.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -17,8 +17,8 @@ namespace engrave {
 // markup (<sym>...</sym>, <b>, ...) and must be nonempty to receive a persistent ID.
 struct AddText {
     EditAddress at;
-    base::String style;
-    base::String text;
+    loia::String style;
+    loia::String text;
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
@@ -31,8 +31,8 @@ struct AddText {
 // A Harmony requires nonempty initial text in props.
 struct Add {
     Ref anchor;
-    base::String type;
-    base::Vec<base::Pair<base::String, Value>> props;
+    loia::String type;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
 using TextOps = std::tuple<AddText, Add>;

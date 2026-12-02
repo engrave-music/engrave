@@ -27,9 +27,9 @@
 #include <cstring>
 #include <string>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/utility.h>
 
 #include "containers.h"
 #include "global/flatset.h"
@@ -80,7 +80,7 @@ struct Event {
 
     Event() : data_{{0, 0, 0, 0}} {}
 
-    Event(const base::Array<uint32_t, 4> &d) : data_(d) {}
+    Event(const loia::Array<uint32_t, 4> &d) : data_(d) {}
 
     Event(Opcode opcode, MessageType type = MessageType::CHANNEL_VOICE20) {
         set_message_type(type);
@@ -116,7 +116,7 @@ struct Event {
             } p;
 
             p.uint32 = data_[0];
-            base::swap(p.byte[0], p.byte[2]);
+            loia::swap(p.byte[0], p.byte[2]);
             p.byte[3] = 0;
             return p.uint32;
         }
@@ -165,8 +165,8 @@ struct Event {
         size_t pos = 0;
 
         while (pos < size) {
-            const size_t chunk = base::min<size_t>(6, size - pos);
-            base::Array<uint32_t, 4> words = {};
+            const size_t chunk = loia::min<size_t>(6, size - pos);
+            loia::Array<uint32_t, 4> words = {};
 
             uint32_t status;
             if (pos == 0 && chunk == size) {
@@ -219,7 +219,7 @@ struct Event {
 
     static Event from_midi20_words(const uint32_t *data, size_t count) {
         Event e;
-        size_t num_bytes = base::min(count, e.data_.size()) * sizeof(uint32_t);
+        size_t num_bytes = loia::min(count, e.data_.size()) * sizeof(uint32_t);
         std::memcpy(e.data_.data(), data, num_bytes);
         return e;
     }
@@ -747,7 +747,7 @@ struct Event {
                     //D2.3
                     case Opcode::ASSIGNABLE_CONTROLLER:
                     case Opcode::REGISTERED_CONTROLLER: {
-                        const base::Array<base::Pair<uint8_t, uint32_t>, 4> control_changes = {{
+                        const loia::Array<loia::Pair<uint8_t, uint32_t>, 4> control_changes = {{
                             {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 101 : 99), bank()},
                             {static_cast<uint8_t>(opcode() == Opcode::REGISTERED_CONTROLLER ? 100 : 98), index()},
                             {6, data() >> 25},               // first 7 bits
@@ -1083,7 +1083,7 @@ private:
         return src_val >> scale_bits;
     }
 
-    base::Array<uint32_t, 4> data_ = {{0, 0, 0, 0}};
+    loia::Array<uint32_t, 4> data_ = {{0, 0, 0, 0}};
 };
 } // namespace muse::midi
 

@@ -26,7 +26,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "engravingitem.h"
 #include "global/fn.h"
@@ -99,31 +99,31 @@ public:
     Measure *first_measure() const;
 
     Text *header_text(int index) const {
-        if (index < 0 || static_cast<base::usize>(index) >= header_texts_.size()) {
+        if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
             throw std::out_of_range("Page::header_text");
         }
-        return header_texts_[static_cast<base::usize>(index)];
+        return header_texts_[static_cast<loia::usize>(index)];
     }
 
     Text *footer_text(int index) const {
-        if (index < 0 || static_cast<base::usize>(index) >= footer_texts_.size()) {
+        if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
             throw std::out_of_range("Page::footer_text");
         }
-        return footer_texts_[static_cast<base::usize>(index)];
+        return footer_texts_[static_cast<loia::usize>(index)];
     }
 
     void set_header_text(int index, Text *t) {
-        if (index < 0 || static_cast<base::usize>(index) >= header_texts_.size()) {
+        if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
             throw std::out_of_range("Page::set_header_text");
         }
-        header_texts_[static_cast<base::usize>(index)] = t;
+        header_texts_[static_cast<loia::usize>(index)] = t;
     }
 
     void set_footer_text(int index, Text *t) {
-        if (index < 0 || static_cast<base::usize>(index) >= footer_texts_.size()) {
+        if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
             throw std::out_of_range("Page::set_footer_text");
         }
-        footer_texts_[static_cast<base::usize>(index)] = t;
+        footer_texts_[static_cast<loia::usize>(index)] = t;
     }
 
     bool is_locked() const;
@@ -137,7 +137,7 @@ private:
     std::vector<System *> systems_;
     page_idx_t page_number_ = 0;
 
-    base::Array<Text *, ::mu::engraving::max_headers> header_texts_{};
-    base::Array<Text *, ::mu::engraving::max_footers> footer_texts_{};
+    loia::Array<Text *, ::mu::engraving::max_headers> header_texts_{};
+    loia::Array<Text *, ::mu::engraving::max_footers> footer_texts_{};
 };
 } // namespace mu::engraving

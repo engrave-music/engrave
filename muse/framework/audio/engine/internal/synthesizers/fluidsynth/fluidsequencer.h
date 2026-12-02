@@ -26,11 +26,11 @@
 #include <cstdint>
 #include <optional>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/span.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/span.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../../miditimeline.h"
 #include "global/hashmap.h"
@@ -103,7 +103,7 @@ struct FluidSequencer {
 
     using OnFlushedCallback = muse::UniqueFn<void() const>;
 
-    void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = base::move(flushed); }
+    void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = loia::move(flushed); }
 
     // Builds the slice plan for the next chunk from the stream active at the start of advance().
     // Each ChunkSlice records its originating stream. Any sequencer mutation (set_playback_position,
@@ -133,7 +133,7 @@ struct FluidSequencer {
         return chunk_plan_;
     }
 
-    base::Span<const TimedMidiEvent> slice_events(const ChunkSlice &slice) const {
+    loia::Span<const TimedMidiEvent> slice_events(const ChunkSlice &slice) const {
         if (!chunk_plan_valid_) {
             throw StoreLimit{"slice plan was invalidated by a sequencer state transition"};
         }
@@ -156,7 +156,7 @@ protected:
     static constexpr std::uint32_t k_sort_block_size = 8192;
 
     static constexpr std::uint32_t next_sort_block_end(const std::uint32_t offset, const std::uint32_t total) noexcept {
-        return offset + base::min(total - offset, k_sort_block_size);
+        return offset + loia::min(total - offset, k_sort_block_size);
     }
 
     static bool bounded_stable_sort(MidiTimeline &timeline) {
@@ -186,7 +186,7 @@ protected:
         const auto by_key = [&key](const T &lhs, const T &rhs) { return key(lhs) < key(rhs); };
 
         Buf<T> scratch;
-        const std::uint32_t initial_scratch = base::min(total, k_block_size);
+        const std::uint32_t initial_scratch = loia::min(total, k_block_size);
         reserve_checked(scratch, total > k_block_size ? total : initial_scratch);
         scratch.resize(initial_scratch);
 
@@ -195,7 +195,7 @@ protected:
                 return false;
             }
             const std::uint32_t block_end = next_sort_block_end(offset, total);
-            base::stable_sort(events.begin() + offset, events.begin() + block_end, scratch.begin(), by_key);
+            loia::stable_sort(events.begin() + offset, events.begin() + block_end, scratch.begin(), by_key);
             offset = block_end;
         }
 
@@ -210,8 +210,8 @@ protected:
         for (std::uint64_t width = k_block_size; width < total; width *= 2) {
             scratch.clear();
             for (std::uint64_t left = 0; left < total; left += 2 * width) {
-                const auto mid = static_cast<std::uint32_t>(base::min<std::uint64_t>(left + width, total));
-                const auto right = static_cast<std::uint32_t>(base::min<std::uint64_t>(left + 2 * width, total));
+                const auto mid = static_cast<std::uint32_t>(loia::min<std::uint64_t>(left + width, total));
+                const auto right = static_cast<std::uint32_t>(loia::min<std::uint64_t>(left + 2 * width, total));
                 auto i = static_cast<std::uint32_t>(left);
                 std::uint32_t j = mid;
                 while (i < mid && j < right) {
@@ -246,7 +246,7 @@ protected:
                     emplace_checked(scratch, events[j++]);
                 }
             }
-            base::swap(events, scratch);
+            loia::swap(events, scratch);
         }
         return true;
     }
@@ -323,9 +323,9 @@ protected:
                     plan.back().first = first;
                 }
                 plan.back().count = checked_grow<TimedMidiEvent>(plan.back().count, count);
-                base::ignore = checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
+                loia::ignore = checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count);
             } else {
-                base::ignore = checked_grow<TimedMidiEvent>(first, count);
+                loia::ignore = checked_grow<TimedMidiEvent>(first, count);
                 emplace_checked(plan, ChunkSlice{at, first, count, stream});
             }
         }
@@ -341,7 +341,7 @@ protected:
     Buf<mpe::DynamicLayer> dynamic_layers_; // ascending layer
     Buf<mpe::DynamicPoint> dynamic_points_;
 
-    base::Span<const mpe::DynamicPoint> layer_points(const mpe::DynamicLayer &layer) const {
+    loia::Span<const mpe::DynamicPoint> layer_points(const mpe::DynamicLayer &layer) const {
         return mpe::checked_span(dynamic_points_, layer.points);
     }
 
@@ -359,7 +359,7 @@ public:
     };
 
     bool uses_dynamic_events() const;
-    base::Vec<ChannelExpressionLevel> current_expression_levels() const;
+    loia::Vec<ChannelExpressionLevel> current_expression_levels() const;
     int natural_expression_level() const;
 
     const ChannelMap &channels() const;
@@ -369,7 +369,7 @@ public:
 private:
     void update_main_stream_events(const mpe::TrackEvents &events);
 
-    using SostenutoTimeAndDurations = base::Array<engine::Buf<mpe::TimestampAndDuration>, k_fluid_channel_count>;
+    using SostenutoTimeAndDurations = loia::Array<engine::Buf<mpe::TimestampAndDuration>, k_fluid_channel_count>;
 
     //! A note's position in (group, seq) order: its legacy group key and its index in TrackEvents::notes
     struct NoteOrder {
@@ -384,14 +384,14 @@ private:
     void add_pedal_event(engine::MidiTimeline &destination, const mpe::ArticulationRecord &articulation, midi::channel_t channel_idx);
     void add_control_change(engine::MidiTimeline &destination, mpe::timestamp_t timestamp, int midi_control_idx,
                             midi::channel_t channel_idx, std::uint32_t value);
-    bool add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note, base::Span<const mpe::CurvePoint> pitch_curve,
+    bool add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note, loia::Span<const mpe::CurvePoint> pitch_curve,
                          const mpe::ArticulationRecord &articulation, midi::channel_t channel_idx);
     void add_pitch_bend(engine::MidiTimeline &destination, mpe::timestamp_t timestamp, midi::channel_t channel_idx, std::uint32_t value);
     bool add_sostenuto_events(engine::MidiTimeline &destination, const SostenutoTimeAndDurations &sostenuto_time_and_durations);
 
     midi::note_idx_t note_index(mpe::pitch_level_t pitch_level) const;
     midi::tuning_t note_tuning(mpe::pitch_level_t nominal_pitch_level, int note_idx) const;
-    midi::velocity_t note_velocity(const mpe::NoteRecord &note, base::Span<const mpe::CurvePoint> expression_curve) const;
+    midi::velocity_t note_velocity(const mpe::NoteRecord &note, loia::Span<const mpe::CurvePoint> expression_curve) const;
     int expression_level(mpe::dynamic_level_t dynamic_level) const;
     int pitch_bend_level(mpe::pitch_level_t pitch_level) const;
 

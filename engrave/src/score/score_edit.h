@@ -4,9 +4,9 @@
 
 #include <stdexcept>
 
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct MasterScore;
@@ -20,32 +20,32 @@ namespace music {
 // affected because a linked note lives in another master region (for example
 // an excerpt) whose measure coordinates cannot be represented here.
 struct ScoreEditScope {
-    base::usize part_index = 0;
-    base::usize first_measure = 0;
-    base::usize measure_count = 0;
+    loia::usize part_index = 0;
+    loia::usize first_measure = 0;
+    loia::usize measure_count = 0;
     bool whole_part = false;
 };
 
 struct PitchChange {
-    base::String note_id;
+    loia::String note_id;
     int pitch = 0;
 };
 
 struct NativePitchEdit {
-    base::Vec<PitchChange> changes;
+    loia::Vec<PitchChange> changes;
 };
 
 struct NativePitchResult {
     // Requested notes whose sounding MIDI pitch actually changed. Linked notes
     // may also have changed; they are covered by read_scopes/write_scopes.
-    base::usize changed_notes = 0;
-    base::Vec<ScoreEditScope> read_scopes;
-    base::Vec<ScoreEditScope> write_scopes;
+    loia::usize changed_notes = 0;
+    loia::Vec<ScoreEditScope> read_scopes;
+    loia::Vec<ScoreEditScope> write_scopes;
     bool requires_stable_structure = true;
 };
 
 struct NativeEditFailure : std::runtime_error {
-    NativeEditFailure(const base::String &message, bool poisoned) : std::runtime_error(message.c_str()), poisoned_(poisoned) {}
+    NativeEditFailure(const loia::String &message, bool poisoned) : std::runtime_error(message.c_str()), poisoned_(poisoned) {}
 
     bool poisoned() const noexcept { return poisoned_; }
 

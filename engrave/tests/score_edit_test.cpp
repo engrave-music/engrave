@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <string>
 
-#include <base/optional.h>
-#include <base/string.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
@@ -31,7 +31,7 @@ void expect(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
 
-ScoreRegion make_region(size_t part, size_t first, size_t count, base::Optional<unsigned> voice = base::nullopt) {
+ScoreRegion make_region(size_t part, size_t first, size_t count, loia::Optional<unsigned> voice = loia::nullopt) {
     ScoreRegion region;
     region.part_index = part;
     region.first_measure = first;
@@ -53,7 +53,7 @@ muse::HashMap<std::string, int> pitch_map(const ScoreRegionView &view) {
     return result;
 }
 
-bool has_scope(const base::Vec<music::ScoreEditScope> &scopes, size_t part, size_t measure, bool whole_part) {
+bool has_scope(const loia::Vec<music::ScoreEditScope> &scopes, size_t part, size_t measure, bool whole_part) {
     for (const music::ScoreEditScope &scope : scopes) {
         if (scope.part_index != part || scope.whole_part != whole_part) continue;
         if (whole_part) return true;
@@ -64,7 +64,7 @@ bool has_scope(const base::Vec<music::ScoreEditScope> &scopes, size_t part, size
     return false;
 }
 
-bool same_scopes(const base::Vec<music::ScoreEditScope> &left, const base::Vec<music::ScoreEditScope> &right) {
+bool same_scopes(const loia::Vec<music::ScoreEditScope> &left, const loia::Vec<music::ScoreEditScope> &right) {
     if (left.size() != right.size()) return false;
     for (size_t i = 0; i < left.size(); ++i) {
         if (left[i].part_index != right[i].part_index || left[i].first_measure != right[i].first_measure ||
@@ -369,8 +369,8 @@ int main(int argc, char **argv) {
         expect(rejected, "Out-of-range voice query was accepted");
 
         expect(piano_first != nullptr, "Piano target C4 is missing");
-        const base::String piano_target_id = piano_first->id;
-        const base::String clarinet_target_id = clarinet_target->id;
+        const loia::String piano_target_id = piano_first->id;
+        const loia::String clarinet_target_id = clarinet_target->id;
 
         music::NativePitchEdit edit;
         edit.changes.push_back({piano_target_id, 61});
@@ -412,7 +412,7 @@ int main(int argc, char **argv) {
 
         const NoteView *piano_spare = find_note(piano_before, 0, 64);
         expect(piano_spare != nullptr, "Spare piano note E4 is missing");
-        const base::String spare_id = piano_spare->id;
+        const loia::String spare_id = piano_spare->id;
 
         rejected = false;
         try {
@@ -508,7 +508,7 @@ int main(int argc, char **argv) {
 
         // Round-trip the edited master score through MusicXML: the persisted
         // sounding pitches and ties must match the live DOM semantics.
-        const base::String exported = music::export_native_score(context, project, "musicxml", 0).value();
+        const loia::String exported = music::export_native_score(context, project, "musicxml", 0).value();
         expect(exported.contains("<score-partwise"), "MusicXML export was empty");
         const auto reimported = music::load_native_score(context, exported, "musicxml").value();
         auto *reimported_score = reimported->master_score();
@@ -521,7 +521,7 @@ int main(int argc, char **argv) {
 
         const auto no_op_revision = score->source_revision();
         const auto no_op = music::apply_score_pitch_edit(
-            score, music::NativePitchEdit{base::Vec<music::PitchChange>::of(music::PitchChange{piano_target_id, 61})});
+            score, music::NativePitchEdit{loia::Vec<music::PitchChange>::of(music::PitchChange{piano_target_id, 61})});
         expect(no_op.changed_notes == 0 && score->source_revision() == no_op_revision, "No-op pitch request changed undo history");
 
         // An unopened headless excerpt must follow linked master edits and be
@@ -536,7 +536,7 @@ int main(int argc, char **argv) {
         const auto excerpt_region = music::query_score_region(excerpt_master, make_region(1, 1, 1));
         expect(excerpt_region.notes.size() == 1 && excerpt_region.notes[0].pitch == 72, "Excerpt fixture target pitch is wrong");
         const auto excerpt_change = music::apply_score_pitch_edit(
-            excerpt_master, music::NativePitchEdit{base::Vec<music::PitchChange>::of(music::PitchChange{excerpt_region.notes[0].id, 73})});
+            excerpt_master, music::NativePitchEdit{loia::Vec<music::PitchChange>::of(music::PitchChange{excerpt_region.notes[0].id, 73})});
         expect(has_scope(excerpt_change.write_scopes, 1, 1, true), "Linked excerpt edit did not expand its dependency to the whole part");
         music::ExportOptions excerpt_options;
         excerpt_options.excerpt_id = 1;

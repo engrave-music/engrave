@@ -1,11 +1,11 @@
 #pragma once
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include <engrave/audio.h>
 #include <engrave/error.h>
@@ -27,11 +27,11 @@ struct Phrase;
 enum class EditMode { Atomic, Prefix };
 
 struct EditOptions {
-    base::Optional<base::u64> expected_revision;
+    loia::Optional<loia::u64> expected_revision;
     EditMode mode = EditMode::Atomic;
     // Polled during Atomic rollback capture on the document's thread.
     // The callable target must outlive the call and must not reenter the engine.
-    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
+    loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
 };
 
 // One open score. A Document keeps the engine runtime alive and remains usable
@@ -44,10 +44,10 @@ struct Document {
 
     // 1 after open or create; source edits and checkpoint restores advance it. Exports do not,
     // although the writer assigns element ids.
-    base::u64 revision() const;
+    loia::u64 revision() const;
 
     // Problems found while opening or creating the score.
-    const base::Vec<Diagnostic> &diagnostics() const;
+    const loia::Vec<Diagnostic> &diagnostics() const;
 
     // Unsupported for a format the engine does not write (see Capabilities).
     // Score selection errors are the same as outline(). Excerpts are standalone
@@ -67,7 +67,7 @@ struct Document {
     // intermediate score and style XML sizes before parsing; this can reject
     // a capture whose final bytes would fit. Parsing itself cannot be
     // interrupted by the cancellation callback.
-    Result<base::Vec<base::u8>> export_score(const ExportOptions &options);
+    Result<loia::Vec<loia::u8>> export_score(const ExportOptions &options);
 
     // Returns warnings along with the bytes. The compatibility writer refuses
     // content it cannot convert, returning Unsupported with export_warnings on
@@ -93,7 +93,7 @@ struct Document {
     // How many pages the selected score has. NotFound, StaleHandle and
     // InvalidArgument as outline() reports them; an excerpt that has never been
     // laid out is laid out first.
-    Result<base::i32> page_count(const ScoreSel &score = {});
+    Result<loia::i32> page_count(const ScoreSel &score = {});
 
     // Draws pages of the selected score. InvalidArgument for an unknown format, a
     // page range outside the score, a PNG dpi outside 36..1200 or a non-default
@@ -157,7 +157,7 @@ struct Document {
     // lists for its type. NotFound for a property name the catalogue does not know
     // and for a reference nothing answers; InvalidArgument for a property the
     // element's type does not have, and for an OpRef, which only a batch can use.
-    Result<base::Vec<PropertyRead>> get(const Ref &target, const base::Vec<base::String> &props = {});
+    Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {});
 
     // Validate independent inputs before writing, then apply operations in order.
     // Execution rejections commit the applied prefix and return EditResult::rejection.
@@ -165,7 +165,7 @@ struct Document {
     // document and reports completed ops in Error::applied_ops. Reads and non-native
     // exports remain available; restore_checkpoint or reopen permits edits and native save.
     // Each batch that changed source advances the revision once, including failed batches.
-    Result<EditResult> edit(const Batch &batch, base::Optional<base::u64> expected_revision = {});
+    Result<EditResult> edit(const Batch &batch, loia::Optional<loia::u64> expected_revision = {});
 
     // Atomic edits restore the pre-batch source after an execution failure.
     // An indexed rejection reports zero applied operations and no ID changes.
@@ -177,9 +177,9 @@ struct Document {
     // The capture callback runs on the document's thread and must not reenter the engine.
     // Capture and restore do not lay out. Restore preserves public element ids,
     // advances the revision, dirties geometry and clears a failed edit's poison.
-    Result<void> checkpoint(base::StrView name, base::Optional<FnRef<bool()>> cancelled = base::nullopt);
-    Result<void> restore_checkpoint(base::StrView name);
-    Result<void> drop_checkpoint(base::StrView name);
+    Result<void> checkpoint(loia::StrView name, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt);
+    Result<void> restore_checkpoint(loia::StrView name);
+    Result<void> drop_checkpoint(loia::StrView name);
 
 private:
     friend struct Engine;
@@ -191,10 +191,10 @@ private:
     struct Impl;
 
 public:
-    Document(PrivateTag, base::Box<Impl> impl);
+    Document(PrivateTag, loia::Box<Impl> impl);
 
 private:
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 
 } // namespace engrave

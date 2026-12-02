@@ -29,7 +29,7 @@ cc_library(
     name = "public_headers",
     hdrs = glob(["engrave/include/engrave/**/*.h"]),
     includes = ["engrave/include"],
-    deps = ["@base"],
+    deps = ["@loia"],
 )
 
 cc_library(
@@ -39,7 +39,7 @@ cc_library(
     defines = ENGINE_PLATFORM_DEFINES,
     deps = [
         ":public_headers",
-        "@base",
+        "@loia",
     ],
 )
 
@@ -87,7 +87,7 @@ cc_library(
         ":engrave_fs",
         ":public_headers",
         "@amc",
-        "@base",
+        "@loia",
         "@gtl",
         "@unordered_dense",
         "@zlib",
@@ -119,7 +119,7 @@ cc_library(
     includes = ["muse/framework/draw"],
     deps = [
         ":muse_global",
-        "@base",
+        "@loia",
         "@cairo",
         "@freetype",
         "@harfbuzz",
@@ -142,7 +142,7 @@ cc_library(
     deps = [
         ":muse_global",
         "@amc",
-        "@base",
+        "@loia",
         "@unordered_dense",
     ],
 )
@@ -174,7 +174,7 @@ cc_library(
         ":muse_draw",
         ":muse_global",
         ":muse_mpe",
-        "@base",
+        "@loia",
     ],
 )
 
@@ -218,7 +218,7 @@ cc_library(
     hdrs = ["muse/framework/global/fn.h"],
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
-    deps = ["@base"],
+    deps = ["@loia"],
 )
 
 cc_library(
@@ -227,7 +227,7 @@ cc_library(
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
     deps = [
-        "@base",
+        "@loia",
         "@gtl",
     ],
 )
@@ -238,7 +238,7 @@ cc_library(
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
     deps = [
-        "@base",
+        "@loia",
         "@unordered_dense",
     ],
 )
@@ -262,7 +262,7 @@ cc_library(
     deps = [
         ":fn_ref",
         ":hashmap",
-        "@base",
+        "@loia",
     ],
 )
 
@@ -318,7 +318,7 @@ cc_library(
         ":muse_global",
         ":muse_mpe",
         "@amc",
-        "@base",
+        "@loia",
         "@dyn",
         "@fluidsynth",
         "@unordered_dense",
@@ -383,7 +383,7 @@ cc_library(
         ":muse_global",
         ":muse_mpe",
         ":public_headers",
-        "@base",
+        "@loia",
     ],
 )
 
@@ -400,7 +400,7 @@ cc_library(
     deps = [
         ":engrave_core_internal",
         ":muse_audio_engine",
-        "@base",
+        "@loia",
         "@fluidsynth",
     ],
 )
@@ -453,7 +453,7 @@ cc_library(
         "engrave/tests",
         "src/engraving/tests",
     ],
-    deps = ["@base"],
+    deps = ["@loia"],
 )
 
 cc_binary(
@@ -515,7 +515,7 @@ cc_binary(
         ":muse_global",
         ":test_harness_headers",
         "@amc",
-        "@base",
+        "@loia",
         "@unordered_dense",
     ] + WIN_MANIFEST_DEPS,
 )
@@ -583,7 +583,7 @@ cc_library(
     visibility = ["//visibility:private"],
     deps = [
         ":public_headers",
-        "@base",
+        "@loia",
     ],
 )
 
@@ -789,7 +789,7 @@ cc_binary(
     }),
     deps = [
         "@amc",
-        "@base",
+        "@loia",
         "@dyn",
         "@unordered_dense",
     ],

@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
 
@@ -46,7 +46,7 @@ private:
 
     void do_self_process(float *buffer, samples_t samples_per_channel);
 
-    base::Vec<float> channel_peaks_;
+    loia::Vec<float> channel_peaks_;
     bool is_silent_ = true;
 };
 

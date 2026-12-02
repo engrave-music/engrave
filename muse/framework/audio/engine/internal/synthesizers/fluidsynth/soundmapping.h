@@ -27,11 +27,11 @@
 #include <optional>
 #include <stdexcept>
 
-#include <base/array.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/array.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "global/flatmap.h"
 #include "global/flatset.h"
@@ -53,7 +53,7 @@ struct SoundMappingKey {
     SoundMappingKey(const mpe::SoundId sound_id, std::initializer_list<mpe::SoundSubCategory> categories)
         : id(sound_id), sub_categories(categories) {}
 
-    SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(base::move(categories)) {}
+    SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}
 
     bool operator<(const SoundMappingKey &other) const {
         if (id < other.id) {
@@ -73,8 +73,8 @@ struct SoundMappingKey {
 using ArticulationMapping = mpe::FlatMap<mpe::ArticulationType, midi::Program>;
 using ProgramMapping = mpe::FlatMap<SoundMappingKey, midi::Programs>;
 
-static_assert(base::is_trivially_copyable_v<ArticulationMapping::value_type>);
-static_assert(base::is_trivially_relocatable_v<ProgramMapping>);
+static_assert(loia::is_trivially_copyable_v<ArticulationMapping::value_type>);
+static_assert(loia::is_trivially_relocatable_v<ProgramMapping>);
 
 static const ProgramMapping &mapping_by_category(const mpe::SoundCategory category) {
     static const ProgramMapping keyboards_mappings = {
@@ -806,7 +806,7 @@ inline const midi::Programs &find_programs(const mpe::PlaybackSetupData &setup_d
     }
 
     mpe::SoundId sound_id = setup_data.sound_id();
-    auto search = mapping.find({sound_id, base::move(sub_category_set)});
+    auto search = mapping.find({sound_id, loia::move(sub_category_set)});
 
     if (search != mapping.cend()) {
         return search->second;
@@ -996,7 +996,7 @@ static const mpe::ArticulationTypeSet bend_supported_types = {
 
 //! Program precedence when several mapped articulations apply to one note: technique over timbre, then
 //! ascending ArticulationType for everything unlisted
-inline constexpr base::Array<mpe::ArticulationType, 10> program_articulation_precedence{
+inline constexpr loia::Array<mpe::ArticulationType, 10> program_articulation_precedence{
     mpe::ArticulationType::SNAP_PIZZICATO, mpe::ArticulationType::PIZZICATO, mpe::ArticulationType::SLAP, mpe::ArticulationType::POP,
     mpe::ArticulationType::HARMONIC,       mpe::ArticulationType::PALM_MUTE, mpe::ArticulationType::MUTE, mpe::ArticulationType::JAZZ_TONE,
     mpe::ArticulationType::DISTORTION,     mpe::ArticulationType::OVERDRIVE,
@@ -1015,15 +1015,15 @@ struct ChannelMap {
     using VoiceMappings = FlatMap<mpe::ArticulationType, ChannelMapping>;
     using LayerMappings = FlatMap<mpe::layer_idx_t, VoiceMappings>;
 
-    static_assert(base::is_trivially_copyable_v<ChannelMapping>);
-    static_assert(base::is_trivially_copyable_v<VoiceMappings::value_type>);
-    static_assert(base::is_trivially_relocatable_v<LayerMappings::value_type>);
+    static_assert(loia::is_trivially_copyable_v<ChannelMapping>);
+    static_assert(loia::is_trivially_copyable_v<VoiceMappings::value_type>);
+    static_assert(loia::is_trivially_relocatable_v<LayerMappings::value_type>);
 
     void init(const mpe::PlaybackSetupData &setup_data, const std::optional<midi::Program> &program_override,
               const midi::channel_t max_channels) {
         check_fluid_channel_limit(max_channels);
         max_channels_ = max_channels;
-        program_override_ = program_override ? base::Optional<midi::Program>(*program_override) : base::nullopt;
+        program_override_ = program_override ? loia::Optional<midi::Program>(*program_override) : loia::nullopt;
         uses_staff_layers_ = setup_data.supports_single_note_dynamics;
 
         if (program_override_.has_value()) {
@@ -1043,7 +1043,7 @@ struct ChannelMap {
     }
 
     //! The flat-record form: the note's layers and its articulations in ascending ArticulationType
-    midi::channel_t resolve_channel_for_event(const mpe::NoteRecord &note, base::Span<const mpe::ArticulationRecord> articulations) {
+    midi::channel_t resolve_channel_for_event(const mpe::NoteRecord &note, loia::Span<const mpe::ArticulationRecord> articulations) {
         return resolve_channel_for_note(note.staff_layer, note.voice_layer, articulations);
     }
 
@@ -1063,12 +1063,12 @@ struct ChannelMap {
     muse::UniqueFn<void(midi::channel_t, const midi::Program &) const> on_channel_added;
 
 private:
-    static bool has_standard_articulation(base::Span<const mpe::ArticulationRecord> articulations) {
+    static bool has_standard_articulation(loia::Span<const mpe::ArticulationRecord> articulations) {
         return mpe::contains_articulation(articulations, mpe::ArticulationType::STANDARD);
     }
 
     midi::channel_t resolve_channel_for_note(const mpe::staff_layer_idx_t staff_layer, const mpe::voice_layer_idx_t voice_layer,
-                                             base::Span<const mpe::ArticulationRecord> articulations) {
+                                             loia::Span<const mpe::ArticulationRecord> articulations) {
         //! NOTE: without single-note dynamics, voices don't need their own channel per staff
         const mpe::staff_layer_idx_t staff_idx = uses_staff_layers_ ? staff_layer : 0;
         const mpe::layer_idx_t layer_idx = mpe::make_layer_idx(staff_idx, voice_layer);
@@ -1102,8 +1102,8 @@ private:
     //! Resolves the channel for a (layer, articulation) pair. Same-program articulations share a channel;
     //! once maxChannels_ is exhausted, new ones fold onto the layer's own channel (fallbackChannel/fallbackProgram)
     midi::channel_t resolve_channel(const mpe::layer_idx_t layer_idx, const mpe::ArticulationType type, const midi::Program &program,
-                                    const base::Optional<midi::channel_t> &fallback_channel = base::nullopt,
-                                    const base::Optional<midi::Program> &fallback_program = base::nullopt) {
+                                    const loia::Optional<midi::channel_t> &fallback_channel = loia::nullopt,
+                                    const loia::Optional<midi::Program> &fallback_program = loia::nullopt) {
         VoiceMappings &mapping = data_[layer_idx];
 
         auto it = mapping.find(type);
@@ -1160,7 +1160,7 @@ private:
     midi::channel_t max_channels_ = k_fluid_channel_count;
 
     bool uses_staff_layers_ = false;
-    base::Optional<midi::Program> program_override_;
+    loia::Optional<midi::Program> program_override_;
     midi::Programs standard_programs_;
     ArticulationMapping articulation_mapping_;
 };

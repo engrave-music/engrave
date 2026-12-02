@@ -24,13 +24,13 @@ SOFTWARE.
 #pragma once
 #include <cassert>
 
-#include <base/str_view.h>
+#include <loia/str_view.h>
 
 #include "logstream.h"
 
 namespace muse::diagnostics {
 bool assertion_diagnostics_enabled();
-void assertion_failure(base::StrView, const char *, int);
+void assertion_failure(loia::StrView, const char *, int);
 } // namespace muse::diagnostics
 
 // Formatting remains lazy even when a failed condition is checked in release.

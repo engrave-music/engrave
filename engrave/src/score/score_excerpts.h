@@ -18,9 +18,9 @@
 
 #pragma once
 
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct MasterScore;
@@ -30,9 +30,9 @@ struct Score;
 namespace music {
 struct ExcerptInfo {
     int id = 0;
-    base::String title;
-    base::Vec<base::String> part_ids;
-    base::usize pages = 0;
+    loia::String title;
+    loia::Vec<loia::String> part_ids;
+    loia::usize pages = 0;
 };
 
 // Adds one excerpt per visible part when the score has no excerpts yet.
@@ -44,7 +44,7 @@ bool generate_score_excerpts(mu::engraving::MasterScore *score);
 // Lists excerpts in MasterScore::excerpts() order. "pages" is the excerpt
 // score's current layout page count (0 when that score has no layout). This
 // never generates excerpts. Throws std::invalid_argument when score is null.
-base::Vec<ExcerptInfo> list_score_excerpts(mu::engraving::MasterScore *score);
+loia::Vec<ExcerptInfo> list_score_excerpts(mu::engraving::MasterScore *score);
 
 // Returns the full score for excerpt_id == -1, otherwise the excerpt score at
 // that index. Selection only validates ownership; geometry consumers prepare layout.

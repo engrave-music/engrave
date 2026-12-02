@@ -25,7 +25,7 @@
 
 #include <cmath>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "bezier.h"
 #include "geometry.h"
@@ -146,7 +146,7 @@ private:
     bool convex_ = false;
     FillRule fill_rule_ = FillRule::ODD_EVEN_FILL;
 
-    base::Vec<Element> elements_;
+    loia::Vec<Element> elements_;
 
     friend struct Transform;
 };

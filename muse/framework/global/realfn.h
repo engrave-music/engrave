@@ -25,7 +25,7 @@
 #include <cmath>
 #include <vector>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 namespace muse {
 // default
@@ -80,11 +80,11 @@ inline void set_default_compare_real_precision() {
 }
 
 inline bool real_is_equal(double p1, double p2) noexcept {
-    return std::abs(p1 - p2) * compare_double_epsilon_value <= base::min(std::abs(p1), std::abs(p2));
+    return std::abs(p1 - p2) * compare_double_epsilon_value <= loia::min(std::abs(p1), std::abs(p2));
 }
 
 inline bool real_is_equal(float p1, float p2) noexcept {
-    return std::fabs(p1 - p2) * compare_float_epsilon_value <= base::min(std::fabs(p1), std::fabs(p2));
+    return std::fabs(p1 - p2) * compare_float_epsilon_value <= loia::min(std::fabs(p1), std::fabs(p2));
 }
 
 inline bool real_is_equal(const std::vector<double> &v1, const std::vector<double> &v2) {

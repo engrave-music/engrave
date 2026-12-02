@@ -45,10 +45,10 @@ TEST(ByteView, EmptyInput) {
     EXPECT_TRUE(view.read_all().empty());
 }
 
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/time.h>
-#include <base/utility.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/time.h>
+#include <loia/utility.h>
 
 #include "io/streamfile.h"
 #include <engrave/fs.h>
@@ -56,13 +56,13 @@ TEST(ByteView, EmptyInput) {
 TEST(StreamingFile, UnicodePathAndHeaderSeek) {
     const auto temp = engrave::fs::temp_directory_path();
     ASSERT_TRUE(temp) << temp.error().message.c_str();
-    const base::String path = engrave::fs::join(*temp, base::String("engrave-\xE9\x9F\xB3\xF0\x9D\x84\x9E-\xF0\x9F\x98\x80-") +
-                                                           std::to_string(base::SteadyClock::now().since_epoch().as_ns()));
+    const loia::String path = engrave::fs::join(*temp, loia::String("engrave-\xE9\x9F\xB3\xF0\x9D\x84\x9E-\xF0\x9F\x98\x80-") +
+                                                           std::to_string(loia::SteadyClock::now().since_epoch().as_ns()));
 
     struct Cleanup {
-        base::String p;
+        loia::String p;
 
-        ~Cleanup() { base::ignore = engrave::fs::remove(p); }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
     muse::io::StreamingFileDevice out(std::string(path.data(), path.size()));
@@ -75,19 +75,19 @@ TEST(StreamingFile, UnicodePathAndHeaderSeek) {
     ASSERT_FALSE(out.has_error()) << out.error_string();
     const auto result = engrave::fs::read_file_string(path);
     ASSERT_TRUE(result) << result.error().message.c_str();
-    EXPECT_EQ(*result, base::StrView("\x04\x02\x03\x04", 4));
+    EXPECT_EQ(*result, loia::StrView("\x04\x02\x03\x04", 4));
 }
 
 TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
     const auto temp = engrave::fs::temp_directory_path();
     ASSERT_TRUE(temp) << temp.error().message.c_str();
-    const base::String path =
-        engrave::fs::join(*temp, base::String("engrave-stream-limit-") + std::to_string(base::SteadyClock::now().since_epoch().as_ns()));
+    const loia::String path =
+        engrave::fs::join(*temp, loia::String("engrave-stream-limit-") + std::to_string(loia::SteadyClock::now().since_epoch().as_ns()));
 
     struct Cleanup {
-        base::String p;
+        loia::String p;
 
-        ~Cleanup() { base::ignore = engrave::fs::remove(p); }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
     const uint8_t data[]{1, 2, 3, 4};

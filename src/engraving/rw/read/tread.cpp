@@ -26,7 +26,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include <base/charconv.h>
+#include <loia/charconv.h>
 
 #include "../../compat/midi/midicoreevent.h"
 #include "../../dom/accidental.h"
@@ -2439,7 +2439,7 @@ static bool chord_line_number(const String &text, double &value) {
             return false;
         }
     }
-    const auto parsed = base::from_chars<base::f64>(base::StrView(first, static_cast<base::usize>(last - first)));
+    const auto parsed = loia::from_chars<loia::f64>(loia::StrView(first, static_cast<loia::usize>(last - first)));
     if (!parsed) {
         return false;
     }
@@ -2449,9 +2449,9 @@ static bool chord_line_number(const String &text, double &value) {
 
 void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
     const bool legacy_format = ctx.is_legacy_format();
-    base::Array<PointF, 4> offsets{};
+    loia::Array<PointF, 4> offsets{};
     bool has_offsets = false;
-    base::Array<bool, 4> seen{};
+    loia::Array<bool, 4> seen{};
     bool invalid_offsets = false;
     bool has_path = false;
     bool has_position = false;

@@ -29,12 +29,12 @@
 #include <memory>
 #include <vector>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/span.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/span.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "sortedrange.h"
@@ -90,13 +90,13 @@ constexpr inline duration_percentage_t occupied_percentage(const timestamp_t tim
 
 //! NOTE: Curve is any key-sorted range of (duration_percentage_t, value) entries (see sortedrange.h)
 template <typename Curve>
-base::Pair<duration_percentage_t, sorted_value_t<Curve>> amplitude_value_point(const Curve &curve) {
+loia::Pair<duration_percentage_t, sorted_value_t<Curve>> amplitude_value_point(const Curve &curve) {
     auto abs_magnitude = [](auto value) {
         using Value = decltype(value);
-        if constexpr (base::is_signed_v<Value> && base::is_integral_v<Value>) {
-            using Unsigned = base::conditional_t<sizeof(Value) == 1, base::u8,
-                                                 base::conditional_t<sizeof(Value) == 2, base::u16,
-                                                                     base::conditional_t<sizeof(Value) == 4, base::u32, base::u64>>>;
+        if constexpr (loia::is_signed_v<Value> && loia::is_integral_v<Value>) {
+            using Unsigned = loia::conditional_t<sizeof(Value) == 1, loia::u8,
+                                                 loia::conditional_t<sizeof(Value) == 2, loia::u16,
+                                                                     loia::conditional_t<sizeof(Value) == 4, loia::u32, loia::u64>>>;
             return value < 0 ? Unsigned(0) - static_cast<Unsigned>(value) : static_cast<Unsigned>(value);
         } else {
             return std::abs(value);
@@ -104,7 +104,7 @@ base::Pair<duration_percentage_t, sorted_value_t<Curve>> amplitude_value_point(c
     };
     auto max_it = curve.begin();
     if (max_it == curve.end()) {
-        static const base::Pair<duration_percentage_t, sorted_value_t<Curve>> empty{0, {}};
+        static const loia::Pair<duration_percentage_t, sorted_value_t<Curve>> empty{0, {}};
         return empty;
     }
     auto max_mag = abs_magnitude(entry_value(*max_it));
@@ -139,7 +139,7 @@ float velocity_fraction(const Curve &curve) {
 
 template <typename T>
 struct ValuesCurve : public FlatMap<duration_percentage_t, T> {
-    base::Pair<duration_percentage_t, T> amplitude_value_point() const { return ::muse::mpe::amplitude_value_point(*this); }
+    loia::Pair<duration_percentage_t, T> amplitude_value_point() const { return ::muse::mpe::amplitude_value_point(*this); }
 
     T max_amplitude_level() const { return ::muse::mpe::max_amplitude_level(*this); }
 
@@ -451,7 +451,7 @@ struct ArrangementPattern {
     }
 };
 
-using ArrangementPatternList = base::Vec<ArrangementPattern>;
+using ArrangementPatternList = loia::Vec<ArrangementPattern>;
 
 struct PitchPattern {
     using PitchOffsetMap = PitchCurve;
@@ -471,7 +471,7 @@ struct PitchPattern {
     bool operator==(const PitchPattern &other) const { return pitch_offset_map == other.pitch_offset_map; }
 };
 
-using PitchPatternList = base::Vec<PitchPattern>;
+using PitchPatternList = loia::Vec<PitchPattern>;
 
 using ExpressionCurve = ValuesCurve<dynamic_level_t>;
 
@@ -493,7 +493,7 @@ struct ExpressionPattern {
     bool operator==(const ExpressionPattern &other) const { return dynamic_offset_map == other.dynamic_offset_map; }
 };
 
-using ExpressionPatternList = base::Vec<ExpressionPattern>;
+using ExpressionPatternList = loia::Vec<ExpressionPattern>;
 
 struct ArticulationPatternSegment {
     ArrangementPattern arrangement_pattern;
@@ -503,7 +503,7 @@ struct ArticulationPatternSegment {
     ArticulationPatternSegment() = default;
 
     ArticulationPatternSegment(ArrangementPattern &&arrangement, PitchPattern &&pitch, ExpressionPattern &&expression)
-        : arrangement_pattern(arrangement), pitch_pattern(base::move(pitch)), expression_pattern(base::move(expression)) {}
+        : arrangement_pattern(arrangement), pitch_pattern(loia::move(pitch)), expression_pattern(loia::move(expression)) {}
 
     bool operator==(const ArticulationPatternSegment &other) const {
         return arrangement_pattern == other.arrangement_pattern && pitch_pattern == other.pitch_pattern &&
@@ -538,7 +538,7 @@ struct ArticulationsProfile {
     }
 
     void set_pattern(const ArticulationType type, ArticulationPattern pattern) {
-        patterns_.insert_or_assign(type, std::make_shared<const ArticulationPattern>(base::move(pattern)));
+        patterns_.insert_or_assign(type, std::make_shared<const ArticulationPattern>(loia::move(pattern)));
     }
 
     void remove_pattern(const ArticulationType type) { patterns_.erase(type); }
@@ -550,7 +550,7 @@ struct ArticulationsProfile {
     bool is_valid() const { return !patterns_.empty(); }
 
     bool operator==(const ArticulationsProfile &other) const {
-        return base::equal(
+        return loia::equal(
             patterns_.begin(), patterns_.end(), other.patterns_.begin(), other.patterns_.end(),
             [](const auto &a, const auto &b) { return a.first == b.first && (a.second == b.second || *a.second == *b.second); });
     }
@@ -577,7 +577,7 @@ struct ArticulationMeta {
     ArticulationMeta(const ArticulationType input_type, ArticulationPatternPtr input_pattern, const timestamp_t input_timestamp,
                      const duration_t input_duration, const pitch_level_t overall_pitch_range = 0,
                      const dynamic_level_t overall_dynamic_range = 0)
-        : type(input_type), pattern(base::move(input_pattern)), timestamp(input_timestamp), overall_duration(input_duration),
+        : type(input_type), pattern(loia::move(input_pattern)), timestamp(input_timestamp), overall_duration(input_duration),
           overall_pitch_changes_range(overall_pitch_range), overall_dynamic_changes_range(overall_dynamic_range) {}
 
     bool operator==(const ArticulationMeta &other) const {
@@ -605,7 +605,7 @@ struct ArticulationAppliedData {
 
     explicit ArticulationAppliedData(ArticulationMeta &&input_meta, const duration_percentage_t input_occupied_from,
                                      const duration_percentage_t input_occupied_to)
-        : meta(base::move(input_meta)) {
+        : meta(loia::move(input_meta)) {
         update_occupied_range(input_occupied_from, input_occupied_to);
     }
 
@@ -739,13 +739,13 @@ private:
         std::int64_t max_amplitude_level = 0;
         std::int64_t pitch_range = 0;
         std::int64_t dynamic_range = 0;
-        base::Array<std::int64_t, expected_size> pitch_offset_map{};
-        base::Array<std::int64_t, expected_size> dynamic_offset_map{};
+        loia::Array<std::int64_t, expected_size> pitch_offset_map{};
+        loia::Array<std::int64_t, expected_size> dynamic_offset_map{};
     };
 
     template <typename T>
     static T clamped_average(std::int64_t sum, int count) {
-        return static_cast<T>(base::clamp<std::int64_t>(sum / count, std::numeric_limits<T>::min(), std::numeric_limits<T>::max()));
+        return static_cast<T>(loia::clamp<std::int64_t>(sum / count, std::numeric_limits<T>::min(), std::numeric_limits<T>::max()));
     }
 
     void sum_up_data(const ArticulationAppliedData &applied_articulation, ParamsSum &out) {
@@ -875,7 +875,7 @@ private:
 inline ArticulationType articulation_type(const ArticulationMap::value_type &entry) { return entry.first; }
 
 template <typename Articulations, typename Accept>
-ArticulationType select_articulation(const Articulations &articulations, base::Span<const ArticulationType> precedence, Accept &&accept) {
+ArticulationType select_articulation(const Articulations &articulations, loia::Span<const ArticulationType> precedence, Accept &&accept) {
     ArticulationType best = ArticulationType::UNDEFINED;
     std::size_t best_rank = precedence.size() + 1;
 
@@ -886,7 +886,7 @@ ArticulationType select_articulation(const Articulations &articulations, base::S
             continue;
         }
 
-        const std::size_t rank = static_cast<std::size_t>(base::find(precedence.begin(), precedence.end(), type) - precedence.begin());
+        const std::size_t rank = static_cast<std::size_t>(loia::find(precedence.begin(), precedence.end(), type) - precedence.begin());
         if (rank < best_rank) {
             best = type;
             best_rank = rank;

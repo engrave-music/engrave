@@ -22,16 +22,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "log_forward.h"
 
 namespace kors::logger {
-using Type = base::StrView;
+using Type = loia::StrView;
 
 struct LogMsg {
     Type type;
-    base::StrView tag;
+    loia::StrView tag;
     std::string message;
 };
 
@@ -71,6 +71,6 @@ public:
 
 private:
     ~Logger();
-    base::Vec<LogDest *> m_dests;
+    loia::Vec<LogDest *> m_dests;
 };
 } // namespace kors::logger

@@ -5,13 +5,13 @@
 #include <exception>
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingobject.h"
@@ -44,14 +44,14 @@ using namespace mu::engraving;
 
 namespace {
 
-constexpr base::usize max_pitch_changes = 256;
+constexpr loia::usize max_pitch_changes = 256;
 
 bool is_base64_char(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'; }
 
-EID parse_note_eid(base::StrView text) {
+EID parse_note_eid(loia::StrView text) {
     if (text.empty() || text.size() > EID::max_str_size) throw std::invalid_argument("Malformed note id length");
 
-    base::usize separators = 0;
+    loia::usize separators = 0;
     for (const char c : text) {
         if (c == '_') {
             ++separators;
@@ -68,7 +68,7 @@ EID parse_note_eid(base::StrView text) {
     // require an exact canonical round trip before it reaches the registry.
     char canonical[EID::max_str_size];
     char *canonical_end = eid.to_chars(canonical, canonical + sizeof(canonical));
-    if (!eid.is_valid() || base::StrView(canonical, static_cast<base::usize>(canonical_end - canonical)) != text)
+    if (!eid.is_valid() || loia::StrView(canonical, static_cast<loia::usize>(canonical_end - canonical)) != text)
         throw std::invalid_argument("Malformed note id encoding");
     return eid;
 }
@@ -76,16 +76,16 @@ EID parse_note_eid(base::StrView text) {
 struct EidHash {
     using is_avalanching = void;
 
-    base::u64 operator()(const EID &eid) const noexcept {
-        const base::u64 h1 = muse::Hash<base::u64>{}(eid.first());
-        const base::u64 h2 = muse::Hash<base::u64>{}(eid.second());
-        return muse::Hash<base::u64>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
+    loia::u64 operator()(const EID &eid) const noexcept {
+        const loia::u64 h1 = muse::Hash<loia::u64>{}(eid.first());
+        const loia::u64 h2 = muse::Hash<loia::u64>{}(eid.second());
+        return muse::Hash<loia::u64>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
     }
 };
 
-bool find_part_index(const Score *score, const Part *part, base::usize &index) {
+bool find_part_index(const Score *score, const Part *part, loia::usize &index) {
     const auto &parts = score->parts();
-    for (base::usize i = 0; i < parts.size(); ++i) {
+    for (loia::usize i = 0; i < parts.size(); ++i) {
         if (parts[i] == part) {
             index = i;
             return true;
@@ -94,8 +94,8 @@ bool find_part_index(const Score *score, const Part *part, base::usize &index) {
     return false;
 }
 
-base::Vec<Measure *> standard_measures(Score *score) {
-    base::Vec<Measure *> measures;
+loia::Vec<Measure *> standard_measures(Score *score) {
+    loia::Vec<Measure *> measures;
     for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
         measures.push_back(measure);
     }
@@ -164,8 +164,8 @@ struct ValidatedChange {
     int tpc1 = 0;
     int tpc2 = 0;
     int old_pitch = 0;
-    base::usize part_index_value = 0;
-    base::usize measure_index = 0;
+    loia::usize part_index_value = 0;
+    loia::usize measure_index = 0;
 };
 
 struct ScoreCommandGuard {
@@ -196,8 +196,8 @@ private:
     bool active_ = false;
 };
 
-base::String engine_error_message(const MasterScore &score) {
-    base::String message = "Pitch edit was rejected by the engraving engine";
+loia::String engine_error_message(const MasterScore &score) {
+    loia::String message = "Pitch edit was rejected by the engraving engine";
     const MsError err = score.cmd_state().error;
     if (err != MsError::MS_NO_ERROR) {
         message += ": ";
@@ -207,7 +207,7 @@ base::String engine_error_message(const MasterScore &score) {
 }
 
 struct PreparedPitchEdit {
-    base::Vec<ValidatedChange> changes;
+    loia::Vec<ValidatedChange> changes;
     NativePitchResult result;
 };
 
@@ -219,13 +219,13 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     if (score->cmd_state().locked()) throw std::runtime_error("Score is locked");
     if (score->transaction_manager()->current_transaction()) throw std::runtime_error("Score already has an active batch");
 
-    const base::Vec<Measure *> measures = standard_measures(score);
-    muse::HashMap<const Measure *, base::usize> measure_indices;
+    const loia::Vec<Measure *> measures = standard_measures(score);
+    muse::HashMap<const Measure *, loia::usize> measure_indices;
     measure_indices.reserve(measures.size());
-    for (base::usize i = 0; i < measures.size(); ++i) measure_indices.emplace(measures[i], i);
+    for (loia::usize i = 0; i < measures.size(); ++i) measure_indices.emplace(measures[i], i);
 
-    muse::HashSet<base::StrView> seen_ids;
-    base::Vec<EID> requested_eids;
+    muse::HashSet<loia::StrView> seen_ids;
+    loia::Vec<EID> requested_eids;
     requested_eids.reserve(edit.changes.size());
     for (const PitchChange &request : edit.changes) {
         if (request.pitch < ::mu::engraving::min_pitch || request.pitch > ::mu::engraving::max_pitch)
@@ -253,11 +253,11 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
         }
     }
 
-    base::Vec<ValidatedChange> changes;
+    loia::Vec<ValidatedChange> changes;
     changes.reserve(edit.changes.size());
     muse::HashMap<Note *, int> linked_targets;
 
-    for (base::usize i = 0; i < edit.changes.size(); ++i) {
+    for (loia::usize i = 0; i < edit.changes.size(); ++i) {
         const PitchChange &request = edit.changes[i];
         const auto resolved = live_notes.find(requested_eids[i]);
         if (resolved == live_notes.end()) throw std::invalid_argument("Note id does not identify a live master-score note");
@@ -267,7 +267,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
 
         Chord *chord = note->chord();
         Part *part = note->staff()->part();
-        base::usize part_index = 0;
+        loia::usize part_index = 0;
         if (!part || !find_part_index(score, part, part_index)) throw std::invalid_argument("Note does not belong to a master-score part");
         const auto measure_pos = measure_indices.find(chord->measure());
         if (measure_pos == measure_indices.end()) throw std::invalid_argument("Note measure is not in the master score");
@@ -304,8 +304,8 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     // contribute their own measures; notes in another master region (an
     // excerpt) cannot be expressed in master measure coordinates and therefore
     // expand the footprint to the whole requested part.
-    muse::FlatMap<base::usize, base::Vec<base::Pair<base::usize, base::usize>>> intervals;
-    muse::FlatSet<base::usize> whole_parts;
+    muse::FlatMap<loia::usize, loia::Vec<loia::Pair<loia::usize, loia::usize>>> intervals;
+    muse::FlatSet<loia::usize> whole_parts;
     for (const ValidatedChange &change : changes) {
         intervals[change.part_index_value].push_back({change.measure_index, change.measure_index});
         Note *note = change.note;
@@ -324,7 +324,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
                 continue;
             }
             Part *linked_part = linked_note->staff() ? linked_note->staff()->part() : nullptr;
-            base::usize linked_part_index = 0;
+            loia::usize linked_part_index = 0;
             if (!linked_part || !find_part_index(score, linked_part, linked_part_index)) {
                 whole_parts.insert(change.part_index_value);
                 continue;
@@ -344,9 +344,9 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     result.requires_stable_structure = true;
     for (const auto &[part_index, ranges] : intervals) {
         if (whole_parts.count(part_index)) continue;
-        base::Vec<base::Pair<base::usize, base::usize>> merged;
-        base::Vec<base::Pair<base::usize, base::usize>> sorted = ranges;
-        base::sort(sorted.begin(), sorted.end());
+        loia::Vec<loia::Pair<loia::usize, loia::usize>> merged;
+        loia::Vec<loia::Pair<loia::usize, loia::usize>> sorted = ranges;
+        loia::sort(sorted.begin(), sorted.end());
         for (const auto &range : sorted) {
             if (merged.empty() || range.first > merged.back().second + 1) {
                 merged.push_back(range);
@@ -358,10 +358,10 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
             result.write_scopes.push_back({part_index, range.first, range.second - range.first + 1, false});
         }
     }
-    for (const base::usize part_index : whole_parts) {
+    for (const loia::usize part_index : whole_parts) {
         result.write_scopes.push_back({part_index, 0, measures.size(), true});
     }
-    base::sort(result.write_scopes.begin(), result.write_scopes.end(), [](const ScoreEditScope &left, const ScoreEditScope &right) {
+    loia::sort(result.write_scopes.begin(), result.write_scopes.end(), [](const ScoreEditScope &left, const ScoreEditScope &right) {
         if (left.part_index != right.part_index) return left.part_index < right.part_index;
         if (left.whole_part != right.whole_part) return left.whole_part < right.whole_part;
         return left.first_measure < right.first_measure;
@@ -372,7 +372,7 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
         if (change.old_pitch != change.pitch) ++result.changed_notes;
     }
 
-    return {base::move(changes), base::move(result)};
+    return {loia::move(changes), loia::move(result)};
 }
 } // namespace
 
@@ -388,7 +388,7 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
     const auto before_revision = score->source_revision();
     ScoreCommandGuard command(score);
     std::exception_ptr native_failure;
-    base::Optional<base::String> wrapped_error;
+    loia::Optional<loia::String> wrapped_error;
     try {
         command.begin();
         for (const auto &change : changes) {
@@ -397,7 +397,7 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
         }
         const auto &cmd_state = score->cmd_state();
         const bool engine_failed = cmd_state.error != MsError::MS_NO_ERROR && !cmd_state.error_is_warning;
-        const auto message = engine_failed ? engine_error_message(*score) : base::String{};
+        const auto message = engine_failed ? engine_error_message(*score) : loia::String{};
         command.finish(engine_failed);
         if (engine_failed) {
             throw NativeEditFailure(message, true);
@@ -408,9 +408,9 @@ NativePitchResult apply_score_pitch_edit(mu::engraving::MasterScore *score, cons
     } catch (const NativeEditFailure &) {
         native_failure = std::current_exception();
     } catch (const std::exception &e) {
-        wrapped_error = base::String(e.what());
+        wrapped_error = loia::String(e.what());
     } catch (...) {
-        wrapped_error = base::String("Unknown engraving transaction failure");
+        wrapped_error = loia::String("Unknown engraving transaction failure");
     }
     if (native_failure) std::rethrow_exception(native_failure);
     if (wrapped_error) throw NativeEditFailure(*wrapped_error, true);

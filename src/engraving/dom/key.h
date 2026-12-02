@@ -24,7 +24,7 @@
 
 #include <vector>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../types/types.h"
 
@@ -151,7 +151,7 @@ struct AccidentalState {
 private:
 
     uint8_t state_[::mu::engraving::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
-    base::Array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
+    loia::Array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
 };
 
 struct Interval;

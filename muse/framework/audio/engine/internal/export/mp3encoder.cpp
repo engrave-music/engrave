@@ -58,7 +58,7 @@ struct LameHandler {
 };
 
 Mp3Encoder::Mp3Encoder(const SoundTrackFormat &format, io::IODevice &dst_device)
-    : format_(format), handler_{base::make_box<LameHandler>(format)}, dst_device_{&dst_device} {
+    : format_(format), handler_{loia::make_box<LameHandler>(format)}, dst_device_{&dst_device} {
     DO_ASSERT(dst_device_);
 }
 

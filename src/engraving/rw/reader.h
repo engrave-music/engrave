@@ -24,7 +24,7 @@
 #include <memory>
 #include <variant>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "../types/types.h"
 #include "types/ret.h"
@@ -70,7 +70,7 @@ struct Reader {
 
     template <typename T>
     static void check_supported_static(T item) {
-        if constexpr (!base::is_same_v<T, EngravingItem *>) {
+        if constexpr (!loia::is_same_v<T, EngravingItem *>) {
             [[maybe_unused]] Supported check(item);
         }
     }

@@ -22,7 +22,7 @@
 
 #include "inserttime.h"
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "../dom/masterscore.h"
 #include "../dom/repeatlist.h"
@@ -32,7 +32,7 @@ void mu::engraving::apply_time_insertion(Score &score, Fraction tick, Fraction l
     if (unmanaged) {
         for (Score *linked : score.score_list()) {
             const auto &source = linked->unmanaged_spanners();
-            base::Vec<Spanner *> spanners;
+            loia::Vec<Spanner *> spanners;
             spanners.reserve(source.size());
             for (Spanner *spanner : source) spanners.push_back(spanner);
             for (Spanner *spanner : spanners) spanner->insert_time_unmanaged(tick, length);

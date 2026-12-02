@@ -27,9 +27,9 @@
 #include <complex>
 #include <new>
 
-#include <base/algo.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "allpassdispersion.h"
 #include "allpassmodulateddelay.h"
@@ -104,7 +104,7 @@ struct SamplesFloat {
 private:
     int32_t num_channels{0};
     int32_t num_samples{0};
-    base::Vec<float *> data;
+    loia::Vec<float *> data;
 
     void alloc(int32_t channel, int32_t samples) {
         assert(channel < num_channels);
@@ -153,7 +153,7 @@ private:
     float phase_inc = 0.1f;
     float main_val_sin = 0.f, main_val_cos = 1.f;
     float amplitude_value = 1.f;
-    base::Vec<std::complex<float>> rotations;
+    loia::Vec<std::complex<float>> rotations;
 };
 
 static inline const int *delay_times_for_n(int n) {
@@ -400,7 +400,7 @@ void ReverbProcessor::set_parameter(int32_t index, float new_value) {
     // Store
     assert(index >= 0 && index <= static_cast<int32_t>(processor_.param.size()));
     auto clamped_value =
-        base::min(processor_.param[index].value_range.second, base::max(processor_.param[index].value_range.first, new_value));
+        loia::min(processor_.param[index].value_range.second, loia::max(processor_.param[index].value_range.first, new_value));
     processor_.param[index].current_value = clamped_value;
 
     // Update
@@ -493,13 +493,13 @@ bool ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_r
 #ifdef ENGRAVE_PLAYBACK_HARNESS
             if (fail_signal_allocation == allocation) throw std::bad_alloc();
 #else
-            base::ignore = allocation;
+            loia::ignore = allocation;
 #endif
         };
         checkpoint(0);
         float **pointers = new float *[processor_.audio_channels_count_value]();
         audioch_t allocated = 0;
-        auto cleanup = base::make_defer([&]() noexcept {
+        auto cleanup = loia::make_defer([&]() noexcept {
             for (audioch_t i = 0; i < allocated; ++i) {
                 delete[] pointers[i];
             }
@@ -774,7 +774,7 @@ void ReverbProcessor::process_lines(float **signal_ptr, int32_t num_samples) {
 
 void ReverbProcessor::Processor::allocate_parameters(int num) { param.resize(num); }
 
-void ReverbProcessor::Processor::setup_parameter(int index, const std::string &name, base::Pair<float, float> value_range,
+void ReverbProcessor::Processor::setup_parameter(int index, const std::string &name, loia::Pair<float, float> value_range,
                                                  float initial_value) {
     if (index >= static_cast<int>(param.size())) {
         param.resize(index + 1);

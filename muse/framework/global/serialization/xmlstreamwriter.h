@@ -26,7 +26,7 @@
 #include <string_view>
 #include <variant>
 
-#include <base/box.h>
+#include <loia/box.h>
 
 #include "global/io/iodevice.h"
 #include "global/types/string.h"
@@ -83,6 +83,6 @@ private:
     void write_value(const Value &v);
 
     struct Impl;
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 } // namespace muse

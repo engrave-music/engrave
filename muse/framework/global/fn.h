@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <base/fn.h>
+#include <loia/fn.h>
 
 namespace muse {
 
-using base::FnRef;
-using base::nontype;
-using base::NontypeT;
+using loia::FnRef;
+using loia::nontype;
+using loia::NontypeT;
 
 } // namespace muse

@@ -4,7 +4,7 @@
 #include <optional>
 #include <span>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "mpe/flatevents.h"
 
@@ -18,7 +18,7 @@ struct BendPoint {
 };
 
 struct BendCollector {
-    base::Vec<BendPoint> points;
+    loia::Vec<BendPoint> points;
     std::optional<muse::mpe::ArticulationMap> start_articulations;
 };
 

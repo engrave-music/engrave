@@ -25,15 +25,15 @@
 #include <ctime>
 #include <string>
 
-#include <base/box.h>
-#include <base/span.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/span.h>
+#include <loia/vec.h>
 
 #include "io/iodevice.h"
 
 namespace muse {
 struct ZipContainer {
-    static bool starts_with_entry(const uint8_t *data, size_t size, base::Span<const uint8_t> name);
+    static bool starts_with_entry(const uint8_t *data, size_t size, loia::Span<const uint8_t> name);
 
     explicit ZipContainer(io::IODevice *device);
     ~ZipContainer();
@@ -60,7 +60,7 @@ struct ZipContainer {
     void close();
 
     // Read
-    base::Vec<FileInfo> file_info_list() const;
+    loia::Vec<FileInfo> file_info_list() const;
     int count() const;
 
     bool file_exists(const std::string &file_name) const;
@@ -78,7 +78,7 @@ struct ZipContainer {
 private:
 
     struct Impl;
-    base::Box<Impl> p;
+    loia::Box<Impl> p;
 };
 } // namespace muse
 

@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <base/box.h>
+#include <loia/box.h>
 
 #include "audioencoder.h"
 
@@ -46,6 +46,6 @@ struct FlacEncoder {
 
 private:
     SoundTrackFormat format_;
-    base::Box<FlacHandler> flac_;
+    loia::Box<FlacHandler> flac_;
 };
 } // namespace muse::audio::encode

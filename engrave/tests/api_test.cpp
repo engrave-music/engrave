@@ -16,18 +16,18 @@
 #include <tuple>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/thread.h>
-#include <base/time.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <cairo/cairo.h>
 #include <gtest/gtest.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/thread.h>
+#include <loia/time.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/handles.h"
@@ -79,31 +79,31 @@ static_assert(F{max_fraction_term - 1, max_fraction_term} < F{1, 1});
 auto &g_resources = engrave::test::core_env().assets;
 auto &g_engine = engrave::test::core_env().engine;
 
-using Prop = base::Pair<base::String, engrave::Value>;
+using Prop = loia::Pair<loia::String, engrave::Value>;
 
 template <typename... Args>
 engrave::Batch make_batch(Args &&...ops) {
-    return engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::Op(base::forward<Args>(ops))...)};
+    return engrave::Batch{.ops = loia::Vec<engrave::Op>::of(engrave::Op(loia::forward<Args>(ops))...)};
 }
 
 template <typename... Args>
-base::Vec<Prop> make_props(Args &&...props) {
-    return base::Vec<Prop>::of(base::forward<Args>(props)...);
+loia::Vec<Prop> make_props(Args &&...props) {
+    return loia::Vec<Prop>::of(loia::forward<Args>(props)...);
 }
 
-base::Vec<base::u8> bytes_of(std::string_view text) {
-    return base::Vec<base::u8>::from_span(base::as_bytes(base::Span<const char>(text.data(), text.size())));
+loia::Vec<loia::u8> bytes_of(std::string_view text) {
+    return loia::Vec<loia::u8>::from_span(loia::as_bytes(loia::Span<const char>(text.data(), text.size())));
 }
 
-std::string text_of(base::Span<const base::u8> bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
+std::string text_of(loia::Span<const loia::u8> bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
 
-base::String utf8_path(const std::filesystem::path &path) {
+loia::String utf8_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
     return {reinterpret_cast<const char *>(u8.data()), u8.size()};
 }
 
-std::string read_file(base::StrView path) {
-    const auto text = engrave::fs::read_file_string(path).value_or(base::String{});
+std::string read_file(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path).value_or(loia::String{});
     return {text.data(), text.size()};
 }
 
@@ -112,10 +112,10 @@ const std::filesystem::path &gp_data() {
     return dir;
 }
 
-base::Optional<base::Box<engrave::Document>> treble_clef(base::StrView title = {}) {
-    auto document = g_engine->create_document({.template_id = "Treble_Clef", .title = base::String(title)});
+loia::Optional<loia::Box<engrave::Document>> treble_clef(loia::StrView title = {}) {
+    auto document = g_engine->create_document({.template_id = "Treble_Clef", .title = loia::String(title)});
     EXPECT_TRUE(document) << document.error().message.c_str();
-    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
+    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 std::string exported(engrave::Document &document, Format format) {
@@ -340,7 +340,7 @@ TEST(Capabilities, ListsFormatsAndVersion) {
     const auto capabilities = g_engine->capabilities();
     EXPECT_FALSE(capabilities.engine_version.empty());
     EXPECT_EQ(capabilities.import_formats.size(), 7u);
-    EXPECT_EQ(capabilities.export_formats, base::Vec<Format>::of(Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI));
+    EXPECT_EQ(capabilities.export_formats, loia::Vec<Format>::of(Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI));
 }
 
 TEST(Templates, ListsCategoriesJsonInOrder) {
@@ -535,11 +535,11 @@ TEST(Sniff, LooksPastByteOrderMarkAndProlog) {
 }
 
 TEST(Sniff, RejectsUnknownContent) {
-    EXPECT_EQ(engrave::sniff_format(""), base::nullopt);
-    EXPECT_EQ(engrave::sniff_format("hello"), base::nullopt);
-    EXPECT_EQ(engrave::sniff_format("<html><body/></html>"), base::nullopt);
-    EXPECT_EQ(engrave::sniff_format("<museScore"), base::nullopt) << "malformed XML";
-    EXPECT_EQ(engrave::sniff_format(std::string("PK\x03\x04", 4) + "not a zip"), base::nullopt);
+    EXPECT_EQ(engrave::sniff_format(""), loia::nullopt);
+    EXPECT_EQ(engrave::sniff_format("hello"), loia::nullopt);
+    EXPECT_EQ(engrave::sniff_format("<html><body/></html>"), loia::nullopt);
+    EXPECT_EQ(engrave::sniff_format("<museScore"), loia::nullopt) << "malformed XML";
+    EXPECT_EQ(engrave::sniff_format(std::string("PK\x03\x04", 4) + "not a zip"), loia::nullopt);
     EXPECT_EQ(engrave::sniff_format("\x10"
                                     "FICHIER GUITAR"),
               Format::GUITAR_PRO)
@@ -551,8 +551,8 @@ TEST(Sniff, MapsExtensions) {
     EXPECT_EQ(engrave::format_from_extension("a.xml"), Format::MUSIC_XML);
     EXPECT_EQ(engrave::format_from_extension("a.kar"), Format::MIDI);
     EXPECT_EQ(engrave::format_from_extension("a.gtp"), Format::GUITAR_PRO);
-    EXPECT_EQ(engrave::format_from_extension("a.pdf"), base::nullopt);
-    EXPECT_EQ(engrave::format_from_extension("mscz"), base::nullopt);
+    EXPECT_EQ(engrave::format_from_extension("a.pdf"), loia::nullopt);
+    EXPECT_EQ(engrave::format_from_extension("mscz"), loia::nullopt);
 }
 
 TEST(Open, ReadsEveryImportFormatAtRevisionOne) {
@@ -613,15 +613,15 @@ TEST(Open, MusicXmlPartGroupsOnlyApplyWhenClosed) {
 }
 
 TEST(Open, ReportsCallerErrors) {
-    const auto expect_error = [](const engrave::Result<base::Box<engrave::Document>> &result, ErrorCode code) {
+    const auto expect_error = [](const engrave::Result<loia::Box<engrave::Document>> &result, ErrorCode code) {
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, code) << result.error().message.c_str();
         EXPECT_FALSE(result.error().message.empty());
     };
-    expect_error(g_engine->open(base::Span<const base::u8>{}), ErrorCode::INVALID_INPUT);
+    expect_error(g_engine->open(loia::Span<const loia::u8>{}), ErrorCode::INVALID_INPUT);
     expect_error(g_engine->open(bytes_of("hello")), ErrorCode::UNSUPPORTED_FORMAT);
     expect_error(g_engine->open(bytes_of("hello"), {.filename_hint = "notes.txt"}), ErrorCode::UNSUPPORTED_FORMAT);
-    base::Vec<base::u8> oversized_input;
+    loia::Vec<loia::u8> oversized_input;
     oversized_input.resize(engrave::max_input_bytes + 1);
     expect_error(g_engine->open(oversized_input), ErrorCode::RESOURCE_LIMIT);
     // Malformed XML has no root to sniff; only a file name makes it MusicXML.
@@ -633,7 +633,7 @@ TEST(Open, ReportsCallerErrors) {
 }
 
 TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
-    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
+    const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
     const auto base = std::filesystem::temp_directory_path() / ("engrave-input-ceiling-" + std::to_string(stamp));
 
     struct Files {
@@ -657,7 +657,7 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
     auto opened = g_engine->open(utf8_path(files.xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
-    const auto bytes = g_engine->open(base::as_bytes(base::Span<const char>(xml.data(), xml.size())));
+    const auto bytes = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
     ASSERT_FALSE(bytes);
     EXPECT_EQ(bytes.error().code, ErrorCode::RESOURCE_LIMIT);
 
@@ -680,7 +680,7 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
 }
 
 TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
-    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
+    const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
     auto path = std::filesystem::temp_directory_path() / ("engrave-musicxml-" + std::to_string(stamp) + ".musicxml");
 
     struct Cleanup {
@@ -718,7 +718,7 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
 }
 
 TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
-    const auto stamp = base::SteadyClock::now().since_epoch().as_ns();
+    const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
     const auto path = std::filesystem::temp_directory_path() / ("engrave-utf16-" + std::to_string(stamp) + ".mscx");
 
     struct Cleanup {
@@ -763,23 +763,23 @@ TEST(Contract, ActiveEngineRejectsAnotherCreateAfterValidatingOptions) {
 }
 
 TEST(Contract, CallFromAnotherThreadAborts) {
-    EXPECT_DEATH(base::Thread([] { base::ignore = g_engine->templates(); }).join(), "thread other than");
+    EXPECT_DEATH(loia::Thread([] { loia::ignore = g_engine->templates(); }).join(), "thread other than");
 }
 
 struct EngineLifecycle : ::testing::Test {
-    void SetUp() override { engrave::test::core_env().set_engine(base::nullopt); }
+    void SetUp() override { engrave::test::core_env().set_engine(loia::nullopt); }
 
     void TearDown() override {
         auto &env = engrave::test::core_env();
         auto created = engrave::Engine::create({.resources = utf8_path(env.assets), .deterministic_ids = env.deterministic});
         ASSERT_TRUE(created) << created.error().message.c_str();
-        env.set_engine(base::move(*created));
+        env.set_engine(loia::move(*created));
     }
 };
 
 using EngineLifecycleDeathTest = EngineLifecycle;
-constinit base::Optional<base::Box<engrave::Engine>> engine_until_exit;
-constinit base::Optional<base::Box<engrave::Document>> document_until_exit;
+constinit loia::Optional<loia::Box<engrave::Engine>> engine_until_exit;
+constinit loia::Optional<loia::Box<engrave::Document>> document_until_exit;
 
 TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessExit) {
     EXPECT_EXIT(
@@ -788,8 +788,8 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
             if (!engine) std::exit(EXIT_FAILURE);
             auto document = (*engine)->create_document({.template_id = "Treble_Clef"});
             if (!document) std::exit(EXIT_FAILURE);
-            document_until_exit = base::move(*document);
-            engine_until_exit = base::move(*engine);
+            document_until_exit = loia::move(*document);
+            engine_until_exit = loia::move(*engine);
             muse::settings()->begin_transaction();
             std::exit(EXIT_SUCCESS);
         },
@@ -799,8 +799,8 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
 TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
     const engrave::EngineOptions options{.resources = utf8_path(g_resources)};
     std::barrier rendezvous(2);
-    base::Optional<ErrorCode> worker_error;
-    base::Thread worker([&] {
+    loia::Optional<ErrorCode> worker_error;
+    loia::Thread worker([&] {
         rendezvous.arrive_and_wait();
         auto result = engrave::Engine::create(options);
         if (!result) worker_error = result.error().code;
@@ -819,7 +819,7 @@ TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
 TEST_F(EngineLifecycle, FontFailureReleasesInitializedRuntime) {
     const auto bad_font = utf8_path(g_resources / "engraving/instruments/instruments.xml");
     const auto failed = engrave::Engine::create(
-        {.resources = utf8_path(g_resources), .fonts = base::Vec<base::String>::of(bad_font), .deterministic_ids = true});
+        {.resources = utf8_path(g_resources), .fonts = loia::Vec<loia::String>::of(bad_font), .deterministic_ids = true});
     ASSERT_FALSE(failed);
     EXPECT_EQ(failed.error().code, ErrorCode::INVALID_INPUT);
     EXPECT_FALSE(mu::engraving::MScore::test_mode);
@@ -831,7 +831,7 @@ TEST_F(EngineLifecycle, FontFailureReleasesInitializedRuntime) {
 
 TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
     namespace fs = std::filesystem;
-    const auto id = base::SteadyClock::now().since_epoch().as_ns();
+    const auto id = loia::SteadyClock::now().since_epoch().as_ns();
     const auto alternate = fs::temp_directory_path() / ("engrave-cairo-restart-" + std::to_string(id));
     ASSERT_TRUE(fs::create_directory(alternate));
 
@@ -860,7 +860,7 @@ TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
 
     render({.resources = utf8_path(g_resources)}, "Edwin-Roman");
     render({.resources = utf8_path(alternate)}, "FreeSerif");
-    render({.resources = utf8_path(alternate), .fonts = base::Vec<base::String>::of(utf8_path(g_resources / roman))}, "Edwin-Roman");
+    render({.resources = utf8_path(alternate), .fonts = loia::Vec<loia::String>::of(utf8_path(g_resources / roman))}, "Edwin-Roman");
 }
 
 TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
@@ -890,13 +890,13 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
 
     auto first_res = engrave::Engine::create({.resources = utf8_path(g_resources)});
     ASSERT_TRUE(first_res) << first_res.error().message.c_str();
-    base::Optional<base::Box<engrave::Engine>> first = base::move(*first_res);
+    loia::Optional<loia::Box<engrave::Engine>> first = loia::move(*first_res);
     auto document_res = (*first)->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(document_res) << document_res.error().message.c_str();
-    base::Optional<base::Box<engrave::Document>> document = base::move(*document_res);
+    loia::Optional<loia::Box<engrave::Document>> document = loia::move(*document_res);
     auto other_res = (*first)->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(other_res) << other_res.error().message.c_str();
-    base::Optional<base::Box<engrave::Document>> other = base::move(*other_res);
+    loia::Optional<loia::Box<engrave::Document>> other = loia::move(*other_res);
     ASSERT_TRUE((*document)->page_count());
     first.reset();
 
@@ -905,12 +905,12 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     const auto edited = (*document)->edit(make_batch(engrave::InsertMeasures{.count = 2}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection);
-    const auto measures = (*document)->query({.types = base::Vec<base::String>::of("Measure")});
+    const auto measures = (*document)->query({.types = loia::Vec<loia::String>::of("Measure")});
     ASSERT_TRUE(measures) << measures.error().message.c_str();
     EXPECT_EQ(measures->total, static_cast<std::size_t>(before->measure_count + 2));
     const auto saved = (*document)->export_score({.format = Format::MSCZ});
     ASSERT_TRUE(saved) << saved.error().message.c_str();
-    EXPECT_DEATH(base::Thread([&] { base::ignore = (*document)->outline(); }).join(), "thread other than");
+    EXPECT_DEATH(loia::Thread([&] { loia::ignore = (*document)->outline(); }).join(), "thread other than");
 
     document.reset();
     const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
@@ -945,7 +945,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     EXPECT_NE(text_of(render->pages.front()).find("<svg"), std::string::npos);
 }
 
-base::Optional<base::Box<engrave::Document>> notation_score(int bars, bool pickup = false, std::string_view part = {}) {
+loia::Optional<loia::Box<engrave::Document>> notation_score(int bars, bool pickup = false, std::string_view part = {}) {
     constexpr std::string_view piano = R"(<Part id="1"><Staff/><trackName>Piano</trackName><Instrument id="piano">
 <instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel></Instrument></Part>)";
     std::string xml = R"(<museScore version="4.70"><Score><Division>480</Division>)";
@@ -960,7 +960,7 @@ base::Optional<base::Box<engrave::Document>> notation_score(int bars, bool picku
     xml += "</Staff></Score></museScore>";
     auto opened = g_engine->open(bytes_of(xml));
     EXPECT_TRUE(opened) << opened.error().message.c_str();
-    return opened ? base::Optional<base::Box<engrave::Document>>(base::move(*opened)) : base::nullopt;
+    return opened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*opened)) : loia::nullopt;
 }
 
 TEST(LiveEdit, InsertionShiftsOrdinalsAndSpannerEndpoints) {
@@ -970,8 +970,8 @@ TEST(LiveEdit, InsertionShiftsOrdinalsAndSpannerEndpoints) {
     auto &score = harness::master_of(**document);
     const auto original_second = from_engine(score.last_measure()->eid());
     const auto edited = (*document)->edit(make_batch(InsertMeasures{MeasureIndex{1}, 1},
-                                                     EnterNotes{RelativePosition{{1}}, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
-                                                     EnterNotes{RelativePosition{{2}}, {1, 4}, base::Vec<Pitch>::of(Pitch{64})},
+                                                     EnterNotes{RelativePosition{{1}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})},
+                                                     EnterNotes{RelativePosition{{2}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{64})},
                                                      AddSpanner{"HairPin", RelativePosition{{1}}, RelativePosition{{2}}, {}}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
@@ -998,7 +998,7 @@ TEST(LiveEdit, DeletingOrdinalRangeRetargetsTheFollowingEntry) {
     const auto original_last = from_engine(score.last_measure()->eid());
     const auto edited =
         (*document)->edit(make_batch(RemoveMeasures{MeasureIndex{1}, MeasureIndex{2}},
-                                     EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{67})}));
+                                     EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{67})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     EXPECT_EQ(score.first_measure()->next_measure(), score.last_measure());
@@ -1013,7 +1013,7 @@ TEST(LiveEdit, ExpandingMeterMakesNewOffsetsWritable) {
     auto document = notation_score(1);
     ASSERT_TRUE(document);
     const auto edited = (*document)->edit(make_batch(
-        SetTimeSig{MeasureIndex{0}, {5, 4}}, EnterNotes{RelativePosition{{0}, 0, 0, {1, 1}}, {1, 4}, base::Vec<Pitch>::of(Pitch{70})}));
+        SetTimeSig{MeasureIndex{0}, {5, 4}}, EnterNotes{RelativePosition{{0}, 0, 0, {1, 1}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(**document);
@@ -1031,7 +1031,7 @@ TEST(LiveEdit, ShrinkingMeterRejectsAFormerOnsetWithAtomicAndPrefixSemantics) {
         const auto revision = (*document)->revision();
         const auto edited =
             (*document)->edit(make_batch(SetTimeSig{MeasureIndex{0}, {3, 4}},
-                                         EnterNotes{RelativePosition{{0}, 0, 0, {3, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}),
+                                         EnterNotes{RelativePosition{{0}, 0, 0, {3, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})}),
                               {.mode = mode});
         ASSERT_TRUE(edited) << edited.error().message.c_str();
         ASSERT_TRUE(edited->rejection);
@@ -1046,7 +1046,7 @@ TEST(LiveEdit, ShrinkingMeterRejectsAFormerOnsetWithAtomicAndPrefixSemantics) {
         auto &score = harness::master_of(**document);
         EXPECT_EQ(score.first_measure()->ticks(), prefix ? mu::engraving::Fraction(3, 4) : mu::engraving::Fraction(1, 1));
         const auto retry =
-            (*document)->edit(make_batch(EnterNotes{RelativePosition{{0}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}));
+            (*document)->edit(make_batch(EnterNotes{RelativePosition{{0}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}));
         ASSERT_TRUE(retry) << retry.error().message.c_str();
         EXPECT_FALSE(retry->rejection);
         const auto *entered = score.find_cr({1, 4}, 0);
@@ -1064,8 +1064,8 @@ TEST(LiveEdit, AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry) {
     const auto *original_staff = score.staff(0);
     const auto edited =
         (*document)->edit(make_batch(AddPart{"violin", original_part}, AddStaff{OpRef{0, 0}}, SetKeySig{MeasureIndex{0}, 2, StaffIndex{2}},
-                                     EnterNotes{RelativePosition{{0}, 2}, {1, 4}, base::Vec<Pitch>::of(Pitch{68})},
-                                     EnterNotes{RelativePosition{{0}, 1}, {1, 4}, base::Vec<Pitch>::of(Pitch{72})}));
+                                     EnterNotes{RelativePosition{{0}, 2}, {1, 4}, loia::Vec<Pitch>::of(Pitch{68})},
+                                     EnterNotes{RelativePosition{{0}, 1}, {1, 4}, loia::Vec<Pitch>::of(Pitch{72})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     ASSERT_EQ(score.nstaves(), 3u);
@@ -1088,7 +1088,7 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     using namespace engrave;
     auto document = notation_score(2);
     ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel excerpt_scope{setup->ops[1].created[0]};
@@ -1103,8 +1103,8 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     using mu::engraving::Sid;
     const auto master_width = master.style().style_d(Sid::PAGE_WIDTH);
     const auto edited = (*document)->edit({
-        .ops = base::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}}, {1, 4}, base::Vec<Pitch>::of(Pitch{69})}),
-                                 Op(SetStyle{base::nullopt, "pageWidth", 9.0})),
+        .ops = loia::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{69})}),
+                                 Op(SetStyle{loia::nullopt, "pageWidth", 9.0})),
         .scope = excerpt_scope,
     });
     ASSERT_TRUE(edited) << edited.error().message.c_str();
@@ -1118,15 +1118,15 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     EXPECT_EQ(master.style().style_d(Sid::PAGE_WIDTH), master_width);
     const auto revision = (*document)->revision();
     const auto part = harness::find_id(**document, "Part", [&](const auto &object) { return object.score() == &master; });
-    const auto foreign_ops = base::Vec<Op>::of(
+    const auto foreign_ops = loia::Vec<Op>::of(
         Op(SetProperty{master_rest, "visible", false}),
-        Op(EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{70})}),
+        Op(EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})}),
         Op(InsertMeasures{{}, 1}), Op(RemoveMeasures{MeasureIndex{0}, MeasureIndex{0}}), Op(AddPart{"violin"}), Op(RemovePart{part}),
-        Op(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}), Op(SetStyle{ScoreSel{}, "pageWidth", 12.0}));
+        Op(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}), Op(SetStyle{ScoreSel{}, "pageWidth", 12.0}));
     for (const Op &op : foreign_ops) {
         const auto refused = (*document)->edit(
             {
-                .ops = base::Vec<Op>::of(Op(SetStyle{base::nullopt, "pageWidth", 10.0}), op),
+                .ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", 10.0}), op),
                 .scope = excerpt_scope,
             },
             {.mode = EditMode::Prefix});
@@ -1138,7 +1138,7 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     }
     const auto foreign_result = (*document)->edit(
         {
-            .ops = base::Vec<Op>::of(Op(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}), Op(SetProperty{OpRef{0, 0}, "visible", false})),
+            .ops = loia::Vec<Op>::of(Op(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}), Op(SetProperty{OpRef{0, 0}, "visible", false})),
             .scope = ScoreSel{},
         },
         {.mode = EditMode::Prefix});
@@ -1157,7 +1157,7 @@ TEST(LiveEdit, ForeignInsertBeforeLeavesBothScoresIntact) {
     using namespace engrave;
     auto document = notation_score(3);
     ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
 
@@ -1202,7 +1202,7 @@ TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
     using mu::engraving::Sid;
     auto document = notation_score(3);
     ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
+    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel scope{setup->ops[1].created[0]};
@@ -1214,10 +1214,10 @@ TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
     const auto revision = (*document)->revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        const auto ops = base::Vec<Op>::of(Op(SetTimeSig{MeasureIndex{1}, {3, 4}}), Op(SetRepeatBarlines{MeasureIndex{1}, true}));
+        const auto ops = loia::Vec<Op>::of(Op(SetTimeSig{MeasureIndex{1}, {3, 4}}), Op(SetRepeatBarlines{MeasureIndex{1}, true}));
         for (const auto &op : ops) {
             const auto edited = (*document)->edit(
-                {.ops = base::Vec<Op>::of(Op(SetStyle{base::nullopt, "pageWidth", width + 1}), op), .scope = scope}, {.mode = mode});
+                {.ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", width + 1}), op), .scope = scope}, {.mode = mode});
             ASSERT_FALSE(edited);
             EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
             EXPECT_EQ(edited.error().op_index, 1u);
@@ -1238,7 +1238,7 @@ TEST(LiveEdit, ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard) {
     auto document = notation_score(2);
     ASSERT_TRUE(document);
     const auto master_part = harness::find_id(**document, "Part");
-    const auto setup = (*document)->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{master_part})}));
+    const auto setup = (*document)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{master_part})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const ScoreSel scope{setup->ops[0].created[0]};
@@ -1248,13 +1248,13 @@ TEST(LiveEdit, ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard) {
     auto *excerpt = master.score_list().back();
     const auto excerpt_part = harness::find_id(**document, "Part", [&](const auto &object) { return object.score() == excerpt; });
 
-    const auto added = (*document)->edit({.ops = base::Vec<Op>::of(Op(AddStaff{excerpt_part})), .scope = scope});
+    const auto added = (*document)->edit({.ops = loia::Vec<Op>::of(Op(AddStaff{excerpt_part})), .scope = scope});
     ASSERT_TRUE(added) << added.error().message.c_str();
     ASSERT_FALSE(added->rejection) << added->rejection->error.message.c_str();
     EXPECT_EQ(excerpt->nstaves(), 2u);
     EXPECT_EQ(master.nstaves(), 1u);
 
-    const auto removed = (*document)->edit({.ops = base::Vec<Op>::of(Op(RemoveStaff{StaffIndex{1}})), .scope = scope});
+    const auto removed = (*document)->edit({.ops = loia::Vec<Op>::of(Op(RemoveStaff{StaffIndex{1}})), .scope = scope});
     ASSERT_TRUE(removed) << removed.error().message.c_str();
     ASSERT_FALSE(removed->rejection) << removed->rejection->error.message.c_str();
     EXPECT_EQ(excerpt->nstaves(), 1u);
@@ -1302,7 +1302,7 @@ TEST(LiveEdit, MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRest
     ASSERT_EQ(rest_run->mm_rest_count(), 3);
 
     const auto edited =
-        (*document)->edit(make_batch(EnterNotes{RelativePosition{{2}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{67})},
+        (*document)->edit(make_batch(EnterNotes{RelativePosition{{2}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{67})},
                                      SetLayoutBreak{MeasureIndex{3}, "line", true}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
@@ -1328,14 +1328,14 @@ TEST(LiveEdit, MarkingsAndLinesUseTheRequestedOnsetAndTrack) {
     const RelativePosition line_start{{0}, 0, 1, {0, 1}};
     const RelativePosition line_end{{0}, 0, 1, {1, 4}};
     const auto edited = (*document)->edit(
-        make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
+        make_batch(EnterNotes{first, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})},
                    Add{first, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})},
                    Add{line_start, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})},
                    Add{first, "Fermata", make_props(Prop{"symbol", Enum{"fermataAbove"}})},
-                   Add{first, "Harmony", make_props(Prop{"text", base::String("Dm")})},
-                   Add{first, "StaffText", make_props(Prop{"text", base::String("dolce")})},
-                   Add{first, "Tempo", make_props(Prop{"text", base::String("Vivace")})},
-                   Add{first, "Expression", make_props(Prop{"text", base::String("sempre")})}, AddText{second, "staff", "second beat"},
+                   Add{first, "Harmony", make_props(Prop{"text", loia::String("Dm")})},
+                   Add{first, "StaffText", make_props(Prop{"text", loia::String("dolce")})},
+                   Add{first, "Tempo", make_props(Prop{"text", loia::String("Vivace")})},
+                   Add{first, "Expression", make_props(Prop{"text", loia::String("sempre")})}, AddText{second, "staff", "second beat"},
                    InsertClef{second, "F"}, AddSpanner{"Slur", first, second, {}}, AddSpanner{"HairPin", line_start, line_end, {}},
                    InsertMeasures{{}, 1}, AddSpannerToBarEnd{"TextLine", line_start, {MeasureIndex{1}}, {}},
                    AddSpannerToBarEnd{"Pedal", first, {OpRef{13, 0}}, {}}));
@@ -1368,8 +1368,8 @@ TEST(LiveEdit, ExplicitSegmentAnchorsWorkWithOtherReferenceTypes) {
     ASSERT_TRUE(document);
     const RelativePosition first{{0}, 0, 1, {0, 1}};
     const RelativePosition second{{0}, 0, 1, {1, 4}};
-    const auto setup = (*document)->edit(make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
-                                                    EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}));
+    const auto setup = (*document)->edit(make_batch(EnterNotes{first, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+                                                    EnterNotes{second, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     ASSERT_TRUE(setup->ops[1].created[0]);
@@ -1417,8 +1417,8 @@ TEST(NotationEdits, ReversedSlursRejectWithoutMutation) {
     ASSERT_TRUE(document);
     const RelativePosition first{{0}};
     const RelativePosition second{{0}, 0, 0, {1, 4}};
-    const auto setup = (*document)->edit(make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
-                                                    EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}));
+    const auto setup = (*document)->edit(make_batch(EnterNotes{first, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+                                                    EnterNotes{second, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     ASSERT_TRUE(setup->ops[0].created[0] && setup->ops[1].created[0]);
@@ -1427,7 +1427,7 @@ TEST(NotationEdits, ReversedSlursRejectWithoutMutation) {
     const auto revision = (*document)->revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        const auto ops = base::Vec<AddSpanner>::of(AddSpanner{"Slur", second, first, {}}, AddSpanner{"Slur", explicit_second, first, {}},
+        const auto ops = loia::Vec<AddSpanner>::of(AddSpanner{"Slur", second, first, {}}, AddSpanner{"Slur", explicit_second, first, {}},
                                                    AddSpanner{"Slur", *setup->ops[1].created[0], *setup->ops[0].created[0], {}});
         for (const auto &op : ops) {
             const auto edited = (*document)->edit(make_batch(op), {.mode = mode});
@@ -1455,7 +1455,7 @@ TEST(LiveEdit, FailedAnchorLookupsLeaveTheSegmentListIntact) {
     const RelativePosition first{{0}};
     const RelativePosition absent{{0}, 0, 0, {1, 2}};
     const RelativePosition empty_voice{{1}, 0, 1};
-    const auto failed_ops = base::Vec<Op>::of(Op(Add{absent, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})}),
+    const auto failed_ops = loia::Vec<Op>::of(Op(Add{absent, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", Enum{"ff"}})}),
                                               Op(Add{first, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})}),
                                               Op(AddSpanner{"Slur", first, empty_voice, {}}), Op(AddSpanner{"HairPin", first, absent, {}}),
                                               Op(AddSpannerToBarEnd{"HairPin", absent, {MeasureIndex{1}}, {}}), Op(InsertClef{absent, "F"}),
@@ -1475,7 +1475,7 @@ TEST(LiveEdit, FailedAnchorLookupsLeaveTheSegmentListIntact) {
     // Two ChordRest segments can share an onset. The edit must not choose by list order.
     auto *duplicate = mu::engraving::Factory::create_segment(first_bar, SegmentType::CHORD_REST, {0, 1});
     first_bar->add(duplicate);
-    const auto edited = (*document)->edit(make_batch(Add{first, "StaffText", make_props(Prop{"text", base::String("ambiguous")})}));
+    const auto edited = (*document)->edit(make_batch(Add{first, "StaffText", make_props(Prop{"text", loia::String("ambiguous")})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_TRUE(edited->rejection);
     EXPECT_TRUE(edited->rejection->error.message.contains("more than one"));
@@ -1487,8 +1487,8 @@ TEST(LiveEdit, AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch) {
     using namespace engrave;
     using mu::engraving::SegmentType;
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        const auto ops = base::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}, 0}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}),
-                                           Op(EnterDrums{RelativePosition{{0}, 1}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+        const auto ops = loia::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}, 0}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}),
+                                           Op(EnterDrums{RelativePosition{{0}, 1}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{38})}));
         for (const Op &op : ops) {
             auto document = notation_score(2);
             ASSERT_TRUE(document);
@@ -1528,7 +1528,7 @@ TEST(LiveEdit, AmbiguousRelativeNoteAndDrumEntryDoNotMutateOrPoisonTheBatch) {
             }
             EXPECT_EQ(score.first_measure()->find_segment(SegmentType::CHORD_REST, {1, 4}), nullptr);
             const auto retry = (*document)->edit(
-                make_batch(EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}), {.mode = mode});
+                make_batch(EnterNotes{RelativePosition{{1}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}), {.mode = mode});
             ASSERT_TRUE(retry) << retry.error().message.c_str();
             ASSERT_FALSE(retry->rejection) << retry->rejection->error.message.c_str();
             const auto *chord = score.find_cr({5, 4}, 0);
@@ -1549,19 +1549,19 @@ TEST(LiveEdit, OutOfRangeOrdinalsAndUnrepresentableTicksRejectTheStep) {
     struct Case {
         Op op;
         std::string_view field;
-        base::Optional<PositionError> position;
+        loia::Optional<PositionError> position;
     };
 
     // The fixture has three measures and one staff.
-    const auto cases = base::Vec<Case>::of(
+    const auto cases = loia::Vec<Case>::of(
         Case{SetLayoutBreak{MeasureIndex{3}, "line", true}, "measure:", PositionError{Kind::MEASURE, "measure", 3, 3}},
         Case{SetKeySig{MeasureIndex{0}, 2, StaffIndex{1}}, "staff:", PositionError{Kind::STAFF, "staff", 1, 1}},
-        Case{EnterNotes{RelativePosition{{7}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::MEASURE, "at", 7, 3}},
-        Case{EnterNotes{RelativePosition{{0}, 1}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::STAFF, "at", 1, 1}},
+        Case{EnterNotes{RelativePosition{{7}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::MEASURE, "at", 7, 3}},
+        Case{EnterNotes{RelativePosition{{0}, 1}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}, "at:", PositionError{Kind::STAFF, "at", 1, 1}},
         Case{AddSpannerToBarEnd{"HairPin", RelativePosition{}, {MeasureIndex{4}}, {}}, "end:", PositionError{Kind::MEASURE, "end", 4, 3}},
-        Case{EnterNotes{RelativePosition{{0}, 0, 4}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})},
+        Case{EnterNotes{RelativePosition{{0}, 0, 4}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})},
              "at:", PositionError{Kind::VOICE, "at", 4, 4}},
-        Case{EnterNotes{RelativePosition{{2}, 0, 0, {1, max_term}}, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}, "at:", base::nullopt});
+        Case{EnterNotes{RelativePosition{{2}, 0, 0, {1, max_term}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}, "at:", loia::nullopt});
     for (const auto &[op, field, position] : cases) {
         const auto edited = (*document)->edit(make_batch(op));
         ASSERT_TRUE(edited) << edited.error().message.c_str();
@@ -1586,7 +1586,7 @@ TEST(LiveEdit, DrumEntryUsesTheNewPercussionStaffAtAMeasureOffset) {
     auto document = notation_score(2);
     ASSERT_TRUE(document);
     const auto edited = (*document)->edit(
-        make_batch(AddPart{"drumset"}, EnterDrums{RelativePosition{{1}, 1, 0, {1, 2}}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+        make_batch(AddPart{"drumset"}, EnterDrums{RelativePosition{{1}, 1, 0, {1, 2}}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{38})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
     auto &score = harness::master_of(**document);
@@ -1601,7 +1601,7 @@ TEST(LiveEdit, StaticSelectorErrorsDoNotStartABatch) {
     auto document = notation_score(1);
     ASSERT_TRUE(document);
     const auto revision = (*document)->revision();
-    const auto invalid_ops = base::Vec<Op>::of(
+    const auto invalid_ops = loia::Vec<Op>::of(
         Op(SetTimeSig{MeasureIndex{-1}, {3, 4}}), Op(RemoveStaff{StaffIndex{-1}}), Op(Remove{MeasureIndex{0}}), Op(Remove{StaffIndex{0}}),
         Op(Remove{RelativePosition{}}), Op(EnterNotes{RelativePosition{{-1}}, {1, 4}, {}}),
         Op(EnterNotes{RelativePosition{{0}, -1}, {1, 4}, {}}), Op(EnterNotes{RelativePosition{{0}, 0, -1}, {1, 4}, {}}),
@@ -1621,7 +1621,7 @@ TEST(LiveEdit, MasterOnlyDeletionAndChordRestAnchorsRejectInvalidTargets) {
     using namespace engrave;
     auto document = notation_score(2);
     ASSERT_TRUE(document);
-    ASSERT_TRUE((*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})})));
+    ASSERT_TRUE((*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})})));
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     ASSERT_EQ(outline->excerpts.size(), 1u);
@@ -1642,13 +1642,13 @@ TEST(LiveEdit, MasterOnlyDeletionAndChordRestAnchorsRejectInvalidTargets) {
     }
 
     const auto non_cr = (*document)->edit(make_batch(
-        Add{SegmentAddress{master_m0, 0, 0, {0, 1}, "TimeSig"}, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", base::String("p")})}));
+        Add{SegmentAddress{master_m0, 0, 0, {0, 1}, "TimeSig"}, "Dynamic", make_props(Prop{"DYNAMIC_TYPE", loia::String("p")})}));
     ASSERT_FALSE(non_cr);
     EXPECT_EQ(non_cr.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ((*document)->revision(), revision);
 
     const auto neg_voice = (*document)->edit(
-        make_batch(EnterNotes{SegmentAddress{master_m0, 0, -1, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}));
+        make_batch(EnterNotes{SegmentAddress{master_m0, 0, -1, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}));
     ASSERT_FALSE(neg_voice);
     EXPECT_EQ(neg_voice.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_FALSE(neg_voice.error().position.has_value());
@@ -1664,7 +1664,7 @@ TEST(NotationEdits, SegmentLinesReachPickupAndFinalBarlines) {
     const auto final = harness::find_id(**document, "Measure",
                                         [](const auto &object) { return mu::engraving::to_measure(&object)->tick() == Tick(1, 4); });
     const auto result = (*document)->edit(
-        make_batch(EnterNotes{SegmentAddress{pickup, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
+        make_batch(EnterNotes{SegmentAddress{pickup, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
                    AddSpannerToBarEnd{"HairPin", OpRef{0, 0}, {final}, {}}, AddSpannerToBarEnd{"TextLine", OpRef{0, 0}, {pickup}, {}}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
@@ -1709,9 +1709,9 @@ TEST(NotationEdits, MixedLineEndpointsKeepBothTracksOnTheStartStaffInLinkedScore
     const RelativePosition other_staff{{0}, 0, 0, {1, 4}};
     const RelativePosition end{{0}, 1, 0, {1, 4}};
     const auto edited = (*document)->edit(make_batch(
-        AddPart{"violin"}, EnterNotes{lead, {1, 4}, base::Vec<Pitch>::of(Pitch{67})},
-        EnterNotes{second_voice, {1, 4}, base::Vec<Pitch>::of(Pitch{62})}, EnterNotes{other_staff, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
-        EnterNotes{end, {1, 4}, base::Vec<Pitch>::of(Pitch{69})}, GenerateExcerpts{base::Vec<Ref>::of(Ref{OpRef{0, 0}})},
+        AddPart{"violin"}, EnterNotes{lead, {1, 4}, loia::Vec<Pitch>::of(Pitch{67})},
+        EnterNotes{second_voice, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})}, EnterNotes{other_staff, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+        EnterNotes{end, {1, 4}, loia::Vec<Pitch>::of(Pitch{69})}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})},
         AddSpanner{"HairPin", OpRef{1, 0}, other_staff, {}}, AddSpanner{"TextLine", second_voice, OpRef{4, 0}, {}}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->op_index << " " << edited->rejection->error.message.c_str();
@@ -1758,7 +1758,7 @@ TEST(NotationEdits, LyricsLineRequiresAnOwnerForEitherSpannerOperation) {
     ASSERT_TRUE(document);
     const auto revision = (*document)->revision();
     const RelativePosition first{{0}};
-    const auto ops = base::Vec<Op>::of(Op(AddSpanner{"LyricsLine", first, RelativePosition{{1}}, {}}),
+    const auto ops = loia::Vec<Op>::of(Op(AddSpanner{"LyricsLine", first, RelativePosition{{1}}, {}}),
                                        Op(AddSpannerToBarEnd{"LyricsLine", first, {MeasureIndex{1}}, {}}));
     for (const Op &op : ops) {
         const auto result = (*document)->edit(make_batch(op));
@@ -1779,9 +1779,9 @@ TEST(NotationEdits, PositionalAnchorsUsePrincipalChordsAtGraceOnsets) {
     const RelativePosition first{{0}};
     const RelativePosition second{{0}, 0, 0, {1, 4}};
     const auto edited = (*document)->edit(
-        make_batch(EnterNotes{first, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, base::Vec<Pitch>::of(Pitch{62})},
-                   AddGraceChord{OpRef{0, 0}, {GraceKind::Acciaccatura, {1, 8}, base::Vec<Pitch>::of(Pitch{65})}},
-                   AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, base::Vec<Pitch>::of(Pitch{67})}},
+        make_batch(EnterNotes{first, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}, EnterNotes{second, {1, 4}, loia::Vec<Pitch>::of(Pitch{62})},
+                   AddGraceChord{OpRef{0, 0}, {GraceKind::Acciaccatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{65})}},
+                   AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, loia::Vec<Pitch>::of(Pitch{67})}},
                    AddSpanner{"Slur", first, second, {}}, AddSpanner{"TextLine", OpRef{2, 1}, second, {}},
                    Add{second, "Articulation", make_props(Prop{"symbol", Enum{"articStaccatoAbove"}})}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
@@ -1828,7 +1828,7 @@ TEST(NotationEdits, UnsupportedSpannerPropertiesRejectTheBatchBeforeMutation) {
     const auto final = harness::find_id(**document, "Measure", [&](const auto &object) { return &object == score.last_measure(); });
 
     const auto invalid =
-        base::Vec<Op>::of(Op(AddSpannerToBarEnd{"HairPin", first, {final}, make_props(Prop{"visible", false}, Prop{"pitch", 60})}),
+        loia::Vec<Op>::of(Op(AddSpannerToBarEnd{"HairPin", first, {final}, make_props(Prop{"visible", false}, Prop{"pitch", 60})}),
                           Op(AddSpanner{"HairPin", first, last, make_props(Prop{"pitch", 60})}),
                           Op(AddSpanner{"Slur", first, last, make_props(Prop{"pitch", 60})}));
     for (const auto &op : invalid) {
@@ -1852,7 +1852,7 @@ TEST(NotationEdits, ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
     ASSERT_TRUE(document);
     auto &master = harness::master_of(**document);
     const auto part = harness::find_id(**document, "Part");
-    const auto generated = (*document)->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}));
+    const auto generated = (*document)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}));
     ASSERT_TRUE(generated) << generated.error().message.c_str();
     ASSERT_FALSE(generated->rejection) << generated->rejection->error.message.c_str();
     const auto scores = master.score_list();
@@ -1864,7 +1864,7 @@ TEST(NotationEdits, ExcerptSystemLinesKeepTheirLiveIdsAndGuitarLinesFollowStaffL
     const auto rest = [&](mu::engraving::Score *score) {
         return harness::find_id(**document, "Rest", [&](const auto &object) { return &object == score->find_cr({1, 1}, 0); });
     };
-    const auto result = (*document)->edit(make_batch(AddVolta{bar(excerpt), bar(excerpt), base::Vec<int>::of(1)},
+    const auto result = (*document)->edit(make_batch(AddVolta{bar(excerpt), bar(excerpt), loia::Vec<int>::of(1)},
                                                      AddSpannerToBarEnd{"GradualTempoChange", rest(excerpt), {bar(excerpt)}, {}},
                                                      AddSpannerToBarEnd{"Rasgueado", rest(&master), {bar(&master)}, {}},
                                                      AddSpannerToBarEnd{"HarmonicMark", rest(&master), {bar(&master)}, {}},
@@ -1911,8 +1911,8 @@ TEST(NotationEdits, ShortEntryPreservesBothSidesOfAColoredInvisibleRest) {
     const auto rest = harness::find_id(**document, "Rest");
     const Color color{42, 82, 120, 255};
     const auto result = (*document)->edit(
-        make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, SetProperty{rest, "visible", false}, SetProperty{rest, "color", color},
-                   EnterNotes{SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"}, {1, 4}, base::Vec<Pitch>::of(Pitch{60})}));
+        make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetProperty{rest, "visible", false}, SetProperty{rest, "color", color},
+                   EnterNotes{SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     for (auto *copy : score.score_list()) {
@@ -1932,7 +1932,7 @@ TEST(NotationEdits, ShortEntryPreservesBothSidesOfAColoredInvisibleRest) {
 TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
     using namespace engrave;
     using Tick = mu::engraving::Fraction;
-    const auto pitches = base::Vec<Pitch>::of(Pitch{67}, Pitch{60}, Pitch{64});
+    const auto pitches = loia::Vec<Pitch>::of(Pitch{67}, Pitch{60}, Pitch{64});
     for (const auto &[duration, piece_count] : {std::pair{F{1, 2}, 2u}, std::pair{F{23, 16}, 3u}}) {
         SCOPED_TRACE(piece_count);
         auto document = notation_score(3);
@@ -1943,7 +1943,7 @@ TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
         const auto first_rest = harness::find_id(**document, "Rest");
         const Color color{42, 82, 120, 255};
         const auto result = (*document)->edit(make_batch(
-            GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, SetProperty{first_rest, "visible", false},
+            GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetProperty{first_rest, "visible", false},
             SetProperty{first_rest, "color", color}, EnterNotes{SegmentAddress{first_bar, 0, 0, {3, 4}, "ChordRest"}, duration, pitches}));
         ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
@@ -2023,7 +2023,7 @@ TEST(NotationEdits, ChordSplitsIntoThreeWrittenValuesWithinOneMeasure) {
     ASSERT_TRUE(document);
     const auto measure = harness::find_id(**document, "Measure");
     const auto result = (*document)->edit(make_batch(
-        EnterNotes{SegmentAddress{measure, 0, 0, {0, 1}, "ChordRest"}, {21, 32}, base::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67})}));
+        EnterNotes{SegmentAddress{measure, 0, 0, {0, 1}, "ChordRest"}, {21, 32}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67})}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     auto &score = harness::master_of(**document);
@@ -2072,12 +2072,12 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
         return order;
     };
     const auto apply = [&](auto &&...ops) {
-        auto result = (*document)->edit(make_batch(base::forward<decltype(ops)>(ops)...));
+        auto result = (*document)->edit(make_batch(loia::forward<decltype(ops)>(ops)...));
         ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     };
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 2}));
-    apply(GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, SetRepeatBarlines{.measure = bars[0], .start = true},
+    apply(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetRepeatBarlines{.measure = bars[0], .start = true},
           SetRepeatBarlines{.measure = bars[1], .end = true, .count = 3});
     ASSERT_EQ(score.score_list().size(), 2u);
     for (auto *copy : score.score_list()) {
@@ -2105,10 +2105,10 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
         for (auto *copy : score.score_list()) EXPECT_TRUE(copy->spanner_list().empty());
     };
     apply(SetRepeatBarlines{.measure = bars[1], .start = true});
-    reject_crossing(AddVolta{bars[0], bars[1], base::Vec<int>::of(1), false});
+    reject_crossing(AddVolta{bars[0], bars[1], loia::Vec<int>::of(1), false});
     apply(SetRepeatBarlines{.measure = bars[1], .start = false, .end = true}, SetRepeatBarlines{.measure = bars[0], .start = true});
-    reject_crossing(AddVolta{bars[0], bars[2], base::Vec<int>::of(1)});
-    apply(AddVolta{bars[1], bars[1], base::Vec<int>::of(1)}, AddVolta{bars[2], bars[2], base::Vec<int>::of(2), false});
+    reject_crossing(AddVolta{bars[0], bars[2], loia::Vec<int>::of(1)});
+    apply(AddVolta{bars[1], bars[1], loia::Vec<int>::of(1)}, AddVolta{bars[2], bars[2], loia::Vec<int>::of(2), false});
     auto check = [&](mu::engraving::MasterScore &master) {
         EXPECT_EQ(traversal(master), (std::vector{0, 1, 0, 2}));
         for (auto *copy : master.score_list()) {
@@ -2147,15 +2147,15 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
     const auto part = harness::find_id(**document, "Part");
     const auto at = SegmentAddress{bar, 0, 0, {0, 1}, "ChordRest"};
     const auto result = (*document)->edit(make_batch(
-        GenerateExcerpts{base::Vec<Ref>::of(Ref{part})}, EnterNotes{at, {1, 4}, base::Vec<Pitch>::of(Pitch{60})},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Acciaccatura, {1, 16}, base::Vec<Pitch>::of(Pitch{61, TPC_D_B}, Pitch{66, TPC_F_S})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, base::Vec<Pitch>::of(Pitch{62})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{63})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, base::Vec<Pitch>::of(Pitch{64})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, base::Vec<Pitch>::of(Pitch{65})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, base::Vec<Pitch>::of(Pitch{67})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, base::Vec<Pitch>::of(Pitch{68})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, base::Vec<Pitch>::of(Pitch{69})}}));
+        GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, EnterNotes{at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Acciaccatura, {1, 16}, loia::Vec<Pitch>::of(Pitch{61, TPC_D_B}, Pitch{66, TPC_F_S})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, loia::Vec<Pitch>::of(Pitch{62})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{63})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, loia::Vec<Pitch>::of(Pitch{64})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, loia::Vec<Pitch>::of(Pitch{67})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, loia::Vec<Pitch>::of(Pitch{68})}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, loia::Vec<Pitch>::of(Pitch{69})}}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     const auto &created = result->ops[2].created;
@@ -2207,24 +2207,24 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
 
     const auto revision = (*document)->revision();
     const auto wrong_duration = (*document)->edit(
-        make_batch(AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
+        make_batch(AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_FALSE(wrong_duration);
     EXPECT_EQ(wrong_duration.error().code, ErrorCode::INVALID_ARGUMENT);
     const auto nested =
-        (*document)->edit(make_batch(AddGraceChord{*created[0], {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
+        (*document)->edit(make_batch(AddGraceChord{*created[0], {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_TRUE(nested);
     ASSERT_TRUE(nested->rejection);
     EXPECT_EQ(nested->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     const auto leftover_rest = harness::find_id(**document, "Rest");
     const auto on_rest =
-        (*document)->edit(make_batch(AddGraceChord{leftover_rest, {GraceKind::Appoggiatura, {1, 8}, base::Vec<Pitch>::of(Pitch{60})}}));
+        (*document)->edit(make_batch(AddGraceChord{leftover_rest, {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
     ASSERT_TRUE(on_rest);
     ASSERT_TRUE(on_rest->rejection);
     EXPECT_EQ(on_rest->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ((*document)->revision(), revision);
 }
 
-base::Optional<base::Box<engrave::Document>> drum_score(std::string_view drums = {}) {
+loia::Optional<loia::Box<engrave::Document>> drum_score(std::string_view drums = {}) {
     std::string part = R"(<Part id="1"><Staff><StaffType group="percussion"><lines>5</lines></StaffType></Staff>
 <trackName>Drums</trackName><Instrument id="drumset"><useDrumset>1</useDrumset>)";
     part += drums;
@@ -2242,7 +2242,7 @@ TEST(NotationEdits, DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
     const auto start = SegmentAddress{bar, 0, 0, {0, 1}, "ChordRest"};
     const auto inside = SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"};
     const auto setup = (*document)->edit(
-        make_batch(EnterDrums{inside, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36})}, AddTuplet{OpRef{0, 0}, OpRef{0, 0}, 3, 2}));
+        make_batch(EnterDrums{inside, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{36})}, AddTuplet{OpRef{0, 0}, OpRef{0, 0}, 3, 2}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const auto *ordinary = score.find_cr(Tick(0, 1), 0);
@@ -2252,8 +2252,8 @@ TEST(NotationEdits, DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
     const auto *tupleted = score.find_cr(Tick(1, 4), 0);
     ASSERT_TRUE(tupleted && tupleted->tuplet());
     const auto before = exported(**document, Format::MSCX);
-    const auto entries = base::Vec<EnterDrums>::of(EnterDrums{start, {3, 8}, base::Vec<DrumKey>::of(DrumKey{38})},
-                                                   EnterDrums{inside, {1, 2}, base::Vec<DrumKey>::of(DrumKey{38})});
+    const auto entries = loia::Vec<EnterDrums>::of(EnterDrums{start, {3, 8}, loia::Vec<DrumKey>::of(DrumKey{38})},
+                                                   EnterDrums{inside, {1, 2}, loia::Vec<DrumKey>::of(DrumKey{38})});
     for (const auto &entry : entries) {
         const auto result = (*document)->edit(make_batch(entry), {.mode = EditMode::Prefix});
         ASSERT_TRUE(result) << result.error().message.c_str();
@@ -2262,7 +2262,7 @@ TEST(NotationEdits, DrumEntryRejectsCrossingATupletBoundaryBeforeChangingTheScor
         EXPECT_EQ(result->applied, 0u);
         EXPECT_EQ(exported(**document, Format::MSCX), before);
     }
-    const auto result = (*document)->edit(make_batch(EnterDrums{start, {1, 4}, base::Vec<DrumKey>::of(DrumKey{38})}));
+    const auto result = (*document)->edit(make_batch(EnterDrums{start, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{38})}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     EXPECT_EQ(score.find_cr(Tick(1, 4), 0), tupleted);
@@ -2278,7 +2278,7 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     const auto bar = harness::find_id(**document, "Measure");
     const auto at = SegmentAddress{bar, 0, 0, {1, 4}, "ChordRest"};
     const auto result =
-        (*document)->edit(make_batch(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36}, DrumKey{42}, DrumKey{38})}));
+        (*document)->edit(make_batch(EnterDrums{at, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{36}, DrumKey{42}, DrumKey{38})}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     const auto *leading = score.find_cr(Tick(0, 1), 0);
@@ -2299,11 +2299,11 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     }
 
     const auto revision = (*document)->revision();
-    const auto out_of_range = (*document)->edit(make_batch(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{128})}));
+    const auto out_of_range = (*document)->edit(make_batch(EnterDrums{at, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{128})}));
     ASSERT_FALSE(out_of_range);
     EXPECT_EQ(out_of_range.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto invalid_entries = base::Vec<EnterDrums>::of(EnterDrums{at, {1, 4}, base::Vec<DrumKey>::of(DrumKey{127})},
-                                                           EnterDrums{at, {1, 1}, base::Vec<DrumKey>::of(DrumKey{36})});
+    const auto invalid_entries = loia::Vec<EnterDrums>::of(EnterDrums{at, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{127})},
+                                                           EnterDrums{at, {1, 1}, loia::Vec<DrumKey>::of(DrumKey{36})});
     for (const auto &invalid : invalid_entries) {
         const auto result = (*document)->edit(make_batch(invalid));
         ASSERT_TRUE(result);
@@ -2321,7 +2321,7 @@ TEST(NotationEdits, DrumEntryUsesKitAndRequestedVoice) {
     ASSERT_TRUE(pitched);
     const auto pitched_bar = harness::find_id(**pitched, "Measure");
     const auto wrong_staff = (*pitched)->edit(
-        make_batch(EnterDrums{SegmentAddress{pitched_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36})}));
+        make_batch(EnterDrums{SegmentAddress{pitched_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{36})}));
     ASSERT_TRUE(wrong_staff);
     ASSERT_TRUE(wrong_staff->rejection);
     EXPECT_EQ(wrong_staff->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
@@ -2337,7 +2337,7 @@ TEST(NotationEdits, CustomDrumkitMapsKeysAfterSaveAndReopen) {
     ASSERT_TRUE(document);
     const auto bar = harness::find_id(**document, "Measure");
     const auto result = (*document)->edit(
-        make_batch(EnterDrums{SegmentAddress{bar, 0, 2, {1, 2}, "ChordRest"}, {1, 4}, base::Vec<DrumKey>::of(DrumKey{36}, DrumKey{72})}));
+        make_batch(EnterDrums{SegmentAddress{bar, 0, 2, {1, 2}, "ChordRest"}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{36}, DrumKey{72})}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
     auto check = [](MasterScore &score) {
@@ -2378,12 +2378,12 @@ TEST(JsonHelpers, ParseMatchesTheOldWireRules) {
 
 TEST(JsonHelpers, StrictIntRejectsDoublesAndOverflow) {
     EXPECT_EQ(music::json_as<int>(music::Json(42)), 42);
-    EXPECT_EQ(music::json_as<base::u8>(music::Json(255)), 255);
-    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(1.5)), std::runtime_error);
-    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(1.0)), std::runtime_error);
-    EXPECT_THROW(base::ignore = music::json_as<base::u8>(music::Json(-1)), std::runtime_error);
-    EXPECT_THROW(base::ignore = music::json_as<base::u8>(music::Json(256)), std::runtime_error);
-    EXPECT_THROW(base::ignore = music::json_as<int>(music::Json(static_cast<base::i64>(1) << 40)), std::runtime_error);
+    EXPECT_EQ(music::json_as<loia::u8>(music::Json(255)), 255);
+    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(1.5)), std::runtime_error);
+    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(1.0)), std::runtime_error);
+    EXPECT_THROW(loia::ignore = music::json_as<loia::u8>(music::Json(-1)), std::runtime_error);
+    EXPECT_THROW(loia::ignore = music::json_as<loia::u8>(music::Json(256)), std::runtime_error);
+    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(static_cast<loia::i64>(1) << 40)), std::runtime_error);
 }
 
 TEST(JsonHelpers, OrderedEqualityComparesMembersInPosition) {

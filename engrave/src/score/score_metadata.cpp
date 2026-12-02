@@ -37,12 +37,12 @@
 #include <stdexcept>
 #include <string>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/fmt.h>
-#include <base/str_view.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
+#include <loia/str_view.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/audio/score_audio.h"
 #include "engraving/dom/engravingitem.h"
@@ -68,7 +68,7 @@ using namespace mu::engraving;
 
 std::string bool_to_string(bool b) { return b ? "true" : "false"; }
 
-std::string to_std_string(base::StrView text) { return std::string(text.data(), text.size()); }
+std::string to_std_string(loia::StrView text) { return std::string(text.data(), text.size()); }
 
 bool should_try_recognize_text(const Text *text) {
     const TextStyleType type = text->text_style_type();
@@ -246,13 +246,13 @@ std::string timesig(const Score *score) {
 
     if (element && element->is_time_sig()) {
         const TimeSig *ts = to_time_sig(element);
-        time_sig = to_std_string(base::format("{}/{}", ts->numerator(), ts->denominator()));
+        time_sig = to_std_string(loia::format("{}/{}", ts->numerator(), ts->denominator()));
     }
 
     return time_sig;
 }
 
-base::Pair<int, std::string> tempo(const Score *score) {
+loia::Pair<int, std::string> tempo(const Score *score) {
     int tempo = 0;
     muse::String tempo_text;
     for (const Segment *segment = score->first_segment(SegmentType::ALL); segment; segment = segment->next1()) {
@@ -269,19 +269,19 @@ base::Pair<int, std::string> tempo(const Score *score) {
     return {tempo, tempo_text.to_std_string()};
 }
 
-bool parse_part_id(base::StrView text, base::u64 &value) {
+bool parse_part_id(loia::StrView text, loia::u64 &value) {
     if (text.empty()) {
         return false;
     }
 
-    base::u64 parsed = 0;
+    loia::u64 parsed = 0;
     for (const char ch : text) {
         if (ch < '0' || ch > '9') {
             return false;
         }
 
-        const base::u64 digit = static_cast<base::u64>(ch - '0');
-        if (parsed > (std::numeric_limits<base::u64>::max() - digit) / 10) {
+        const loia::u64 digit = static_cast<loia::u64>(ch - '0');
+        if (parsed > (std::numeric_limits<loia::u64>::max() - digit) / 10) {
             return false;
         }
         parsed = parsed * 10 + digit;
@@ -292,7 +292,7 @@ bool parse_part_id(base::StrView text, base::u64 &value) {
 }
 
 Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
-    base::JsonObject json_track = base::JsonObject::sorted();
+    loia::JsonObject json_track = loia::JsonObject::sorted();
     json_track.set("instrumentId", id.instrument_id.to_std_string());
     json_track.set("partId", id.part_id.to_std_string());
     json_track.set("type", track.type);
@@ -314,17 +314,17 @@ Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
         json_track.set("category", *track.category);
     }
 
-    return Json(base::move(json_track));
+    return Json(loia::move(json_track));
 }
 
-Json tracks_json_array(const Score *score, base::Span<const MetadataTrack> tracks) {
-    base::JsonArray json_tracks_array;
+Json tracks_json_array(const Score *score, loia::Span<const MetadataTrack> tracks) {
+    loia::JsonArray json_tracks_array;
     muse::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
-        base::u64 part_id_value = 0;
+        loia::u64 part_id_value = 0;
         if (!parse_part_id(track.part_id, part_id_value) || part_id_value == 0) {
-            throw std::invalid_argument(base::format("score_metadata: invalid part id '{}'", track.part_id).c_str());
+            throw std::invalid_argument(loia::format("score_metadata: invalid part id '{}'", track.part_id).c_str());
         }
 
         const Part *part = nullptr;
@@ -335,42 +335,42 @@ Json tracks_json_array(const Score *score, base::Span<const MetadataTrack> track
             }
         }
         if (!part) {
-            throw std::invalid_argument(base::format("score_metadata: unknown part id '{}'", track.part_id).c_str());
+            throw std::invalid_argument(loia::format("score_metadata: unknown part id '{}'", track.part_id).c_str());
         }
 
         if (track.instrument_id.empty()) {
-            throw std::invalid_argument(base::format("score_metadata: empty instrument id for part '{}'", track.part_id).c_str());
+            throw std::invalid_argument(loia::format("score_metadata: empty instrument id for part '{}'", track.part_id).c_str());
         }
 
         const InstrumentTrackIdSet ids = part->instrument_track_id_set();
-        const auto match = base::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
-            return id.instrument_id.to_base_string() == track.instrument_id;
+        const auto match = loia::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
+            return id.instrument_id.to_loia_string() == track.instrument_id;
         });
         if (match == ids.end()) {
             throw std::invalid_argument(
-                base::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
+                loia::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
         }
 
         const auto inserted = sorted_json_tracks.emplace(*match, make_sorted_object());
         if (!inserted.second) {
             throw std::invalid_argument(
-                base::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)
+                loia::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)
                     .c_str());
         }
         inserted.first->second = track_json(*match, track);
     }
 
     for (auto &entry : sorted_json_tracks) {
-        json_tracks_array.push_back(base::move(entry.second));
+        json_tracks_array.push_back(loia::move(entry.second));
     }
 
-    return Json(base::move(json_tracks_array));
+    return Json(loia::move(json_tracks_array));
 }
 
 Json parts_json_array(const Score *score) {
-    base::JsonArray json_parts_array;
+    loia::JsonArray json_parts_array;
     for (const Part *part : score->parts()) {
-        base::JsonObject json_part = base::JsonObject::sorted();
+        loia::JsonObject json_part = loia::JsonObject::sorted();
         json_part.set("id", part->id().to_std_string());
         muse::String name = part->long_name();
         json_part.set("name", name.replace(u"\n", u"").to_std_string());
@@ -384,23 +384,23 @@ Json parts_json_array(const Score *score) {
         json_part.set("hasTabStaff", bool_to_string(part->has_tab_staff()));
         json_part.set("hasDrumStaff", bool_to_string(part->has_drum_staff()));
         json_part.set("isVisible", bool_to_string(part->show()));
-        json_parts_array.push_back(base::move(json_part));
+        json_parts_array.push_back(loia::move(json_part));
     }
 
-    return Json(base::move(json_parts_array));
+    return Json(loia::move(json_parts_array));
 }
 
 Json page_format_json(const MStyle &style) {
-    base::JsonObject format = base::JsonObject::sorted();
+    loia::JsonObject format = loia::JsonObject::sorted();
     // The metadata schema reports whole points rounded from the style dimensions.
     format.set("height", static_cast<int>(std::round(style.style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::inch)));
     format.set("width", static_cast<int>(std::round(style.style_d(Sid::PAGE_WIDTH) * ::mu::engraving::inch)));
     format.set("twosided", bool_to_string(style.style_b(Sid::PAGE_TWOSIDED)));
 
-    return Json(base::move(format));
+    return Json(loia::move(format));
 }
 
-void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &strings, EngravingItem *element) {
+void find_text_by_type(TextStyleType text_style_type, loia::Vec<muse::String> &strings, EngravingItem *element) {
     if (!element || !element->is_text_base()) {
         return;
     }
@@ -412,8 +412,8 @@ void find_text_by_type(TextStyleType text_style_type, base::Vec<muse::String> &s
 }
 
 Json type_data_json(Score *score) {
-    base::JsonObject types_data = base::JsonObject::sorted();
-    static constexpr base::Array<base::Pair<const char *, TextStyleType>, 4> names_types_list{{
+    loia::JsonObject types_data = loia::JsonObject::sorted();
+    static constexpr loia::Array<loia::Pair<const char *, TextStyleType>, 4> names_types_list{{
         {"titles", TextStyleType::TITLE},
         {"subtitles", TextStyleType::SUBTITLE},
         {"composers", TextStyleType::COMPOSER},
@@ -421,24 +421,24 @@ Json type_data_json(Score *score) {
     }};
 
     for (const auto &name_type : names_types_list) {
-        base::JsonArray type_data;
-        base::Vec<muse::String> type_text_strings;
+        loia::JsonArray type_data;
+        loia::Vec<muse::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
             type_data.push_back(type_str.to_std_string());
         }
-        types_data.set(name_type.first, base::move(type_data));
+        types_data.set(name_type.first, loia::move(type_data));
     }
 
-    return Json(base::move(types_data));
+    return Json(loia::move(types_data));
 }
 
 Json excerpts_json_array(const Score *score) {
-    base::JsonArray json_excerpts_array;
+    loia::JsonArray json_excerpts_array;
 
     const MasterScore *master = score->master_score();
     if (!master) {
-        return Json(base::move(json_excerpts_array));
+        return Json(loia::move(json_excerpts_array));
     }
 
     const auto &excerpts = master->excerpts();
@@ -456,21 +456,21 @@ Json excerpts_json_array(const Score *score) {
             continue;
         }
 
-        base::JsonObject json_excerpt = base::JsonObject::sorted();
+        loia::JsonObject json_excerpt = loia::JsonObject::sorted();
         json_excerpt.set("id", static_cast<int>(i));
         json_excerpt.set("title", e->name().to_std_string());
         json_excerpt.set("parts", parts_json_array(part));
 
-        json_excerpts_array.push_back(base::move(json_excerpt));
+        json_excerpts_array.push_back(loia::move(json_excerpt));
     }
 
-    return Json(base::move(json_excerpts_array));
+    return Json(loia::move(json_excerpts_array));
 }
 
-Json metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
-    base::JsonArray json_tracks_array;
+Json metadata_tracks_json_array(loia::Span<const ScoreMetadataTrack> tracks) {
+    loia::JsonArray json_tracks_array;
     for (const ScoreMetadataTrack &track : tracks) {
-        base::JsonObject json_track = base::JsonObject::sorted();
+        loia::JsonObject json_track = loia::JsonObject::sorted();
         json_track.set("trackId", track.track_id);
         json_track.set("partId", track.part_id);
         json_track.set("instrumentId", track.instrument_id);
@@ -483,13 +483,13 @@ Json metadata_tracks_json_array(base::Span<const ScoreMetadataTrack> tracks) {
         json_track.set("solo", track.solo);
         json_track.set("muted", track.muted);
         json_track.set("forceMute", track.force_mute);
-        json_tracks_array.push_back(base::move(json_track));
+        json_tracks_array.push_back(loia::move(json_track));
     }
-    return Json(base::move(json_tracks_array));
+    return Json(loia::move(json_tracks_array));
 }
 
 Json make_score_metadata_json(Score *score, Json json_tracks) {
-    base::JsonObject json = base::JsonObject::sorted();
+    loia::JsonObject json = loia::JsonObject::sorted();
 
     json.set("title", title(score));
     json.set("subtitle", subtitle(score));
@@ -514,21 +514,21 @@ Json make_score_metadata_json(Score *score, Json json_tracks) {
     json.set("parts", parts_json_array(score));
     json.set("pageFormat", page_format_json(score->style()));
     json.set("textFramesData", type_data_json(score));
-    json.set("tracks", base::move(json_tracks));
+    json.set("tracks", loia::move(json_tracks));
     json.set("excerpts", excerpts_json_array(score));
 
-    return Json(base::move(json));
+    return Json(loia::move(json));
 }
 } // namespace
 
-Json score_metadata(mu::engraving::Score *score, base::Span<const ScoreMetadataTrack> tracks) {
+Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataTrack> tracks) {
     if (!score) {
         return make_sorted_object();
     }
     return make_score_metadata_json(score, metadata_tracks_json_array(tracks));
 }
 
-Json score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack> tracks) {
+Json score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks) {
     if (!score) {
         if (!tracks.empty()) {
             throw std::invalid_argument("score_metadata: cannot validate tracks without a score");
@@ -539,20 +539,20 @@ Json score_metadata(mu::engraving::Score *score, base::Span<const MetadataTrack>
     // Validate and build the tracks before doing any other work, so an invalid
     // descriptor cannot produce a partially populated result.
     Json json_tracks = tracks_json_array(score, tracks);
-    return make_score_metadata_json(score, base::move(json_tracks));
+    return make_score_metadata_json(score, loia::move(json_tracks));
 }
 
 Json score_metadata(mu::engraving::Score *score) {
     if (!score) {
         return make_sorted_object();
     }
-    base::Vec<ScoreMetadataTrack> tracks;
+    loia::Vec<ScoreMetadataTrack> tracks;
     const auto infos = score_audio_track_info(score);
     tracks.reserve(infos.size());
-    for (base::usize index = 0; index < infos.size(); ++index) {
+    for (loia::usize index = 0; index < infos.size(); ++index) {
         const auto &info = infos[index];
         ScoreMetadataTrack t;
-        t.track_id = static_cast<base::i64>(index);
+        t.track_id = static_cast<loia::i64>(index);
         t.part_id = info.part_id;
         t.instrument_id = info.instrument_id;
         t.part_name = info.part_name;
@@ -561,14 +561,14 @@ Json score_metadata(mu::engraving::Score *score) {
         // No export mix is available here; chord playback is still off.
         t.muted = info.chord_symbols;
         t.force_mute = info.chord_symbols;
-        tracks.push_back(base::move(t));
+        tracks.push_back(loia::move(t));
     }
-    return score_metadata(score, base::Span<const ScoreMetadataTrack>(tracks));
+    return score_metadata(score, loia::Span<const ScoreMetadataTrack>(tracks));
 }
 
-base::String score_title_filename_safe(const mu::engraving::Score *score) {
+loia::String score_title_filename_safe(const mu::engraving::Score *score) {
     if (!score) {
-        return base::String();
+        return loia::String();
     }
 
     // Work on Unicode code points. UTF-8 is not a fixed-width encoding, so a
@@ -592,17 +592,17 @@ base::String score_title_filename_safe(const mu::engraving::Score *score) {
     }
 
     if (output.empty()) {
-        return base::String();
+        return loia::String();
     }
 
-    return muse::String::from_ucs4(output.data(), output.size()).to_base_string();
+    return muse::String::from_ucs4(output.data(), output.size()).to_loia_string();
 }
 
-base::String score_title(const mu::engraving::Score *score) {
+loia::String score_title(const mu::engraving::Score *score) {
     if (!score) {
-        return base::String();
+        return loia::String();
     }
 
-    return title_string(score).to_base_string();
+    return title_string(score).to_loia_string();
 }
 } // namespace music

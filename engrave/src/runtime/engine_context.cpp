@@ -120,17 +120,17 @@ void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProv
 } // namespace
 
 struct EngineContext::Impl {
-    base::Optional<base::Box<NativeFileSystem>> file_system;
-    base::Optional<base::Box<RuntimeAssets>> assets;
-    base::Optional<base::Box<EngravingFontsProvider>> engraving_fonts;
-    base::Optional<base::Box<EngravingConfiguration>> configuration;
-    base::Optional<base::Box<rendering::score::ScoreRenderer>> renderer;
-    base::Optional<base::Box<mpe::ArticulationProfilesRepository>> articulation_profiles;
-    base::Optional<base::Box<mu::iex::musicxml::MusicXmlConfiguration>> music_xml;
-    base::Optional<base::Box<EngravingContextConfiguration>> context_configuration;
+    loia::Optional<loia::Box<NativeFileSystem>> file_system;
+    loia::Optional<loia::Box<RuntimeAssets>> assets;
+    loia::Optional<loia::Box<EngravingFontsProvider>> engraving_fonts;
+    loia::Optional<loia::Box<EngravingConfiguration>> configuration;
+    loia::Optional<loia::Box<rendering::score::ScoreRenderer>> renderer;
+    loia::Optional<loia::Box<mpe::ArticulationProfilesRepository>> articulation_profiles;
+    loia::Optional<loia::Box<mu::iex::musicxml::MusicXmlConfiguration>> music_xml;
+    loia::Optional<loia::Box<EngravingContextConfiguration>> context_configuration;
     EngravingServices engraving;
-    base::Optional<base::Box<InstrumentCatalog>> catalog;
-    base::Optional<base::Box<ImageStore>> images;
+    loia::Optional<loia::Box<InstrumentCatalog>> catalog;
+    loia::Optional<loia::Box<ImageStore>> images;
 
     void teardown() noexcept;
 };
@@ -164,9 +164,9 @@ void EngineContext::Impl::teardown() noexcept {
     }
 }
 
-EngineContext::EngineContext(base::StrView assets, base::StrView cache_root) : impl_(base::make_box<Impl>()) {
+EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : impl_(loia::make_box<Impl>()) {
     if (!engrave::fs::is_regular_file(engrave::fs::join(assets, "engraving/instruments/instruments.xml"))) {
-        throw std::invalid_argument((base::String("Missing native resources: ") + assets).c_str());
+        throw std::invalid_argument((loia::String("Missing native resources: ") + assets).c_str());
     }
     if (s_context_active.exchange(true)) {
         throw std::runtime_error("Only one active engine context per process is supported");
@@ -185,18 +185,18 @@ EngineContext::EngineContext(base::StrView assets, base::StrView cache_root) : i
         }
     } guard{d};
 
-    d.file_system = base::make_box<NativeFileSystem>(assets);
+    d.file_system = loia::make_box<NativeFileSystem>(assets);
     io::set_file_system(d.file_system->get());
 
-    d.assets = base::make_box<RuntimeAssets>(cache_root);
+    d.assets = loia::make_box<RuntimeAssets>(cache_root);
     FontMetrics::set_provider(&(*d.assets)->font_provider());
 
-    d.engraving_fonts = base::make_box<EngravingFontsProvider>((*d.assets)->font_provider());
-    d.configuration = base::make_box<EngravingConfiguration>();
-    d.renderer = base::make_box<rendering::score::ScoreRenderer>();
-    d.articulation_profiles = base::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
-    d.music_xml = base::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
-    d.context_configuration = base::make_box<EngravingContextConfiguration>();
+    d.engraving_fonts = loia::make_box<EngravingFontsProvider>((*d.assets)->font_provider());
+    d.configuration = loia::make_box<EngravingConfiguration>();
+    d.renderer = loia::make_box<rendering::score::ScoreRenderer>();
+    d.articulation_profiles = loia::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
+    d.music_xml = loia::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
+    d.context_configuration = loia::make_box<EngravingContextConfiguration>();
     d.engraving.configuration = d.configuration->get();
     d.engraving.engraving_fonts = d.engraving_fonts->get();
     d.engraving.context_configuration = d.context_configuration->get();
@@ -216,8 +216,8 @@ EngineContext::EngineContext(base::StrView assets, base::StrView cache_root) : i
 
     (*d.music_xml)->init();
 
-    d.images = base::make_box<ImageStore>();
-    d.catalog = base::make_box<InstrumentCatalog>();
+    d.images = loia::make_box<ImageStore>();
+    d.catalog = loia::make_box<InstrumentCatalog>();
     load_instrument_templates(":/engraving/instruments/instruments.xml");
     guard.committed = true;
 }

@@ -22,7 +22,7 @@
 #ifndef MUSE_DRAW_PIXMAP_H
 #define MUSE_DRAW_PIXMAP_H
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "geometry.h"
 #include "global/types/bytearray.h"
@@ -34,7 +34,7 @@ struct Pixmap {
 
     Pixmap(Size size) : size_(size) {}
 
-    Pixmap(ByteArray data, Size size) : size_(size), data_(base::move(data)) { key_ = do_key(data_.const_data(), data_.size()); }
+    Pixmap(ByteArray data, Size size) : size_(size), data_(loia::move(data)) { key_ = do_key(data_.const_data(), data_.size()); }
 
     Pixmap(int w, int h) : size_(Size(w, h)) {}
 

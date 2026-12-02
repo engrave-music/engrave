@@ -31,19 +31,19 @@ TEST(NativeSave, S14StemOverridesSurviveSuppressionSaveAndCheckpoint) {
             check(document, true);
             const auto id =
                 engrave::from_engine(to_chord(master_of(document).first_measure()->first(SegmentType::CHORD_REST)->element(0))->eid());
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", true}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", true}})}));
             ASSERT_TRUE(document.checkpoint("hidden"));
             const auto saved = document.export_score({.format = engrave::Format::MSCX, .native_version = "5.00"});
             ASSERT_TRUE(saved);
             auto reopened = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCX});
             ASSERT_TRUE(reopened);
             check(**reopened, true);
-            ASSERT_TRUE((*reopened)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
+            ASSERT_TRUE((*reopened)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
             check(**reopened, false);
             ASSERT_TRUE(document.restore_checkpoint("hidden"));
             check(document, true);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "noStem", false}})}));
             check(document, false);
             const auto &master = master_of(document);
             EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
@@ -65,7 +65,7 @@ TEST(NativeSave, ColdEqualsWarm) {
         SCOPED_TRACE(path.filename().string());
         const auto u8 = path.generic_u8string();
         auto opened = path.extension() == ".json" ? g_engine->open(as_bytes(composition_input())) :
-                                                    g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+                                                    g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         auto &document = **opened;
         auto &master = master_of(document);
@@ -115,11 +115,11 @@ TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
     EXPECT_EQ(to_fret_diagram(copy_box->el().front())->frets(), 7);
     EXPECT_FALSE(copy_box->el().front()->visible());
     ASSERT_TRUE(
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{0}}})}));
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{loia::nullopt, "displayCapoChords", loia::i64{0}}})}));
     const auto children = box->el();
     ASSERT_TRUE(
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{2}}},
-                                                      engrave::Op{engrave::SetStyle{base::nullopt, "capoPosition", base::i64{2}}})}));
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{loia::nullopt, "displayCapoChords", loia::i64{2}}},
+                                                      engrave::Op{engrave::SetStyle{loia::nullopt, "capoPosition", loia::i64{2}}})}));
     EXPECT_EQ(box->el(), children);
     ASSERT_EQ(box->el().size(), 2u);
     EXPECT_EQ(to_fret_diagram(box->el().front())->frets(), 7);
@@ -136,20 +136,20 @@ TEST(NativeSave, S13HiddenFBoxHarmonyDoesNotPaintItsOldLabel) {
     auto *diagram = to_fret_diagram(box->el().front());
     const auto label_id = engine_id(*diagram->harmony());
     ASSERT_TRUE((*document)->edit(
-        {base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{label_id, "color", engrave::Color{255, 0, 0, 255}}})}));
+        {loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{label_id, "color", engrave::Color{255, 0, 0, 255}}})}));
     auto before = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(before);
     ASSERT_NE(text_of(before->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
     const engrave::Address at = engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(
         engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", false}},
         engrave::Op{engrave::Add{at, "Harmony",
-                                 base::Vec<base::Pair<base::String, engrave::Value>>::of(
-                                     base::Pair<base::String, engrave::Value>{"text", base::String("Dm")})}})}));
+                                 loia::Vec<loia::Pair<loia::String, engrave::Value>>::of(
+                                     loia::Pair<loia::String, engrave::Value>{"text", loia::String("Dm")})}})}));
     auto hidden = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(hidden);
     EXPECT_EQ(text_of(hidden->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", true}})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", true}})}));
     auto visible = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(visible);
     EXPECT_NE(text_of(visible->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
@@ -163,10 +163,10 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
         auto &master = master_of(**document);
         const engrave::Address at =
             engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-        using Prop = base::Pair<base::String, engrave::Value>;
-        auto props = base::Vec<Prop>::of(Prop{"text", base::String("1")}, Prop{"harmonyType", base::i64{2}});
+        using Prop = loia::Pair<loia::String, engrave::Value>;
+        auto props = loia::Vec<Prop>::of(Prop{"text", loia::String("1")}, Prop{"harmonyType", loia::i64{2}});
         if (type_first) std::reverse(props.begin(), props.end());
-        const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
+        const auto added = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
         ASSERT_TRUE(added) << added.error().message.c_str();
         ASSERT_FALSE(added->rejection);
         ASSERT_EQ(added->ops.front().created.size(), 1u);
@@ -195,14 +195,14 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
 }
 
 TEST(NativeSave, S13EmptyHarmonyCreationIsRejectedBeforePublication) {
-    using Prop = base::Pair<base::String, engrave::Value>;
-    using Props = base::Vec<Prop>;
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    using Props = loia::Vec<Prop>;
     std::vector<Props> cases;
     cases.push_back(Props{});
-    cases.push_back(Props::of(Prop{"text", base::String{}}));
-    cases.push_back(Props::of(Prop{"text", base::String(" \t\n")}));
-    cases.push_back(Props::of(Prop{"text", base::String("()")}));
-    cases.push_back(Props::of(Prop{"text", base::String("|")}));
+    cases.push_back(Props::of(Prop{"text", loia::String{}}));
+    cases.push_back(Props::of(Prop{"text", loia::String(" \t\n")}));
+    cases.push_back(Props::of(Prop{"text", loia::String("()")}));
+    cases.push_back(Props::of(Prop{"text", loia::String("|")}));
     for (const Props &props : cases) {
         auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
         ASSERT_TRUE(document);
@@ -210,10 +210,10 @@ TEST(NativeSave, S13EmptyHarmonyCreationIsRejectedBeforePublication) {
         const auto before = native_captures(**document);
         const engrave::Address at =
             engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-        const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
+        const auto added = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
         ASSERT_FALSE(added);
         EXPECT_EQ(added.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-        const auto harmonies = (*document)->query({.types = base::Vec<base::String>::of("Harmony")});
+        const auto harmonies = (*document)->query({.types = loia::Vec<loia::String>::of("Harmony")});
         ASSERT_TRUE(harmonies);
         EXPECT_EQ(harmonies->total, 4u);
         EXPECT_EQ((*document)->revision(), 1u);
@@ -239,9 +239,9 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     EXPECT_FALSE(box->needs_rebuild());
     expect_no_layout(master);
     const engrave::Address at = engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-    const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{
+    const auto added = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::Add{
         at, "Harmony",
-        base::Vec<base::Pair<base::String, engrave::Value>>::of(base::Pair<base::String, engrave::Value>{"text", base::String("Dm")})}})});
+        loia::Vec<loia::Pair<loia::String, engrave::Value>>::of(loia::Pair<loia::String, engrave::Value>{"text", loia::String("Dm")})}})});
     ASSERT_TRUE(added) << added.error().message.c_str();
     EXPECT_EQ(names(*box), (std::vector<std::string>{"C", "Dm", "G"}));
     EXPECT_FALSE(box->needs_rebuild());
@@ -451,8 +451,8 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         for (const auto show : {GuitarBendShowHoldLine::HIDE, GuitarBendShowHoldLine::SHOW}) {
             auto bend = engrave::resolve(master, *engrave::element_id_from_string("H_H"));
             ASSERT_TRUE(bend);
-            ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
-                engrave::Op{engrave::SetProperty{engine_id(*bend->object), "bendShowHoldLine", base::i64(show)}})}));
+            ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(
+                engrave::Op{engrave::SetProperty{engine_id(*bend->object), "bendShowHoldLine", loia::i64(show)}})}));
             master.style().set(Sid::LH_TAPPING_SHOW_ITEMS_TAB,
                                int(show == GuitarBendShowHoldLine::HIDE ? LHTappingShowItems::SYMBOL : LHTappingShowItems::HALF_SLUR));
             master.set_layout_all();
@@ -664,7 +664,7 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
     auto note = engrave::resolve(master, *engrave::element_id_from_string("NB_NB"));
     ASSERT_TRUE(note && note->object->is_note());
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(
         engrave::Op{engrave::SetProperty{engine_id(*note->object), "color", engrave::Color{200, 10, 20, 255}}})}));
     const auto check = [&] {
         for (auto *selected : native_scores(master)) {
@@ -693,7 +693,7 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
                     EXPECT_EQ(to_note(peer->object)->color(), muse::draw::Color(0, 0, 0, 255));
                     EXPECT_EQ(to_note(peer->object)->pitch(), 71);
                     EXPECT_TRUE(std::ranges::contains(edited->object->link_list(), peer->object));
-                    ASSERT_TRUE((*copy)->edit({base::Vec<engrave::Op>::of(
+                    ASSERT_TRUE((*copy)->edit({loia::Vec<engrave::Op>::of(
                         engrave::Op{engrave::SetProperty{engine_id(*peer->object), "color", engrave::Color{10, 80, 150, 255}}})}));
                     EXPECT_EQ(to_note(peer->object)->color(), muse::draw::Color(10, 80, 150, 255));
                     EXPECT_EQ(to_note(edited->object)->color(), muse::draw::Color(200, 10, 20, 255));

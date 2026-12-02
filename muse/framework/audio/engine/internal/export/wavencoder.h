@@ -24,7 +24,7 @@
 
 #include <cstdint>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "audioencoder.h"
 
@@ -50,6 +50,6 @@ private:
     muse::io::IODevice *dst_device_ = nullptr;
     bool header_written_ = false;
     size_t pcm_start_pos_ = 0;
-    base::Vec<std::uint8_t> pcm_;
+    loia::Vec<std::uint8_t> pcm_;
 };
 } // namespace muse::audio::encode

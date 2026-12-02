@@ -24,7 +24,7 @@
 
 #include <string>
 
-#include <base/span.h>
+#include <loia/span.h>
 
 #include "font.h"
 #include "geometry.h"
@@ -88,7 +88,7 @@ inline FontDataKey data_key_for_font(const Font &f) { return FontDataKey(f.famil
 struct FontData {
     FontDataKey key;
     // Borrowed immutable resource; the font registry must outlive its faces.
-    base::Span<const uint8_t> data;
+    loia::Span<const uint8_t> data;
 
     inline bool valid() const { return key.valid() && !data.empty(); }
 };

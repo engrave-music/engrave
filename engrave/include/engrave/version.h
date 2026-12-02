@@ -1,6 +1,6 @@
 #pragma once
 
-#include <base/str_view.h>
+#include <loia/str_view.h>
 
 namespace engrave {
 
@@ -9,6 +9,6 @@ namespace engrave {
 inline constexpr int version_major = 0;
 inline constexpr int version_minor = 1;
 inline constexpr int version_patch = 0;
-inline constexpr base::StrView version_string = "0.1.0";
+inline constexpr loia::StrView version_string = "0.1.0";
 
 } // namespace engrave

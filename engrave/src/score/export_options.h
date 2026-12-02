@@ -1,7 +1,7 @@
 #pragma once
 
-#include <base/optional.h>
-#include <base/traits.h>
+#include <loia/optional.h>
+#include <loia/traits.h>
 
 #include "global/unique_fn.h"
 
@@ -25,7 +25,7 @@ struct ExportOptions {
     bool draw_page_background = false;
     bool transparent = true;
     muse::UniqueFn<bool() const> cancelled;
-    base::Optional<base::u64> max_bytes;
+    loia::Optional<loia::u64> max_bytes;
     bool midi_expand_repeats = true;
     bool midi_export_rpns = true;
 };

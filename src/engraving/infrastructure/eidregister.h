@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "eid.h"
@@ -132,7 +132,7 @@ private:
     void touch(uint32_t index);
 
     uint64_t document_ = 0;
-    base::Vec<Slot> slots_;
+    loia::Vec<Slot> slots_;
     uint32_t free_slot_ = 0;
     muse::HashMap<EID, SourceHandle> eid_to_handle_;
     bool membership_ready_ = false;

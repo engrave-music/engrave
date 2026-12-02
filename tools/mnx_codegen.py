@@ -4,14 +4,14 @@ Usage: python tools/mnx_codegen.py [--check] <schema.json> <output.h>
 
 Every object definition becomes a struct whose members are the schema properties in
 snake_case (required ones plain, optional ones std::optional). String and integer enums
-become enum structs with `base::JsonEnum` specializations; anyOf arrays become
-std::variant lists whose alternatives are chosen by their "type" key via `base::JsonMeta`
-`base::json_tag`; patternProperties objects become ordered key/value vectors tagged with
-`base::json_kv_map`. The `id` and `simple-color` patterns are the `Id` and `SimpleColor`
-string types with `base::JsonCodec` specializations (model_support.h). Comments (`_c`)
+become enum structs with `loia::JsonEnum` specializations; anyOf arrays become
+std::variant lists whose alternatives are chosen by their "type" key via `loia::JsonMeta`
+`loia::json_tag`; patternProperties objects become ordered key/value vectors tagged with
+`loia::json_kv_map`. The `id` and `simple-color` patterns are the `Id` and `SimpleColor`
+string types with `loia::JsonCodec` specializations (model_support.h). Comments (`_c`)
 and vendor extensions (`_x`) are ignored on global-attrs objects.
 
-Reading through `base::from_json` enforces schema types, required, unknown, and duplicate
+Reading through `loia::from_json` enforces schema types, required, unknown, and duplicate
 keys, enums, literals, and patterns; `index.cpp` (`check_unique_keys`) also rejects
 duplicate map keys on programmatically constructed models.
 """
@@ -121,7 +121,7 @@ def snake(key):
 
 
 def json_camel(member_name):
-    # Mirrors base::detail::make_camel_case: snake_case -> camelCase after stripping trailing '_'.
+    # Mirrors loia::detail::make_camel_case: snake_case -> camelCase after stripping trailing '_'.
     trimmed = member_name.rstrip("_")
     if not trimmed:
         return member_name
@@ -295,7 +295,7 @@ class Generator:
 
         w(f"}} // namespace {NAMESPACE}")
         w("")
-        w("namespace base {")
+        w("namespace loia {")
         w("")
         for name, values in sorted(self.enums.items()):
             integral = isinstance(values[0][0], int)
@@ -352,7 +352,7 @@ class Generator:
                 w(f"    static constexpr auto fields = json_fields({', '.join(field_specs)});")
             w("};")
         w("")
-        w("} // namespace base")
+        w("} // namespace loia")
         w("")
         return "\n".join(out)
 

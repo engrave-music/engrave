@@ -24,15 +24,15 @@ fail.
    and `patternProperties` maps are ordered key/value vectors.
    `tools/mnx_codegen.py` generates the header from `model/mnx-schema.json`; CI
    checks it is current. Hand-written support types (`Fraction`, `Id`,
-   `SimpleColor`) and their `<base/json_reflect.h>` codecs for the generated
+   `SimpleColor`) and their `<loia/json_reflect.h>` codecs for the generated
    `JsonMeta` / `JsonEnum` tables are in `model_support.h`.
 2. **Reading and writing** (`document.h`). `read_document(text)` runs a single
-   `base::from_json<Root>` streaming pass into the structs. It enforces the whole
+   `loia::from_json<Root>` streaming pass into the structs. It enforces the whole
    schema: JSON syntax, types, required members, unknown members
    (`unevaluatedProperties: false`), duplicate keys, enum and literal values,
    the `id` and colour patterns, and the integer enums; the error carries
-   `base::format_json_error`'s message with line, column, path and the offending
-   text. `write_document(root)` streams compact JSON through `base::to_json`.
+   `loia::format_json_error`'s message with line, column, path and the offending
+   text. `write_document(root)` streams compact JSON through `loia::to_json`.
 3. **Semantic index** (`index.h`). `build_index(root)` checks the rules the
    schema cannot express (unique and resolvable IDs, measure counts, sequence
    and tuplet durations, staff numbers, beams, ties, slurs, ottavas, endings,

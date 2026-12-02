@@ -25,14 +25,14 @@
 #include <cstdint>
 #include <exception>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/optional.h>
-#include <base/sync.h>
-#include <base/thread.h>
-#include <base/time.h>
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/optional.h>
+#include <loia/sync.h>
+#include <loia/thread.h>
+#include <loia/time.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "../denormalguard.h"
 #include "../offlinecancellation.h"
@@ -96,7 +96,7 @@ struct SoundTrackWriter::AsyncEncoder {
     enum class Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
 
     struct Slot {
-        base::Vec<float> samples;
+        loia::Vec<float> samples;
         samples_t frames = 0;
         bool silent = false;
         // Calling thread only: the frame count block_completed reports for this block.
@@ -120,9 +120,9 @@ struct SoundTrackWriter::AsyncEncoder {
         stop_.store(false, std::memory_order_relaxed);
         // The encoder computes in the render's pinned FP mode, as it would on the calling thread.
         const ScopedDenormalGuard::Mode mode = ScopedDenormalGuard::capture_mode();
-        auto spawned = base::Thread::try_spawn([this, mode] { run(mode); });
+        auto spawned = loia::Thread::try_spawn([this, mode] { run(mode); });
         if (!spawned) return false;
-        thread_ = base::move(*spawned);
+        thread_ = loia::move(*spawned);
         return true;
     }
 
@@ -210,14 +210,14 @@ private:
     }
 
     template <class Pred>
-    void wait(base::MutexGuard<State> &state, Pred &&pred) {
-        const base::TimePoint start = OfflineTiming::enabled() ? base::SteadyClock::now() : base::TimePoint{};
-        progress_.wait(state_, state, base::forward<Pred>(pred));
-        if (OfflineTiming::enabled()) OfflineTiming::current().encode_wait += (base::SteadyClock::now() - start).as_s_f64();
+    void wait(loia::MutexGuard<State> &state, Pred &&pred) {
+        const loia::TimePoint start = OfflineTiming::enabled() ? loia::SteadyClock::now() : loia::TimePoint{};
+        progress_.wait(state_, state, loia::forward<Pred>(pred));
+        if (OfflineTiming::enabled()) OfflineTiming::current().encode_wait += (loia::SteadyClock::now() - start).as_s_f64();
     }
 
     // Reports newly encoded blocks in order, outside the lock.
-    void report(base::MutexGuard<State> &state) {
+    void report(loia::MutexGuard<State> &state) {
         while (reported_ < state->consumed) {
             const samples_t frames = slots_[reported_ % k_slots].frames_written;
             ++reported_;
@@ -244,8 +244,8 @@ private:
         {
             auto state = state_.lock();
             outcome_ = outcome;
-            end_ret_ = base::move(end_ret);
-            error_ = base::move(error);
+            end_ret_ = loia::move(end_ret);
+            error_ = loia::move(error);
             encode_seconds_ = OfflineTiming::current().encode;
             flush_seconds_ = OfflineTiming::current().flush;
             state->done = true;
@@ -316,11 +316,11 @@ private:
 
     SoundTrackWriter &writer_;
     std::atomic<bool> &stop_;
-    base::Thread thread_;
-    base::Mutex<State> state_;
-    base::CondVar work_cv_;
+    loia::Thread thread_;
+    loia::Mutex<State> state_;
+    loia::CondVar work_cv_;
     muse::PollWait progress_;
-    base::Array<Slot, k_slots> slots_;
+    loia::Array<Slot, k_slots> slots_;
     // Written once by the encoder thread before setting done, read after thread_.join().
     Outcome outcome_ = Outcome::ABORTED;
     Ret end_ret_;
@@ -334,9 +334,9 @@ private:
 SoundTrackWriter::SoundTrackWriter(
     io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
     muse::UniqueFn<void(uint64_t) const> block_completed,
-    base::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
+    loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
     muse::UniqueFn<bool() const> cancelled, std::atomic<bool> *encoder_stop)
-    : cancelled_(base::move(cancelled)), source_(source), block_completed_(base::move(block_completed)), dst_device_(&dst_device),
+    : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {
     if (!source_) {
         return;
@@ -346,7 +346,7 @@ SoundTrackWriter::SoundTrackWriter(
     const OutputSpec &output_spec = format.output_spec;
 
     auto duration_to_samples = [&](const secs_t &duration) {
-        const double sec = base::max(0.0, duration.raw());
+        const double sec = loia::max(0.0, duration.raw());
         return static_cast<samples_t>(std::llround(sec * static_cast<double>(output_spec.sample_rate)));
     };
 
@@ -389,7 +389,7 @@ Ret SoundTrackWriter::write() {
         return false;
     }
     if (encoder_stop_) {
-        if (base::Optional<Ret> ret = write_async()) return base::move(*ret);
+        if (loia::Optional<Ret> ret = write_async()) return loia::move(*ret);
         // No encoder thread could start: encode here instead.
         encoder_stop_ = nullptr;
         create_encoder();
@@ -438,9 +438,9 @@ Ret SoundTrackWriter::write() {
     return ret;
 }
 
-base::Optional<Ret> SoundTrackWriter::write_async() {
+loia::Optional<Ret> SoundTrackWriter::write_async() {
     AsyncEncoder encoder(*this);
-    if (!encoder.start()) return base::nullopt;
+    if (!encoder.start()) return loia::nullopt;
 
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
     // Declared after the encoder, so unwinding drains prefetched synthesis before the encoder joins.
@@ -489,21 +489,21 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
 
     for (const auto &phase : phases) {
         while (frames_written < phase.end && !poll_cancellation()) {
-            const samples_t chunk = static_cast<samples_t>(base::min<uint64_t>(render_step_, phase.end - frames_written));
+            const samples_t chunk = static_cast<samples_t>(loia::min<uint64_t>(render_step_, phase.end - frames_written));
 
             float *buffer = sink.acquire(phase.silent);
             // The encoder ended early; the caller reports its outcome.
             if (!buffer) return poll_cancellation() ? make_ret(Ret::Code::CANCEL) : make_ret(Err::ERROR_ENCODE);
 
-            if (!phase.silent || base::is_same_v<Sink, SerialSink>) {
+            if (!phase.silent || loia::is_same_v<Sink, SerialSink>) {
                 //! NOTE The mixer mixes additively and relies on the caller to zero the output buffer
                 //! (real time does this via AudioEngine::fillSilent), so clear it before each block.
-                base::fill(buffer, buffer + block_size, 0.f);
+                loia::fill(buffer, buffer + block_size, 0.f);
             }
             if (!phase.silent) {
                 // Never prefetch past the audio data, so the final partial block keeps its size.
                 const samples_t next_start = frames_written + chunk;
-                const samples_t next = next_start < audio_end ? base::min<samples_t>(render_step_, audio_end - next_start) : 0;
+                const samples_t next = next_start < audio_end ? loia::min<samples_t>(render_step_, audio_end - next_start) : 0;
                 OfflineTimer timer(OfflineTiming::current().render);
                 source_->process(buffer, chunk, next);
             }

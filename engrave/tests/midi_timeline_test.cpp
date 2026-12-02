@@ -142,19 +142,19 @@ TEST(MidiTimelineTest, EqualTickOrderingAndBounds) {
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(1, 4)), a1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(1, 4)), b1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(1, 4)), (base::Pair{a1, b1}));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(1, 4)), (loia::Pair{a1, b1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(3, 8)), b1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(3, 8)), b1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 8)), (base::Pair{b1, b1}));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 8)), (loia::Pair{b1, b1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(2, 4)), b1);
     EXPECT_EQ(tl.upper_bound(ReducedFraction(2, 4)), c1);
-    EXPECT_EQ(tl.equal_range(ReducedFraction(2, 4)), (base::Pair{b1, c1}));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(2, 4)), (loia::Pair{b1, c1}));
 
     EXPECT_EQ(tl.lower_bound(ReducedFraction(3, 4)), c1);
     EXPECT_FALSE(tl.upper_bound(ReducedFraction(3, 4)).valid());
-    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 4)), (base::Pair{c1, MidiEventId{}}));
+    EXPECT_EQ(tl.equal_range(ReducedFraction(3, 4)), (loia::Pair{c1, MidiEventId{}}));
 
     EXPECT_FALSE(tl.lower_bound(ReducedFraction(1, 1)).valid());
     EXPECT_EQ(tl.prev(tl.lower_bound(ReducedFraction(1, 1))), c1);
@@ -173,7 +173,7 @@ TEST(MidiTimelineTest, EqualTickOrderingAndBounds) {
     EXPECT_EQ(tl.next(a3), a4);
     EXPECT_EQ(tl.next(a4), b1);
     EXPECT_EQ(tl.prev(b1), a4);
-    base::ignore = b2;
+    loia::ignore = b2;
 }
 
 TEST(MidiTimelineTest, EraseDuringForwardAndReverseIteration) {
@@ -272,7 +272,7 @@ TEST(MidiTimelineTest, EntriesRangeFullBoundedAndAtTick) {
     auto count_entries = [](auto range) {
         size_t count = 0;
         for (const auto entry : range) {
-            base::ignore = entry;
+            loia::ignore = entry;
             ++count;
         }
         return count;

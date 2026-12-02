@@ -26,7 +26,7 @@
 #include <cassert>
 #include <cstddef>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "circularsamplebuffer.h"
 
@@ -83,7 +83,7 @@ private:
         float gain_fact;
     };
 
-    base::Vec<Impulse> impulses_;
+    loia::Vec<Impulse> impulses_;
 
     int block_size_ = 0;
     int max_allowed_offset_ = 0;

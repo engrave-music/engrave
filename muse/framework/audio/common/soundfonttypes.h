@@ -24,7 +24,7 @@
 
 #include <string>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "global/io/path.h"
@@ -48,7 +48,7 @@ struct SoundFontPreset {
 struct SoundFontMeta {
     std::string name;
     SoundFontPath path;
-    base::Vec<SoundFontPreset> presets;
+    loia::Vec<SoundFontPreset> presets;
 };
 
 using SoundFontsMap = FlatMap<SoundFontUri, SoundFontMeta>;

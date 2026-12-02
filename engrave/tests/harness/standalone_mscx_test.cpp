@@ -4,12 +4,12 @@
 #include <string_view>
 #include <utility>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <gtest/gtest.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/tests/core_test_env.h"
 #include "engrave/tests/harness/harness.h"
@@ -27,23 +27,23 @@ using mu::engraving::Sid;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-base::Optional<base::Box<engrave::Document>> open(std::string_view name) {
+loia::Optional<loia::Box<engrave::Document>> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
-    if (found == g_corpus.end()) return base::nullopt;
+    if (found == g_corpus.end()) return loia::nullopt;
     const auto u8 = found->generic_u8string();
-    auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
-    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
+    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
-base::Optional<base::Box<engrave::Document>> reopen(engrave::Document &document, Format format) {
+loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document, Format format) {
     auto saved = document.export_score({.format = format});
     EXPECT_TRUE(saved) << saved.error().message.c_str();
-    if (!saved) return base::nullopt;
+    if (!saved) return loia::nullopt;
     auto reopened = g_engine->open(saved->as_span(), {.format = format});
     EXPECT_TRUE(reopened) << reopened.error().message.c_str();
-    return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
+    return reopened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*reopened)) : loia::nullopt;
 }
 
 const MStyle &style_of(engrave::Document &document) { return engrave::harness::master_of(document).style(); }
@@ -96,18 +96,18 @@ TEST(StandaloneMscx, LegacyDefaultsScoresReopenWithTheirStyleAndLayout) {
 TEST(StandaloneMscx, LegacyDefaultsExcerptReopensWithItsStyleAndLayout) {
     auto source = open("lyrics.mscx");
     ASSERT_TRUE(source);
-    ASSERT_TRUE((*source)->edit({base::Vec<engrave::Op>::of(
-        engrave::Op{engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(**source, "Part")})}})}));
+    ASSERT_TRUE((*source)->edit({loia::Vec<engrave::Op>::of(
+        engrave::Op{engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(**source, "Part")})}})}));
     const auto excerpt = engrave::harness::excerpt(**source, 0);
     const MStyle &excerpt_style = engrave::harness::master_of(**source).excerpts().front()->excerpt_score()->style();
     ASSERT_LT(excerpt_style.default_style_version(), 500);
-    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> base::Optional<base::Box<engrave::Document>> {
-        auto saved = (*source)->export_score({.format = format, .score = excerpt, .capture = base::move(capture)});
+    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> loia::Optional<loia::Box<engrave::Document>> {
+        auto saved = (*source)->export_score({.format = format, .score = excerpt, .capture = loia::move(capture)});
         EXPECT_TRUE(saved) << saved.error().message.c_str();
-        if (!saved) return base::nullopt;
+        if (!saved) return loia::nullopt;
         auto reopened = g_engine->open(saved->as_span(), {.format = format});
         EXPECT_TRUE(reopened) << reopened.error().message.c_str();
-        return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
+        return reopened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*reopened)) : loia::nullopt;
     };
     auto mscz = reopen_excerpt(Format::MSCZ, {});
     ASSERT_TRUE(mscz);

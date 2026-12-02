@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string_view>
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "engrave/src/runtime/engine_context.h"
 #include "engraving/dom/instrument.h"
@@ -16,17 +16,17 @@
 #include "importexport/mnx/internal/import/mnximporter.h"
 
 namespace engrave {
-base::Expected<music::ScoreProject, base::String> open_mnx(music::EngineContext &context, base::StrView bytes) {
+loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext &context, loia::StrView bytes) {
     // MuseScore cannot target grace notes or voices with ottavas.
     const mu::iex::mnxio::model::IndexOptions options{.ottavas_respect_grace_targets = false, .ottavas_respect_voice_targets = false};
     auto doc = mu::iex::mnxio::model::load_document(std::string_view(bytes.data(), bytes.size()), options);
-    if (!doc) return base::Unexpected(base::String(doc.error().message));
+    if (!doc) return loia::Unexpected(loia::String(doc.error().message));
     if (doc->root.global.measures.empty() || doc->root.parts.empty())
-        return base::Unexpected(base::String("the score has no measures or no parts"));
+        return loia::Unexpected(loia::String("the score has no measures or no parts"));
     mu::engraving::ScoreLoad loading;
     auto owned = mu::engraving::EngravingProject::create(context.engraving());
     owned->set_file_info_provider(std::make_shared<mu::engraving::LocalFileInfoProvider>("Untitled.mnx"));
-    mu::iex::mnxio::MnxImporter importer(owned->master_score(), base::move(*doc));
+    mu::iex::mnxio::MnxImporter importer(owned->master_score(), loia::move(*doc));
     importer.import_mnx();
     auto &project = *owned;
 

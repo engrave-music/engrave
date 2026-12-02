@@ -26,7 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "vectorops.h"
 
@@ -65,7 +65,7 @@ struct CircularSampleBuffer {
 
             // Reset the new memory region
             assert(buffer_);
-            base::fill(buffer_ + old_size, buffer_ + allocated_size_, 0.f);
+            loia::fill(buffer_ + old_size, buffer_ + allocated_size_, 0.f);
         }
     }
 

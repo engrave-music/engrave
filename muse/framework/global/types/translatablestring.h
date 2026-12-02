@@ -24,7 +24,7 @@
 
 #include <cstring>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "translation.h"
 #include "types/string.h"
@@ -67,7 +67,7 @@ struct TranslatableString {
         }
 
         const auto resolve = []<typename T>(const T &value) -> decltype(auto) {
-            if constexpr (base::is_same_v<T, TranslatableString>) {
+            if constexpr (loia::is_same_v<T, TranslatableString>) {
                 return value.translated();
             } else {
                 return value;

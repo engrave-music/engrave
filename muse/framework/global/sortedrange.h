@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 //! NOTE: element access for key-sorted ranges of (key, value) entries. An entry is a std::pair
 //! (associative containers) or any two-member aggregate (flat records); both destructure
@@ -20,12 +20,12 @@ constexpr const auto &entry_value(const Entry &entry) noexcept {
 }
 
 template <typename Range>
-using range_entry_t = base::remove_cvref_t<decltype(*base::declval<const Range &>().begin())>;
+using range_entry_t = loia::remove_cvref_t<decltype(*loia::declval<const Range &>().begin())>;
 
 //! NOTE: the key type a lookup takes: key_type where the container declares one, else the entry's key
 template <typename Range>
 struct SortedKey {
-    using type = base::remove_cvref_t<decltype(entry_key(base::declval<const range_entry_t<Range> &>()))>;
+    using type = loia::remove_cvref_t<decltype(entry_key(loia::declval<const range_entry_t<Range> &>()))>;
 };
 
 template <typename Range>
@@ -38,5 +38,5 @@ template <typename Range>
 using sorted_key_t = typename SortedKey<Range>::type;
 
 template <typename Range>
-using sorted_value_t = base::remove_cvref_t<decltype(entry_value(base::declval<const range_entry_t<Range> &>()))>;
+using sorted_value_t = loia::remove_cvref_t<decltype(entry_value(loia::declval<const range_entry_t<Range> &>()))>;
 } // namespace muse

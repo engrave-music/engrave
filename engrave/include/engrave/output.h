@@ -1,10 +1,10 @@
 #pragma once
 
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include <engrave/export_warning.h>
 #include <engrave/fn.h>
@@ -24,13 +24,13 @@ enum struct Format {
     MNX,        // MNX JSON, schema 27; import only (.mnx or recognised JSON content)
 };
 
-base::StrView to_string(Format format) noexcept;
+loia::StrView to_string(Format format) noexcept;
 
 // Default cumulative score-writer allowance when max_bytes is set without an
 // explicit max_working_bytes. Saturates instead of wrapping on large inputs.
-inline constexpr base::u64 default_score_capture_working_bytes(base::u64 max_bytes) noexcept {
-    constexpr base::u64 base_bytes = 1024 * 1024;
-    constexpr base::u64 maximum = ~base::u64{0};
+inline constexpr loia::u64 default_score_capture_working_bytes(loia::u64 max_bytes) noexcept {
+    constexpr loia::u64 base_bytes = 1024 * 1024;
+    constexpr loia::u64 maximum = ~loia::u64{0};
     return max_bytes > (maximum - base_bytes) / 128 ? maximum : base_bytes + max_bytes * 128;
 }
 
@@ -40,14 +40,14 @@ inline constexpr base::u64 default_score_capture_working_bytes(base::u64 max_byt
 // its target must outlive the call and must not call back into the engine.
 // Exceptions from it reach the caller.
 struct CaptureOptions {
-    base::Optional<base::u64> max_bytes;
-    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
+    loia::Optional<loia::u64> max_bytes;
+    loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
     // Optional cumulative working-buffer allowance for score exports. When a
     // score byte limit is set and this is unset, the default is 1 MiB plus 128
     // times that limit (saturated at UINT64_MAX). It may reject an export whose
     // final compressed bytes would fit. See Document::export_score for what is
     // and is not covered by the workspace estimate.
-    base::Optional<base::u64> max_working_bytes;
+    loia::Optional<loia::u64> max_working_bytes;
 };
 
 struct ExportOptions {
@@ -59,12 +59,12 @@ struct ExportOptions {
     CaptureOptions capture;
     // Native MSCX/MSCZ only. 5.00 is the current writer; 4.70 requests the
     // restricted compatibility writer. Unknown versions are Unsupported.
-    base::String native_version = "5.00";
+    loia::String native_version = "5.00";
 };
 
 struct ExportOutput {
-    base::Vec<base::u8> bytes;
-    base::Vec<ExportWarning> warnings;
+    loia::Vec<loia::u8> bytes;
+    loia::Vec<ExportWarning> warnings;
 };
 
 // Exact position export in raw 1200-DPI layout units. Coordinates are page-local;
@@ -74,35 +74,35 @@ struct ExportOutput {
 enum struct PositionKind { MEASURE, SEGMENT };
 
 struct PositionElement {
-    base::i32 id = 0;
+    loia::i32 id = 0;
     double x = 0, y = 0, sx = 0, sy = 0;
-    base::i32 page = 0;
+    loia::i32 page = 0;
 };
 
 struct PositionEvent {
-    base::i32 elid = 0;
+    loia::i32 elid = 0;
     // Repeat-expanded playback time in milliseconds, rounded as the legacy writer.
-    base::i32 position = 0;
+    loia::i32 position = 0;
 };
 
 struct Positions {
     // Size of the first page, matching the legacy pageSize field.
     double page_width = 0, page_height = 0;
-    base::Vec<PositionElement> elements;
-    base::Vec<PositionEvent> events;
+    loia::Vec<PositionElement> elements;
+    loia::Vec<PositionEvent> events;
 };
 
 // Dynamic result payload (not allocator overhead or the fixed Positions
 // object). The same accounting is used by CaptureOptions::max_bytes.
-inline base::u64 position_payload_bytes(const Positions &positions) noexcept {
-    return static_cast<base::u64>(positions.elements.size()) * sizeof(PositionElement) +
-           static_cast<base::u64>(positions.events.size()) * sizeof(PositionEvent);
+inline loia::u64 position_payload_bytes(const Positions &positions) noexcept {
+    return static_cast<loia::u64>(positions.elements.size()) * sizeof(PositionElement) +
+           static_cast<loia::u64>(positions.events.size()) * sizeof(PositionEvent);
 }
 
 // Index storage used by a bounded position capture; see Document::positions
 // for the platform and allocator assumptions behind this estimate.
-inline constexpr base::u64 position_capture_index_bound(base::u64 max_bytes) noexcept {
-    return (max_bytes / sizeof(PositionElement)) * (sizeof(void *) + sizeof(base::usize));
+inline constexpr loia::u64 position_capture_index_bound(loia::u64 max_bytes) noexcept {
+    return (max_bytes / sizeof(PositionElement)) * (sizeof(void *) + sizeof(loia::usize));
 }
 
 // What render() draws.
@@ -112,24 +112,24 @@ enum struct RenderFormat {
     SVG, // one drawing per page
 };
 
-base::StrView to_string(RenderFormat format) noexcept;
+loia::StrView to_string(RenderFormat format) noexcept;
 
 // The renderer's own bounds, the same ones the host enforced: PNG takes 36 to
 // 1200 dpi, no page side may exceed 32767 pixels and no page more than 64e6
 // pixels. A page beyond them is a ResourceLimit.
-inline constexpr base::i32 min_render_dpi = 36;
-inline constexpr base::i32 max_render_dpi = 1200;
-inline constexpr base::i64 max_render_pixels = 64'000'000;
+inline constexpr loia::i32 min_render_dpi = 36;
+inline constexpr loia::i32 max_render_dpi = 1200;
+inline constexpr loia::i64 max_render_pixels = 64'000'000;
 
 struct RenderOptions {
     ScoreSel score;
     RenderFormat format = RenderFormat::PDF;
     // Inclusive, 0-based page range. Any negative last_page means the last page.
-    base::i32 first_page = 0;
-    base::i32 last_page = -1;
+    loia::i32 first_page = 0;
+    loia::i32 last_page = -1;
     // PNG: 36 to 1200 dpi. PDF and SVG draw at 72 dpi and accept only the
     // default 144 sentinel (which is ignored).
-    base::i32 dpi = 144;
+    loia::i32 dpi = 144;
     // Draw the page's own background (its colour from the score's style) in PNG
     // and SVG; a PDF always prints it. Off by default, like the export.
     bool background = false;
@@ -138,18 +138,18 @@ struct RenderOptions {
     bool transparent = true;
     // Same callback contract as CaptureOptions. Polled before drawing, between
     // pages, before encoding, and after encoding. Cancellation returns no output.
-    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
+    loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
     // Optional cumulative encoded byte cap across all output in this render()
     // call. When exceeded, render() stops without keeping excess pages and
     // returns RESOURCE_LIMIT.
-    base::Optional<base::u64> max_bytes;
+    loia::Optional<loia::u64> max_bytes;
 };
 
 // What render() produced: exactly one of the two is filled, according to the
 // requested format.
 struct RenderOutput {
-    base::Vec<base::u8> document;         // Pdf: the whole document
-    base::Vec<base::Vec<base::u8>> pages; // Png, Svg: one per page, in page order
+    loia::Vec<loia::u8> document;         // Pdf: the whole document
+    loia::Vec<loia::Vec<loia::u8>> pages; // Png, Svg: one per page, in page order
 };
 
 } // namespace engrave

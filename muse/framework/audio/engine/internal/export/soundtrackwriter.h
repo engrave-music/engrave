@@ -23,8 +23,8 @@
 #pragma once
 #include <atomic>
 
-#include <base/optional.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../offlinerendersession.h"
 #include "audio/common/audiotypes.h"
@@ -50,7 +50,7 @@ struct SoundTrackWriter {
     SoundTrackWriter(
         io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
         muse::UniqueFn<void(uint64_t) const> block_completed = {},
-        base::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = base::nullopt,
+        loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
         muse::UniqueFn<bool() const> cancelled = {}, std::atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
@@ -65,7 +65,7 @@ private:
     template <class Sink>
     Ret write_streaming(Sink &);
     // Empty when no encoder thread could start.
-    base::Optional<Ret> write_async();
+    loia::Optional<Ret> write_async();
     bool make_encoder(encode::AudioEncoder &) const;
     // Creates and begins the calling thread's encoder; leaves it empty on failure or cancellation.
     void create_encoder();
@@ -77,11 +77,11 @@ private:
 
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
-    base::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
+    loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
     std::atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.
-    base::Vec<float> interm_buffer_;
+    loia::Vec<float> interm_buffer_;
     samples_t render_step_ = 0;
     samples_t leading_silence_samples_ = 0;
     samples_t data_samples_ = 0;

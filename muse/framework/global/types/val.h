@@ -26,11 +26,11 @@
 #include <variant>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "io/path.h"
@@ -43,7 +43,7 @@ using ValMap = muse::FlatMap<std::string, Val>;
 
 // Indirection keeps ValMap uninstantiated while Val is incomplete.
 struct ValMapBox {
-    base::Optional<base::Box<ValMap>> ptr;
+    loia::Optional<loia::Box<ValMap>> ptr;
 
     ValMapBox();
     static ValMapBox from_map(const ValMap &map);
@@ -76,8 +76,8 @@ struct Val {
     explicit Val(const ValList &list);
     explicit Val(const ValMap &map);
 
-    template <class E, typename = base::enable_if_t<base::is_enum_v<E>>>
-    explicit Val(E val) : Val{static_cast<base::underlying_type_t<E>>(val)} {}
+    template <class E, typename = loia::enable_if_t<loia::is_enum_v<E>>>
+    explicit Val(E val) : Val{static_cast<loia::underlying_type_t<E>>(val)} {}
 
     void set_type(Type t);
     Type type() const;
@@ -93,20 +93,20 @@ struct Val {
     ValList to_list() const;
     ValMap to_map() const;
 
-    template <class E, typename = base::enable_if_t<base::is_enum_v<E>>>
+    template <class E, typename = loia::enable_if_t<loia::is_enum_v<E>>>
     E to_enum() const {
         return static_cast<E>(to_int());
     }
 
     template <typename T>
     std::optional<T> to_type() const {
-        if constexpr (base::is_same_v<T, bool>) {
+        if constexpr (loia::is_same_v<T, bool>) {
             return do_to_bool();
-        } else if constexpr (base::is_same_v<T, int>) {
+        } else if constexpr (loia::is_same_v<T, int>) {
             return do_to_int();
-        } else if constexpr (base::is_same_v<T, int64_t>) {
+        } else if constexpr (loia::is_same_v<T, int64_t>) {
             return do_to_int64();
-        } else if constexpr (base::is_same_v<T, double>) {
+        } else if constexpr (loia::is_same_v<T, double>) {
             return do_to_double();
         } else if constexpr (IsNumber<T>()) {
             auto value = to_type<typename T::value_type>();
@@ -114,15 +114,15 @@ struct Val {
                 return std::nullopt;
             }
             return T(*value);
-        } else if constexpr (base::is_same_v<T, std::string>) {
+        } else if constexpr (loia::is_same_v<T, std::string>) {
             return do_to_string();
-        } else if constexpr (base::is_same_v<T, io::PathT>) {
+        } else if constexpr (loia::is_same_v<T, io::PathT>) {
             return do_to_path();
-        } else if constexpr (base::is_same_v<T, Val>) {
+        } else if constexpr (loia::is_same_v<T, Val>) {
             return *this;
-        } else if constexpr (base::is_same_v<T, ValList>) {
+        } else if constexpr (loia::is_same_v<T, ValList>) {
             return do_to_list();
-        } else if constexpr (base::is_same_v<T, ValMap>) {
+        } else if constexpr (loia::is_same_v<T, ValMap>) {
             return do_to_map();
         } else if constexpr (IsVector<T>::value) {
             auto list = do_to_list();
@@ -153,32 +153,32 @@ struct Val {
             }
             return result;
         } else {
-            static_assert(base::is_same_v<T, void>, "Unsupported type");
+            static_assert(loia::is_same_v<T, void>, "Unsupported type");
             return std::nullopt;
         }
     }
 
     template <typename T>
     static Val from_type(const T &value) {
-        if constexpr (base::is_same_v<T, bool>) {
+        if constexpr (loia::is_same_v<T, bool>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, int>) {
+        } else if constexpr (loia::is_same_v<T, int>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, int64_t>) {
+        } else if constexpr (loia::is_same_v<T, int64_t>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, double>) {
+        } else if constexpr (loia::is_same_v<T, double>) {
             return Val(value);
         } else if constexpr (IsNumber<T>()) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, std::string>) {
+        } else if constexpr (loia::is_same_v<T, std::string>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, io::PathT>) {
+        } else if constexpr (loia::is_same_v<T, io::PathT>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, Val>) {
+        } else if constexpr (loia::is_same_v<T, Val>) {
             return value;
-        } else if constexpr (base::is_same_v<T, ValList>) {
+        } else if constexpr (loia::is_same_v<T, ValList>) {
             return Val(value);
-        } else if constexpr (base::is_same_v<T, ValMap>) {
+        } else if constexpr (loia::is_same_v<T, ValMap>) {
             return Val(value);
         } else if constexpr (IsVector<T>::value) {
             ValList list;
@@ -193,7 +193,7 @@ struct Val {
             }
             return Val(map);
         } else {
-            static_assert(base::is_same_v<T, void>, "Unsupported type");
+            static_assert(loia::is_same_v<T, void>, "Unsupported type");
             return Val();
         }
     }
@@ -205,21 +205,21 @@ struct Val {
 private:
 
     template <typename T>
-    struct IsNumber : base::false_type {};
+    struct IsNumber : loia::false_type {};
 
     template <typename T>
-    struct IsNumber<NumberT<T>> : base::true_type {};
+    struct IsNumber<NumberT<T>> : loia::true_type {};
 
     template <typename T>
-    struct IsVector : base::false_type {};
+    struct IsVector : loia::false_type {};
 
     template <typename U, typename A>
-    struct IsVector<std::vector<U, A>> : base::true_type {};
+    struct IsVector<std::vector<U, A>> : loia::true_type {};
 
     template <typename T>
     static constexpr bool is_string_map = requires(T &m, const std::string &k) {
         typename T::mapped_type;
-        requires base::is_same_v<typename T::key_type, std::string>;
+        requires loia::is_same_v<typename T::key_type, std::string>;
         m[k];
     };
 
@@ -248,13 +248,13 @@ struct ValJson {
     static bool from_string(const std::string &str, ValMap &map);
 
 private:
-    static base::StrView trim(base::StrView str);
-    static bool is_integer_token(base::StrView str);
-    static bool is_double_token(base::StrView str);
-    static bool split_top_level(base::StrView str, base::Vec<base::StrView> &out);
-    static base::Optional<base::usize> top_level_colon(base::StrView str);
-    static base::Optional<Val> parse_value(base::StrView token);
-    static bool parse_list(base::StrView str, ValList &list);
-    static bool parse_map(base::StrView str, ValMap &map);
+    static loia::StrView trim(loia::StrView str);
+    static bool is_integer_token(loia::StrView str);
+    static bool is_double_token(loia::StrView str);
+    static bool split_top_level(loia::StrView str, loia::Vec<loia::StrView> &out);
+    static loia::Optional<loia::usize> top_level_colon(loia::StrView str);
+    static loia::Optional<Val> parse_value(loia::StrView token);
+    static bool parse_list(loia::StrView str, ValList &list);
+    static bool parse_map(loia::StrView str, ValMap &map);
 };
 } // namespace muse

@@ -3,12 +3,12 @@
 
 #include <memory>
 
-#include <base/algo.h>
-#include <base/box.h>
-#include <base/span.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/box.h>
+#include <loia/span.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "draw/internal/fontsdatabase.h"
 #include "runtime_assets.h"
@@ -20,7 +20,7 @@ struct FontRecord {
     std::shared_ptr<const muse::ByteArray> bytes;
 };
 
-using ActiveTable = base::Vec<FontRecord>;
+using ActiveTable = loia::Vec<FontRecord>;
 
 inline const FontRecord *find_record(const ActiveTable &table, const muse::draw::FontDataKey &key) {
     for (const FontRecord &record : table) {
@@ -67,7 +67,7 @@ struct RuntimeFontsDatabase {
         return database_->insert_substitution(f1, substitute_name);
     }
 
-    void remove_substitutions(const String &f1, base::Span<const String> substitute_names) {
+    void remove_substitutions(const String &f1, loia::Span<const String> substitute_names) {
         return database_->remove_substitutions(f1, substitute_names);
     }
 
@@ -77,9 +77,9 @@ struct RuntimeFontsDatabase {
 
     void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
 
-    base::u64 revision() const { return database_->revision(); }
+    loia::u64 revision() const { return database_->revision(); }
 
-    explicit RuntimeFontsDatabase(std::shared_ptr<const ActiveTable> active) : active_(base::move(active)) {}
+    explicit RuntimeFontsDatabase(std::shared_ptr<const ActiveTable> active) : active_(loia::move(active)) {}
 
     ~RuntimeFontsDatabase() = default;
 
@@ -122,7 +122,7 @@ struct RuntimeFontsDatabase {
         // that names a Latin-only family).
         result.reserve(result.size() + active_->size());
         for (const FontRecord &record : *active_) {
-            if (base::find(result.begin(), result.end(), record.key) == result.end()) {
+            if (loia::find(result.begin(), result.end(), record.key) == result.end()) {
                 result.push_back(record.key);
             }
         }
@@ -149,7 +149,7 @@ struct RuntimeFontsDatabase {
     }
 
 private:
-    base::Box<muse::draw::FontsDatabase> database_ = base::make_box<muse::draw::FontsDatabase>();
+    loia::Box<muse::draw::FontsDatabase> database_ = loia::make_box<muse::draw::FontsDatabase>();
     std::shared_ptr<const ActiveTable> active_;
 };
 } // namespace music

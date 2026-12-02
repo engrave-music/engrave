@@ -4,17 +4,17 @@
 #include <limits>
 #include <memory>
 
-#include <base/algo.h>
-#include <base/box.h>
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/box.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
@@ -37,39 +37,39 @@ Document::Impl::~Impl() = default;
 mu::engraving::rendering::score::LayoutDataStore &Document::Impl::adopt_layout_output(mu::engraving::Score &score, LayoutOutputs &outputs) {
     using mu::engraving::rendering::score::LayoutDataStore;
     auto *existing = score.layout_data_store();
-    if (base::any_of(outputs.begin(), outputs.end(), [existing](const auto &output) { return output.get() == existing; })) return *existing;
-    for (base::usize i = outputs.size(); i > 0; --i) {
+    if (loia::any_of(outputs.begin(), outputs.end(), [existing](const auto &output) { return output.get() == existing; })) return *existing;
+    for (loia::usize i = outputs.size(); i > 0; --i) {
         if (outputs[i - 1]->score() == nullptr) outputs.erase(outputs.begin() + (i - 1));
     }
     // reserve can fail; ownership and all live borrowers must be unchanged then.
     outputs.reserve(outputs.size() + 1);
     if (auto output = score.renderer()->take_layout_data_store(score)) {
-        outputs.push_back(base::move(output));
+        outputs.push_back(loia::move(output));
         return *existing;
     }
     auto output = std::make_unique<LayoutDataStore>(score);
     auto *result = output.get();
-    outputs.push_back(base::move(output));
+    outputs.push_back(loia::move(output));
     score.bind_layout_data_store(result);
     return *result;
 }
 
 Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &selection) {
     const Result<mu::engraving::Score *> selected = select_score(master, selection);
-    if (!selected) return base::Unexpected(selected.error());
+    if (!selected) return loia::Unexpected(selected.error());
     if ((*selected)->is_master()) return -1;
     const auto &excerpts = master.excerpts();
-    for (base::usize index = 0; index < excerpts.size(); ++index) {
+    for (loia::usize index = 0; index < excerpts.size(); ++index) {
         if (excerpts[index] && excerpts[index]->excerpt_score() == *selected) return static_cast<int>(index);
     }
-    return base::Unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
+    return loia::Unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
 }
 
-base::Box<Document> Document::Impl::make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
-                                         music::ScoreAudioMixDefaults audio_defaults, base::Vec<Diagnostic> diagnostics) {
-    auto impl = base::make_box<Impl>();
+loia::Box<Document> Document::Impl::make(const std::shared_ptr<EngineState> &engine, music::ScoreProject project,
+                                         music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics) {
+    auto impl = loia::make_box<Impl>();
     impl->engine = engine;
-    impl->project = base::move(project);
+    impl->project = loia::move(project);
     impl->project->master_score()->invalidate_repeat_list();
     impl->project->master_score()->init_automation();
     impl->bind_layout_boundary(*impl->project->master_score(), impl->layout_outputs);
@@ -77,12 +77,12 @@ base::Box<Document> Document::Impl::make(const std::shared_ptr<EngineState> &eng
         score->layout_state.font_generation = engine->font_generation;
         score->layout_state.revision = impl->revision;
     }
-    impl->audio_defaults = base::move(audio_defaults);
-    impl->diagnostics = base::move(diagnostics);
+    impl->audio_defaults = loia::move(audio_defaults);
+    impl->diagnostics = loia::move(diagnostics);
     // Every path that produces a document (open, create, and later a restore) hands
     // out ids here, so that an element always has one before a caller can name it.
     assign_missing_ids(*impl->project->master_score());
-    return base::make_box<Document>(Document::PrivateTag{}, base::move(impl));
+    return loia::make_box<Document>(Document::PrivateTag{}, loia::move(impl));
 }
 
 void Document::Impl::bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs) {
@@ -129,7 +129,7 @@ void Document::Impl::discard_layout_output(mu::engraving::Score &score) {
         score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
 }
 
-Document::Document(PrivateTag, base::Box<Impl> impl) : impl_(base::move(impl)) {}
+Document::Document(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
 
 mu::engraving::MasterScore *DocumentAccess::master_score(Document &document) { return document.impl_->project->master_score(); }
 
@@ -140,26 +140,26 @@ music::EngineContext &DocumentAccess::context(Document &document) { return **doc
 Document::~Document() {
     impl_->engine->check_thread();
     auto engine = impl_->engine;
-    { auto doomed = base::move(impl_); }
-    EngineState::release(base::move(engine));
+    { auto doomed = loia::move(impl_); }
+    EngineState::release(loia::move(engine));
 }
 
-Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(base::Optional<FnRef<bool()>> cancelled, base::usize byte_limit,
-                                                                  base::Optional<base::usize> checkpoint_name_size) const {
+Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional<FnRef<bool()>> cancelled, loia::usize byte_limit,
+                                                                  loia::Optional<loia::usize> checkpoint_name_size) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return (*cancelled)(); };
     if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> base::Unexpected<Error> {
+    const auto stopped = [&]() -> loia::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return base::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
-        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
+            return loia::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
     try {
         if (!budget.poll()) return stopped();
         auto &master = *project->master_score();
         auto remaining = byte_limit;
-        const auto reserve = [&](base::usize count, base::usize width = 1) {
+        const auto reserve = [&](loia::usize count, loia::usize width = 1) {
             if (count > remaining / width) return false;
             remaining -= count * width;
             return true;
@@ -180,24 +180,24 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(base::Optional
                 return stopped();
         }
         budget.output = remaining;
-        budget.archive_entry = base::min<base::usize>(remaining, max_uncompressed_file_bytes);
+        budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
         // XML escaping and temporary entry buffers also consume working memory.
-        budget.working = 16 * static_cast<base::u64>(remaining);
+        budget.working = 16 * static_cast<loia::u64>(remaining);
         Snapshot snapshot;
         auto exported = music::export_native_score(**engine->context, project, "mscz",
                                                    music::ExportOptions{.transaction_snapshot = true, .compress = false});
         if (!budget.poll()) return stopped();
         if (!exported)
-            return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", exported.error().message)});
-        snapshot.bytes = base::move(*exported);
+            return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
+        snapshot.bytes = loia::move(*exported);
         // Restore reads each snapshot entry at most once, so the central directory
         // bounds its decompression budget without inflating any entry.
         muse::io::ByteView buffer(
-            base::Span<const base::u8>(reinterpret_cast<const base::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
+            loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
         buffer.open(muse::io::IODevice::READ_ONLY);
         muse::ZipReader zip(&buffer);
         if (zip.file_info_list().empty() || zip.has_error())
-            return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
+            return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
         if (!budget.poll()) return stopped();
         snapshot.meta.runtime_tempo = master.runtime_tempo_state();
         snapshot.meta.source_revision = master.source_revision();
@@ -215,26 +215,26 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(base::Optional
         return stopped();
     } catch (const std::exception &error) {
         if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", error.what())});
+        return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", error.what())});
     }
 }
 
-Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(base::Optional<FnRef<bool()>> cancelled,
-                                                                                   base::usize byte_limit) const {
+Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(loia::Optional<FnRef<bool()>> cancelled,
+                                                                                   loia::usize byte_limit) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return (*cancelled)(); };
     if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> base::Unexpected<Error> {
+    const auto stopped = [&]() -> loia::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return base::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
-        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
+            return loia::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
     try {
         if (!budget.poll()) return stopped();
         auto &master = *project->master_score();
         auto remaining = byte_limit;
-        const auto reserve = [&](base::usize count, base::usize width = 1) {
+        const auto reserve = [&](loia::usize count, loia::usize width = 1) {
             if (count > remaining / width) return false;
             remaining -= count * width;
             return true;
@@ -253,14 +253,14 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
                 return stopped();
         }
         budget.output = remaining;
-        budget.archive_entry = base::min<base::usize>(remaining, max_uncompressed_file_bytes);
-        budget.working = 16 * static_cast<base::u64>(remaining);
+        budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
+        budget.working = 16 * static_cast<loia::u64>(remaining);
         auto archived = music::capture_memory_snapshot(project);
         if (!budget.poll()) return stopped();
         if (!archived)
-            return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", archived.error().message)});
+            return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", archived.error().message)});
         RollbackSnapshot snapshot;
-        snapshot.archive = base::move(*archived);
+        snapshot.archive = loia::move(*archived);
         snapshot.meta.runtime_tempo = master.runtime_tempo_state();
         snapshot.meta.source_revision = master.source_revision();
         snapshot.meta.saved_revision = master.saved_revision();
@@ -276,40 +276,40 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
         return stopped();
     } catch (const std::exception &error) {
         if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return base::Unexpected(Error{ErrorCode::IO, base::format("cannot capture the snapshot: {}", error.what())});
+        return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", error.what())});
     }
 }
 
-Result<void> Document::checkpoint(base::StrView name, base::Optional<FnRef<bool()>> cancelled) {
+Result<void> Document::checkpoint(loia::StrView name, loia::Optional<FnRef<bool()>> cancelled) {
     impl_->engine->check_thread();
     if (impl_->poisoned)
-        return base::Unexpected(Error{.code = ErrorCode::POISONED,
+        return loia::Unexpected(Error{.code = ErrorCode::POISONED,
                                       .message = "restore_checkpoint or reopen the document before taking a checkpoint",
                                       .poisoned = true});
     auto available = impl_->checkpoint_byte_limit;
     for (const auto &entry : impl_->checkpoints) {
         if (entry.name == name) continue;
-        if (entry.byte_count > available) return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "checkpoint byte limit exceeded"});
+        if (entry.byte_count > available) return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "checkpoint byte limit exceeded"});
         available -= entry.byte_count;
     }
     auto captured = impl_->capture_snapshot(cancelled, available, name.size());
-    if (!captured) return base::Unexpected(captured.error());
+    if (!captured) return loia::Unexpected(captured.error());
     const auto byte_count = captured->byte_count;
-    Impl::Checkpoint saved{.name = base::String(name), .snapshot = base::move(*captured), .byte_count = byte_count};
+    Impl::Checkpoint saved{.name = loia::String(name), .snapshot = loia::move(*captured), .byte_count = byte_count};
     auto found =
-        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
+        loia::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
     if (found == impl_->checkpoints.end())
-        impl_->checkpoints.push_back(base::move(saved));
+        impl_->checkpoints.push_back(loia::move(saved));
     else
-        *found = base::move(saved);
+        *found = loia::move(saved);
     return {};
 }
 
-Result<void> Document::restore_checkpoint(base::StrView name) {
+Result<void> Document::restore_checkpoint(loia::StrView name) {
     impl_->engine->check_thread();
     const auto found =
-        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
-    if (found == impl_->checkpoints.end()) return base::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
+        loia::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
+    if (found == impl_->checkpoints.end()) return loia::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
     return impl_->restore_snapshot(found->snapshot, true);
 }
 
@@ -319,7 +319,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
     auto &master = *restored->master_score();
     const auto scores = master.score_list();
     if (scores.size() != meta.versions.size())
-        return base::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
+        return loia::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
     auto versions = meta.versions.begin();
     for (auto *score : scores) {
         score->set_mscore_version(muse::String(std::u16string_view(versions->version)));
@@ -342,7 +342,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
         score->invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
     }
     // The old project needs its layout stores throughout DOM teardown.
-    project = base::move(restored);
+    project = loia::move(restored);
     layout_outputs.swap(restored_outputs);
     revision = restored_revision;
     poisoned = false;
@@ -350,66 +350,66 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
 }
 
 Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool advance_revision) try {
-    if (advance_revision && revision == std::numeric_limits<base::u64>::max())
-        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
+    if (advance_revision && revision == std::numeric_limits<loia::u64>::max())
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
     auto restored = music::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
-    if (!restored) return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(base::move(*restored), snapshot.meta, advance_revision);
+    if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
+    return apply_restored_project(loia::move(*restored), snapshot.meta, advance_revision);
 } catch (const std::exception &error) {
-    return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", error.what())});
+    return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {
-    return base::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
+    return loia::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
 }
 
 Result<void> Document::Impl::restore_rollback_snapshot(const RollbackSnapshot &snapshot) try {
     auto restored = music::load_memory_snapshot(**engine->context, snapshot.archive);
-    if (!restored) return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(base::move(*restored), snapshot.meta, false);
+    if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
+    return apply_restored_project(loia::move(*restored), snapshot.meta, false);
 } catch (const std::exception &error) {
-    return base::Unexpected(Error{ErrorCode::IO, base::format("cannot restore the snapshot: {}", error.what())});
+    return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {
-    return base::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
+    return loia::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
 }
 
-Result<void> Document::drop_checkpoint(base::StrView name) {
+Result<void> Document::drop_checkpoint(loia::StrView name) {
     impl_->engine->check_thread();
     const auto found =
-        base::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
-    if (found == impl_->checkpoints.end()) return base::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
+        loia::find_if(impl_->checkpoints.begin(), impl_->checkpoints.end(), [name](const Impl::Checkpoint &c) { return c.name == name; });
+    if (found == impl_->checkpoints.end()) return loia::Unexpected(Error{ErrorCode::NOT_FOUND, "checkpoint not found"});
     impl_->checkpoints.erase(found);
     return {};
 }
 
-base::u64 Document::revision() const {
+loia::u64 Document::revision() const {
     impl_->engine->check_thread();
     return impl_->revision;
 }
 
-const base::Vec<Diagnostic> &Document::diagnostics() const {
+const loia::Vec<Diagnostic> &Document::diagnostics() const {
     impl_->engine->check_thread();
     return impl_->diagnostics;
 }
 
-Result<base::Vec<base::u8>> Document::export_score(const ExportOptions &options) {
+Result<loia::Vec<loia::u8>> Document::export_score(const ExportOptions &options) {
     auto result = export_score_with_warnings(options);
-    if (!result) return base::Unexpected(base::move(result.error()));
+    if (!result) return loia::Unexpected(loia::move(result.error()));
     if (!result->warnings.empty()) {
         Error error{ErrorCode::UNSUPPORTED, "this export has warnings; use export_score_with_warnings"};
-        error.export_warnings = base::move(result->warnings);
-        return base::Unexpected(base::move(error));
+        error.export_warnings = loia::move(result->warnings);
+        return loia::Unexpected(loia::move(error));
     }
-    return base::move(result->bytes);
+    return loia::move(result->bytes);
 }
 
 Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &options) {
     impl_->engine->check_thread();
     const bool native = options.format == Format::MSCZ || options.format == Format::MSCX;
     if (native && impl_->poisoned)
-        return base::Unexpected(
+        return loia::Unexpected(
             Error{.code = ErrorCode::POISONED, .message = "restore_checkpoint or reopen the document before saving", .poisoned = true});
 
     if (options.capture.cancelled && (*options.capture.cancelled)())
-        return base::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
+        return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
     const char *name = nullptr;
     switch (options.format) {
         case Format::MSCZ: name = "mscz"; break;
@@ -420,19 +420,19 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         case Format::MNX:
         case Format::GUITAR_PRO:
         default:
-            return base::Unexpected(Error{ErrorCode::UNSUPPORTED, base::format("the engine does not write {}", to_string(options.format))});
+            return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, loia::format("the engine does not write {}", to_string(options.format))});
     }
     if (options.native_version != "5.00" && (!native || options.native_version != "4.70")) {
         Error error{ErrorCode::UNSUPPORTED,
-                    base::format("native score version '{}' is not supported for {}", options.native_version, to_string(options.format))};
+                    loia::format("native score version '{}' is not supported for {}", options.native_version, to_string(options.format))};
         error.export_warnings.push_back({"B470_UNSUPPORTED_TARGET", "Cannot write the requested score version.",
                                          ExportWarningObject{"request", "version:" + options.native_version}});
-        return base::Unexpected(base::move(error));
+        return loia::Unexpected(loia::move(error));
     }
     const auto excerpt = excerpt_id_of(*impl_->project->master_score(), options.score);
-    if (!excerpt) return base::Unexpected(excerpt.error());
+    if (!excerpt) return loia::Unexpected(excerpt.error());
     const auto selected = select_score(*impl_->project->master_score(), options.score);
-    if (!selected) return base::Unexpected(selected.error());
+    if (!selected) return loia::Unexpected(selected.error());
     if (!native && options.format != Format::MIDI) impl_->ensure_layout(**selected);
     music::ExportOptions backend;
     backend.excerpt_id = *excerpt;
@@ -443,9 +443,9 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         if (options.native_version == "4.70")
             return write470::export_score(**impl_->engine->context, impl_->project, **selected, name, backend);
         auto data = music::export_native_score(**impl_->engine->context, impl_->project, name, backend);
-        if (!data) return base::Unexpected(base::move(data.error()));
-        const auto *bytes = reinterpret_cast<const base::u8 *>(data->data());
-        return ExportOutput{base::Vec<base::u8>(bytes, bytes + data->size()), {}};
+        if (!data) return loia::Unexpected(loia::move(data.error()));
+        const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
+        return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
     }
     const auto cancelled_poll = [&]() -> bool { return options.capture.cancelled && (*options.capture.cancelled)(); };
     muse::io::WriteBudget budget;
@@ -458,11 +458,11 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         budget.working = default_score_capture_working_bytes(*budget.output);
     }
     muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> base::Unexpected<Error> {
+    const auto stopped = [&]() -> loia::Unexpected<Error> {
         if (budget.callback_error) std::rethrow_exception(budget.callback_error);
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return base::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
-        return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
+            return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
     std::exception_ptr caught;
     try {
@@ -473,10 +473,10 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
             return result;
         }
         auto data = music::export_native_score(**impl_->engine->context, impl_->project, name, backend);
-        if (!data) return base::Unexpected(base::move(data.error()));
+        if (!data) return loia::Unexpected(loia::move(data.error()));
         if (!budget.poll() || !budget.output_size(data->size())) return stopped();
-        const auto *bytes = reinterpret_cast<const base::u8 *>(data->data());
-        return ExportOutput{base::Vec<base::u8>(bytes, bytes + data->size()), {}};
+        const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
+        return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
     } catch (...) {
         caught = std::current_exception();
     }

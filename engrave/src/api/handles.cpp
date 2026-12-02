@@ -3,16 +3,16 @@
 #include <limits>
 #include <variant>
 
-#include <base/algo.h>
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
@@ -56,27 +56,27 @@ using mu::engraving::System;
 // No position: an object that is not in a measure at a track.
 constexpr int no_position = -1;
 
-base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
+loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
 
-base::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
-    const base::i64 num = value.numerator64();
-    const base::i64 den = value.denominator64();
+loia::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
+    const loia::i64 num = value.numerator64();
+    const loia::i64 den = value.denominator64();
     const auto low = std::numeric_limits<int>::min();
     const auto high = std::numeric_limits<int>::max();
-    if (den <= 0) return base::nullopt;
+    if (den <= 0) return loia::nullopt;
     if (num >= low && num <= high && den <= high) return Fraction{num, den};
 
     // Preserve existing representations when they fit; otherwise reduce the
     // exact terms so an equivalent representable address can still be returned.
-    const auto bits = static_cast<base::u64>(num);
-    const auto magnitude = num < 0 ? base::u64{0} - bits : bits;
-    const auto divisor = base::gcd(magnitude, static_cast<base::u64>(den));
+    const auto bits = static_cast<loia::u64>(num);
+    const auto magnitude = num < 0 ? loia::u64{0} - bits : bits;
+    const auto divisor = loia::gcd(magnitude, static_cast<loia::u64>(den));
     const auto reduced_num = magnitude / divisor;
-    const auto reduced_den = static_cast<base::u64>(den) / divisor;
-    const auto max_magnitude = static_cast<base::u64>(high) + (num < 0 ? 1u : 0u);
-    if (reduced_num > max_magnitude || reduced_den > static_cast<base::u64>(high)) return base::nullopt;
-    const auto signed_num = static_cast<base::i64>(reduced_num);
-    return Fraction{num < 0 ? -signed_num : signed_num, static_cast<base::i64>(reduced_den)};
+    const auto reduced_den = static_cast<loia::u64>(den) / divisor;
+    const auto max_magnitude = static_cast<loia::u64>(high) + (num < 0 ? 1u : 0u);
+    if (reduced_num > max_magnitude || reduced_den > static_cast<loia::u64>(high)) return loia::nullopt;
+    const auto signed_num = static_cast<loia::i64>(reduced_num);
+    return Fraction{num < 0 ? -signed_num : signed_num, static_cast<loia::i64>(reduced_den)};
 }
 
 template <typename Function>
@@ -146,7 +146,7 @@ bool in_score(MasterScore &master, const EngravingObject *object) {
     // source spanner even before a system exposes them through scan_elements.
     if (!top->is_spanner() || !top->score()) return false;
     const auto spanners = top->score()->spanner_list();
-    return base::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(top)) != spanners.end();
+    return loia::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(top)) != spanners.end();
 }
 
 namespace {
@@ -154,7 +154,7 @@ namespace {
 // The single-bit segment types an Address can name, with the token that names each.
 struct SegmentKind {
     SegmentType type;
-    base::StrView token;
+    loia::StrView token;
 };
 
 constexpr SegmentKind segment_kinds[] = {
@@ -180,14 +180,14 @@ constexpr SegmentKind segment_kinds[] = {
     {SegmentType::TIME_SIG_ANNOUNCE, "TimeSigAnnounce"},
 };
 
-SegmentType segment_type_of(base::StrView token) {
+SegmentType segment_type_of(loia::StrView token) {
     for (const SegmentKind &kind : segment_kinds) {
         if (kind.token == token) return kind.type;
     }
     return SegmentType::INVALID;
 }
 
-base::StrView segment_token(SegmentType type) {
+loia::StrView segment_token(SegmentType type) {
     for (const SegmentKind &kind : segment_kinds) {
         if (kind.type == type) return kind.token;
     }
@@ -195,11 +195,11 @@ base::StrView segment_token(SegmentType type) {
 }
 
 template <typename Items>
-Result<Resolved> resolve_at(const Items &items, base::i32 index, base::StrView what) {
-    if (index < 0 || static_cast<base::usize>(index) >= items.size()) {
-        return fail(ErrorCode::STALE_HANDLE, base::format("no {} at index {}", what, index));
+Result<Resolved> resolve_at(const Items &items, loia::i32 index, loia::StrView what) {
+    if (index < 0 || static_cast<loia::usize>(index) >= items.size()) {
+        return fail(ErrorCode::STALE_HANDLE, loia::format("no {} at index {}", what, index));
     }
-    return Resolved{items[static_cast<base::usize>(index)], false};
+    return Resolved{items[static_cast<loia::usize>(index)], false};
 }
 
 } // namespace
@@ -259,7 +259,7 @@ IdClass id_class(const EngravingObject &object) {
         if (!score) return IdClass::SESSION;
         if (mu::engraving::to_spanner(&object)->anchor() == Spanner::Anchor::NOTE) return IdClass::PERSISTED;
         const auto spanners = score->spanner_list();
-        const auto found = base::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(&object));
+        const auto found = loia::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(&object));
         return found == spanners.end() ? IdClass::SESSION : IdClass::PERSISTED;
     }
     // A spanner segment is rebuilt by layout from its spanner.
@@ -337,14 +337,14 @@ void assign_missing_ids(MasterScore &master) {
     if (initial) initialize_membership(master);
 }
 
-base::Vec<EngravingObject *> document_objects(MasterScore &master) {
-    base::Vec<EngravingObject *> objects;
+loia::Vec<EngravingObject *> document_objects(MasterScore &master) {
+    loia::Vec<EngravingObject *> objects;
     for_each_object(master, [&objects](EngravingObject &object) { objects.push_back(&object); });
     return objects;
 }
 
-base::Vec<LiveId> live_ids(MasterScore &master) {
-    base::Vec<LiveId> ids;
+loia::Vec<LiveId> live_ids(MasterScore &master) {
+    loia::Vec<LiveId> ids;
     for_each_object(master, [&master, &ids](EngravingObject &object) {
         if (!takes_id(object)) return;
         const mu::engraving::EID eid = object.eid();
@@ -352,24 +352,24 @@ base::Vec<LiveId> live_ids(MasterScore &master) {
             ids.push_back(
                 {from_engine(eid), &object, master.eid_register()->id_state(master.eid_register()->handle_of(&object).slot).placement});
     });
-    base::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    loia::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
     return ids;
 }
 
-IdDiff diff_ids(base::Span<const LiveId> before, base::Span<const LiveId> after) {
-    const auto contains = [](base::Span<const LiveId> ids, ElementId id) {
+IdDiff diff_ids(loia::Span<const LiveId> before, loia::Span<const LiveId> after) {
+    const auto contains = [](loia::Span<const LiveId> ids, ElementId id) {
         const auto it =
-            base::lower_bound(ids.begin(), ids.end(), id, [](const LiveId &entry, const ElementId &target) { return entry.id < target; });
+            loia::lower_bound(ids.begin(), ids.end(), id, [](const LiveId &entry, const ElementId &target) { return entry.id < target; });
         return it != ids.end() && it->id == id;
     };
-    base::Vec<base::Pair<Placement, base::usize>> appeared;
+    loia::Vec<loia::Pair<Placement, loia::usize>> appeared;
     for (const auto &entry : after)
         if (!contains(before, entry.id)) appeared.emplace_back(entry.placement, 0);
-    base::sort(appeared.begin(), appeared.end());
+    loia::sort(appeared.begin(), appeared.end());
     for (auto it = appeared.begin(); it != appeared.end();) {
-        const auto end = base::upper_bound(it, appeared.end(), it->first,
+        const auto end = loia::upper_bound(it, appeared.end(), it->first,
                                            [](const auto &placement, const auto &entry) { return placement < entry.first; });
-        it->second = static_cast<base::usize>(end - it);
+        it->second = static_cast<loia::usize>(end - it);
         it = end;
     }
 
@@ -379,7 +379,7 @@ IdDiff diff_ids(base::Span<const LiveId> before, base::Span<const LiveId> after)
     }
     for (const LiveId &entry : before) {
         if (contains(after, entry.id)) continue;
-        auto count = base::lower_bound(appeared.begin(), appeared.end(), entry.placement,
+        auto count = loia::lower_bound(appeared.begin(), appeared.end(), entry.placement,
                                        [](const auto &item, const auto &placement) { return item.first < placement; });
         if (entry.placement.track == no_position || count == appeared.end() || count->first != entry.placement || count->second == 0) {
             diff.removed.push_back(entry.id);
@@ -388,22 +388,22 @@ IdDiff diff_ids(base::Span<const LiveId> before, base::Span<const LiveId> after)
             diff.replaced.push_back(entry.id);
         }
     }
-    base::sort(diff.created.begin(), diff.created.end());
-    base::sort(diff.removed.begin(), diff.removed.end());
-    base::sort(diff.replaced.begin(), diff.replaced.end());
+    loia::sort(diff.created.begin(), diff.created.end());
+    loia::sort(diff.removed.begin(), diff.removed.end());
+    loia::sort(diff.replaced.begin(), diff.replaced.end());
     return diff;
 }
 
 IdDiff batch_id_diff(MasterScore &master) {
     auto &registry = *master.eid_register();
-    base::Vec<LiveId> before, after;
+    loia::Vec<LiveId> before, after;
     for (const auto &initial : registry.touched_slots()) {
         if (initial.published && initial.eid.is_valid()) before.push_back({from_engine(initial.eid), nullptr, initial.placement});
         const auto current = registry.id_state(initial.index);
         if (current.published && current.eid.is_valid()) after.push_back({from_engine(current.eid), nullptr, current.placement});
     }
-    base::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
-    base::sort(after.begin(), after.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    loia::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    loia::sort(after.begin(), after.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
     return diff_ids(before.as_span(), after.as_span());
 }
 
@@ -411,10 +411,10 @@ Result<Resolved> resolve(MasterScore &master, const ElementId &id) {
     const mu::engraving::EID eid = to_engine(id);
     auto &registry = *master.eid_register();
     const auto handle = registry.handle_from_eid(eid);
-    if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, base::format("no element has id {}", to_string(id)));
+    if (!handle.is_valid()) return fail(ErrorCode::NOT_FOUND, loia::format("no element has id {}", to_string(id)));
     EngravingObject *object = registry.live_item(handle);
     if (!object || !registry.published(handle)) {
-        return fail(ErrorCode::STALE_HANDLE, base::format("the element with id {} is not part of the score", to_string(id)));
+        return fail(ErrorCode::STALE_HANDLE, loia::format("the element with id {} is not part of the score", to_string(id)));
     }
     return Resolved{object, true};
 }
@@ -429,29 +429,29 @@ ScoreSel selection_of(const Score &score) {
 Result<Score *> select_score(MasterScore &master, const ScoreSel &selection) {
     if (!selection.excerpt) return &master;
     const Result<Resolved> found = resolve(master, *selection.excerpt);
-    if (!found) return base::Unexpected(found.error());
+    if (!found) return loia::Unexpected(found.error());
     if (found->object->type() != ElementType::SCORE) {
-        return base::Unexpected(
-            Error{ErrorCode::INVALID_ARGUMENT, base::format("the selection names a {}, not a score", found->object->type_name())});
+        return loia::Unexpected(
+            Error{ErrorCode::INVALID_ARGUMENT, loia::format("the selection names a {}, not a score", found->object->type_name())});
     }
     return mu::engraving::to_score(found->object);
 }
 
-base::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value) {
-    if (value.den <= 0) return base::nullopt;
-    // Taking the remainder first keeps INT64_MIN out of base::gcd.
-    const auto divisor = base::gcd(value.num % value.den, value.den);
+loia::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value) {
+    if (value.den <= 0) return loia::nullopt;
+    // Taking the remainder first keeps INT64_MIN out of loia::gcd.
+    const auto divisor = loia::gcd(value.num % value.den, value.den);
     value.num /= divisor;
     value.den /= divisor;
     if (value.num < std::numeric_limits<int>::min() || value.num > std::numeric_limits<int>::max() ||
         value.den > std::numeric_limits<int>::max())
-        return base::nullopt;
+        return loia::nullopt;
     return mu::engraving::Fraction(static_cast<int>(value.num), static_cast<int>(value.den));
 }
 
 Result<void> validate_segment_address(const SegmentAddress &address) {
     if (segment_type_of(address.kind) == SegmentType::INVALID)
-        return fail(ErrorCode::INVALID_ARGUMENT, base::format("'{}' is not a segment type", address.kind));
+        return fail(ErrorCode::INVALID_ARGUMENT, loia::format("'{}' is not a segment type", address.kind));
     const Fraction &tick = address.tick;
     if (tick.num < std::numeric_limits<int>::min() || tick.num > std::numeric_limits<int>::max() || tick.den <= 0 ||
         tick.den > std::numeric_limits<int>::max()) {
@@ -462,7 +462,7 @@ Result<void> validate_segment_address(const SegmentAddress &address) {
 
 Result<Measure *> segment_measure(MasterScore &master, const SegmentAddress &address) {
     const auto measure = resolve(master, address.measure);
-    if (!measure) return base::Unexpected(measure.error());
+    if (!measure) return loia::Unexpected(measure.error());
     if (!measure->object->is_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "a segment address names a measure");
     return mu::engraving::to_measure(measure->object);
 }
@@ -488,24 +488,24 @@ Segment *find_segment(Measure &measure, const SegmentAddress &address, bool *amb
 }
 
 Error missing_segment(const SegmentAddress &address) {
-    return {ErrorCode::STALE_HANDLE, base::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
+    return {ErrorCode::STALE_HANDLE, loia::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
 }
 
 Result<Resolved> resolve(MasterScore &master, const Address &address) {
     return std::visit(
         [&master](const auto &value) -> Result<Resolved> {
-            using T = base::decay_t<decltype(value)>;
-            if constexpr (base::SameAs<T, SegmentAddress>) {
+            using T = loia::decay_t<decltype(value)>;
+            if constexpr (loia::SameAs<T, SegmentAddress>) {
                 const auto measure = segment_measure(master, value);
-                if (!measure) return base::Unexpected(measure.error());
-                if (auto valid = validate_segment_address(value); !valid) return base::Unexpected(valid.error());
+                if (!measure) return loia::Unexpected(measure.error());
+                if (auto valid = validate_segment_address(value); !valid) return loia::Unexpected(valid.error());
                 if (auto *segment = find_segment(**measure, value)) return Resolved{segment, id_class(*segment) != IdClass::LAYOUT};
-                return base::Unexpected(missing_segment(value));
-            } else if constexpr (base::SameAs<T, PageAddress>) {
+                return loia::Unexpected(missing_segment(value));
+            } else if constexpr (loia::SameAs<T, PageAddress>) {
                 const Result<Score *> selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                 return resolve_at((*selected)->pages(), value.index, "page");
-            } else if constexpr (base::SameAs<T, SystemAddress>) {
+            } else if constexpr (loia::SameAs<T, SystemAddress>) {
                 const Result<Score *> selected = select_score(master, value.score);
                 if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                 const Result<Resolved> page = resolve_at((*selected)->pages(), value.page, "page");
@@ -523,15 +523,15 @@ Result<Resolved> resolve(MasterScore &master, const Address &address) {
         address);
 }
 
-base::Optional<Address> address_of(const EngravingObject &object) {
+loia::Optional<Address> address_of(const EngravingObject &object) {
     if (object.type() == ElementType::SEGMENT) {
         const auto &segment = static_cast<const Segment &>(object);
         const Measure *measure = segment.measure();
-        if (!measure || !measure->eid().is_valid()) return base::nullopt;
+        if (!measure || !measure->eid().is_valid()) return loia::nullopt;
         SegmentAddress address;
         address.measure = from_engine(measure->eid());
         const auto tick = address_tick(segment.tick());
-        if (!tick) return base::nullopt;
+        if (!tick) return loia::nullopt;
         address.tick = *tick;
         address.kind = segment_token(segment.segment_type());
         return Address{address};
@@ -539,51 +539,51 @@ base::Optional<Address> address_of(const EngravingObject &object) {
     if (object.type() == ElementType::PAGE) {
         const auto &page = static_cast<const Page &>(object);
         Score *score = page.score();
-        if (!score) return base::nullopt;
+        if (!score) return loia::nullopt;
         PageAddress address;
         address.score = selection_of(*score);
-        address.index = static_cast<base::i32>(score->page_idx(&page));
+        address.index = static_cast<loia::i32>(score->page_idx(&page));
         return Address{address};
     }
     if (object.type() == ElementType::SYSTEM) {
         const auto &system = static_cast<const System &>(object);
         Score *score = system.score();
         const Page *page = system.page();
-        if (!score || !page) return base::nullopt;
+        if (!score || !page) return loia::nullopt;
         SystemAddress address;
         address.score = selection_of(*score);
-        address.page = static_cast<base::i32>(score->page_idx(page));
+        address.page = static_cast<loia::i32>(score->page_idx(page));
         const auto &systems = page->systems();
-        const auto index = base::find(systems.begin(), systems.end(), &system);
-        if (index == systems.end()) return base::nullopt;
-        address.index = static_cast<base::i32>(index - systems.begin());
+        const auto index = loia::find(systems.begin(), systems.end(), &system);
+        if (index == systems.end()) return loia::nullopt;
+        address.index = static_cast<loia::i32>(index - systems.begin());
         return Address{address};
     }
     if (object.is_spanner_segment()) {
         const auto &segment = static_cast<const mu::engraving::SpannerSegment &>(object);
         const Spanner *spanner = segment.spanner();
-        if (!spanner || !spanner->eid().is_valid()) return base::nullopt;
+        if (!spanner || !spanner->eid().is_valid()) return loia::nullopt;
         const auto &segments = spanner->spanner_segments();
-        const auto index = base::find(segments.begin(), segments.end(), &segment);
-        if (index == segments.end()) return base::nullopt;
+        const auto index = loia::find(segments.begin(), segments.end(), &segment);
+        if (index == segments.end()) return loia::nullopt;
         SpannerSegmentAddress address;
         address.spanner = from_engine(spanner->eid());
-        address.index = static_cast<base::i32>(index - segments.begin());
+        address.index = static_cast<loia::i32>(index - segments.begin());
         return Address{address};
     }
-    return base::nullopt;
+    return loia::nullopt;
 }
 
-base::Vec<Diagnostic> id_repairs(MasterScore &master) {
+loia::Vec<Diagnostic> id_repairs(MasterScore &master) {
     const mu::engraving::EIDRepairCount repairs = master.eid_register()->repairs();
-    base::Vec<Diagnostic> diagnostics;
+    loia::Vec<Diagnostic> diagnostics;
     if (repairs.malformed > 0) {
         diagnostics.push_back({Severity::WARNING,
-                               base::format("{} element id(s) were malformed and ignored; those elements got new ids", repairs.malformed)});
+                               loia::format("{} element id(s) were malformed and ignored; those elements got new ids", repairs.malformed)});
     }
     if (repairs.duplicate > 0) {
         diagnostics.push_back(
-            {Severity::WARNING, base::format("{} element(s) shared an id with another; each got a new id", repairs.duplicate)});
+            {Severity::WARNING, loia::format("{} element(s) shared an id with another; each got a new id", repairs.duplicate)});
     }
     return diagnostics;
 }

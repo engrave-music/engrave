@@ -1,14 +1,14 @@
 #include <string_view>
 
-#include <base/box.h>
-#include <base/expected.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/utility.h>
-#include <base/vec.h>
 #include <gtest/gtest.h>
+#include <loia/box.h>
+#include <loia/expected.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/tests/core_test_env.h"
 #include "engrave/tests/read_test_fixture.h"
@@ -19,20 +19,20 @@
 namespace {
 using namespace engrave;
 
-using Prop = base::Pair<base::String, Value>;
+using Prop = loia::Pair<loia::String, Value>;
 
 template <typename... Args>
 Batch make_batch(Args &&...ops) {
-    return Batch{.ops = base::Vec<Op>::of(Op(base::forward<Args>(ops))...)};
+    return Batch{.ops = loia::Vec<Op>::of(Op(loia::forward<Args>(ops))...)};
 }
 
 template <typename... Args>
-base::Vec<Prop> make_props(Args &&...props) {
-    return base::Vec<Prop>::of(base::forward<Args>(props)...);
+loia::Vec<Prop> make_props(Args &&...props) {
+    return loia::Vec<Prop>::of(loia::forward<Args>(props)...);
 }
 
-Result<base::Box<Document>> open_fixture(std::string_view xml) {
-    return test::core_env().engine->open(base::as_bytes(base::Span<const char>(xml.data(), xml.size())));
+Result<loia::Box<Document>> open_fixture(std::string_view xml) {
+    return test::core_env().engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
 }
 
 void expect_fraction(Fraction fraction, std::int64_t num, std::int64_t den) {
@@ -302,7 +302,7 @@ TEST(MusicRead, MarksRespectStaffVoiceAndExcerptSelections) {
     const auto all = (*document)->read_music({});
     ASSERT_TRUE(all) << all.error().message.c_str();
     EXPECT_EQ(system_count(all->measures.front()), 2);
-    const auto voice = (*document)->read_music({.staves = base::Vec<int>::of(0), .voices = base::Vec<int>::of(1)});
+    const auto voice = (*document)->read_music({.staves = loia::Vec<int>::of(0), .voices = loia::Vec<int>::of(1)});
     ASSERT_TRUE(voice) << voice.error().message.c_str();
     const auto &bar = voice->measures.front();
     EXPECT_EQ(system_count(bar), 2);
@@ -314,10 +314,10 @@ TEST(MusicRead, MarksRespectStaffVoiceAndExcerptSelections) {
     ASSERT_NE(sfz, nullptr);
     EXPECT_EQ(sfz->scope, MarkScope::VOICE);
     EXPECT_EQ(sfz->voice, 1);
-    const auto principal = (*document)->read_music({.voices = base::Vec<int>::of(0)});
+    const auto principal = (*document)->read_music({.voices = loia::Vec<int>::of(0)});
     ASSERT_TRUE(principal) << principal.error().message.c_str();
     EXPECT_EQ(find_mark(principal->measures.front(), "B_b"), nullptr);
-    const auto lower = (*document)->read_music({.staves = base::Vec<int>::of(1), .voices = base::Vec<int>::of(1)});
+    const auto lower = (*document)->read_music({.staves = loia::Vec<int>::of(1), .voices = loia::Vec<int>::of(1)});
     ASSERT_TRUE(lower) << lower.error().message.c_str();
     EXPECT_EQ(system_count(lower->measures.front()), 2);
     EXPECT_NE(find_mark(lower->measures.front(), "B_h"), nullptr);
@@ -330,7 +330,7 @@ TEST(MusicRead, MarksRespectStaffVoiceAndExcerptSelections) {
     }
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
-    const auto edit = (*document)->edit(make_batch(GenerateExcerpts{base::Vec<Ref>::of(Ref{outline->parts[1].id})}));
+    const auto edit = (*document)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{outline->parts[1].id})}));
     ASSERT_TRUE(edit) << edit.error().message.c_str();
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
     const auto after = (*document)->outline();
@@ -358,7 +358,7 @@ TEST(MusicRead, ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave) {
     EXPECT_EQ(find_mark(bar, "C_A"), nullptr);
     EXPECT_EQ(std::get<HarmonyMark>(find_mark(bar, "C_B")->payload).text, "G7");
     const auto signature = [](const MeasureMusic &measure, std::string_view kind) -> const SignatureInfo * {
-        const auto found = std::ranges::find(measure.signature_changes, base::String(base::StrView(kind)), &SignatureInfo::type);
+        const auto found = std::ranges::find(measure.signature_changes, loia::String(loia::StrView(kind)), &SignatureInfo::type);
         return found == measure.signature_changes.end() ? nullptr : &*found;
     };
     for (auto kind : {"TimeSig", "KeySig", "Tempo"}) {
@@ -367,10 +367,10 @@ TEST(MusicRead, ReturnedMarkIdsTargetTheirOwnObjectsAcrossNativeSave) {
     }
     const auto edited = (*document)->edit(make_batch(
         SetProperty{*signature(bar, "TimeSig")->id, "timesig", Fraction{2, 2}}, SetProperty{*signature(bar, "KeySig")->id, "concertKey", 3},
-        SetProperty{*signature(bar, "Tempo")->id, "tempo", 2.5}, SetProperty{mark_id("B_G"), "text", base::String("sostenuto")},
-        SetProperty{mark_id("B_T"), "text", base::String("shine")}, SetProperty{mark_id("B_F"), "text", base::String("B")},
-        SetProperty{mark_id("B_H"), "text", base::String("cantabile")}, SetProperty{mark_id("B_J"), "DYNAMIC_TYPE", Enum{"f"}},
-        SetProperty{mark_id("B_I"), "text", base::String("Dm7")}, SetProperty{mark_id("C_B"), "text", base::String("A7")},
+        SetProperty{*signature(bar, "Tempo")->id, "tempo", 2.5}, SetProperty{mark_id("B_G"), "text", loia::String("sostenuto")},
+        SetProperty{mark_id("B_T"), "text", loia::String("shine")}, SetProperty{mark_id("B_F"), "text", loia::String("B")},
+        SetProperty{mark_id("B_H"), "text", loia::String("cantabile")}, SetProperty{mark_id("B_J"), "DYNAMIC_TYPE", Enum{"f"}},
+        SetProperty{mark_id("B_I"), "text", loia::String("Dm7")}, SetProperty{mark_id("C_B"), "text", loia::String("A7")},
         Remove{mark_id("B_K")}, Remove{mark_id("B_Q")}));
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
@@ -437,7 +437,7 @@ TEST(MusicRead, LinkedAndGeneratedCopiesDoNotCreateEditableMarkings) {
     generated->set_plain_text(muse::String(u"layout copy"));
     generated->set_generated(true);
     mu::engraving::to_segment(staff_text->ownership_parent())->add(generated);
-    base::ignore = generated->assign_new_eid();
+    loia::ignore = generated->assign_new_eid();
 
     const auto window = (*document)->read_music({});
     ASSERT_TRUE(window) << window.error().message.c_str();
@@ -491,11 +491,11 @@ TEST(MusicRead, VoiceAssignmentsCoverSelectedTracksAcrossThePart) {
     };
 
     const auto cases =
-        base::Vec<Case>::of(Case{{.staves = base::Vec<int>::of(0)}, true, true}, Case{{.staves = base::Vec<int>::of(1)}, false, false},
-                            Case{{.staves = base::Vec<int>::of(0), .voices = base::Vec<int>::of(0)}, true, false},
-                            Case{{.staves = base::Vec<int>::of(0), .voices = base::Vec<int>::of(1)}, true, true},
-                            Case{{.staves = base::Vec<int>::of(1), .voices = base::Vec<int>::of(1)}, false, false},
-                            Case{{.staves = base::Vec<int>::of(0, 1)}, true, true});
+        loia::Vec<Case>::of(Case{{.staves = loia::Vec<int>::of(0)}, true, true}, Case{{.staves = loia::Vec<int>::of(1)}, false, false},
+                            Case{{.staves = loia::Vec<int>::of(0), .voices = loia::Vec<int>::of(0)}, true, false},
+                            Case{{.staves = loia::Vec<int>::of(0), .voices = loia::Vec<int>::of(1)}, true, true},
+                            Case{{.staves = loia::Vec<int>::of(1), .voices = loia::Vec<int>::of(1)}, false, false},
+                            Case{{.staves = loia::Vec<int>::of(0, 1)}, true, true});
     for (const auto &test : cases) {
         const auto window = (*document)->read_music(test.range);
         ASSERT_TRUE(window) << window.error().message.c_str();
@@ -541,13 +541,13 @@ TEST(MusicRead, LinkedStaffMarkingsRetainTheirOwnIdsAndAttachments) {
     copy->link_to(original);
     const auto copy_id = from_engine(copy->assign_new_eid());
 
-    const auto combined = (*document)->read_music({.staves = base::Vec<int>::of(0, 1)});
+    const auto combined = (*document)->read_music({.staves = loia::Vec<int>::of(0, 1)});
     ASSERT_TRUE(combined) << combined.error().message.c_str();
     for (int staff = 0; staff < 2; ++staff) {
-        const auto single = (*document)->read_music({.staves = base::Vec<int>::of(staff)});
+        const auto single = (*document)->read_music({.staves = loia::Vec<int>::of(staff)});
         ASSERT_TRUE(single) << single.error().message.c_str();
         EXPECT_NE(find_mark(single->measures.front(), "A_A"), nullptr);
-        EXPECT_EQ(std::ranges::find(single->measures.front().markings, base::Optional<ElementId>(copy_id), &MarkMusic::id),
+        EXPECT_EQ(std::ranges::find(single->measures.front().markings, loia::Optional<ElementId>(copy_id), &MarkMusic::id),
                   single->measures.front().markings.end());
         const auto event = element_id_from_string(staff == 0 ? "B_A" : "C_A");
         const auto ids = staff == 0 ? std::array{"B_B", "B_C", "A_I"} : std::array{"C_B", "C_C", "A_J"};
@@ -587,7 +587,7 @@ TEST(MusicRead, LinkedSystemTextCopiesConsumeTheScanBudget) {
         copy->set_track(mu::engraving::staff2track(1));
         segment->add(copy);
         copy->link_to(original);
-        base::ignore = copy->assign_new_eid();
+        loia::ignore = copy->assign_new_eid();
         if (i == 1) {
             const auto small = (*document)->read_music({});
             ASSERT_TRUE(small) << small.error().message.c_str();
@@ -676,7 +676,7 @@ TEST(MusicRead, MidScoreContextAndExactNotatedEvents) {
     EXPECT_EQ(read_test::ItemLayoutSpy::count, 0u);
     EXPECT_EQ((*document)->revision(), revision);
     EXPECT_EQ(window->revision, revision);
-    EXPECT_EQ((*document)->outline()->pages, base::nullopt);
+    EXPECT_EQ((*document)->outline()->pages, loia::nullopt);
 
     ASSERT_EQ(pickup->measures.size(), 1u);
     EXPECT_TRUE(pickup->measures[0].repeat_start);
@@ -725,8 +725,8 @@ TEST(MusicRead, MidScoreContextAndExactNotatedEvents) {
     expect_fraction(events[1].offset, 1, 8);
     expect_fraction(events[1].written_duration, 1, 8);
     expect_fraction(events[1].elapsed_duration, 1, 12);
-    EXPECT_EQ(events[1].tuplet_path, base::Vec<ElementId>::of(tuplet.id));
-    EXPECT_EQ(events[2].tuplet_path, base::Vec<ElementId>::of(tuplet.id));
+    EXPECT_EQ(events[1].tuplet_path, loia::Vec<ElementId>::of(tuplet.id));
+    EXPECT_EQ(events[2].tuplet_path, loia::Vec<ElementId>::of(tuplet.id));
     expect_fraction(events[2].offset, 5, 24);
     EXPECT_FALSE(std::get<RestMusic>(events[2].body).measure_rest);
     const auto &flat = std::get<PitchedNote>(std::get<ChordMusic>(events[1].body).notes[0].pitch);
@@ -765,7 +765,7 @@ TEST(MusicRead, UnmappedPercussionKeysSurviveReadback) {
             EXPECT_EQ(drum.kit_name, "Custom low drum");
         } else {
             EXPECT_EQ(drum.key, 72);
-            EXPECT_EQ(drum.kit_name, base::nullopt);
+            EXPECT_EQ(drum.kit_name, loia::nullopt);
         }
     }
     EXPECT_NE(std::get<DrumNote>(chord.notes[0].pitch).key, std::get<DrumNote>(chord.notes[1].pitch).key);
@@ -818,8 +818,8 @@ TEST(MusicRead, OverlappingSpansRetainEndpointsInLinkedPart) {
     const auto next = second->measures[0].voices[0].events[0].id;
     const auto edits =
         (*document)->edit(make_batch(AddSpannerToBarEnd{"Ottava", start, {bars[2].id}, {}}, AddSpanner{"Slur", start, next, {}},
-                                     AddVolta{bars[1].id, bars[1].id, base::Vec<int>::of(1, 2), false},
-                                     GenerateExcerpts{base::Vec<Ref>::of(Ref{outline->parts[0].id})}),
+                                     AddVolta{bars[1].id, bars[1].id, loia::Vec<int>::of(1, 2), false},
+                                     GenerateExcerpts{loia::Vec<Ref>::of(Ref{outline->parts[0].id})}),
                           EditOptions{});
     ASSERT_TRUE(edits) << edits.error().message.c_str();
     ASSERT_FALSE(edits->rejection) << edits->rejection->error.message.c_str();
@@ -830,7 +830,7 @@ TEST(MusicRead, OverlappingSpansRetainEndpointsInLinkedPart) {
     const auto part_window = (*document)->read_music({.score = excerpt, .first_measure = 1});
     ASSERT_TRUE(master_window) << master_window.error().message.c_str();
     ASSERT_TRUE(part_window) << part_window.error().message.c_str();
-    const auto secondary = (*document)->read_music({.first_measure = 1, .voices = base::Vec<int>::of(1)});
+    const auto secondary = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(1)});
     ASSERT_TRUE(secondary) << secondary.error().message.c_str();
     ASSERT_EQ(secondary->spanners.size(), 1u);
     EXPECT_EQ(secondary->spanners[0].type, "Ottava");
@@ -839,7 +839,7 @@ TEST(MusicRead, OverlappingSpansRetainEndpointsInLinkedPart) {
         const auto &score_bars = window == &*master_window ? bars : part_bars;
         ASSERT_EQ(window->voltas.size(), 1u);
         const auto &volta = window->voltas[0];
-        EXPECT_EQ(volta.endings, base::Vec<int>::of(1, 2));
+        EXPECT_EQ(volta.endings, loia::Vec<int>::of(1, 2));
         EXPECT_FALSE(volta.closed);
         EXPECT_EQ(volta.span.start.measure, score_bars[1].id);
         EXPECT_EQ(volta.span.end.measure, score_bars[1].id);
@@ -853,7 +853,7 @@ TEST(MusicRead, OverlappingSpansRetainEndpointsInLinkedPart) {
         EXPECT_EQ(line->start.measure, score_bars[0].id);
         EXPECT_EQ(line->end.measure, score_bars[2].id);
         expect_fraction(line->end.offset, 3, 4);
-        const auto slur = std::ranges::find(window->spanners, base::String("Slur"), &SpanMusic::type);
+        const auto slur = std::ranges::find(window->spanners, loia::String("Slur"), &SpanMusic::type);
         ASSERT_NE(slur, window->spanners.end());
         EXPECT_EQ(slur->end_element, window->measures[0].voices[0].events[0].id);
         const auto &notes = std::get<ChordMusic>(window->measures[0].voices[0].events[0].body).notes;
@@ -951,7 +951,7 @@ TEST(MusicRead, HairpinSubtypes) {
                   1)
             << subtype;
     }
-    const auto slur = std::ranges::find(window->spanners, base::String("Slur"), &SpanMusic::type);
+    const auto slur = std::ranges::find(window->spanners, loia::String("Slur"), &SpanMusic::type);
     ASSERT_NE(slur, window->spanners.end());
     EXPECT_FALSE(slur->subtype);
 }
@@ -988,21 +988,21 @@ TEST(MusicRead, NoteOwnedLineCrossesAWindowWithoutEitherAnchor) {
     const auto start = full->measures[0].voices[0].events[0].id;
     const auto end = full->measures[2].voices[0].events[0].id;
     const Batch batch = make_batch(
-        SetProperty{line.id, "GLISS_TYPE", Enum{"1"}}, SetProperty{line.id, "GLISS_TEXT", base::String("<i>glide</i>")},
+        SetProperty{line.id, "GLISS_TYPE", Enum{"1"}}, SetProperty{line.id, "GLISS_TEXT", loia::String("<i>glide</i>")},
         AddSpanner{"Slur", start, end, make_props(Prop{"up", Enum{"down"}})},
         AddSpanner{"HairPin", start, end,
-                   make_props(Prop{"hairpinCircledTip", true}, Prop{"beginText", base::String("grow")},
-                              Prop{"continueText", base::String("(grow)")})},
+                   make_props(Prop{"hairpinCircledTip", true}, Prop{"beginText", loia::String("grow")},
+                              Prop{"continueText", loia::String("(grow)")})},
         AddSpanner{"Ottava", start, end, make_props(Prop{"OTTAVA_TYPE", 2})},
         AddSpanner{"Trill", start, end, make_props(Prop{"TRILL_TYPE", 3})},
         AddSpanner{"Pedal", start, end,
-                   make_props(Prop{"beginText", base::String("<sym>keyboardPedalPed</sym>")},
-                              Prop{"continueText", base::String("<i>hold</i>")},
-                              Prop{"endText", base::String("<sym>keyboardPedalUp</sym>")}, Prop{"beginHookType", Enum{"1"}},
+                   make_props(Prop{"beginText", loia::String("<sym>keyboardPedalPed</sym>")},
+                              Prop{"continueText", loia::String("<i>hold</i>")},
+                              Prop{"endText", loia::String("<sym>keyboardPedalUp</sym>")}, Prop{"beginHookType", Enum{"1"}},
                               Prop{"endHookType", Enum{"2"}})},
         AddSpanner{"TextLine", start, end,
-                   make_props(Prop{"beginText", base::String("<b>rit.</b>")}, Prop{"continueText", base::String("slow &amp; clear")},
-                              Prop{"endText", base::String("ord.")}, Prop{"beginHookType", Enum{"2"}}, Prop{"endHookType", Enum{"1"}})});
+                   make_props(Prop{"beginText", loia::String("<b>rit.</b>")}, Prop{"continueText", loia::String("slow &amp; clear")},
+                              Prop{"endText", loia::String("ord.")}, Prop{"beginHookType", Enum{"2"}}, Prop{"endHookType", Enum{"1"}})});
     const auto edit = (*document)->edit(batch);
     ASSERT_TRUE(edit) << edit.error().message.c_str();
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
@@ -1078,9 +1078,9 @@ constexpr SpelledPitch c4{StepName::C, 0, 4};
 constexpr SpelledPitch e4{StepName::E, 0, 4};
 constexpr SpelledPitch g4{StepName::G, 0, 4};
 
-Result<base::Box<Document>> reload(Document &document) {
+Result<loia::Box<Document>> reload(Document &document) {
     auto bytes = document.export_score({.format = Format::MSCZ});
-    if (!bytes) return base::Unexpected(base::move(bytes.error()));
+    if (!bytes) return loia::Unexpected(loia::move(bytes.error()));
     return test::core_env().engine->open(*bytes);
 }
 
@@ -1095,24 +1095,24 @@ TEST(MusicWrite, BarChecksFollowPickupAndMeasureBoundaries) {
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{outline->measures[0].id, {0, 1}},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{},
-                                                 PhraseEvent{{1, 1}, base::Vec<PhraseNote>::of(PhraseNote{e4})}, BarCheck{},
-                                                 PhraseEvent{{3, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})}, BarCheck{})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{},
+                                                 PhraseEvent{{1, 1}, loia::Vec<PhraseNote>::of(PhraseNote{e4})}, BarCheck{},
+                                                 PhraseEvent{{3, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})}, BarCheck{})}),
     };
     const auto written = (*document)->write_phrase(phrase);
     ASSERT_TRUE(written) << written.error().message.c_str();
     ASSERT_FALSE(written->rejection);
 
-    phrase.lanes[0].items = base::Vec<PhraseItem>::of(BarCheck{});
+    phrase.lanes[0].items = loia::Vec<PhraseItem>::of(BarCheck{});
     const auto bar_only = (*document)->write_phrase(phrase);
     ASSERT_FALSE(bar_only);
     EXPECT_EQ(bar_only.error().message, "lane 0: a lane needs at least one musical event or tuplet");
 
-    phrase.lanes[0].items = base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{},
-                                                      PhraseEvent{{0, 1}, base::Vec<PhraseNote>::of(PhraseNote{e4})});
+    phrase.lanes[0].items = loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{},
+                                                      PhraseEvent{{0, 1}, loia::Vec<PhraseNote>::of(PhraseNote{e4})});
     const auto bad_duration = (*document)->write_phrase(phrase);
     ASSERT_FALSE(bad_duration);
     EXPECT_TRUE(bad_duration.error().message.starts_with("lane 0, item 2: "));
@@ -1134,16 +1134,16 @@ TEST(MusicWrite, BarChecksUseTheStretchedStaffCursor) {
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     EXPECT_EQ(outline->measures[0].duration, (Fraction{1, 1}));
     Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{outline->measures[0].id, {0, 1}, 1, 1},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 1}, base::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 1}, loia::Vec<PhraseNote>::of(PhraseNote{c4})}, BarCheck{})}),
     };
     const auto halfway = (*document)->write_phrase(phrase);
     ASSERT_FALSE(halfway);
     EXPECT_EQ(halfway.error().message, "lane 0, item 1: bar check is not at a measure boundary");
 
-    phrase.lanes[0].items.insert(phrase.lanes[0].items.begin() + 1, PhraseEvent{{1, 1}, base::Vec<PhraseNote>::of(PhraseNote{e4})});
+    phrase.lanes[0].items.insert(phrase.lanes[0].items.begin() + 1, PhraseEvent{{1, 1}, loia::Vec<PhraseNote>::of(PhraseNote{e4})});
     const auto written = (*document)->write_phrase(phrase);
     ASSERT_TRUE(written) << written.error().message.c_str();
     ASSERT_FALSE(written->rejection) << written->rejection->error.message.c_str();
@@ -1156,23 +1156,23 @@ TEST(MusicWrite, PianoPhraseCrossesPickupAndMeterChangeWithSelectiveTies) {
     ASSERT_TRUE(source) << source.error().message.c_str();
     const auto &bars = source->measures;
     const Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{
                 {bars[0].id, {0, 1}},
                 PitchDomain::Concert,
-                base::Vec<PhraseItem>::of(
-                    PhraseEvent{{1, 2}, base::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{e4})},
-                    PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4}, PhraseNote{e4})}, PhraseEvent{{1, 8}},
+                loia::Vec<PhraseItem>::of(
+                    PhraseEvent{{1, 2}, loia::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{e4})},
+                    PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4}, PhraseNote{e4})}, PhraseEvent{{1, 8}},
                     PhraseEvent{{1, 2},
-                                base::Vec<PhraseNote>::of(PhraseNote{g4}),
+                                loia::Vec<PhraseNote>::of(PhraseNote{g4}),
                                 {},
-                                base::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, base::Vec<EntryPitch>::of(e4)})})},
+                                loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<EntryPitch>::of(e4)})})},
             PhraseLane{{bars[1].id, {1, 8}, 0, 1},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})})},
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})},
             PhraseLane{{bars[1].id, {1, 4}, 1, 0},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})}),
     };
     const auto revision = (*document)->revision();
     const auto written = (*document)->write_phrase(phrase, {.expected_revision = revision});
@@ -1232,15 +1232,15 @@ TEST(MusicWrite, ConcertAndWrittenEnharmonicsRoundTripOnClarinet) {
     constexpr SpelledPitch b_sharp{StepName::B, 1, 3};
     constexpr SpelledPitch c_flat{StepName::C, -1, 4};
     const Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{bar, {0, 1}},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{b_sharp})},
-                                                 PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c_flat})})},
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{b_sharp})},
+                                                 PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c_flat})})},
             PhraseLane{{bar, {1, 4}},
                        PitchDomain::Written,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{b_sharp})},
-                                                 PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c_flat})})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{b_sharp})},
+                                                 PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c_flat})})}),
     };
     const auto edit = (*document)->write_phrase(phrase);
     ASSERT_TRUE(edit) << edit.error().message.c_str();
@@ -1278,33 +1278,33 @@ TEST(MusicWrite, TupletMembersAndOrderedGracesSurviveNativeSave) {
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     const auto bar = outline->measures[1].id;
     const TupletGroup triplet{
-        .members = base::Vec<PhraseEvent>::of(
+        .members = loia::Vec<PhraseEvent>::of(
             PhraseEvent{{1, 8},
-                        base::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{g4}),
-                        base::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, base::Vec<EntryPitch>::of(e4)},
-                                                   PhraseGrace{GraceKind::Acciaccatura, {1, 16}, base::Vec<EntryPitch>::of(g4)}),
-                        base::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, base::Vec<EntryPitch>::of(c4)},
-                                                   PhraseGrace{GraceKind::Grace16After, {1, 16}, base::Vec<EntryPitch>::of(e4)})},
+                        loia::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{g4}),
+                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<EntryPitch>::of(e4)},
+                                                   PhraseGrace{GraceKind::Acciaccatura, {1, 16}, loia::Vec<EntryPitch>::of(g4)}),
+                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Grace8After, {1, 8}, loia::Vec<EntryPitch>::of(c4)},
+                                                   PhraseGrace{GraceKind::Grace16After, {1, 16}, loia::Vec<EntryPitch>::of(e4)})},
             PhraseEvent{{1, 8},
-                        base::Vec<PhraseNote>::of(PhraseNote{c4}),
-                        base::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, base::Vec<EntryPitch>::of(c4)})},
+                        loia::Vec<PhraseNote>::of(PhraseNote{c4}),
+                        loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<EntryPitch>::of(c4)})},
             PhraseEvent{{1, 8}}),
     };
     const auto edit = (*document)->write_phrase(
-        {.lanes = base::Vec<PhraseLane>::of(PhraseLane{{bar, {1, 8}}, PitchDomain::Concert, base::Vec<PhraseItem>::of(triplet)})});
+        {.lanes = loia::Vec<PhraseLane>::of(PhraseLane{{bar, {1, 8}}, PitchDomain::Concert, loia::Vec<PhraseItem>::of(triplet)})});
     ASSERT_TRUE(edit) << edit.error().message.c_str();
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
 
     auto reopened = reload(**document);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     for (auto *copy : {document->get(), reopened->get()}) {
-        const auto window = copy->read_music({.first_measure = 1, .staves = base::Vec<int>::of(0)});
+        const auto window = copy->read_music({.first_measure = 1, .staves = loia::Vec<int>::of(0)});
         ASSERT_TRUE(window) << window.error().message.c_str();
         ASSERT_EQ(window->tuplets.size(), 1u);
         const auto &events = window->measures[0].voices[0].events;
         ASSERT_GE(events.size(), 4u);
         for (std::size_t i = 1; i <= 3; ++i) {
-            EXPECT_EQ(events[i].tuplet_path, base::Vec<ElementId>::of(window->tuplets[0].id));
+            EXPECT_EQ(events[i].tuplet_path, loia::Vec<ElementId>::of(window->tuplets[0].id));
             expect_fraction(events[i].written_duration, 1, 8);
             expect_fraction(events[i].elapsed_duration, 1, 12);
         }
@@ -1336,10 +1336,10 @@ TEST(MusicWrite, CustomKitAcceptsKeysAndRejectsMixedPitches) {
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{outline->measures[0].id, {1, 4}},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{DrumKey{36}})})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{DrumKey{36}})})}),
     };
     const auto edit = (*document)->write_phrase(phrase);
     ASSERT_TRUE(edit) << edit.error().message.c_str();
@@ -1358,7 +1358,7 @@ TEST(MusicWrite, CustomKitAcceptsKeysAndRejectsMixedPitches) {
     read_test::expect_code(mixed, ErrorCode::INVALID_ARGUMENT, "mixed pitched and drum notes");
     ASSERT_FALSE(mixed);
     EXPECT_TRUE(mixed.error().message.contains("lane 0, item 0"));
-    notes = base::Vec<PhraseNote>::of(PhraseNote{DrumKey{72}});
+    notes = loia::Vec<PhraseNote>::of(PhraseNote{DrumKey{72}});
     const auto unmapped = (*document)->write_phrase(phrase);
     read_test::expect_code(unmapped, ErrorCode::INVALID_ARGUMENT, "unmapped kit key");
     EXPECT_EQ((*document)->revision(), revision);
@@ -1372,18 +1372,18 @@ TEST(MusicWrite, RejectionLeavesEarlierLanesUnchanged) {
     const auto pickup = outline->measures[0].id;
     const auto bar = outline->measures[1].id;
     const auto setup = (*document)->edit(
-        make_batch(EnterNotes{SegmentAddress{pickup, 1, 0, {1, 16}, "ChordRest"}, {1, 16}, base::Vec<Pitch>::of(Pitch{60})}));
+        make_batch(EnterNotes{SegmentAddress{pickup, 1, 0, {1, 16}, "ChordRest"}, {1, 16}, loia::Vec<Pitch>::of(Pitch{60})}));
     ASSERT_TRUE(setup) << setup.error().message.c_str();
     ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
     const PhraseLane bass{{bar, {0, 1}, 1, 0},
                           PitchDomain::Concert,
-                          base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c4})})};
+                          loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})};
     const auto revision = (*document)->revision();
     const Phrase runtime_failure{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             bass, PhraseLane{{pickup, {1, 16}},
                              PitchDomain::Concert,
-                             base::Vec<PhraseItem>::of(PhraseEvent{{1, 16}, base::Vec<PhraseNote>::of(PhraseNote{g4})})}),
+                             loia::Vec<PhraseItem>::of(PhraseEvent{{1, 16}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})}),
     };
     const auto rejected = (*document)->write_phrase(runtime_failure);
     ASSERT_TRUE(rejected) << rejected.error().message.c_str();
@@ -1396,11 +1396,11 @@ TEST(MusicWrite, RejectionLeavesEarlierLanesUnchanged) {
     EXPECT_EQ(chord_at(read_test::master_of(**document), {1, 8}, 4), nullptr);
 
     const Phrase validation_failure{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             bass, PhraseLane{{bar, {0, 1}},
                              PitchDomain::Concert,
-                             base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{g4})}, PhraseEvent{{1, 8}},
-                                                       PhraseEvent{{0, 1}, base::Vec<PhraseNote>::of(PhraseNote{c4})})}),
+                             loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{g4})}, PhraseEvent{{1, 8}},
+                                                       PhraseEvent{{0, 1}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})}),
     };
     const auto invalid = (*document)->write_phrase(validation_failure);
     read_test::expect_code(invalid, ErrorCode::INVALID_ARGUMENT, "late invalid duration");
@@ -1421,13 +1421,13 @@ TEST(MusicWrite, LinkedStaffLanesCannotOverlap) {
     const auto *original = master.find_cr({0, 1}, 0);
     ASSERT_NE(original, nullptr);
     const auto edit = (*document)->write_phrase(
-        {.lanes = base::Vec<PhraseLane>::of(
+        {.lanes = loia::Vec<PhraseLane>::of(
              PhraseLane{{bar, {0, 1}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
              PhraseLane{{bar, {0, 1}, 1, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})})})});
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})})});
     read_test::expect_code(edit, ErrorCode::INVALID_ARGUMENT, "overlapping linked tracks");
     ASSERT_FALSE(edit);
     EXPECT_TRUE(edit.error().message.contains("lane 1: the lane overlaps"));
@@ -1447,48 +1447,48 @@ TEST(MusicWrite, OverlapSweepReportsEarliestConflictingLaneInInputOrder) {
 
     // Nested intervals in reverse tick order: lane 1 overlaps lane 0 and lane 2; lane 1 is earliest in input order.
     const auto nested = (*document)->write_phrase(
-        {.lanes = base::Vec<PhraseLane>::of(
+        {.lanes = loia::Vec<PhraseLane>::of(
              PhraseLane{{bar, {2, 4}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
              PhraseLane{{bar, {0, 1}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{4, 4}, base::Vec<PhraseNote>::of(PhraseNote{e4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{4, 4}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})},
              PhraseLane{{bar, {1, 4}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})})})});
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})})});
     read_test::expect_code(nested, ErrorCode::INVALID_ARGUMENT, "nested reverse-tick overlap");
     ASSERT_FALSE(nested);
     EXPECT_TRUE(nested.error().message.contains("lane 1: the lane overlaps"));
 
     // Expired earlier lane [0, 1/4] precedes active overlap between lanes 1 and 2.
     const auto after_expired = (*document)->write_phrase(
-        {.lanes = base::Vec<PhraseLane>::of(
+        {.lanes = loia::Vec<PhraseLane>::of(
              PhraseLane{{bar, {0, 1}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
              PhraseLane{{bar, {2, 4}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{2, 4}, base::Vec<PhraseNote>::of(PhraseNote{e4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{2, 4}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})},
              PhraseLane{{bar, {3, 4}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})})})});
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})})});
     read_test::expect_code(after_expired, ErrorCode::INVALID_ARGUMENT, "overlap after expired lane");
     ASSERT_FALSE(after_expired);
     EXPECT_TRUE(after_expired.error().message.contains("lane 2: the lane overlaps"));
 
     // Earlier overlap between lanes 0 and 1 must be reported ahead of a later invalid lane 2.
     const auto before_invalid = (*document)->write_phrase(
-        {.lanes = base::Vec<PhraseLane>::of(
+        {.lanes = loia::Vec<PhraseLane>::of(
              PhraseLane{{bar, {0, 1}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
              PhraseLane{{bar, {0, 1}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{e4})})},
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{e4})})},
              PhraseLane{{bar, {2, 4}, 0, 0},
                         PitchDomain::Concert,
-                        base::Vec<PhraseItem>::of(PhraseEvent{{0, 1}, base::Vec<PhraseNote>::of(PhraseNote{g4})})})});
+                        loia::Vec<PhraseItem>::of(PhraseEvent{{0, 1}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})})});
     read_test::expect_code(before_invalid, ErrorCode::INVALID_ARGUMENT, "overlap before invalid lane");
     ASSERT_FALSE(before_invalid);
     EXPECT_TRUE(before_invalid.error().message.contains("lane 1: the lane overlaps"));
@@ -1514,20 +1514,20 @@ TEST(MusicWrite, RestSplitWithLyricsRejectsAtomically) {
         EXPECT_EQ(rest->lyrics().front()->plain_text().to_std_string(), "onset");
     };
     check_lyrics();
-    const auto attempts = base::Vec<PhraseLane>::of(
+    const auto attempts = loia::Vec<PhraseLane>::of(
         PhraseLane{{bars[1].id, {1, 4}},
                    PitchDomain::Concert,
-                   base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{g4})})},
+                   loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})},
         PhraseLane{{bars[1].id, {0, 1}},
                    PitchDomain::Concert,
-                   base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
-        PhraseLane{{bars[1].id, {0, 1}}, PitchDomain::Concert, base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, {}})});
+                   loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
+        PhraseLane{{bars[1].id, {0, 1}}, PitchDomain::Concert, loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, {}})});
     for (const auto &attempt : attempts) {
         const auto edit = (*document)->write_phrase(
-            {.lanes = base::Vec<PhraseLane>::of(
+            {.lanes = loia::Vec<PhraseLane>::of(
                  PhraseLane{{bars[0].id, {0, 1}},
                             PitchDomain::Concert,
-                            base::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                            loia::Vec<PhraseItem>::of(PhraseEvent{{1, 4}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
                  attempt)});
         ASSERT_TRUE(edit) << edit.error().message.c_str();
         ASSERT_TRUE(edit->rejection);
@@ -1543,19 +1543,19 @@ TEST(MusicWrite, BarEndHairpinKeepsTheAnchorVoice) {
     auto document = open_fixture(clarinet_fixture);
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto bar = (*document)->outline()->measures[1].id;
-    const auto secondary = (*document)->read_music({.first_measure = 1, .voices = base::Vec<int>::of(1)});
+    const auto secondary = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(1)});
     ASSERT_TRUE(secondary) << secondary.error().message.c_str();
     const auto start = secondary->measures[0].voices[0].events[0].id;
     const auto edit = (*document)->edit(
         make_batch(AddSpannerToBarEnd{"HairPin", start, {bar}, make_props(Prop{"voiceAssignment", Enum{"currentVoiceOnly"}})}));
     ASSERT_TRUE(edit) << edit.error().message.c_str();
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
-    const auto voice_two = (*document)->read_music({.first_measure = 1, .voices = base::Vec<int>::of(1)});
+    const auto voice_two = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(1)});
     ASSERT_TRUE(voice_two) << voice_two.error().message.c_str();
     ASSERT_EQ(voice_two->spanners.size(), 1u);
     EXPECT_EQ(voice_two->spanners[0].type, "HairPin");
     EXPECT_EQ(voice_two->spanners[0].start.voice, 1);
-    const auto voice_one = (*document)->read_music({.first_measure = 1, .voices = base::Vec<int>::of(0)});
+    const auto voice_one = (*document)->read_music({.first_measure = 1, .voices = loia::Vec<int>::of(0)});
     ASSERT_TRUE(voice_one) << voice_one.error().message.c_str();
     EXPECT_TRUE(voice_one->spanners.empty());
 }
@@ -1567,16 +1567,16 @@ TEST(MusicWrite, GraceDurationUsesAnExactNotatedFraction) {
     ASSERT_TRUE(pickup) << pickup.error().message.c_str();
     const auto principal = pickup->measures[0].voices[0].events[0].id;
     const auto revision = (*document)->revision();
-    const auto invalid_entries = base::Vec<GraceEntry>::of(GraceEntry{GraceKind::Acciaccatura, {1, 3}, base::Vec<Pitch>::of(Pitch{74})},
-                                                           GraceEntry{GraceKind::Acciaccatura, {1, 12}, base::Vec<Pitch>::of(Pitch{74})},
-                                                           GraceEntry{GraceKind::Grace16, {1, 4}, base::Vec<Pitch>::of(Pitch{74})});
+    const auto invalid_entries = loia::Vec<GraceEntry>::of(GraceEntry{GraceKind::Acciaccatura, {1, 3}, loia::Vec<Pitch>::of(Pitch{74})},
+                                                           GraceEntry{GraceKind::Acciaccatura, {1, 12}, loia::Vec<Pitch>::of(Pitch{74})},
+                                                           GraceEntry{GraceKind::Grace16, {1, 4}, loia::Vec<Pitch>::of(Pitch{74})});
     for (const auto &invalid : invalid_entries) {
         read_test::expect_code((*document)->edit(make_batch(AddGraceChord{principal, invalid})), ErrorCode::INVALID_ARGUMENT,
                                "invalid grace duration");
         EXPECT_EQ((*document)->revision(), revision);
     }
     const auto edit =
-        (*document)->edit(make_batch(AddGraceChord{principal, {GraceKind::Acciaccatura, {3, 256}, base::Vec<Pitch>::of(Pitch{74})}}));
+        (*document)->edit(make_batch(AddGraceChord{principal, {GraceKind::Acciaccatura, {3, 256}, loia::Vec<Pitch>::of(Pitch{74})}}));
     ASSERT_TRUE(edit) << edit.error().message.c_str();
     ASSERT_FALSE(edit->rejection) << edit->rejection->error.message.c_str();
     const auto music = (*document)->read_music({});
@@ -1593,10 +1593,10 @@ TEST(MusicWrite, StaleRevisionTakesPrecedenceOverInvalidLane) {
     const auto revision = (*document)->revision();
     const auto bar = (*document)->outline()->measures[0].id;
     const Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{bar, {0, 1}, -1, 0},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, base::Vec<PhraseNote>::of(PhraseNote{c4})})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 8}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})}),
     };
     read_test::expect_code((*document)->write_phrase(phrase), ErrorCode::INVALID_ARGUMENT, "invalid staff at the current revision");
     read_test::expect_code((*document)->write_phrase(phrase, {.expected_revision = revision + 1}), ErrorCode::REVISION_CONFLICT,
@@ -1621,10 +1621,10 @@ TEST(MusicWrite, APrincipalCannotSustainPastAnInternalInstrumentChange) {
     const auto bar = outline->measures[0].id;
     const auto revision = (*document)->revision();
     const auto result =
-        (*document)->write_phrase({.lanes = base::Vec<PhraseLane>::of(PhraseLane{
+        (*document)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(PhraseLane{
                                        {bar, {0, 1}},
                                        PitchDomain::Concert,
-                                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 2}, base::Vec<PhraseNote>::of(PhraseNote{c4})})})});
+                                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 2}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})})});
     read_test::expect_code(result, ErrorCode::INVALID_ARGUMENT, "instrument change inside a principal duration");
     ASSERT_FALSE(result);
     EXPECT_TRUE(result.error().message.contains("lane 0, item 0"));
@@ -1638,13 +1638,13 @@ TEST(MusicWrite, HugeFractionTermsAreRejectedBeforeComparingLanes) {
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     const auto bar = outline->measures[1].id;
     const Phrase phrase{
-        .lanes = base::Vec<PhraseLane>::of(
+        .lanes = loia::Vec<PhraseLane>::of(
             PhraseLane{{bar, {1073741823, 2147483647}},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 1024}, base::Vec<PhraseNote>::of(PhraseNote{c4})})},
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 1024}, loia::Vec<PhraseNote>::of(PhraseNote{c4})})},
             PhraseLane{{bar, {1610612735, 2147483647}},
                        PitchDomain::Concert,
-                       base::Vec<PhraseItem>::of(PhraseEvent{{1, 1024}, base::Vec<PhraseNote>::of(PhraseNote{g4})})}),
+                       loia::Vec<PhraseItem>::of(PhraseEvent{{1, 1024}, loia::Vec<PhraseNote>::of(PhraseNote{g4})})}),
     };
     const auto revision = (*document)->revision();
     const auto result = (*document)->write_phrase(phrase);

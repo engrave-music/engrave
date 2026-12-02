@@ -21,7 +21,7 @@
  */
 #include "fontfacedu.h"
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 using namespace muse::draw;
 
@@ -39,7 +39,7 @@ static const DummyGlyph &dummy_glyph() {
 }
 
 bool FontFaceDU::load(const FaceKey &key, FontData font_data, bool is_symbol_mode) {
-    return origin_.load(key, base::move(font_data), is_symbol_mode);
+    return origin_.load(key, loia::move(font_data), is_symbol_mode);
 }
 
 const FaceKey &FontFaceDU::key() const { return origin_.key(); }
@@ -60,9 +60,9 @@ f26dot6_t FontFaceDU::underline_pos() const { return origin_.underline_pos(); }
 
 f26dot6_t FontFaceDU::line_width() const { return origin_.line_width(); }
 
-base::Vec<ShapedGlyph> FontFaceDU::glyphs(const char32_t *text, int text_length) const {
-    base::Vec<ShapedGlyph> glyphs = origin_.glyphs(text, text_length);
-    base::Vec<ShapedGlyph> ret;
+loia::Vec<ShapedGlyph> FontFaceDU::glyphs(const char32_t *text, int text_length) const {
+    loia::Vec<ShapedGlyph> glyphs = origin_.glyphs(text, text_length);
+    loia::Vec<ShapedGlyph> ret;
     ret.reserve(glyphs.size());
     for (ShapedGlyph &gp : glyphs) {
         if (gp.idx == 0) {

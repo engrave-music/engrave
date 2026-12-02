@@ -1,14 +1,14 @@
 #include <engrave/describe.h>
 
-#include <base/algo.h>
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/pid_support.h"
 #include "engrave/src/api/state.h"
@@ -35,20 +35,20 @@ struct PidName {
 
 struct TypePids {
     const char *type;
-    base::usize first;
-    base::usize count;
+    loia::usize first;
+    loia::usize count;
 };
 
 #include "engrave/src/api/pid_support.generated.inc"
 
-const TypePids *find_type_row(base::StrView type) {
+const TypePids *find_type_row(loia::StrView type) {
     for (const TypePids &row : type_pids) {
-        if (base::StrView(row.type) == type) return &row;
+        if (loia::StrView(row.type) == type) return &row;
     }
     return nullptr;
 }
 
-base::StrView group_name(PropertyGroup group) {
+loia::StrView group_name(PropertyGroup group) {
     switch (group) {
         case PropertyGroup::POSITION: return "position";
         case PropertyGroup::TEXT: return "text";
@@ -62,13 +62,13 @@ template <typename Info>
 void fill_value_shape(Info &info, api::PType type) {
     info.kind = api::kind_of(type);
     info.unit = api::unit_of(type);
-    for (const base::StrView token : api::enum_tokens(type)) info.enum_tokens.emplace_back(token);
+    for (const loia::StrView token : api::enum_tokens(type)) info.enum_tokens.emplace_back(token);
 }
 
 TypeInfo type_info(const TypePids &row) {
     TypeInfo info{.type = row.type};
     info.props.reserve(row.count);
-    for (base::usize i = row.first; i < row.first + row.count; ++i) {
+    for (loia::usize i = row.first; i < row.first + row.count; ++i) {
         const PidEntry &entry = pid_support[i];
         PropInfo prop;
         prop.name = api::name_of(entry.pid);
@@ -76,69 +76,70 @@ TypeInfo type_info(const TypePids &row) {
         prop.settable = entry.settable;
         prop.link = mu::engraving::property_link(entry.pid);
         prop.group = group_name(mu::engraving::property_group(entry.pid));
-        info.props.push_back(base::move(prop));
+        info.props.push_back(loia::move(prop));
     }
-    base::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) { return a.name < b.name; });
+    loia::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) { return a.name < b.name; });
     return info;
 }
 } // namespace
 
-base::StrView api::name_of(Pid pid) {
+loia::StrView api::name_of(Pid pid) {
+
     for (const PidName &row : pid_names)
         if (row.pid == pid) return row.name;
     return mu::engraving::property_name(pid);
 }
 
-Pid api::pid_of(base::StrView name) {
+Pid api::pid_of(loia::StrView name) {
     for (int pid = 0; pid < int(Pid::END); ++pid)
         if (name_of(Pid(pid)) == name) return Pid(pid);
     return Pid::END;
 }
 
-bool api::has_type(base::StrView type) { return find_type_row(type) != nullptr; }
+bool api::has_type(loia::StrView type) { return find_type_row(type) != nullptr; }
 
-base::Vec<Pid> api::pids_of(base::StrView type) {
+loia::Vec<Pid> api::pids_of(loia::StrView type) {
     const TypePids *row = find_type_row(type);
     if (!row) return {};
-    base::Vec<Pid> pids;
+    loia::Vec<Pid> pids;
     pids.reserve(row->count);
-    for (base::usize i = row->first; i < row->first + row->count; ++i) pids.push_back(pid_support[i].pid);
+    for (loia::usize i = row->first; i < row->first + row->count; ++i) pids.push_back(pid_support[i].pid);
     return pids;
 }
 
-base::Optional<bool> api::settable(base::StrView type, Pid pid) {
+loia::Optional<bool> api::settable(loia::StrView type, Pid pid) {
     const TypePids *row = find_type_row(type);
-    if (!row) return base::nullopt;
-    for (base::usize i = row->first; i < row->first + row->count; ++i)
+    if (!row) return loia::nullopt;
+    for (loia::usize i = row->first; i < row->first + row->count; ++i)
         if (pid_support[i].pid == pid) return pid_support[i].settable;
-    return base::nullopt;
+    return loia::nullopt;
 }
 
-base::Vec<TypeInfo> Engine::describe() const {
+loia::Vec<TypeInfo> Engine::describe() const {
     impl_->state->check_thread();
-    base::Vec<TypeInfo> types;
+    loia::Vec<TypeInfo> types;
     types.reserve(sizeof(type_pids) / sizeof(type_pids[0]));
     for (const TypePids &row : type_pids) types.push_back(type_info(row));
     return types;
 }
 
-Result<TypeInfo> Engine::describe(base::StrView type) const {
+Result<TypeInfo> Engine::describe(loia::StrView type) const {
     impl_->state->check_thread();
     const TypePids *row = find_type_row(type);
-    if (!row) return base::Unexpected(Error{ErrorCode::NOT_FOUND, base::format("no element type '{}'", type)});
+    if (!row) return loia::Unexpected(Error{ErrorCode::NOT_FOUND, loia::format("no element type '{}'", type)});
     return type_info(*row);
 }
 
-base::Vec<StyleInfo> Engine::describe_styles() const {
+loia::Vec<StyleInfo> Engine::describe_styles() const {
     impl_->state->check_thread();
-    base::Vec<StyleInfo> styles;
+    loia::Vec<StyleInfo> styles;
     styles.reserve(StyleDef::style_values.size());
     for (const StyleDef::StyleValue &value : StyleDef::style_values) {
         StyleInfo info;
         info.name = value.xml_name.ascii();
         fill_value_shape(info, value.value_type());
         info.default_value = api::to_value(value.value_type(), value.default_value);
-        styles.push_back(base::move(info));
+        styles.push_back(loia::move(info));
     }
     return styles;
 }

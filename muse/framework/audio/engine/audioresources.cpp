@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "audioresources.h"
 
-#include <base/sync.h>
-#include <base/utility.h>
 #include <fluidsynth/engrave_hooks.h>
+#include <loia/sync.h>
+#include <loia/utility.h>
 
 #include "internal/codecs/vorbisdecoder.h"
 #include "internal/offlinecancellation.h"
@@ -26,9 +26,9 @@ static int engrave_fluid_vorbis_decode(const unsigned char *mem, unsigned int le
 }
 } // extern "C"
 
-static base::Mutex<int> s_fluid_hook_users{0};
+static loia::Mutex<int> s_fluid_hook_users{0};
 
-AudioResources::AudioResources() : cache(base::make_box<SoundFontCache>()) {
+AudioResources::AudioResources() : cache(loia::make_box<SoundFontCache>()) {
     {
         auto users = s_fluid_hook_users.lock();
         if ((*users)++ == 0) {
@@ -90,7 +90,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
                                                 {::muse::audio::synth::soundfont_name_attribute, String::from_std_string(sound_font.name)}};
 
             owner.resources.emplace(id,
-                                    AudioResources::SoundFontResource{sound_font.path, base::nullopt, base::move(choose_automatic_meta)});
+                                    AudioResources::SoundFontResource{sound_font.path, loia::nullopt, loia::move(choose_automatic_meta)});
         }
 
         for (const SoundFontPreset &preset : sound_font.presets) {
@@ -108,7 +108,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
                 {::muse::audio::synth::preset_program_attribute, String::number(preset.program.program)},
             };
 
-            owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, base::move(meta)});
+            owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, loia::move(meta)});
         }
     }
 }

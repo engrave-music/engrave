@@ -338,7 +338,7 @@ void BendsRenderer::emit_bend(const Note *start_note, const RenderingContext &st
                  articulations, curve);
 }
 
-base::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestamp, duration_t note_duration,
+loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestamp, duration_t note_duration,
                                                        const PitchOffsets &pitch_offsets, const BendTimeFactorMap &time_factor_map) {
     auto find_factors_at_time = [&time_factor_map](mpe::timestamp_t time) -> const BendTimeFactors & {
         auto it = muse::find_less_or_equal(time_factor_map, time);
@@ -350,7 +350,7 @@ base::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestam
         return it->second;
     };
 
-    base::Vec<CurvePoint> result = base::Vec<CurvePoint>::of(CurvePoint{0, 0});
+    loia::Vec<CurvePoint> result = loia::Vec<CurvePoint>::of(CurvePoint{0, 0});
     const auto insert_or_assign = [&result](duration_percentage_t at, pitch_level_t value) {
         const auto pos = std::lower_bound(result.begin(), result.end(), at,
                                           [](const CurvePoint &point, duration_percentage_t key) { return point.at < key; });

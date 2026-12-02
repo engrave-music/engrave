@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <exception>
 
-#include <base/optional.h>
-#include <base/sync.h>
-#include <base/thread.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/sync.h>
+#include <loia/thread.h>
+#include <loia/vec.h>
 
 #include "global/fn.h"
 #include "global/pollwait.h"
@@ -16,8 +16,8 @@
 namespace muse::audio::engine {
 namespace detail {
 struct WorkerPoolState {
-    base::Vec<base::Thread> threads;
-    base::Optional<muse::FnRef<void(std::size_t) const>> task;
+    loia::Vec<loia::Thread> threads;
+    loia::Optional<muse::FnRef<void(std::size_t) const>> task;
     std::uint64_t generation = 0;
     std::size_t participants = 0;
     std::size_t count = 0;
@@ -77,9 +77,9 @@ private:
     void loop(std::size_t index);
     std::exception_ptr end_block_locked(State &state);
 
-    mutable base::Mutex<State> state_;
+    mutable loia::Mutex<State> state_;
     muse::PollWait drained_;
-    base::CondVar work_cv_;
+    loia::CondVar work_cv_;
     std::atomic<bool> stop_{false};
     // Coordinator-only.
     bool in_flight_ = false;

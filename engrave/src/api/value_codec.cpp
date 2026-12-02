@@ -3,14 +3,14 @@
 #include <limits>
 #include <vector>
 
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/types/bps.h"
 #include "engraving/types/fraction.h"
@@ -24,12 +24,12 @@ using namespace mu::engraving;
 namespace engrave::api {
 namespace {
 
-base::String token_of(const muse::AsciiStringView &text) { return base::String(text.ascii()); }
+loia::String token_of(const muse::AsciiStringView &text) { return loia::String(text.ascii()); }
 
-base::String token_of(const muse::String &text) { return text.to_base_string(); }
+loia::String token_of(const muse::String &text) { return text.to_loia_string(); }
 
 // The name of a property value type whose value is opaque to the API.
-base::StrView opaque_name(PType type) {
+loia::StrView opaque_name(PType type) {
     switch (type) {
         case PType::DRAW_PATH: return "draw_path";
         case PType::GROUPS: return "groups";
@@ -39,7 +39,7 @@ base::StrView opaque_name(PType type) {
     }
 }
 
-base::StrView kind_name(ValueKind kind) {
+loia::StrView kind_name(ValueKind kind) {
     switch (kind) {
         case ValueKind::BOOL: return "bool";
         case ValueKind::INT: return "int";
@@ -57,34 +57,34 @@ base::StrView kind_name(ValueKind kind) {
 }
 
 Result<PropertyValue> fail(ValueKind expected) {
-    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("expected a {} value", kind_name(expected))});
+    return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("expected a {} value", kind_name(expected))});
 }
 
 // A caller's integer has to fit what the engine stores: a narrowing conversion that
 // wraps or truncates is a value the caller did not ask for.
-bool fits_int(base::i64 value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
+bool fits_int(loia::i64 value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
 
-Result<PropertyValue> out_of_range(base::StrView what) {
-    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("{} is out of range", what)});
+Result<PropertyValue> out_of_range(loia::StrView what) {
+    return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} is out of range", what)});
 }
 
 // A stored value of the type the pid declares, including the engine's own
 // int-to-enum and enum-to-int tolerances (PropertyValue::value).
 template <typename T>
-Result<PropertyValue> enum_value(base::StrView token, T fallback) {
+Result<PropertyValue> enum_value(loia::StrView token, T fallback) {
     const T parsed = TConv::from_xml(muse::AsciiStringView(token.data(), token.size()), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
-        return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("unknown token '{}'", token)});
+        return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token)});
     }
     return PropertyValue(parsed);
 }
 
 // Align and OrnamentInterval take their token as a String.
 template <typename T>
-Result<PropertyValue> enum_value_text(base::StrView token, T fallback) {
+Result<PropertyValue> enum_value_text(loia::StrView token, T fallback) {
     const T parsed = TConv::from_xml(muse::String::from_utf8(token), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
-        return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, base::format("unknown token '{}'", token)});
+        return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token)});
     }
     return PropertyValue(parsed);
 }
@@ -96,8 +96,8 @@ double real_of(const PropertyValue &value) {
     return value.to_double();
 }
 
-base::Vec<base::i64> int_list(base::Span<const int> values) {
-    base::Vec<base::i64> out;
+loia::Vec<loia::i64> int_list(loia::Span<const int> values) {
+    loia::Vec<loia::i64> out;
     out.reserve(values.size());
     for (int v : values) out.push_back(v);
     return out;
@@ -202,39 +202,39 @@ Unit unit_of(PType type) noexcept {
     }
 }
 
-base::Span<const base::StrView> enum_tokens(PType type) noexcept {
+loia::Span<const loia::StrView> enum_tokens(PType type) noexcept {
     switch (type) {
         case PType::ALIGN_H: {
-            static constexpr base::StrView tokens[] = {"left", "right", "center", "justify"};
+            static constexpr loia::StrView tokens[] = {"left", "right", "center", "justify"};
             return tokens;
         }
         case PType::AUTO_CUSTOM_HIDE: {
-            static constexpr base::StrView tokens[] = {"auto", "custom", "hide"};
+            static constexpr loia::StrView tokens[] = {"auto", "custom", "hide"};
             return tokens;
         }
         case PType::AUTO_ON_OFF: {
-            static constexpr base::StrView tokens[] = {"auto", "on", "off"};
+            static constexpr loia::StrView tokens[] = {"auto", "on", "off"};
             return tokens;
         }
         case PType::BARLINE_TYPE: {
-            static constexpr base::StrView tokens[] = {"normal",           "double", "start-repeat", "end-repeat", "dashed",      "end",
+            static constexpr loia::StrView tokens[] = {"normal",           "double", "start-repeat", "end-repeat", "dashed",      "end",
                                                        "end-start-repeat", "dotted", "reverse-end",  "heavy",      "double-heavy"};
             return tokens;
         }
         case PType::BEAM_MODE: {
-            static constexpr base::StrView tokens[] = {"auto", "begin", "mid", "end", "no", "begin16", "begin32", "invalid"};
+            static constexpr loia::StrView tokens[] = {"auto", "begin", "mid", "end", "no", "begin16", "begin32", "invalid"};
             return tokens;
         }
         case PType::CHANGE_METHOD: {
-            static constexpr base::StrView tokens[] = {"normal", "ease-in", "ease-out", "ease-in-out", "exponential"};
+            static constexpr loia::StrView tokens[] = {"normal", "ease-in", "ease-out", "ease-in-out", "exponential"};
             return tokens;
         }
         case PType::CHORD_PRESET_TYPE: {
-            static constexpr base::StrView tokens[] = {"std", "jazz", "legacy", "custom"};
+            static constexpr loia::StrView tokens[] = {"std", "jazz", "legacy", "custom"};
             return tokens;
         }
         case PType::CLEF_TYPE: {
-            static constexpr base::StrView tokens[] = {
+            static constexpr loia::StrView tokens[] = {
                 "G",     "G15mb", "G8vb", "G8va",  "G15ma",      "G8vbo",   "G8vbp",   "G1",      "C1",      "C2",
                 "C3",    "C4",    "C5",   "C_19C", "C1_F18C",    "C3_F18C", "C4_F18C", "C1_F20C", "C3_F20C", "C4_F20C",
                 "F",     "F15mb", "F8vb", "F8va",  "F15ma",      "F3",      "F5",      "F_F18C",  "F_19C",   "PERC",
@@ -242,84 +242,84 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::DIRECTION_H: {
-            static constexpr base::StrView tokens[] = {"auto", "right", "left"};
+            static constexpr loia::StrView tokens[] = {"auto", "right", "left"};
             return tokens;
         }
         case PType::DIRECTION_V: {
-            static constexpr base::StrView tokens[] = {"auto", "up", "down"};
+            static constexpr loia::StrView tokens[] = {"auto", "up", "down"};
             return tokens;
         }
         case PType::DYNAMIC_SPEED: {
-            static constexpr base::StrView tokens[] = {"normal", "slow", "fast"};
+            static constexpr loia::StrView tokens[] = {"normal", "slow", "fast"};
             return tokens;
         }
         case PType::DYNAMIC_TYPE: {
-            static constexpr base::StrView tokens[] = {
+            static constexpr loia::StrView tokens[] = {
                 "other-dynamics", "pppppp", "ppppp",  "pppp", "ppp", "pp", "p",   "mp",  "mf",   "f",    "ff",    "fff",
                 "ffff",           "fffff",  "ffffff", "fp",   "pf",  "sf", "sfz", "sff", "sffz", "sfff", "sfffz", "sfp",
                 "sfpp",           "rfz",    "rf",     "fz",   "m",   "r",  "s",   "z",   "n"};
             return tokens;
         }
         case PType::GLISS_STYLE: {
-            static constexpr base::StrView tokens[] = {"blackkeys", "whitekeys", "diatonic", "portamento", "chromatic"};
+            static constexpr loia::StrView tokens[] = {"blackkeys", "whitekeys", "diatonic", "portamento", "chromatic"};
             return tokens;
         }
         case PType::GLISS_TYPE: {
-            static constexpr base::StrView tokens[] = {"0", "1"};
+            static constexpr loia::StrView tokens[] = {"0", "1"};
             return tokens;
         }
         case PType::INSTRUMENT_LABEL_VISIBILITY: {
-            static constexpr base::StrView tokens[] = {"auto", "long", "short", "hide"};
+            static constexpr loia::StrView tokens[] = {"auto", "long", "short", "hide"};
             return tokens;
         }
         case PType::INSTRUMENT_NAMES_ALIGN: {
-            static constexpr base::StrView tokens[] = {"right-right", "center-right", "center-center", "left-right"};
+            static constexpr loia::StrView tokens[] = {"right-right", "center-right", "center-center", "left-right"};
             return tokens;
         }
         case PType::INSTRUMENT_NAMES_FORMAT: {
-            static constexpr base::StrView tokens[] = {"name-in-transp-num", "name-num-in-transp", "transp-name-num", "custom"};
+            static constexpr loia::StrView tokens[] = {"name-in-transp-num", "name-num-in-transp", "transp-name-num", "custom"};
             return tokens;
         }
         case PType::KEY_MODE: {
-            static constexpr base::StrView tokens[] = {"unknown", "none",       "major",   "minor",  "dorian", "phrygian",
+            static constexpr loia::StrView tokens[] = {"unknown", "none",       "major",   "minor",  "dorian", "phrygian",
                                                        "lydian",  "mixolydian", "aeolian", "ionian", "locrian"};
             return tokens;
         }
         case PType::KEY: {
-            static constexpr base::StrView tokens[] = {"Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"};
+            static constexpr loia::StrView tokens[] = {"Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"};
             return tokens;
         }
         case PType::JIANPU_NUMBERING: {
-            static constexpr base::StrView tokens[] = {"followScoreKey", "custom"};
+            static constexpr loia::StrView tokens[] = {"followScoreKey", "custom"};
             return tokens;
         }
         case PType::LAYOUTBREAK_TYPE: {
-            static constexpr base::StrView tokens[] = {"line", "page", "section", "nobreak"};
+            static constexpr loia::StrView tokens[] = {"line", "page", "section", "nobreak"};
             return tokens;
         }
         case PType::LINE_TYPE: {
-            static constexpr base::StrView tokens[] = {"solid", "dashed", "dotted"};
+            static constexpr loia::StrView tokens[] = {"solid", "dashed", "dotted"};
             return tokens;
         }
         case PType::LH_TAPPING_SYMBOL: {
-            static constexpr base::StrView tokens[] = {"dot", "circledT"};
+            static constexpr loia::StrView tokens[] = {"dot", "circledT"};
             return tokens;
         }
         case PType::LYRICS_DASH_SYSTEM_START_TYPE: {
-            static constexpr base::StrView tokens[] = {"standard", "underHeader", "underFirstNote"};
+            static constexpr loia::StrView tokens[] = {"standard", "underHeader", "underFirstNote"};
             return tokens;
         }
         case PType::MARKER_TYPE: {
-            static constexpr base::StrView tokens[] = {"segno", "varsegno", "codab",  "varcoda",   "codetta", "fine",
+            static constexpr loia::StrView tokens[] = {"segno", "varsegno", "codab",  "varcoda",   "codetta", "fine",
                                                        "coda",  "codasym",  "dacoda", "dadblcoda", "user"};
             return tokens;
         }
         case PType::MEASURE_NUMBER_PLACEMENT: {
-            static constexpr base::StrView tokens[] = {"above-system", "below-system", "on-so-staves", "on-all-staves"};
+            static constexpr loia::StrView tokens[] = {"above-system", "below-system", "on-so-staves", "on-all-staves"};
             return tokens;
         }
         case PType::NOTEHEAD_GROUP: {
-            static constexpr base::StrView tokens[] = {"normal",
+            static constexpr loia::StrView tokens[] = {"normal",
                                                        "cross",
                                                        "plus",
                                                        "xcircle",
@@ -397,7 +397,7 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::NOTEHEAD_SCHEME: {
-            static constexpr base::StrView tokens[] = {"auto",
+            static constexpr loia::StrView tokens[] = {"auto",
                                                        "normal",
                                                        "name-pitch",
                                                        "name-pitch-no-acc",
@@ -412,39 +412,39 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::NOTEHEAD_TYPE: {
-            static constexpr base::StrView tokens[] = {"auto", "whole", "half", "quarter", "breve"};
+            static constexpr loia::StrView tokens[] = {"auto", "whole", "half", "quarter", "breve"};
             return tokens;
         }
         case PType::NOTE_SPELLING_TYPE: {
-            static constexpr base::StrView tokens[] = {"standard", "german", "germanPure", "solfeggio", "french"};
+            static constexpr loia::StrView tokens[] = {"standard", "german", "germanPure", "solfeggio", "french"};
             return tokens;
         }
         case PType::ORIENTATION: {
-            static constexpr base::StrView tokens[] = {"vertical", "horizontal"};
+            static constexpr loia::StrView tokens[] = {"vertical", "horizontal"};
             return tokens;
         }
         case PType::ORNAMENT_STYLE: {
-            static constexpr base::StrView tokens[] = {"baroque", "default"};
+            static constexpr loia::StrView tokens[] = {"baroque", "default"};
             return tokens;
         }
         case PType::PARENTHESES_MODE: {
-            static constexpr base::StrView tokens[] = {"none", "both", "left", "right"};
+            static constexpr loia::StrView tokens[] = {"none", "both", "left", "right"};
             return tokens;
         }
         case PType::PARTIAL_SPANNER_DIRECTION: {
-            static constexpr base::StrView tokens[] = {"none", "outgoing", "incoming", "both"};
+            static constexpr loia::StrView tokens[] = {"none", "outgoing", "incoming", "both"};
             return tokens;
         }
         case PType::PLACEMENT_H: {
-            static constexpr base::StrView tokens[] = {"left", "center", "right"};
+            static constexpr loia::StrView tokens[] = {"left", "center", "right"};
             return tokens;
         }
         case PType::PLACEMENT_V: {
-            static constexpr base::StrView tokens[] = {"above", "below"};
+            static constexpr loia::StrView tokens[] = {"above", "below"};
             return tokens;
         }
         case PType::PLAYTECH_TYPE: {
-            static constexpr base::StrView tokens[] = {"undefined",
+            static constexpr loia::StrView tokens[] = {"undefined",
                                                        "natural",
                                                        "pizzicato",
                                                        "open",
@@ -472,28 +472,28 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::PLAY_COUNT_PRESET: {
-            static constexpr base::StrView tokens[] = {"xn", "nx", "playntimes", "nrepeats"};
+            static constexpr loia::StrView tokens[] = {"xn", "nx", "playntimes", "nrepeats"};
             return tokens;
         }
         case PType::RH_TAPPING_SYMBOL: {
-            static constexpr base::StrView tokens[] = {"T", "plus"};
+            static constexpr loia::StrView tokens[] = {"T", "plus"};
             return tokens;
         }
         case PType::SHARED_LABEL_ORIENTATION: {
-            static constexpr base::StrView tokens[] = {"vertical", "horizontal", "voice"};
+            static constexpr loia::StrView tokens[] = {"vertical", "horizontal", "voice"};
             return tokens;
         }
         case PType::TEMPOCHANGE_TYPE: {
-            static constexpr base::StrView tokens[] = {"undefined",    "accelerando", "allargando", "calando",   "lentando",  "morendo",
+            static constexpr loia::StrView tokens[] = {"undefined",    "accelerando", "allargando", "calando",   "lentando",  "morendo",
                                                        "precipitando", "rallentando", "ritardando", "smorzando", "sostenuto", "stringendo"};
             return tokens;
         }
         case PType::TEXT_PLACE: {
-            static constexpr base::StrView tokens[] = {"auto", "above", "below", "left"};
+            static constexpr loia::StrView tokens[] = {"auto", "above", "below", "left"};
             return tokens;
         }
         case PType::TEXT_STYLE: {
-            static constexpr base::StrView tokens[] = {"default",
+            static constexpr loia::StrView tokens[] = {"default",
                                                        "title",
                                                        "subtitle",
                                                        "composer",
@@ -572,40 +572,40 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::TIE_DOTS_PLACEMENT: {
-            static constexpr base::StrView tokens[] = {"auto", "before", "after"};
+            static constexpr loia::StrView tokens[] = {"auto", "before", "after"};
             return tokens;
         }
         case PType::TIE_PLACEMENT: {
-            static constexpr base::StrView tokens[] = {"auto", "inside", "outside"};
+            static constexpr loia::StrView tokens[] = {"auto", "inside", "outside"};
             return tokens;
         }
         case PType::TIMESIG_MARGIN: {
-            static constexpr base::StrView tokens[] = {"hangIntoMargin", "rightAlignToBarline", "createSpace"};
+            static constexpr loia::StrView tokens[] = {"hangIntoMargin", "rightAlignToBarline", "createSpace"};
             return tokens;
         }
         case PType::TIMESIG_PLACEMENT: {
-            static constexpr base::StrView tokens[] = {"normal", "aboveStaves", "acrossStaves"};
+            static constexpr loia::StrView tokens[] = {"normal", "aboveStaves", "acrossStaves"};
             return tokens;
         }
         case PType::TIMESIG_STYLE: {
-            static constexpr base::StrView tokens[] = {"normal", "narrow", "large"};
+            static constexpr loia::StrView tokens[] = {"normal", "narrow", "large"};
             return tokens;
         }
         case PType::VELO_TYPE: {
-            static constexpr base::StrView tokens[] = {"offset", "user"};
+            static constexpr loia::StrView tokens[] = {"offset", "user"};
             return tokens;
         }
         case PType::VIBRATO_LINE_TYPE: {
-            static constexpr base::StrView tokens[] = {"none", "guitarVibrato", "guitarVibratoWide", "vibratoSawtooth",
+            static constexpr loia::StrView tokens[] = {"none", "guitarVibrato", "guitarVibratoWide", "vibratoSawtooth",
                                                        "vibratoSawtoothWide"};
             return tokens;
         }
         case PType::VOICE_ASSIGNMENT: {
-            static constexpr base::StrView tokens[] = {"allInInstrument", "allInStaff", "currentVoiceOnly"};
+            static constexpr loia::StrView tokens[] = {"allInInstrument", "allInStaff", "currentVoiceOnly"};
             return tokens;
         }
         case PType::ACTION_TYPE: {
-            static constexpr base::StrView tokens[] = {"undefined",
+            static constexpr loia::StrView tokens[] = {"undefined",
                                                        "acciaccatura",
                                                        "appoggiatura",
                                                        "grace4",
@@ -644,7 +644,7 @@ base::Span<const base::StrView> enum_tokens(PType type) noexcept {
             return tokens;
         }
         case PType::CAPO_TRANSPOSE_MODE: {
-            static constexpr base::StrView tokens[] = {"playback", "standard", "tab"};
+            static constexpr loia::StrView tokens[] = {"playback", "standard", "tab"};
             return tokens;
         }
 
@@ -656,14 +656,14 @@ Value to_value(PType type, const PropertyValue &value) {
     switch (type) {
         case PType::UNDEFINED: return {};
         case PType::BOOL: return value.to_bool();
-        case PType::INT: return base::i64(value.to_int());
-        case PType::SIZE_T: return base::i64(value.value<size_t>());
+        case PType::INT: return loia::i64(value.to_int());
+        case PType::SIZE_T: return loia::i64(value.value<size_t>());
         case PType::INT_VEC: return int_list(value.value<std::vector<int>>());
         case PType::REAL: return value.to_double();
         case PType::SPATIUM: return value.value<Spatium>().val();
         case PType::ABSOLUTE: return value.to_double();
         case PType::TEMPO: return real_of(value);
-        case PType::STRING: return value.value<String>().to_base_string();
+        case PType::STRING: return value.value<String>().to_loia_string();
         case PType::POINT: {
             const PointF point = value.value<PointF>();
             return Point{point.x(), point.y()};
@@ -682,7 +682,7 @@ Value to_value(PType type, const PropertyValue &value) {
         }
         case PType::COLOR: {
             const mu::engraving::Color color = value.value<mu::engraving::Color>();
-            return Color{base::u8(color.red()), base::u8(color.green()), base::u8(color.blue()), base::u8(color.alpha())};
+            return Color{loia::u8(color.red()), loia::u8(color.green()), loia::u8(color.blue()), loia::u8(color.alpha())};
         }
         case PType::FRACTION: {
             const mu::engraving::Fraction fraction = value.value<mu::engraving::Fraction>();
@@ -747,14 +747,14 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::ALIGN: return Enum{token_of(TConv::to_xml(value.value<Align>()))};
         case PType::ACCIDENTAL_ROLE: return Enum{token_of(TConv::to_xml(value.value<AccidentalRole>()))};
         case PType::HOOK_TYPE: return Enum{token_of(TConv::to_xml(value.value<HookType>()))};
-        case PType::ORNAMENT_SHOW_ACCIDENTAL: return base::i64(value.value<int>());
-        case PType::CLEF_TO_BARLINE_POS: return base::i64(value.value<int>());
-        case PType::SLUR_STYLE_TYPE: return base::i64(value.value<int>());
-        case PType::NOTELINE_PLACEMENT_TYPE: return base::i64(value.value<int>());
+        case PType::ORNAMENT_SHOW_ACCIDENTAL: return loia::i64(value.value<int>());
+        case PType::CLEF_TO_BARLINE_POS: return loia::i64(value.value<int>());
+        case PType::SLUR_STYLE_TYPE: return loia::i64(value.value<int>());
+        case PType::NOTELINE_PLACEMENT_TYPE: return loia::i64(value.value<int>());
         case PType::DRAW_PATH:
         case PType::GROUPS:
         case PType::PITCH_VALUES:
-        case PType::DURATION_TYPE_WITH_DOTS: return Opaque{base::String(opaque_name(type))};
+        case PType::DURATION_TYPE_WITH_DOTS: return Opaque{loia::String(opaque_name(type))};
     }
     return {};
 }
@@ -765,28 +765,28 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *v = std::get_if<bool>(&value)) return PropertyValue(*v);
             return fail(ValueKind::BOOL);
         case PType::INT:
-            if (const auto *v = std::get_if<base::i64>(&value)) {
-                if (!fits_int(*v)) return out_of_range(base::format("the int {}", *v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) {
+                if (!fits_int(*v)) return out_of_range(loia::format("the int {}", *v));
                 return PropertyValue(int(*v));
             }
             return fail(ValueKind::INT);
         case PType::SIZE_T:
-            if (const auto *v = std::get_if<base::i64>(&value)) {
-                if (*v < 0 || static_cast<base::u64>(*v) > std::numeric_limits<base::usize>::max()) {
-                    return out_of_range(base::format("the size {}", *v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) {
+                if (*v < 0 || static_cast<loia::u64>(*v) > std::numeric_limits<loia::usize>::max()) {
+                    return out_of_range(loia::format("the size {}", *v));
                 }
                 return PropertyValue(size_t(*v));
             }
             return fail(ValueKind::INT);
         case PType::INT_VEC:
-            if (const auto *v = std::get_if<base::Vec<base::i64>>(&value)) {
+            if (const auto *v = std::get_if<loia::Vec<loia::i64>>(&value)) {
                 std::vector<int> ints;
                 ints.reserve(v->size());
-                for (const base::i64 entry : *v) {
-                    if (!fits_int(entry)) return out_of_range(base::format("the int {} in the list", entry));
+                for (const loia::i64 entry : *v) {
+                    if (!fits_int(entry)) return out_of_range(loia::format("the int {} in the list", entry));
                     ints.push_back(int(entry));
                 }
-                return PropertyValue(base::move(ints));
+                return PropertyValue(loia::move(ints));
             }
             return fail(ValueKind::INT_LIST);
         case PType::REAL:
@@ -802,7 +802,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *v = std::get_if<double>(&value)) return PropertyValue(BeatsPerSecond(*v));
             return fail(ValueKind::REAL);
         case PType::STRING:
-            if (const auto *v = std::get_if<base::String>(&value)) {
+            if (const auto *v = std::get_if<loia::String>(&value)) {
                 return PropertyValue(muse::String::from_utf8(*v));
             }
             return fail(ValueKind::STRING);
@@ -888,7 +888,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
         case PType::KEY:
             if (const auto *token = std::get_if<Enum>(&value)) {
                 // TConv names the engine's unset sentinel "invalid"; it is not a key a caller can pick.
-                if (token->token == "invalid") return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown token 'invalid'"});
+                if (token->token == "invalid") return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown token 'invalid'"});
                 return enum_value<Key>(token->token, Key::C);
             }
             return fail(ValueKind::ENUM);
@@ -1023,25 +1023,25 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *token = std::get_if<Enum>(&value)) return enum_value<HookType>(token->token, HookType::NONE);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_SHOW_ACCIDENTAL:
-            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
             return fail(ValueKind::INT);
         case PType::CLEF_TO_BARLINE_POS:
-            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
             return fail(ValueKind::INT);
         case PType::SLUR_STYLE_TYPE:
-            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(SlurStyleType(*v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(SlurStyleType(*v));
             return fail(ValueKind::INT);
         case PType::NOTELINE_PLACEMENT_TYPE:
-            if (const auto *v = std::get_if<base::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
+            if (const auto *v = std::get_if<loia::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
             return fail(ValueKind::INT);
         case PType::DRAW_PATH:
         case PType::GROUPS:
         case PType::PITCH_VALUES:
         case PType::DURATION_TYPE_WITH_DOTS:
         case PType::UNDEFINED:
-            return base::Unexpected(Error{ErrorCode::UNSUPPORTED, base::format("a {} value is read-only", opaque_name(type))});
+            return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, loia::format("a {} value is read-only", opaque_name(type))});
     }
-    return base::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown property value type"});
+    return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, "unknown property value type"});
 }
 
 } // namespace engrave::api

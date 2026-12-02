@@ -27,7 +27,7 @@ SOFTWARE.
 
 #include <cassert> // IWYU pragma: export
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "funcinfo.h"    // IWYU pragma: export
 #include "log_forward.h" // IWYU pragma: export
@@ -58,7 +58,7 @@ SOFTWARE.
 
 #include "global/asserts.h"
 
-#define UNUSED(x) base::ignore = (x);
+#define UNUSED(x) loia::ignore = (x);
 
 #define UNREACHABLE                                               \
     LOGE() << "\"UNREACHABLE    " << __FILE__ << ":" << __LINE__; \

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace music {
 
@@ -18,14 +18,14 @@ struct AudioOutputParams {
 };
 
 struct AudioTrackParams {
-    base::i64 track_id = 0;
+    loia::i64 track_id = 0;
     AudioOutputParams output;
     bool operator==(const AudioTrackParams &) const = default;
 };
 
 struct AudioMix {
     AudioOutputParams master;
-    base::Vec<AudioTrackParams> tracks;
+    loia::Vec<AudioTrackParams> tracks;
     bool operator==(const AudioMix &) const = default;
 };
 

@@ -27,7 +27,7 @@
 #include <variant>
 #include <vector>
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "automatablevalue.h"
 #include "global/btree.h"
@@ -43,7 +43,7 @@
 // Forward-declared audioplugins aliases; audio must not depend on that module.
 namespace muse::audioplugins {
 using PluginResourceId = std::string;
-using PluginResourceIdList = base::Vec<PluginResourceId>;
+using PluginResourceIdList = loia::Vec<PluginResourceId>;
 using PluginType = std::string;
 } // namespace muse::audioplugins
 
@@ -63,7 +63,7 @@ using balance_t = NumberT<float>;
 using AudioCtxId = uint16_t;
 
 using TrackId = int32_t;
-using TrackIdList = base::Vec<TrackId>;
+using TrackIdList = loia::Vec<TrackId>;
 using TrackName = std::string;
 
 using aux_channel_idx_t = uint8_t;
@@ -153,7 +153,7 @@ using AudioUnitConfig = muse::FlatMap<std::string, std::string>;
 
 // Audio-pipeline resource id; distinct role from audioplugins::PluginResourceId (both std::string).
 using AudioResourceId = std::string;
-using AudioResourceIdList = base::Vec<AudioResourceId>;
+using AudioResourceIdList = loia::Vec<AudioResourceId>;
 
 inline AudioResourceId to_audio_resource_id(const muse::audioplugins::PluginResourceId &id) { return id; }
 
@@ -202,7 +202,7 @@ struct AudioResourceMeta {
     }
 };
 
-using AudioResourceMetaList = base::Vec<AudioResourceMeta>;
+using AudioResourceMetaList = loia::Vec<AudioResourceMeta>;
 using AudioResourceMetaSet = muse::BTreeSet<AudioResourceMeta>;
 
 inline bool bool_attribute(const AudioResourceMeta &meta, const String &key, bool fallback = false) {
@@ -447,7 +447,7 @@ struct AudioDevice {
     bool operator==(const AudioDevice &other) const { return id == other.id; }
 };
 
-using AudioDeviceList = base::Vec<AudioDevice>;
+using AudioDeviceList = loia::Vec<AudioDevice>;
 
 using SoundPresetAttributes = muse::FlatMap<String, String>;
 static const String playing_techniques_attribute(u"playing_techniques");
@@ -465,7 +465,7 @@ struct SoundPreset {
     bool is_valid() const { return !code.empty(); }
 };
 
-using SoundPresetList = base::Vec<SoundPreset>;
+using SoundPresetList = loia::Vec<SoundPreset>;
 
 enum class ProcessMode { UNDEFINED = 0, IDLE, PLAYING, PLAYING_OFFLINE };
 
@@ -489,7 +489,7 @@ struct InputProcessingProgress {
         bool operator==(const ChunkInfo &c) const { return start == c.start && end == c.end; }
     };
 
-    using ChunkInfoList = base::Vec<ChunkInfo>;
+    using ChunkInfoList = loia::Vec<ChunkInfo>;
 
     struct ProgressInfo {
         int64_t current = 0;
@@ -540,7 +540,7 @@ struct TransportEvent {
     std::variant<std::monostate, SeekData> data;
 };
 
-using TransportEvents = base::Vec<TransportEvent>;
+using TransportEvents = loia::Vec<TransportEvent>;
 } // namespace muse::audio
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::audio::OutputSpec &spec) {

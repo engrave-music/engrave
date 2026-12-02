@@ -3,9 +3,9 @@
 #include <memory>
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/fmt.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/fmt.h>
+#include <loia/utility.h>
 
 #include "engine_context.h"
 #include "engrave/src/io/midi_import_adapter.h"
@@ -55,22 +55,22 @@ void check(const Ret &result) {
     if (!result) throw std::runtime_error(result.to_string());
 }
 
-base::String bytes(const ByteArray &data) { return base::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
+loia::String bytes(const ByteArray &data) { return loia::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
 
-ByteArray byte_array(base::StrView data) { return ByteArray(data.data(), data.size()); }
+ByteArray byte_array(loia::StrView data) { return ByteArray(data.data(), data.size()); }
 
-base::Unexpected<engrave::Error> invalid_input(base::String message) {
-    return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, base::move(message)});
+loia::Unexpected<engrave::Error> invalid_input(loia::String message) {
+    return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, loia::move(message)});
 }
 
-base::Unexpected<engrave::Error> load_error(const Ret &loaded) {
+loia::Unexpected<engrave::Error> load_error(const Ret &loaded) {
     if (loaded.code() == static_cast<int>(engraving::Err::FILE_TOO_OLD))
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, base::String(loaded.to_string())});
-    return invalid_input(base::String(loaded.to_string()));
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, loia::String(loaded.to_string())});
+    return invalid_input(loia::String(loaded.to_string()));
 }
 
 engrave::Result<void> check_zip(ZipReader &zip) {
-    base::u64 total = 0;
+    loia::u64 total = 0;
     const auto entries = zip.file_info_list();
     if (entries.empty() || entries.size() > 4096) return invalid_input("Invalid archive entry count");
     for (const auto &entry : entries) {
@@ -116,12 +116,12 @@ void finish_load(engraving::EngravingProject &project) {
 }
 } // namespace
 
-engrave::Result<ScoreProject> load_native_score(const EngineContext &context, base::StrView input, base::StrView format,
+engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView input, loia::StrView format,
                                                 bool transaction_snapshot) {
     const auto limit =
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
-        return invalid_input(base::format("Input must contain 1..{} bytes", limit));
+        return invalid_input(loia::format("Input must contain 1..{} bytes", limit));
     // Like NotationProject::doImport (project/internal/notationproject.cpp:304) and
     // importMusicXmlfromBuffer, the whole reading + setup phase is a load: layout
     // inside it runs outside a transaction and must not push undo commands or warn.
@@ -135,7 +135,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, ba
         ZipReader zip(&buffer);
         if (!transaction_snapshot) {
             auto valid = check_zip(zip);
-            if (!valid) return base::Unexpected(base::move(valid.error()));
+            if (!valid) return loia::Unexpected(loia::move(valid.error()));
         }
         if (format == "mxl") {
             XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
@@ -161,14 +161,14 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, ba
             ZipWriter zip(&out, ZipWriter::Compression::STORE);
             zip.add_file("score.mscx", data);
             zip.close();
-            data = base::move(archive);
+            data = loia::move(archive);
         }
         io::Buffer buffer(&data);
         engraving::MscReader::Params params;
         params.device = &buffer;
         params.mode = engraving::MscIoMode::ZIP;
         engraving::MscReader reader(params);
-        if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
+        if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
         if (!transaction_snapshot && !reader.image_file_names().empty())
             return invalid_input("Embedded score images are not yet supported by the native backend");
         engraving::rw::ReadInOutData inout;
@@ -191,14 +191,14 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, ba
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
                format == "gpx" || format == "gtp" || format == "ptb") {
         if (auto imported = import_guitarpro_score(project->master_score(), input); !imported)
-            return base::Unexpected(base::move(imported.error()));
+            return loia::Unexpected(loia::move(imported.error()));
     } else
         return invalid_input("Unsupported score input format");
     finish_load(*project);
     return project;
 }
 
-engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, base::StrView mscx_path) {
+engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path) {
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
@@ -206,7 +206,7 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
     params.file_path = io::PathT(std::string(mscx_path.data(), mscx_path.size()));
     params.mode = engraving::MscIoMode::DIR;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
+    if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
     engraving::rw::ReadInOutData inout;
     if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
     finish_load(*project);
@@ -220,13 +220,13 @@ engrave::Result<engraving::MscMemoryArchive> capture_memory_snapshot(const Score
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscWriter writer(params);
-    if (!writer.open()) return base::Unexpected(engrave::Error{engrave::ErrorCode::IO, "cannot open in-memory snapshot writer"});
+    if (!writer.open()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::IO, "cannot open in-memory snapshot writer"});
     engraving::write::WriteContext write_ctx(project->master_score());
     write_ctx.set_transaction_snapshot(true);
     const bool ok = project->write_mscz(writer, &write_ctx);
     writer.close();
     if (!ok || writer.has_error() || archive.entries.empty())
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::IO, "in-memory snapshot capture failed"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::IO, "in-memory snapshot capture failed"});
     return archive;
 }
 
@@ -239,7 +239,7 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(base::String(opened.to_string()));
+    if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
     engraving::rw::ReadInOutData inout;
     inout.transaction_snapshot = true;
     if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
@@ -247,14 +247,14 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     return project;
 }
 
-engrave::Result<base::String> export_native_score(const EngineContext &context, const ScoreProject &project, base::StrView format,
+engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
                                                   int page) {
     ExportOptions options;
     options.page = page;
     return export_native_score(context, project, format, options);
 }
 
-engrave::Result<base::String> export_native_score(const EngineContext &context, const ScoreProject &project, base::StrView format,
+engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
                                                   const ExportOptions &options) {
     // Audio formats are rendered by the worker's MuseScore engine; the
     // SoundFont parameter is retained for source compatibility.
@@ -262,9 +262,9 @@ engrave::Result<base::String> export_native_score(const EngineContext &context, 
     if (!options.transaction_snapshot && format != "mscx" && format != "mscz" && format != "midi" && format != "metadata") {
         score->ensure_layout();
     }
-    if (format == "metadata") return base::String(music::dump_json(score_metadata(score)));
+    if (format == "metadata") return loia::String(music::dump_json(score_metadata(score)));
     if (format == "measurePositions" || format == "segmentPositions")
-        return base::String(music::dump_json(score_positions(score, format == "segmentPositions")));
+        return loia::String(music::dump_json(score_positions(score, format == "segmentPositions")));
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
     ByteArray data;
@@ -330,7 +330,7 @@ engrave::Result<base::String> export_native_score(const EngineContext &context, 
             success = success && !writer.has_error();
             if (format == "mscx" && success) {
                 buffer.close();
-                ByteArray mscz_data = base::move(data);
+                ByteArray mscz_data = loia::move(data);
                 data = ByteArray();
                 io::Buffer mscz_buf(&mscz_data);
                 engraving::MscReader::Params rparams;
@@ -356,15 +356,15 @@ engrave::Result<base::String> export_native_score(const EngineContext &context, 
         iex::midi::ExportMidi writer(score, &context.articulation_profiles());
         success = writer.write(&buffer, options.midi_expand_repeats, options.midi_export_rpns);
     } else
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
     buffer.close();
     if (!success || data.empty()) throw std::runtime_error("Score export failed");
     if (auto *budget = io::active_write_budget; options.transaction_snapshot && budget && budget->cancelled) {
-        base::String result;
+        loia::String result;
         result.reserve(data.size());
-        for (base::usize offset = 0; offset < data.size();) {
+        for (loia::usize offset = 0; offset < data.size();) {
             if (!budget->poll()) throw io::WriteBudgetStop{};
-            const auto count = base::min<base::usize>(4096, data.size() - offset);
+            const auto count = loia::min<loia::usize>(4096, data.size() - offset);
             result.append(data.const_char() + offset, count);
             offset += count;
         }

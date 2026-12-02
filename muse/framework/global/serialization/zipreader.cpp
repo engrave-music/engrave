@@ -21,9 +21,9 @@
  */
 #include "zipreader.h"
 
-#include <base/optional.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "global/io/dir.h"
 #include "global/io/file.h"
@@ -34,29 +34,29 @@ using namespace muse::io;
 
 struct ZipReader::Impl {
     // owned_device precedes zip so zip tears down before an owned File closes.
-    base::Optional<base::Box<File>> owned_device;
+    loia::Optional<loia::Box<File>> owned_device;
     IODevice *device = nullptr;
-    base::Box<ZipContainer> zip;
+    loia::Box<ZipContainer> zip;
 
     explicit Impl(const io::PathT &file_path)
-        : owned_device(base::make_box<File>(file_path)), device(open_file(owned_device->get())), zip(base::make_box<ZipContainer>(device)) {
+        : owned_device(loia::make_box<File>(file_path)), device(open_file(owned_device->get())), zip(loia::make_box<ZipContainer>(device)) {
     }
 
-    explicit Impl(IODevice *dev) : device(dev), zip(base::make_box<ZipContainer>(device)) {}
+    explicit Impl(IODevice *dev) : device(dev), zip(loia::make_box<ZipContainer>(device)) {}
 
     static IODevice *open_file(File *file) {
-        base::ignore = file->open(IODevice::READ_ONLY);
+        loia::ignore = file->open(IODevice::READ_ONLY);
         return file;
     }
 };
 
-bool ZipReader::starts_with_entry(const ByteArray &data, base::Span<const uint8_t> name) {
+bool ZipReader::starts_with_entry(const ByteArray &data, loia::Span<const uint8_t> name) {
     return ZipContainer::starts_with_entry(data.const_data(), data.size(), name);
 }
 
-ZipReader::ZipReader(const io::PathT &file_path) : impl_(base::make_box<Impl>(file_path)), file_path_(file_path) {}
+ZipReader::ZipReader(const io::PathT &file_path) : impl_(loia::make_box<Impl>(file_path)), file_path_(file_path) {}
 
-ZipReader::ZipReader(IODevice *device) : impl_(base::make_box<Impl>(device)) {}
+ZipReader::ZipReader(IODevice *device) : impl_(loia::make_box<Impl>(device)) {}
 
 ZipReader::~ZipReader() { close(); }
 
@@ -74,7 +74,7 @@ bool ZipReader::has_error() const { return impl_->zip->status() != ZipContainer:
 
 std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
     std::vector<FileInfo> ret;
-    const base::Vec<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
+    const loia::Vec<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
     ret.reserve(fis.size());
     for (const ZipContainer::FileInfo &qfi : fis) {
         FileInfo fi;
@@ -84,7 +84,7 @@ std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
         fi.is_sym_link = qfi.is_sym_link;
         fi.size = qfi.size;
 
-        ret.push_back(base::move(fi));
+        ret.push_back(loia::move(fi));
     }
 
     return ret;

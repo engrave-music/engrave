@@ -23,10 +23,10 @@
 #ifndef MUSE_AUDIO_FLUIDTRACK_H
 #define MUSE_AUDIO_FLUIDTRACK_H
 
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/vec.h>
 
 #include "../../../offlinerendersettings.h"
 #include "../../midieventsink.h"
@@ -70,8 +70,8 @@ struct FluidTrack {
 
     Ret init(const OutputSpec &spec);
 
-    Ret add_sound_fonts(base::Span<const io::PathT> sfonts);
-    void set_preset(const base::Optional<midi::Program> &preset);
+    Ret add_sound_fonts(loia::Span<const io::PathT> sfonts);
+    void set_preset(const loia::Optional<midi::Program> &preset);
 
     std::string name() const;
     AudioSourceType type() const;
@@ -93,8 +93,8 @@ struct FluidTrack {
 
 private:
     struct KeyTuning {
-        base::Vec<int> keys;
-        base::Vec<double> pitches;
+        loia::Vec<int> keys;
+        loia::Vec<double> pitches;
 
         void add(int key, double tuning) {
             keys.push_back(key);
@@ -115,7 +115,7 @@ private:
 
     void do_flush_sound();
 
-    bool process_sequence(base::Span<const engine::TimedMidiEvent> sequence, samples_t samples, float *buffer);
+    bool process_sequence(loia::Span<const engine::TimedMidiEvent> sequence, samples_t samples, float *buffer);
     bool handle_event(const midi::Event &event);
 
     void update_expression_levels();
@@ -132,12 +132,12 @@ private:
     engine::AudioResources &resources_;
     OutputSpec output_spec_;
 
-    base::Box<Fluid> fluid_;
-    engine::MidiEventSink midi_event_sink_ = base::nullopt;
+    loia::Box<Fluid> fluid_;
+    engine::MidiEventSink midi_event_sink_ = loia::nullopt;
 
     FluidSequencer sequencer_;
     muse::FlatSet<io::PathT> sfont_paths_;
-    base::Optional<midi::Program> preset_;
+    loia::Optional<midi::Program> preset_;
 
     KeyTuning tuning_;
 

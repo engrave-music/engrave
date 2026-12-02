@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "soundid.h"
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "global/hashmap.h"
 
@@ -444,7 +444,7 @@ SoundId sound_id_from_string(const String &str) {
         return SoundId::UNDEFINED;
     }
     const auto &map = id_strings();
-    const auto search = base::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
+    const auto search = loia::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
     if (search == map.cend()) {
         return SoundId::UNKNOWN;
     }
@@ -463,7 +463,7 @@ const String &sound_category_to_string(const SoundCategory category) {
 
 SoundCategory sound_category_from_string(const String &str) {
     const auto &map = category_strings();
-    const auto search = base::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
+    const auto search = loia::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
     if (search == map.cend()) {
         return SoundCategory::UNDEFINED;
     }
@@ -484,7 +484,7 @@ SoundSubCategory sound_sub_category_from_string(const String &str) {
         return SoundSubCategory::UNDEFINED;
     }
     const auto &map = subcategory_strings();
-    const auto search = base::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
+    const auto search = loia::find_if(map.cbegin(), map.cend(), [&str](const auto &pair) { return pair.second == str; });
     if (search == map.cend()) {
         return SoundSubCategory::UNKNOWN;
     }

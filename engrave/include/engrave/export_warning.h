@@ -1,8 +1,8 @@
 #pragma once
 
-#include <base/optional.h>
-#include <base/string.h>
-#include <base/utility.h>
+#include <loia/optional.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include <engrave/handle.h>
 
@@ -25,28 +25,28 @@ inline constexpr auto &unsupported_style = unsupported_construct;
 } // namespace export_warning_code
 
 struct ExportWarningObject {
-    base::String kind;
+    loia::String kind;
     // Source EID, documented composite key, or explicitly non-EID locator:...
     // (see docs/write470.md). B470 producers require both nonempty fields.
-    base::String id;
+    loia::String id;
     bool operator==(const ExportWarningObject &) const = default;
 };
 
 // Retained as a convenience for callers displaying only the identifier.
 // Protocol serializers must emit both object.kind and object.id.
-inline const base::String &to_string(const ExportWarningObject &object) { return object.id; }
+inline const loia::String &to_string(const ExportWarningObject &object) { return object.id; }
 
 struct ExportWarning {
-    base::String code;
-    base::String message;
-    base::Optional<ExportWarningObject> object;
+    loia::String code;
+    loia::String message;
+    loia::Optional<ExportWarningObject> object;
 
     ExportWarning() = default;
 
-    ExportWarning(base::String input_code, base::String input_message, base::Optional<ElementId> source)
-        : code(base::move(input_code)), message(base::move(input_message)) {
+    ExportWarning(loia::String input_code, loia::String input_message, loia::Optional<ElementId> source)
+        : code(loia::move(input_code)), message(loia::move(input_message)) {
         if (!source) return;
-        base::String kind = "score";
+        loia::String kind = "score";
         if (code == export_warning_code::shared_part)
             kind = "shared_part";
         else if (code == export_warning_code::stave_sharing_label)
@@ -59,11 +59,11 @@ struct ExportWarning {
             kind = "part";
         else if (code == export_warning_code::invalid_tie)
             kind = "tie";
-        object = ExportWarningObject{base::move(kind), to_string(*source)};
+        object = ExportWarningObject{loia::move(kind), to_string(*source)};
     }
 
-    ExportWarning(base::String input_code, base::String input_message, ExportWarningObject source)
-        : code(base::move(input_code)), message(base::move(input_message)), object(base::move(source)) {}
+    ExportWarning(loia::String input_code, loia::String input_message, ExportWarningObject source)
+        : code(loia::move(input_code)), message(loia::move(input_message)), object(loia::move(source)) {}
 };
 
 } // namespace engrave

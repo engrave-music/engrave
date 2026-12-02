@@ -7,12 +7,12 @@
 #include <memory>
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/time.h>
-#include <base/utility.h>
 #include <cairo/cairo-pdf.h>
 #include <cairo/cairo-svg.h>
 #include <cairo/cairo.h>
+#include <loia/algo.h>
+#include <loia/time.h>
+#include <loia/utility.h>
 
 #include "cairo_painter.h"
 #include "draw/painter.h"
@@ -31,9 +31,9 @@ struct PaintCancelled {
 struct PaintLimitExceeded {};
 
 struct BoundedStream {
-    base::String bytes;
-    base::Optional<base::u64> max_bytes;
-    std::atomic<base::u64> *shared_bytes = nullptr;
+    loia::String bytes;
+    loia::Optional<loia::u64> max_bytes;
+    std::atomic<loia::u64> *shared_bytes = nullptr;
     const std::atomic<bool> *shared_stop = nullptr;
     bool limit_exceeded = false;
     bool stopped = false;
@@ -47,7 +47,7 @@ cairo_status_t append_bytes(void *context, const unsigned char *bytes, unsigned 
     }
     if (stream.max_bytes) {
         if (stream.shared_bytes) {
-            base::u64 used = stream.shared_bytes->load(std::memory_order_relaxed);
+            loia::u64 used = stream.shared_bytes->load(std::memory_order_relaxed);
             for (;;) {
                 if (length > *stream.max_bytes || used > *stream.max_bytes - length) {
                     stream.limit_exceeded = true;
@@ -81,22 +81,22 @@ struct RenderTiming {
         return value;
     }
 
-    base::TimePoint start = enabled() ? base::SteadyClock::now() : base::TimePoint{};
+    loia::TimePoint start = enabled() ? loia::SteadyClock::now() : loia::TimePoint{};
     double encode_seconds = 0;
 
-    base::TimePoint begin_encode() const { return enabled() ? base::SteadyClock::now() : base::TimePoint{}; }
+    loia::TimePoint begin_encode() const { return enabled() ? loia::SteadyClock::now() : loia::TimePoint{}; }
 
-    void end_encode(base::TimePoint since) {
-        if (enabled()) encode_seconds += (base::SteadyClock::now() - since).as_s_f64();
+    void end_encode(loia::TimePoint since) {
+        if (enabled()) encode_seconds += (loia::SteadyClock::now() - since).as_s_f64();
     }
 
-    double elapsed() const { return enabled() ? (base::SteadyClock::now() - start).as_s_f64() : 0.0; }
+    double elapsed() const { return enabled() ? (loia::SteadyClock::now() - start).as_s_f64() : 0.0; }
 
-    void report(base::StrView format, int first_page, int last_page, int dpi, base::usize bytes) const {
+    void report(loia::StrView format, int first_page, int last_page, int dpi, loia::usize bytes) const {
         if (!enabled()) return;
-        const double total = (base::SteadyClock::now() - start).as_s_f64();
-        const double raster = base::max(0.0, total - encode_seconds);
-        const base::String fmt(format);
+        const double total = (loia::SteadyClock::now() - start).as_s_f64();
+        const double raster = loia::max(0.0, total - encode_seconds);
+        const loia::String fmt(format);
         if (format == "pdf") {
             std::fprintf(stderr, "render_seconds format=%s pages=%d-%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n", fmt.c_str(),
                          first_page, last_page, dpi, raster, encode_seconds, static_cast<unsigned long long>(bytes));
@@ -114,33 +114,33 @@ struct RasterOut {
     double seconds = 0;
 };
 
-engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engraving::Score *score, base::StrView format,
+engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
                                           const ExportOptions &options, RasterOut *raster) {
     const auto poll = [&] { return options.cancelled && options.cancelled(); };
-    if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+    if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
     using namespace mu::engraving;
-    if (!score || !score->npages()) return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Score has no pages"});
+    if (!score || !score->npages()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Score has no pages"});
     const int npages = static_cast<int>(score->npages());
     if (options.page < 0 || (format != "pdf" && options.page >= npages))
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page out of range"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page out of range"});
     // A PDF holds a range of pages; PNG and SVG render options.page alone.
     const int first_page_value = options.first_page;
     const int last_page_value = options.last_page >= 0 ? options.last_page : npages - 1;
     if (format == "pdf" && (first_page_value < 0 || last_page_value < first_page_value || last_page_value >= npages))
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page range out of range"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page range out of range"});
     const auto &renderer = score->renderer();
     if (!renderer) throw std::runtime_error("Score renderer unavailable");
     const auto inches = renderer->page_size_inch(score);
     int dpi = 72;
     if (format == "png") {
         if (options.png_dpi < 36 || options.png_dpi > 1200)
-            return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "PNG DPI must be between 36 and 1200"});
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "PNG DPI must be between 36 and 1200"});
         dpi = options.png_dpi;
     }
     const double width = inches.width() * dpi, height = inches.height() * dpi;
     if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0 || width > 32767 || height > 32767 ||
         width * height > 64e6)
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "Page dimensions exceed rendering limit"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "Page dimensions exceed rendering limit"});
     BoundedStream stream;
     stream.max_bytes = options.max_bytes;
     RenderTiming timing;
@@ -152,17 +152,17 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
     else if (format == "png")
         surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(std::ceil(width)), static_cast<int>(std::ceil(height)));
     else
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported render format"});
-    auto surface_guard = base::make_defer([surface] {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported render format"});
+    auto surface_guard = loia::make_defer([surface] {
         if (surface) cairo_surface_destroy(surface);
     });
     if (stream.limit_exceeded) {
-        if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
+        if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
     check(cairo_surface_status(surface));
     cairo_t *context = cairo_create(surface);
-    auto context_guard = base::make_defer([context] {
+    auto context_guard = loia::make_defer([context] {
         if (context) cairo_destroy(context);
     });
     check(cairo_status(context));
@@ -209,19 +209,19 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
             renderer->paint_score(&painter, score, paint_options);
         } catch (const PaintCancelled &stop) {
             if (stop.callback_error) std::rethrow_exception(stop.callback_error);
-            return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
         } catch (const PaintLimitExceeded &) {
-            if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-            return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
+            if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
         } catch (const std::invalid_argument &error) {
-            return base::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, error.what()});
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, error.what()});
         }
         if (!painter.end_draw()) throw std::runtime_error("Painter did not finish");
     }
     if (poll())
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"}); // final page drawn, before encoding
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"}); // final page drawn, before encoding
     if (stream.limit_exceeded)
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     check(cairo_status(context));
     if (raster) {
         cairo_surface_flush(surface);
@@ -230,7 +230,7 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
         raster->surface = cairo_surface_reference(surface);
         raster->dpi = dpi;
         raster->seconds = timing.elapsed();
-        return base::String();
+        return loia::String();
     }
     const auto final_encode_start = timing.begin_encode();
     cairo_status_t write_status = CAIRO_STATUS_SUCCESS;
@@ -241,26 +241,26 @@ engrave::Result<base::String> render_impl(const EngineContext &engine, mu::engra
     cairo_surface_finish(surface);
     timing.end_encode(final_encode_start);
     if (stream.limit_exceeded) {
-        if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-        return base::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
+        if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
     check(write_status);
     check(cairo_surface_status(surface));
     const int report_first = format == "pdf" ? first_page_value : options.page;
     const int report_last = format == "pdf" ? last_page_value : options.page;
     timing.report(format, report_first, report_last, dpi, stream.bytes.size());
-    if (poll()) return base::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-    return base::move(stream.bytes);
+    if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+    return loia::move(stream.bytes);
 }
 } // namespace
 
-engrave::Result<base::String> render_score(const EngineContext &engine, mu::engraving::Score *score, base::StrView format, int page) {
+engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format, int page) {
     ExportOptions options;
     options.page = page;
     return render_score(engine, score, format, options);
 }
 
-engrave::Result<base::String> render_score(const EngineContext &engine, mu::engraving::Score *score, base::StrView format,
+engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
                                            const ExportOptions &options) {
     return render_impl(engine, score, format, options, nullptr);
 }
@@ -268,7 +268,7 @@ engrave::Result<base::String> render_score(const EngineContext &engine, mu::engr
 engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options) {
     RasterOut out;
     auto drawn = render_impl(engine, score, "png", options, &out);
-    if (!drawn) return base::Unexpected(base::move(drawn.error()));
+    if (!drawn) return loia::Unexpected(loia::move(drawn.error()));
     PngRaster raster;
     raster.surface_ = out.surface;
     raster.page = options.page;
@@ -279,12 +279,12 @@ engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engrav
 
 PngRaster::PngRaster(PngRaster &&other) noexcept
     : page(other.page), dpi(other.dpi), raster_seconds(other.raster_seconds), encode_seconds(other.encode_seconds),
-      surface_(base::exchange(other.surface_, nullptr)) {}
+      surface_(loia::exchange(other.surface_, nullptr)) {}
 
 PngRaster &PngRaster::operator=(PngRaster &&other) noexcept {
     if (this != &other) {
         if (surface_) cairo_surface_destroy(surface_);
-        surface_ = base::exchange(other.surface_, nullptr);
+        surface_ = loia::exchange(other.surface_, nullptr);
         page = other.page;
         dpi = other.dpi;
         raster_seconds = other.raster_seconds;
@@ -297,32 +297,32 @@ PngRaster::~PngRaster() {
     if (surface_) cairo_surface_destroy(surface_);
 }
 
-base::usize PngRaster::bytes() const noexcept {
+loia::usize PngRaster::bytes() const noexcept {
     if (!surface_) return 0;
-    return static_cast<base::usize>(cairo_image_surface_get_stride(surface_)) *
-           static_cast<base::usize>(cairo_image_surface_get_height(surface_));
+    return static_cast<loia::usize>(cairo_image_surface_get_stride(surface_)) *
+           static_cast<loia::usize>(cairo_image_surface_get_height(surface_));
 }
 
-PngRaster::EncodedPage PngRaster::encode(base::Optional<base::u64> max_bytes, std::atomic<base::u64> *shared_bytes,
+PngRaster::EncodedPage PngRaster::encode(loia::Optional<loia::u64> max_bytes, std::atomic<loia::u64> *shared_bytes,
                                          const std::atomic<bool> *shared_stop) {
-    cairo_surface_t *surface = base::exchange(surface_, nullptr);
-    auto surface_guard = base::make_defer([surface] {
+    cairo_surface_t *surface = loia::exchange(surface_, nullptr);
+    auto surface_guard = loia::make_defer([surface] {
         if (surface) cairo_surface_destroy(surface);
     });
     if (!surface) throw std::runtime_error("PNG page has no surface");
-    const auto start = RenderTiming::enabled() ? base::SteadyClock::now() : base::TimePoint{};
+    const auto start = RenderTiming::enabled() ? loia::SteadyClock::now() : loia::TimePoint{};
     BoundedStream stream;
     stream.max_bytes = max_bytes;
     stream.shared_bytes = shared_bytes;
     stream.shared_stop = shared_stop;
     const cairo_status_t write_status = cairo_surface_write_to_png_stream(surface, append_bytes, &stream);
     cairo_surface_finish(surface);
-    if (RenderTiming::enabled()) encode_seconds = (base::SteadyClock::now() - start).as_s_f64();
+    if (RenderTiming::enabled()) encode_seconds = (loia::SteadyClock::now() - start).as_s_f64();
     if (stream.limit_exceeded) return {EncodeStatus::LIMIT_EXCEEDED, {}};
     if (stream.stopped) return {EncodeStatus::STOPPED, {}};
     check(write_status);
     check(cairo_surface_status(surface));
-    return {EncodeStatus::OK, base::move(stream.bytes)};
+    return {EncodeStatus::OK, loia::move(stream.bytes)};
 }
 
 bool render_timing_enabled() { return RenderTiming::enabled(); }

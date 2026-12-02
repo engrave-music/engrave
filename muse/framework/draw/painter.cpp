@@ -21,7 +21,7 @@
  */
 #include "painter.h"
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "log.h"
 #include "types/brush.h"
@@ -49,7 +49,7 @@ void Painter::init() {
     st.transform = st.world_transform;
 
     states_ = std::stack<State>();
-    states_.push(base::move(st));
+    states_.push(loia::move(st));
 }
 
 CairoPainterPtr Painter::provider() const { return provider_; }

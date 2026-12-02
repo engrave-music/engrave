@@ -1019,7 +1019,7 @@ struct Root {
 
 } // namespace mu::iex::mnxio::model
 
-namespace base {
+namespace loia {
 
 template <> struct JsonEnum<mu::iex::mnxio::model::AccidentalEnclosureSymbol> {
     static constexpr Array<Pair<StrView, mu::iex::mnxio::model::AccidentalEnclosureSymbol>, 2> table{{{"parentheses", mu::iex::mnxio::model::AccidentalEnclosureSymbol::PARENTHESES}, {"brackets", mu::iex::mnxio::model::AccidentalEnclosureSymbol::BRACKETS}}};
@@ -1416,4 +1416,4 @@ template <> struct JsonMeta<mu::iex::mnxio::model::Root> {
     static constexpr Array<StrView, 2> ignore{{"_c", "_x"}};
 };
 
-} // namespace base
+} // namespace loia

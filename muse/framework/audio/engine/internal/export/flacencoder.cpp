@@ -25,9 +25,9 @@
 #include <cstdlib>
 
 #include "FLAC++/encoder.h"
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/vec.h>
 
 #include "../dsp/audiomathutils.h"
 #include "../offlinecancellation.h"
@@ -37,7 +37,7 @@
 
 namespace muse::audio::encode {
 struct FlacMetadataGuard {
-    base::Array<FLAC__StreamMetadata *, 2> blocks{};
+    loia::Array<FLAC__StreamMetadata *, 2> blocks{};
 
     FlacMetadataGuard() = default;
     FlacMetadataGuard(const FlacMetadataGuard &) = delete;
@@ -93,7 +93,7 @@ struct FlacHandler final {
 };
 
 FlacEncoder::FlacEncoder(const SoundTrackFormat &format, io::IODevice &dst_device)
-    : format_(format), flac_{base::make_box<FlacHandler>(dst_device)} {}
+    : format_(format), flac_{loia::make_box<FlacHandler>(dst_device)} {}
 
 FlacEncoder::~FlacEncoder() noexcept = default;
 
@@ -165,11 +165,11 @@ size_t FlacEncoder::encode(const samples_t samples_per_channel, const float *inp
     }
 
     constexpr uint32_t block_frames = 1024;
-    base::Vec<FLAC__int32> block_buffer(static_cast<size_t>(block_frames) * channels);
+    loia::Vec<FLAC__int32> block_buffer(static_cast<size_t>(block_frames) * channels);
 
     for (samples_t frame_start = 0; frame_start < samples_per_channel;) {
         if (OfflineCancellation::requested()) return 0;
-        const uint32_t frames_count = static_cast<uint32_t>(base::min<samples_t>(block_frames, samples_per_channel - frame_start));
+        const uint32_t frames_count = static_cast<uint32_t>(loia::min<samples_t>(block_frames, samples_per_channel - frame_start));
 
         for (size_t frame = 0; frame < frames_count; ++frame) {
             for (audioch_t c = 0; c < channels; ++c) {

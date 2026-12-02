@@ -7,14 +7,14 @@
 #include <string_view>
 #include <vector>
 
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/score/json.h"
@@ -37,9 +37,9 @@ using music::make_array;
 using music::make_object;
 using music::parse_json;
 
-inline std::string to_std(base::StrView text) { return std::string(text.data(), text.size()); }
+inline std::string to_std(loia::StrView text) { return std::string(text.data(), text.size()); }
 
-inline std::string to_std(const base::String &text) { return std::string(text.data(), text.size()); }
+inline std::string to_std(const loia::String &text) { return std::string(text.data(), text.size()); }
 
 // Native interop observations around a committed edit.
 struct Fingerprint {
@@ -72,11 +72,11 @@ struct OpCase {
 };
 
 // Registers a group's cases; call it from a namespace-scope initializer.
-bool register_cases(base::Span<OpCase> cases);
+bool register_cases(loia::Span<OpCase> cases);
 
 template <size_t N>
 bool register_cases(OpCase (&&cases)[N]) {
-    return register_cases(base::Span<OpCase>(cases, N));
+    return register_cases(loia::Span<OpCase>(cases, N));
 }
 
 const std::vector<OpCase> &registered_cases();
@@ -89,7 +89,7 @@ mu::engraving::MasterScore &master_of(Document &document);
 // The id of the first element of an MSCX type (in document order) that has one
 // and matches; throws when there is none, so a case fails on a fixture that lacks it.
 ElementId find_id(Document &document, std::string_view type,
-                  base::Optional<muse::FnRef<bool(const mu::engraving::EngravingObject &)>> match = base::nullopt);
+                  loia::Optional<muse::FnRef<bool(const mu::engraving::EngravingObject &)>> match = loia::nullopt);
 // The element an id names; throws when it names nothing live.
 mu::engraving::EngravingObject &element(Document &document, const ElementId &id);
 // A property of an element, by its catalogue name.

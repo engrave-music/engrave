@@ -21,7 +21,7 @@
  */
 #include "fontprovider.h"
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "log.h"
 
@@ -33,7 +33,7 @@ int FontProvider::add_symbol_font(const muse::String &family, const io::PathT &p
 }
 
 int FontProvider::add_symbol_font(const muse::String &family, std::shared_ptr<io::IODevice> device) {
-    return database_.add_font(FontDataKey(Font::FontFamily(family)), base::move(device));
+    return database_.add_font(FontDataKey(Font::FontFamily(family)), loia::move(device));
 }
 
 double FontProvider::line_spacing(const muse::draw::Font &f) const { return engine_.line_spacing(f); }

@@ -2,11 +2,11 @@
 #pragma once
 
 #include <amc/flatset.hpp>
-#include <base/algo.h>
+#include <loia/algo.h>
 
 namespace muse {
 
-template <class Key, class Compare = base::Less>
+template <class Key, class Compare = loia::Less>
 using FlatSet = amc::FlatSet<Key, Compare>;
 
 } // namespace muse

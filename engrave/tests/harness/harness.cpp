@@ -34,7 +34,7 @@ using mu::engraving::EngravingObject;
 using mu::engraving::MasterScore;
 using mu::engraving::Score;
 
-muse::FlatMap<std::string, std::string> mscz_files(base::Span<const base::u8> bytes) {
+muse::FlatMap<std::string, std::string> mscz_files(loia::Span<const loia::u8> bytes) {
     muse::ByteArray data(reinterpret_cast<const std::uint8_t *>(bytes.data()), bytes.size());
     muse::io::Buffer buffer(&data);
     buffer.open(muse::io::IODevice::READ_ONLY);
@@ -54,13 +54,13 @@ std::string externals(MasterScore &master) {
         const auto &parts = master.parts();
         const auto part = std::ranges::find(parts, mapping.part());
         text +=
-            to_std(base::format("midi part={} port={} channel={}\n", part - parts.begin(), int(mapping.port()), int(mapping.channel())));
+            to_std(loia::format("midi part={} port={} channel={}\n", part - parts.begin(), int(mapping.port()), int(mapping.channel())));
     }
     for (const Score *score : master.score_list()) {
         for (const auto &[key, value] : score->meta_tags())
-            text += to_std(base::format("tag {}={}\n", key.to_std_string(), value.to_std_string()));
+            text += to_std(loia::format("tag {}={}\n", key.to_std_string(), value.to_std_string()));
     }
-    text += to_std(base::format("selection none={} input track={}\n", master.selection().is_none(),
+    text += to_std(loia::format("selection none={} input track={}\n", master.selection().is_none(),
                                 static_cast<long long>(master.input_state().track())));
     return text;
 }
@@ -71,11 +71,11 @@ std::string first_difference(std::string_view a, std::string_view b) {
     const std::size_t from = at > 40 ? at - 40 : 0;
     const std::string_view a_slice = a.substr(from, 80);
     const std::string_view b_slice = b.substr(from, 80);
-    return to_std(base::format("at {}: '{}' vs '{}'", at, base::StrView(a_slice.data(), a_slice.size()),
-                               base::StrView(b_slice.data(), b_slice.size())));
+    return to_std(loia::format("at {}: '{}' vs '{}'", at, loia::StrView(a_slice.data(), a_slice.size()),
+                               loia::StrView(b_slice.data(), b_slice.size())));
 }
 
-base::Optional<base::Pair<std::size_t, std::size_t>> layout_mismatch(const std::string &a, const std::string &b) {
+loia::Optional<loia::Pair<std::size_t, std::size_t>> layout_mismatch(const std::string &a, const std::string &b) {
     const auto number = [](char c) { return (c >= '0' && c <= '9') || c == '-' || c == '.'; };
     std::size_t i = 0;
     std::size_t j = 0;
@@ -85,18 +85,18 @@ base::Optional<base::Pair<std::size_t, std::size_t>> layout_mismatch(const std::
             char *end_b = nullptr;
             const double x = std::strtod(a.c_str() + i, &end_a);
             const double y = std::strtod(b.c_str() + j, &end_b);
-            if (std::abs(x - y) > std::max(1.0, 1e-5 * std::abs(x))) return base::Pair{i, j};
+            if (std::abs(x - y) > std::max(1.0, 1e-5 * std::abs(x))) return loia::Pair{i, j};
             i = static_cast<std::size_t>(end_a - a.c_str());
             j = static_cast<std::size_t>(end_b - b.c_str());
         } else if (a[i] != b[j]) {
-            return base::Pair{i, j};
+            return loia::Pair{i, j};
         } else {
             ++i;
             ++j;
         }
     }
-    if (i != a.size() || j != b.size()) return base::Pair{i, j};
-    return base::nullopt;
+    if (i != a.size() || j != b.size()) return loia::Pair{i, j};
+    return loia::nullopt;
 }
 
 bool same_layout(const std::vector<std::string> &before, const std::vector<std::string> &after) {
@@ -141,7 +141,7 @@ Fingerprint fingerprint(Document &document) {
     print.files = mscz_files(saved->as_span());
     print.semantic = music::dump_json(music::semantic_dump(&master), 1);
     for (const LiveId &entry : live_ids(master)) {
-        print.ids.push_back(to_std(base::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
+        print.ids.push_back(to_std(loia::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
                                                 entry.placement.tick, entry.placement.track)));
     }
     std::ranges::sort(print.ids);
@@ -151,7 +151,7 @@ Fingerprint fingerprint(Document &document) {
     for (Score *score : master.score_list()) {
         if (score->npages() > 0)
             print.layout.push_back(to_std(
-                base::format("score {} pages {} {}", index, score->npages(), music::dump_json(music::score_positions(score, true)))));
+                loia::format("score {} pages {} {}", index, score->npages(), music::dump_json(music::score_positions(score, true)))));
         ++index;
     }
     print.externals = externals(master);
@@ -193,8 +193,8 @@ std::string explain(const Fingerprint &before, const Fingerprint &after) {
             const auto [a, b] = *at;
             const std::string_view before_slice = std::string_view(before.layout[i]).substr(a > 40 ? a - 40 : 0, 80);
             const std::string_view after_slice = std::string_view(after.layout[i]).substr(b > 40 ? b - 40 : 0, 80);
-            return to_std(base::format("layout at {}: '{}' vs '{}'", a, base::StrView(before_slice.data(), before_slice.size()),
-                                       base::StrView(after_slice.data(), after_slice.size())));
+            return to_std(loia::format("layout at {}: '{}' vs '{}'", a, loia::StrView(before_slice.data(), before_slice.size()),
+                                       loia::StrView(after_slice.data(), after_slice.size())));
         }
     }
     if (before.layout.size() != after.layout.size()) return "layout: another number of laid-out scores";
@@ -202,12 +202,12 @@ std::string explain(const Fingerprint &before, const Fingerprint &after) {
     for (const auto &[type, count] : before.objects) {
         const auto found = after.objects.find(type);
         const std::size_t now = found == after.objects.end() ? 0 : found->second;
-        if (now != count) return to_std(base::format("objects: {} {} -> {}", type, count, now));
+        if (now != count) return to_std(loia::format("objects: {} {} -> {}", type, count, now));
     }
     return {};
 }
 
-bool register_cases(base::Span<OpCase> group) {
+bool register_cases(loia::Span<OpCase> group) {
     for (OpCase &op_case : group) cases().push_back(std::move(op_case));
     return true;
 }
@@ -216,14 +216,14 @@ const std::vector<OpCase> &registered_cases() { return cases(); }
 
 MasterScore &master_of(Document &document) { return *DocumentAccess::master_score(document); }
 
-ElementId find_id(Document &document, std::string_view type, base::Optional<muse::FnRef<bool(const EngravingObject &)>> match) {
+ElementId find_id(Document &document, std::string_view type, loia::Optional<muse::FnRef<bool(const EngravingObject &)>> match) {
     // Document order, not id order: an imported score gets new random ids on every
     // open, and each check opens the fixture again.
     for (const EngravingObject *object : document_objects(master_of(document))) {
         if (object->type_name() != type || !takes_id(*object) || !object->eid().is_valid()) continue;
         if (!match || (*match)(*object)) return from_engine(object->eid());
     }
-    throw std::invalid_argument(to_std(base::format("the fixture has no matching {} with an id", base::StrView(type.data(), type.size()))));
+    throw std::invalid_argument(to_std(loia::format("the fixture has no matching {} with an id", loia::StrView(type.data(), type.size()))));
 }
 
 EngravingObject &element(Document &document, const ElementId &id) {
@@ -233,29 +233,29 @@ EngravingObject &element(Document &document, const ElementId &id) {
 }
 
 Value property(Document &document, const ElementId &id, std::string_view name) {
-    const mu::engraving::Pid pid = api::pid_of(base::StrView(name.data(), name.size()));
+    const mu::engraving::Pid pid = api::pid_of(loia::StrView(name.data(), name.size()));
     if (pid == mu::engraving::Pid::END)
-        throw std::invalid_argument(to_std(base::format("no property '{}'", base::StrView(name.data(), name.size()))));
+        throw std::invalid_argument(to_std(loia::format("no property '{}'", loia::StrView(name.data(), name.size()))));
     return api::to_value(mu::engraving::property_type(pid), element(document, id).get_property(pid));
 }
 
 ScoreSel excerpt(Document &document, std::size_t index) {
     const auto &excerpts = master_of(document).excerpts();
-    if (index >= excerpts.size()) throw std::invalid_argument(to_std(base::format("the fixture has no excerpt {}", index)));
+    if (index >= excerpts.size()) throw std::invalid_argument(to_std(loia::format("the fixture has no excerpt {}", index)));
     return {from_engine(excerpts[index]->excerpt_score()->eid())};
 }
 
 std::string run_case(Engine &engine, const OpCase &op_case, const std::filesystem::path &fixture) {
     const auto u8 = fixture.generic_u8string();
-    auto opened = engine.open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    auto opened = engine.open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
     if (!opened) return "fail: " + to_std(opened.error().message);
-    auto document = base::move(*opened);
+    auto document = loia::move(*opened);
     const Fingerprint before = fingerprint(*document);
     const Batch batch = op_case.make(*document);
     const auto result = document->edit(batch, before.revision);
     if (!result) return "fail: the batch failed: " + to_std(to_string(result.error().code));
     const Fingerprint after = fingerprint(*document);
-    if (after.revision != before.revision + 1) return to_std(base::format("fail: revision {} after {}", after.revision, before.revision));
+    if (after.revision != before.revision + 1) return to_std(loia::format("fail: revision {} after {}", after.revision, before.revision));
     if (const std::string problem = inv(*document); !problem.empty()) return "fail: INV: " + problem;
     if (const std::string problem = op_case.expect(*document, before, after); !problem.empty()) return "fail: " + problem;
 

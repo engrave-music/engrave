@@ -14,14 +14,14 @@
 
 #pragma once
 
-#include <base/box.h>
-#include <base/expected.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/expected.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "audio/engine/internal/export/audioencoder.h"
 #include "engraving/types/types.h"
@@ -65,7 +65,7 @@ struct EngineAudio {
     const State &state() const { return *state_; }
 
 private:
-    base::Box<State> state_;
+    loia::Box<State> state_;
 };
 
 // MIDI golden observer: FluidTrack calls this after the legacy staff % 16 remap.
@@ -77,7 +77,7 @@ private:
 // that prepares (setup events) or runs the render; the hook must not re-enter
 // the engine and must not change while a render is active. While a hook is
 // installed, tracks are synthesized serially so events keep track order.
-using MidiEventCallback = void(const muse::midi::Event &, base::u64);
+using MidiEventCallback = void(const muse::midi::Event &, loia::u64);
 using EngineAudioMidiEventHook = muse::UniqueFn<MidiEventCallback>;
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook);
 
@@ -101,7 +101,7 @@ void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHo
 // attempts to restore the previous repository. Failure during initial service
 // construction does not promise that a retry is safe.
 struct EngineAudioSetup {
-    base::Vec<base::String> soundfonts; // in order; the first is the default
+    loia::Vec<loia::String> soundfonts; // in order; the first is the default
     int sample_rate = 44100;
     // Per-track synthesis threads, as engrave::EngineOptions::audio_threads;
     // negative is rejected. Unlike the rate it may change between calls.
@@ -110,24 +110,24 @@ struct EngineAudioSetup {
 
 // Fully parse candidates without constructing audio services or refreshing live
 // SoundFont handles. The caller supplies immutable paths when retaining a list.
-bool validate_engine_soundfonts(base::Span<const base::String> soundfonts, base::String *error = nullptr);
-bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, base::String *error = nullptr);
+bool validate_engine_soundfonts(loia::Span<const loia::String> soundfonts, loia::String *error = nullptr);
+bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, loia::String *error = nullptr);
 // One SoundFont at 44100 Hz.
-bool initialize_engine_audio(EngineAudio &audio, base::StrView soundfont_path, base::String *error = nullptr);
+bool initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path, loia::String *error = nullptr);
 bool engine_audio_initialized(const EngineAudio &audio);
 // True while prepare_score_audio() runs and then until the PreparedAudioRender
 // it returned (and therefore its render session) has been destroyed. Any thread.
 bool engine_audio_render_active(const EngineAudio &audio);
 // Threads the synthesis pool has started. Renders reuse them, so the count only
 // grows until the EngineAudio is destroyed.
-base::usize engine_audio_worker_threads(const EngineAudio &audio);
+loia::usize engine_audio_worker_threads(const EngineAudio &audio);
 
 // SoundFont identity of the successfully initialised engine's default (first)
 // font (empty when not initialised). The URI is the encoded "file://" form used
 // as the repository key; it lets callers verify the Windows drive-letter/UTF-8
 // round trip.
-base::String engine_soundfont_resource_id(const EngineAudio &audio);
-base::String engine_soundfont_uri(const EngineAudio &audio);
+loia::String engine_soundfont_resource_id(const EngineAudio &audio);
+loia::String engine_soundfont_uri(const EngineAudio &audio);
 
 enum class EngineAudioFormat {
     WAV,
@@ -157,7 +157,7 @@ using EncoderFactory = muse::audio::encode::UniqueEncoder(const muse::audio::Sou
 struct AudioRenderRequest {
     EngineAudioFormat format = EngineAudioFormat::WAV;
     // Read only by export_score_audio(); a prepared render takes its path at run time.
-    base::String output_path;
+    loia::String output_path;
     // Internal test seam; an empty factory uses the format's built-in encoder.
     // Read only by export_score_audio().
     muse::UniqueFn<EncoderFactory> encoder_factory;
@@ -170,14 +170,14 @@ struct AudioRenderRequest {
     double master_volume_db = 0.0;
     double master_balance = 0.0;
     // Indexed by engine_audio_tracks(master, excerpt_id) order.
-    base::Vec<EngineAudioTrackParams> tracks;
+    loia::Vec<EngineAudioTrackParams> tracks;
     // Encoder settings. bit_rate is in kbps and applies to MP3 and Ogg Opus;
     // bit_depth is 16 or 24 for WAV and FLAC, and 32 for a Float32 WAV. 0 keeps
     // the format's default (128 kbps; Float32 WAV, Int16 FLAC).
     int bit_rate = 0;
     int bit_depth = 0;
-    base::Optional<base::u64> max_bytes;
-    base::Optional<base::u64> max_write_bytes;
+    loia::Optional<loia::u64> max_bytes;
+    loia::Optional<loia::u64> max_write_bytes;
     // The Muse Reverb aux send: on by default at 0.30, as desktop mixes; off
     // sends nothing to the reverb return and renders the dry mix.
     bool reverb = true;
@@ -199,18 +199,18 @@ struct AudioRenderResult {
 
     bool ok = false;
     Failure failure = Failure::NONE;
-    base::String error;
+    loia::String error;
     // Total sample frames the writer emits: (repeat-expanded play time + 3 s,
     // truncated to milliseconds) at 44100 Hz. Computed from the same duration
     // handed to SoundTrackWriter (engine_audio.cpp); the writer has no
     // frames-written return value.
-    base::u64 frames = 0;
+    loia::u64 frames = 0;
     // Repeat-expanded score play time, without the 3 s tail.
     double play_time_secs = 0.0;
     // Audio span of the written file: play_time_secs + 3 s, in milliseconds.
     double duration_secs = 0.0;
     // File size after a successful export; 0 when the file does not exist.
-    base::u64 bytes = 0;
+    loia::u64 bytes = 0;
 };
 
 // Renders `master` with the engine and writes one audio file. The request
@@ -260,10 +260,10 @@ struct PreparedAudioRender {
     bool ready() const noexcept;
     // Active FluidSynth tracks instantiated in this session (excludes muted,
     // metronome, chord-symbol, excerpt-excluded, and note-free tracks).
-    base::usize synth_track_count() const noexcept;
+    loia::usize synth_track_count() const noexcept;
 
     struct Impl;
-    base::Optional<base::Box<Impl>> impl;
+    loia::Optional<loia::Box<Impl>> impl;
 };
 
 // Owner thread. Everything that reads the score or loads SoundFonts: excerpt
@@ -273,7 +273,7 @@ struct PreparedAudioRender {
 // request.encoder_factory are ignored. A failure carries the AudioRenderResult
 // export_score_audio() would return; RESOURCE_LIMIT while another render is
 // active. Callback exceptions are rethrown after the partial graph is released.
-base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
+loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
                                                                            const AudioRenderRequest &request);
 
 // Any one thread at a time. Synthesizes, mixes and encodes directly into
@@ -282,8 +282,8 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 // before returning, so a render runs once. Error precedence and output removal
 // follow export_score_audio(); a callback exception is rethrown after cleanup.
 // encoder_factory is the export_score_audio() test seam.
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrView output_path, muse::UniqueFn<bool() const> cancelled,
-                                     base::Optional<muse::FnRef<EncoderFactory>> encoder_factory = base::nullopt,
+AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, muse::UniqueFn<bool() const> cancelled,
+                                     loia::Optional<muse::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
                                      bool remove_on_encoder_failure = true);
 
 // One playable track for score_audio_tracks. `id` is the raw score identity
@@ -293,13 +293,13 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrVie
 // is not addressable through a part/instrument identity.
 struct EngineAudioTrackInfo {
     mu::engraving::InstrumentTrackId id;
-    base::String part_id;
-    base::String instrument_id;
-    base::String part_name;
-    base::String instrument_name;
+    loia::String part_id;
+    loia::String instrument_id;
+    loia::String part_name;
+    loia::String instrument_name;
     bool chord_symbols = false;
     // Zero-based index in MasterScore::parts().
-    base::usize part_index = 0;
+    loia::usize part_index = 0;
 };
 
 // Lists the selected score's parts, their instrument tracks (one per
@@ -308,6 +308,6 @@ struct EngineAudioTrackInfo {
 // trackId. excerpt_id == -1 lists the master score; a non-negative value lists
 // only the excerpt's parts, matching what export_score_audio() renders.
 // Throws std::invalid_argument for a null master or an invalid excerpt id.
-base::Vec<EngineAudioTrackInfo> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
+loia::Vec<EngineAudioTrackInfo> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
 
 } // namespace music

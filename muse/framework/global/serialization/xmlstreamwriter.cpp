@@ -23,9 +23,9 @@
 
 #include <limits>
 
-#include <base/algo.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 #include <utf8.h>
 
 #include "global/io/writebudget.h"
@@ -37,14 +37,14 @@ using namespace muse;
 
 namespace {
 size_t utf16_chunk_size(std::u16string_view text) {
-    size_t count = base::min<size_t>(text.size(), 4096);
+    size_t count = loia::min<size_t>(text.size(), 4096);
     if (count < text.size() && text[count] >= 0xdc00 && text[count] <= 0xdfff) --count;
     return count;
 }
 } // namespace
 
 struct XmlStreamWriter::Impl {
-    base::Vec<std::string> stack;
+    loia::Vec<std::string> stack;
     TextStream stream;
     bool indent = true;
 
@@ -57,9 +57,9 @@ struct XmlStreamWriter::Impl {
     }
 };
 
-XmlStreamWriter::XmlStreamWriter() : impl_(base::make_box<Impl>()) {}
+XmlStreamWriter::XmlStreamWriter() : impl_(loia::make_box<Impl>()) {}
 
-XmlStreamWriter::XmlStreamWriter(io::IODevice *dev) : impl_(base::make_box<Impl>()) { impl_->stream.set_device(dev); }
+XmlStreamWriter::XmlStreamWriter(io::IODevice *dev) : impl_(loia::make_box<Impl>()) { impl_->stream.set_device(dev); }
 
 XmlStreamWriter::~XmlStreamWriter() { flush(); }
 
@@ -109,7 +109,7 @@ std::string XmlStreamWriter::escape_string(const std::string_view str, bool comp
     while (it != str.end()) {
         if (it >= next_poll) {
             if (budget && !budget->poll()) throw io::WriteBudgetStop{};
-            next_poll = it + base::min<std::ptrdiff_t>(4093, str.end() - it);
+            next_poll = it + loia::min<std::ptrdiff_t>(4093, str.end() - it);
         }
         const char32_t c = utf8::next(it, str.end());
         if (compact && c >= U' ' && c < 0x80 && c != U'<' && c != U'>' && c != U'&' && c != U'"')
@@ -201,7 +201,7 @@ void XmlStreamWriter::start_element_raw(const String &name) {
 
 void XmlStreamWriter::end_element() {
     impl_->put_level();
-    std::string tag = base::move(impl_->stack.back());
+    std::string tag = loia::move(impl_->stack.back());
     impl_->stack.pop_back();
     impl_->stream << "</" << tag << '>' << '\n';
 }

@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_REVERBFILTERS_H
 #define MUSE_AUDIO_REVERBFILTERS_H
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 namespace muse::audio::fx::reverbfilters {
 template <typename T>
@@ -81,7 +81,7 @@ auto one_pole_coeffs_lowpass_blt(T freq, double sample_rate) {
 /// gain 1 at DC, gain 0 at nyquist, one defined point with gain < 1
 template <typename T>
 auto one_pole_coeffs_lowpass1_point(T freq, T gain_fact, double sample_rate) {
-    gain_fact = base::min(T(0.9999), gain_fact);
+    gain_fact = loia::min(T(0.9999), gain_fact);
 
     auto cw = std::cos(6.28318530717958647692 * freq / sample_rate);
     T g2 = gain_fact * gain_fact;

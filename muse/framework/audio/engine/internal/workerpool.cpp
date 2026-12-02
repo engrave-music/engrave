@@ -3,8 +3,8 @@
 
 #include <stdexcept>
 
-#include <base/algo.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/utility.h>
 
 using namespace muse::audio::engine;
 
@@ -12,11 +12,11 @@ WorkerPool::WorkerPool() = default;
 
 WorkerPool::~WorkerPool() {
     abandon();
-    base::Vec<base::Thread> threads;
+    loia::Vec<loia::Thread> threads;
     {
         auto state = state_.lock();
         state->shutdown = true;
-        threads = base::move(state->threads);
+        threads = loia::move(state->threads);
     }
     work_cv_.notify_all();
     // Explicit join before member destruction so workers exit before state_/work_cv_ are destroyed.
@@ -26,11 +26,11 @@ WorkerPool::~WorkerPool() {
 std::size_t WorkerPool::started_threads() const { return state_.lock()->threads.size(); }
 
 void WorkerPool::grow_locked(State &state, std::size_t target) {
-    target = base::min(target, k_max_workers);
+    target = loia::min(target, k_max_workers);
     while (state.threads.size() < target) {
-        auto thread = base::Thread::try_spawn([this, index = state.threads.size()] { loop(index); });
+        auto thread = loia::Thread::try_spawn([this, index = state.threads.size()] { loop(index); });
         if (!thread) break; // Run on the threads the system granted.
-        state.threads.push_back(base::move(*thread));
+        state.threads.push_back(loia::move(*thread));
     }
 }
 
@@ -59,7 +59,7 @@ void WorkerPool::loop(const std::size_t index) {
             }
             state = state_.lock();
             if (error) {
-                if (!state->error) state->error = base::move(error);
+                if (!state->error) state->error = loia::move(error);
                 stop_.store(true, std::memory_order_relaxed);
             }
         }
@@ -72,11 +72,11 @@ bool WorkerPool::start(std::size_t workers, const std::size_t count, const muse:
     if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
     stop_.store(false, std::memory_order_relaxed);
     if (count > 0) {
-        workers = base::clamp<std::size_t>(base::min(workers, count), 1, k_max_workers);
+        workers = loia::clamp<std::size_t>(loia::min(workers, count), 1, k_max_workers);
         grow_locked(*state, workers);
         if (state->threads.empty()) return false;
         state->task = task;
-        state->participants = base::min(workers, state->threads.size());
+        state->participants = loia::min(workers, state->threads.size());
     }
     state->count = count;
     state->next = 0;
@@ -93,7 +93,7 @@ std::exception_ptr WorkerPool::end_block_locked(State &state) {
     state.task.reset();
     state.participants = 0;
     in_flight_ = false;
-    return base::exchange(state.error, nullptr);
+    return loia::exchange(state.error, nullptr);
 }
 
 bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {

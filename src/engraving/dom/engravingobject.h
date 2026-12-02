@@ -24,7 +24,7 @@
 
 #include <vector>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "../infrastructure/eid.h"
 #include "../infrastructure/rtti.h" // IWYU pragma: export
@@ -223,7 +223,7 @@ using EngravingItemList = std::vector<EngravingItem *>;
 //! Best-effort only: it narrows what a call site can pass, it does not prove anything.
 template <typename... ParentTypes>
 struct DummyParentOr {
-    template <typename T, base::enable_if_t<base::is_same_v<T, DummyParent> || (base::is_base_of_v<ParentTypes, T> || ...), int> = 0>
+    template <typename T, loia::enable_if_t<loia::is_same_v<T, DummyParent> || (loia::is_base_of_v<ParentTypes, T> || ...), int> = 0>
     DummyParentOr(T *parent) : parent_(parent) {}
 
     operator EngravingObject *() const { return parent_; }

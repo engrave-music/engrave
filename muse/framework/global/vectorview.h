@@ -24,7 +24,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 namespace muse {
 template <typename T>
@@ -87,7 +87,7 @@ public:
         for (auto it = begin_; it != end_; ++it) {
             if (!pred(*it)) {
                 if (dst != it) {
-                    *dst = base::move(*it);
+                    *dst = loia::move(*it);
                 }
                 ++dst;
             }
@@ -107,7 +107,7 @@ public:
         for (auto it = rbegin(); it != rend(); ++it) {
             if (!pred(*it)) {
                 if (dst != it) {
-                    *dst = base::move(*it);
+                    *dst = loia::move(*it);
                 }
                 ++dst;
             }

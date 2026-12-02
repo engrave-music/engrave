@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <base/optional.h>
-#include <base/span.h>
+#include <loia/optional.h>
+#include <loia/span.h>
 
 #include "audio/common/soundfonttypes.h"
 #include "global/fn.h"
@@ -31,7 +31,7 @@
 
 namespace muse::audio::synth {
 struct SoundFontRepository {
-    void load_sound_fonts(base::Span<const SoundFontUri> uris);
+    void load_sound_fonts(loia::Span<const SoundFontUri> uris);
     void add_sound_font(const SoundFontUri &uri);
     void add_sound_font_data(const SoundFontUri &uri, const ByteArray &data);
 
@@ -48,7 +48,7 @@ private:
     void notify_sound_fonts_changed();
 
     void do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache = nullptr,
-                           base::Optional<muse::FnRef<void()>> on_finished = base::nullopt);
+                           loia::Optional<muse::FnRef<void()>> on_finished = loia::nullopt);
 
     SoundFontsMap sound_fonts_;
 

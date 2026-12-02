@@ -25,9 +25,9 @@ SOFTWARE.
 #ifndef KORS__FI_H
 #define KORS__FI_H
 
-#include <base/algo.h>
-#include <base/optional.h>
-#include <base/str_view.h>
+#include <loia/algo.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
 
 #ifndef KORS_FUNC_SIG
 #if defined(_MSC_VER)
@@ -49,10 +49,10 @@ namespace kors::funcinfo {
 //! * ReturnType some_ns::maybesub::funcName(...)
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr base::StrView funcNameBySig(base::StrView sig) {
-    constexpr base::StrView Colon("::");
-    constexpr base::StrView ArgBegin("(");
-    constexpr base::StrView Space(" ");
+constexpr loia::StrView funcNameBySig(loia::StrView sig) {
+    constexpr loia::StrView Colon("::");
+    constexpr loia::StrView ArgBegin("(");
+    constexpr loia::StrView Space(" ");
 
     const auto endFunc = sig.find_first_of(ArgBegin);
     if (!endFunc) {
@@ -64,17 +64,17 @@ constexpr base::StrView funcNameBySig(base::StrView sig) {
         beginFunc = sig.find_last_of(Space, *endFunc);
     }
 
-    const base::usize start = beginFunc ? (*beginFunc + 1) : 0;
+    const loia::usize start = beginFunc ? (*beginFunc + 1) : 0;
     return sig.substr(start, *endFunc - start);
 }
 
 //! NOTE Signature maybe like:
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr base::StrView classNameBySig(base::StrView sig) {
-    constexpr base::StrView Colon("::");
-    constexpr base::StrView ArgBegin("(");
-    constexpr base::StrView Space(" ");
+constexpr loia::StrView classNameBySig(loia::StrView sig) {
+    constexpr loia::StrView Colon("::");
+    constexpr loia::StrView ArgBegin("(");
+    constexpr loia::StrView Space(" ");
 
     const auto endFunc = sig.find_first_of(ArgBegin);
     if (!endFunc) {
@@ -83,32 +83,32 @@ constexpr base::StrView classNameBySig(base::StrView sig) {
 
     const auto beginFunc = sig.find_last_of(Colon, *endFunc);
     if (!beginFunc || *beginFunc < 1) {
-        return base::StrView();
+        return loia::StrView();
     }
 
-    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : base::Optional<base::usize>{};
-    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : base::Optional<base::usize>{};
+    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : loia::Optional<loia::usize>{};
+    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : loia::Optional<loia::usize>{};
 
-    base::Optional<base::usize> beginClass;
+    loia::Optional<loia::usize> beginClass;
     if (!beginClassColon) {
         beginClass = beginClassSpace;
     } else if (!beginClassSpace) {
         beginClass = beginClassColon;
     } else {
-        beginClass = base::max(*beginClassColon, *beginClassSpace);
+        beginClass = loia::max(*beginClassColon, *beginClassSpace);
     }
 
-    const base::usize start = beginClass ? (*beginClass + 1) : 0;
+    const loia::usize start = beginClass ? (*beginClass + 1) : 0;
     return sig.substr(start, *beginFunc - 1 - start);
 }
 
 //! NOTE Signature maybe like:
 //! * ReturnType Class::funcName(...)
 //! * ReturnType some_ns::maybesub::Class::funcName(...)
-constexpr base::StrView classFuncBySig(base::StrView sig) {
-    constexpr base::StrView Colon("::");
-    constexpr base::StrView ArgBegin("(");
-    constexpr base::StrView Space(" ");
+constexpr loia::StrView classFuncBySig(loia::StrView sig) {
+    constexpr loia::StrView Colon("::");
+    constexpr loia::StrView ArgBegin("(");
+    constexpr loia::StrView Space(" ");
 
     const auto endFunc = sig.find_first_of(ArgBegin);
     if (!endFunc) {
@@ -120,28 +120,28 @@ constexpr base::StrView classFuncBySig(base::StrView sig) {
         return funcNameBySig(sig);
     }
 
-    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : base::Optional<base::usize>{};
-    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : base::Optional<base::usize>{};
+    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : loia::Optional<loia::usize>{};
+    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : loia::Optional<loia::usize>{};
 
-    base::Optional<base::usize> beginClass;
+    loia::Optional<loia::usize> beginClass;
     if (!beginClassColon) {
         beginClass = beginClassSpace;
     } else if (!beginClassSpace) {
         beginClass = beginClassColon;
     } else {
-        beginClass = base::max(*beginClassColon, *beginClassSpace);
+        beginClass = loia::max(*beginClassColon, *beginClassSpace);
     }
 
-    const base::usize start = beginClass ? (*beginClass + 1) : 0;
+    const loia::usize start = beginClass ? (*beginClass + 1) : 0;
     return sig.substr(start, *endFunc - start);
 }
 
 //! NOTE Signature should be like
 //! ReturnType xxx::modulename::maybesub::ClassName::methodName()
-constexpr base::StrView moduleNameBySig(base::StrView sig) {
-    constexpr base::StrView ArgBegin("(");
-    constexpr base::StrView Space(" ");
-    constexpr base::StrView Colon("::");
+constexpr loia::StrView moduleNameBySig(loia::StrView sig) {
+    constexpr loia::StrView ArgBegin("(");
+    constexpr loia::StrView Space(" ");
+    constexpr loia::StrView Colon("::");
 
     const auto endFunc = sig.find_first_of(ArgBegin);
     if (!endFunc) {
@@ -150,18 +150,18 @@ constexpr base::StrView moduleNameBySig(base::StrView sig) {
 
     const auto beginFunc = sig.find_last_of(Space, *endFunc);
     if (!beginFunc) {
-        return base::StrView();
+        return loia::StrView();
     }
 
     const auto colonPos = sig.find_first_of(Colon, *beginFunc);
     if (!colonPos) {
-        return base::StrView();
+        return loia::StrView();
     }
-    const base::usize beginModule = *colonPos + 2;
+    const loia::usize beginModule = *colonPos + 2;
 
     const auto endModule = sig.find_first_of(Colon, beginModule);
     if (!endModule) {
-        return base::StrView();
+        return loia::StrView();
     }
 
     return sig.substr(beginModule, *endModule - beginModule);

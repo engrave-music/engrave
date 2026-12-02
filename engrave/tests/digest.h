@@ -4,23 +4,23 @@
 
 #pragma once
 
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 namespace music::test {
 
-base::String sha256_hex(base::Span<const base::u8> data);
+loia::String sha256_hex(loia::Span<const loia::u8> data);
 
 struct Image {
-    base::u32 width = 0;
-    base::u32 height = 0;
-    base::Vec<base::u8> rgba; // 8-bit RGBA, row-major, no row padding
+    loia::u32 width = 0;
+    loia::u32 height = 0;
+    loia::Vec<loia::u8> rgba; // 8-bit RGBA, row-major, no row padding
 };
 
 // A PNG cairo writes: 8-bit RGBA, no interlacing.
-base::Optional<Image> decode_png(base::Span<const base::u8> file, base::String &error);
+loia::Optional<Image> decode_png(loia::Span<const loia::u8> file, loia::String &error);
 
 } // namespace music::test

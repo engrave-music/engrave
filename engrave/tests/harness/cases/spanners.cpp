@@ -64,7 +64,7 @@ std::pair<ChordRest *, ChordRest *> neighbours(Document &document) {
             if (rests[i - 1]->tick() + rests[i - 1]->ticks() == rests[i]->tick()) return {rests[i - 1], rests[i]};
         }
         for (const ChordRest *rest : rests) {
-            found += to_std(base::format(" {}@{}+{}", rest->track(), rest->tick().to_string().to_std_string(),
+            found += to_std(loia::format(" {}@{}+{}", rest->track(), rest->tick().to_string().to_std_string(),
                                          rest->ticks().to_string().to_std_string()));
         }
     }
@@ -79,7 +79,7 @@ Note *tiable_note(Document &document) {
             if (!rest->is_chord()) continue;
             for (Note *note : mu::engraving::to_chord(rest)->notes()) {
                 Note *end = mu::engraving::search_tie_note(note);
-                found += to_std(base::format(" {}@{},{} tie={} search={}", rest->track(), rest->tick().to_string().to_std_string(),
+                found += to_std(loia::format(" {}@{},{} tie={} search={}", rest->track(), rest->tick().to_string().to_std_string(),
                                              note->pitch(), note->tie_for() != nullptr, end != nullptr));
                 if (!note->tie_for() && !note->tie_back() && end && !end->tie_back()) return note;
             }
@@ -136,7 +136,7 @@ std::size_t count_spanners(Score &score, std::string_view type) {
 }
 
 OpCase spanner_case(std::string name, std::string fixture, std::string type, bool exact_end,
-                    base::Vec<base::Pair<base::String, Value>> props = {}) {
+                    loia::Vec<loia::Pair<loia::String, Value>> props = {}) {
     auto span = std::make_shared<Span>();
     return {
         .name = std::move(name),
@@ -151,7 +151,7 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
                 span->existing.clear();
                 const std::vector<Spanner *> spanners = master_of(document).spanner_list();
                 span->existing.assign(spanners.begin(), spanners.end());
-                return Batch{base::Vec<Op>::of(Op{AddSpanner{base::String(type.data(), type.size()), span->start, span->end, props}})};
+                return Batch{loia::Vec<Op>::of(Op{AddSpanner{loia::String(type.data(), type.size()), span->start, span->end, props}})};
             },
         .expect = [span, type, exact_end, props](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             const auto &score_list = master_of(document).score_list();
@@ -159,7 +159,7 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
             // The engine adds the spanner to the staff links too, so every score of the
             // document gets one.
             for (std::size_t i = 0; i < scores.size(); ++i) {
-                if (count_spanners(*scores[i], type) == 0) return to_std(base::format("score {} has no {}", i, type));
+                if (count_spanners(*scores[i], type) == 0) return to_std(loia::format("score {} has no {}", i, type));
             }
             Spanner *found = nullptr;
             for (Spanner *spanner : scores.front()->spanner_list()) {
@@ -168,16 +168,16 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
                 found = spanner;
                 break;
             }
-            if (!found) return to_std(base::format("the edit added no {}", type));
-            if (found->tick() != span->from) return to_std(base::format("the {} starts at another tick", type));
+            if (!found) return to_std(loia::format("the edit added no {}", type));
+            if (found->tick() != span->from) return to_std(loia::format("the {} starts at another tick", type));
             // A slur follows the chain of tied notes, so it may end later than asked.
             if (exact_end ? found->tick2() != span->to : found->tick2() < span->to) {
-                return to_std(base::format("the {} ends at another tick", type));
+                return to_std(loia::format("the {} ends at another tick", type));
             }
             for (const auto &[name, value] : props) {
                 const mu::engraving::Pid pid = api::pid_of(name);
                 if (api::to_value(mu::engraving::property_type(pid), found->get_property(pid)) != value) {
-                    return to_std(base::format("the {} did not take '{}'", type, name));
+                    return to_std(loia::format("the {} did not take '{}'", type, name));
                 }
             }
             return {};
@@ -207,7 +207,7 @@ OpCase tie_case(std::string name, std::string fixture) {
                 tied->end = from_engine(end->eid());
                 tied->tick = note->chord()->tick();
                 tied->track = note->track();
-                return Batch{base::Vec<Op>::of(Op{AddTie{tied->start}})};
+                return Batch{loia::Vec<Op>::of(Op{AddTie{tied->start}})};
             },
         .expect = [tied](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             Note *note = mu::engraving::to_note(&element(document, tied->start));
@@ -220,10 +220,10 @@ OpCase tie_case(std::string name, std::string fixture) {
             const std::vector<Score *> scores(score_list.begin(), score_list.end());
             for (std::size_t i = 0; i < scores.size(); ++i) {
                 ChordRest *rest = scores[i]->find_cr(tied->tick, tied->track);
-                if (!rest || !rest->is_chord()) return to_std(base::format("score {} has no chord at the tied note", i));
+                if (!rest || !rest->is_chord()) return to_std(loia::format("score {} has no chord at the tied note", i));
                 const auto &notes = mu::engraving::to_chord(rest)->notes();
                 if (std::ranges::none_of(notes, [](const Note *copy) { return copy->tie_for() != nullptr; })) {
-                    return to_std(base::format("score {} did not get the tie", i));
+                    return to_std(loia::format("score {} did not get the tie", i));
                 }
             }
             return {};
@@ -257,7 +257,7 @@ OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int
                 for (const ChordRest *rest : rests) tupleted->ticks.push_back(rest->tick());
                 tupleted->actual = actual;
                 tupleted->normal = normal;
-                return Batch{base::Vec<Op>::of(Op{AddTuplet{tupleted->first, tupleted->last, actual, normal}})};
+                return Batch{loia::Vec<Op>::of(Op{AddTuplet{tupleted->first, tupleted->last, actual, normal}})};
             },
         .expect = [tupleted](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             for (const mu::engraving::Fraction &tick : tupleted->ticks) {
@@ -270,7 +270,7 @@ OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int
                         found = tuplet;
                         break;
                     }
-                    if (!found) return to_std(base::format("a score has no tuplet at tick {}", tick.to_string().to_std_string()));
+                    if (!found) return to_std(loia::format("a score has no tuplet at tick {}", tick.to_string().to_std_string()));
                     if (found->ratio() != mu::engraving::Fraction(tupleted->actual, tupleted->normal)) {
                         return "the tuplet has another ratio";
                     }
@@ -287,7 +287,7 @@ OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int
 const bool registered = register_cases({
     spanner_case("AddSpanner slur", "lyrics.mscx", "Slur", false),
     spanner_case("AddSpanner hairpin with a property", "hairpins_and_repeats.mscx", "HairPin", true,
-                 base::Vec<base::Pair<base::String, Value>>::of(base::Pair<base::String, Value>{"offset", Point{0.5, 1.5}})),
+                 loia::Vec<loia::Pair<loia::String, Value>>::of(loia::Pair<loia::String, Value>{"offset", Point{0.5, 1.5}})),
     spanner_case("AddSpanner pedal", "pedal.mscx", "Pedal", true),
     spanner_case("AddSpanner ottava", "chordline_path.mscx", "Ottava", true),
     tie_case("AddTie over repeats", "hairpins_and_repeats.mscx"),

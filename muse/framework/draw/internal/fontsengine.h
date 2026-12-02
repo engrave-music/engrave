@@ -24,8 +24,8 @@
 #include <string>
 #include <vector>
 
-#include <base/box.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/vec.h>
 
 #include "draw/types/font.h"
 #include "draw/types/fontstypes.h"
@@ -89,7 +89,7 @@ private:
 
     struct RequireFace {
         FontFace *face = nullptr; // real loaded face
-        base::Vec<FontFace *> subtitution_faces;
+        loia::Vec<FontFace *> subtitution_faces;
         FaceKey require_key;         // require face
         FontDataKey actual_data_key; // resolved face
 
@@ -103,10 +103,10 @@ private:
                                            bool is_symbol_mode) const;
     FontFace *sdf_font_face_for(const FontFace *layout_face) const;
 
-    base::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
+    loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
 
-    mutable base::Vec<base::Box<FontFace>> loaded_faces_;
-    mutable base::Vec<base::Box<RequireFace>> required_faces_;
+    mutable loia::Vec<loia::Box<FontFace>> loaded_faces_;
+    mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
 
     mutable FontRenderCache render_cache_;
 };

@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
+#include <loia/box.h>
+#include <loia/optional.h>
 
 #include <engrave/engrave.h>
 
@@ -22,11 +22,11 @@ struct CoreTestEnv {
     std::vector<std::filesystem::path> inputs_corpus;
     bool deterministic = false;
     bool update_inventory = false;
-    base::Optional<base::Box<engrave::Engine>> engine_storage;
+    loia::Optional<loia::Box<engrave::Engine>> engine_storage;
     engrave::Engine *engine = nullptr;
-    base::Optional<base::Box<engrave::Document>> describe_anchor;
+    loia::Optional<loia::Box<engrave::Document>> describe_anchor;
 
-    void set_engine(base::Optional<base::Box<engrave::Engine>> replacement);
+    void set_engine(loia::Optional<loia::Box<engrave::Engine>> replacement);
     engrave::Document &ensure_describe_anchor();
 };
 

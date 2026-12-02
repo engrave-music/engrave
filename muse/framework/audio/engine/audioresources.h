@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include <base/box.h>
-#include <base/optional.h>
+#include <loia/box.h>
+#include <loia/optional.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/flatmap.h"
@@ -25,7 +25,7 @@ struct AudioResources {
 
     struct SoundFontResource {
         io::PathT path;
-        base::Optional<midi::Program> preset = base::nullopt;
+        loia::Optional<midi::Program> preset = loia::nullopt;
         AudioResourceMeta meta;
     };
 
@@ -36,7 +36,7 @@ struct AudioResources {
     std::vector<AudioInputParams> font_inputs;
     std::string soundfont_uri;
     std::string soundfont_id;
-    base::Optional<base::Box<synth::SoundFontCache>> cache;
+    loia::Optional<loia::Box<synth::SoundFontCache>> cache;
     synth::SoundFontCache *previous_file_cache_bridge_ = nullptr;
 };
 

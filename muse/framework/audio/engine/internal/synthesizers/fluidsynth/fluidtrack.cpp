@@ -25,10 +25,10 @@
 #include <atomic>
 #include <optional>
 
-#include <base/algo.h>
-#include <base/sync.h>
-#include <base/utility.h>
 #include <fluidsynth.h>
+#include <loia/algo.h>
+#include <loia/sync.h>
+#include <loia/utility.h>
 
 #include "audio/common/audioerrors.h"
 #include "audio/common/audiotypes.h"
@@ -81,7 +81,7 @@ struct muse::audio::synth::Fluid {
 
 FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRenderSettings &config, engine::MidiEventSink midi_event_sink,
                        engine::AudioResources &resources)
-    : params_(params), config_(config), resources_(resources), fluid_(base::make_box<Fluid>()), midi_event_sink_(midi_event_sink) {
+    : params_(params), config_(config), resources_(resources), fluid_(loia::make_box<Fluid>()), midi_event_sink_(midi_event_sink) {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     ++live_tracks;
 #endif
@@ -90,8 +90,8 @@ FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRen
 bool FluidTrack::is_valid() const { return fluid_->synth != nullptr; }
 
 void muse::audio::synth::initialize_fluid_globals() {
-    static base::OnceFlag once;
-    base::call_once(once, [] {
+    static loia::OnceFlag once;
+    loia::call_once(once, [] {
         // The pinned default sink writes to stdout, which corrupts a JSON CLI's output.
         auto fluid_log_out = [](int level, const char *message, void *) {
 #undef LOG_TAG
@@ -302,7 +302,7 @@ void FluidTrack::set_output_spec(const OutputSpec &spec) {
     }
 
     create_fluid_instance();
-    base::Vec<io::PathT> paths;
+    loia::Vec<io::PathT> paths;
     paths.reserve(sfont_paths_.size());
     for (const io::PathT &path : sfont_paths_) {
         paths.push_back(path);
@@ -314,7 +314,7 @@ void FluidTrack::set_output_spec(const OutputSpec &spec) {
     }
 }
 
-Ret FluidTrack::add_sound_fonts(const base::Span<const io::PathT> sfonts) {
+Ret FluidTrack::add_sound_fonts(const loia::Span<const io::PathT> sfonts) {
     OfflineTimer timer(OfflineTiming::current().fonts);
     IF_ASSERT_FAILED(fluid_->synth) { return make_ret(Err::SYNTH_NOT_INITED); }
 
@@ -333,7 +333,7 @@ Ret FluidTrack::add_sound_fonts(const base::Span<const io::PathT> sfonts) {
     return ok ? make_ret(Err::NO_ERROR) : make_ret(Err::SOUND_FONT_FAILED_LOAD);
 }
 
-void FluidTrack::set_preset(const base::Optional<midi::Program> &preset) { preset_ = preset; }
+void FluidTrack::set_preset(const loia::Optional<midi::Program> &preset) { preset_ = preset; }
 
 std::string FluidTrack::name() const { return "Fluid"; }
 
@@ -423,7 +423,7 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     for (std::uint32_t i = 0; i < plan.size(); ++i) {
         if (OfflineCancellation::requested()) return 0;
         const engine::ChunkSlice &slice = plan[i];
-        const base::Span<const engine::TimedMidiEvent> events = sequencer_.slice_events(slice);
+        const loia::Span<const engine::TimedMidiEvent> events = sequencer_.slice_events(slice);
         samples_t duration_in_samples = samples_per_channel - sample_offset;
 
         if (i + 1 < plan.size()) {
@@ -453,7 +453,7 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     return samples_per_channel;
 }
 
-bool FluidTrack::process_sequence(const base::Span<const engine::TimedMidiEvent> sequence, const samples_t samples, float *buffer) {
+bool FluidTrack::process_sequence(const loia::Span<const engine::TimedMidiEvent> sequence, const samples_t samples, float *buffer) {
     OfflineCancellation::SynthesisScope synthesis_scope;
     if (!sequence.empty()) {
         tuning_.reset();
@@ -475,7 +475,7 @@ bool FluidTrack::process_sequence(const base::Span<const engine::TimedMidiEvent>
     // the sink copy, leaving event timing and upstream 4096-frame DSP unchanged.
     for (samples_t offset = 0; offset < samples;) {
         if (OfflineCancellation::requested()) return false;
-        const samples_t count = base::min<samples_t>(64, samples - offset);
+        const samples_t count = loia::min<samples_t>(64, samples - offset);
         float *out = buffer + offset * ::fluid_audio_channels_count;
         if (fluid_synth_write_float(fluid_->synth, count, out, 0, ::fluid_audio_channels_count, out, 1, ::fluid_audio_channels_count) !=
             FLUID_OK)
@@ -488,7 +488,7 @@ bool FluidTrack::process_sequence(const base::Span<const engine::TimedMidiEvent>
 void FluidTrack::update_expression_levels() {
     IF_ASSERT_FAILED(fluid_->synth) { return; }
 
-    base::Vec<FluidSequencer::ChannelExpressionLevel> levels;
+    loia::Vec<FluidSequencer::ChannelExpressionLevel> levels;
     if (sequencer_.is_active()) {
         levels = sequencer_.current_expression_levels();
     }
@@ -503,7 +503,7 @@ void FluidTrack::update_expression_levels() {
         return;
     }
 
-    auto covered = base::Vec<bool>::filled(channel_count, false);
+    auto covered = loia::Vec<bool>::filled(channel_count, false);
 
     for (const FluidSequencer::ChannelExpressionLevel &expression_level : levels) {
         fluid_synth_cc(fluid_->synth, expression_level.channel, muse::midi::expression_controller, expression_level.level);

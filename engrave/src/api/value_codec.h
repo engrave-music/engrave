@@ -1,7 +1,7 @@
 #pragma once
 
-#include <base/span.h>
-#include <base/str_view.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
 
 #include "engraving/types/propertyvalue.h"
 #include <engrave/error.h>
@@ -20,7 +20,7 @@ Unit unit_of(PType type) noexcept;
 // The MSCX tokens of an enum type, in TConv's order.  Empty for the types that
 // are not enum, for SYMID (its token set is open: any SMuFL name) and for the
 // composite ALIGN and ORNAMENT_INTERVAL tokens.
-base::Span<const base::StrView> enum_tokens(PType type) noexcept;
+loia::Span<const loia::StrView> enum_tokens(PType type) noexcept;
 
 // Mirrors TRead::readPropertyValue and XmlWriter::tagProperty: the switch is over
 // the property value type, not over the type the value happens to be stored as.

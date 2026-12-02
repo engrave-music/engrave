@@ -8,9 +8,9 @@
 #include <optional>
 #include <vector>
 
-#include <base/array.h>
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/array.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "global/btree.h"
 #include "importmidi_fraction.h"
@@ -50,9 +50,9 @@ struct MidiTimeline {
     }
 
     MidiTimeline(MidiTimeline &&other) noexcept
-        : pages_(base::move(other.pages_)), index_(base::move(other.index_)), head_(base::exchange(other.head_, nullptr)),
-          tail_(base::exchange(other.tail_, nullptr)), free_head_(base::exchange(other.free_head_, nullptr)),
-          next_fresh_(base::exchange(other.next_fresh_, 0)), size_(base::exchange(other.size_, 0)) {}
+        : pages_(loia::move(other.pages_)), index_(loia::move(other.index_)), head_(loia::exchange(other.head_, nullptr)),
+          tail_(loia::exchange(other.tail_, nullptr)), free_head_(loia::exchange(other.free_head_, nullptr)),
+          next_fresh_(loia::exchange(other.next_fresh_, 0)), size_(loia::exchange(other.size_, 0)) {}
 
     MidiTimeline &operator=(MidiTimeline other) noexcept {
         swap(other);
@@ -62,11 +62,11 @@ struct MidiTimeline {
     void swap(MidiTimeline &other) noexcept {
         pages_.swap(other.pages_);
         index_.swap(other.index_);
-        base::swap(head_, other.head_);
-        base::swap(tail_, other.tail_);
-        base::swap(free_head_, other.free_head_);
-        base::swap(next_fresh_, other.next_fresh_);
-        base::swap(size_, other.size_);
+        loia::swap(head_, other.head_);
+        loia::swap(tail_, other.tail_);
+        loia::swap(free_head_, other.free_head_);
+        loia::swap(next_fresh_, other.next_fresh_);
+        loia::swap(size_, other.size_);
     }
 
     friend void swap(MidiTimeline &lhs, MidiTimeline &rhs) noexcept { lhs.swap(rhs); }
@@ -130,7 +130,7 @@ struct MidiTimeline {
         return (pos == index_.end()) ? MidiEventId{} : make_id(slot_at(pos->second));
     }
 
-    [[nodiscard]] base::Pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
+    [[nodiscard]] loia::Pair<MidiEventId, MidiEventId> equal_range(const ReducedFraction &time) const {
         const auto [lo, hi] = index_.equal_range(time);
         return {
             (lo == index_.end()) ? MidiEventId{} : make_id(slot_at(lo->second)),
@@ -140,7 +140,7 @@ struct MidiTimeline {
 
     MidiEventId insert(const ReducedFraction &tick, const Event &event) { return insert_impl(tick, event); }
 
-    MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, base::move(event)); }
+    MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, loia::move(event)); }
 
     MidiEventId erase(MidiEventId id) {
         assert(is_live(id));
@@ -208,7 +208,7 @@ private:
     };
 
     struct SlotPage {
-        base::Array<Slot, kPageSize> slots;
+        loia::Array<Slot, kPageSize> slots;
     };
 
 public:
@@ -228,8 +228,8 @@ public:
 
     template <bool IsConst>
     struct EntryIterator {
-        using SlotPtr = base::conditional_t<IsConst, const Slot *, Slot *>;
-        using Ref = base::conditional_t<IsConst, ConstEntryRef, EntryRef>;
+        using SlotPtr = loia::conditional_t<IsConst, const Slot *, Slot *>;
+        using Ref = loia::conditional_t<IsConst, ConstEntryRef, EntryRef>;
 
         SlotPtr slot = nullptr;
         SlotPtr stop = nullptr;
@@ -255,7 +255,7 @@ public:
     // use MidiEventId handles with next()/erase() when mutating timeline structure.
     template <bool IsConst>
     struct EntryRange {
-        using SlotPtr = base::conditional_t<IsConst, const Slot *, Slot *>;
+        using SlotPtr = loia::conditional_t<IsConst, const Slot *, Slot *>;
 
         SlotPtr begin_slot = nullptr;
         SlotPtr stop_slot = nullptr;
@@ -346,7 +346,7 @@ private:
             }
         } guard{*this, &s};
 
-        s.value.emplace(base::forward<E>(event));
+        s.value.emplace(loia::forward<E>(event));
         index_.emplace_hint(pos, tick, s.self_idx);
         guard.committed = true;
 

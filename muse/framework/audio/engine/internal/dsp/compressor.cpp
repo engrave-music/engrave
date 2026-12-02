@@ -21,7 +21,7 @@
  */
 #include "compressor.h"
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "audiomathutils.h"
 #include "log.h"
@@ -80,7 +80,7 @@ void Compressor::process(const float linear_rms, float *buffer, const audioch_t 
     feedback_gain_ = db_diff;
     float gain_fact = muse::db_to_linear(db_diff * (1.f + feedback_factor_));
 
-    float current_gain_reduction = base::min(gain_fact, previous_gain_reduction_);
+    float current_gain_reduction = loia::min(gain_fact, previous_gain_reduction_);
 
     // apply gain
     for (audioch_t audio_ch_num = 0; audio_ch_num < audio_channels_count; ++audio_ch_num) {

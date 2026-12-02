@@ -26,8 +26,8 @@
 #include <ctime>
 #include <new>
 
-#include <base/algo.h>
-#include <base/utility.h>
+#include <loia/algo.h>
+#include <loia/utility.h>
 #include <zlib.h>
 
 #include "global/io/dir.h"
@@ -310,14 +310,14 @@ struct LocalFileHeader {
     uint8_t extra_field_length[2];
 };
 
-bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, base::Span<const uint8_t> name) {
+bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, loia::Span<const uint8_t> name) {
     if (size < sizeof(LocalFileHeader) + name.size()) {
         return false;
     }
 
     return read_u_int(data + offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
            read_u_short(data + offsetof(LocalFileHeader, file_name_length)) == name.size() &&
-           base::equal(name, base::Span<const uint8_t>(data + sizeof(LocalFileHeader), name.size()));
+           loia::equal(name, loia::Span<const uint8_t>(data + sizeof(LocalFileHeader), name.size()));
 }
 
 struct DataDescriptor {
@@ -383,7 +383,7 @@ struct ZipContainer::Impl {
     IODevice *device = nullptr;
 
     mutable bool dirty_file_tree = true;
-    mutable base::Vec<FileHeader> file_headers;
+    mutable loia::Vec<FileHeader> file_headers;
     mutable ByteArray comment;
     mutable uint start_of_directory = 0;
     mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
@@ -462,7 +462,7 @@ void ZipContainer::Impl::scan_files() const {
     std::memset(&eod, 0, sizeof(EndOfDirectory));
     bool found_eod = false;
     uint64_t eod_offset = 0;
-    const uint64_t max_comment = base::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
+    const uint64_t max_comment = loia::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
     for (uint64_t i = 0; i <= max_comment; ++i) {
         const uint64_t candidate_pos = file_size_value - sizeof(EndOfDirectory) - i;
         if (!device->seek(static_cast<size_t>(candidate_pos))) {
@@ -588,7 +588,7 @@ void ZipContainer::Impl::scan_files() const {
             return;
         }
 
-        file_headers.push_back(base::move(header));
+        file_headers.push_back(loia::move(header));
     }
 }
 
@@ -714,7 +714,7 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
     uint crc_32 = ::crc32(0, 0, 0);
     if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
         for (size_t offset = 0; offset < contents.size();) {
-            const auto count = base::min<size_t>(4096, contents.size() - offset);
+            const auto count = loia::min<size_t>(4096, contents.size() - offset);
             if (!budget->poll()) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
@@ -805,13 +805,13 @@ std::string ZipContainer::Impl::fix_file_path(const ByteArray &path) const {
     return fixed;
 }
 
-ZipContainer::ZipContainer(IODevice *device) : p(base::make_box<Impl>(device)) { assert(device); }
+ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) { assert(device); }
 
 ZipContainer::~ZipContainer() { close(); }
 
-base::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
+loia::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
     p->scan_files();
-    base::Vec<FileInfo> files;
+    loia::Vec<FileInfo> files;
     const size_t num_file_headers = p->file_headers.size();
     files.reserve(num_file_headers);
     for (size_t i = 0; i < num_file_headers; ++i) {
@@ -984,7 +984,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
 
     ByteArray result;
     if (central_method == COMPRESSION_METHOD_STORED) {
-        result = base::move(compressed);
+        result = loia::move(compressed);
     } else {
         // Allocate exactly the declared output size; an empty entry still needs a
         // valid one-byte destination for zlib. Inflate once with no retry growth.

@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include <base/optional.h>
 #include <gtest/gtest.h>
+#include <loia/optional.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
 #include "global/btree.h"
@@ -77,11 +77,11 @@ TEST(MpeFlatMapTest, StorageSelectionAndSortedRangeTraits) {
 
     static_assert(std::is_trivially_copyable_v<FlatMapEntry<int, int>>);
     static_assert(std::is_trivially_copyable_v<ChannelMap::ChannelMapping>);
-    static_assert(std::is_same_v<TrivialMap::Storage, base::Vec<FlatMapEntry<int, int>>>);
-    static_assert(base::is_trivially_relocatable_v<TrivialMap>);
-    static_assert(std::is_same_v<NonTrivialMap::Storage, base::Vec<FlatMapEntry<int, std::string>>>);
-    static_assert(std::is_same_v<NestedMap::Storage, base::Vec<FlatMapEntry<int, TrivialMap>>>);
-    static_assert(base::is_trivially_relocatable_v<NestedMap::value_type>);
+    static_assert(std::is_same_v<TrivialMap::Storage, loia::Vec<FlatMapEntry<int, int>>>);
+    static_assert(loia::is_trivially_relocatable_v<TrivialMap>);
+    static_assert(std::is_same_v<NonTrivialMap::Storage, loia::Vec<FlatMapEntry<int, std::string>>>);
+    static_assert(std::is_same_v<NestedMap::Storage, loia::Vec<FlatMapEntry<int, TrivialMap>>>);
+    static_assert(loia::is_trivially_relocatable_v<NestedMap::value_type>);
 
     static_assert(std::is_same_v<sorted_key_t<TrivialMap>, int>);
     static_assert(std::is_same_v<sorted_value_t<TrivialMap>, int>);
@@ -736,8 +736,8 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     static_assert(sizeof(FnRef<int(int)>) == 2 * sizeof(void *));
     static_assert(!std::is_default_constructible_v<FnRef<int(int)>>);
     static_assert(!std::is_constructible_v<FnRef<int(int)>, std::nullptr_t>);
-    static_assert(std::is_trivially_copyable_v<base::Optional<FnRef<int(int)>>>);
-    static_assert(sizeof(base::Optional<FnRef<int(int)>>) == 2 * sizeof(void *));
+    static_assert(std::is_trivially_copyable_v<loia::Optional<FnRef<int(int)>>>);
+    static_assert(sizeof(loia::Optional<FnRef<int(int)>>) == 2 * sizeof(void *));
 
     // Qualification widening is allowed; narrowing const/noexcept is rejected.
     static_assert(std::is_constructible_v<FnRef<int(int)>, FnRef<int(int) const>>);
@@ -763,14 +763,14 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     static_assert(std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, NontypeT<&MemberProbe::bump>>);
     static_assert(!std::is_assignable_v<FnRef<int(int)>, decltype(free_add_one)>);
 
-    base::Optional<FnRef<int(int)>> empty_ref;
+    loia::Optional<FnRef<int(int)>> empty_ref;
     EXPECT_FALSE(empty_ref.has_value());
-    base::Optional<FnRef<int(int)>> nullopt_ref = base::nullopt;
+    loia::Optional<FnRef<int(int)>> nullopt_ref = loia::nullopt;
     EXPECT_FALSE(nullopt_ref.has_value());
 
     // Cross-specialization conversion copies the erased binding directly (preserves emptiness and avoids dangling).
-    base::Optional<FnRef<int(int) const>> empty_const_ref;
-    base::Optional<FnRef<int(int)>> widened_empty = empty_const_ref;
+    loia::Optional<FnRef<int(int) const>> empty_const_ref;
+    loia::Optional<FnRef<int(int)>> widened_empty = empty_const_ref;
     EXPECT_FALSE(widened_empty.has_value());
 
     FnRef<int(int)> widened_from_temp = FnRef<int(int) const noexcept>(free_add_one);

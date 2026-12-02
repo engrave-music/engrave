@@ -24,8 +24,8 @@
 
 #include <cstdint>
 
-#include <base/box.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/vec.h>
 
 #include "audioencoder.h"
 
@@ -49,8 +49,8 @@ struct Mp3Encoder {
 
 private:
     SoundTrackFormat format_;
-    base::Vec<std::uint8_t> output_buffer_;
-    base::Box<LameHandler> handler_;
+    loia::Vec<std::uint8_t> output_buffer_;
+    loia::Box<LameHandler> handler_;
     io::IODevice *dst_device_ = nullptr;
 };
 } // namespace muse::audio::encode

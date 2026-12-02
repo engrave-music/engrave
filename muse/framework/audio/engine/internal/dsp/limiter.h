@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_LIMITER_H
 #define MUSE_AUDIO_LIMITER_H
 
-#include <base/box.h>
+#include <loia/box.h>
 
 #include "envelopefilterconfig.h"
 
@@ -47,7 +47,7 @@ private:
     bool is_active_ = false;
 };
 
-using LimiterPtr = base::Box<Limiter>;
+using LimiterPtr = loia::Box<Limiter>;
 } // namespace muse::audio::dsp
 
 #endif // MUSE_AUDIO_LIMITER_H

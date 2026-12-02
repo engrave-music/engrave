@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include <base/algo.h>
 #include <gtest/gtest.h>
+#include <loia/algo.h>
 
 #include "model/document.h"
 #include "model/index.h"
@@ -211,7 +211,7 @@ std::vector<std::string> semantic_errors(std::string_view text) {
 }
 
 bool contains(const std::vector<std::string> &pointers, std::string_view pointer) {
-    return base::find(pointers.begin(), pointers.end(), pointer) != pointers.end();
+    return loia::find(pointers.begin(), pointers.end(), pointer) != pointers.end();
 }
 
 } // namespace

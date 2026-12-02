@@ -7,16 +7,16 @@
 #include <system_error>
 #include <vector>
 
-#include <base/algo.h>
-#include <base/box.h>
-#include <base/fmt.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/sync.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/box.h>
+#include <loia/fmt.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/sync.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "io/ioretcodes.h"
 #include <engrave/fs.h>
@@ -27,16 +27,16 @@ using muse::io::NativeFileSystem;
 namespace efs = engrave::fs;
 
 namespace {
-constexpr base::u64 k_max_read_file_size = 256ull * 1024ull * 1024ull;
+constexpr loia::u64 k_max_read_file_size = 256ull * 1024ull * 1024ull;
 
-std::string to_std(base::StrView sv) { return std::string(sv.data(), sv.size()); }
+std::string to_std(loia::StrView sv) { return std::string(sv.data(), sv.size()); }
 
-bool has_embedded_nul(base::StrView value) { return value.contains('\0'); }
+bool has_embedded_nul(loia::StrView value) { return value.contains('\0'); }
 
-Ret failure(io::Err code, base::StrView text) { return Ret(static_cast<int>(code), to_std(text)); }
+Ret failure(io::Err code, loia::StrView text) { return Ret(static_cast<int>(code), to_std(text)); }
 
-Ret fs_failure(io::Err code, const char *operation, base::StrView path, const efs::Error &err) {
-    base::String text = base::format("{}: {}", operation, path);
+Ret fs_failure(io::Err code, const char *operation, loia::StrView path, const efs::Error &err) {
+    loia::String text = loia::format("{}: {}", operation, path);
     if (!err.message.empty()) {
         text += ": ";
         text += err.message;
@@ -45,29 +45,29 @@ Ret fs_failure(io::Err code, const char *operation, base::StrView path, const ef
 }
 
 Ret read_only_failure(io::Err code, const char *operation, const io::PathT &path) {
-    return failure(code, base::format("{}: protected by the read-only resource root: {}", operation, path.to_std_string()));
+    return failure(code, loia::format("{}: protected by the read-only resource root: {}", operation, path.to_std_string()));
 }
 
 char ascii_lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
-base::StrView strip_trailing_slash(base::StrView path) noexcept {
+loia::StrView strip_trailing_slash(loia::StrView path) noexcept {
     if (!path.empty() && path.back() == '/') {
         return efs::parent_path(path);
     }
     return path;
 }
 
-bool is_strict_path_prefix(base::StrView prefix, base::StrView path) {
+bool is_strict_path_prefix(loia::StrView prefix, loia::StrView path) {
     return efs::is_path_prefix(prefix, path) && !efs::path_equal(prefix, path);
 }
 
-base::String absolute_normalized(base::StrView path) {
+loia::String absolute_normalized(loia::StrView path) {
     auto abs = efs::absolute(path);
     return efs::lexically_normal(abs ? abs->view() : path);
 }
 
-io::PathT append_name(const io::PathT &directory, base::StrView name) {
-    base::String path(directory.to_std_string());
+io::PathT append_name(const io::PathT &directory, loia::StrView name) {
+    loia::String path(directory.to_std_string());
     while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) {
         path.pop_back();
     }
@@ -84,8 +84,8 @@ io::PathT append_name(const io::PathT &directory, base::StrView name) {
 // Uses '/' separators and drops redundant separators and '.', with
 // '..' resolved lexically (never above the root, drive or UNC share), symlinks
 // untouched, no trailing separator. Resource paths keep their ":/" form.
-base::String clean_path_string(base::StrView raw_path) {
-    base::String path(raw_path);
+loia::String clean_path_string(loia::StrView raw_path) {
+    loia::String path(raw_path);
 #ifdef _WIN32
     for (char &c : path) {
         if (c == '\\') {
@@ -94,8 +94,8 @@ base::String clean_path_string(base::StrView raw_path) {
     }
 #endif
     // Resource marker (":/x") or drive ("C:/x") prefix, kept verbatim.
-    base::StrView body = path.view();
-    base::StrView drive;
+    loia::StrView body = path.view();
+    loia::StrView drive;
     if (!body.empty() && body[0] == ':') {
         drive = body.substr(0, 1);
         body.remove_prefix(1);
@@ -104,8 +104,8 @@ base::String clean_path_string(base::StrView raw_path) {
         body.remove_prefix(2);
     }
 
-    base::usize index = 0;
-    base::usize leading_slashes = 0;
+    loia::usize index = 0;
+    loia::usize leading_slashes = 0;
     while (index < body.size() && body[index] == '/') {
         ++index;
         ++leading_slashes;
@@ -114,14 +114,14 @@ base::String clean_path_string(base::StrView raw_path) {
     // A UNC root ("//host/share") keeps two slashes and cannot be cancelled by "..".
     const bool unc = absolute && leading_slashes > 1 && drive.empty();
 
-    base::Vec<base::StrView> components;
-    for (base::usize split = index; split <= body.size();) {
+    loia::Vec<loia::StrView> components;
+    for (loia::usize split = index; split <= body.size();) {
         const auto slash = body.find('/', split);
-        const base::StrView component = slash ? body.substr(split, *slash - split) : body.substr(split);
+        const loia::StrView component = slash ? body.substr(split, *slash - split) : body.substr(split);
         if (component.empty() || component == ".") {
             // Redundant separator or current directory.
         } else if (component == "..") {
-            const base::usize protected_count = unc ? 2 : 0;
+            const loia::usize protected_count = unc ? 2 : 0;
             if (components.size() > protected_count && components.back() != "..") {
                 components.pop_back();
             } else if (!absolute) {
@@ -136,9 +136,9 @@ base::String clean_path_string(base::StrView raw_path) {
         split = *slash + 1;
     }
 
-    base::String result(drive);
+    loia::String result(drive);
     result += unc ? "//" : (absolute ? "/" : "");
-    for (base::usize i = 0; i < components.size(); ++i) {
+    for (loia::usize i = 0; i < components.size(); ++i) {
         if (!result.empty() && result.back() != '/' && (absolute || i > 0)) {
             result.push_back('/');
         }
@@ -147,7 +147,7 @@ base::String clean_path_string(base::StrView raw_path) {
     return result;
 }
 
-bool unsafe_virtual_component(base::StrView component) {
+bool unsafe_virtual_component(loia::StrView component) {
     if (component.empty()) {
         return false;
     }
@@ -170,11 +170,11 @@ bool glob_char_equal(char lhs, char rhs) {
 #endif
 }
 
-bool glob_match(base::StrView name, base::StrView pattern) {
-    base::usize name_index = 0;
-    base::usize pattern_index = 0;
-    base::Optional<base::usize> star_index;
-    base::usize star_name_index = 0;
+bool glob_match(loia::StrView name, loia::StrView pattern) {
+    loia::usize name_index = 0;
+    loia::usize pattern_index = 0;
+    loia::Optional<loia::usize> star_index;
+    loia::usize star_name_index = 0;
 
     while (name_index < name.size()) {
         if (pattern_index < pattern.size() && pattern[pattern_index] == '*') {
@@ -198,7 +198,7 @@ bool glob_match(base::StrView name, base::StrView pattern) {
     return pattern_index == pattern.size();
 }
 
-bool matches_any_filter(base::StrView name, const std::vector<std::string> &filters) {
+bool matches_any_filter(loia::StrView name, const std::vector<std::string> &filters) {
     if (filters.empty()) {
         return true;
     }
@@ -210,7 +210,7 @@ bool matches_any_filter(base::StrView name, const std::vector<std::string> &filt
     return false;
 }
 
-DateTime date_time_from_unix_sec(base::i64 unix_sec) {
+DateTime date_time_from_unix_sec(loia::i64 unix_sec) {
     const std::time_t seconds = static_cast<std::time_t>(unix_sec);
     std::tm tm = {};
 #ifdef _WIN32
@@ -225,7 +225,7 @@ DateTime date_time_from_unix_sec(base::i64 unix_sec) {
     return DateTime(Date(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday), Time(tm.tm_hour, tm.tm_min, tm.tm_sec));
 }
 
-Ret copy_entry(base::StrView source, base::StrView destination) {
+Ret copy_entry(loia::StrView source, loia::StrView destination) {
     auto source_status = efs::symlink_status(source);
     if (!source_status) {
         return fs_failure(io::Err::FS_COPY_ERROR, "Failed to stat copy source", source, source_status.error());
@@ -242,7 +242,7 @@ Ret copy_entry(base::StrView source, base::StrView destination) {
             if (!created.is_ok())
                 return fs_failure(io::Err::FS_COPY_ERROR, "Failed to create copy destination", destination, created.error());
             if (!efs::is_directory(destination)) {
-                return failure(io::Err::FS_COPY_ERROR, base::format("Copy destination is not a directory: {}", destination));
+                return failure(io::Err::FS_COPY_ERROR, loia::format("Copy destination is not a directory: {}", destination));
             }
             auto entries = efs::list_directory(source);
             if (!entries) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to list copy source", source, entries.error());
@@ -259,12 +259,12 @@ Ret copy_entry(base::StrView source, base::StrView destination) {
             if (!linked) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to copy symlink", source, linked.error());
             return make_ok();
         }
-        case efs::FileType::NOT_FOUND: return failure(io::Err::FS_NOT_EXIST, base::format("Copy source does not exist: {}", source));
-        default: return failure(io::Err::FS_COPY_ERROR, base::format("Unsupported copy source type: {}", source));
+        case efs::FileType::NOT_FOUND: return failure(io::Err::FS_NOT_EXIST, loia::format("Copy source does not exist: {}", source));
+        default: return failure(io::Err::FS_COPY_ERROR, loia::format("Unsupported copy source type: {}", source));
     }
 }
 
-void scan_directory(base::StrView directory, const io::PathT &output_directory, bool recursive, bool want_files, bool want_folders,
+void scan_directory(loia::StrView directory, const io::PathT &output_directory, bool recursive, bool want_files, bool want_folders,
                     const std::vector<std::string> &filters, io::paths_t &output, Ret &result) {
     auto entries = efs::list_directory(directory);
     if (!entries) {
@@ -298,35 +298,35 @@ void scan_directory(base::StrView directory, const io::PathT &output_directory, 
     }
 }
 
-base::String resolved_path(base::StrView path) {
+loia::String resolved_path(loia::StrView path) {
     auto canonical = efs::weakly_canonical(path);
     return canonical ? efs::lexically_normal(*canonical) : absolute_normalized(path);
 }
 
-bool paths_overlap(base::StrView lhs, base::StrView rhs) {
-    const base::String first = resolved_path(lhs);
-    const base::String second = resolved_path(rhs);
+bool paths_overlap(loia::StrView lhs, loia::StrView rhs) {
+    const loia::String first = resolved_path(lhs);
+    const loia::String second = resolved_path(rhs);
     return efs::is_path_prefix(first, second) || efs::is_path_prefix(second, first);
 }
 
-efs::Result<void> remove_once_with_retry(base::StrView path) {
+efs::Result<void> remove_once_with_retry(loia::StrView path) {
     auto removed = efs::remove(path);
     if (removed.is_ok()) return {};
     if (removed.error().code != std::errc::permission_denied) {
-        return base::Unexpected(base::move(removed.error()));
+        return loia::Unexpected(loia::move(removed.error()));
     }
     // Windows read-only attribute (and some POSIX ACLs) prevent deletion; match upstream retry.
     if (auto perm = efs::set_read_only(path, false); !perm) {
-        return base::Unexpected(base::move(removed.error()));
+        return loia::Unexpected(loia::move(removed.error()));
     }
     auto retried = efs::remove(path);
-    if (!retried.is_ok()) return base::Unexpected(base::move(retried.error()));
+    if (!retried.is_ok()) return loia::Unexpected(loia::move(retried.error()));
     return {};
 }
 
-efs::Result<void> remove_tree(base::StrView path) {
+efs::Result<void> remove_tree(loia::StrView path) {
     auto entries = efs::list_directory(path);
-    if (!entries) return base::Unexpected(base::move(entries.error()));
+    if (!entries) return loia::Unexpected(loia::move(entries.error()));
     for (const auto &entry : *entries) {
         if (entry.symlink_type == efs::FileType::DIRECTORY) {
             if (auto sub = remove_tree(entry.path); !sub) return sub;
@@ -346,15 +346,15 @@ struct NativeFileSystem::Stream {
 NativeFileSystem::StreamTable::StreamTable() = default;
 NativeFileSystem::StreamTable::~StreamTable() = default;
 
-NativeFileSystem::NativeFileSystem(base::StrView resource_root) {
+NativeFileSystem::NativeFileSystem(loia::StrView resource_root) {
     if (resource_root.empty()) {
         return;
     }
 
     auto abs = efs::absolute(resource_root);
-    base::String candidate = abs ? base::move(*abs) : base::String(resource_root);
+    loia::String candidate = abs ? loia::move(*abs) : loia::String(resource_root);
     if (auto canonical = efs::weakly_canonical(candidate)) {
-        candidate = base::move(*canonical);
+        candidate = loia::move(*canonical);
     }
     resource_root_ = efs::lexically_normal(candidate);
     if (!efs::is_absolute(resource_root_)) {
@@ -368,7 +368,7 @@ NativeFileSystem::~NativeFileSystem() {
     auto table = streams_.lock();
     for (auto &item : table->map) {
         if (item.second->file.is_open()) {
-            base::ignore = item.second->file.close();
+            loia::ignore = item.second->file.close();
         }
     }
     table->map.clear();
@@ -377,7 +377,7 @@ NativeFileSystem::~NativeFileSystem() {
 NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const {
     Target target;
     const std::string &raw = path.to_std_string();
-    const base::StrView raw_sv(raw);
+    const loia::StrView raw_sv(raw);
     if (has_embedded_nul(raw_sv)) {
         return target;
     }
@@ -389,13 +389,13 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
 
         // ":/" and "://" name the same resource root. Fret diagrams use "://data/...".
         const auto start = raw_sv.find_first_not_of('/', 1);
-        const base::StrView rel_raw = start ? raw_sv.substr(*start) : base::StrView{};
+        const loia::StrView rel_raw = start ? raw_sv.substr(*start) : loia::StrView{};
         if (efs::is_absolute(rel_raw) || efs::has_root_name(rel_raw) || efs::has_root_directory(rel_raw)) {
             return target;
         }
 
         // Validate every lexical component before normalizing so ".." cannot escape resource_root_.
-        base::usize i = 0;
+        loia::usize i = 0;
         while (i < rel_raw.size()) {
             while (i < rel_raw.size() && (rel_raw[i] == '/'
 #ifdef _WIN32
@@ -405,7 +405,7 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
                 ++i;
             }
             if (i >= rel_raw.size()) break;
-            base::usize j = i;
+            loia::usize j = i;
             while (j < rel_raw.size() && rel_raw[j] != '/'
 #ifdef _WIN32
                    && rel_raw[j] != '\\'
@@ -413,22 +413,22 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
             ) {
                 ++j;
             }
-            const base::StrView comp = rel_raw.substr(i, j - i);
+            const loia::StrView comp = rel_raw.substr(i, j - i);
             if (unsafe_virtual_component(comp) || efs::has_root_name(comp) || efs::has_root_directory(comp)) {
                 return target;
             }
             i = j;
         }
 
-        base::String relative = rel_raw.empty() ? base::String() : efs::lexically_normal(rel_raw);
+        loia::String relative = rel_raw.empty() ? loia::String() : efs::lexically_normal(rel_raw);
         if (relative == ".") {
             relative.clear();
         }
-        target.path = efs::lexically_normal(relative.empty() ? resource_root_.view() : base::StrView(efs::join(resource_root_, relative)));
+        target.path = efs::lexically_normal(relative.empty() ? resource_root_.view() : loia::StrView(efs::join(resource_root_, relative)));
         if (!efs::is_path_prefix(resource_root_, target.path)) {
             return target;
         }
-        target.virtual_rel = base::move(relative);
+        target.virtual_rel = loia::move(relative);
         target.valid = true;
         target.resource = true;
         target.virtual_path = true;
@@ -441,7 +441,7 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
     return target;
 }
 
-bool NativeFileSystem::is_inside_resource_root(base::StrView path) const {
+bool NativeFileSystem::is_inside_resource_root(loia::StrView path) const {
     if (!has_resource_root_) {
         return false;
     }
@@ -452,13 +452,13 @@ bool NativeFileSystem::is_inside_resource_root(base::StrView path) const {
     return canonical && efs::is_path_prefix(resource_root_, efs::lexically_normal(*canonical));
 }
 
-bool NativeFileSystem::is_protected_path(base::StrView path) const {
+bool NativeFileSystem::is_protected_path(loia::StrView path) const {
     if (is_inside_resource_root(path)) {
         return true;
     }
 
     // weakly_canonical cannot resolve a dangling final symlink, so follow it explicitly.
-    base::String current(strip_trailing_slash(path));
+    loia::String current(strip_trailing_slash(path));
     for (int depth = 0; depth < 16; ++depth) {
         auto st = efs::symlink_status(current);
         if (!st || !st->is_symlink()) {
@@ -479,7 +479,7 @@ bool NativeFileSystem::is_protected_path(base::StrView path) const {
     return false;
 }
 
-bool NativeFileSystem::is_resource_ancestor(base::StrView path) const {
+bool NativeFileSystem::is_resource_ancestor(loia::StrView path) const {
     if (!has_resource_root_) {
         return false;
     }
@@ -493,7 +493,7 @@ bool NativeFileSystem::is_resource_ancestor(base::StrView path) const {
 Ret NativeFileSystem::exists(const io::PathT &path) const {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
+        return failure(io::Err::FS_NOT_EXIST, loia::format("Invalid path: {}", path.to_std_string()));
     }
 
     auto st = efs::status(target.path);
@@ -509,13 +509,13 @@ Ret NativeFileSystem::exists(const io::PathT &path) const {
 Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_REMOVE_ERROR, base::format("Invalid path: {}", path.to_std_string()));
+        return failure(io::Err::FS_REMOVE_ERROR, loia::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource || is_resource_ancestor(target.path)) {
         return read_only_failure(io::Err::FS_REMOVE_ERROR, "Cannot remove", path);
     }
 
-    const base::StrView target_path = strip_trailing_slash(target.path);
+    const loia::StrView target_path = strip_trailing_slash(target.path);
     auto st = efs::symlink_status(target_path);
     if (!st) {
         return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to stat", target_path, st.error());
@@ -551,13 +551,13 @@ Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
 Ret NativeFileSystem::clear(const io::PathT &path) {
     const Target target = resolve(path);
     if (!target.valid) {
-        return failure(io::Err::FS_CLEAR_ERROR, base::format("Invalid path: {}", path.to_std_string()));
+        return failure(io::Err::FS_CLEAR_ERROR, loia::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource || is_resource_ancestor(target.path)) {
         return read_only_failure(io::Err::FS_CLEAR_ERROR, "Cannot clear", path);
     }
 
-    const base::StrView target_path = strip_trailing_slash(target.path);
+    const loia::StrView target_path = strip_trailing_slash(target.path);
     auto st = efs::symlink_status(target_path);
     if (!st) {
         return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to stat", target_path, st.error());
@@ -566,10 +566,10 @@ Ret NativeFileSystem::clear(const io::PathT &path) {
         return make_ok();
     }
     if (st->is_symlink()) {
-        return failure(io::Err::FS_CLEAR_ERROR, base::format("Refusing to clear a symlinked directory: {}", target_path));
+        return failure(io::Err::FS_CLEAR_ERROR, loia::format("Refusing to clear a symlinked directory: {}", target_path));
     }
     if (!st->is_directory()) {
-        return failure(io::Err::FS_CLEAR_ERROR, base::format("Not a directory: {}", target_path));
+        return failure(io::Err::FS_CLEAR_ERROR, loia::format("Not a directory: {}", target_path));
     }
 
     auto entries = efs::list_directory(target_path);
@@ -590,10 +590,10 @@ Ret NativeFileSystem::copy(const io::PathT &src, const io::PathT &dst, bool repl
     const Target source = resolve(src);
     const Target destination = resolve(dst);
     if (!source.valid) {
-        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid copy source: {}", src.to_std_string()));
+        return failure(io::Err::FS_NOT_EXIST, loia::format("Invalid copy source: {}", src.to_std_string()));
     }
     if (!destination.valid) {
-        return failure(io::Err::FS_COPY_ERROR, base::format("Invalid copy destination: {}", dst.to_std_string()));
+        return failure(io::Err::FS_COPY_ERROR, loia::format("Invalid copy destination: {}", dst.to_std_string()));
     }
     if (destination.resource || (replace && is_resource_ancestor(destination.path))) {
         return read_only_failure(io::Err::FS_COPY_ERROR, "Cannot copy to", dst);
@@ -613,7 +613,7 @@ Ret NativeFileSystem::copy(const io::PathT &src, const io::PathT &dst, bool repl
     }
     if (paths_overlap(source.path, destination.path)) {
         return failure(io::Err::FS_COPY_ERROR,
-                       base::format("Copy source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
+                       loia::format("Copy source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
     }
     if (destination_exists) {
         const Ret removed = remove(dst);
@@ -627,10 +627,10 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
     const Target source = resolve(src);
     const Target destination = resolve(dst);
     if (!source.valid) {
-        return failure(io::Err::FS_NOT_EXIST, base::format("Invalid move source: {}", src.to_std_string()));
+        return failure(io::Err::FS_NOT_EXIST, loia::format("Invalid move source: {}", src.to_std_string()));
     }
     if (!destination.valid) {
-        return failure(io::Err::FS_MOVE_ERRORS, base::format("Invalid move destination: {}", dst.to_std_string()));
+        return failure(io::Err::FS_MOVE_ERRORS, loia::format("Invalid move destination: {}", dst.to_std_string()));
     }
     if (source.resource || is_resource_ancestor(source.path)) {
         return read_only_failure(io::Err::FS_MOVE_ERRORS, "Cannot move", src);
@@ -653,7 +653,7 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
     }
     if (paths_overlap(source.path, destination.path)) {
         return failure(io::Err::FS_MOVE_ERRORS,
-                       base::format("Move source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
+                       loia::format("Move source and destination overlap: {} -> {}", src.to_std_string(), dst.to_std_string()));
     }
     if (destination_exists) {
         const Ret removed = remove(dst);
@@ -670,7 +670,7 @@ Ret NativeFileSystem::move(const io::PathT &src, const io::PathT &dst, bool repl
 Ret NativeFileSystem::make_path(const io::PathT &path) const {
     const Target target = resolve(path);
     if (!target.valid || target.path.empty()) {
-        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid path: {}", path.to_std_string()));
+        return failure(io::Err::FS_MAKING_ERROR, loia::format("Invalid path: {}", path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_MAKING_ERROR, "Cannot create resource path", path);
@@ -681,7 +681,7 @@ Ret NativeFileSystem::make_path(const io::PathT &path) const {
         return fs_failure(io::Err::FS_MAKING_ERROR, "Failed to create directory", target.path, created.error());
     }
     if (!efs::is_directory(target.path)) {
-        return failure(io::Err::FS_MAKING_ERROR, base::format("Not a directory: {}", target.path));
+        return failure(io::Err::FS_MAKING_ERROR, loia::format("Not a directory: {}", target.path));
     }
     return make_ok();
 }
@@ -690,16 +690,16 @@ Ret NativeFileSystem::make_link(const io::PathT &target_path, const io::PathT &l
     const Target target = resolve(target_path);
     const Target link = resolve(link_path);
     if (!target.valid) {
-        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid link target: {}", target_path.to_std_string()));
+        return failure(io::Err::FS_MAKING_ERROR, loia::format("Invalid link target: {}", target_path.to_std_string()));
     }
     if (!link.valid || link.path.empty()) {
-        return failure(io::Err::FS_MAKING_ERROR, base::format("Invalid link path: {}", link_path.to_std_string()));
+        return failure(io::Err::FS_MAKING_ERROR, loia::format("Invalid link path: {}", link_path.to_std_string()));
     }
     if (link.resource) {
         return read_only_failure(io::Err::FS_MAKING_ERROR, "Cannot create link in", link_path);
     }
 
-    const base::String link_target = efs::lexically_normal(target.path);
+    const loia::String link_target = efs::lexically_normal(target.path);
     auto st = efs::status(link_target);
     if (!st) {
         return fs_failure(io::Err::FS_MAKING_ERROR, "Failed to inspect link target", link_target, st.error());
@@ -724,11 +724,11 @@ EntryType NativeFileSystem::entry_type(const io::PathT &path) const {
     return EntryType::UNDEFINED;
 }
 
-RetVal<base::u64> NativeFileSystem::file_size(const io::PathT &path) const {
-    RetVal<base::u64> result;
+RetVal<loia::u64> NativeFileSystem::file_size(const io::PathT &path) const {
+    RetVal<loia::u64> result;
     const Target target = resolve(path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
+        result.ret = failure(io::Err::FS_NOT_EXIST, loia::format("Invalid path: {}", path.to_std_string()));
         return result;
     }
 
@@ -748,11 +748,11 @@ RetVal<base::u64> NativeFileSystem::file_size(const io::PathT &path) const {
     return result;
 }
 
-RetVal<base::u64> NativeFileSystem::available_space(const io::PathT &path) const {
-    RetVal<base::u64> result;
+RetVal<loia::u64> NativeFileSystem::available_space(const io::PathT &path) const {
+    RetVal<loia::u64> result;
     const Target target = resolve(path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", path.to_std_string()));
+        result.ret = failure(io::Err::FS_NOT_EXIST, loia::format("Invalid path: {}", path.to_std_string()));
         return result;
     }
 
@@ -770,7 +770,7 @@ RetVal<io::paths_t> NativeFileSystem::scan_files(const io::PathT &root_dir, cons
     RetVal<io::paths_t> result;
     const Target root = resolve(root_dir);
     if (!root.valid) {
-        result.ret = failure(io::Err::FS_NOT_EXIST, base::format("Invalid path: {}", root_dir.to_std_string()));
+        result.ret = failure(io::Err::FS_NOT_EXIST, loia::format("Invalid path: {}", root_dir.to_std_string()));
         return result;
     }
 
@@ -815,7 +815,7 @@ RetVal<io::paths_t> NativeFileSystem::scan_files(const io::PathT &root_dir, cons
         result.val.clear();
         return result;
     }
-    base::sort(result.val.begin(), result.val.end());
+    loia::sort(result.val.begin(), result.val.end());
     return result;
 }
 
@@ -834,12 +834,12 @@ bool NativeFileSystem::set_permissions_allowed_for_all(const io::PathT &path) co
 Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) const {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_READ_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
+        return failure(io::Err::FS_READ_ERROR, loia::format("Invalid path: {}", file_path.to_std_string()));
     }
 
     auto file = efs::File::open(target.path, efs::OpenMode::READ);
     if (!file) {
-        return failure(io::Err::FS_READ_ERROR, base::format("Failed to open file: {}", target.path));
+        return failure(io::Err::FS_READ_ERROR, loia::format("Failed to open file: {}", target.path));
     }
 
     auto size = efs::file_size(target.path);
@@ -847,27 +847,27 @@ Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) con
         return fs_failure(io::Err::FS_READ_ERROR, "Failed to get file size", target.path, size.error());
     }
     if (*size > ::k_max_read_file_size) {
-        return failure(io::Err::FS_READ_ERROR, base::format("File exceeds the 256 MiB read limit: {}", target.path));
+        return failure(io::Err::FS_READ_ERROR, loia::format("File exceeds the 256 MiB read limit: {}", target.path));
     }
 
     ByteArray buffer;
     try {
-        buffer = ByteArray(static_cast<base::usize>(*size));
+        buffer = ByteArray(static_cast<loia::usize>(*size));
     } catch (const std::bad_alloc &) {
-        return failure(io::Err::FS_READ_ERROR, base::format("Out of memory reading file: {}", target.path));
+        return failure(io::Err::FS_READ_ERROR, loia::format("Out of memory reading file: {}", target.path));
     }
     if (*size > 0) {
-        base::usize total = 0;
+        loia::usize total = 0;
         while (total < *size) {
-            const base::Span<base::u8> slice(buffer.data() + total, static_cast<base::usize>(*size) - total);
+            const loia::Span<loia::u8> slice(buffer.data() + total, static_cast<loia::usize>(*size) - total);
             auto n = file->read(slice);
             if (!n || *n == 0) {
-                return failure(io::Err::FS_READ_ERROR, base::format("Unexpected end of file: {}", target.path));
+                return failure(io::Err::FS_READ_ERROR, loia::format("Unexpected end of file: {}", target.path));
             }
             total += *n;
         }
     }
-    data = base::move(buffer);
+    data = loia::move(buffer);
     return make_ok();
 }
 
@@ -883,7 +883,7 @@ RetVal<ByteArray> NativeFileSystem::read_file(const io::PathT &file_path) const 
     const Ret read_ret = read_file(file_path, data);
     result.ret = read_ret;
     if (read_ret) {
-        result.val = base::move(data);
+        result.val = loia::move(data);
     }
     return result;
 }
@@ -891,13 +891,13 @@ RetVal<ByteArray> NativeFileSystem::read_file(const io::PathT &file_path) const 
 Ret NativeFileSystem::write_file(const io::PathT &file_path, const ByteArray &data) {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
+        return failure(io::Err::FS_WRITE_ERROR, loia::format("Invalid path: {}", file_path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_WRITE_ERROR, "Cannot write", file_path);
     }
 
-    const base::Span<const base::u8> bytes(data.const_data(), data.size());
+    const loia::Span<const loia::u8> bytes(data.const_data(), data.size());
     if (auto written = efs::write_file_bytes(target.path, bytes); !written) {
         return fs_failure(io::Err::FS_WRITE_ERROR, "Failed to write file", target.path, written.error());
     }
@@ -908,7 +908,7 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     RetVal<StreamId> result;
     const Target target = resolve(file_path);
     if (!target.valid) {
-        result.ret = failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
+        result.ret = failure(io::Err::FS_WRITE_ERROR, loia::format("Invalid path: {}", file_path.to_std_string()));
         return result;
     }
     if (target.resource) {
@@ -919,12 +919,12 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     const efs::OpenMode fs_mode = (mode == OpenMode::APPEND) ? efs::OpenMode::WRITE_APPEND : efs::OpenMode::WRITE_TRUNCATE;
     auto opened = efs::File::open(target.path, fs_mode);
     if (!opened) {
-        result.ret = failure(io::Err::FS_WRITE_ERROR, base::format("Failed to open stream: {}", target.path));
+        result.ret = failure(io::Err::FS_WRITE_ERROR, loia::format("Failed to open stream: {}", target.path));
         return result;
     }
 
-    auto stream = base::make_box<Stream>();
-    stream->file = base::move(*opened);
+    auto stream = loia::make_box<Stream>();
+    stream->file = loia::move(*opened);
 
     auto table = streams_.lock();
     while (table->map.find(table->next_id) != table->map.end()) {
@@ -941,14 +941,14 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     } else {
         ++table->next_id;
     }
-    table->map.emplace(id, base::move(stream));
+    table->map.emplace(id, loia::move(stream));
 
     result.ret = make_ok();
     result.val = id;
     return result;
 }
 
-Ret NativeFileSystem::write_to_stream(StreamId file_id, base::Span<const base::u8> data, base::u64 offset) {
+Ret NativeFileSystem::write_to_stream(StreamId file_id, loia::Span<const loia::u8> data, loia::u64 offset) {
     auto table = streams_.lock();
     auto it = table->map.find(file_id);
     if (it == table->map.end()) {
@@ -971,14 +971,14 @@ Ret NativeFileSystem::write_to_stream(StreamId file_id, base::Span<const base::u
 }
 
 Ret NativeFileSystem::close_stream(StreamId file_id) {
-    base::Optional<base::Box<Stream>> stream;
+    loia::Optional<loia::Box<Stream>> stream;
     {
         auto table = streams_.lock();
         auto it = table->map.find(file_id);
         if (it == table->map.end()) {
             return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
         }
-        stream = base::move(it->second);
+        stream = loia::move(it->second);
         table->map.erase(it);
     }
 
@@ -1009,7 +1009,7 @@ io::PathT NativeFileSystem::absolute_path(const io::PathT &file_path) const {
     if (!abs) {
         return {};
     }
-    const base::String normalized = efs::lexically_normal(*abs);
+    const loia::String normalized = efs::lexically_normal(*abs);
     return io::PathT(to_std(efs::parent_path(normalized)));
 }
 
@@ -1081,7 +1081,7 @@ DateTime NativeFileSystem::last_modified(const io::PathT &file_path) const {
 Ret NativeFileSystem::is_writable(const io::PathT &file_path) const {
     const Target target = resolve(file_path);
     if (!target.valid) {
-        return failure(io::Err::FS_WRITE_ERROR, base::format("Invalid path: {}", file_path.to_std_string()));
+        return failure(io::Err::FS_WRITE_ERROR, loia::format("Invalid path: {}", file_path.to_std_string()));
     }
     if (target.resource) {
         return read_only_failure(io::Err::FS_WRITE_ERROR, "Cannot write", file_path);
@@ -1098,20 +1098,20 @@ Ret NativeFileSystem::is_writable(const io::PathT &file_path) const {
         if (st->is_writable_perm()) {
             return make_ok();
         }
-        return failure(io::Err::FS_WRITE_ERROR, base::format("Directory is not writable: {}", target.path));
+        return failure(io::Err::FS_WRITE_ERROR, loia::format("Directory is not writable: {}", target.path));
     }
 
     auto opened = efs::File::open(target.path, efs::OpenMode::WRITE_APPEND);
     if (!opened) {
-        return failure(io::Err::FS_WRITE_ERROR, base::format("Path is not writable: {}", target.path));
+        return failure(io::Err::FS_WRITE_ERROR, loia::format("Path is not writable: {}", target.path));
     }
     auto closed = opened->close();
 
     if (!existed) {
-        base::ignore = efs::remove(target.path);
+        loia::ignore = efs::remove(target.path);
     }
     if (!closed) {
-        return failure(io::Err::FS_WRITE_ERROR, base::format("Failed to close file: {}", target.path));
+        return failure(io::Err::FS_WRITE_ERROR, loia::format("Failed to close file: {}", target.path));
     }
     return make_ok();
 }

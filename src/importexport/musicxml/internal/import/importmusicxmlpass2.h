@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
@@ -356,14 +356,14 @@ struct MusicXmlParserPass2;
 
 using DelayedDirectionsList = std::vector<MusicXmlDelayedDirectionElement *>;
 using InferredFingeringsList = std::vector<MusicXmlInferredFingering *>;
-using SlurStack = base::Array<SlurDesc, ::mu::iex::musicxml::max_number_level>;
-using TrillStack = base::Array<engraving::Trill *, ::mu::iex::musicxml::max_number_level>;
-using BracketsStack = base::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
-using OttavasStack = base::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
-using HairpinsStack = base::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
+using SlurStack = loia::Array<SlurDesc, ::mu::iex::musicxml::max_number_level>;
+using TrillStack = loia::Array<engraving::Trill *, ::mu::iex::musicxml::max_number_level>;
+using BracketsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
+using OttavasStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
+using HairpinsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
 using InferredHairpinsStack = std::vector<engraving::Hairpin *>;
 using InferredTempoLineStack = std::vector<engraving::GradualTempoChange *>;
-using SpannerStack = base::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
+using SpannerStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
 using SpannerSet = muse::BTreeSet<engraving::Spanner *>;
 using DelayedArpMap = muse::BTreeMap<int, DelayedArpeggio>;
 using SegnoStack = muse::BTreeMap<int, engraving::Marker *>;

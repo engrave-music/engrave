@@ -1,11 +1,11 @@
 #pragma once
 
-#include <base/fn.h>
+#include <loia/fn.h>
 
 namespace engrave {
 
-using base::FnRef;
-using base::nontype;
-using base::NontypeT;
+using loia::FnRef;
+using loia::nontype;
+using loia::NontypeT;
 
 } // namespace engrave

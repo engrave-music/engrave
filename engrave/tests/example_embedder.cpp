@@ -9,8 +9,8 @@
 
 #include <cstdio>
 
-#include <base/str_view.h>
-#include <base/string.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include <engrave/engine.h>
 #include <engrave/engrave.h>
@@ -18,15 +18,15 @@
 
 namespace {
 
-bool report(const engrave::Error &error, base::StrView what) {
+bool report(const engrave::Error &error, loia::StrView what) {
     std::fprintf(stderr, "FAIL %.*s: %.*s: %s\n", static_cast<int>(what.size()), what.data(),
                  static_cast<int>(to_string(error.code).size()), to_string(error.code).data(), error.message.c_str());
     return false;
 }
 
-bool exercise(engrave::Engine &engine, engrave::Document &document, base::StrView name) {
+bool exercise(engrave::Engine &engine, engrave::Document &document, loia::StrView name) {
     for (const auto format : {engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
-        const base::String what = base::String(name) + " -> " + to_string(format);
+        const loia::String what = loia::String(name) + " -> " + to_string(format);
         const auto bytes = document.export_score({.format = format});
         if (!bytes) return report(bytes.error(), what.view());
         const auto reopened = engine.open(bytes->as_span());
@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
 
     int failures = 0;
     for (int i = 2; i < argc; ++i) {
-        const base::String file = argv[i];
+        const loia::String file = argv[i];
         auto document = (*engine)->open(file.view());
         if (!document) {
             failures += !report(document.error(), file.view());

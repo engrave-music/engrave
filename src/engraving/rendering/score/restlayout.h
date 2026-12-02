@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <base/array.h>
-#include <base/small_vec.h>
+#include <loia/array.h>
+#include <loia/small_vec.h>
 
 #include "dom/mmrest.h"
 #include "dom/rest.h"
@@ -36,7 +36,7 @@ struct MMRest;
 namespace mu::engraving::rendering::score {
 using RestGroup = std::vector<Rest *>;
 using RestGroups = std::vector<RestGroup>;
-using InterruptionPoints = base::Array<base::SmallVec<Fraction, 8>, ::mu::engraving::voices>;
+using InterruptionPoints = loia::Array<loia::SmallVec<Fraction, 8>, ::mu::engraving::voices>;
 
 struct RestLayout {
     static void layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx);

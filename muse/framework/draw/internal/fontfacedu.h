@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "fontfaceft.h"
 
@@ -46,7 +46,7 @@ struct FontFaceDU {
     f26dot6_t underline_pos() const;
     f26dot6_t line_width() const;
 
-    base::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const;
+    loia::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const;
     glyph_idx_t glyph_index(char32_t ucs4) const;
     glyph_idx_t glyph_index(const std::string &glyph_name) const;
     char32_t find_char_code(glyph_idx_t idx) const;

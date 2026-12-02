@@ -25,10 +25,10 @@
 #include <cstddef>
 #include <limits>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 
@@ -41,7 +41,7 @@ struct FlatInterval {
     constexpr FlatInterval() = default;
 
     constexpr FlatInterval(const Scalar &s, const Scalar &e, Value v)
-        : start(base::min(s, e)), stop(base::max(s, e)), value(base::move(v)) {}
+        : start(loia::min(s, e)), stop(loia::max(s, e)), value(loia::move(v)) {}
 
     friend constexpr bool operator==(const FlatInterval &, const FlatInterval &) = default;
 };
@@ -54,16 +54,16 @@ template <typename Value, typename Scalar = int>
 class FlatIntervalIndex {
 public:
     using Interval = FlatInterval<Value, Scalar>;
-    using IntervalList = base::Vec<Interval>;
+    using IntervalList = loia::Vec<Interval>;
 
     static constexpr size_t kBlockSize = 16;
 
     FlatIntervalIndex() = default;
 
-    explicit FlatIntervalIndex(IntervalList &&items) { build(base::move(items)); }
+    explicit FlatIntervalIndex(IntervalList &&items) { build(loia::move(items)); }
 
     void build(IntervalList &&items) {
-        items_ = base::move(items);
+        items_ = loia::move(items);
         tree_.clear();
         cap_ = 0;
         max_trim_ = 0;
@@ -74,7 +74,7 @@ public:
 
         for (const Interval &iv : items_) {
             if (iv.stop < iv.start) {
-                const base::u64 gap = static_cast<base::u64>(iv.start) - static_cast<base::u64>(iv.stop);
+                const loia::u64 gap = static_cast<loia::u64>(iv.start) - static_cast<loia::u64>(iv.stop);
                 if (gap > max_trim_) {
                     max_trim_ = gap;
                 }
@@ -87,7 +87,7 @@ public:
         const size_t n = items_.size();
         constexpr size_t kRun = 16;
         for (size_t offset = 0; offset < n; offset += kRun) {
-            base::insertion_sort(items_.begin() + offset, items_.begin() + base::min(offset + kRun, n), less_iv);
+            loia::insertion_sort(items_.begin() + offset, items_.begin() + loia::min(offset + kRun, n), less_iv);
         }
         if (n > kRun) {
             IntervalList scratch;
@@ -95,21 +95,21 @@ public:
             for (size_t width = kRun; width < n; width *= 2) {
                 scratch.clear();
                 for (size_t left = 0; left < n; left += 2 * width) {
-                    const size_t mid = base::min(left + width, n);
-                    const size_t right = base::min(left + 2 * width, n);
+                    const size_t mid = loia::min(left + width, n);
+                    const size_t right = loia::min(left + 2 * width, n);
                     size_t i = left;
                     size_t j = mid;
                     while (i < mid && j < right) {
                         if (less_iv(items_[j], items_[i])) {
-                            scratch.push_back(base::move(items_[j++]));
+                            scratch.push_back(loia::move(items_[j++]));
                         } else {
-                            scratch.push_back(base::move(items_[i++]));
+                            scratch.push_back(loia::move(items_[i++]));
                         }
                     }
-                    while (i < mid) scratch.push_back(base::move(items_[i++]));
-                    while (j < right) scratch.push_back(base::move(items_[j++]));
+                    while (i < mid) scratch.push_back(loia::move(items_[i++]));
+                    while (j < right) scratch.push_back(loia::move(items_[j++]));
                 }
-                base::swap(items_, scratch);
+                loia::swap(items_, scratch);
             }
         }
 
@@ -124,16 +124,16 @@ public:
 
         for (size_t b = 0; b < num_blocks; ++b) {
             const size_t begin = b * kBlockSize;
-            const size_t end = base::min(begin + kBlockSize, n);
+            const size_t end = loia::min(begin + kBlockSize, n);
             Scalar block_max = items_[begin].stop;
             for (size_t i = begin + 1; i < end; ++i) {
-                block_max = base::max(block_max, items_[i].stop);
+                block_max = loia::max(block_max, items_[i].stop);
             }
             tree_[cap_ + b] = block_max;
         }
 
         for (size_t idx = cap_ - 1; idx >= 1; --idx) {
-            tree_[idx] = base::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
+            tree_[idx] = loia::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
         }
     }
 
@@ -156,7 +156,7 @@ public:
             return;
         }
 
-        const auto upper = base::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
+        const auto upper = loia::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
         const size_t end_idx = static_cast<size_t>(upper - items_.begin());
         if (end_idx == 0) {
             return;
@@ -181,14 +181,14 @@ public:
             size_t span;
         };
 
-        base::Array<Frame, 64> stack{};
+        loia::Array<Frame, 64> stack{};
         size_t sp = 0;
         stack[sp++] = {1, 0, cap_ * kBlockSize};
 
         while (sp > 0) {
             const Frame f = stack[--sp];
             if (f.node >= cap_) {
-                const size_t limit = base::min(f.begin + kBlockSize, end_idx);
+                const size_t limit = loia::min(f.begin + kBlockSize, end_idx);
                 for (size_t i = f.begin; i < limit; ++i) {
                     if (items_[i].stop >= start) {
                         out.push_back(items_[i]);
@@ -221,11 +221,11 @@ public:
         Scalar upper_start = stop;
         if (max_trim_ > 0) {
             constexpr Scalar max_scalar = std::numeric_limits<Scalar>::max();
-            const base::u64 headroom = static_cast<base::u64>(max_scalar) - static_cast<base::u64>(stop);
-            upper_start = max_trim_ >= headroom ? max_scalar : static_cast<Scalar>(static_cast<base::u64>(stop) + max_trim_);
+            const loia::u64 headroom = static_cast<loia::u64>(max_scalar) - static_cast<loia::u64>(stop);
+            upper_start = max_trim_ >= headroom ? max_scalar : static_cast<Scalar>(static_cast<loia::u64>(stop) + max_trim_);
         }
 
-        const auto lo = base::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
+        const auto lo = loia::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
         for (auto it = lo; it != items_.end() && it->start <= upper_start; ++it) {
             if (it->stop <= stop) {
                 out.push_back(*it);
@@ -253,9 +253,9 @@ private:
     }
 
     IntervalList items_;
-    base::Vec<Scalar> tree_;
+    loia::Vec<Scalar> tree_;
     size_t cap_ = 0;
-    base::u64 max_trim_ = 0;
+    loia::u64 max_trim_ = 0;
 };
 
 } // namespace mu::engraving

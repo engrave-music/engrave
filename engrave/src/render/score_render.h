@@ -2,10 +2,10 @@
 
 #include <atomic>
 
-#include <base/optional.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
 
 #include "engrave/src/score/export_options.h"
 #include <engrave/error.h>
@@ -19,8 +19,8 @@ struct Score;
 namespace music {
 struct EngineContext;
 
-engrave::Result<base::String> render_score(const EngineContext &engine, mu::engraving::Score *score, base::StrView format, int page);
-engrave::Result<base::String> render_score(const EngineContext &engine, mu::engraving::Score *score, base::StrView format,
+engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format, int page);
+engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
                                            const ExportOptions &options);
 
 // One page drawn for PNG and not yet deflated. It owns its image surface
@@ -35,15 +35,15 @@ struct PngRaster {
 
     struct EncodedPage {
         EncodeStatus status = EncodeStatus::OK;
-        base::String bytes;
+        loia::String bytes;
     };
 
     // Raw pixel memory; bounds how many pages may wait to be encoded.
-    base::usize bytes() const noexcept;
+    loia::usize bytes() const noexcept;
     // Deflates the page and releases the surface; stops when shared_bytes + chunk
     // exceeds max_bytes or shared_stop becomes true, and throws std::runtime_error
     // on a Cairo failure.
-    EncodedPage encode(base::Optional<base::u64> max_bytes = {}, std::atomic<base::u64> *shared_bytes = nullptr,
+    EncodedPage encode(loia::Optional<loia::u64> max_bytes = {}, std::atomic<loia::u64> *shared_bytes = nullptr,
                        const std::atomic<bool> *shared_stop = nullptr);
 
     int page = 0, dpi = 0;

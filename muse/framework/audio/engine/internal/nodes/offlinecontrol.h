@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <base/optional.h>
-#include <base/vec.h>
+#include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
 #include "audio/common/timeposition.h"
@@ -62,8 +62,8 @@ private:
     const TimePosition *playhead_position_ = nullptr;
     AutomatableValue<volume_db_t> volume_;
     AutomatableValue<balance_t> pan_;
-    base::Vec<dsp::SmoothLinearValue<float>> channel_gains_;
-    base::Optional<secs_t> last_gains_pos_;
+    loia::Vec<dsp::SmoothLinearValue<float>> channel_gains_;
+    loia::Optional<secs_t> last_gains_pos_;
 };
 
 } // namespace muse::audio::engine

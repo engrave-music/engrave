@@ -14,16 +14,16 @@
 #include <cmath>
 #include <stdexcept>
 
-#include <base/box.h>
-#include <base/expected.h>
-#include <base/fmt.h>
-#include <base/optional.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/box.h>
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include <engrave/document.h>
 #include <engrave/fs.h>
@@ -49,18 +49,18 @@ namespace {
 
 using mu::engraving::MasterScore;
 
-constexpr base::usize audio_chunk_bytes = 1 << 20;
+constexpr loia::usize audio_chunk_bytes = 1 << 20;
 
-base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
+loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
 
-base::Optional<music::EngineAudioFormat> engine_format(AudioFormat format) {
+loia::Optional<music::EngineAudioFormat> engine_format(AudioFormat format) {
     switch (format) {
         case AudioFormat::WAV: return music::EngineAudioFormat::WAV;
         case AudioFormat::FLAC: return music::EngineAudioFormat::FLAC;
         case AudioFormat::OPUS: return music::EngineAudioFormat::OGG;
         case AudioFormat::MP3: return music::EngineAudioFormat::MP3;
     }
-    return base::nullopt;
+    return loia::nullopt;
 }
 
 const char *file_extension(AudioFormat format) {
@@ -78,54 +78,54 @@ bool is_lossy(AudioFormat format) { return format == AudioFormat::OPUS || format
 AudioMix to_mix(const music::AudioOutputParams &output) { return {output.volume_db, output.balance, output.muted, output.solo}; }
 
 // A mix value the engine accepts; the ranges are the ones the host enforced.
-base::Optional<Error> mix_error(base::Optional<double> volume_db, base::Optional<double> balance, base::StrView label) {
+loia::Optional<Error> mix_error(loia::Optional<double> volume_db, loia::Optional<double> balance, loia::StrView label) {
     if (volume_db && (!std::isfinite(*volume_db) || *volume_db < -120.0 || *volume_db > 24.0))
-        return Error{ErrorCode::INVALID_ARGUMENT, base::format("{} volume_db must be finite and in [-120, 24]", label)};
+        return Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} volume_db must be finite and in [-120, 24]", label)};
     if (balance && (!std::isfinite(*balance) || *balance < -1.0 || *balance > 1.0))
-        return Error{ErrorCode::INVALID_ARGUMENT, base::format("{} balance must be finite and in [-1, 1]", label)};
-    return base::nullopt;
+        return Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} balance must be finite and in [-1, 1]", label)};
+    return loia::nullopt;
 }
 
 // The index of the SoundFont a track plays: the default (the first) unless the
 // track names one by index or by name.
-Result<int> soundfont_index(const SoundFontSelection &selection, const base::Vec<base::String> &fonts) {
+Result<int> soundfont_index(const SoundFontSelection &selection, const loia::Vec<loia::String> &fonts) {
     if (std::holds_alternative<std::monostate>(selection)) return 0;
-    if (const auto *index = std::get_if<base::i32>(&selection)) {
-        if (*index < 0 || static_cast<base::usize>(*index) >= fonts.size())
-            return fail(ErrorCode::INVALID_ARGUMENT, base::format("no SoundFont {} of {}", *index, fonts.size()));
+    if (const auto *index = std::get_if<loia::i32>(&selection)) {
+        if (*index < 0 || static_cast<loia::usize>(*index) >= fonts.size())
+            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("no SoundFont {} of {}", *index, fonts.size()));
         return *index;
     }
-    const base::String &name = std::get<base::String>(selection);
-    for (base::usize index = 0; index < fonts.size(); ++index) {
+    const loia::String &name = std::get<loia::String>(selection);
+    for (loia::usize index = 0; index < fonts.size(); ++index) {
         if (fs::stem(fonts[index]) == name || fonts[index] == name) return static_cast<int>(index);
     }
-    base::String available;
+    loia::String available;
     for (const auto &font : fonts) {
         if (!available.empty()) available += ", ";
         available.append(fs::stem(font));
     }
-    return fail(ErrorCode::NOT_FOUND, base::format("no SoundFont named '{}' (available: {})", name, available));
+    return fail(ErrorCode::NOT_FOUND, loia::format("no SoundFont named '{}' (available: {})", name, available));
 }
 
 struct TempFile {
-    base::String path;
+    loia::String path;
     bool armed = true;
 
     ~TempFile() {
         if (!armed || path.empty()) return;
-        base::ignore = fs::remove(path);
+        loia::ignore = fs::remove(path);
     }
 };
 
 // The tracks of the selected score and its default mix, from the audiosettings
 // the document was opened with (Document::Impl::audio_defaults).
 struct MixContext {
-    base::Vec<music::ScoreAudioTrackInfo> tracks;
+    loia::Vec<music::ScoreAudioTrackInfo> tracks;
     music::AudioMix defaults;
 };
 
 Result<MixContext> resolve_mix(const music::ScoreAudioMixDefaults &audio_defaults, int excerpt_id, mu::engraving::Score &selected,
-                               base::StrView excerpt_name) {
+                               loia::StrView excerpt_name) {
     MixContext context;
     try {
         context.tracks = music::score_audio_track_info(&selected);
@@ -136,11 +136,11 @@ Result<MixContext> resolve_mix(const music::ScoreAudioMixDefaults &audio_default
     return context;
 }
 
-base::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id) {
+loia::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id) {
     if (excerpt_id < 0) return {};
     const auto &excerpts = project->master_score()->excerpts();
-    if (static_cast<base::usize>(excerpt_id) < excerpts.size() && excerpts[excerpt_id])
-        return excerpts[excerpt_id]->name().to_base_string();
+    if (static_cast<loia::usize>(excerpt_id) < excerpts.size() && excerpts[excerpt_id])
+        return excerpts[excerpt_id]->name().to_loia_string();
     return {};
 }
 
@@ -150,27 +150,27 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
     const Result<int> excerpt_id = excerpt_id_of(master, selection);
-    if (!excerpt_id) return base::Unexpected(excerpt_id.error());
+    if (!excerpt_id) return loia::Unexpected(excerpt_id.error());
     const Result<mu::engraving::Score *> selected = select_score(master, selection);
-    if (!selected) return base::Unexpected(selected.error());
+    if (!selected) return loia::Unexpected(selected.error());
     const Result<MixContext> context =
         resolve_mix(impl_->audio_defaults, *excerpt_id, **selected, excerpt_name_of(impl_->project, *excerpt_id));
-    if (!context) return base::Unexpected(context.error());
+    if (!context) return loia::Unexpected(context.error());
 
     AudioTracks result;
     result.master = to_mix(context->defaults.master);
     result.tracks.reserve(context->tracks.size());
-    for (base::usize index = 0; index < context->tracks.size(); ++index) {
+    for (loia::usize index = 0; index < context->tracks.size(); ++index) {
         const music::ScoreAudioTrackInfo &track = context->tracks[index];
         AudioTrackInfo info;
-        info.track = static_cast<base::i32>(index);
+        info.track = static_cast<loia::i32>(index);
         info.part_id = track.part_id;
         info.instrument_id = track.instrument_id;
         info.part_name = track.part_name;
         info.instrument_name = track.instrument_name;
         info.chord_symbols = track.chord_symbols;
         info.mix = to_mix(context->defaults.tracks[index].output);
-        result.tracks.push_back(base::move(info));
+        result.tracks.push_back(loia::move(info));
     }
     return result;
 }
@@ -178,7 +178,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
 namespace {
 
 // The public error for a failed prepare or run; the engine's own failures throw.
-base::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered) {
+loia::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered) {
     switch (rendered.failure) {
         case music::AudioRenderResult::Failure::CANCELLED: return fail(ErrorCode::CANCELLED, rendered.error);
         case music::AudioRenderResult::Failure::RESOURCE_LIMIT: return fail(ErrorCode::RESOURCE_LIMIT, rendered.error);
@@ -193,8 +193,8 @@ base::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered)
 } // namespace
 
 struct PreparedAudio::Impl {
-    Impl(std::atomic<bool> &job_active, music::PreparedAudioRender render, base::u64 revision) noexcept
-        : job_active(job_active), render(base::move(render)), revision(revision) {
+    Impl(std::atomic<bool> &job_active, music::PreparedAudioRender render, loia::u64 revision) noexcept
+        : job_active(job_active), render(loia::move(render)), revision(revision) {
         // Published only after allocation succeeds so allocation failure never poisons the lane.
         job_active.store(true, std::memory_order_release);
     }
@@ -210,26 +210,26 @@ struct PreparedAudio::Impl {
 
     std::atomic<bool> &job_active;
     music::PreparedAudioRender render;
-    base::u64 revision = 0;
+    loia::u64 revision = 0;
 };
 
-PreparedAudio::PreparedAudio(base::Box<Impl> impl) noexcept : impl_(base::move(impl)) {}
+PreparedAudio::PreparedAudio(loia::Box<Impl> impl) noexcept : impl_(loia::move(impl)) {}
 
 PreparedAudio::PreparedAudio(PreparedAudio &&) noexcept = default;
 PreparedAudio &PreparedAudio::operator=(PreparedAudio &&) noexcept = default;
 PreparedAudio::~PreparedAudio() = default;
 
-base::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
+loia::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
 
-Result<AudioRenderResult> PreparedAudio::run(base::StrView output_path, base::Optional<FnRef<bool()>> cancelled) {
+Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled) {
     if (!impl_ || !(*impl_)->render.ready())
         return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
-    const base::String path = fs::to_generic(output_path);
+    const loia::String path = fs::to_generic(output_path);
     muse::UniqueFn<bool() const> poll;
     // run_prepared_audio runs synchronously and destroys its file device before returning.
     if (cancelled) poll = [fn = *cancelled] { return fn(); };
-    const music::AudioRenderResult rendered = music::run_prepared_audio((*impl_)->render, path, base::move(poll));
+    const music::AudioRenderResult rendered = music::run_prepared_audio((*impl_)->render, path, loia::move(poll));
     if (rendered.ok) return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs};
     return render_failure(rendered);
 }
@@ -244,14 +244,14 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
     MasterScore &master = *impl_->project->master_score();
     const Result<int> excerpt_id = excerpt_id_of(master, options.score);
-    if (!excerpt_id) return base::Unexpected(excerpt_id.error());
+    if (!excerpt_id) return loia::Unexpected(excerpt_id.error());
     const Result<mu::engraving::Score *> selected = select_score(master, options.score);
-    if (!selected) return base::Unexpected(selected.error());
+    if (!selected) return loia::Unexpected(selected.error());
 
     if (engine.soundfonts.empty()) return fail(ErrorCode::UNSUPPORTED, "no SoundFont is selected (an empty list disables audio)");
     if (options.sample_rate != 0 && options.sample_rate != engine.audio_sample_rate) {
         return fail(ErrorCode::UNSUPPORTED,
-                    base::format("the Engine renders at {} Hz, not {}", engine.audio_sample_rate, options.sample_rate));
+                    loia::format("the Engine renders at {} Hz, not {}", engine.audio_sample_rate, options.sample_rate));
     }
     if (options.bit_depth != 0) {
         if (is_lossy(options.format)) return fail(ErrorCode::INVALID_ARGUMENT, "bit_depth applies to WAV and FLAC, not to a lossy format");
@@ -260,33 +260,33 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
                                  options.bit_depth == 16 || options.bit_depth == 24;
         if (!allowed)
             return fail(ErrorCode::INVALID_ARGUMENT,
-                        base::format("{} does not take a bit depth of {}", to_string(options.format), options.bit_depth));
+                        loia::format("{} does not take a bit depth of {}", to_string(options.format), options.bit_depth));
     }
     if (options.bitrate_kbps != 0) {
         if (!is_lossy(options.format))
             return fail(ErrorCode::INVALID_ARGUMENT, "bitrate_kbps applies to Opus and MP3, not to a lossless format");
         if (options.bitrate_kbps < 32 || options.bitrate_kbps > 512)
-            return fail(ErrorCode::INVALID_ARGUMENT, base::format("bitrate_kbps must be between 32 and 512, not {}", options.bitrate_kbps));
+            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("bitrate_kbps must be between 32 and 512, not {}", options.bitrate_kbps));
     }
     if (!std::isfinite(options.reverb_send) || options.reverb_send < 0.0 || options.reverb_send > 1.0)
         return fail(ErrorCode::INVALID_ARGUMENT, "reverb_send must be in [0, 1]");
-    if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return base::Unexpected(*error);
+    if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return loia::Unexpected(*error);
 
     const Result<MixContext> context =
         resolve_mix(impl_->audio_defaults, *excerpt_id, **selected, excerpt_name_of(impl_->project, *excerpt_id));
-    if (!context) return base::Unexpected(context.error());
+    if (!context) return loia::Unexpected(context.error());
 
-    auto by_track = base::Vec<const AudioTrackOptions *>::filled(context->tracks.size(), nullptr);
+    auto by_track = loia::Vec<const AudioTrackOptions *>::filled(context->tracks.size(), nullptr);
     for (const AudioTrackOptions &track : options.tracks) {
-        if (track.track < 0 || static_cast<base::usize>(track.track) >= context->tracks.size())
-            return fail(ErrorCode::INVALID_ARGUMENT, base::format("no track {} of {}", track.track, context->tracks.size()));
-        if (by_track[static_cast<base::usize>(track.track)])
-            return fail(ErrorCode::INVALID_ARGUMENT, base::format("track {} is named twice", track.track));
+        if (track.track < 0 || static_cast<loia::usize>(track.track) >= context->tracks.size())
+            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("no track {} of {}", track.track, context->tracks.size()));
+        if (by_track[static_cast<loia::usize>(track.track)])
+            return fail(ErrorCode::INVALID_ARGUMENT, loia::format("track {} is named twice", track.track));
         if (!track.preset.empty()) return fail(ErrorCode::UNSUPPORTED, "choosing a preset is not supported");
-        if (const auto error = mix_error(track.volume_db, track.balance, base::format("track {}", track.track))) {
-            return base::Unexpected(*error);
+        if (const auto error = mix_error(track.volume_db, track.balance, loia::format("track {}", track.track))) {
+            return loia::Unexpected(*error);
         }
-        by_track[static_cast<base::usize>(track.track)] = &track;
+        by_track[static_cast<loia::usize>(track.track)] = &track;
     }
 
     music::AudioRenderRequest request;
@@ -304,7 +304,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     request.reverb = options.reverb;
     request.reverb_send = options.reverb_send;
     request.tracks.resize(context->tracks.size());
-    for (base::usize index = 0; index < context->tracks.size(); ++index) {
+    for (loia::usize index = 0; index < context->tracks.size(); ++index) {
         const music::AudioOutputParams &defaults = context->defaults.tracks[index].output;
         music::EngineAudioTrackParams &track = request.tracks[index];
         track.volume_db = defaults.volume_db;
@@ -317,7 +317,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
             track.muted = override->mute.value_or(track.muted);
             track.solo = override->solo.value_or(track.solo);
             const Result<int> font = soundfont_index(override->soundfont, engine.soundfonts);
-            if (!font) return base::Unexpected(font.error());
+            if (!font) return loia::Unexpected(font.error());
             track.soundfont = *font;
         }
     }
@@ -328,26 +328,26 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
     setup.soundfonts = engine.soundfonts;
-    base::String error;
+    loia::String error;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().
     if (!music::initialize_engine_audio((*engine.context)->audio(), setup, &error)) return fail(ErrorCode::INVALID_INPUT, error);
 
     auto prepared = music::prepare_score_audio((*engine.context)->audio(), &master, request);
     if (!prepared) return render_failure(prepared.error());
-    return PreparedAudio(base::make_box<PreparedAudio::Impl>(engine.audio_job_active, base::move(*prepared), impl_->revision));
+    return PreparedAudio(loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(*prepared), impl_->revision));
 }
 
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
     EngineState &engine = *impl_->engine;
     engine.check_thread();
-    base::Optional<TempFile> file;
-    base::Optional<Result<AudioRenderResult>> rendered;
+    loia::Optional<TempFile> file;
+    loia::Optional<Result<AudioRenderResult>> rendered;
     {
         Result<PreparedAudio> prepared = prepare_audio(options);
-        if (!prepared) return base::Unexpected(prepared.error());
+        if (!prepared) return loia::Unexpected(prepared.error());
 
-        base::ignore = fs::create_directories(engine.cache_dir);
+        loia::ignore = fs::create_directories(engine.cache_dir);
         if (!fs::is_directory(engine.cache_dir))
             return fail(ErrorCode::IO, "cannot use the cache directory '" + engine.cache_dir + "' for the render");
 #ifdef _WIN32
@@ -357,7 +357,7 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
 #endif
         file.emplace(TempFile{
             fs::join(engine.cache_dir,
-                     base::format("engrave-audio-{}-{}{}", process, ++engine.audio_render_index, file_extension(options.format))),
+                     loia::format("engrave-audio-{}-{}{}", process, ++engine.audio_render_index, file_extension(options.format))),
             false,
         });
 
@@ -367,21 +367,21 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
         if (*rendered) file->armed = true;
     }
     // Release the prepared render graph and audio lane before calling the synchronous sink.
-    if (!*rendered) return base::Unexpected(rendered->error());
+    if (!*rendered) return loia::Unexpected(rendered->error());
 
     // Publication starts only after the whole encoded file has succeeded.
     if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
     auto in = fs::File::open(file->path, fs::OpenMode::READ);
     if (!in) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
-    base::u64 bytes = 0;
-    base::Vec<base::u8> chunk(audio_chunk_bytes);
+    loia::u64 bytes = 0;
+    loia::Vec<loia::u8> chunk(audio_chunk_bytes);
     for (;;) {
         if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
         auto count = in->read(chunk.as_span());
         if (!count) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
         if (*count == 0) break;
-        sink(base::Span<const base::u8>(chunk.data(), *count));
-        bytes += static_cast<base::u64>(*count);
+        sink(loia::Span<const loia::u8>(chunk.data(), *count));
+        bytes += static_cast<loia::u64>(*count);
     }
     return AudioRenderResult{bytes, (*rendered)->frames, (*rendered)->seconds};
 }

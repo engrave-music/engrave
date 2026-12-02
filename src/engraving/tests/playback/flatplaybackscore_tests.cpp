@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include <base/time.h>
 #include <gtest/gtest.h>
+#include <loia/time.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "engraving/dom/chord.h"
@@ -313,7 +313,7 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
             EXPECT_EQ(expression[j].value, cases[i][j].value);
         }
         EXPECT_EQ(max_amplitude_level(pitch), peaks[i].value);
-        EXPECT_EQ(amplitude_value_point(expression), (base::Pair{peaks[i].at, peaks[i].value}));
+        EXPECT_EQ(amplitude_value_point(expression), (loia::Pair{peaks[i].at, peaks[i].value}));
         if (i == 0) {
             EXPECT_FLOAT_EQ(velocity_fraction(expression), 0.5f);
         }
@@ -948,7 +948,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
                 if (cancel_at && polls == cancel_at) throw Cancelled{};
             });
         };
-        const base::TimePoint start = base::SteadyClock::now();
+        const loia::TimePoint start = loia::SteadyClock::now();
         if (cancel_at)
             EXPECT_THROW(release(), Cancelled);
         else {
@@ -958,7 +958,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
         EXPECT_TRUE(score.tracks.empty());
         EXPECT_FALSE(score.context);
         EXPECT_TRUE(owner.expired());
-        EXPECT_LT((base::SteadyClock::now() - start).as_s_f64() * 1000.0, 100.0);
+        EXPECT_LT((loia::SteadyClock::now() - start).as_s_f64() * 1000.0, 100.0);
     }
 }
 
@@ -1021,7 +1021,7 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
 
     struct Cancelled {};
 
-    const auto milliseconds = [](base::Duration duration) { return duration.as_s_f64() * 1000.0; };
+    const auto milliseconds = [](loia::Duration duration) { return duration.as_s_f64() * 1000.0; };
     // Sanitizers add instrumentation overhead during materialization and unwind, so the latency budget belongs to the release lane.
 #if defined(__clang__)
     constexpr bool enforce_latency = !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer);
@@ -1039,10 +1039,10 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
         };
         std::size_t polls = 0, largest_at = 0;
         double maximum = 0;
-        base::TimePoint previous = base::SteadyClock::now();
+        loia::TimePoint previous = loia::SteadyClock::now();
         // Complete the populated pass, including every distinct curve transition.
         run([&] {
-            const base::TimePoint now = base::SteadyClock::now();
+            const loia::TimePoint now = loia::SteadyClock::now();
             const double interval = milliseconds(now - previous);
             if (polls && interval > maximum) {
                 maximum = interval;
@@ -1058,18 +1058,18 @@ TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
         double return_maximum = 0;
         for (std::size_t cancel_at : {largest_at, polls - 2}) {
             std::size_t current = 0;
-            base::TimePoint requested{};
+            loia::TimePoint requested{};
             bool pending = false;
             EXPECT_THROW(run([&] {
                              if (pending) throw Cancelled{};
                              if (current++ == cancel_at) {
-                                 requested = base::SteadyClock::now();
+                                 requested = loia::SteadyClock::now();
                                  pending = true;
                              }
                          }),
                          Cancelled);
             ASSERT_TRUE(pending);
-            return_maximum = std::max(return_maximum, milliseconds(base::SteadyClock::now() - requested));
+            return_maximum = std::max(return_maximum, milliseconds(loia::SteadyClock::now() - requested));
         }
         std::cout << "materialization pass " << pass << " max_checkpoint_interval_ms=" << maximum
                   << " request_to_return_including_unwind_ms=" << return_maximum << '\n';

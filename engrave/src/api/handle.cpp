@@ -4,11 +4,11 @@
 
 namespace engrave {
 
-base::String to_string(const ElementId &id) { return base::String(mu::engraving::EID::from_parts(id.hi, id.lo).to_std_string()); }
+loia::String to_string(const ElementId &id) { return loia::String(mu::engraving::EID::from_parts(id.hi, id.lo).to_std_string()); }
 
-base::Optional<ElementId> element_id_from_string(base::StrView text) {
+loia::Optional<ElementId> element_id_from_string(loia::StrView text) {
     const mu::engraving::EID eid = mu::engraving::EID::from_std_string(text);
-    if (!eid.is_valid()) return base::nullopt;
+    if (!eid.is_valid()) return loia::nullopt;
     return ElementId{eid.first(), eid.second()};
 }
 

@@ -25,8 +25,8 @@ SOFTWARE.
 #include <string>
 #include <vector>
 
-#include <base/box.h>
-#include <base/str_view.h>
+#include <loia/box.h>
+#include <loia/str_view.h>
 
 namespace kors::logger {
 class Stream {
@@ -52,7 +52,7 @@ public:
     Stream &operator<<(const void *);
     Stream &operator<<(const char *);
     Stream &operator<<(const std::string &);
-    Stream &operator<<(base::StrView);
+    Stream &operator<<(loia::StrView);
 
     template <class T>
     Stream &operator<<(const std::vector<T> &values) {
@@ -68,6 +68,6 @@ public:
 
 private:
     struct Impl;
-    base::Box<Impl> m_impl;
+    loia::Box<Impl> m_impl;
 };
 } // namespace kors::logger

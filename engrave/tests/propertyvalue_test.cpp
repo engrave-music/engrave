@@ -184,7 +184,7 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
     static_assert(std::is_nothrow_move_assignable_v<CharFormat>);
     static_assert(std::is_nothrow_move_constructible_v<TextFragment>);
     static_assert(std::is_nothrow_move_assignable_v<TextFragment>);
-    static_assert(std::is_same_v<TextFragments, base::SmallVec<TextFragment, 1>>);
+    static_assert(std::is_same_v<TextFragments, loia::SmallVec<TextFragment, 1>>);
 
     TextBlock block;
     TextCursor cursor(nullptr);

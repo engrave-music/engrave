@@ -22,17 +22,17 @@
 #ifndef MUSE_AUDIO_SAMPLERATECONVERTOR_H
 #define MUSE_AUDIO_SAMPLERATECONVERTOR_H
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 namespace muse::audio::engine {
 struct SampleRateConvertor {
     enum Method { SINC, FIR };
 
-    explicit SampleRateConvertor(const base::Vec<float> &data, unsigned int channels_count, unsigned int sample_rate_in,
+    explicit SampleRateConvertor(const loia::Vec<float> &data, unsigned int channels_count, unsigned int sample_rate_in,
                                  unsigned int sample_rate_out);
 
     //! offline convert full data set
-    base::Vec<float> convert();
+    loia::Vec<float> convert();
 
     //! online convert
     unsigned int convert(float *buffer, unsigned int from, unsigned int count);
@@ -58,13 +58,13 @@ private:
     void init_window();
 
     const static unsigned int use_samples = 16; //!< this value defines the quality and complexity of SRC.
-    const base::Vec<float> &data_;
+    const loia::Vec<float> &data_;
 
     //! values of window function for USE_SAMPLES
     const static unsigned int fir_length = 33;
     unsigned int m_ = 1, l_ = 1;
-    base::Vec<float> fir_;
-    mutable base::Vec<float> y_;
+    loia::Vec<float> fir_;
+    mutable loia::Vec<float> y_;
 
     unsigned int channels_count_ = 0;
     unsigned int sample_rate_in_ = 0;

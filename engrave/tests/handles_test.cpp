@@ -79,12 +79,12 @@ TEST(Handles, H1Inventory) {
     }
 
     if (g_update_inventory) {
-        base::JsonObject types = base::JsonObject::sorted();
+        loia::JsonObject types = loia::JsonObject::sorted();
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
         if (std::filesystem::is_regular_file(g_inventory)) {
             const std::string old_text = read_text(g_inventory);
-            const auto old = music::parse_sorted_json(base::StrView(old_text.data(), old_text.size()));
+            const auto old = music::parse_sorted_json(loia::StrView(old_text.data(), old_text.size()));
             if (old && old->contains("types")) {
                 int kept = 0;
                 for (const auto &[type, value] : music::json_at(*old, "types").members()) {
@@ -100,7 +100,7 @@ TEST(Handles, H1Inventory) {
                      "writer stores its id and a reload restores it; layout: created by layout, so the next pass hands "
                      "out a new id; address: reached through an Address instead; session: alive in memory but not "
                      "written. This test fails when a type is missing here or its class changed."},
-            {"types", music::Json(base::move(types))},
+            {"types", music::Json(loia::move(types))},
         });
         std::ofstream out(g_inventory, std::ios::binary);
         out << music::dump_json(document, 2) << '\n';
@@ -110,7 +110,7 @@ TEST(Handles, H1Inventory) {
 
     ASSERT_TRUE(std::filesystem::is_regular_file(g_inventory)) << "no " << g_inventory.string() << "; run --update-inventory";
     const std::string inventory_text = read_text(g_inventory);
-    const auto inventory = music::parse_sorted_json(base::StrView(inventory_text.data(), inventory_text.size()));
+    const auto inventory = music::parse_sorted_json(loia::StrView(inventory_text.data(), inventory_text.size()));
     ASSERT_TRUE(inventory) << g_inventory.string() << " is not JSON";
     const auto &declared = music::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
@@ -118,7 +118,7 @@ TEST(Handles, H1Inventory) {
         EXPECT_EQ(music::json_as<std::string>(music::json_at(declared, type)), value) << "the class of " << type << " changed";
     }
     for (const auto &[type, value] : declared.members()) {
-        base::ignore = value;
+        loia::ignore = value;
         if (!observed.contains(std::string(type.data(), type.size()))) std::printf("note: %s is no longer in the corpus\n", type.c_str());
     }
 }
@@ -232,7 +232,7 @@ TEST(Handles, H5aLinksAcrossExcerpts) {
         EXPECT_EQ(excerpt_note->color(), red) << "the property did not reach the linked element";
         EXPECT_TRUE(live(master, master_id)) << "a property edit lost the element's id";
 
-        ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Remove{master_id}})}));
+        ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::Remove{master_id}})}));
         EXPECT_FALSE(live(master, master_id)) << "the removed element still resolves";
         EXPECT_FALSE(live(master, excerpt_id)) << "the linked clone survived the removal";
         expect_inv(**document);
@@ -289,7 +289,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
     // The same round through the edit API: a part and its staves get fresh ids and
     // leave none behind.
     for (int round = 0; round < 3; ++round) {
-        auto added = (*document)->edit(engrave::Batch{base::Vec<engrave::Op>::of(engrave::Op{engrave::AddPart{"piano", base::nullopt}})});
+        auto added = (*document)->edit(engrave::Batch{loia::Vec<engrave::Op>::of(engrave::Op{engrave::AddPart{"piano", loia::nullopt}})});
         ASSERT_TRUE(added) << added.error().message.c_str();
         ASSERT_FALSE(added->ops.empty());
         ASSERT_FALSE(added->ops.front().created.empty());
@@ -300,7 +300,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
         }
         expect_inv(**document);
 
-        auto removed = (*document)->edit(engrave::Batch{base::Vec<engrave::Op>::of(engrave::Op{engrave::RemovePart{part_id}})});
+        auto removed = (*document)->edit(engrave::Batch{loia::Vec<engrave::Op>::of(engrave::Op{engrave::RemovePart{part_id}})});
         ASSERT_TRUE(removed) << removed.error().message.c_str();
         expect_inv(**document);
         EXPECT_FALSE(live(master, part_id)) << "the removed part still resolves";
@@ -774,7 +774,7 @@ TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
     ASSERT_TRUE(before);
     const auto revision = (*document)->revision();
     const auto edit = (*document)->edit(
-        {base::Vec<engrave::Op>::of(engrave::Op{engrave::AddText{engrave::Address{address}, "staff", "wrong position"}})});
+        {loia::Vec<engrave::Op>::of(engrave::Op{engrave::AddText{engrave::Address{address}, "staff", "wrong position"}})});
     ASSERT_FALSE(edit);
     EXPECT_EQ(edit.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ((*document)->revision(), revision);
@@ -1008,7 +1008,7 @@ TEST(Handles, HandlesRejectForcedObjectAddressReuse) {
     auto &master = master_of(**document);
     ASSERT_FALSE(master.parts().empty());
     auto &registry = *master.eid_register();
-    alignas(Part) std::array<base::u8, sizeof(Part)> storage;
+    alignas(Part) std::array<loia::u8, sizeof(Part)> storage;
     auto *first = std::construct_at(reinterpret_cast<Part *>(storage.data()), &master);
     first->assign_new_eid();
     const auto old = registry.handle_of(first);
@@ -1149,7 +1149,7 @@ TEST(Handles, RewrittenPartKeepsSlightBendIdentity) {
     const auto original_id = engine_id(*bend);
     const auto original_handle = master.eid_register()->handle_of(bend);
     ASSERT_TRUE(
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetTimeSig{engine_id(*master.first_measure()), {3, 4}}})}));
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetTimeSig{engine_id(*master.first_measure()), {3, 4}}})}));
     EXPECT_EQ(master.eid_register()->live_item(original_handle), nullptr);
     EXPECT_FALSE(engrave::resolve(master, original_id));
     GuitarBend *part_bend = nullptr;
@@ -1299,7 +1299,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
     auto *chord = note->chord();
     const auto old_id = engine_id(*note);
     ElementId new_id;
-    base::Vec<engrave::api::Step> steps;
+    loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         auto *replacement = note->clone();
         master.apply_element_remove(note);
@@ -1309,7 +1309,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
         new_id = engine_id(*replacement);
         return {};
     });
-    auto result = engrave::api::BatchGuard(**document).run(base::move(steps));
+    auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->created, new_id));
     EXPECT_TRUE(std::ranges::contains(result->replaced, old_id));
@@ -1331,7 +1331,7 @@ TEST(Handles, InsertBeforeRemovalUsesTheOriginalReplacementPosition) {
     const auto id = engine_id(*note);
     const auto measure = engine_id(*note->chord()->measure());
     const auto result =
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::InsertMeasures{measure, 1}}, engrave::Op{engrave::Remove{id}})});
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::InsertMeasures{measure, 1}}, engrave::Op{engrave::Remove{id}})});
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->replaced, id));
     EXPECT_FALSE(std::ranges::contains(result->removed, id));
@@ -1360,7 +1360,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
     engrave::assign_missing_ids(master);
     const auto id = engine_id(*beam);
     ASSERT_TRUE(engrave::resolve(master, id));
-    base::Vec<engrave::api::Step> steps;
+    loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         master.apply_excerpt(excerpt, false);
         return {};
@@ -1369,7 +1369,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
         EXPECT_FALSE(engrave::resolve(master, id));
         return {};
     });
-    auto result = engrave::api::BatchGuard(**document).run(base::move(steps));
+    auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->removed, id));
     EXPECT_FALSE(engrave::resolve(master, id));
@@ -1391,7 +1391,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
             break;
         }
     ASSERT_TRUE(engrave::resolve(master, old_id));
-    base::Vec<engrave::api::Step> steps;
+    loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         master.apply_excerpt(excerpt, false);
         return {};
@@ -1400,7 +1400,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
         music::generate_score_excerpts(&master);
         return {};
     });
-    auto result = engrave::api::BatchGuard(**document).run(base::move(steps));
+    auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
     ASSERT_TRUE(result);
     EXPECT_TRUE(std::ranges::contains(result->replaced, old_id));
     EXPECT_FALSE(std::ranges::contains(result->removed, old_id));
@@ -1414,12 +1414,12 @@ TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
     auto *text = first_live(master, ElementType::TEXT);
     ASSERT_NE(text, nullptr);
     const auto id = engine_id(*text);
-    const auto cleared = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", base::String{}}})});
+    const auto cleared = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", loia::String{}}})});
     ASSERT_TRUE(cleared);
     EXPECT_TRUE(std::ranges::contains(cleared->removed, id));
     EXPECT_TRUE(engrave::resolve(master, id));
     const auto filled =
-        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", base::String{"Restored title"}}})});
+        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", loia::String{"Restored title"}}})});
     ASSERT_TRUE(filled);
     EXPECT_TRUE(std::ranges::contains(filled->created, id));
     expect_inv(**document);
@@ -1436,13 +1436,13 @@ TEST(Handles, HiddenStaffSpacersLeaveTheDiffWhileTheirHandlesStillResolve) {
     auto *measure = master.first_measure();
     const std::array ids{engine_id(*measure->vspacer_up(0)), engine_id(*measure->vspacer_down(0))};
     for (auto target : {engine_id(*master.staff(0)), engine_id(*master.staff(0)->part())}) {
-        const auto hidden = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", false}})});
+        const auto hidden = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", false}})});
         ASSERT_TRUE(hidden);
         for (auto id : ids) {
             EXPECT_TRUE(std::ranges::contains(hidden->removed, id));
             EXPECT_TRUE(engrave::resolve(master, id));
         }
-        const auto shown = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", true}})});
+        const auto shown = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", true}})});
         ASSERT_TRUE(shown);
         for (auto id : ids) EXPECT_TRUE(std::ranges::contains(shown->created, id));
     }

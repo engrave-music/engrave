@@ -22,19 +22,19 @@
 #ifndef MUSE_GLOBAL_DEFER_H
 #define MUSE_GLOBAL_DEFER_H
 
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 namespace muse {
 template <class F>
 struct Defer {
-    Defer(F f) : f_(base::move(f)) {}
+    Defer(F f) : f_(loia::move(f)) {}
 
     Defer(const Defer &) = delete;
     Defer &operator=(const Defer &) = delete;
 
     ~Defer() {
-        if constexpr (base::is_pointer_v<F>) {
+        if constexpr (loia::is_pointer_v<F>) {
             if (!f_) {
                 return;
             }

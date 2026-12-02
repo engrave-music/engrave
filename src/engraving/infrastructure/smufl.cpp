@@ -24,8 +24,8 @@
 #include <stdexcept>
 #include <string>
 
-#include <base/json.h>
-#include <base/utility.h>
+#include <loia/json.h>
+#include <loia/utility.h>
 
 #include "dom/mscore.h"
 #include "global/btree.h"
@@ -38,7 +38,7 @@ using namespace muse;
 using namespace muse::io;
 using namespace mu::engraving;
 
-base::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
+loia::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 muse::BTreeMap<String, std::vector<SymId>> Smufl::s_ranges;
 
 const Smufl::Code Smufl::code(SymId id) {
@@ -73,10 +73,10 @@ bool Smufl::load_glyph_names_json() {
 
     const auto bytes = file.read_all();
     file.close();
-    const base::StrView source(bytes.const_char(), bytes.size());
-    const auto glyph_names = base::parse_json(source, {.sort_keys = true});
+    const loia::StrView source(bytes.const_char(), bytes.size());
+    const auto glyph_names = loia::parse_json(source, {.sort_keys = true});
     if (!glyph_names) {
-        LOGE() << "JSON parse error in glyph names file: " << base::format_json_error(glyph_names.error(), source).view();
+        LOGE() << "JSON parse error in glyph names file: " << loia::format_json_error(glyph_names.error(), source).view();
         return false;
     }
 
@@ -92,13 +92,13 @@ bool Smufl::load_glyph_names_json() {
         }
 
         std::string name(SymNames::name_for_sym_id(sym).ascii());
-        const base::JsonRef glyph = (*glyph_names)[name];
+        const loia::JsonRef glyph = (*glyph_names)[name];
         if (!glyph.is_object()) {
             continue;
         }
 
         bool ok;
-        const base::StrView cp = glyph["codepoint"].str_or();
+        const loia::StrView cp = glyph["codepoint"].str_or();
         char32_t code = String::from_std_string(std::string(cp.data(), cp.size())).mid(2).to_u_int(&ok, 16);
         if (ok) {
             s_sym_id_codes[i].smufl_code = code;
@@ -106,7 +106,7 @@ bool Smufl::load_glyph_names_json() {
             LOGD() << "could not read codepoint for glyph " << name;
         }
 
-        const base::StrView alt_cp = glyph["alternateCodepoint"].str_or();
+        const loia::StrView alt_cp = glyph["alternateCodepoint"].str_or();
         char32_t alternate_code = String::from_std_string(std::string(alt_cp.data(), alt_cp.size())).mid(2).to_u_int(&ok, 16);
         if (ok) {
             s_sym_id_codes[i].music_sym_block_code = alternate_code;
@@ -130,16 +130,16 @@ muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
     }
 
     const auto bytes = fi.read_all();
-    const base::StrView source(bytes.const_char(), bytes.size());
-    const auto parsed = base::parse_json(source, {.sort_keys = true});
+    const loia::StrView source(bytes.const_char(), bytes.size());
+    const auto parsed = loia::parse_json(source, {.sort_keys = true});
     if (!parsed) {
-        LOGE() << "Failed to parse " << fi.file_path() << ": " << base::format_json_error(parsed.error(), source).view();
+        LOGE() << "Failed to parse " << fi.file_path() << ": " << loia::format_json_error(parsed.error(), source).view();
         return ranges;
     }
 
     for (const auto &[name, range] : parsed->members()) {
-        base::ignore = name;
-        const base::StrView desc_sv = range["description"].str_or();
+        loia::ignore = name;
+        const loia::StrView desc_sv = range["description"].str_or();
         const String desc = String::from_std_string(std::string(desc_sv.data(), desc_sv.size()));
         const auto glyphs = range["glyphs"].elements();
 
@@ -148,7 +148,7 @@ muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
         }
         std::vector<SymId> range_symbols;
         for (const auto &glyph : glyphs) {
-            const base::StrView sym_name = glyph.str_or();
+            const loia::StrView sym_name = glyph.str_or();
             SymId sym_id = SymNames::sym_id_by_name(String::from_std_string(std::string(sym_name.data(), sym_name.size())));
             if (sym_id != SymId::NO_SYM) {
                 range_symbols.push_back(sym_id);

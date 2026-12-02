@@ -143,7 +143,7 @@ void ChordLine::read_legacy_absolute_path(const PainterPath &path) {
     mutldata()->path = path;
 }
 
-void ChordLine::read_source_offsets(const base::Array<PointF, 4> &xml, double unit) {
+void ChordLine::read_source_offsets(const loia::Array<PointF, 4> &xml, double unit) {
     // No chord tick or local staff lookup here: it may still have a dummy parent.
     require_chord_line_scale(unit);
     auto physical = xml;
@@ -155,7 +155,7 @@ void ChordLine::read_source_offsets(const base::Array<PointF, 4> &xml, double un
     has_source_offsets_ = true;
 }
 
-base::Array<PointF, 4> ChordLine::xml_source_offsets() const {
+loia::Array<PointF, 4> ChordLine::xml_source_offsets() const {
     const double unit = offset_is_spatium_dependent() ? style().spatium() : ::mu::engraving::dpmm;
     require_chord_line_scale(unit);
     auto xml = source_offsets_;
@@ -170,14 +170,14 @@ base::Array<PointF, 4> ChordLine::xml_source_offsets() const {
     return xml;
 }
 
-base::Array<PointF, 4> ChordLine::offset_points(const base::Array<PointF, 4> &offsets, double sp, double mag) const {
+loia::Array<PointF, 4> ChordLine::offset_points(const loia::Array<PointF, 4> &offsets, double sp, double mag) const {
     require_chord_line_scale(sp);
     require_chord_line_scale(mag);
     const double x = is_to_the_left() ? -1.2 : 1.2;
     const double y = is_below() ? 1.0 : -1.0;
-    base::Array<PointF, 4> points = is_to_the_left() ?
-                                        base::Array<PointF, 4>{PointF(), PointF(0.0, y / 2), PointF(x / 2, y), PointF(x, y)} :
-                                        base::Array<PointF, 4>{PointF(), PointF(x / 2, 0.0), PointF(x, y / 2), PointF(x, y)};
+    loia::Array<PointF, 4> points = is_to_the_left() ?
+                                        loia::Array<PointF, 4>{PointF(), PointF(0.0, y / 2), PointF(x / 2, y), PointF(x, y)} :
+                                        loia::Array<PointF, 4>{PointF(), PointF(x / 2, 0.0), PointF(x, y / 2), PointF(x, y)};
     for (size_t i = 0; i < points.size(); ++i) {
         require_chord_line_coordinate(offsets[i].x());
         require_chord_line_coordinate(offsets[i].y());

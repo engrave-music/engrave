@@ -23,7 +23,7 @@
 
 #include <string>
 
-#include <base/thread.h>
+#include <loia/thread.h>
 
 namespace muse::runtime {
 inline constexpr bool is_debug() {
@@ -34,12 +34,12 @@ inline constexpr bool is_debug() {
 #endif
 }
 
-inline base::ThreadId main_thread_id() {
-    static const base::ThreadId main_id = base::this_thread::id();
+inline loia::ThreadId main_thread_id() {
+    static const loia::ThreadId main_id = loia::this_thread::id();
     return main_id;
 }
 
-inline std::string to_string(base::ThreadId id) { return std::to_string(id.raw()); }
+inline std::string to_string(loia::ThreadId id) { return std::to_string(id.raw()); }
 
 void set_thread_name(const std::string &name);
 const std::string &thread_name();

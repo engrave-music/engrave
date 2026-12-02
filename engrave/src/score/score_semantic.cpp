@@ -4,11 +4,11 @@
 #include <cmath>
 #include <string>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/fmt.h>
-#include <base/string.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
@@ -71,7 +71,7 @@ std::string plain(const muse::String &rich) {
 }
 
 std::string fraction(const Fraction &f) {
-    const base::String s = base::format("{}/{}", f.numerator(), f.denominator());
+    const loia::String s = loia::format("{}/{}", f.numerator(), f.denominator());
     return std::string(s.data(), s.size());
 }
 
@@ -104,8 +104,8 @@ const char *staff_group(StaffGroup group) {
 // Untranslated subtype label ("Line break", "D.C. al Fine", "8va alta", ...).
 std::string subtype(const EngravingItem *item) { return str(item->subtype_user_name().str); }
 
-base::JsonObject text_item(const EngravingItem *item) {
-    base::JsonObject out;
+loia::JsonObject text_item(const EngravingItem *item) {
+    loia::JsonObject out;
     out.set("type", str(TConv::to_xml(item->type())));
     out.set("tick", item->tick().ticks());
     out.set("track", static_cast<int>(item->track()));
@@ -135,8 +135,8 @@ base::JsonObject text_item(const EngravingItem *item) {
 // Measure-level elements (measure->el()): system-level items omit track when not
 // meaningful (e.g. LayoutBreak track is unassigned -1 in 4.7.6 vs 0 in 5.0);
 // staff-level items retain track to identify the staff.
-base::JsonObject measure_element_json(const EngravingItem *item) {
-    base::JsonObject out = text_item(item);
+loia::JsonObject measure_element_json(const EngravingItem *item) {
+    loia::JsonObject out = text_item(item);
     switch (item->type()) {
         case ElementType::LAYOUT_BREAK:
             // LayoutBreak is a system-level break (line/page/section); track is not
@@ -163,8 +163,8 @@ base::JsonObject measure_element_json(const EngravingItem *item) {
     return out;
 }
 
-base::JsonObject note_json(const Note *note) {
-    base::JsonObject out;
+loia::JsonObject note_json(const Note *note) {
+    loia::JsonObject out;
     out.set("pitch", note->pitch());
     out.set("tpc1", note->tpc1());
     out.set("tpc2", note->tpc2());
@@ -189,29 +189,29 @@ base::JsonObject note_json(const Note *note) {
             out.set("tieTo", nullptr); // partial tie (e.g. into a volta)
         }
     }
-    base::JsonArray fingerings;
-    base::JsonArray elements; // symbols, bends, note-attached text, ...
+    loia::JsonArray fingerings;
+    loia::JsonArray elements; // symbols, bends, note-attached text, ...
     for (const EngravingItem *e : const_cast<Note *>(note)->el()) {
         if (e->is_fingering()) {
             fingerings.push_back(str(to_text_base(e)->plain_text()));
         } else if (!e->generated()) {
-            base::JsonObject item = text_item(e);
+            loia::JsonObject item = text_item(e);
             item.erase("tick");
             item.erase("track");
-            elements.push_back(base::move(item));
+            elements.push_back(loia::move(item));
         }
     }
     if (!fingerings.empty()) {
-        out.set("fingerings", base::move(fingerings));
+        out.set("fingerings", loia::move(fingerings));
     }
     if (!elements.empty()) {
-        out.set("elements", base::move(elements));
+        out.set("elements", loia::move(elements));
     }
     return out;
 }
 
-base::JsonObject chord_rest_json(const ChordRest *cr) {
-    base::JsonObject out;
+loia::JsonObject chord_rest_json(const ChordRest *cr) {
+    loia::JsonObject out;
     out.set("kind", cr->is_chord() ? "chord" : cr->is_measure_repeat() ? "measureRepeat" : "rest");
     out.set("tick", cr->tick().ticks());
     out.set("ticks", cr->is_chord() && to_chord(cr)->is_grace() ? 0 : cr->actual_ticks().ticks());
@@ -225,12 +225,12 @@ base::JsonObject chord_rest_json(const ChordRest *cr) {
     if (cr->is_chord()) {
         const Chord *chord = to_chord(cr);
         out.set("grace", grace_kind(chord->note_type()));
-        base::JsonArray notes;
+        loia::JsonArray notes;
         for (const Note *note : chord->notes()) {
             notes.push_back(note_json(note));
         }
-        out.set("notes", base::move(notes));
-        base::JsonArray articulations;
+        out.set("notes", loia::move(notes));
+        loia::JsonArray articulations;
         for (const Articulation *a : chord->articulations()) {
             if (a->is_tapping()) {
                 articulations.push_back("tapping:" + str(TConv::to_xml(to_tapping(a)->hand())));
@@ -241,10 +241,10 @@ base::JsonObject chord_rest_json(const ChordRest *cr) {
             }
         }
         if (!articulations.empty()) {
-            out.set("articulations", base::move(articulations));
+            out.set("articulations", loia::move(articulations));
         }
         // Chord lines, arpeggios, tremolos, stems set by the user.
-        base::JsonArray elements;
+        loia::JsonArray elements;
         for (const EngravingItem *e : const_cast<Chord *>(chord)->el()) {
             if (!e->generated()) {
                 elements.push_back(str(TConv::to_xml(e->type())) + ":" + subtype(e));
@@ -260,7 +260,7 @@ base::JsonObject chord_rest_json(const ChordRest *cr) {
             elements.push_back("TremoloTwoChord:" + subtype(chord->tremolo_two_chord()));
         }
         if (!elements.empty()) {
-            out.set("elements", base::move(elements));
+            out.set("elements", loia::move(elements));
         }
         if (chord->stem_direction() != DirectionV::AUTO) {
             out.set("stemDirection", str(TConv::to_xml(chord->stem_direction())));
@@ -268,18 +268,18 @@ base::JsonObject chord_rest_json(const ChordRest *cr) {
     } else if (!to_rest(cr)->visible()) {
         out.set("visible", false);
     }
-    base::JsonArray lyrics;
+    loia::JsonArray lyrics;
     for (const Lyrics *l : cr->lyrics()) {
         lyrics.push_back(json_array_of(l->verse(), str(l->plain_text())));
     }
     if (!lyrics.empty()) {
-        out.set("lyrics", base::move(lyrics));
+        out.set("lyrics", loia::move(lyrics));
     }
     return out;
 }
 
-base::JsonObject spanner_json(const Spanner *sp) {
-    base::JsonObject out;
+loia::JsonObject spanner_json(const Spanner *sp) {
+    loia::JsonObject out;
     out.set("type", str(TConv::to_xml(sp->type())));
     out.set("tick", sp->tick().ticks());
     out.set("tick2", sp->tick2().ticks());
@@ -291,11 +291,11 @@ base::JsonObject spanner_json(const Spanner *sp) {
     }
     out.set("anchor", static_cast<int>(sp->anchor()));
     if (sp->is_volta()) {
-        base::JsonArray endings;
+        loia::JsonArray endings;
         for (const int ending : to_volta(sp)->endings()) {
             endings.push_back(ending);
         }
-        out.set("endings", base::move(endings));
+        out.set("endings", loia::move(endings));
     }
     if (sp->is_text_line_base()) {
         const std::string begin = str(to_text_line_base(sp)->begin_text());
@@ -306,8 +306,8 @@ base::JsonObject spanner_json(const Spanner *sp) {
     return out;
 }
 
-base::JsonObject part_json(const Part *part) {
-    base::JsonObject out;
+loia::JsonObject part_json(const Part *part) {
+    loia::JsonObject out;
     out.set("id", part->id().to_std_string());
     out.set("partName", plain(part->part_name()));
     out.set("longName", plain(part->long_name()));
@@ -316,7 +316,7 @@ base::JsonObject part_json(const Part *part) {
     out.set("show", part->show());
     const Interval transpose = part->instrument()->transpose();
     out.set("transpose", json_array_of(transpose.chromatic, transpose.diatonic));
-    base::JsonArray staves;
+    loia::JsonArray staves;
     for (const Staff *staff : part->staves()) {
         const StaffType *type = staff->staff_type(Fraction(0, 1));
         staves.push_back(json_obj({{"index", static_cast<int>(staff->idx())},
@@ -324,14 +324,14 @@ base::JsonObject part_json(const Part *part) {
                                    {"lines", type->lines()},
                                    {"invisible", type->invisible()}}));
     }
-    out.set("staves", base::move(staves));
+    out.set("staves", loia::move(staves));
     return out;
 }
 
 // Annotation and spanner containers keep insertion order, which a save and
 // reload does not preserve; order by position, then by content.
-void sort_items(base::JsonArray &values) {
-    base::sort(values.begin(), values.end(), [](const json &a, const json &b) {
+void sort_items(loia::JsonArray &values) {
+    loia::sort(values.begin(), values.end(), [](const json &a, const json &b) {
         const int tick_a = json_value<int>(a, "tick", 0);
         const int tick_b = json_value<int>(b, "tick", 0);
         if (tick_a != tick_b) return tick_a < tick_b;
@@ -343,24 +343,24 @@ void sort_items(base::JsonArray &values) {
 }
 
 // Musical content of one score (master or excerpt).
-base::JsonObject score_body(Score *score) {
-    base::JsonObject out;
-    base::JsonArray parts;
+loia::JsonObject score_body(Score *score) {
+    loia::JsonObject out;
+    loia::JsonArray parts;
     for (const Part *part : score->parts()) {
         parts.push_back(part_json(part));
     }
-    out.set("parts", base::move(parts));
+    out.set("parts", loia::move(parts));
 
-    base::JsonArray measures;
-    base::JsonArray signatures; // clefs, key and time signatures per staff
-    base::JsonArray annotations;
-    base::JsonArray segment_elements;
+    loia::JsonArray measures;
+    loia::JsonArray signatures; // clefs, key and time signatures per staff
+    loia::JsonArray annotations;
+    loia::JsonArray segment_elements;
     const size_t nstaves = score->nstaves();
-    base::Vec<base::Array<base::JsonArray, ::mu::engraving::voices>> staff_events;
+    loia::Vec<loia::Array<loia::JsonArray, ::mu::engraving::voices>> staff_events;
     staff_events.resize(nstaves);
 
     for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
-        base::JsonObject measure;
+        loia::JsonObject measure;
         measure.set("tick", m->tick().ticks());
         measure.set("ticks", m->ticks().ticks());
         measure.set("timesig", fraction(m->timesig()));
@@ -370,7 +370,7 @@ base::JsonObject score_body(Score *score) {
             // 5.0 renamed the "irregular" measure flag (Pid::IRREGULAR) to this.
             measure.set("irregular", true);
         }
-        base::JsonArray elements;
+        loia::JsonArray elements;
         for (const EngravingItem *e : const_cast<Measure *>(m)->el()) {
             if (!e->generated()) {
                 elements.push_back(measure_element_json(e));
@@ -378,9 +378,9 @@ base::JsonObject score_body(Score *score) {
         }
         if (!elements.empty()) {
             sort_items(elements);
-            measure.set("elements", base::move(elements));
+            measure.set("elements", loia::move(elements));
         }
-        measures.push_back(base::move(measure));
+        measures.push_back(loia::move(measure));
 
         for (const Segment *seg = m->first(); seg; seg = seg->next()) {
             for (const EngravingItem *a : seg->annotations()) {
@@ -396,7 +396,7 @@ base::JsonObject score_body(Score *score) {
                 const size_t staff = track / ::mu::engraving::voices;
                 if (e->is_chord_rest()) {
                     const ChordRest *cr = to_chord_rest(e);
-                    base::JsonArray &voice = staff_events[staff][track % ::mu::engraving::voices];
+                    loia::JsonArray &voice = staff_events[staff][track % ::mu::engraving::voices];
                     if (cr->is_chord()) {
                         for (const Chord *g : to_chord(cr)->grace_notes_before()) {
                             voice.push_back(chord_rest_json(g));
@@ -432,24 +432,24 @@ base::JsonObject score_body(Score *score) {
             }
         }
     }
-    base::JsonArray events; // [staff][voice] -> chord/rest list
+    loia::JsonArray events; // [staff][voice] -> chord/rest list
     events.reserve(nstaves);
     for (size_t s = 0; s < nstaves; ++s) {
-        base::JsonArray staff_arr;
+        loia::JsonArray staff_arr;
         staff_arr.reserve(::mu::engraving::voices);
         for (size_t v = 0; v < ::mu::engraving::voices; ++v) {
-            staff_arr.push_back(base::move(staff_events[s][v]));
+            staff_arr.push_back(loia::move(staff_events[s][v]));
         }
-        events.push_back(base::move(staff_arr));
+        events.push_back(loia::move(staff_arr));
     }
-    out.set("measures", base::move(measures));
-    out.set("signatures", base::move(signatures));
-    out.set("events", base::move(events));
+    out.set("measures", loia::move(measures));
+    out.set("signatures", loia::move(signatures));
+    out.set("events", loia::move(events));
     sort_items(annotations);
-    out.set("annotations", base::move(annotations));
-    out.set("segmentElements", base::move(segment_elements));
+    out.set("annotations", loia::move(annotations));
+    out.set("segmentElements", loia::move(segment_elements));
 
-    base::JsonArray spanners;
+    loia::JsonArray spanners;
     for (const auto &entry : score->spanner_map().map()) {
         const Spanner *sp = entry.second;
         if (!sp->generated()) {
@@ -457,57 +457,57 @@ base::JsonObject score_body(Score *score) {
         }
     }
     sort_items(spanners);
-    out.set("spanners", base::move(spanners));
+    out.set("spanners", loia::move(spanners));
     return out;
 }
 
 } // namespace
 
 json semantic_dump(MasterScore *score) {
-    base::JsonObject out;
+    loia::JsonObject out;
     out.set("schema", 1);
-    base::JsonObject meta;
+    loia::JsonObject meta;
     for (const auto &[name, value] : score->meta_tags()) {
         if (name != u"creationDate" && name != u"platform") {
             meta.set(str(name), str(value));
         }
     }
-    out.set("metadata", base::move(meta));
+    out.set("metadata", loia::move(meta));
 
     // 5.0 derives tempo from an automation curve; the flattened timeline is the
     // replacement for the 4.x TempoMap it replaced: one point per tempo marking,
     // per resampled gradual-change step and per pause, keyed by score tick.
-    base::JsonArray tempo;
+    loia::JsonArray tempo;
     for (const TempoTimePoint &point : score->tempo_timeline(false).points()) {
         tempo.push_back(json_array_of(point.utick, std::round(point.bps * 60.0 * 1e4) / 1e4));
     }
-    out.set("tempoMap", base::move(tempo));
+    out.set("tempoMap", loia::move(tempo));
 
     score->set_expand_repeats(true);
-    base::JsonArray playback;
+    loia::JsonArray playback;
     for (const RepeatSegment *rs : score->repeat_list()) {
         playback.push_back(json_array_of(rs->tick, rs->len(), rs->utick));
     }
-    out.set("playbackOrder", base::move(playback));
+    out.set("playbackOrder", loia::move(playback));
 
     merge_object(out, score_body(score));
 
-    base::JsonArray excerpts;
+    loia::JsonArray excerpts;
     for (const Excerpt *excerpt : score->excerpts()) {
-        base::JsonObject e;
+        loia::JsonObject e;
         e.set("name", str(excerpt->name()));
-        base::JsonArray part_ids;
+        loia::JsonArray part_ids;
         for (const Part *p : excerpt->parts()) {
             part_ids.push_back(p->id().to_std_string());
         }
-        e.set("partIds", base::move(part_ids));
+        e.set("partIds", loia::move(part_ids));
         if (Score *es = excerpt->excerpt_score()) {
             e.set("score", score_body(es));
         }
-        excerpts.push_back(base::move(e));
+        excerpts.push_back(loia::move(e));
     }
-    out.set("excerpts", base::move(excerpts));
-    return Json(base::move(out));
+    out.set("excerpts", loia::move(excerpts));
+    return Json(loia::move(out));
 }
 
 } // namespace music

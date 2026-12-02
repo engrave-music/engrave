@@ -3,7 +3,7 @@
 #include <cfenv>
 #include <cstdint>
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
 #include <xmmintrin.h>
@@ -64,7 +64,7 @@ struct ScopedDenormalGuard {
         const Register current = read();
         if ((current & k_mode_mask) != desired) write((current & ~k_mode_mask) | desired);
 #else
-        base::ignore = force_denormals;
+        loia::ignore = force_denormals;
 #endif
     }
 

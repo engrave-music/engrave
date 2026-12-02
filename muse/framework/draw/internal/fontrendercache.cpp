@@ -21,9 +21,9 @@
  */
 #include "fontrendercache.h"
 
-#include <base/array.h>
-#include <base/charconv.h>
-#include <base/str_view.h>
+#include <loia/array.h>
+#include <loia/charconv.h>
+#include <loia/str_view.h>
 
 #include "global/io/dir.h"
 #include "global/io/file.h"
@@ -70,7 +70,7 @@ void FontRenderCache::update_cache_revision() {
         muse::io::File revision_file(revision_path);
         if (revision_file.open(muse::io::IODevice::READ_ONLY)) {
             const muse::ByteArray data = revision_file.read_all();
-            is_need_clear = base::StrView(data.const_char(), data.size()) != base::StrView(cache_revision_);
+            is_need_clear = loia::StrView(data.const_char(), data.size()) != loia::StrView(cache_revision_);
         }
     }
 
@@ -103,8 +103,8 @@ void FontRenderCache::update_cache_revision() {
 }
 
 static std::string real_to_string(double n) {
-    base::Array<char, 32> buf{};
-    const auto written = base::to_chars(buf.span(), n, base::FloatFormat::Scientific, 17);
+    loia::Array<char, 32> buf{};
+    const auto written = loia::to_chars(buf.span(), n, loia::FloatFormat::Scientific, 17);
     IF_ASSERT_FAILED(written.has_value()) { return {}; }
     return std::string(written->data(), written->size());
 }
@@ -126,7 +126,7 @@ static std::string key_to_string(const FaceKey &face, glyph_idx_t glyph_idx) {
     return str;
 }
 
-static base::Array<std::string, cache_info_param_count> cache_info_params(const GlyphImage &image) {
+static loia::Array<std::string, cache_info_param_count> cache_info_params(const GlyphImage &image) {
     return {{
         std::to_string(image.sdf.width),
         std::to_string(image.sdf.height),
@@ -140,7 +140,7 @@ static base::Array<std::string, cache_info_param_count> cache_info_params(const 
 
 static std::string cache_info_to_string(const GlyphImage &image) {
     std::string str;
-    const base::Array<std::string, cache_info_param_count> params = cache_info_params(image);
+    const loia::Array<std::string, cache_info_param_count> params = cache_info_params(image);
     for (size_t i = 0; i < params.size(); ++i) {
         if (i > 0) {
             str += "|";
@@ -209,7 +209,7 @@ GlyphImage FontRenderCache::load(const FaceKey &face, glyph_idx_t glyph_idx) con
     GlyphImage image;
     image.sdf.bitmap = file.read_all();
     image.sdf.width = info.width;
-    image.sdf.hash = base::StrView(reinterpret_cast<const char *>(image.sdf.bitmap.data()), image.sdf.bitmap.size()).hash();
+    image.sdf.hash = loia::StrView(reinterpret_cast<const char *>(image.sdf.bitmap.data()), image.sdf.bitmap.size()).hash();
     image.sdf.height = info.height;
     image.rect = info.rect;
     image.range = info.range;

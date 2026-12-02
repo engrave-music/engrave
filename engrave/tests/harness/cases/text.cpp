@@ -51,7 +51,7 @@ using Expect = muse::UniqueFn<std::string(Document &, const SegmentAddress &) co
 Measure &measure_of(Score &score, std::size_t index) {
     Measure *measure = score.first_measure();
     for (std::size_t i = 0; i < index && measure; ++i) measure = measure->next_measure();
-    if (!measure) throw std::invalid_argument(to_std(base::format("the score has no measure {}", index)));
+    if (!measure) throw std::invalid_argument(to_std(loia::format("the score has no measure {}", index)));
     return *measure;
 }
 
@@ -90,7 +90,7 @@ EngravingItem *find_text(Segment &segment, ElementType type, std::string_view te
 
 std::string expect_text(Document &document, const SegmentAddress &at, ElementType type, std::string_view text) {
     EngravingItem *item = find_text(segment_of(document, at), type, text, track_of(at));
-    if (!item) return to_std(base::format("the segment holds no {} with the new text", mu::engraving::TConv::to_xml(type).ascii()));
+    if (!item) return to_std(loia::format("the segment holds no {} with the new text", mu::engraving::TConv::to_xml(type).ascii()));
     return item->eid().is_valid() ? std::string{} : "the new text has no id";
 }
 
@@ -130,7 +130,7 @@ std::string expect_articulation(Document &document, const ElementId &chord_id, s
         if (!articulation->eid().is_valid()) return "the new articulation has no id";
         return articulation->track() == chord.track() ? std::string{} : "the articulation is on another track";
     }
-    return to_std(base::format("the chord has no '{}' articulation", base::StrView(symbol.data(), symbol.size())));
+    return to_std(loia::format("the chord has no '{}' articulation", loia::StrView(symbol.data(), symbol.size())));
 }
 
 std::string expect_fermata(Document &document, const SegmentAddress &at, std::string_view symbol) {
@@ -140,7 +140,7 @@ std::string expect_fermata(Document &document, const SegmentAddress &at, std::st
         if (mu::engraving::SymNames::name_for_sym_id(mu::engraving::to_fermata(item)->sym_id()).ascii() != symbol) continue;
         return item->eid().is_valid() ? std::string{} : "the new fermata has no id";
     }
-    return to_std(base::format("the segment has no '{}' fermata", base::StrView(symbol.data(), symbol.size())));
+    return to_std(loia::format("the segment has no '{}' fermata", loia::StrView(symbol.data(), symbol.size())));
 }
 
 // A tempo text: the text it was made with, and the tempo it derived from it.
@@ -151,7 +151,7 @@ std::string expect_tempo_text(Document &document, const SegmentAddress &at, std:
         if (tempo.xml_text().to_std_string() != text) continue;
         if (!item->eid().is_valid()) return "the new tempo text has no id";
         const double derived = tempo.tempo_bpm();
-        return std::abs(derived - bpm) < 0.01 ? std::string{} : to_std(base::format("the tempo is {}, not {}", derived, bpm));
+        return std::abs(derived - bpm) < 0.01 ? std::string{} : to_std(loia::format("the tempo is {}, not {}", derived, bpm));
     }
     return "the segment has no tempo text with the new text";
 }
@@ -182,8 +182,8 @@ OpCase add_text_case(std::string name, std::string fixture, std::size_t measure,
         .make =
             [shared, measure, staff, voice, offset, style, text](Document &document) {
                 shared->at = address_in(master_of(document), measure, staff, voice, offset);
-                return Batch{base::Vec<Op>::of(
-                    Op{AddText{shared->at, base::String(style.data(), style.size()), base::String(text.data(), text.size())}})};
+                return Batch{loia::Vec<Op>::of(
+                    Op{AddText{shared->at, loia::String(style.data(), style.size()), loia::String(text.data(), text.size())}})};
             },
         .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
                                                        const Fingerprint &) { return expect(document, shared->at); },
@@ -192,7 +192,7 @@ OpCase add_text_case(std::string name, std::string fixture, std::size_t measure,
 
 // Add on a segment of the master score.
 OpCase add_to_segment_case(std::string name, std::string fixture, std::size_t measure, std::int32_t staff, std::int32_t voice,
-                           Fraction offset, std::string type, base::Vec<base::Pair<base::String, Value>> props, Expect expect) {
+                           Fraction offset, std::string type, loia::Vec<loia::Pair<loia::String, Value>> props, Expect expect) {
     struct Shared {
         SegmentAddress at;
     };
@@ -202,9 +202,9 @@ OpCase add_to_segment_case(std::string name, std::string fixture, std::size_t me
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, measure, staff, voice, offset, type, props = base::move(props)](Document &document) {
+            [shared, measure, staff, voice, offset, type, props = loia::move(props)](Document &document) {
                 shared->at = address_in(master_of(document), measure, staff, voice, offset);
-                return Batch{base::Vec<Op>::of(Op{Add{shared->at, base::String(type.data(), type.size()), props}})};
+                return Batch{loia::Vec<Op>::of(Op{Add{shared->at, loia::String(type.data(), type.size()), props}})};
             },
         .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
                                                        const Fingerprint &) { return expect(document, shared->at); },
@@ -212,7 +212,7 @@ OpCase add_to_segment_case(std::string name, std::string fixture, std::size_t me
 }
 
 // Add on the first chord of the fixture.
-OpCase add_to_chord_case(std::string name, std::string fixture, std::string type, base::Vec<base::Pair<base::String, Value>> props,
+OpCase add_to_chord_case(std::string name, std::string fixture, std::string type, loia::Vec<loia::Pair<loia::String, Value>> props,
                          muse::UniqueFn<std::string(Document &, const ElementId &) const> expect) {
     struct Shared {
         ElementId chord;
@@ -223,17 +223,17 @@ OpCase add_to_chord_case(std::string name, std::string fixture, std::string type
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, type, props = base::move(props)](Document &document) {
+            [shared, type, props = loia::move(props)](Document &document) {
                 shared->chord = find_id(document, "Chord");
-                return Batch{base::Vec<Op>::of(Op{Add{shared->chord, base::String(type.data(), type.size()), props}})};
+                return Batch{loia::Vec<Op>::of(Op{Add{shared->chord, loia::String(type.data(), type.size()), props}})};
             },
         .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
                                                        const Fingerprint &) { return expect(document, shared->chord); },
     };
 }
 
-using Prop = base::Pair<base::String, Value>;
-using Props = base::Vec<Prop>;
+using Prop = loia::Pair<loia::String, Value>;
+using Props = loia::Vec<Prop>;
 
 const bool registered = register_cases({
     add_text_case("AddText staff text", "chordline_path.mscx", 0, 0, 0, {0, 1}, "staff", "dolce",
@@ -257,16 +257,16 @@ const bool registered = register_cases({
                         [](Document &document, const SegmentAddress &at) { return expect_fermata(document, at, "fermataAbove"); }),
     add_to_segment_case(
         "Add dynamic to a segment", "hairpins_and_repeats.mscx", 0, 0, 0, {0, 1}, "Dynamic",
-        Props::of(Prop{"DYNAMIC_TYPE", Enum{"ff"}}, Prop{"text", base::String("<sym>dynamicFF</sym>")}),
+        Props::of(Prop{"DYNAMIC_TYPE", Enum{"ff"}}, Prop{"text", loia::String("<sym>dynamicFF</sym>")}),
         [](Document &document, const SegmentAddress &at) { return expect_dynamic(document, at, DynamicType::FF, "<sym>dynamicFF</sym>"); }),
     add_to_segment_case("Add staff text in linked parts", "linked_parts.mscx", 0, 0, 0, {0, 1}, "StaffText",
-                        Props::of(Prop{"text", base::String("dolce")}),
+                        Props::of(Prop{"text", loia::String("dolce")}),
                         [](Document &document, const SegmentAddress &at) {
                             return expect_text_in_every_score(document, at, ElementType::STAFF_TEXT, "dolce");
                         }),
     add_to_segment_case(
         "Add tempo text to a segment", "repeat_with_2_voltas.mscx", 0, 0, 0, {0, 1}, "Tempo",
-        Props::of(Prop{"text", base::String("Vivace")}),
+        Props::of(Prop{"text", loia::String("Vivace")}),
         [](Document &document, const SegmentAddress &at) { return expect_text(document, at, ElementType::TEMPO_TEXT, "Vivace"); }),
 });
 

@@ -22,8 +22,8 @@
 #ifndef MU_ENGRAVING_LD_ACCESS_DEV_H
 #define MU_ENGRAVING_LD_ACCESS_DEV_H
 
-#include <base/traits.h>
-#include <base/utility.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
 #include "log.h"
@@ -47,14 +47,14 @@ enum class LdAccess : unsigned char {
     }
 
 #else
-#define LD_CONDITION(val) ::base::ignore = (val);
+#define LD_CONDITION(val) ::loia::ignore = (val);
 #endif
 
 // mark as independent
 #define LD_INDEPENDENT
 
 namespace detail {
-template <typename T, bool Scalar = base::is_scalar_v<T>>
+template <typename T, bool Scalar = loia::is_scalar_v<T>>
 struct LdFieldDefault {
     constexpr LdFieldDefault(const T &def) noexcept : def_(def) {}
 
@@ -80,7 +80,7 @@ struct LdField : private detail::LdFieldDefault<T> {
 #ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
           name_(name),
 #endif
-          val_(base::move(def)) {
+          val_(loia::move(def)) {
     }
 
     LdField(const LdField &) = default;
@@ -119,7 +119,7 @@ struct LdField : private detail::LdFieldDefault<T> {
     }
 
     inline void set_value(T &&v) {
-        val_ = base::move(v);
+        val_ = loia::move(v);
         has_value_ = true;
     }
 
@@ -130,7 +130,7 @@ struct LdField : private detail::LdFieldDefault<T> {
     }
 
     LdField &operator=(T &&v) {
-        val_ = base::move(v);
+        val_ = loia::move(v);
         has_value_ = true;
         return *this;
     }

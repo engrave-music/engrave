@@ -24,7 +24,7 @@
 
 #include <cassert>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../types/propertyvalue.h"
 #include "../types/spatium.h"
@@ -113,7 +113,7 @@ private:
 
     void apply_compat_style_vals(int msc_version);
 
-    base::Array<PropertyValue, size_t(Sid::STYLES)> values_;
-    base::Array<double, size_t(Sid::STYLES)> precomputed_values_;
+    loia::Array<PropertyValue, size_t(Sid::STYLES)> values_;
+    loia::Array<double, size_t(Sid::STYLES)> precomputed_values_;
 };
 } // namespace mu::engraving

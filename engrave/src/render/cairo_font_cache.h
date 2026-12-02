@@ -1,6 +1,6 @@
 #pragma once
 
-#include <base/box.h>
+#include <loia/box.h>
 
 namespace music {
 struct RuntimeFontsDatabase;
@@ -19,7 +19,7 @@ struct CairoFontCache {
 private:
     friend struct CairoPainter;
     struct Impl;
-    base::Box<Impl> impl_;
+    loia::Box<Impl> impl_;
 };
 
 } // namespace muse::draw

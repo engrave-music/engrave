@@ -21,7 +21,7 @@
  */
 #include "fontsdatabase.h"
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "global/io/file.h"
 #include "log.h"
@@ -42,7 +42,7 @@ void FontsDatabase::insert_substitution(const String &family_name, const String 
     ++revision_;
 }
 
-void FontsDatabase::remove_substitutions(const String &family_name, const base::Span<const String> substitute_names) {
+void FontsDatabase::remove_substitutions(const String &family_name, const loia::Span<const String> substitute_names) {
     auto it = family_substitutions_.find(FontDataKey(family_name));
     if (it == family_substitutions_.end()) {
         return;
@@ -97,7 +97,7 @@ int FontsDatabase::add_font(const FontDataKey &key, std::shared_ptr<io::IODevice
         LOGE() << "failed read font: " << key.family().id();
         return -1;
     }
-    const base::Span<const uint8_t> view(bytes->const_data(), bytes->size());
+    const loia::Span<const uint8_t> view(bytes->const_data(), bytes->size());
     font_bytes_.push_back(bytes);
 
     const int id = ++font_id_;
@@ -108,7 +108,7 @@ int FontsDatabase::add_font(const FontDataKey &key, std::shared_ptr<io::IODevice
         fonts_.erase(it);
     }
 
-    fonts_.insert({key, FontInfo{id, key, view, base::move(bytes)}});
+    fonts_.insert({key, FontInfo{id, key, view, loia::move(bytes)}});
     ++revision_;
 
     return id;

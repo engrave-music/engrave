@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../types/types.h"
 #include "pitchspelling.h"
@@ -51,7 +51,7 @@ struct DrumInstrument {
 
     // if notehead = HEAD_CUSTOM, custom, use noteheads
     NoteHeadGroup notehead = NoteHeadGroup::HEAD_INVALID; ///< notehead symbol set
-    base::Array<SymId, int(NoteHeadType::HEAD_TYPES)> noteheads = {SymId::NOTEHEAD_WHOLE, SymId::NOTEHEAD_HALF, SymId::NOTEHEAD_BLACK,
+    loia::Array<SymId, int(NoteHeadType::HEAD_TYPES)> noteheads = {SymId::NOTEHEAD_WHOLE, SymId::NOTEHEAD_HALF, SymId::NOTEHEAD_BLACK,
                                                                    SymId::NOTEHEAD_DOUBLE_WHOLE};
 
     int line = 0; ///< place notehead onto this line

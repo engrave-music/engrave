@@ -22,7 +22,7 @@
 
 #include "editmeasures.h"
 
-#include <base/vec.h>
+#include <loia/vec.h>
 
 #include "../dom/chord.h"
 #include "../dom/chordrest.h"
@@ -321,7 +321,7 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
         }
 
         const auto &unmanaged = score->unmanaged_spanners();
-        base::Vec<Spanner *> spanners_copy;
+        loia::Vec<Spanner *> spanners_copy;
         spanners_copy.reserve(unmanaged.size());
         for (Spanner *sp : unmanaged) {
             spanners_copy.push_back(sp);

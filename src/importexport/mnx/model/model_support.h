@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include <base/json.h>
-#include <base/json_reflect.h>
+#include <loia/json.h>
+#include <loia/json_reflect.h>
 
 #include "global/hashmap.h"
 
@@ -80,22 +80,22 @@ constexpr bool is_valid_simple_color(std::string_view text) {
 }
 
 template <class Enum>
-    requires std::is_enum_v<Enum> && requires { base::JsonEnum<Enum>::table; } &&
-             base::ConvertibleTo<base::remove_cvref_t<decltype(base::JsonEnum<Enum>::table[0].first)>, base::StrView>
+    requires std::is_enum_v<Enum> && requires { loia::JsonEnum<Enum>::table; } &&
+             loia::ConvertibleTo<loia::remove_cvref_t<decltype(loia::JsonEnum<Enum>::table[0].first)>, loia::StrView>
 constexpr std::string_view enum_name(Enum value) noexcept {
-    for (const auto &[name, e] : base::JsonEnum<Enum>::table) {
+    for (const auto &[name, e] : loia::JsonEnum<Enum>::table) {
         if (e == value) {
-            const base::StrView sv(name);
+            const loia::StrView sv(name);
             return std::string_view(sv.data(), sv.size());
         }
     }
-    const base::StrView fallback(base::JsonEnum<Enum>::table[0].first);
+    const loia::StrView fallback(loia::JsonEnum<Enum>::table[0].first);
     return std::string_view(fallback.data(), fallback.size());
 }
 
 } // namespace mu::iex::mnxio::model
 
-namespace base {
+namespace loia {
 
 template <>
 struct JsonCodec<mu::iex::mnxio::model::Fraction> {
@@ -247,4 +247,4 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
     }
 };
 
-} // namespace base
+} // namespace loia

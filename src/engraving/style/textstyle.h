@@ -23,7 +23,7 @@
 
 #include <stdexcept>
 
-#include <base/array.h>
+#include <loia/array.h>
 
 #include "../types/types.h"
 #include "sid.h"
@@ -66,7 +66,7 @@ struct TextStyleProperty {
 constexpr size_t text_style_size = 16;
 
 struct TextStyle {
-    base::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
+    loia::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
     OffsetSids offset_sids;
 
     auto begin() { return properties.begin(); }

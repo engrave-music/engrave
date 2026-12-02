@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "global/logstream.h"
 
@@ -61,7 +61,7 @@ private:
 
 using IDList = std::vector<ID>;
 
-inline bool contains_id(const IDList &list, const ID &id) { return base::find(list.cbegin(), list.cend(), id) != list.cend(); }
+inline bool contains_id(const IDList &list, const ID &id) { return loia::find(list.cbegin(), list.cend(), id) != list.cend(); }
 } // namespace muse
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::ID &v) {

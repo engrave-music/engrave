@@ -23,8 +23,8 @@
 
 #include <cstdint>
 
-#include <base/str_view.h>
-#include <base/vec.h>
+#include <loia/str_view.h>
+#include <loia/vec.h>
 
 namespace muse {
 struct ByteArray;
@@ -46,7 +46,7 @@ struct TextStream {
     bool round_trip_doubles() const { return round_trip_doubles_; }
 
     void flush();
-    void require_entry_space(base::usize bytes) const;
+    void require_entry_space(loia::usize bytes) const;
 
     TextStream &operator<<(char ch);
     TextStream &operator<<(int32_t);
@@ -55,15 +55,15 @@ struct TextStream {
     TextStream &operator<<(int64_t);
     TextStream &operator<<(uint64_t);
     TextStream &operator<<(const char *s);
-    TextStream &operator<<(base::StrView);
+    TextStream &operator<<(loia::StrView);
     TextStream &operator<<(const ByteArray &b);
     TextStream &operator<<(const String &s);
 
 
 private:
-    void write(const char *ch, base::usize len);
+    void write(const char *ch, loia::usize len);
     io::IODevice *device_ = nullptr;
-    base::Vec<uint8_t> buf_;
+    loia::Vec<uint8_t> buf_;
     bool round_trip_doubles_ = false;
 };
 } // namespace muse

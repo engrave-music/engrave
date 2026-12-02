@@ -2,8 +2,8 @@
 
 #include <tuple>
 
-#include <base/optional.h>
-#include <base/string.h>
+#include <loia/optional.h>
+#include <loia/string.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -16,7 +16,7 @@ namespace engrave {
 // link state; a styled property stops following its style.
 struct SetProperty {
     Ref target;
-    base::String property;
+    loia::String property;
     Value value;
 };
 
@@ -24,14 +24,14 @@ struct SetProperty {
 // which then follows the style again.
 struct ResetProperty {
     Ref target;
-    base::String property;
+    loia::String property;
 };
 
 // Sets a style of the master score or of one excerpt. style is the style's
 // name (StyleInfo::name) and value must have its kind.
 struct SetStyle {
-    base::Optional<ScoreSel> score; // unset inherits the batch scope, or the master for an unscoped batch
-    base::String style;
+    loia::Optional<ScoreSel> score; // unset inherits the batch scope, or the master for an unscoped batch
+    loia::String style;
     Value value;
 };
 

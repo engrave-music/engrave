@@ -358,7 +358,7 @@ TEST(LayoutDataStore, DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput) {
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     const auto parts = document.outline();
     ASSERT_TRUE(parts);
     ASSERT_EQ(parts->excerpts.size(), 1u);
@@ -713,7 +713,7 @@ TEST(LayoutDataStore, GeneratedExcerptOutputIsDocumentOwnedBeforeRendering) {
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE(
-        document.edit({base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
     auto &master = master_of(document);
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *part = master.excerpts().front()->excerpt_score();

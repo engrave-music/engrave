@@ -24,7 +24,7 @@
 
 #include <cassert>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "log.h"
 
@@ -183,12 +183,12 @@ void PainterPath::add_rounded_rect(const RectF &rect, double x_radius, double y_
         if (real_is_null(w)) {
             x_radius = 0.0;
         } else {
-            x_radius = 100 * base::min(x_radius, w) / w;
+            x_radius = 100 * loia::min(x_radius, w) / w;
         }
         if (real_is_null(h)) {
             y_radius = 0.0;
         } else {
-            y_radius = 100 * base::min(y_radius, h) / h;
+            y_radius = 100 * loia::min(y_radius, h) / h;
         }
     }
 

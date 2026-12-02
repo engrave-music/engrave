@@ -3,7 +3,7 @@
 
 #include <iterator>
 
-#include <base/optional.h>
+#include <loia/optional.h>
 
 #include "global/fn.h"
 
@@ -51,11 +51,11 @@ inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
 
 //! One part's context, applied to each of the part's tracks
 struct PlaybackPartData {
-    explicit PlaybackPartData(base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) : checkpoint_(checkpoint) {}
+    explicit PlaybackPartData(loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
-        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, base::Optional<muse::FnRef<void()>>> &&
-                 !std::same_as<std::remove_cvref_t<F>, muse::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, base::NullOptT>)
+        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, loia::Optional<muse::FnRef<void()>>> &&
+                 !std::same_as<std::remove_cvref_t<F>, muse::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, loia::NullOptT>)
     explicit PlaybackPartData(F &&) = delete;
 
     PlaybackPartData(const PlaybackPartData &) = delete;
@@ -77,7 +77,7 @@ struct PlaybackPartData {
         });
     }
 
-    base::Optional<muse::FnRef<void()>> checkpoint_ = base::nullopt;
+    loia::Optional<muse::FnRef<void()>> checkpoint_ = loia::nullopt;
     muse::mpe::DynamicAutomationLayers dynamics;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
@@ -93,7 +93,7 @@ struct PlaybackWalk {
     const PlaybackEventsRenderer &renderer;
     const PlaybackSetupDataResolver &setup_resolver;
     const Profiles *profiles_repository = nullptr;
-    base::Optional<muse::FnRef<void()>> checkpoint_callback = base::nullopt;
+    loia::Optional<muse::FnRef<void()>> checkpoint_callback = loia::nullopt;
     bool expand_repeats = true;
     bool metronome_enabled = true;
     Store &store;

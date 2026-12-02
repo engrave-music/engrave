@@ -14,7 +14,7 @@
 
 using namespace read_test;
 
-struct WarningIdentity : testing::TestWithParam<base::Optional<engrave::ExportWarningObject>> {};
+struct WarningIdentity : testing::TestWithParam<loia::Optional<engrave::ExportWarningObject>> {};
 
 TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
@@ -34,7 +34,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
         if (format == engrave::Format::MSCX) {
             EXPECT_EQ(*default_bytes, *explicit_bytes);
         } else {
-            const auto entries = [](base::Span<const base::u8> archive) {
+            const auto entries = [](loia::Span<const loia::u8> archive) {
                 muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(archive.data()), archive.size());
                 muse::io::Buffer buffer(&bytes);
                 if (!buffer.open(muse::io::IODevice::READ_ONLY)) throw std::runtime_error("Cannot open ZIP buffer");
@@ -66,7 +66,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
         ASSERT_FALSE(limited);
         EXPECT_EQ(limited.error().code, ErrorCode::RESOURCE_LIMIT);
     }
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
     auto styled = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .score = selection, .native_version = "4.70"});
     ASSERT_TRUE(styled) << styled.error().message.c_str();
     const std::string xml(reinterpret_cast<const char *>(styled->bytes.data()), styled->bytes.size());
@@ -389,7 +389,7 @@ TEST(Export470, PreservesPairedSharpPitchEditInBothFormats) {
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto first = *engrave::element_id_from_string("G_G");
     const auto second = *engrave::element_id_from_string("J_J");
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{first, 73, 21}, engrave::SetPitch{second, 73, 21})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{first, 73, 21}, engrave::SetPitch{second, 73, 21})}));
     for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto exported = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(exported) << exported.error().message.c_str();
@@ -484,7 +484,7 @@ TEST(Export470, RefusesFiveOnlyTremolos) {
         const std::string tag = subtype[0] == 'r' ? "TremoloSingleChord" : "TremoloTwoChord";
         const bool authored_direction = std::string_view(subtype) == "c16";
         source.replace(source.find("version=\"4.70\""), std::string_view("version=\"4.70\"").size(), "version=\"5.00\"");
-        source.insert(source.find("<Note>"), base::format("<{}><subtype>{}</subtype>{}</{}>", tag, subtype,
+        source.insert(source.find("<Note>"), loia::format("<{}><subtype>{}</subtype>{}</{}>", tag, subtype,
                                                           authored_direction ? "<StemDirection>up</StemDirection>" : "", tag)
                                                  .c_str());
         // The legacy connector fixture serves only as the source of two half-note chords.
@@ -534,12 +534,12 @@ TEST(Export470, PitchEditsKeepPairedTiesAndRefuseOneEnd) {
     const auto last = engrave::element_id_from_string("J_J");
     ASSERT_TRUE(first);
     ASSERT_TRUE(last);
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*first, 62, 16})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{*first, 62, 16})}));
     auto rejected = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(rejected);
     ASSERT_EQ(rejected.error().export_warnings.size(), 1u);
     EXPECT_EQ(rejected.error().export_warnings[0].code, "B470_INVALID_TIE");
-    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*last, 62, 16})}));
+    ASSERT_TRUE((*document)->edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{*last, 62, 16})}));
     auto paired = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(paired) << paired.error().message.c_str();
     EXPECT_TRUE(paired->warnings.empty());
@@ -580,7 +580,7 @@ TEST_P(WarningIdentity, InvalidArgumentWithoutArtifact) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        engrave::ExportWarning warning{"B470_UNSUPPORTED_FEATURE", "test invalid identity", base::nullopt};
+        engrave::ExportWarning warning{"B470_UNSUPPORTED_FEATURE", "test invalid identity", loia::nullopt};
         warning.object = GetParam();
         engrave::write470::set_warning_identity_test_fault(std::move(warning));
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
@@ -596,7 +596,7 @@ TEST_P(WarningIdentity, InvalidArgumentWithoutArtifact) {
 
 INSTANTIATE_TEST_SUITE_P(
     Malformed, WarningIdentity,
-    testing::Values(base::nullopt, engrave::ExportWarningObject{"", "H_H"}, engrave::ExportWarningObject{"tie", ""},
+    testing::Values(loia::nullopt, engrave::ExportWarningObject{"", "H_H"}, engrave::ExportWarningObject{"tie", ""},
                     engrave::ExportWarningObject{"tie", engrave::to_string(engrave::ElementId{UINT64_MAX, UINT64_MAX})},
                     engrave::ExportWarningObject{"page_lock", "A.."}, engrave::ExportWarningObject{"group_bracket", "B:"},
                     engrave::ExportWarningObject{"group_bracket", ":1"}, engrave::ExportWarningObject{"tie", "not-an-identity"},
@@ -822,7 +822,7 @@ TEST(Export470, DropsAnInactiveJianpuTonic) {
     // F major, which leaves the fixture's C without an accidental.
     const auto with_key = [&](std::string_view tonic) {
         return replace(plain, "<TimeSig>",
-                       base::format("<KeySig><eid>M_M</eid><concertKey>-1</concertKey>{}</KeySig><TimeSig>", tonic).c_str());
+                       loia::format("<KeySig><eid>M_M</eid><concertKey>-1</concertKey>{}</KeySig><TimeSig>", tonic).c_str());
     };
     auto untouched = g_engine->open(as_bytes(with_key("")));
     auto inactive = g_engine->open(as_bytes(with_key("<jianpuTonicKey>D</jianpuTonicKey><jianpuTonicMode>dorian</jianpuTonicMode>")));
@@ -885,7 +885,7 @@ TEST(Export470, RefusesJianpuNumberTextStyleReferences) {
         return replace(read_text(path), "<museScore version=\"4.70\">", "<museScore version=\"5.00\">");
     };
     const auto staff_text = [](std::string_view style) {
-        return to_std_string(base::format("<StaffText><eid>ST_ST</eid><style>{}</style><text>1=C</text></StaffText>", style));
+        return to_std_string(loia::format("<StaffText><eid>ST_ST</eid><style>{}</style><text>1=C</text></StaffText>", style));
     };
     const auto minimal = five_00(write470_fixture());
     const auto excerpts = five_00(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
@@ -894,16 +894,16 @@ TEST(Export470, RefusesJianpuNumberTextStyleReferences) {
         return text.insert(text.find("<Chord>", text.find("<eid>v_v</eid>")), staff_text(style));
     };
     const auto frets = [](std::string_view style) {
-        return to_std_string(base::format("<fretUseTextStyle>1</fretUseTextStyle><fretTextStyle>{}</fretTextStyle>", style));
+        return to_std_string(loia::format("<fretUseTextStyle>1</fretUseTextStyle><fretTextStyle>{}</fretTextStyle>", style));
     };
     const auto guitar = [](std::string_view initial_frets, std::string_view change_frets) {
         const auto change =
             change_frets.empty() ?
-                base::String() :
-                base::format("<StaffTypeChange><eid>J_J</eid><StaffType group=\"tablature\"><name>tab6StrCommon</name>{}</StaffType>"
+                loia::String() :
+                loia::format("<StaffTypeChange><eid>J_J</eid><StaffType group=\"tablature\"><name>tab6StrCommon</name>{}</StaffType>"
                              "</StaffTypeChange>",
                              change_frets);
-        return to_std_string(base::format(R"(<?xml version="1.0" encoding="UTF-8"?>
+        return to_std_string(loia::format(R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
 <Part id="1"><Staff><eid>B_B</eid><StaffType group="tablature"><name>tab6StrCommon</name>{}</StaffType></Staff>
 <Instrument id="classical-guitar"><instrumentId>strings.guitar.nylon</instrumentId>
@@ -1001,8 +1001,8 @@ TEST(Export470, PartNumericIdsSurviveButPartEidsHaveNoLegacyField) {
 
 namespace {
 
-std::string connector_score(base::StrView first_staff, base::StrView second_staff, base::StrView spanners) {
-    return to_std_string(base::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+std::string connector_score(loia::StrView first_staff, loia::StrView second_staff, loia::StrView spanners) {
+    return to_std_string(loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
         <Part id="1"><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff>
         <Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><Instrument id="piano">
         <instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel>
@@ -1043,7 +1043,7 @@ TEST(Export470, RoundTripsAnAuthoredBraceColor) {
         auto source = connector_score(rest, rest, "");
         source.replace(source.find("version=\"5.00\""), std::string_view("version=\"5.00\"").size(), "version=\"4.70\"");
         source.insert(source.find("</Staff>"),
-                      base::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color).c_str());
+                      loia::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color).c_str());
         auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
@@ -1220,7 +1220,7 @@ TEST(Export470, UsesInitialStaffTypeForParenthesisOrdinals) {
     using namespace mu::engraving;
     for (const bool starts_percussion : {false, true}) {
         SCOPED_TRACE(starts_percussion);
-        auto source = connector_score(base::format(R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+        auto source = connector_score(loia::format(R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
             <Measure><StaffTypeChange><StaffType group="{}"/></StaffTypeChange>
             <voice><Chord><durationType>whole</durationType>
                 <Note><eid>D_D</eid><pitch>36</pitch><tpc>14</tpc></Note>
@@ -1281,13 +1281,13 @@ TEST(Export470, RefusesOppositeDirectionBeamAndTremoloFragments) {
     constexpr auto fragment = R"(<Fragment direction="1"><y1>2</y1><y2>3</y2></Fragment>)";
     for (const bool tremolo : {false, true}) {
         SCOPED_TRACE(tremolo);
-        const auto first_staff = base::format(
+        const auto first_staff = loia::format(
             R"(<Measure><voice>{}<Chord><BeamMode>begin</BeamMode><durationType>eighth</durationType>{}
               <Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
               <Chord><BeamMode>end</BeamMode><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
               <Rest><durationType>half</durationType><dots>1</dots></Rest></voice></Measure>)",
-            tremolo ? base::String() : base::format("<Beam>{}</Beam>", fragment),
-            tremolo ? base::format("<TremoloTwoChord><subtype>c16</subtype>{}</TremoloTwoChord>", fragment) : base::String());
+            tremolo ? loia::String() : loia::format("<Beam>{}</Beam>", fragment),
+            tremolo ? loia::format("<TremoloTwoChord><subtype>c16</subtype>{}</TremoloTwoChord>", fragment) : loia::String());
         const auto source =
             connector_score(first_staff, "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
         auto document = g_engine->open(as_bytes(source));
@@ -1393,7 +1393,7 @@ TEST(Export470, PreservesUserAndCourtesyAccidentalsAcrossATie) {
     for (const auto &[id, accidental] :
          std::array{std::pair{"G_G", "<Accidental><role>1</role><subtype>sharp</subtype></Accidental>"},
                     std::pair{"J_J", "<Accidental><role>1</role><subtype>sharp</subtype><bracket>1</bracket></Accidental>"}}) {
-        const auto pitch = source.find("<pitch>60</pitch>", source.find(base::format("<eid>{}</eid>", id).c_str()));
+        const auto pitch = source.find("<pitch>60</pitch>", source.find(loia::format("<eid>{}</eid>", id).c_str()));
         ASSERT_NE(pitch, std::string::npos);
         source.replace(pitch, std::string_view("<pitch>60</pitch>").size(), std::string(accidental) + "<pitch>61</pitch>");
         const auto tpc = source.find("<tpc>14</tpc>", pitch);
@@ -1696,7 +1696,7 @@ TEST(Export470, StripsDormantChordLineControlsAndRefusesActiveOffsets) {
     const std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (const bool active : {false, true}) {
         SCOPED_TRACE(active);
-        const auto source = connector_score(base::format(R"(<Measure><voice><Chord><durationType>whole</durationType>
+        const auto source = connector_score(loia::format(R"(<Measure><voice><Chord><durationType>whole</durationType>
               <Note><pitch>60</pitch><tpc>14</tpc></Note>
               <ChordLine><subtype>1</subtype><straight>1</straight>
                 <o1 x="0" y="0"/><o2 x="0.5" y="1"/><o3 x="0.25" y="-1"/><o4 x="{}" y="0"/>
@@ -1731,14 +1731,14 @@ TEST(Export470, RefusesActiveHarmonyAndMeasureRepeatFields) {
         const auto version = source.find("version=\"4.70\"");
         if (version != std::string::npos) source.replace(version, std::string_view("version=\"4.70\"").size(), "version=\"5.00\"");
         if (harmony) source.insert(source.find("<Chord>"), "<Harmony><harmonyInfo><root>14</root></harmonyInfo></Harmony>");
-        const auto at = source.find(base::format("<{}>", parent).c_str());
+        const auto at = source.find(loia::format("<{}>", parent).c_str());
         ASSERT_NE(at, std::string::npos);
-        source.insert(at + std::strlen(parent) + 2, base::format("<{}>1</{}>", field, field).c_str());
+        source.insert(at + std::strlen(parent) + 2, loia::format("<{}>1</{}>", field, field).c_str());
         auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
-        EXPECT_NE(result.error().message.find(base::format("{}/{}", parent, field)), std::string::npos);
+        EXPECT_NE(result.error().message.find(loia::format("{}/{}", parent, field)), std::string::npos);
     }
 }
 
@@ -1746,7 +1746,7 @@ TEST(Export470, RefusesUnprojectableChangesToStaffNames) {
     for (const auto *change :
          {"<instrumentLabelVisibility>short</instrumentLabelVisibility>", "<StaffLabel><longName>Solo</longName></StaffLabel>", ""}) {
         SCOPED_TRACE(change);
-        auto source = connector_score(base::format(R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+        auto source = connector_score(loia::format(R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
                 <Measure><StaffTypeChange><eid>D_D</eid><StaffType group="pitched">{}</StaffType></StaffTypeChange>
                 <voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
                                                    change),
@@ -1778,7 +1778,7 @@ TEST(Export470, RefusesActivePartialLyricCentering) {
             R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
                <Chord><durationType>half</durationType><Note><pitch>61</pitch><tpc>21</tpc></Note></Chord></voice></Measure>)",
             "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>",
-            base::format(R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks>
+            loia::format(R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks>
                 <centerBetweenStaves>{}</centerBetweenStaves></PartialLyricsLine>)",
                          policy));
         auto document = g_engine->open(as_bytes(source));
@@ -1801,7 +1801,7 @@ TEST(Export470, RefusesActivePartialLyricCentering) {
 TEST(Export470, RefusesActiveOrdinaryLyricCentering) {
     for (const auto policy : {"off", "on", "auto"}) {
         SCOPED_TRACE(policy);
-        auto source = connector_score(base::format(R"(<Measure><voice><Chord><durationType>whole</durationType>
+        auto source = connector_score(loia::format(R"(<Measure><voice><Chord><durationType>whole</durationType>
                 <Lyrics><eid>D_D</eid><centerBetweenStaves>{}</centerBetweenStaves><text>La</text></Lyrics>
                 <Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>)",
                                                    policy),
@@ -2162,13 +2162,13 @@ TEST(Export470, PadsSparseLineSegmentsWithTheirDomSubtypes) {
     constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     constexpr std::string_view system = R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice>
         <LayoutBreak><subtype>line</subtype></LayoutBreak></Measure>)";
-    const auto first_staff = base::format("{}{}{}", system, system, rest);
-    const auto second_staff = base::format("{}{}{}", rest, rest, rest);
+    const auto first_staff = loia::format("{}{}{}", system, system, rest);
+    const auto second_staff = loia::format("{}{}{}", rest, rest, rest);
     for (const bool has_subtype : {true, false}) {
         SCOPED_TRACE(has_subtype);
         auto source =
             connector_score(first_staff, second_staff,
-                            base::format(
+                            loia::format(
                                 R"(<Pedal><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>3/1</ticks>
             <Segment no="2">{}<offset x="1.25" y="-0.5"/></Segment></Pedal>)",
                                 has_subtype ? "<subtype>3</subtype>" : ""));

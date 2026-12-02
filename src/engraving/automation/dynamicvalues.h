@@ -23,7 +23,7 @@
 
 #include <optional>
 
-#include <base/utility.h>
+#include <loia/utility.h>
 
 #include "engraving/types/types.h"
 
@@ -59,15 +59,15 @@ constexpr std::optional<real_t> single_note_dynamic_value(DynamicType type) {
     }
 }
 
-constexpr std::optional<base::Pair<real_t, real_t>> compound_dynamic_value(DynamicType type) {
+constexpr std::optional<loia::Pair<real_t, real_t>> compound_dynamic_value(DynamicType type) {
     constexpr real_t p = *ordinary_dynamic_value(DynamicType::P);
     constexpr real_t pp = *ordinary_dynamic_value(DynamicType::PP);
     constexpr real_t f = *ordinary_dynamic_value(DynamicType::F);
     switch (type) {
         case DynamicType::FP:
-        case DynamicType::SFP: return base::Pair{f, p};
-        case DynamicType::PF: return base::Pair{p, f};
-        case DynamicType::SFPP: return base::Pair{f, pp};
+        case DynamicType::SFP: return loia::Pair{f, p};
+        case DynamicType::PF: return loia::Pair{p, f};
+        case DynamicType::SFPP: return loia::Pair{f, pp};
         default: return std::nullopt;
     }
 }

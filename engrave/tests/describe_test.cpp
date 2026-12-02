@@ -19,11 +19,11 @@
 #include <string_view>
 #include <vector>
 
-#include <base/fmt.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/vec.h>
 #include <gtest/gtest.h>
+#include <loia/fmt.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/pid_support.h"
@@ -167,17 +167,17 @@ std::vector<PType> all_types() {
 Value sample(PType type) {
     switch (engrave::api::kind_of(type)) {
         case ValueKind::BOOL: return true;
-        case ValueKind::INT: return base::i64(42);
+        case ValueKind::INT: return loia::i64(42);
         case ValueKind::REAL: return 1.5;
-        case ValueKind::STRING: return base::String("text");
+        case ValueKind::STRING: return loia::String("text");
         case ValueKind::POINT: return Point{1.5, -2.5};
         case ValueKind::SIZE: return Size{3.5, 4.5};
         case ValueKind::COLOR: return engrave::Color{1, 2, 3, 4};
         case ValueKind::FRACTION: return engrave::Fraction{3, 4};
-        case ValueKind::INT_LIST: return base::Vec<base::i64>::of(1, 2, 3);
+        case ValueKind::INT_LIST: return loia::Vec<loia::i64>::of(1, 2, 3);
         case ValueKind::ENUM: {
             const auto tokens = engrave::api::enum_tokens(type);
-            if (!tokens.empty()) return Enum{base::String(tokens.front())};
+            if (!tokens.empty()) return Enum{loia::String(tokens.front())};
             switch (type) {
                 case PType::SYMID: return Enum{"noteheadBlack"};
                 case PType::ALIGN: return Enum{"left,top"};
@@ -203,13 +203,13 @@ PropertyValue opaque_sample(PType type) {
     }
 }
 
-ElementType element_type(base::StrView name) {
+ElementType element_type(loia::StrView name) {
     return mu::engraving::TConv::from_xml(muse::AsciiStringView(name.data(), name.size()), ElementType::INVALID);
 }
 
-PType value_type(base::StrView name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
+PType value_type(loia::StrView name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
 
-bool contains(const base::Vec<base::String> &list, base::StrView text) {
+bool contains(const loia::Vec<loia::String> &list, loia::StrView text) {
     for (const auto &item : list) {
         if (item == text) return true;
     }
@@ -244,11 +244,11 @@ TEST(ValueCodec, RoundTripsEveryEnumToken) {
         if (engrave::api::kind_of(type) != ValueKind::ENUM) continue;
         const auto listed = engrave::api::enum_tokens(type);
         EXPECT_TRUE(!listed.empty() || is_enum_without_tokens(type)) << int(type) << " lists no tokens";
-        for (const base::StrView token : listed) {
-            const auto property = engrave::api::from_value(type, Enum{base::String(token)});
+        for (const loia::StrView token : listed) {
+            const auto property = engrave::api::from_value(type, Enum{loia::String(token)});
             ASSERT_TRUE(property) << int(type) << " token '" << std::string_view(token.data(), token.size())
                                   << "': " << property.error().message.c_str();
-            EXPECT_EQ(engrave::api::to_value(type, *property), Value(Enum{base::String(token)})) << int(type);
+            EXPECT_EQ(engrave::api::to_value(type, *property), Value(Enum{loia::String(token)})) << int(type);
             ++tokens;
         }
     }
@@ -260,7 +260,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
     ASSERT_FALSE(unknown);
     EXPECT_EQ(unknown.error().code, ErrorCode::INVALID_ARGUMENT);
 
-    const auto wrong_kind = engrave::api::from_value(PType::BOOL, base::i64(1));
+    const auto wrong_kind = engrave::api::from_value(PType::BOOL, loia::i64(1));
     ASSERT_FALSE(wrong_kind);
     EXPECT_EQ(wrong_kind.error().code, ErrorCode::INVALID_ARGUMENT);
 
@@ -270,7 +270,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 
     // A caller's integer has to fit what the engine stores; the probe of finding 3 of
     // the edit validation set an int style to 4294967297 and got 1 back.
-    for (const base::i64 too_big : {base::i64{4294967297LL}, base::i64{1} << 32, base::i64{-4294967295LL}}) {
+    for (const loia::i64 too_big : {loia::i64{4294967297LL}, loia::i64{1} << 32, loia::i64{-4294967295LL}}) {
         const auto overflow = engrave::api::from_value(PType::INT, too_big);
         ASSERT_FALSE(overflow) << too_big;
         EXPECT_EQ(overflow.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
@@ -278,15 +278,15 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
         ASSERT_FALSE(fraction) << too_big;
         EXPECT_EQ(fraction.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
     }
-    for (const base::i64 negative : {base::i64{-1}, base::i64{-4294967295LL}}) {
+    for (const loia::i64 negative : {loia::i64{-1}, loia::i64{-4294967295LL}}) {
         const auto size = engrave::api::from_value(PType::SIZE_T, negative);
         ASSERT_FALSE(size) << negative;
         EXPECT_EQ(size.error().code, ErrorCode::INVALID_ARGUMENT) << negative;
     }
-    const auto negative_size = engrave::api::from_value(PType::SIZE_T, base::i64{-1});
+    const auto negative_size = engrave::api::from_value(PType::SIZE_T, loia::i64{-1});
     ASSERT_FALSE(negative_size);
     EXPECT_EQ(negative_size.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto list = engrave::api::from_value(PType::INT_VEC, base::Vec<base::i64>::of(1, 4294967297LL, 3));
+    const auto list = engrave::api::from_value(PType::INT_VEC, loia::Vec<loia::i64>::of(1, 4294967297LL, 3));
     ASSERT_FALSE(list);
     EXPECT_EQ(list.error().code, ErrorCode::INVALID_ARGUMENT);
     const auto fraction = engrave::api::from_value(PType::FRACTION, engrave::Fraction{1, 4294967297LL});
@@ -328,8 +328,8 @@ TEST(Describe, NotesTheKindsAndUnits) {
     const auto note = g_engine->describe("Note");
     ASSERT_TRUE(note) << note.error().message.c_str();
     EXPECT_EQ(note->type, "Note");
-    const auto find = [&note](base::StrView name) -> const engrave::PropInfo * {
-        const auto it = std::ranges::find(note->props, base::String(name), &engrave::PropInfo::name);
+    const auto find = [&note](loia::StrView name) -> const engrave::PropInfo * {
+        const auto it = std::ranges::find(note->props, loia::String(name), &engrave::PropInfo::name);
         return it == note->props.end() ? nullptr : &*it;
     };
     const auto *pitch = find("pitch");
@@ -404,8 +404,8 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     }
     ASSERT_FALSE(corpus.instances.empty());
 
-    base::Vec<base::String> skipped;
-    base::Vec<base::String> without_value;
+    loia::Vec<loia::String> skipped;
+    loia::Vec<loia::String> without_value;
     int checked = 0;
     int with_corpus = 0;
     for (const auto &type : g_engine->describe()) {
@@ -445,16 +445,16 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
 
 TEST(Generator, CheckedInTableIsCurrent) {
     if (g_python.empty()) GTEST_SKIP() << "pass --python=<interpreter> to run the generator check";
-    const base::String command =
-        base::format("\"{}\" \"{}\" --check --root \"{}\"", g_python.make_preferred().string(),
+    const loia::String command =
+        loia::format("\"{}\" \"{}\" --check --root \"{}\"", g_python.make_preferred().string(),
                      (std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tools" / "gen_pid_support.py").make_preferred().string(),
                      std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT).make_preferred().string());
 #ifdef _WIN32
     // cmd.exe drops the first and the last quote of a command line that starts with
     // one; an extra pair keeps the inner quotes intact.
-    const base::String quoted = base::format("\"{}\"", command);
+    const loia::String quoted = loia::format("\"{}\"", command);
 #else
-    const base::String quoted = command;
+    const loia::String quoted = command;
 #endif
     EXPECT_EQ(std::system(quoted.c_str()), 0) << quoted.c_str();
 }

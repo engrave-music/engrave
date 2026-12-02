@@ -1,11 +1,11 @@
 #pragma once
 
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/traits.h>
-#include <base/utility.h>
-#include <base/vec.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "audio_mix.h"
 #include "engraving/types/types.h"
@@ -28,19 +28,19 @@ namespace music {
 // them derive the list from the same score.
 struct ScoreAudioTrackInfo {
     mu::engraving::InstrumentTrackId id;
-    base::String part_id;
-    base::String instrument_id;
-    base::String part_name;
-    base::String instrument_name;
+    loia::String part_id;
+    loia::String instrument_id;
+    loia::String part_name;
+    loia::String instrument_name;
     bool chord_symbols = false;
     // Zero-based index in Score::parts().
-    base::usize part_index = 0;
+    loia::usize part_index = 0;
 };
 
 // Describes every instrument track of the selected score, including one entry
 // per instrument of a multi-instrument part and instrument change, and the
 // chord-symbol pseudo track. Throws std::invalid_argument for a null score.
-base::Vec<ScoreAudioTrackInfo> score_audio_track_info(mu::engraving::Score *score);
+loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(mu::engraving::Score *score);
 
 struct TrackSoloMute {
     bool solo = false;
@@ -48,15 +48,15 @@ struct TrackSoloMute {
     bool operator==(const TrackSoloMute &) const = default;
 };
 
-using TrackIdentityKey = base::Pair<base::String, base::String>;
+using TrackIdentityKey = loia::Pair<loia::String, loia::String>;
 
 struct TrackIdentityKeyHash {
     using is_avalanching = void;
 
-    [[nodiscard]] base::usize operator()(const TrackIdentityKey &key) const noexcept {
-        base::u64 h = key.first.hash();
+    [[nodiscard]] loia::usize operator()(const TrackIdentityKey &key) const noexcept {
+        loia::u64 h = key.first.hash();
         h ^= key.second.hash() + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-        return static_cast<base::usize>(h);
+        return static_cast<loia::usize>(h);
     }
 };
 
@@ -64,17 +64,17 @@ struct TrackIdentityKeyEqual {
     [[nodiscard]] bool operator()(const TrackIdentityKey &a, const TrackIdentityKey &b) const noexcept { return a == b; }
 };
 
-struct BaseStringHash {
+struct LoiaStringHash {
     using is_transparent = void;
     using is_avalanching = void;
 
-    [[nodiscard]] base::usize operator()(base::StrView sv) const noexcept { return static_cast<base::usize>(sv.hash()); }
+    [[nodiscard]] loia::usize operator()(loia::StrView sv) const noexcept { return static_cast<loia::usize>(sv.hash()); }
 };
 
-struct BaseStringEqual {
+struct LoiaStringEqual {
     using is_transparent = void;
 
-    [[nodiscard]] bool operator()(base::StrView a, base::StrView b) const noexcept { return a == b; }
+    [[nodiscard]] bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
 };
 
 using TrackSoloMuteMap = muse::HashMap<TrackIdentityKey, TrackSoloMute, TrackIdentityKeyHash, TrackIdentityKeyEqual>;
@@ -90,21 +90,21 @@ using TrackSoloMuteMap = muse::HashMap<TrackIdentityKey, TrackSoloMute, TrackIde
 struct ScoreAudioMixDefaults {
     AudioOutputParams master;
     muse::HashMap<TrackIdentityKey, AudioOutputParams, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
-    muse::HashMap<base::String, TrackSoloMuteMap, BaseStringHash, BaseStringEqual> excerpt_tracks_by_name;
-    base::Vec<TrackSoloMuteMap> excerpt_tracks_by_index;
+    muse::HashMap<loia::String, TrackSoloMuteMap, LoiaStringHash, LoiaStringEqual> excerpt_tracks_by_name;
+    loia::Vec<TrackSoloMuteMap> excerpt_tracks_by_index;
 
-    const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, base::StrView excerpt_name = {}) const noexcept {
+    const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, loia::StrView excerpt_name = {}) const noexcept {
         if (!excerpt_name.empty()) {
             auto it = excerpt_tracks_by_name.find(excerpt_name);
             if (it != excerpt_tracks_by_name.end()) return &it->second;
         }
-        if (excerpt_id >= 0 && static_cast<base::usize>(excerpt_id) < excerpt_tracks_by_index.size()) {
-            return &excerpt_tracks_by_index[static_cast<base::usize>(excerpt_id)];
+        if (excerpt_id >= 0 && static_cast<loia::usize>(excerpt_id) < excerpt_tracks_by_index.size()) {
+            return &excerpt_tracks_by_index[static_cast<loia::usize>(excerpt_id)];
         }
         return nullptr;
     }
 
-    bool is_neutral(int excerpt_id = -1, base::StrView excerpt_name = {}) const noexcept {
+    bool is_neutral(int excerpt_id = -1, loia::StrView excerpt_name = {}) const noexcept {
         if (!(master == AudioOutputParams{})) return false;
         if (excerpt_id < 0) {
             for ([[maybe_unused]] const auto &[identity, output] : tracks) {
@@ -129,7 +129,7 @@ struct ScoreAudioMixDefaults {
 // Reads audiosettings.json from MSCZ bytes. Never throws: invalid archives,
 // absent files and malformed JSON all produce neutral defaults. Values outside
 // the supported range are ignored field by field.
-ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes);
+ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes);
 
 // The document's default mix for the listed tracks: master volume/balance from
 // the archive's root audiosettings.json, each track's volume/balance by
@@ -139,7 +139,7 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes);
 // render uses when the caller overrides nothing. `tracks` must be the list
 // score_audio_track_info() gave for the same excerpt, and `defaults` the values
 // score_audio_mix_defaults() read from the document's source.
-AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, base::Span<const ScoreAudioTrackInfo> tracks, int excerpt_id = -1,
-                                 base::StrView excerpt_name = {});
+AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Span<const ScoreAudioTrackInfo> tracks, int excerpt_id = -1,
+                                 loia::StrView excerpt_name = {});
 
 } // namespace music

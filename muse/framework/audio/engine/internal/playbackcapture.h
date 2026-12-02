@@ -5,7 +5,7 @@
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 #include <ostream>
 
-#include <base/traits.h>
+#include <loia/traits.h>
 
 #include "global/hashmap.h"
 #include "global/unique_fn.h"
@@ -33,9 +33,9 @@ struct PlaybackCapture {
             const auto argument = [&](auto value) {
                 out << ' ';
                 using T = decltype(value);
-                if constexpr (base::is_same_v<T, base::nullptr_t>)
+                if constexpr (loia::is_same_v<T, loia::nullptr_t>)
                     out << "null";
-                else if constexpr (base::is_convertible_v<T, const char *>) {
+                else if constexpr (loia::is_convertible_v<T, const char *>) {
                     const char *str = value;
                     out.put('"');
                     if (str) {

@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 #include <windows.h>
-#include <base/time.h>
+#include <loia/time.h>
 #include <malloc.h>
 
 #include <engrave/engrave.h>
@@ -252,7 +252,7 @@ int main(int argc, char **argv) {
                 const auto path = std::filesystem::path(argv[2]) / file;
                 for (auto &n : Metrics::counts[0]) n = 0;
                 Metrics::bytes = 0;
-                const auto start = base::SteadyClock::now();
+                const auto start = loia::SteadyClock::now();
                 Metrics::enabled = true;
                 {
                     auto doc = (*engine)->open(path.string());
@@ -261,7 +261,7 @@ int main(int argc, char **argv) {
                     if (!rendered) throw std::runtime_error(rendered.error().message.c_str());
                 }
                 Metrics::enabled = false;
-                times[run] = (base::SteadyClock::now() - start).as_s_f64() * 1000.0;
+                times[run] = (loia::SteadyClock::now() - start).as_s_f64() * 1000.0;
                 counts[run] = Metrics::counts[0][Metrics::OP_MALLOC] + Metrics::counts[0][Metrics::OP_REALLOC] +
                               Metrics::counts[0][Metrics::OP_CALLOC] + Metrics::counts[0][Metrics::OP_ALIGNED_NEW];
                 bytes[run] = Metrics::bytes;

@@ -27,16 +27,16 @@ SOFTWARE.
 #include <cstdarg>
 #include <cstdio>
 
-#include <base/box.h>
-#include <base/fmt.h>
-#include <base/sync.h>
+#include <loia/box.h>
+#include <loia/fmt.h>
+#include <loia/sync.h>
 
 #include "logstream.h"
 
 namespace kors::logger {
 namespace {
 std::atomic<Level> threshold{Level::Normal};
-base::Mutex<void> sinkMutex;
+loia::Mutex<void> sinkMutex;
 } // namespace
 
 bool enabled(Level value) { return value != Level::Off && value <= threshold.load(std::memory_order_relaxed); }
@@ -86,7 +86,7 @@ void Logger::write(const LogMsg &msg) {
 
 std::string LogLayout::output(const LogMsg &msg) const {
     std::string result = m_format;
-    auto replace = [&](base::StrView key, base::StrView value) {
+    auto replace = [&](loia::StrView key, loia::StrView value) {
         size_t pos = 0;
         while ((pos = result.find(key.data(), pos, key.size())) != std::string::npos) {
             result.replace(pos, key.size(), value.data(), value.size());
@@ -99,7 +99,7 @@ std::string LogLayout::output(const LogMsg &msg) const {
     return result;
 }
 
-LogInput::LogInput(base::StrView type, base::StrView tag, Color) : m_type(type), m_tag(tag) {}
+LogInput::LogInput(loia::StrView type, loia::StrView tag, Color) : m_type(type), m_tag(tag) {}
 
 LogInput::~LogInput() { Logger::instance()->write({m_type, m_tag, m_stream.str()}); }
 
@@ -113,15 +113,15 @@ Stream &LogInput::stream(const char *format, ...) {
 }
 
 struct Stream::Impl {
-    base::StrBuf buf;
+    loia::StrBuf buf;
 };
 
-Stream::Stream() : m_impl(base::make_box<Impl>()) {}
+Stream::Stream() : m_impl(loia::make_box<Impl>()) {}
 
 Stream::~Stream() = default;
 
 std::string Stream::str() const {
-    const base::StrView v = m_impl->buf.view();
+    const loia::StrView v = m_impl->buf.view();
     return std::string(v.data(), v.size());
 }
 
@@ -136,72 +136,72 @@ Stream &Stream::operator<<(char value) {
 }
 
 Stream &Stream::operator<<(short value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned short value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(char16_t value) {
-    base::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
+    loia::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
     return *this;
 }
 
 Stream &Stream::operator<<(char32_t value) {
-    base::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
+    loia::format_to(m_impl->buf, "{}", static_cast<unsigned int>(value));
     return *this;
 }
 
 Stream &Stream::operator<<(int value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned int value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(long value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned long value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(long long value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(unsigned long long value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(float value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(double value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(const void *value) {
-    base::format_to(m_impl->buf, "{}", value);
+    loia::format_to(m_impl->buf, "{}", value);
     return *this;
 }
 
 Stream &Stream::operator<<(const char *value) {
-    if (value) m_impl->buf.append(base::StrView(value));
+    if (value) m_impl->buf.append(loia::StrView(value));
     return *this;
 }
 
@@ -210,7 +210,7 @@ Stream &Stream::operator<<(const std::string &value) {
     return *this;
 }
 
-Stream &Stream::operator<<(base::StrView value) {
+Stream &Stream::operator<<(loia::StrView value) {
     m_impl->buf.append(value);
     return *this;
 }
@@ -224,7 +224,7 @@ Stream &Stream::operator<<(base::StrView value) {
 namespace muse::diagnostics {
 bool assertion_diagnostics_enabled() { return kors::logger::enabled(kors::logger::Level::Normal); }
 
-void assertion_failure(base::StrView msg, const char *file, int line) {
+void assertion_failure(loia::StrView msg, const char *file, int line) {
     if (!assertion_diagnostics_enabled()) {
         return;
     }

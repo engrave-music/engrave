@@ -18,15 +18,15 @@
 #include <variant>
 #include <vector>
 
-#include <base/algo.h>
-#include <base/array.h>
-#include <base/box.h>
-#include <base/optional.h>
-#include <base/small_vec.h>
-#include <base/span.h>
-#include <base/str_view.h>
-#include <base/string.h>
-#include <base/vec.h>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/box.h>
+#include <loia/optional.h>
+#include <loia/small_vec.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "global/btree.h"
 #include "global/flatset.h"

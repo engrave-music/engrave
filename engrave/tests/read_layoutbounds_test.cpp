@@ -9,13 +9,13 @@ TEST(LayoutBounds, ConstReadsLeaveShapeAndPathStorageUnchanged) {
     // Observe the same object's representation, including any hidden cache.
     // This detects the former first-read cache writes without exposing internals.
     const auto bytes = [](const auto &object) {
-        std::array<base::u8, sizeof(object)> result;
+        std::array<loia::u8, sizeof(object)> result;
         std::memcpy(result.data(), &object, sizeof(object));
         return result;
     };
     // Defined backing bytes keep object padding safe for memory tools.
     using Shape = mu::engraving::Shape;
-    alignas(Shape) std::array<base::u8, sizeof(Shape)> shape_storage{};
+    alignas(Shape) std::array<loia::u8, sizeof(Shape)> shape_storage{};
     std::unique_ptr<Shape, void (*)(Shape *)> shape_owner(std::construct_at(reinterpret_cast<Shape *>(shape_storage.data())),
                                                           std::destroy_at<Shape>);
     auto &shape = *shape_owner;
@@ -33,7 +33,7 @@ TEST(LayoutBounds, ConstReadsLeaveShapeAndPathStorageUnchanged) {
     EXPECT_EQ(shape_view.bbox(), muse::RectF(-4.0, -2.0, 9.0, 9.0));
 
     using Path = muse::draw::PainterPath;
-    alignas(Path) std::array<base::u8, sizeof(Path)> path_storage{};
+    alignas(Path) std::array<loia::u8, sizeof(Path)> path_storage{};
     std::unique_ptr<Path, void (*)(Path *)> path_owner(std::construct_at(reinterpret_cast<Path *>(path_storage.data())),
                                                        std::destroy_at<Path>);
     auto &path = *path_owner;
@@ -190,7 +190,7 @@ TEST(LayoutBounds, RestCollisionAndAlignmentRefreshChangedLedgerGlyphsImmediatel
     using namespace rendering::score;
     for (const auto type : {DurationType::V_HALF, DurationType::V_WHOLE}) {
         const bool half = type == DurationType::V_HALF;
-        const auto xml = base::format(R"(<museScore version="5.00"><Score><Division>480</Division>
+        const auto xml = loia::format(R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>{}</sigN><sigD>4</sigD></TimeSig>
 <Chord><durationType>{}</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice>
@@ -273,7 +273,7 @@ TEST(LayoutBounds, RetiredGraceSlashAndLedgerLinesLeaveNoCollisionBorrowers) {
     EXPECT_FALSE(contains_type(segment->staff_shape(0), ElementType::LEDGER_LINE));
     EXPECT_TRUE(std::isfinite(HorizontalSpacing::min_horizontal_distance(grace->shape(), main->shape(), grace->spatium())));
     ASSERT_TRUE(document.edit(
-        {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(main->eid()), "color", engrave::Color{20, 40, 60}})}));
+        {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(main->eid()), "color", engrave::Color{20, 40, 60}})}));
     auto rendered = document.render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(rendered);
     EXPECT_EQ(grace->up_note()->pitch(), 84);
@@ -299,7 +299,7 @@ TEST(LayoutBounds, StemSuppressionRetiresWarmHookAndStemShapes) {
     auto *chord = to_chord(segment->element(0));
     ASSERT_NE(chord->stem(), nullptr);
     ASSERT_NE(chord->hook(), nullptr);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->eid()), "noStem", true})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->eid()), "noStem", true})}));
     LayoutContext ctx(&master);
     ModifyDom::create_stems(measure, ctx);
     EXPECT_EQ(chord->stem(), nullptr);
@@ -323,7 +323,7 @@ TEST(LayoutBounds, WarmSlashedGraceBeamRegroupingRebuildsCollisionShapes) {
     std::string graces;
     for (const auto [pitch, tpc] : {std::pair{72, 14}, std::pair{74, 16}, std::pair{76, 18}})
         graces +=
-            base::format("<Chord><acciaccatura/><durationType>eighth</durationType><Note><pitch>{}</pitch><tpc>{}</tpc></Note></Chord>",
+            loia::format("<Chord><acciaccatura/><durationType>eighth</durationType><Note><pitch>{}</pitch><tpc>{}</tpc></Note></Chord>",
                          pitch, tpc)
                 .c_str();
     xml.insert(xml.find("<Chord>"), graces);
@@ -345,7 +345,7 @@ TEST(LayoutBounds, WarmSlashedGraceBeamRegroupingRebuildsCollisionShapes) {
     check(1);
     for (const auto &mode : {"no", "auto", "no", "auto"}) {
         ASSERT_TRUE(document.edit(
-            {base::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(notes[0]->eid()), "BeamMode", engrave::Enum{mode}})}));
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(notes[0]->eid()), "BeamMode", engrave::Enum{mode}})}));
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         check(std::string_view(mode) == "no" ? 2 : 1);
         EXPECT_EQ(notes[0]->up_note()->pitch(), 72);
@@ -470,12 +470,12 @@ TEST(LayoutBounds, AuthoredNoteDeletionRetiresCachedCollisionPointersBeforeSpann
         const auto hairpin_ref = engrave::from_engine(master.spanner_list().front()->eid());
 
         if (same_batch) {
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{note_ref}, engrave::Remove{hairpin_ref})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{note_ref}, engrave::Remove{hairpin_ref})}));
         } else {
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{note_ref})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{note_ref})}));
             ASSERT_EQ(chord->notes().size(), 1u);
             EXPECT_EQ(chord->up_note()->pitch(), 60);
-            ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{hairpin_ref})}));
+            ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{hairpin_ref})}));
         }
 
         ASSERT_EQ(chord->notes().size(), 1u);
@@ -521,7 +521,7 @@ TEST(LayoutBounds, ClonedMeasureDoesNotBorrowDeletedSourceCollisionShapes) {
 
     auto *extra_note = to_chord(source_seg->element(0))->find_note(61);
     ASSERT_NE(extra_note, nullptr);
-    ASSERT_TRUE(document.edit({base::Vec<engrave::Op>::of(engrave::Remove{engrave::from_engine(extra_note->eid())})}));
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{engrave::from_engine(extra_note->eid())})}));
     EXPECT_TRUE(cloned_seg->staff_shape(0).empty());
 
     const auto rendered = document.render({.format = engrave::RenderFormat::SVG});

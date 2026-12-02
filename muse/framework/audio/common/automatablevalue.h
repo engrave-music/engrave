@@ -23,7 +23,7 @@
 
 #include <variant>
 
-#include <base/algo.h>
+#include <loia/algo.h>
 
 #include "global/types/number.h"
 #include "global/types/secs.h"
@@ -45,7 +45,7 @@ struct AutomatableValue {
 
     T evaluate_at(muse::secs_t pos, T min, T max) const noexcept {
         if (const T *v = std::get_if<T>(&value_)) {
-            return base::clamp(*v, min, max);
+            return loia::clamp(*v, min, max);
         }
 
         const AutomationEnvelope &envelope = std::get<AutomationEnvelope>(value_);
@@ -55,7 +55,7 @@ struct AutomatableValue {
 
         const real_t normalized = mpe::evaluate_curve_at(envelope, pos);
         const T mapped = min + static_cast<T>(normalized.raw()) * (max - min);
-        return base::clamp(mapped, min, max);
+        return loia::clamp(mapped, min, max);
     }
 
     const std::variant<T, AutomationEnvelope> &value() const noexcept { return value_; }
