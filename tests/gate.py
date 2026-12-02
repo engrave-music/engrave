@@ -386,7 +386,9 @@ def main():
             for inc_match in include_directive.finditer(text):
                 delim, target = inc_match.group(1), inc_match.group(2)
                 if delim != "<" or (not target.startswith("engrave/") and target not in allowed):
-                    raise RuntimeError(f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}")
+                    raise RuntimeError(
+                        f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}"
+                    )
 
     run_check("header_scan", check_headers)
     asset = "--assets=" + str(a.assets)
