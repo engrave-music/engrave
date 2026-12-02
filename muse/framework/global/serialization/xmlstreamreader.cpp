@@ -297,7 +297,7 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
 }
 
 // emulate tinyxml2::XMLNode::Value
-String XmlStreamReader::node_value(Xml *xml) const {
+String XmlStreamReader::node_value(const Xml *xml) const {
     const pugi::xml_node n = xml->node;
 
     const char *raw = "";

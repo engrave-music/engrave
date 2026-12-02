@@ -21,9 +21,10 @@
  */
 #include "twrite.h"
 
-#include <charconv>
 #include <limits>
 #include <stdexcept>
+
+#include <base/charconv.h>
 
 #include "../../infrastructure/rtti.h"
 #include "../../style/textstyle.h"
@@ -1279,12 +1280,11 @@ void TWrite::write_tuplet_end(DurationElement *item, XmlWriter &xml, WriteContex
 
 static muse::String chord_line_number_text(double value) {
     char buffer[64];
-    const auto result =
-        std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general, std::numeric_limits<double>::max_digits10);
-    if (result.ec != std::errc()) {
+    const auto written = base::to_chars(base::Span<char>(buffer), value, base::FloatFormat::General, 17);
+    if (!written) {
         throw std::runtime_error("Native coordinate serialization failed");
     }
-    return muse::String::from_std_string(std::string(buffer, result.ptr));
+    return muse::String::from_ascii(written->data(), written->size());
 }
 
 void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {

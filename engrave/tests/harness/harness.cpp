@@ -216,12 +216,12 @@ const std::vector<OpCase> &registered_cases() { return cases(); }
 
 MasterScore &master_of(Document &document) { return *DocumentAccess::master_score(document); }
 
-ElementId find_id(Document &document, std::string_view type, muse::FnRef<bool(const EngravingObject &)> match) {
+ElementId find_id(Document &document, std::string_view type, base::Optional<muse::FnRef<bool(const EngravingObject &)>> match) {
     // Document order, not id order: an imported score gets new random ids on every
     // open, and each check opens the fixture again.
     for (const EngravingObject *object : document_objects(master_of(document))) {
         if (object->type_name() != type || !takes_id(*object) || !object->eid().is_valid()) continue;
-        if (!match || match(*object)) return from_engine(object->eid());
+        if (!match || (*match)(*object)) return from_engine(object->eid());
     }
     throw std::invalid_argument(to_std(base::format("the fixture has no matching {} with an id", base::StrView(type.data(), type.size()))));
 }

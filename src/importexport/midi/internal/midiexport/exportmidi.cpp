@@ -33,6 +33,8 @@
 #include <utility>
 #include <vector>
 
+#include <base/optional.h>
+
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/key.h"
@@ -424,8 +426,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         builder.play_repeats = midi_expand_repeats;
         builder.metronome_enabled = false;
         auto charge_working = [](std::uint64_t bytes) { check_budget(bytes); };
-        const muse::FnRef<void(std::uint64_t)> charge_ref =
-            muse::io::active_write_budget ? muse::FnRef<void(std::uint64_t)>{charge_working} : muse::FnRef<void(std::uint64_t)>{};
+        const base::Optional<muse::FnRef<void(std::uint64_t)>> charge_ref =
+            muse::io::active_write_budget ? base::Optional<muse::FnRef<void(std::uint64_t)>>(charge_working) : base::nullopt;
         playback = builder.build(master, [] { check_budget(); }, charge_ref);
     } catch (const muse::mpe::StoreLimit &) {
         if (auto *budget = muse::io::active_write_budget) {

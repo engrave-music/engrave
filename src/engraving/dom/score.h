@@ -31,6 +31,8 @@
 #include <memory>
 #include <optional>
 
+#include <base/optional.h>
+
 #include "../automation/automationtypes_fwd.h"
 #include "../editing/cmd.h"
 #include "../engravingservices.h"
@@ -413,9 +415,9 @@ public:
     std::vector<SharedPart *> shared_parts() const;
     bool has_shared_parts() const;
 
-    using StaffAccepted = muse::FnRef<bool(const Staff &)>;
+    using StaffAccepted = base::Optional<muse::FnRef<bool(const Staff &)>>;
     muse::FlatSet<staff_idx_t> staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
-                                                        StaffAccepted staff_accepted = StaffAccepted()) const;
+                                                        StaffAccepted staff_accepted = base::nullopt) const;
 
     void append_part(const InstrumentTemplate *);
     void sort_system_objects(std::vector<staff_idx_t> &dst);

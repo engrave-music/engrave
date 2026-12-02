@@ -317,7 +317,7 @@ bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, base::Spa
 
     return read_u_int(data + offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
            read_u_short(data + offsetof(LocalFileHeader, file_name_length)) == name.size() &&
-           base::equal(name.begin(), name.end(), data + sizeof(LocalFileHeader));
+           base::equal(name, base::Span<const uint8_t>(data + sizeof(LocalFileHeader), name.size()));
 }
 
 struct DataDescriptor {
@@ -382,12 +382,12 @@ LocalFileHeader CentralFileHeader::to_local_header() const {
 struct ZipContainer::Impl {
     IODevice *device = nullptr;
 
-    bool dirty_file_tree = true;
-    base::Vec<FileHeader> file_headers;
-    ByteArray comment;
-    uint start_of_directory = 0;
-    ZipContainer::Status status = ZipContainer::NO_ERROR;
-    uint64_t total_decompressed_bytes = 0;
+    mutable bool dirty_file_tree = true;
+    mutable base::Vec<FileHeader> file_headers;
+    mutable ByteArray comment;
+    mutable uint start_of_directory = 0;
+    mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
+    mutable uint64_t total_decompressed_bytes = 0;
 
     ZipContainer::CompressionPolicy compression_policy = ZipContainer::ALWAYS_COMPRESS;
 
@@ -399,13 +399,13 @@ struct ZipContainer::Impl {
 
     Impl(IODevice *d) : device(d) {}
 
-    void scan_files();
+    void scan_files() const;
     ZipContainer::FileInfo fill_file_info(size_t index) const;
 
     std::string fix_file_path(const ByteArray &path) const;
 };
 
-void ZipContainer::Impl::scan_files() {
+void ZipContainer::Impl::scan_files() const {
     if (!dirty_file_tree) {
         return;
     }

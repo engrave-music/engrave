@@ -2,12 +2,12 @@
 #include "write470_spanners.h"
 
 #include <algorithm>
-#include <charconv>
 #include <climits>
 #include <stdexcept>
 
 #include <base/algo.h>
 #include <base/array.h>
+#include <base/charconv.h>
 #include <base/fmt.h>
 #include <base/optional.h>
 #include <base/traits.h>
@@ -368,9 +368,9 @@ bool clean_line_segments(pugi::xml_node body, const Spanner &dom, AuthoredChildR
         index.poll();
         base::usize ordinal = next;
         if (const auto no = segment.attribute("no")) {
-            const base::StrView text = no.value();
-            const auto result = std::from_chars(text.data(), text.data() + text.size(), ordinal);
-            if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || ordinal < next || !table) return false;
+            const auto parsed = base::from_chars<base::usize>(no.value());
+            if (!parsed || *parsed < next || !table) return false;
+            ordinal = *parsed;
             const AuthoredChildKey key{role, static_cast<base::u32>(ordinal), 0, role == AuthoredChildRole::HOLD_LINE ? 1u : 0u};
             if (ordinal > UINT32_MAX || !table->carrier(key)) return false;
             const auto segments = line ? base::Span<SpannerSegment *const>(line->spanner_segments()) : base::Span<SpannerSegment *const>{};

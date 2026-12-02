@@ -59,7 +59,16 @@
 
 namespace music::test {
 
-base::Box<engrave::Engine> g_engine;
+base::Optional<base::Box<engrave::Engine>> g_engine_storage;
+engrave::Engine *g_engine = nullptr;
+
+void set_engine(base::Optional<base::Box<engrave::Engine>> replacement) {
+    g_engine = nullptr;
+    g_engine_storage.reset();
+    g_engine_storage = base::move(replacement);
+    if (g_engine_storage) g_engine = g_engine_storage->get();
+}
+
 base::Vec<base::String> g_corpus;
 base::Vec<base::String> g_soundfonts;
 base::Vec<base::String> g_retained_for_cleanup;
@@ -150,7 +159,7 @@ music::Json load_goldens() {
 }
 
 struct OpenedScore {
-    base::Box<engrave::Document> document;
+    base::Optional<base::Box<engrave::Document>> document;
 };
 
 OpenedScore open(base::StrView name) {
@@ -216,7 +225,7 @@ TEST(Output, RenderMatchesTheA2Goldens) {
         if (!platforms.contains(platform)) continue;
         music::test::OpenedScore opened = music::test::open(name);
         ASSERT_TRUE(opened.document) << "the corpus has no " << name.c_str() << " (pass --corpus=<directory>)";
-        engrave::Document &document = *opened.document;
+        engrave::Document &document = **opened.document;
         const auto &golden = music::json_at(platforms, platform);
 
         const auto count = document.page_count();
@@ -263,7 +272,7 @@ TEST(Output, RenderMatchesTheA2Goldens) {
 TEST(Output, PageRangesAndLimits) {
     music::test::OpenedScore opened = music::test::open("slurs.mscz");
     ASSERT_TRUE(opened.document);
-    engrave::Document &document = *opened.document;
+    engrave::Document &document = **opened.document;
     ASSERT_EQ(*document.page_count(), 2);
 
     engrave::RenderOptions all;
@@ -322,7 +331,7 @@ TEST(Output, PageRangesAndLimits) {
     engrave::RenderOptions huge;
     huge.format = engrave::RenderFormat::PNG;
     huge.dpi = engrave::max_render_dpi;
-    music::test::expect_code(page.document->render(huge), engrave::ErrorCode::RESOURCE_LIMIT, "an oversized page");
+    music::test::expect_code((*page.document)->render(huge), engrave::ErrorCode::RESOURCE_LIMIT, "an oversized page");
 }
 
 // Sets the worker threads a render reads from EngineOptions::audio_threads, for one scope.
@@ -344,7 +353,7 @@ TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
     // This fixture has exactly two pages on both supported platforms.
     auto opened = music::test::open("slurs.mscz");
     ASSERT_TRUE(opened.document);
-    auto &document = *opened.document;
+    auto &document = **opened.document;
     const RenderThreads serial(document, 1);
     ASSERT_EQ(*document.page_count(), 2);
     for (auto format : {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
@@ -362,7 +371,7 @@ TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
             ASSERT_FALSE(result) << stop;
             EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
             EXPECT_EQ(polls, stop); // no later page/encode boundary was crossed
-            options.cancelled = {};
+            options.cancelled.reset();
             ASSERT_TRUE(document.render(options));
         }
         int polls = 0;
@@ -378,7 +387,7 @@ TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
 
 namespace {
 // One part of dense sixteenths, long enough to fill several pages.
-base::Box<engrave::Document> open_multi_page_score() {
+base::Optional<base::Box<engrave::Document>> open_multi_page_score() {
     std::string xml =
         R"(<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">)";
     const std::string steps = "CDEFGAB";
@@ -394,7 +403,7 @@ base::Box<engrave::Document> open_multi_page_score() {
     }
     xml += "</part></score-partwise>";
     auto opened = g_engine->open(base::as_bytes(base::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MUSIC_XML});
-    return opened ? base::move(*opened) : nullptr;
+    return opened ? base::Optional<base::Box<engrave::Document>>(base::move(*opened)) : base::nullopt;
 }
 } // namespace
 
@@ -402,9 +411,10 @@ base::Box<engrave::Document> open_multi_page_score() {
 // the caller polls.
 TEST(Output, ParallelPngEncodeMatchesSerialPages) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto document = open_multi_page_score();
-    ASSERT_TRUE(document);
-    const base::i32 pages = *document->page_count();
+    auto opened = open_multi_page_score();
+    ASSERT_TRUE(opened);
+    engrave::Document &document = **opened;
+    const base::i32 pages = *document.page_count();
     ASSERT_GE(pages, 4);
     const auto owner = base::this_thread::id();
     int polls = 0;
@@ -419,48 +429,49 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
     options.cancelled = engrave::FnRef<bool()>(check_owner_and_count);
     base::Vec<base::Vec<base::u8>> serial;
     {
-        const RenderThreads one(*document, 1);
-        const auto rendered = document->render(options);
+        const RenderThreads one(document, 1);
+        const auto rendered = document.render(options);
         ASSERT_TRUE(rendered) << rendered.error().message.c_str();
         serial = rendered->pages;
         EXPECT_EQ(polls, 3 * pages);
     }
     ASSERT_EQ(serial.size(), static_cast<base::usize>(pages));
     for (const base::i32 threads : {2, 4}) {
-        const RenderThreads parallel(*document, threads);
+        const RenderThreads parallel(document, threads);
         polls = 0;
-        const auto rendered = document->render(options);
+        const auto rendered = document.render(options);
         ASSERT_TRUE(rendered) << rendered.error().message.c_str();
         EXPECT_TRUE(rendered->pages == serial) << "threads=" << threads;
         // Each page polls before drawing and before encoding, and the render once more at the end.
         EXPECT_GE(polls, 2 * pages + 1) << "threads=" << threads;
     }
-    const RenderThreads parallel(*document, 4);
+    const RenderThreads parallel(document, 4);
     options.first_page = 1;
     options.last_page = 3;
-    const auto ranged = document->render(options);
+    const auto ranged = document.render(options);
     ASSERT_TRUE(ranged);
     EXPECT_TRUE(ranged->pages == base::Vec<base::Vec<base::u8>>(serial.begin() + 1, serial.begin() + 4));
 }
 
 TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto document = open_multi_page_score();
-    ASSERT_TRUE(document);
-    const base::i32 pages = *document->page_count();
+    auto opened = open_multi_page_score();
+    ASSERT_TRUE(opened);
+    engrave::Document &document = **opened;
+    const base::i32 pages = *document.page_count();
     ASSERT_GE(pages, 4);
-    const RenderThreads parallel(*document, 4);
+    const RenderThreads parallel(document, 4);
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::PNG;
     options.dpi = 72;
-    const auto baseline = document->render(options);
+    const auto baseline = document.render(options);
     ASSERT_TRUE(baseline);
     // At least 2 * pages + 1 polls happen, so every one of these stops the render where it polls.
     for (int stop = 1; stop <= 2 * pages + 1; ++stop) {
         int polls = 0;
         const auto cancel = [&] { return ++polls == stop; };
         options.cancelled = engrave::FnRef<bool()>(cancel);
-        const auto result = document->render(options);
+        const auto result = document.render(options);
         ASSERT_FALSE(result) << stop;
         EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED) << stop;
         EXPECT_EQ(polls, stop);
@@ -472,26 +483,27 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
             return false;
         };
         options.cancelled = engrave::FnRef<bool()>(fail_callback);
-        EXPECT_THROW(base::ignore = document->render(options), std::invalid_argument) << stop;
+        EXPECT_THROW(base::ignore = document.render(options), std::invalid_argument) << stop;
         EXPECT_EQ(polls, stop);
     }
-    options.cancelled = {};
-    const auto recovered = document->render(options);
+    options.cancelled.reset();
+    const auto recovered = document.render(options);
     ASSERT_TRUE(recovered);
     EXPECT_TRUE(recovered->pages == baseline->pages);
 }
 
 TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
     if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto document = open_multi_page_score();
-    ASSERT_TRUE(document);
-    const base::i32 pages = *document->page_count();
+    auto opened = open_multi_page_score();
+    ASSERT_TRUE(opened);
+    engrave::Document &document = **opened;
+    const base::i32 pages = *document.page_count();
     ASSERT_GE(pages, 4);
 
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::PNG;
     options.dpi = 72;
-    const auto full = document->render(options);
+    const auto full = document.render(options);
     ASSERT_TRUE(full);
     ASSERT_EQ(full->pages.size(), static_cast<base::usize>(pages));
     base::u64 total_bytes = 0;
@@ -499,16 +511,16 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
 
     for (const base::i32 threads : {1, 4}) {
         SCOPED_TRACE(threads);
-        const RenderThreads mode(*document, threads);
+        const RenderThreads mode(document, threads);
 
         options.max_bytes = total_bytes;
-        options.cancelled = {};
-        const auto exact = document->render(options);
+        options.cancelled.reset();
+        const auto exact = document.render(options);
         ASSERT_TRUE(exact) << exact.error().message.c_str();
         EXPECT_TRUE(exact->pages == full->pages);
 
         options.max_bytes = total_bytes - 1;
-        const auto under_total = document->render(options);
+        const auto under_total = document.render(options);
         ASSERT_FALSE(under_total);
         EXPECT_EQ(under_total.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
 
@@ -520,7 +532,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
         };
         options.max_bytes = 1;
         options.cancelled = engrave::FnRef<bool()>(count_polls);
-        const auto tiny = document->render(options);
+        const auto tiny = document.render(options);
         ASSERT_FALSE(tiny);
         EXPECT_EQ(tiny.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
         if (threads == 1) EXPECT_EQ(polls, 3);
@@ -530,7 +542,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
             int stop_polls = 0;
             const auto stop_at_3 = [&] { return ++stop_polls == 3; };
             options.cancelled = engrave::FnRef<bool()>(stop_at_3);
-            const auto cancelled = document->render(options);
+            const auto cancelled = document.render(options);
             ASSERT_FALSE(cancelled);
             EXPECT_EQ(cancelled.error().code, engrave::ErrorCode::CANCELLED);
             EXPECT_EQ(stop_polls, 3);
@@ -548,7 +560,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
             };
             const auto poll_after_join = [&] { return cancel_after_join; };
             options.cancelled = engrave::FnRef<bool()>(poll_after_join);
-            const auto cancelled = document->render(options);
+            const auto cancelled = document.render(options);
             EXPECT_TRUE(joined);
             ASSERT_FALSE(cancelled);
             EXPECT_EQ(cancelled.error().code, engrave::ErrorCode::CANCELLED);
@@ -567,7 +579,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
         return false;
     };
     pdf.cancelled = engrave::FnRef<bool()>(count_pdf_polls);
-    const auto pdf_limit = document->render(pdf);
+    const auto pdf_limit = document.render(pdf);
     ASSERT_FALSE(pdf_limit);
     EXPECT_EQ(pdf_limit.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
     EXPECT_EQ(pdf_polls, 3);
@@ -575,7 +587,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
     int pdf_stop_polls = 0;
     const auto stop_pdf_at_3 = [&] { return ++pdf_stop_polls == 3; };
     pdf.cancelled = engrave::FnRef<bool()>(stop_pdf_at_3);
-    const auto pdf_cancelled = document->render(pdf);
+    const auto pdf_cancelled = document.render(pdf);
     ASSERT_FALSE(pdf_cancelled);
     EXPECT_EQ(pdf_cancelled.error().code, engrave::ErrorCode::CANCELLED);
     EXPECT_EQ(pdf_stop_polls, 3);
@@ -592,14 +604,14 @@ TEST(Output, PdfPageBoundaryPropagatesCallbackException) {
         return false;
     };
     options.cancelled = engrave::FnRef<bool()>(fail_at_2);
-    EXPECT_THROW(base::ignore = opened.document->render(options), std::invalid_argument);
+    EXPECT_THROW(base::ignore = (*opened.document)->render(options), std::invalid_argument);
     EXPECT_EQ(polls, 2);
 }
 
 TEST(Output, SelectionsNameTheScoreOrOneOfItsExcerpts) {
     music::test::OpenedScore opened = music::test::open("linked_parts.mscx");
     ASSERT_TRUE(opened.document);
-    engrave::Document &document = *opened.document;
+    engrave::Document &document = **opened.document;
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_FALSE(outline->excerpts.empty()) << "the fixture has no linked part";
@@ -894,10 +906,10 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", engine.error().message.c_str());
         return 1;
     }
-    music::test::g_engine = base::move(*engine);
+    music::test::set_engine(base::move(*engine));
     g_initial_soundfonts = music::test::g_engine->capabilities().soundfonts;
     int result = RUN_ALL_TESTS();
-    music::test::g_engine.reset();
+    music::test::set_engine(base::nullopt);
     for (const auto &path : music::test::g_retained_for_cleanup) {
         if (engrave::fs::exists(path)) {
             std::fprintf(stderr, "retained SoundFont survived Engine teardown: %s\n", path.c_str());

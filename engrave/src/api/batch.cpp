@@ -55,7 +55,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         auto steps = guard.prepare_batch(batch);
         if (!steps) return base::Unexpected(steps.error());
         if (steps->empty() || options.mode == EditMode::Prefix) {
-            if (options.cancelled && options.cancelled()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+            if (options.cancelled && (*options.cancelled)()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
         } else if (options.mode == EditMode::Atomic) {
             if (impl_->revision == std::numeric_limits<base::u64>::max())
                 return base::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
@@ -63,7 +63,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
             if (master.source_revision() == std::numeric_limits<base::u64>::max())
                 return base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
             if (guard.delta_rollback_eligible_) {
-                if (options.cancelled && options.cancelled()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+                if (options.cancelled && (*options.cancelled)()) return base::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
                 delta_log.emplace();
                 delta_log->source_revision = master.source_revision();
                 delta_log->saved_revision = master.saved_revision();
@@ -79,19 +79,19 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     };
     if (options.mode == EditMode::Prefix) return attempt();
 
-    Result<EditResult> result;
+    base::Optional<Result<EditResult>> result;
     try {
-        result = attempt();
+        result.emplace(attempt());
     } catch (const std::exception &exception) {
-        result = base::Unexpected(Error{ErrorCode::EDIT_REJECTED, exception.what()});
+        result.emplace(base::Unexpected(Error{ErrorCode::EDIT_REJECTED, exception.what()}));
     } catch (...) {
-        result = base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"});
+        result.emplace(base::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"}));
     }
-    if (result || (!rollback && !delta_log)) return result;
+    if (*result || (!rollback && !delta_log)) return base::move(*result);
 
     // The guard, its closures and the registry diff must be gone before rollback
     // restores or replaces the DOM they reference.
-    auto error = base::move(result.error());
+    auto error = base::move(result->error());
     if (delta_log) {
         try {
             delta_log->rollback(*impl_->project->master_score());

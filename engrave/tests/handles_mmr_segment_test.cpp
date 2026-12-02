@@ -12,7 +12,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             SCOPED_TRACE(static_cast<int>(capo));
             auto document = open_path(g_source_root / "tests/data/inputs" / name);
             ASSERT_TRUE(document);
-            auto &master = master_of(*document);
+            auto &master = master_of(**document);
             master.style().set(Sid::CAPO_POSITION, 2);
             master.style().set(Sid::DISPLAY_CAPO_CHORDS, static_cast<int>(capo));
             muse::HashMap<Harmony *, String> cold;
@@ -21,7 +21,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             }
             ASSERT_FALSE(cold.empty());
             expect_no_layout(master);
-            ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+            ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
             for (const auto &[harmony, expected] : cold) {
                 // This is the pre-S13 display_text calculation over actual rendered items.
                 String rendered;
@@ -45,14 +45,14 @@ TEST(MmrOutput, InternalLockKeepsSourceIdentityWithoutAnInternalDisplayBoundary)
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *second = master.first_measure()->next_measure();
     auto *last = master.last_measure();
     auto *lock = new RangeLock(second, last);
     master.add_system_lock(lock);
     EXPECT_TRUE(second->is_start_of_system_lock());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_NE(master.first_measure()->mm_rest(), nullptr);
     EXPECT_EQ(master.first_measure()->mm_rest()->system_lock(), nullptr);
     EXPECT_EQ(last->covering_mm_rest_or_this()->system_lock(), nullptr);
@@ -124,7 +124,7 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *first = master.first_measure();
     auto *last = master.last_measure();
     master.ensure_layout();
@@ -148,13 +148,13 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     engrave::assign_missing_ids(master);
     master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
     master.invalidate_layout(first->tick(), last->end_tick());
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     EXPECT_EQ(first->mm_rest(), nullptr);
     if (line->start_element()) EXPECT_TRUE(source_object(*line->start_element()));
     master.layout_data_store()->clear();
     EXPECT_EQ(lock->start_mb(), first);
     EXPECT_EQ(lock->end_mb(), last);
-    const auto saved = export_mscx(*document);
+    const auto saved = export_mscx(**document);
     EXPECT_NE(saved.find(first->eid().to_std_string()), std::string::npos);
     EXPECT_EQ(saved.find("<multiMeasureRest>"), std::string::npos);
 }
@@ -163,7 +163,7 @@ TEST(MmrOutput, DestinationSignatureSegmentWinsWithoutMergingTracks) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/mmr-conflict.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *second = master.first_measure()->next_measure();
     auto *third = second->next_measure();
     auto *key = third->find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
@@ -175,7 +175,7 @@ TEST(MmrOutput, DestinationSignatureSegmentWinsWithoutMergingTracks) {
     EXPECT_EQ(time->element(4), nullptr);
     EXPECT_EQ(second->find_segment_r(SegmentType::KEY_SIG, second->ticks()), nullptr);
     EXPECT_EQ(second->find_segment_r(SegmentType::TIME_SIG, second->ticks()), nullptr);
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_NE(third->mm_rest(), nullptr);
     auto *shown_key = third->mm_rest()->find_rendered_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
     auto *shown_time = third->mm_rest()->find_rendered_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
@@ -190,7 +190,7 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *first = master.first_measure();
     auto *second = first->next_measure();
     auto *third = second->next_measure();
@@ -223,7 +223,7 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
         EXPECT_EQ(cold.find(tag), std::string::npos);
     base::Vec<base::Vec<base::u8>> baseline;
     for (int cycle = 0; cycle < 2; ++cycle) {
-        auto svg = document->render({.format = engrave::RenderFormat::SVG});
+        auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
         ASSERT_TRUE(svg) << svg.error().message.c_str();
         ASSERT_FALSE(svg->pages.empty());
         auto *display = first->mm_rest();
@@ -269,14 +269,14 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
     }
     master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
     master.invalidate_layout(third->tick(), third->end_tick());
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     EXPECT_EQ(first->mm_rest(), nullptr);
     master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     master.invalidate_layout(third->tick(), third->end_tick());
-    auto ranged = document->render({.format = engrave::RenderFormat::SVG});
+    auto ranged = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(ranged);
     master.layout_data_store()->clear();
-    auto full = document->render({.format = engrave::RenderFormat::SVG});
+    auto full = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(full);
     EXPECT_EQ(ranged->pages, full->pages);
     EXPECT_EQ(full->pages, baseline);
@@ -286,7 +286,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *measure = master.first_measure();
     auto *end = measure->find_segment_r(SegmentType::END_BAR_LINE, measure->ticks());
     ASSERT_NE(end, nullptr);
@@ -301,7 +301,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     for (auto *m = master.first_measure(); m; m = m->next_measure())
         for (auto *s = m->first(); s; s = s->next()) source.push_back(s);
     const auto objects = engrave::document_objects(master);
-    auto authored_query = document->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
+    auto authored_query = (*document)->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
     ASSERT_TRUE(authored_query);
     ASSERT_EQ(authored_query->elements.size(), 2u);
     const auto write = [&] {
@@ -316,7 +316,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     EXPECT_NE(cold.find("<subtype>double</subtype>"), std::string::npos);
     EXPECT_NE(cold.find("<Fermata>"), std::string::npos);
     for (int cycle = 0; cycle < 2; ++cycle) {
-        auto rendered = document->render({.format = engrave::RenderFormat::SVG});
+        auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
         ASSERT_TRUE(rendered) << rendered.error().message.c_str();
         ASSERT_NE(end->effective_element(4), nullptr);
         EXPECT_TRUE(end->effective_element(4)->generated());
@@ -329,7 +329,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
             for (auto *s = m->first(); s; s = s->next()) current.push_back(s);
         EXPECT_EQ(current, source);
         EXPECT_EQ(engrave::document_objects(master), objects);
-        auto query = document->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
+        auto query = (*document)->query({.types = base::Vec<base::String>::of("BarLine", "Fermata")});
         ASSERT_TRUE(query);
         ASSERT_EQ(query->elements.size(), 2u);
         for (size_t i = 0; i < query->elements.size(); ++i) EXPECT_EQ(query->elements[i].id, authored_query->elements[i].id);
@@ -345,7 +345,7 @@ TEST(SegmentOutput, AuthoredKeyAtOutputNodeMatchesFullLayout) {
     auto full = open_path(g_source_root / "tests/data/inputs/segment-range.mscx");
     ASSERT_TRUE(ranged);
     ASSERT_TRUE(full);
-    auto &range_master = master_of(*ranged);
+    auto &range_master = master_of(**ranged);
     range_master.ensure_layout();
     auto *target = range_master.first_measure()->next_measure()->next_measure()->next_measure();
     ASSERT_NE(target->find_rendered_segment_r(SegmentType::KEY_SIG, Fraction(0, 1)), nullptr);
@@ -357,11 +357,11 @@ TEST(SegmentOutput, AuthoredKeyAtOutputNodeMatchesFullLayout) {
             engrave::Op{engrave::SetKeySig{.measure = engine_id(*m), .key = 2, .staff = engine_id(*master.staff(0))}})});
         ASSERT_TRUE(changed) << changed.error().message.c_str();
     };
-    add_key(*ranged);
-    add_key(*full);
+    add_key(**ranged);
+    add_key(**full);
     const auto before = range_master.layout_state.range_count;
-    auto a = ranged->render({.format = engrave::RenderFormat::SVG});
-    auto b = full->render({.format = engrave::RenderFormat::SVG});
+    auto a = (*ranged)->render({.format = engrave::RenderFormat::SVG});
+    auto b = (*full)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(a) << a.error().message.c_str();
     ASSERT_TRUE(b) << b.error().message.c_str();
     EXPECT_GT(range_master.layout_state.range_count, before);
@@ -377,7 +377,7 @@ TEST(SegmentOutput, RemovingKeyEventRemovesAuthoredSignature) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *measure = master.first_measure()->next_measure();
     auto *segment = measure->get_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
     auto *key = Factory::create_key_sig(segment);
@@ -400,7 +400,7 @@ TEST(SegmentOutput, ResizedMeasureRetiresOldBoundary) {
     auto full = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(ranged);
     ASSERT_TRUE(full);
-    auto &master = master_of(*ranged);
+    auto &master = master_of(**ranged);
     master.ensure_layout();
     const auto shorten = [](engrave::Document &document) {
         auto &score = master_of(document);
@@ -411,10 +411,10 @@ TEST(SegmentOutput, ResizedMeasureRetiresOldBoundary) {
             if (item && item->is_chord_rest()) to_chord_rest(item)->set_ticks(mu::engraving::Fraction(3, 4));
         score.invalidate_layout(measure->tick(), measure->end_tick());
     };
-    shorten(*ranged);
-    shorten(*full);
-    auto actual = ranged->render({.format = engrave::RenderFormat::SVG});
-    auto expected = full->render({.format = engrave::RenderFormat::SVG});
+    shorten(**ranged);
+    shorten(**full);
+    auto actual = (*ranged)->render({.format = engrave::RenderFormat::SVG});
+    auto expected = (*full)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(actual);
     ASSERT_TRUE(expected);
     EXPECT_EQ(actual->pages, expected->pages);
@@ -432,7 +432,7 @@ TEST(SegmentOutput, ImplicitWrittenKeyAndGeneratedRemovalStayOutOfSource) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     master.parts().front()->instrument()->set_transpose(Interval(-1, -2));
     master.style().set(Sid::CONCERT_PITCH, false);
     master.ensure_layout();
@@ -461,7 +461,7 @@ TEST(SegmentOutput, RepeatDisplayKeepsAuthoredBarline) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *measure = master.first_measure();
     measure->set_repeat_end(true);
     auto *barline = to_bar_line(measure->find_segment_r(SegmentType::END_BAR_LINE, measure->ticks())->element(0));
@@ -484,10 +484,10 @@ TEST(SegmentOutput, OutputHeaderOrdersKeysBeforeAuthoredClef) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *first = master.first_measure();
     auto *second = first->next_measure();
-    auto changed = document->edit({base::Vec<engrave::Op>::of(
+    auto changed = (*document)->edit({base::Vec<engrave::Op>::of(
         engrave::Op{engrave::SetKeySig{.measure = engine_id(*first), .key = 2, .staff = engine_id(*master.staff(0))}})});
     ASSERT_TRUE(changed);
     first->set_repeat_end(true);
@@ -548,7 +548,7 @@ TEST(SegmentOutput, NonzeroVoiceSpannerUsesOwnedTimeAnchor) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *line = Factory::create_hairpin(master.dummy());
     line->set_track(1);
     line->set_track2(1);

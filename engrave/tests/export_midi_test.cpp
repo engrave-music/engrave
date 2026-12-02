@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <base/box.h>
+#include <base/optional.h>
 #include <base/span.h>
 #include <base/str_view.h>
 #include <base/utility.h>
@@ -47,11 +48,11 @@ using namespace mu::iex::midi;
 
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
-base::Box<engrave::Document> open_mscx(base::StrView xml) {
+base::Optional<base::Box<engrave::Document>> open_mscx(base::StrView xml) {
     const base::Span<const base::u8> bytes(reinterpret_cast<const base::u8 *>(xml.data()), xml.size());
     auto opened = engine().open(bytes, {.format = engrave::Format::MSCX});
     EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str());
-    return opened ? base::move(*opened) : nullptr;
+    return opened ? base::Optional<base::Box<engrave::Document>>(base::move(*opened)) : base::nullopt;
 }
 
 MidiFile parse_smf(base::Span<const base::u8> bytes) {
@@ -159,8 +160,8 @@ TEST(ExportMidi, OverlappingSamePitchUnisonsDoNotCutOffEarly) {
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    const auto exported = doc->export_score({.format = engrave::Format::MIDI});
+    ASSERT_TRUE(doc);
+    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
@@ -261,8 +262,8 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    MasterScore *master = engrave::DocumentAccess::master_score(*doc);
+    ASSERT_TRUE(doc);
+    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
     ASSERT_NE(master, nullptr);
     auto note_at = [&](int tick, track_idx_t track) -> Note * {
         Segment *seg = master->tick2segment(Fraction::from_ticks(tick), true, SegmentType::CHORD_REST);
@@ -274,8 +275,8 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
     ASSERT_NE(master->add_guitar_bend(GuitarBendType::BEND, note_at(1920, 0), note_at(2880, 0)), nullptr);
     ASSERT_NE(master->add_guitar_bend(GuitarBendType::BEND, note_at(1920, 1), note_at(2880, 1)), nullptr);
 
-    const auto rpn_on = doc->export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
-    const auto rpn_off = doc->export_score({.format = engrave::Format::MIDI, .midi_rpns = false});
+    const auto rpn_on = (*doc)->export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
+    const auto rpn_off = (*doc)->export_score({.format = engrave::Format::MIDI, .midi_rpns = false});
     ASSERT_TRUE(rpn_on) << rpn_on.error().message.c_str();
     ASSERT_TRUE(rpn_off) << rpn_off.error().message.c_str();
 
@@ -449,8 +450,8 @@ TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    const auto exported = doc->export_score({.format = engrave::Format::MIDI});
+    ASSERT_TRUE(doc);
+    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
@@ -514,8 +515,8 @@ TEST(ExportMidi, NestedSostenutoSpansReleaseAtOuterEnd) {
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    const auto exported = doc->export_score({.format = engrave::Format::MIDI});
+    ASSERT_TRUE(doc);
+    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);
@@ -563,8 +564,8 @@ TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    MasterScore *master = engrave::DocumentAccess::master_score(*doc);
+    ASSERT_TRUE(doc);
+    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
     ASSERT_NE(master, nullptr);
     ASSERT_TRUE(master->set_tempo_multiplier(BeatsPerSecond(2.0)));
 
@@ -572,7 +573,7 @@ TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
     // Nominal time before caesura (2 beats at 2 bps = 1.0s) + 2.0s pause = 3.0s; at 2x multiplier = 1.5s.
     EXPECT_NEAR(expected_second_note_secs, 1.5, 1e-3);
 
-    const auto exported = doc->export_score({.format = engrave::Format::MIDI});
+    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
@@ -644,8 +645,8 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
 </museScore>)";
 
     auto doc = open_mscx(mscx);
-    ASSERT_NE(doc, nullptr);
-    MasterScore *master = engrave::DocumentAccess::master_score(*doc);
+    ASSERT_TRUE(doc);
+    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
     ASSERT_NE(master, nullptr);
     ASSERT_EQ(master->parts().size(), 1u);
     Part *part = master->parts()[0];
@@ -656,7 +657,7 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
     ASSERT_NE(pizz, nullptr);
     master->update_midi_mapping(pizz, part, /*midi_port=*/1, /*midi_channel=*/2);
 
-    const auto exported = doc->export_score({.format = engrave::Format::MIDI});
+    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
 
     const MidiFile mf = parse_smf(*exported);

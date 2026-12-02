@@ -65,7 +65,7 @@ private:
     };
 
     struct Track {
-        base::Box<FluidTrackSource> source;
+        base::Optional<base::Box<FluidTrackSource>> source;
         base::Vec<base::Box<fx::ReverbProcessor>> effects;
         OfflineControl control;
         OfflineSignal signal;

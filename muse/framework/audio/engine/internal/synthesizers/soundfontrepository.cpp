@@ -93,13 +93,14 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const Byt
     notify_sound_fonts_changed();
 }
 
-void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache, muse::FnRef<void()> on_finished) {
+void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache,
+                                            base::Optional<muse::FnRef<void()>> on_finished) {
     if (cache) {
         auto it = cache->find(uri);
         if (it != cache->cend()) {
             sound_fonts_.insert(*it);
             if (on_finished) {
-                on_finished();
+                (*on_finished)();
             }
             return;
         }
@@ -116,7 +117,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         }
 
         if (on_finished) {
-            on_finished();
+            (*on_finished)();
         }
     };
 
@@ -126,7 +127,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
     } else {
         MUSE_NOT_SUPPORTED;
         if (on_finished) {
-            on_finished();
+            (*on_finished)();
         }
     }
 }

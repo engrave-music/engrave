@@ -41,7 +41,7 @@ inline constexpr base::u64 default_score_capture_working_bytes(base::u64 max_byt
 // Exceptions from it reach the caller.
 struct CaptureOptions {
     base::Optional<base::u64> max_bytes;
-    FnRef<bool()> cancelled;
+    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
     // Optional cumulative working-buffer allowance for score exports. When a
     // score byte limit is set and this is unset, the default is 1 MiB plus 128
     // times that limit (saturated at UINT64_MAX). It may reject an export whose
@@ -138,7 +138,7 @@ struct RenderOptions {
     bool transparent = true;
     // Same callback contract as CaptureOptions. Polled before drawing, between
     // pages, before encoding, and after encoding. Cancellation returns no output.
-    FnRef<bool()> cancelled;
+    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
     // Optional cumulative encoded byte cap across all output in this render()
     // call. When exceeded, render() stops without keeping excess pages and
     // returns RESOURCE_LIMIT.

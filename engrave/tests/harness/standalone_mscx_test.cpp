@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <base/box.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/utility.h>
 #include <base/vec.h>
@@ -26,23 +27,23 @@ using mu::engraving::Sid;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-base::Box<engrave::Document> open(std::string_view name) {
+base::Optional<base::Box<engrave::Document>> open(std::string_view name) {
     const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
-    if (found == g_corpus.end()) return nullptr;
+    if (found == g_corpus.end()) return base::nullopt;
     const auto u8 = found->generic_u8string();
     auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
-base::Box<engrave::Document> reopen(engrave::Document &document, Format format) {
+base::Optional<base::Box<engrave::Document>> reopen(engrave::Document &document, Format format) {
     auto saved = document.export_score({.format = format});
     EXPECT_TRUE(saved) << saved.error().message.c_str();
-    if (!saved) return nullptr;
+    if (!saved) return base::nullopt;
     auto reopened = g_engine->open(saved->as_span(), {.format = format});
     EXPECT_TRUE(reopened) << reopened.error().message.c_str();
-    return reopened ? base::move(*reopened) : nullptr;
+    return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
 }
 
 const MStyle &style_of(engrave::Document &document) { return engrave::harness::master_of(document).style(); }
@@ -83,30 +84,30 @@ TEST(StandaloneMscx, LegacyDefaultsScoresReopenWithTheirStyleAndLayout) {
         SCOPED_TRACE(name);
         auto source = open(name);
         ASSERT_TRUE(source);
-        ASSERT_LT(style_of(*source).default_style_version(), 500);
-        auto mscx = reopen(*source, Format::MSCX);
-        auto mscz = reopen(*source, Format::MSCZ);
+        ASSERT_LT(style_of(**source).default_style_version(), 500);
+        auto mscx = reopen(**source, Format::MSCX);
+        auto mscz = reopen(**source, Format::MSCZ);
         ASSERT_TRUE(mscx && mscz);
-        expect_style(style_of(*mscx), style_of(*source));
-        expect_same_layout(*mscx, *mscz);
+        expect_style(style_of(**mscx), style_of(**source));
+        expect_same_layout(**mscx, **mscz);
     }
 }
 
 TEST(StandaloneMscx, LegacyDefaultsExcerptReopensWithItsStyleAndLayout) {
     auto source = open("lyrics.mscx");
     ASSERT_TRUE(source);
-    ASSERT_TRUE(source->edit({base::Vec<engrave::Op>::of(
-        engrave::Op{engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(*source, "Part")})}})}));
-    const auto excerpt = engrave::harness::excerpt(*source, 0);
-    const MStyle &excerpt_style = engrave::harness::master_of(*source).excerpts().front()->excerpt_score()->style();
+    ASSERT_TRUE((*source)->edit({base::Vec<engrave::Op>::of(
+        engrave::Op{engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(**source, "Part")})}})}));
+    const auto excerpt = engrave::harness::excerpt(**source, 0);
+    const MStyle &excerpt_style = engrave::harness::master_of(**source).excerpts().front()->excerpt_score()->style();
     ASSERT_LT(excerpt_style.default_style_version(), 500);
-    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> base::Box<engrave::Document> {
-        auto saved = source->export_score({.format = format, .score = excerpt, .capture = base::move(capture)});
+    const auto reopen_excerpt = [&](Format format, engrave::CaptureOptions capture) -> base::Optional<base::Box<engrave::Document>> {
+        auto saved = (*source)->export_score({.format = format, .score = excerpt, .capture = base::move(capture)});
         EXPECT_TRUE(saved) << saved.error().message.c_str();
-        if (!saved) return nullptr;
+        if (!saved) return base::nullopt;
         auto reopened = g_engine->open(saved->as_span(), {.format = format});
         EXPECT_TRUE(reopened) << reopened.error().message.c_str();
-        return reopened ? base::move(*reopened) : nullptr;
+        return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
     };
     auto mscz = reopen_excerpt(Format::MSCZ, {});
     ASSERT_TRUE(mscz);
@@ -119,8 +120,8 @@ TEST(StandaloneMscx, LegacyDefaultsExcerptReopensWithItsStyleAndLayout) {
         ASSERT_TRUE(mscx);
         // Generated page sizes carry more digits than the writer keeps, so the archive
         // reopen is the reference for the excerpt's saved style.
-        expect_style(style_of(*mscx), style_of(*mscz));
-        expect_same_layout(*mscx, *mscz);
+        expect_style(style_of(**mscx), style_of(**mscz));
+        expect_same_layout(**mscx, **mscz);
     }
 }
 

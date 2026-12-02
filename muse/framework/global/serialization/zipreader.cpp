@@ -21,6 +21,7 @@
  */
 #include "zipreader.h"
 
+#include <base/optional.h>
 #include <base/utility.h>
 #include <base/vec.h>
 
@@ -33,26 +34,29 @@ using namespace muse::io;
 
 struct ZipReader::Impl {
     // owned_device precedes zip so zip tears down before an owned File closes.
-    base::Box<File> owned_device;
+    base::Optional<base::Box<File>> owned_device;
     IODevice *device = nullptr;
     base::Box<ZipContainer> zip;
+
+    explicit Impl(const io::PathT &file_path)
+        : owned_device(base::make_box<File>(file_path)), device(open_file(owned_device->get())), zip(base::make_box<ZipContainer>(device)) {
+    }
+
+    explicit Impl(IODevice *dev) : device(dev), zip(base::make_box<ZipContainer>(device)) {}
+
+    static IODevice *open_file(File *file) {
+        base::ignore = file->open(IODevice::READ_ONLY);
+        return file;
+    }
 };
 
 bool ZipReader::starts_with_entry(const ByteArray &data, base::Span<const uint8_t> name) {
     return ZipContainer::starts_with_entry(data.const_data(), data.size(), name);
 }
 
-ZipReader::ZipReader(const io::PathT &file_path) : impl_(base::make_box<Impl>()), file_path_(file_path) {
-    impl_->owned_device = base::make_box<File>(file_path);
-    impl_->device = impl_->owned_device.get();
-    if (impl_->device->open(IODevice::READ_ONLY)) {}
-    impl_->zip = base::make_box<ZipContainer>(impl_->device);
-}
+ZipReader::ZipReader(const io::PathT &file_path) : impl_(base::make_box<Impl>(file_path)), file_path_(file_path) {}
 
-ZipReader::ZipReader(IODevice *device) : impl_(base::make_box<Impl>()) {
-    impl_->device = device;
-    impl_->zip = base::make_box<ZipContainer>(impl_->device);
-}
+ZipReader::ZipReader(IODevice *device) : impl_(base::make_box<Impl>(device)) {}
 
 ZipReader::~ZipReader() { close(); }
 

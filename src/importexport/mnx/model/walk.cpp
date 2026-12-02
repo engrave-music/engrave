@@ -17,7 +17,7 @@ bool walk_events(const std::vector<Event> &events, const WalkHooks &hooks, WalkC
     for (const auto &event : events) {
         const Rational start = context.elapsed;
         const Rational duration = duration_of(event.duration) * context.ratio;
-        if (hooks.on_event && !hooks.on_event(event, start, duration, context)) return false;
+        if (hooks.on_event && !(*hooks.on_event)(event, start, duration, context)) return false;
         context.elapsed += duration;
     }
     return true;
@@ -26,7 +26,7 @@ bool walk_events(const std::vector<Event> &events, const WalkHooks &hooks, WalkC
 bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &context) {
     bool children = true;
     if (hooks.on_item) {
-        const WalkControl control = hooks.on_item(item, context);
+        const WalkControl control = (*hooks.on_item)(item, context);
         if (control == WalkControl::STOP) return false;
         children = control != WalkControl::SKIP_CHILDREN;
     }
@@ -35,7 +35,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
             if constexpr (std::is_same_v<T, Event>) {
                 const Rational start = context.elapsed;
                 const Rational duration = duration_of(value.duration) * context.ratio;
-                if (hooks.on_event && !hooks.on_event(value, start, duration, context)) return false;
+                if (hooks.on_event && !(*hooks.on_event)(value, start, duration, context)) return false;
                 context.elapsed += duration;
             } else if constexpr (std::is_same_v<T, Grace>) {
                 if (children) {
@@ -73,7 +73,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
         },
         item);
     if (!walked) return false;
-    if (hooks.on_after_item) hooks.on_after_item(item, context);
+    if (hooks.on_after_item) (*hooks.on_after_item)(item, context);
     return true;
 }
 
@@ -90,7 +90,7 @@ bool walk_sequence(const Sequence &sequence, const Rational &full_measure_length
     WalkContext &c = context ? *context : local;
     if (sequence.full_measure) {
         const Rational start = c.elapsed;
-        if (hooks.on_full_measure && !hooks.on_full_measure(*sequence.full_measure, start, full_measure_length, c)) return false;
+        if (hooks.on_full_measure && !(*hooks.on_full_measure)(*sequence.full_measure, start, full_measure_length, c)) return false;
         c.elapsed += full_measure_length;
     }
     return walk_content(sequence.content, hooks, c);

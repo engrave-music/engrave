@@ -12,6 +12,7 @@
 
 #include <base/box.h>
 #include <base/fmt.h>
+#include <base/optional.h>
 #include <base/span.h>
 #include <base/str_view.h>
 #include <base/string.h>
@@ -68,7 +69,7 @@ struct CacheStore {
             const base::String candidate = efs::join(base_dir, name);
 
             auto created = efs::create_directory(candidate);
-            if (!created) {
+            if (!created.is_ok()) {
                 throw std::runtime_error(
                     base::format("Failed to create runtime font cache directory '{}': {}", candidate, created.error().message).c_str());
             }
@@ -236,7 +237,7 @@ ParsedFont validate_font(base::Span<const base::u8> bytes, base::StrView input_s
 }
 
 base::Vec<base::u8> read_resource_file(base::StrView input_source_path, base::u64 limit, base::StrView kind) {
-    if (input_source_path.empty() || input_source_path.find('\0') != base::StrView::npos) {
+    if (input_source_path.empty() || input_source_path.contains('\0')) {
         throw std::runtime_error(base::format("{} path is empty or contains NUL", kind).c_str());
     }
 
@@ -306,10 +307,10 @@ base::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database
 struct RuntimeAssets::Impl {
     RuntimeFontsOwner owner;
     std::shared_ptr<CacheStore> cache_store;
-    base::Box<RuntimeFontsDatabase> database;
-    base::Box<draw::CairoFontCache> cairo_fonts;
-    base::Box<RuntimeFontsEngine> proxy_engine;
-    base::Box<draw::FontProvider> provider;
+    base::Optional<base::Box<RuntimeFontsDatabase>> database;
+    base::Optional<base::Box<draw::CairoFontCache>> cairo_fonts;
+    base::Optional<base::Box<RuntimeFontsEngine>> proxy_engine;
+    base::Optional<base::Box<draw::FontProvider>> provider;
     int next_font_id = 1;
     base::Vec<FontRecord> retained_fonts;
     base::Vec<SoundFontRecord> retained_sound_fonts;
@@ -327,7 +328,7 @@ struct RuntimeAssets::Impl {
 RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retained) {
     RuntimeFontInfo result = retained.info;
 
-    const std::shared_ptr<const ActiveTable> current = database->active_table();
+    const std::shared_ptr<const ActiveTable> current = (*database)->active_table();
     base::usize index = current->size();
     bool already_active = false;
     for (base::usize i = 0; i < current->size(); ++i) {
@@ -349,11 +350,11 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
         next->push_back(retained);
     }
 
-    auto new_engine = create_engine(*database);
+    auto new_engine = create_engine(**database);
 
     std::shared_ptr<const ActiveTable> published = base::move(next);
-    proxy_engine->set_engine(base::move(new_engine));
-    database->publish(published);
+    (*proxy_engine)->set_engine(base::move(new_engine));
+    (*database)->publish(published);
     return result;
 }
 
@@ -363,9 +364,9 @@ RuntimeAssets::RuntimeAssets(base::StrView cache_root) : impl_(base::make_box<Im
     }
     impl_->cache_store = std::make_shared<CacheStore>(base::String(cache_root));
     impl_->database = base::make_box<RuntimeFontsDatabase>(std::make_shared<ActiveTable>());
-    impl_->cairo_fonts = base::make_box<draw::CairoFontCache>(*impl_->database);
-    impl_->proxy_engine = base::make_box<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(*impl_->database));
-    impl_->provider = base::make_box<draw::FontProvider>(*impl_->database, *impl_->proxy_engine);
+    impl_->cairo_fonts = base::make_box<draw::CairoFontCache>(**impl_->database);
+    impl_->proxy_engine = base::make_box<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(**impl_->database));
+    impl_->provider = base::make_box<draw::FontProvider>(**impl_->database, **impl_->proxy_engine);
 }
 
 RuntimeAssets::~RuntimeAssets() {
@@ -377,13 +378,13 @@ RuntimeAssets::~RuntimeAssets() {
     }
 }
 
-music::RuntimeFontsDatabase &RuntimeAssets::fonts_database() { return *impl_->database; }
+music::RuntimeFontsDatabase &RuntimeAssets::fonts_database() { return **impl_->database; }
 
-RuntimeFontsEngine &RuntimeAssets::fonts_engine() { return *impl_->proxy_engine; }
+RuntimeFontsEngine &RuntimeAssets::fonts_engine() { return **impl_->proxy_engine; }
 
-draw::FontProvider &RuntimeAssets::font_provider() { return *impl_->provider; }
+draw::FontProvider &RuntimeAssets::font_provider() { return **impl_->provider; }
 
-draw::CairoFontCache &RuntimeAssets::cairo_fonts() { return *impl_->cairo_fonts; }
+draw::CairoFontCache &RuntimeAssets::cairo_fonts() { return **impl_->cairo_fonts; }
 
 void RuntimeAssets::shutdown() {
     if (!impl_->owner.installed) return;
@@ -391,7 +392,7 @@ void RuntimeAssets::shutdown() {
     // Release the face cache and retained files explicitly; leases keep the
     // cache directory until the last one is released.
     impl_->cairo_fonts.reset();
-    impl_->proxy_engine->set_engine(nullptr);
+    (*impl_->proxy_engine)->set_engine(base::nullopt);
     impl_->cache_store->shutdown();
     impl_->retained_fonts.clear();
     impl_->retained_sound_fonts.clear();
@@ -459,7 +460,7 @@ RuntimeFontInfo RuntimeAssets::add_font(base::StrView source_path) {
     record.key = key;
     record.bytes = base::move(shared_bytes);
 
-    const std::shared_ptr<const ActiveTable> current = d.database->active_table();
+    const std::shared_ptr<const ActiveTable> current = (*d.database)->active_table();
     auto next_active = std::make_shared<ActiveTable>(*current);
     bool replaced = false;
     for (FontRecord &existing : *next_active) {
@@ -477,11 +478,11 @@ RuntimeFontInfo RuntimeAssets::add_font(base::StrView source_path) {
     next_retained.push_back(record);
 
     RuntimeFontInfo result = record.info;
-    auto new_engine = create_engine(*d.database);
+    auto new_engine = create_engine(**d.database);
 
     std::shared_ptr<const ActiveTable> published = base::move(next_active);
-    d.proxy_engine->set_engine(base::move(new_engine));
-    d.database->publish(published);
+    (*d.proxy_engine)->set_engine(base::move(new_engine));
+    (*d.database)->publish(published);
     d.retained_fonts.swap(next_retained);
     d.next_font_id = font_id + 1;
     cache_file_guard.commit();
@@ -492,7 +493,7 @@ base::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     const Impl &d = *impl_;
     d.owner.check();
 
-    const std::shared_ptr<const ActiveTable> active = d.database->active_table();
+    const std::shared_ptr<const ActiveTable> active = (*d.database)->active_table();
     base::Vec<RuntimeFontInfo> result;
     result.reserve(active->size());
     for (const FontRecord &record : *active) {

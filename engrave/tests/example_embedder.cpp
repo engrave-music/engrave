@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
     int failures = 0;
     for (int i = 2; i < argc; ++i) {
         const base::String file = argv[i];
-        const auto document = (*engine)->open(file.view());
+        auto document = (*engine)->open(file.view());
         if (!document) {
             failures += !report(document.error(), file.view());
             continue;
@@ -78,7 +78,7 @@ int main(int argc, char **argv) {
         ++failures;
     }
     for (const auto &info : templates) {
-        const auto document = (*engine)->create_document({.template_id = info.id, .title = info.title, .composer = "engrave"});
+        auto document = (*engine)->create_document({.template_id = info.id, .title = info.title, .composer = "engrave"});
         if (!document) {
             failures += !report(document.error(), ("template " + info.id).view());
             continue;

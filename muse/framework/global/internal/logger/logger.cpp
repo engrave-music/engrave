@@ -36,7 +36,7 @@ SOFTWARE.
 namespace kors::logger {
 namespace {
 std::atomic<Level> threshold{Level::Normal};
-base::Mutex sinkMutex;
+base::Mutex<void> sinkMutex;
 } // namespace
 
 bool enabled(Level value) { return value != Level::Off && value <= threshold.load(std::memory_order_relaxed); }
@@ -55,12 +55,12 @@ Level Logger::level() const { return threshold.load(std::memory_order_relaxed); 
 bool Logger::isLevel(Level value) const { return enabled(value); }
 
 void Logger::addDest(LogDest *dest) {
-    base::LockGuard lock(sinkMutex);
+    const auto lock = sinkMutex.lock();
     m_dests.push_back(dest);
 }
 
 void Logger::removeDest(LogDest *dest) {
-    base::LockGuard lock(sinkMutex);
+    const auto lock = sinkMutex.lock();
     for (size_t i = 0; i < m_dests.size();) {
         if (m_dests[i] == dest) {
             m_dests.erase(m_dests.begin() + i);
@@ -71,13 +71,13 @@ void Logger::removeDest(LogDest *dest) {
 }
 
 void Logger::clearDests() {
-    base::LockGuard lock(sinkMutex);
+    const auto lock = sinkMutex.lock();
     for (auto *dest : m_dests) delete dest;
     m_dests.clear();
 }
 
 void Logger::write(const LogMsg &msg) {
-    base::LockGuard lock(sinkMutex);
+    const auto lock = sinkMutex.lock();
     if (m_dests.empty()) {
         std::fprintf(stderr, "%.*s: %s\n", int(msg.type.size()), msg.type.data(), msg.message.c_str());
     } else

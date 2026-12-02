@@ -294,7 +294,7 @@ int main(int argc, char **argv) {
             soundfont_obj->set("publicSelectionDeferredAudio", true);
             result.set("soundfont", base::move(*soundfont_obj));
         }
-        document.reset();
+        { auto doomed = base::move(document); }
         auto lease = assets.retain();
         assets.shutdown();
         expect(std::filesystem::exists(std::filesystem::u8path(info.path.c_str())), "Outstanding lease lost its font file");
@@ -306,7 +306,7 @@ int main(int argc, char **argv) {
         if (const auto *sf = result.find_value("soundfont"))
             expect(!std::filesystem::exists(std::filesystem::u8path(music::json_as<std::string>((*sf)["cachedPath"]))),
                    "SoundFont cache survived runtime shutdown");
-        public_engine.reset();
+        { auto doomed = base::move(public_engine); }
         expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");
         result.set("contextTeardown", true);
         result.set("shutdownCleanup", true);

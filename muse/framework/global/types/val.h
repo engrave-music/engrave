@@ -43,7 +43,7 @@ using ValMap = muse::FlatMap<std::string, Val>;
 
 // Indirection keeps ValMap uninstantiated while Val is incomplete.
 struct ValMapBox {
-    base::Box<ValMap> ptr;
+    base::Optional<base::Box<ValMap>> ptr;
 
     ValMapBox();
     static ValMapBox from_map(const ValMap &map);
@@ -252,7 +252,7 @@ private:
     static bool is_integer_token(base::StrView str);
     static bool is_double_token(base::StrView str);
     static bool split_top_level(base::StrView str, base::Vec<base::StrView> &out);
-    static size_t top_level_colon(base::StrView str);
+    static base::Optional<base::usize> top_level_colon(base::StrView str);
     static base::Optional<Val> parse_value(base::StrView token);
     static bool parse_list(base::StrView str, ValList &list);
     static bool parse_map(base::StrView str, ValMap &map);

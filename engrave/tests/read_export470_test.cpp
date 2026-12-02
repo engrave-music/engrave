@@ -19,16 +19,16 @@ struct WarningIdentity : testing::TestWithParam<base::Optional<engrave::ExportWa
 TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     ASSERT_FALSE(outline->excerpts.empty());
     const engrave::ScoreSel selection{outline->excerpts.front().id};
-    auto selected = engrave::select_score(master_of(*document), selection);
+    auto selected = engrave::select_score(master_of(**document), selection);
     ASSERT_TRUE(selected);
-    const auto expected = music::json_at(music::json_at(music::semantic_dump(&master_of(*document)), "excerpts")[0], "score");
+    const auto expected = music::json_at(music::json_at(music::semantic_dump(&master_of(**document)), "excerpts")[0], "score");
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        auto default_bytes = document->export_score({.format = format, .score = selection});
-        auto explicit_bytes = document->export_score({.format = format, .score = selection, .native_version = "5.00"});
+        auto default_bytes = (*document)->export_score({.format = format, .score = selection});
+        auto explicit_bytes = (*document)->export_score({.format = format, .score = selection, .native_version = "5.00"});
         ASSERT_TRUE(default_bytes);
         ASSERT_TRUE(explicit_bytes);
         if (format == engrave::Format::MSCX) {
@@ -52,7 +52,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
             EXPECT_EQ(entries(*default_bytes), entries(*explicit_bytes));
         }
         engrave::ExportOptions options{.format = format, .score = selection, .native_version = "4.70"};
-        auto result = document->export_score_with_warnings(options);
+        auto result = (*document)->export_score_with_warnings(options);
         ASSERT_TRUE(result) << result.error().message.c_str();
         EXPECT_TRUE(result->warnings.empty());
         auto reopened = g_engine->open(result->bytes, {.format = format});
@@ -62,12 +62,12 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
             EXPECT_TRUE(music::json_equal(music::json_at(actual, key), music::json_at(expected, key))) << key;
         EXPECT_TRUE(music::json_at(actual, "excerpts").empty());
         options.capture.max_bytes = result->bytes.size() - 1;
-        const auto limited = document->export_score_with_warnings(options);
+        const auto limited = (*document)->export_score_with_warnings(options);
         ASSERT_FALSE(limited);
         EXPECT_EQ(limited.error().code, ErrorCode::RESOURCE_LIMIT);
     }
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
-    auto styled = document->export_score_with_warnings({.format = engrave::Format::MSCX, .score = selection, .native_version = "4.70"});
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
+    auto styled = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .score = selection, .native_version = "4.70"});
     ASSERT_TRUE(styled) << styled.error().message.c_str();
     const std::string xml(reinterpret_cast<const char *>(styled->bytes.data()), styled->bytes.size());
     EXPECT_NE(xml.find("<staffDistance>9</staffDistance>"), std::string::npos);
@@ -94,24 +94,24 @@ TEST(Export470, SelectsVersionsAndPreservesTheDefaultWriter) {
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         auto tick = std::time(nullptr) / 2;
-        auto original = document->export_score({.format = format});
-        auto explicit_500 = document->export_score_with_warnings({.format = format, .native_version = "5.00"});
+        auto original = (*document)->export_score({.format = format});
+        auto explicit_500 = (*document)->export_score_with_warnings({.format = format, .native_version = "5.00"});
         // ZIP timestamps have two-second precision, as in the existing capture tests.
         for (int attempt = 0; attempt < 2 && format == engrave::Format::MSCZ && tick != std::time(nullptr) / 2; ++attempt) {
             tick = std::time(nullptr) / 2;
-            original = document->export_score({.format = format});
-            explicit_500 = document->export_score_with_warnings({.format = format, .native_version = "5.00"});
+            original = (*document)->export_score({.format = format});
+            explicit_500 = (*document)->export_score_with_warnings({.format = format, .native_version = "5.00"});
         }
         ASSERT_TRUE(original);
         ASSERT_TRUE(explicit_500);
         EXPECT_TRUE(explicit_500->warnings.empty());
         EXPECT_EQ(*original, explicit_500->bytes);
-        const auto invalid = document->export_score_with_warnings({.format = format, .native_version = "4.71"});
+        const auto invalid = (*document)->export_score_with_warnings({.format = format, .native_version = "4.71"});
         ASSERT_FALSE(invalid);
         EXPECT_EQ(invalid.error().code, ErrorCode::UNSUPPORTED);
         EXPECT_NE(invalid.error().message.find("4.71"), std::string::npos);
     }
-    const auto non_native = document->export_score_with_warnings({.format = engrave::Format::MUSIC_XML, .native_version = "4.70"});
+    const auto non_native = (*document)->export_score_with_warnings({.format = engrave::Format::MUSIC_XML, .native_version = "4.70"});
     ASSERT_FALSE(non_native);
     EXPECT_EQ(non_native.error().code, ErrorCode::UNSUPPORTED);
 }
@@ -138,8 +138,8 @@ TEST(Export470, KeepsTheViewMode) {
 TEST(Export470, ConvertsInstrumentNamesWithoutWarnings) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    const auto revision = document->revision();
-    const auto xml = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto revision = (*document)->revision();
+    const auto xml = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     if (!xml) {
         for (const auto &w : xml.error().export_warnings) ADD_FAILURE() << w.code.c_str() << ": " << w.message.c_str();
         FAIL() << xml.error().message.c_str();
@@ -150,26 +150,26 @@ TEST(Export470, ConvertsInstrumentNamesWithoutWarnings) {
     EXPECT_EQ(text.find("<InstrumentLabel>"), std::string::npos);
     EXPECT_NE(text.find("<longName>Piano</longName>"), std::string::npos);
     EXPECT_NE(text.find("<shortName>Pno.</shortName>"), std::string::npos);
-    const auto archive = document->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
+    const auto archive = (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
     if (!archive) FAIL() << archive.error().message.c_str();
     EXPECT_TRUE(archive->warnings.empty());
-    const auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
+    auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
     ASSERT_TRUE(reopened);
-    EXPECT_EQ(document->revision(), revision);
-    const auto legacy = document->export_score({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    EXPECT_EQ((*document)->revision(), revision);
+    const auto legacy = (*document)->export_score({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy);
     const auto bounded =
-        document->export_score_with_warnings({.format = engrave::Format::MSCX,
-                                              .capture = {.max_bytes = xml->bytes.size() + 1, .max_working_bytes = 16 * 1024 * 1024},
-                                              .native_version = "4.70"});
+        (*document)->export_score_with_warnings({.format = engrave::Format::MSCX,
+                                                 .capture = {.max_bytes = xml->bytes.size() + 1, .max_working_bytes = 16 * 1024 * 1024},
+                                                 .native_version = "4.70"});
     ASSERT_TRUE(bounded);
     EXPECT_EQ(bounded->bytes, xml->bytes);
     EXPECT_TRUE(bounded->warnings.empty());
-    const auto too_small = document->export_score_with_warnings(
+    const auto too_small = (*document)->export_score_with_warnings(
         {.format = engrave::Format::MSCX, .capture = {.max_bytes = 1024, .max_working_bytes = 16 * 1024 * 1024}, .native_version = "4.70"});
     ASSERT_FALSE(too_small);
     EXPECT_EQ(too_small.error().code, ErrorCode::RESOURCE_LIMIT);
-    const auto stopped = document->export_score_with_warnings(
+    const auto stopped = (*document)->export_score_with_warnings(
         {.format = engrave::Format::MSCZ, .capture = {.cancelled = [] { return true; }}, .native_version = "4.70"});
     ASSERT_FALSE(stopped);
     EXPECT_EQ(stopped.error().code, ErrorCode::CANCELLED);
@@ -179,23 +179,23 @@ TEST(Export470, InterruptsConversionAndSerializationAndRecovers) {
     using Progress = engrave::testing::Write470Progress;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    const auto baseline = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto baseline = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(baseline);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         for (auto stage : {Progress::Stage::CONVERTING, Progress::Stage::SERIALIZING}) {
             Progress observed;
             const auto result =
-                document->export_score_with_warnings({.format = format,
-                                                      .capture = {.cancelled =
-                                                                      [&] {
-                                                                          const auto progress = engrave::testing::write470_progress();
-                                                                          if (progress.stage == stage && progress.units >= 2) {
-                                                                              observed = progress;
-                                                                              return true;
-                                                                          }
-                                                                          return false;
-                                                                      }},
-                                                      .native_version = "4.70"});
+                (*document)->export_score_with_warnings({.format = format,
+                                                         .capture = {.cancelled =
+                                                                         [&] {
+                                                                             const auto progress = engrave::testing::write470_progress();
+                                                                             if (progress.stage == stage && progress.units >= 2) {
+                                                                                 observed = progress;
+                                                                                 return true;
+                                                                             }
+                                                                             return false;
+                                                                         }},
+                                                         .native_version = "4.70"});
             ASSERT_FALSE(result);
             EXPECT_EQ(result.error().code, ErrorCode::CANCELLED);
             EXPECT_EQ(observed.stage, stage);
@@ -205,7 +205,7 @@ TEST(Export470, InterruptsConversionAndSerializationAndRecovers) {
         // Determine a working allowance reached *inside* serialization, then
         // replay with that allowance. Earlier phases fit; the next growth fails.
         std::uint64_t allowance = 0;
-        const auto measured = document->export_score_with_warnings(
+        const auto measured = (*document)->export_score_with_warnings(
             {.format = format,
              .capture = {.cancelled =
                              [&] {
@@ -218,19 +218,19 @@ TEST(Export470, InterruptsConversionAndSerializationAndRecovers) {
         ASSERT_TRUE(measured);
         ASSERT_GT(allowance, 0u);
         Progress last;
-        const auto limited = document->export_score_with_warnings({.format = format,
-                                                                   .capture = {.cancelled =
-                                                                                   [&] {
-                                                                                       last = engrave::testing::write470_progress();
-                                                                                       return false;
-                                                                                   },
-                                                                               .max_working_bytes = allowance},
-                                                                   .native_version = "4.70"});
+        const auto limited = (*document)->export_score_with_warnings({.format = format,
+                                                                      .capture = {.cancelled =
+                                                                                      [&] {
+                                                                                          last = engrave::testing::write470_progress();
+                                                                                          return false;
+                                                                                      },
+                                                                                  .max_working_bytes = allowance},
+                                                                      .native_version = "4.70"});
         ASSERT_FALSE(limited);
         EXPECT_EQ(limited.error().code, ErrorCode::RESOURCE_LIMIT);
         EXPECT_EQ(last.stage, Progress::Stage::SERIALIZING);
         EXPECT_GE(last.units, 2u);
-        const auto recovery = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto recovery = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(recovery);
         EXPECT_EQ(recovery->bytes, baseline->bytes);
     }
@@ -292,10 +292,10 @@ TEST(Export470, ConvertsPageLocksWithStableObjectWarnings) {
 TEST(Export470, RefusesANonNeutralFiveOnlyStyle) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     const auto score_id = engrave::from_engine(master.eid());
     master.style().set(mu::engraving::Sid::MASK_TIES, true);
-    const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, ErrorCode::UNSUPPORTED);
     ASSERT_EQ(result.error().export_warnings.size(), 1u);
@@ -328,7 +328,7 @@ TEST(Export470, PreservesEffectiveLegacyStyle) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &style = master_of(*document).style();
+    auto &style = master_of(**document).style();
     style.set(Sid::PAGE_WIDTH, 9.5);
     style.set(Sid::PAGE_ODD_LEFT_MARGIN, 1.125);
     style.set(Sid::SPATIUM, 7.25);
@@ -339,7 +339,7 @@ TEST(Export470, PreservesEffectiveLegacyStyle) {
     style.set(Sid::MIN_SYSTEM_DISTANCE, Spatium(12.25));
     style.set(Sid::MAX_SYSTEM_DISTANCE, Spatium(18.5));
     style.set(Sid::MASK_TIES, true);
-    const auto exported = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto exported = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(exported) << exported.error().message.c_str();
     EXPECT_TRUE(exported->warnings.empty());
     const std::string xml(reinterpret_cast<const char *>(exported->bytes.data()), exported->bytes.size());
@@ -350,7 +350,7 @@ TEST(Export470, PreservesEffectiveLegacyStyle) {
           "<minSystemDistance>12.25</minSystemDistance>", "<maxSystemDistance>18.5</maxSystemDistance>"})
         EXPECT_NE(xml.find(field), std::string::npos) << field;
     EXPECT_EQ(xml.find("<maskTies>"), std::string::npos);
-    const auto reopened = g_engine->open(exported->bytes);
+    auto reopened = g_engine->open(exported->bytes);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     EXPECT_NEAR(master_of(**reopened).style().spatium(), 7.25, 0.0001);
 }
@@ -398,7 +398,7 @@ TEST(Export470, PreservesPairedSharpPitchEditInBothFormats) {
             const std::string xml(reinterpret_cast<const char *>(exported->bytes.data()), exported->bytes.size());
             EXPECT_NE(xml.find("<subtype>accidentalSharp</subtype>"), std::string::npos);
         }
-        const auto reopened = g_engine->open(exported->bytes, {.format = format});
+        auto reopened = g_engine->open(exported->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         auto *registry = master_of(**reopened).eid_register();
         auto *start = static_cast<mu::engraving::Note *>(registry->item_from_eid(engrave::to_engine(first)));
@@ -465,10 +465,10 @@ TEST(Export470, PreservesCommonNotationAndHarmonyCases) {
 TEST(Export470, NamesAnEmbeddedExcerptInStyleRefusal) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *excerpt = master.excerpts().front()->excerpt_score();
     excerpt->style().set(mu::engraving::Sid::MASK_TIES, true);
-    const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
     ASSERT_EQ(result.error().export_warnings.size(), 1u) << result.error().message.c_str();
     const auto &warning = result.error().export_warnings.front();
@@ -492,7 +492,7 @@ TEST(Export470, RefusesFiveOnlyTremolos) {
             const auto end = source.find("</Spanner>", pos) + std::string_view("</Spanner>").size();
             source.erase(pos, end - pos);
         }
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result) << subtype;
@@ -506,12 +506,12 @@ TEST(Export470, StaveLabelsSurviveDefaultExportAndReopen) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "stave_labels.source.mscx");
     ASSERT_TRUE(document);
     for (int pass = 0; pass < 2; ++pass) {
-        auto saved = document->export_score({.format = engrave::Format::MSCX});
+        auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
         const std::string text(reinterpret_cast<const char *>(saved->data()), saved->size());
         for (auto value : {"<StaveSharingLabel>", "<eid>H_H</eid>", "<eid>I_I</eid>", "Players 1", "Players 2"})
             EXPECT_NE(text.find(value), std::string::npos) << value;
-        const auto downgraded = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto downgraded = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(downgraded);
         const auto &warnings = downgraded->warnings;
         ASSERT_EQ(warnings.size(), 2u);
@@ -534,13 +534,13 @@ TEST(Export470, PitchEditsKeepPairedTiesAndRefuseOneEnd) {
     const auto last = engrave::element_id_from_string("J_J");
     ASSERT_TRUE(first);
     ASSERT_TRUE(last);
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*first, 62, 16})}));
-    auto rejected = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*first, 62, 16})}));
+    auto rejected = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(rejected);
     ASSERT_EQ(rejected.error().export_warnings.size(), 1u);
     EXPECT_EQ(rejected.error().export_warnings[0].code, "B470_INVALID_TIE");
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*last, 62, 16})}));
-    auto paired = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetPitch{*last, 62, 16})}));
+    auto paired = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(paired) << paired.error().message.c_str();
     EXPECT_TRUE(paired->warnings.empty());
 }
@@ -549,7 +549,7 @@ TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
     for (auto name : {"ties", "ties_paired_edit", "spanners", "brackets"}) {
         auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / (std::string(name) + ".mscx"));
         ASSERT_TRUE(document);
-        const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (!result)
             for (const auto &warning : result.error().export_warnings) ADD_FAILURE() << warning.message.c_str();
         ASSERT_TRUE(result) << result.error().message.c_str();
@@ -557,7 +557,7 @@ TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
     }
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties_mismatched.mscx");
     ASSERT_TRUE(document);
-    const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
     ASSERT_EQ(result.error().export_warnings.size(), 1u);
     EXPECT_EQ(result.error().export_warnings[0].code, "B470_INVALID_TIE");
@@ -568,7 +568,7 @@ TEST(Export470, HiddenPartTiesAreRefusedInBothFormats) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties_hidden.mscx");
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u);
         EXPECT_EQ(result.error().export_warnings[0].code, "B470_INVALID_TIE");
@@ -583,14 +583,14 @@ TEST_P(WarningIdentity, InvalidArgumentWithoutArtifact) {
         engrave::ExportWarning warning{"B470_UNSUPPORTED_FEATURE", "test invalid identity", base::nullopt};
         warning.object = GetParam();
         engrave::write470::set_warning_identity_test_fault(std::move(warning));
-        const auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         // The failed Result has no ExportOutput/bytes alternative: no artifact
         // can be passed to the host for publication, nor an anonymous warning.
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_TRUE(result.error().export_warnings.empty());
         // Injection is consumed once; the same document still exports normally.
-        EXPECT_TRUE(document->export_score_with_warnings({.format = format, .native_version = "4.70"}));
+        EXPECT_TRUE((*document)->export_score_with_warnings({.format = format, .native_version = "4.70"}));
     }
 }
 
@@ -634,7 +634,7 @@ TEST(Export470, MissingTieIdNamesTheStartNote) {
 TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::vector<mu::engraving::Tie *> ties;
     for (auto *object : engrave::document_objects(master)) {
         if (!object->is_note()) continue;
@@ -644,10 +644,10 @@ TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
         if (tie->start_note()->score() == &master) tie->end_note()->set_pitch(tie->start_note()->pitch() + 2);
     }
     ASSERT_EQ(ties.size(), 4u);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     ASSERT_FALSE(outline->excerpts.empty());
-    const auto selected = document->export_score_with_warnings(
+    const auto selected = (*document)->export_score_with_warnings(
         {.format = engrave::Format::MSCX, .score = engrave::ScoreSel{outline->excerpts.front().id}, .native_version = "4.70"});
     ASSERT_TRUE(selected) << selected.error().message.c_str();
 
@@ -656,7 +656,7 @@ TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
         tie->start_note()->staff()->set_visible(false);
     }
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), ties.size());
         for (const auto &warning : result.error().export_warnings) EXPECT_EQ(warning.code, "B470_INVALID_TIE");
@@ -666,16 +666,16 @@ TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
 TEST(Export470, EnabledFluteGroupingIsWarnedAndReopensDisabled) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "four_flutes.mscx");
     ASSERT_TRUE(document);
-    ASSERT_TRUE(master_of(*document).style().style_b(mu::engraving::Sid::WINDS_NAME_BY_GROUP));
+    ASSERT_TRUE(master_of(**document).style().style_b(mu::engraving::Sid::WINDS_NAME_BY_GROUP));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_EQ(result->warnings.size(), 4u);
         for (const auto &warning : result->warnings) EXPECT_EQ(warning.code, "B470_INSTRUMENT_GROUP_NAME_DROPPED");
         auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened);
         EXPECT_FALSE(master_of(**reopened).style().style_b(mu::engraving::Sid::WINDS_NAME_BY_GROUP));
-        auto bytes_only = document->export_score({.format = format, .native_version = "4.70"});
+        auto bytes_only = (*document)->export_score({.format = format, .native_version = "4.70"});
         EXPECT_FALSE(bytes_only);
     }
 }
@@ -848,22 +848,22 @@ TEST(Export470, ExcerptJianpuStyleFollowsTheExcerptStaves) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
     ASSERT_TRUE(document);
     const engrave::ExportOptions options{.format = engrave::Format::MSCX, .native_version = "4.70"};
-    const auto before = document->export_score_with_warnings(options);
+    const auto before = (*document)->export_score_with_warnings(options);
     ASSERT_TRUE(before) << before.error().message.c_str();
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *excerpt = master.excerpts().front()->excerpt_score();
     excerpt->style().set(mu::engraving::Sid::JIANPU_NUMBER_FONT_SIZE, 12.0);
-    const auto native = document->export_score({.format = engrave::Format::MSCX});
+    const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(native);
     EXPECT_NE(as_text(*native).find("<jianpuNumberFontSize>12</jianpuNumberFontSize>"), std::string_view::npos);
 
-    const auto after = document->export_score_with_warnings(options);
+    const auto after = (*document)->export_score_with_warnings(options);
     ASSERT_TRUE(after) << after.error().message.c_str();
     EXPECT_TRUE(after->warnings.empty());
     EXPECT_EQ(after->bytes, before->bytes);
 
     excerpt->staff(0)->set_staff_type(mu::engraving::Fraction(0, 1), *mu::engraving::StaffType::preset(mu::engraving::StaffTypes::JIANPU));
-    const auto refused = document->export_score_with_warnings(options);
+    const auto refused = (*document)->export_score_with_warnings(options);
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("Jianpu StaffType"), std::string::npos) << refused.error().message.c_str();
     EXPECT_NE(refused.error().message.find("style jianpuNumberFontSize"), std::string::npos) << refused.error().message.c_str();
@@ -989,7 +989,7 @@ TEST(Export470, DropsAuthoredStaveSharingMapsAndGeneratedIndicators) {
 TEST(Export470, PartNumericIdsSurviveButPartEidsHaveNoLegacyField) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "shared_parts.source.mscx");
     ASSERT_TRUE(document);
-    auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(result);
     const std::string xml(reinterpret_cast<const char *>(result->bytes.data()), result->bytes.size());
     for (const auto *id : {"1", "2", "3", "4"}) EXPECT_NE(xml.find(std::string("<Part id=\"") + id + "\">"), std::string::npos);
@@ -1020,7 +1020,7 @@ TEST(Export470, CombinesDuplicateGhostNoteGroupsAndRebasesBothLinks) {
     const auto corpus = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden";
     auto document = open_path(corpus / "ghost_note.mscx");
     ASSERT_TRUE(document);
-    const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_TRUE(result->warnings.empty());
     pugi::xml_document xml;
@@ -1044,7 +1044,7 @@ TEST(Export470, RoundTripsAnAuthoredBraceColor) {
         source.replace(source.find("version=\"5.00\""), std::string_view("version=\"5.00\"").size(), "version=\"4.70\"");
         source.insert(source.find("</Staff>"),
                       base::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color).c_str());
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();
@@ -1075,7 +1075,7 @@ TEST(Export470, RefusesDifferentParenthesisGroupsSharingANote) {
             <NoteParenGroup><Notes><NoteEID>E_E</NoteEID><NoteEID>D_D</NoteEID></Notes></NoteParenGroup>
             </Chord></voice></Measure>)",
         "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
@@ -1101,7 +1101,7 @@ TEST(Export470, IndexesParenthesesInLegacyUnisonAndPercussionOrder) {
                           R"(<useDrumset>1</useDrumset><Drum pitch="36"><head>normal</head><line>7</line></Drum>
                              <Drum pitch="42"><head>cross</head><line>-1</line></Drum>)");
         }
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
@@ -1130,7 +1130,7 @@ TEST(Export470, IndexesPercussionParenthesisBeforeUntiedUnison) {
         "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
     source.replace(source.find("group=\"pitched\""), std::string_view("group=\"pitched\"").size(), "group=\"percussion\"");
     source.insert(source.find("<instrumentId>"), R"(<useDrumset>1</useDrumset><Drum pitch="36"><head>normal</head><line>7</line></Drum>)");
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     using namespace mu::engraving;
     auto *note = to_note(master_of(**document).eid_register()->item_from_eid(EID::from_std_string(std::string_view("E_E"))));
@@ -1157,7 +1157,7 @@ TEST(Export470, ResolvesPercussionParenthesesAndFullTieEndpoints) {
         auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() /
                                   (incoming ? "percussion_paren_incoming_tie.mscx" : "percussion_paren_outgoing_tie.mscx"));
         ASSERT_TRUE(document);
-        const auto legacy = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();
         EXPECT_TRUE(legacy->warnings.empty());
         pugi::xml_document xml;
@@ -1196,7 +1196,7 @@ TEST(Export470, RefusesPercussionParenthesesOnUnisonsWithConflictingIncomingTies
         "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
     source.replace(source.find("group=\"pitched\""), std::string_view("group=\"pitched\"").size(), "group=\"percussion\"");
     source.insert(source.find("<instrumentId>"), R"(<useDrumset>1</useDrumset><Drum pitch="36"><head>normal</head><line>7</line></Drum>)");
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     auto &master = master_of(**document);
     for (const std::string_view id : {"E_E", "F_F"}) {
@@ -1235,7 +1235,7 @@ TEST(Export470, UsesInitialStaffTypeForParenthesisOrdinals) {
         source.insert(source.find("<instrumentId>"),
                       R"(<useDrumset>1</useDrumset><Drum pitch="36"><name>Bass Drum</name><head>normal</head><line>-1</line></Drum>
                          <Drum pitch="42"><name>Hi-Hat</name><head>cross</head><line>7</line></Drum>)");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto *staff = master_of(**document).staff(0);
         ASSERT_EQ(staff->staff_type(Fraction(0, 1))->is_drum_staff(), starts_percussion);
@@ -1245,7 +1245,7 @@ TEST(Export470, UsesInitialStaffTypeForParenthesisOrdinals) {
         pugi::xml_document xml;
         ASSERT_TRUE(parse_export(xml, *legacy));
         EXPECT_EQ(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1), starts_percussion ? 0 : 1);
-        const auto reopened = g_engine->open(legacy->bytes);
+        auto reopened = g_engine->open(legacy->bytes);
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto *registry = master_of(**reopened).eid_register();
         const auto *plain = to_note(registry->item_from_eid(EID::from_std_string(std::string_view("D_D"))));
@@ -1267,7 +1267,7 @@ TEST(Export470, RefusesSparseBeamFragmentsAndNestedImages) {
                        <Chord><BeamMode>end</BeamMode><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
                        <Rest><durationType>half</durationType><dots>1</dots></Rest></voice></Measure>)",
                             "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1290,7 +1290,7 @@ TEST(Export470, RefusesOppositeDirectionBeamAndTremoloFragments) {
             tremolo ? base::format("<TremoloTwoChord><subtype>c16</subtype>{}</TremoloTwoChord>", fragment) : base::String());
         const auto source =
             connector_score(first_staff, "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1321,7 +1321,7 @@ TEST(Export470, AttributesInstrumentChangeGroupNamesToTheOwningParts) {
             xml.insert(xml.find("<trackName>Flute</trackName>", xml.find("<InstrumentChange>")),
                        "<InstrumentLabel><useCustomGroupName>1</useCustomGroupName><customNameLongGroup>Winds</customNameLongGroup></"
                        "InstrumentLabel>");
-        const auto document = g_engine->open(as_bytes(xml));
+        auto document = g_engine->open(as_bytes(xml));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
@@ -1349,7 +1349,7 @@ TEST(Export470, HiddenDifferentInstrumentSeparatesGroupNames) {
         <Staff id="2"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
         <Staff id="3"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
         </Score></museScore>)";
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto &parts = master_of(**document).parts();
     ASSERT_EQ(parts.size(), 3u);
@@ -1374,7 +1374,7 @@ TEST(Export470, HiddenDifferentCustomNameSeparatesSameInstrumentGroups) {
         <Staff id="2"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
         <Staff id="3"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
         </Score></museScore>)";
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto &parts = master_of(**document).parts();
     ASSERT_EQ(parts.size(), 3u);
@@ -1400,13 +1400,13 @@ TEST(Export470, PreservesUserAndCourtesyAccidentalsAcrossATie) {
         ASSERT_NE(tpc, std::string::npos);
         source.replace(tpc, std::string_view("<tpc>14</tpc>").size(), "<tpc>21</tpc>");
     }
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
         EXPECT_TRUE(result->warnings.empty());
-        const auto reopened = g_engine->open(result->bytes, {.format = format});
+        auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         using namespace mu::engraving;
         const auto *registry = master_of(**reopened).eid_register();
@@ -1450,7 +1450,7 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
         EXPECT_TRUE(result->warnings.empty());
-        const auto reopened = g_engine->open(result->bytes, {.format = format});
+        auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto &excerpts = master_of(**reopened).excerpts();
         ASSERT_EQ(excerpts.size(), 2u);
@@ -1474,7 +1474,7 @@ TEST(Export470, RefusesEmbeddedTracklistThatLegacyReaderRebuildsWithWrongStaff) 
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "attached_tracklists.mscx");
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        const auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u) << result.error().message.c_str();
         const auto &warning = result.error().export_warnings.front();
@@ -1488,7 +1488,7 @@ TEST(Export470, RefusesEmbeddedTracklistThatLegacyReaderRebuildsWithWrongStaff) 
 TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
     ASSERT_TRUE(document);
-    const auto current = document->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "5.00"});
+    const auto current = (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "5.00"});
     ASSERT_TRUE(current) << current.error().message.c_str();
     muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(current->bytes.data()), current->bytes.size());
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
@@ -1503,7 +1503,7 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
     EXPECT_FALSE(current_token.attribute("accidental"));
 
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        const auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
         EXPECT_TRUE(result->warnings.empty());
         pugi::xml_document xml;
@@ -1531,7 +1531,7 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
         const auto glyph_font = root.select_node("font[sym/@name='engraveAccidentalGlyph']").node();
         EXPECT_STREQ(glyph_font.attribute("family").value(), format == engrave::Format::MSCX ? "ScoreText" : "Leland Text");
         EXPECT_STREQ(root.select_node("chord[@id='801']/name").node().child_value(), "altDiamond");
-        const auto reopened = g_engine->open(result->bytes, {.format = format});
+        auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto &list = *master_of(**reopened).chord_list();
         EXPECT_TRUE(list.custom_chord_list());
@@ -1558,22 +1558,22 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
     ASSERT_TRUE(document);
     using namespace mu::engraving;
-    auto &list = *master_of(*document).chord_list();
+    auto &list = *master_of(**document).chord_list();
     // The stock accidental token for "#" has its own render program.
     const auto token = std::ranges::find_if(list.chord_token_list, [](const auto &entry) {
         return entry.token_class == ChordTokenClass::ACCIDENTAL && entry.names.contains(u"#");
     });
     ASSERT_NE(token, list.chord_token_list.end());
     token->render_list = {std::make_shared<RenderActionSet>(u"diamond")};
-    const auto inline_result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto inline_result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(inline_result);
     ASSERT_EQ(inline_result.error().export_warnings.size(), 1u);
     EXPECT_EQ(inline_result.error().export_warnings.front().code, "B470_UNSUPPORTED_FEATURE");
     EXPECT_NE(inline_result.error().message.find("conflicting with the 4.7.6 preset"), std::string::npos);
-    const auto archive = document->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
+    const auto archive = (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
     ASSERT_TRUE(archive) << archive.error().message.c_str();
     EXPECT_TRUE(archive->warnings.empty());
-    const auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
+    auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto sharp = master_of(**reopened).chord_list()->token(u"#", ChordTokenClass::ACCIDENTAL);
     ASSERT_EQ(sharp.render_list.size(), 1u);
@@ -1584,7 +1584,7 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
     ASSERT_TRUE(document);
     const auto export_archive = [&] {
-        return document->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
+        return (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
     };
     const auto read_sidecar = [](const auto &archive) {
         muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(archive.bytes.data()), archive.bytes.size());
@@ -1606,11 +1606,11 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
         const auto source = stream.str();
         muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(source.data()), source.size());
         auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
-        auto &list = *master_of(*document).chord_list();
+        auto &list = *master_of(**document).chord_list();
         list.unload();
         ASSERT_TRUE(list.read(&buffer));
 
-        const auto inline_result = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto inline_result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(inline_result);
         ASSERT_EQ(inline_result.error().export_warnings.size(), 1u);
         EXPECT_EQ(inline_result.error().export_warnings.front().code, "B470_UNSUPPORTED_FEATURE");
@@ -1621,7 +1621,7 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
         const auto sidecar = read_sidecar(*archive);
         ASSERT_TRUE(xml.load_buffer(sidecar.const_data(), sidecar.size()));
         EXPECT_FALSE(xml.select_node(xpath));
-        const auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
+        auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     }
 }
@@ -1643,7 +1643,7 @@ TEST(Export470, RetainsCustomChordFontsAndSymbolsWithoutDescriptions) {
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
-        const auto reopened = g_engine->open(result->bytes, {.format = format});
+        auto reopened = g_engine->open(result->bytes, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto &reloaded = *master_of(**reopened).chord_list();
         EXPECT_TRUE(reloaded.custom_chord_list());
@@ -1658,10 +1658,10 @@ TEST(Export470, RefusesCustomChordActionsThatCannotBeSerialized) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
     ASSERT_TRUE(document);
     using namespace mu::engraving;
-    auto &description = *master_of(*document).chord_list()->at(801);
+    auto &description = *master_of(**document).chord_list()->at(801);
     description.render_list.push_back(std::make_shared<RenderActionMoveTextWidth>(u"diamond"));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        const auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u);
         EXPECT_EQ(result.error().export_warnings[0].code, "B470_UNSUPPORTED_FEATURE");
@@ -1673,16 +1673,16 @@ TEST(Export470, ExportsGeneratedAutomationButRefusesAuthoredPoints) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     master.init_automation();
-    EXPECT_TRUE(document->export_score({.format = engrave::Format::MSCZ, .native_version = "4.70"}));
+    EXPECT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ, .native_version = "4.70"}));
     AutomationPoint point;
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
     AutomationPointEdits edits{{480, AutomationPointEdit::SetPoint{point}}};
     master.apply_automation_points(tempo_key, edits);
     ASSERT_FALSE(master.automation_data()->curve(tempo_key).at(480).generated);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        const auto result = document->export_score_with_warnings({.format = format, .native_version = "4.70"});
+        const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u);
         EXPECT_EQ(result.error().export_warnings[0].code, "B470_UNSUPPORTED_FEATURE");
@@ -1703,7 +1703,7 @@ TEST(Export470, StripsDormantChordLineControlsAndRefusesActiveOffsets) {
               </ChordLine></Chord></voice></Measure>)",
                                                          active ? "1" : "0"),
                                             rest, "");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (active) {
@@ -1734,7 +1734,7 @@ TEST(Export470, RefusesActiveHarmonyAndMeasureRepeatFields) {
         const auto at = source.find(base::format("<{}>", parent).c_str());
         ASSERT_NE(at, std::string::npos);
         source.insert(at + std::strlen(parent) + 2, base::format("<{}>1</{}>", field, field).c_str());
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1760,7 +1760,7 @@ TEST(Export470, RefusesUnprojectableChangesToStaffNames) {
             source.replace(pos, std::string_view("<StaffType group=\"pitched\"/>").size(),
                            "<StaffType group=\"pitched\"><instrumentLabelVisibility>long</instrumentLabelVisibility></StaffType>");
         }
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1781,7 +1781,7 @@ TEST(Export470, RefusesActivePartialLyricCentering) {
             base::format(R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks>
                 <centerBetweenStaves>{}</centerBetweenStaves></PartialLyricsLine>)",
                          policy));
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (std::string_view(policy) == "on") {
@@ -1808,7 +1808,7 @@ TEST(Export470, RefusesActiveOrdinaryLyricCentering) {
                                       "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
         if (std::string_view(policy) == "auto")
             source.insert(source.find("<Part"), "<Style><lyricsAutoCenterOnGrandStaff>1</lyricsAutoCenterOnGrandStaff></Style>");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (std::string_view(policy) == "off") {
@@ -1892,7 +1892,7 @@ TEST(Export470, UsesInitialStaffTypeForLegacyNoteOrdinals) {
     using namespace mu::engraving;
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "staff_type_change_tie.mscx");
     ASSERT_TRUE(document);
-    const auto &source = master_of(*document);
+    const auto &source = master_of(**document);
     const auto *staff = source.staff(0);
     ASSERT_FALSE(staff->is_tab_staff(Fraction(0, 1)));
     ASSERT_TRUE(staff->is_tab_staff(Fraction(1, 1)));
@@ -1903,13 +1903,13 @@ TEST(Export470, UsesInitialStaffTypeForLegacyNoteOrdinals) {
     ASSERT_EQ(high->chord(), low->chord());
     ASSERT_GT(high->pitch(), low->pitch());
     ASSERT_GT(high->string(), low->string());
-    const auto legacy = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy) << legacy.error().message.c_str();
     pugi::xml_document xml;
     ASSERT_TRUE(parse_export(xml, *legacy));
     EXPECT_EQ(xml.select_node("//Note[eid='C_C']/Spanner/next/location/notes").node().text().as_int(-1), 1);
     EXPECT_EQ(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1), 1);
-    const auto reopened = g_engine->open(legacy->bytes);
+    auto reopened = g_engine->open(legacy->bytes);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto *registry = master_of(**reopened).eid_register();
     const auto *start = to_note(registry->item_from_eid(EID::from_std_string(std::string_view("C_C"))));
@@ -1925,7 +1925,7 @@ TEST(Export470, RefusesSpatiumDependentTextLineOverride) {
         connector_score(rest, rest,
                         R"(<TextLine><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks>
             <beginText>solo</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></TextLine>)");
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
@@ -1941,7 +1941,7 @@ TEST(Export470, PreservesSpatiumDependentPedalTextOverride) {
         connector_score(rest, rest,
                         R"(<Pedal><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks>
             <beginText>Ped.</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></Pedal>)");
-    const auto document = g_engine->open(as_bytes(source));
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy) << legacy.error().message.c_str();
@@ -1949,7 +1949,7 @@ TEST(Export470, PreservesSpatiumDependentPedalTextOverride) {
     pugi::xml_document xml;
     ASSERT_TRUE(parse_export(xml, *legacy));
     EXPECT_EQ(xml.select_node("//Pedal/textSizeIsSpatiumDependent").node().text().as_int(-1), 0);
-    const auto reopened = g_engine->open(legacy->bytes);
+    auto reopened = g_engine->open(legacy->bytes);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto *item = master_of(**reopened).eid_register()->item_from_eid(EID::from_std_string(std::string_view("D_D")));
     ASSERT_TRUE(item && item->is_pedal());
@@ -1960,7 +1960,7 @@ TEST(Export470, PreservesSpatiumDependentPedalTextOverride) {
 TEST(Export470, RejectsMismatchedNoteConnectorEndpoints) {
     auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "staff_type_change_tie.mscx");
     ASSERT_TRUE(document);
-    const auto native = document->export_score({.format = engrave::Format::MSCX});
+    const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(native) << native.error().message.c_str();
     for (const auto *mutation : {"missing start", "foreign end", "wrong receiver"}) {
         SCOPED_TRACE(mutation);
@@ -1976,7 +1976,7 @@ TEST(Export470, RejectsMismatchedNoteConnectorEndpoints) {
             auto other = xml.select_node("//Note[eid='F_F']").node();
             ASSERT_TRUE(other.append_move(tie));
         }
-        std::array<mu::engraving::Score *, 1> scores{&master_of(*document)};
+        std::array<mu::engraving::Score *, 1> scores{&master_of(**document)};
         const auto issues = engrave::write470::reconstruct_connectors(xml.child("museScore"), scores, [] {});
         ASSERT_EQ(issues.size(), 1u);
         EXPECT_EQ(issues.front().detail, "Tie endpoint mapping");
@@ -2036,7 +2036,7 @@ TEST(Export470, PreservesCursorForInteriorMovesAndCreatesAnEmptyVoiceAnchor) {
     ASSERT_TRUE(slur.child("next").child("location"));
     EXPECT_FALSE(slur.child("next").child("location").first_child());
     ASSERT_TRUE(slur.next_sibling("Spanner").child("prev").child("location"));
-    const auto reopened = g_engine->open(legacy->bytes);
+    auto reopened = g_engine->open(legacy->bytes);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto expected = music::semantic_dump(&master_of(**document));
     const auto actual = music::semantic_dump(&master_of(**reopened));
@@ -2047,8 +2047,8 @@ TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {
     const auto path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/bend.gp";
     auto document = open_path(path);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    const auto native = document->export_score({.format = engrave::Format::MSCX});
+    auto &master = master_of(**document);
+    const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(native) << native.error().message.c_str();
     constexpr std::array tokens{"bend", "pre-bend", "grace-note-bend", "slight-bend", "dive", "pre-dive", "dip", "scoop", "unknown"};
     for (std::size_t i = 0; i < tokens.size(); ++i) {
@@ -2095,7 +2095,7 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
                     .append_buffer(excerpt_spanners.data(), excerpt_spanners.size(), pugi::parse_default | pugi::parse_fragment));
     std::ostringstream serialized;
     source.save(serialized);
-    const auto document = g_engine->open(as_bytes(serialized.str()));
+    auto document = g_engine->open(as_bytes(serialized.str()));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto find = [](const MasterScore &score, std::string_view id) {
         return score.eid_register()->item_from_eid(EID::from_std_string(id));
@@ -2124,7 +2124,7 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     EXPECT_STREQ(starts[1].node().child_value("eid"), "L_L");
     EXPECT_FALSE(starts[0].node().child("linkedTo"));
     EXPECT_STREQ(starts[1].node().child_value("linkedTo"), "M_M");
-    const auto reopened = g_engine->open(legacy->bytes);
+    auto reopened = g_engine->open(legacy->bytes);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto &full = master_of(**reopened);
     ASSERT_EQ(full.excerpts().size(), 2u);
@@ -2144,7 +2144,7 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     const auto standalone = (*document)->export_score_with_warnings(
         {.format = engrave::Format::MSCX, .score = {*engrave::element_id_from_string("F_F")}, .native_version = "4.70"});
     ASSERT_TRUE(standalone) << standalone.error().message.c_str();
-    const auto selected = g_engine->open(standalone->bytes);
+    auto selected = g_engine->open(standalone->bytes);
     ASSERT_TRUE(selected) << selected.error().message.c_str();
     const auto &part = master_of(**selected);
     EXPECT_TRUE(part.excerpts().empty());
@@ -2174,7 +2174,7 @@ TEST(Export470, PadsSparseLineSegmentsWithTheirDomSubtypes) {
                                 has_subtype ? "<subtype>3</subtype>" : ""));
         // With a zero style position, the 4.70 absolute and 5.00 relative offsets coincide.
         source.insert(source.find("<Division>"), R"(<Style><pedalPosBelow x="0" y="0"/></Style>)");
-        const auto document = g_engine->open(as_bytes(source));
+        auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
         const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();
@@ -2191,7 +2191,7 @@ TEST(Export470, PadsSparseLineSegmentsWithTheirDomSubtypes) {
                 EXPECT_FALSE(segment.child("subtype"));
             EXPECT_EQ(bool(segment.child("offset")), i == 2);
         }
-        const auto reopened = g_engine->open(legacy->bytes);
+        auto reopened = g_engine->open(legacy->bytes);
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         auto &score = master_of(**reopened);
         const auto *item = score.eid_register()->item_from_eid(EID::from_std_string(std::string_view("D_D")));
@@ -2216,7 +2216,7 @@ TEST(Export470, RetainsGoldenLineFamiliesAndInlineLaissezVib) {
         SCOPED_TRACE(file);
         auto document = open_path(corpus / file);
         ASSERT_TRUE(document);
-        const auto legacy = document->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();
         pugi::xml_document xml;
         ASSERT_TRUE(parse_export(xml, *legacy));

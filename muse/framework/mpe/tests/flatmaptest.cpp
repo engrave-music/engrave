@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include <base/optional.h>
 #include <gtest/gtest.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
@@ -733,6 +734,10 @@ void check_unique_fn_reentrant_replacement() {
 TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     static_assert(std::is_trivially_copyable_v<FnRef<int(int)>>);
     static_assert(sizeof(FnRef<int(int)>) == 2 * sizeof(void *));
+    static_assert(!std::is_default_constructible_v<FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<FnRef<int(int)>, std::nullptr_t>);
+    static_assert(std::is_trivially_copyable_v<base::Optional<FnRef<int(int)>>>);
+    static_assert(sizeof(base::Optional<FnRef<int(int)>>) == 2 * sizeof(void *));
 
     // Qualification widening is allowed; narrowing const/noexcept is rejected.
     static_assert(std::is_constructible_v<FnRef<int(int)>, FnRef<int(int) const>>);
@@ -758,23 +763,20 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     static_assert(std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, NontypeT<&MemberProbe::bump>>);
     static_assert(!std::is_assignable_v<FnRef<int(int)>, decltype(free_add_one)>);
 
-    FnRef<int(int)> empty_ref;
-    EXPECT_FALSE(static_cast<bool>(empty_ref));
-    FnRef<int(int)> null_ref = nullptr;
-    EXPECT_FALSE(static_cast<bool>(null_ref));
+    base::Optional<FnRef<int(int)>> empty_ref;
+    EXPECT_FALSE(empty_ref.has_value());
+    base::Optional<FnRef<int(int)>> nullopt_ref = base::nullopt;
+    EXPECT_FALSE(nullopt_ref.has_value());
 
     // Cross-specialization conversion copies the erased binding directly (preserves emptiness and avoids dangling).
-    FnRef<int(int) const> empty_const_ref;
-    FnRef<int(int)> widened_empty = empty_const_ref;
-    EXPECT_FALSE(static_cast<bool>(widened_empty));
+    base::Optional<FnRef<int(int) const>> empty_const_ref;
+    base::Optional<FnRef<int(int)>> widened_empty = empty_const_ref;
+    EXPECT_FALSE(widened_empty.has_value());
 
     FnRef<int(int)> widened_from_temp = FnRef<int(int) const noexcept>(free_add_one);
-    ASSERT_TRUE(static_cast<bool>(widened_from_temp));
     EXPECT_EQ(widened_from_temp(41), 42);
 
     int (*null_fp)(int) = nullptr;
-    FnRef<int(int)> from_null_fp = null_fp;
-    EXPECT_FALSE(static_cast<bool>(from_null_fp));
 
     // Prvalue non-movable arguments pass through the erased thunk with zero extra moves.
     int seen_non_movable = 0;
@@ -804,7 +806,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
         return void_side_effect;
     };
     FnRef<void(int)> discard_ref = bump_and_return;
-    ASSERT_TRUE(static_cast<bool>(discard_ref));
     discard_ref(5);
     EXPECT_EQ(void_side_effect, 5);
 
@@ -856,8 +857,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     // UniqueFn supports implicit lambda conversion, move-only captures, null reset, and const callables.
     UniqueFn<int(int)> empty_owned;
     EXPECT_FALSE(static_cast<bool>(empty_owned));
-    FnRef<int(int)> ref_to_empty_owned = empty_owned;
-    EXPECT_FALSE(static_cast<bool>(ref_to_empty_owned));
 
     auto ptr = std::make_unique<int>(10);
     UniqueFn<int(int)> owned = [p = std::move(ptr)](int x) mutable {
@@ -867,7 +866,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     ASSERT_TRUE(static_cast<bool>(owned));
     EXPECT_EQ(owned(5), 15);
     FnRef<int(int)> ref_to_owned = owned;
-    ASSERT_TRUE(static_cast<bool>(ref_to_owned));
     EXPECT_EQ(ref_to_owned(7), 22);
 
     // std::ref unwraps to the underlying target rather than binding the temporary wrapper.
@@ -887,7 +885,6 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     ASSERT_TRUE(static_cast<bool>(const_owned));
     EXPECT_EQ(const_owned(23), 123);
     FnRef<int(int) const> const_ref = const_owned;
-    ASSERT_TRUE(static_cast<bool>(const_ref));
     EXPECT_EQ(const_ref(7), 107);
 
     static_assert(!std::is_constructible_v<UniqueFn<int(int)>, FnRef<int(int)>>);

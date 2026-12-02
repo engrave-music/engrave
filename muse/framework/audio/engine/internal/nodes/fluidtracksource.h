@@ -23,6 +23,7 @@
 #pragma once
 
 #include <base/box.h>
+#include <base/optional.h>
 
 #include "../synthesizers/fluidsynth/fluidtrack.h"
 #include "audio/common/audiotypes.h"
@@ -40,11 +41,11 @@ struct FluidTrackSource {
 
     void apply_input_params(const AudioInputParams &required_params);
 
-    bool initialized() const { return synth_ != nullptr; }
+    bool initialized() const { return synth_.has_value(); }
 
     void set_output_spec(const OutputSpec &spec) {
         if (synth_) {
-            if (synth_->output_spec() != spec) on_output_spec_changed(spec);
+            if ((*synth_)->output_spec() != spec) on_output_spec_changed(spec);
         } else {
             default_spec_ = spec;
         }
@@ -53,7 +54,7 @@ struct FluidTrackSource {
     void process(float *buffer, samples_t frames) { do_self_process(buffer, frames); }
 
     void set_mode(ProcessMode mode) {
-        if (!synth_ || synth_->mode() == mode) return;
+        if (!synth_ || (*synth_)->mode() == mode) return;
         on_mode_changed(mode);
     }
 
@@ -70,7 +71,7 @@ private:
     MidiEventSink sink_;
     // Borrowed only until initial setup. The export flat store outlives that call.
     const mpe::TrackEvents *initial_data_;
-    base::Box<synth::FluidTrack> synth_;
+    base::Optional<base::Box<synth::FluidTrack>> synth_;
 };
 
 } // namespace muse::audio::engine

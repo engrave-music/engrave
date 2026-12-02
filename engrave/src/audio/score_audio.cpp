@@ -51,8 +51,8 @@ void apply_settings_output(AudioOutputParams &output, base::JsonRef settings) {
 
 template <class Output>
 void apply_solo_mute(Output &output, base::JsonRef state) {
-    if (const auto solo = state["solo"].try_bool()) output.solo = *solo;
-    if (const auto mute = state["mute"].try_bool()) output.muted = *mute;
+    if (const auto solo = state["solo"].try_bool(); solo.has_value()) output.solo = *solo;
+    if (const auto mute = state["mute"].try_bool(); mute.has_value()) output.muted = *mute;
 }
 
 template <class Fn>
@@ -178,9 +178,9 @@ ScoreAudioMixDefaults score_audio_mix_defaults(base::StrView mscz_bytes) {
         for (const auto &entry : file_infos) {
             const base::String path(entry.file_path.to_std_string());
             if (path.starts_with("Excerpts/") && (path.ends_with(".mscx") || path.ends_with(".MSCX"))) {
-                const base::usize slash = path.find('/', 9);
-                if (slash != base::String::npos) {
-                    base::String name = path.substr(9, slash - 9);
+                const auto slash = path.find('/', 9);
+                if (slash) {
+                    base::String name = path.substr(9, *slash - 9);
                     if (!name.empty() && base::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {
                         excerpt_names.push_back(base::move(name));
                     }

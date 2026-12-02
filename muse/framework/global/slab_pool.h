@@ -218,7 +218,7 @@ private:
     template <typename Fn>
     void for_each_live_slot(Fn &&fn) noexcept(base::is_nothrow_invocable_v<Fn &, Chunk &, std::size_t>) {
         if (empty()) return;
-        for (const auto &chunk : chunks_) {
+        for (auto &chunk : chunks_) {
             for (auto live = chunk->live_mask; live != 0; live &= live - 1) {
                 fn(*chunk, ctz64(live));
             }

@@ -155,14 +155,14 @@ std::string EID::to_std_string() const {
 EID EID::from_std_string(const std::string &s) { return from_std_string(base::StrView(s)); }
 
 EID EID::from_std_string(const base::StrView s) {
-    const size_t separator = s.find(::separator_constant);
-    if (separator == base::StrView::npos || s.find(::separator_constant, separator + 1) != base::StrView::npos) {
+    const auto separator = s.find(::separator_constant);
+    if (!separator || s.find(::separator_constant, *separator + 1).has_value()) {
         return EID::invalid();
     }
 
     uint64_t first = 0;
     uint64_t second = 0;
-    if (!base64_str_to_int64(s.substr(0, separator), first) || !base64_str_to_int64(s.substr(separator + 1), second)) {
+    if (!base64_str_to_int64(s.substr(0, *separator), first) || !base64_str_to_int64(s.substr(*separator + 1), second)) {
         return EID::invalid();
     }
 

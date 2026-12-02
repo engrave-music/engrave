@@ -21,9 +21,8 @@
  */
 #include "textstream.h"
 
-#include <charconv>
-
 #include <base/array.h>
+#include <base/charconv.h>
 #include <base/span.h>
 
 #include "global/io/iodevice.h"
@@ -63,10 +62,10 @@ TextStream &TextStream::operator<<(char ch) {
 TextStream &TextStream::operator<<(const int32_t val) {
     // ceil(log_10(2^31)) = 10 (+ sign)
     base::Array<char, 11> buf{};
-    const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
-    IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
+    const auto written = base::to_chars(buf.span(), val);
+    IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
-    write(buf.data(), static_cast<size_t>(last - buf.data()));
+    write(written->data(), written->size());
 
     return *this;
 }
@@ -74,23 +73,22 @@ TextStream &TextStream::operator<<(const int32_t val) {
 TextStream &TextStream::operator<<(const uint32_t val) {
     // ceil(log_10(2^32)) = 10
     base::Array<char, 10> buf{};
-    const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
-    IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
+    const auto written = base::to_chars(buf.span(), val);
+    IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
-    write(buf.data(), static_cast<size_t>(last - buf.data()));
+    write(written->data(), written->size());
     return *this;
 }
 
 TextStream &TextStream::operator<<(double val) {
-    base::Array<char, 24> buf{};
+    base::Array<char, base::kMaxFloatChars> buf{};
 
     // emulate std::stringstream default behavior
-    constexpr auto format = std::chars_format::general;
     constexpr int precision = 6;
-    const auto [last, ec] = round_trip_doubles_ ? std::to_chars(buf.data(), buf.data() + buf.size(), val) :
-                                                  std::to_chars(buf.data(), buf.data() + buf.size(), val, format, precision);
-    IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
-    write(buf.data(), static_cast<size_t>(last - buf.data()));
+    const auto written =
+        round_trip_doubles_ ? base::to_chars(buf.span(), val) : base::to_chars(buf.span(), val, base::FloatFormat::General, precision);
+    IF_ASSERT_FAILED(written.has_value()) { return *this; }
+    write(written->data(), written->size());
 
     return *this;
 }
@@ -98,10 +96,10 @@ TextStream &TextStream::operator<<(double val) {
 TextStream &TextStream::operator<<(const int64_t val) {
     // ceil(log_10(2^63)) = 20 (+ sign)
     base::Array<char, 21> buf{};
-    const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
-    IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
+    const auto written = base::to_chars(buf.span(), val);
+    IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
-    write(buf.data(), static_cast<size_t>(last - buf.data()));
+    write(written->data(), written->size());
 
     return *this;
 }
@@ -109,10 +107,10 @@ TextStream &TextStream::operator<<(const int64_t val) {
 TextStream &TextStream::operator<<(const uint64_t val) {
     // ceil(log_10(2^64)) = 20
     base::Array<char, 20> buf{};
-    const auto [last, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), val);
-    IF_ASSERT_FAILED(ec == std::errc{}) { return *this; }
+    const auto written = base::to_chars(buf.span(), val);
+    IF_ASSERT_FAILED(written.has_value()) { return *this; }
 
-    write(buf.data(), static_cast<size_t>(last - buf.data()));
+    write(written->data(), written->size());
 
     return *this;
 }

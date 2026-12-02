@@ -58,6 +58,6 @@ private:
     mutable EngineAudio *audio_ = nullptr;
     mutable void (*audio_deleter_)(EngineAudio *) = nullptr;
     struct Impl;
-    base::Box<Impl> impl_;
+    mutable base::Box<Impl> impl_;
 };
 } // namespace music

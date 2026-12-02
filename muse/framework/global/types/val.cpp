@@ -22,11 +22,10 @@
 #include "val.h"
 
 #include <cctype>
-#include <charconv>
 #include <limits>
 #include <string_view>
 
-#include <base/array.h>
+#include <base/charconv.h>
 #include <base/utility.h>
 
 #include "log.h"
@@ -40,17 +39,17 @@ ValMapBox::ValMapBox() : ptr(base::make_box<ValMap>()) {}
 
 ValMapBox ValMapBox::from_map(const ValMap &map) {
     ValMapBox box;
-    *box.ptr = map;
+    **box.ptr = map;
     return box;
 }
 
-ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? base::make_box<ValMap>(*other.ptr) : base::make_box<ValMap>()) {}
+ValMapBox::ValMapBox(const ValMapBox &other) : ptr(other.ptr ? base::make_box<ValMap>(**other.ptr) : base::make_box<ValMap>()) {}
 
 ValMapBox::ValMapBox(ValMapBox &&) noexcept = default;
 
 ValMapBox &ValMapBox::operator=(const ValMapBox &other) {
     if (this != &other) {
-        ptr = other.ptr ? base::make_box<ValMap>(*other.ptr) : base::make_box<ValMap>();
+        ptr = other.ptr ? base::make_box<ValMap>(**other.ptr) : base::make_box<ValMap>();
     }
     return *this;
 }
@@ -61,7 +60,7 @@ ValMapBox::~ValMapBox() = default;
 
 const ValMap &ValMapBox::get() const {
     static const ValMap empty;
-    return ptr ? *ptr : empty;
+    return ptr ? **ptr : empty;
 }
 
 bool ValMapBox::operator==(const ValMapBox &other) const { return get() == other.get(); }
@@ -213,46 +212,27 @@ double Val::to_double() const {
 float Val::to_float() const { return static_cast<float>(to_double()); }
 
 static std::string double_to_string(double n, int prec = 6) {
-    std::string s;
-    base::Array<char, 64> stack_buf{};
-    auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
-    if (ec == std::errc{}) {
-        s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
-    } else if (ec == std::errc::value_too_large) {
-        size_t cap = 512;
-        while (true) {
-            s.resize(cap);
-            auto [heap_last, heap_ec] = std::to_chars(s.data(), s.data() + s.size(), n, std::chars_format::fixed, prec);
-            if (heap_ec == std::errc{}) {
-                s.resize(static_cast<size_t>(heap_last - s.data()));
-                break;
-            }
-            if (heap_ec != std::errc::value_too_large) {
-                return {};
-            }
-            cap *= 2;
-        }
-    } else {
+    if (prec < 0) {
+        return {};
+    }
+    base::StrBuf out;
+    base::append_chars(out, n, base::FloatFormat::Fixed, prec);
+    base::StrView s = out.view();
+    if (s.empty()) {
         return {};
     }
 
     // remove extra '0'
-    size_t corrected_idx = s.size() - 1;
-    if (s.find('.') != std::string::npos && s.back() == '0') {
-        for (int i = static_cast<int>(s.size() - 1); i > 0; --i) {
-            if (s.at(i) != '0') {
-                corrected_idx = i;
-                break;
-            }
+    if (s.contains('.') && s.back() == '0') {
+        while (s.size() > 1 && s.back() == '0') {
+            s.remove_suffix(1);
         }
     }
-
-    if (s.at(corrected_idx) == '.') {
-        --corrected_idx;
+    if (s.size() > 1 && s.back() == '.') {
+        s.remove_suffix(1);
     }
 
-    s.resize(corrected_idx + 1);
-    return s;
+    return std::string(s.data(), s.size());
 }
 
 std::optional<std::string> Val::do_to_string() const {
@@ -612,11 +592,11 @@ bool ValJson::split_top_level(base::StrView str, base::Vec<base::StrView> &out) 
     return true;
 }
 
-size_t ValJson::top_level_colon(base::StrView str) {
+base::Optional<base::usize> ValJson::top_level_colon(base::StrView str) {
     int depth = 0;
     bool in_string = false;
     bool escaped = false;
-    for (size_t i = 0; i < str.size(); ++i) {
+    for (base::usize i = 0; i < str.size(); ++i) {
         const char c = str[i];
         if (skip_quoted(in_string, escaped, c)) {
             continue;
@@ -625,14 +605,14 @@ size_t ValJson::top_level_colon(base::StrView str) {
             ++depth;
         } else if (c == ']' || c == '}') {
             if (depth == 0) {
-                return base::StrView::npos;
+                return base::nullopt;
             }
             --depth;
         } else if (c == ':' && depth == 0) {
             return i;
         }
     }
-    return base::StrView::npos;
+    return base::nullopt;
 }
 
 base::Optional<Val> ValJson::parse_value(base::StrView token) {
@@ -744,12 +724,12 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
     ValMap result;
     for (const base::StrView part : parts) {
         const base::StrView entry = trim(part);
-        const size_t colon = top_level_colon(entry);
-        if (colon == base::StrView::npos) {
+        const auto colon = top_level_colon(entry);
+        if (!colon) {
             return false;
         }
 
-        const base::StrView raw_key = trim(entry.substr(0, colon));
+        const base::StrView raw_key = trim(entry.substr(0, *colon));
         if (raw_key.empty()) {
             return false;
         }
@@ -764,7 +744,7 @@ bool ValJson::parse_map(base::StrView str, ValMap &map) {
             key.assign(raw_key.data(), raw_key.size());
         }
 
-        auto value = parse_value(entry.substr(colon + 1));
+        auto value = parse_value(entry.substr(*colon + 1));
         if (!value) {
             return false;
         }

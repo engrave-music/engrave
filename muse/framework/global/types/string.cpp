@@ -31,6 +31,7 @@
 
 #include <base/algo.h>
 #include <base/array.h>
+#include <base/charconv.h>
 #include <base/fmt.h>
 #include <base/utility.h>
 #include <base/vec.h>
@@ -86,8 +87,12 @@ static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, u
         return false;
     }
 
-    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), mag, base);
-    return (ec == std::errc{}) && (ptr == sv.data() + sv.size());
+    const auto parsed = base::from_chars<unsigned long long>(base::StrView(sv.data(), sv.size()), base);
+    if (!parsed) {
+        return false;
+    }
+    mag = *parsed;
+    return true;
 }
 
 static int to_int_helper(std::string_view sv, bool *ok, int base) {
@@ -161,24 +166,32 @@ static double to_double_helper(std::string_view sv, bool *ok) {
         return 0.0;
     }
 
-    std::chars_format fmt = std::chars_format::general;
-    if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') &&
-        (std::isxdigit(static_cast<unsigned char>(sv[2])) ||
-         (sv[2] == '.' && sv.size() >= 4 && std::isxdigit(static_cast<unsigned char>(sv[3]))))) {
-        fmt = std::chars_format::hex;
+    const bool is_hex = sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') &&
+                        (std::isxdigit(static_cast<unsigned char>(sv[2])) ||
+                         (sv[2] == '.' && sv.size() >= 4 && std::isxdigit(static_cast<unsigned char>(sv[3]))));
+    if (is_hex) {
         sv.remove_prefix(2);
+        double v = 0.0;
+        const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v, std::chars_format::hex);
+        const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
+        if (ok) {
+            *ok = my_ok;
+        }
+        if (!my_ok) {
+            return 0.0;
+        }
+        return negative ? -v : v;
     }
 
-    double v = 0.0;
-    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v, fmt);
-    const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
+    const auto parsed = base::from_chars_prefix<double>(base::StrView(sv.data(), sv.size()));
+    const bool my_ok = parsed.is_ok();
     if (ok) {
         *ok = my_ok;
     }
     if (!my_ok) {
         return 0.0;
     }
-    return negative ? -v : v;
+    return negative ? -parsed->value : parsed->value;
 }
 
 static void ltrim_helper(std::u16string &s) {
@@ -372,7 +385,7 @@ bool String::is_equal_ignore_case(const String &s) const noexcept {
         return false;
     }
 
-    return base::equal(a.begin(), a.end(), b.begin(),
+    return base::equal(a.begin(), a.end(), b.begin(), b.end(),
                        [](const char16_t c1, const char16_t c2) { return Char::to_lower(c1) == Char::to_lower(c2); });
 }
 
@@ -1095,14 +1108,9 @@ unsigned int String::to_u_int(bool *ok, int base) const {
 String String::number(int n, int base) {
     IF_ASSERT_FAILED(base >= 2 && base <= 36) { base = 10; }
     base::Array<char, 34> buf{};
-    std::to_chars_result res{};
-    if (base == 16) {
-        res = std::to_chars(buf.data(), buf.data() + buf.size(), static_cast<unsigned int>(n), 16);
-    } else {
-        res = std::to_chars(buf.data(), buf.data() + buf.size(), n, base);
-    }
-    IF_ASSERT_FAILED(res.ec == std::errc{}) { return {}; }
-    return from_ascii(buf.data(), static_cast<size_t>(res.ptr - buf.data()));
+    const auto written = base == 16 ? base::to_chars(buf.span(), static_cast<unsigned int>(n), 16) : base::to_chars(buf.span(), n, base);
+    IF_ASSERT_FAILED(written.has_value()) { return {}; }
+    return from_ascii(written->data(), written->size());
 }
 
 String String::number(int64_t n) {
@@ -1116,56 +1124,32 @@ String String::number(size_t n) {
 }
 
 String String::number(double n, int prec) {
-    std::string s;
-    base::Array<char, 64> stack_buf{};
-    auto [last, ec] = std::to_chars(stack_buf.data(), stack_buf.data() + stack_buf.size(), n, std::chars_format::fixed, prec);
-    if (ec == std::errc{}) {
-        s.assign(stack_buf.data(), static_cast<size_t>(last - stack_buf.data()));
-    } else if (ec == std::errc::value_too_large) {
-        size_t cap = 512;
-        while (true) {
-            s.resize(cap);
-            auto [heap_last, heap_ec] = std::to_chars(s.data(), s.data() + s.size(), n, std::chars_format::fixed, prec);
-            if (heap_ec == std::errc{}) {
-                s.resize(static_cast<size_t>(heap_last - s.data()));
-                break;
-            }
-            if (heap_ec != std::errc::value_too_large) {
-                return {};
-            }
-            cap *= 2;
-        }
-    } else {
+    if (prec < 0) {
+        return {};
+    }
+    base::StrBuf out;
+    base::append_chars(out, n, base::FloatFormat::Fixed, prec);
+    base::StrView s = out.view();
+    if (s.empty()) {
         return {};
     }
 
-    size_t corrected_idx = s.size() - 1;
-
     // remove extra '0'
-    auto pos = s.find('.');
-    if (pos != std::string::npos) {
-        if (s.back() == '0') {
-            for (int i = static_cast<int>(s.size() - 1); i > 0; --i) {
-                if (s.at(i) != '0') {
-                    corrected_idx = i;
-                    break;
-                }
-            }
+    if (s.contains('.') && s.back() == '0') {
+        while (s.size() > 1 && s.back() == '0') {
+            s.remove_suffix(1);
         }
     }
-
-    if (s.at(corrected_idx) == '.') {
-        --corrected_idx;
+    if (s.size() > 1 && s.back() == '.') {
+        s.remove_suffix(1);
     }
 
     // remove extra '-'
-    const char *cs = s.c_str();
-    if (corrected_idx == 1 && std::strncmp(cs, "-0", 2) == 0) {
-        ++cs;
-        --corrected_idx;
+    if (s == "-0") {
+        s.remove_prefix(1);
     }
 
-    return from_ascii(cs, corrected_idx + 1);
+    return from_ascii(s.data(), s.size());
 }
 
 float String::to_float(bool *ok) const { return static_cast<float>(to_double(ok)); }

@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include <base/box.h>
+#include <base/optional.h>
 #include <base/thread.h>
 #include <base/utility.h>
 
@@ -37,7 +38,7 @@ struct RuntimeFontsEngine {
     // The caller has already checked ownership and prepared the new engine.
     // Replacing the engine drops every upstream cached face, so replacements
     // and reactivations cannot keep using the old face.
-    void set_engine(base::Box<muse::draw::FontsEngine> engine) noexcept { engine_ = base::move(engine); }
+    void set_engine(base::Optional<base::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = base::move(engine); }
 
     // The render cache is optional (FontRenderCache is a no-op without a
     // directory); forward it so a caller can opt in.
@@ -46,13 +47,13 @@ struct RuntimeFontsEngine {
         if (!engine_) {
             throw std::runtime_error("Runtime font engine is not initialized");
         }
-        engine_->set_render_cache_dir_path(path, revision);
+        (*engine_)->set_render_cache_dir_path(path, revision);
     }
 
     void clear_loaded_faces() {
         owner_.check();
         if (engine_) {
-            engine_->clear_loaded_faces();
+            (*engine_)->clear_loaded_faces();
         }
     }
 
@@ -98,11 +99,11 @@ private:
         if (!engine_) {
             throw std::runtime_error("Runtime font engine is not initialized");
         }
-        return engine_.get();
+        return engine_->get();
     }
 
     const RuntimeFontsOwner &owner_;
     std::shared_ptr<void> cache_store_;
-    base::Box<muse::draw::FontsEngine> engine_;
+    base::Optional<base::Box<muse::draw::FontsEngine>> engine_;
 };
 } // namespace music

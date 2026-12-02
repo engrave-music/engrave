@@ -57,7 +57,8 @@ OpCase property_case(std::string name, std::string fixture, std::string type, st
         .fixture = std::move(fixture),
         .make =
             [shared, type, property, value, match = std::move(match)](Document &document) {
-                shared->target = find_id(document, type, match);
+                shared->target =
+                    find_id(document, type, match ? base::Optional<muse::FnRef<bool(const EngravingObject &)>>(match) : base::nullopt);
                 const base::String prop_name(property.data(), property.size());
                 if (value) return Batch{base::Vec<Op>::of(Op{SetProperty{shared->target, prop_name, *value}})};
                 return Batch{base::Vec<Op>::of(Op{ResetProperty{shared->target, prop_name}})};

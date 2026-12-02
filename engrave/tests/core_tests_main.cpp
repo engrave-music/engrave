@@ -53,11 +53,12 @@ CoreTestEnv &core_env() {
     return env;
 }
 
-void CoreTestEnv::set_engine(base::Box<engrave::Engine> replacement) {
+void CoreTestEnv::set_engine(base::Optional<base::Box<engrave::Engine>> replacement) {
     describe_anchor.reset();
-    engine = base::move(replacement);
-    handles_test::g_engine = engine.get();
-    read_test::g_engine = engine.get();
+    engine_storage = base::move(replacement);
+    engine = engine_storage ? engine_storage->get() : nullptr;
+    handles_test::g_engine = engine;
+    read_test::g_engine = engine;
 }
 
 engrave::Document &CoreTestEnv::ensure_describe_anchor() {
@@ -72,7 +73,7 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
         }
         describe_anchor = base::move(*opened);
     }
-    return *describe_anchor;
+    return **describe_anchor;
 }
 
 } // namespace engrave::test
@@ -153,6 +154,6 @@ int main(int argc, char **argv) {
 
     const int result = RUN_ALL_TESTS();
 
-    env.set_engine(nullptr);
+    env.set_engine(base::nullopt);
     return result;
 }

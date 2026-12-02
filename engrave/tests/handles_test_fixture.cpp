@@ -104,17 +104,17 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
     return nullptr;
 }
 
-base::Box<engrave::Document> open_path(const std::filesystem::path &path) {
+base::Optional<base::Box<engrave::Document>> open_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
     auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
-base::Box<engrave::Document> open_text(std::string_view text, engrave::OpenOptions options) {
+base::Optional<base::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options) {
     auto document = g_engine->open(as_bytes(text), options);
     EXPECT_TRUE(document) << document.error().message.c_str();
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
 std::string export_mscz(engrave::Document &document) {
@@ -151,12 +151,12 @@ std::string export_mscx(engrave::Document &document, int excerpt_id) {
 }
 
 /// The snapshot path: write the score and read it back into a new document.
-base::Box<engrave::Document> reopen(engrave::Document &document) {
+base::Optional<base::Box<engrave::Document>> reopen(engrave::Document &document) {
     const std::string mscz = export_mscz(document);
-    if (mscz.empty()) return nullptr;
+    if (mscz.empty()) return base::nullopt;
     auto copy = g_engine->open(as_bytes(mscz));
     EXPECT_TRUE(copy) << copy.error().message.c_str();
-    return copy ? base::move(*copy) : nullptr;
+    return copy ? base::Optional<base::Box<engrave::Document>>(base::move(*copy)) : base::nullopt;
 }
 
 /// A corpus file with one of these extensions (any, when none is given).
@@ -347,7 +347,7 @@ void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, con
 }
 
 /// The first corpus score that has an element of this type with an id.
-base::Box<engrave::Document> open_with(ElementType type) {
+base::Optional<base::Box<engrave::Document>> open_with(ElementType type) {
     for (const auto &path : g_corpus) {
         if (!written_by_engine(path)) continue;
         const auto u8 = path.generic_u8string();
@@ -355,7 +355,7 @@ base::Box<engrave::Document> open_with(ElementType type) {
         if (!document) continue;
         if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return base::move(*document);
     }
-    return nullptr;
+    return base::nullopt;
 }
 
 void expect_inv(engrave::Document &document) {
@@ -440,7 +440,7 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
     auto reloaded = reopen(document);
     if (!reloaded) return;
     muse::BTreeMap<ElementId, std::string> after;
-    for (EngravingObject *object : engrave::document_objects(master_of(*reloaded))) {
+    for (EngravingObject *object : engrave::document_objects(master_of(**reloaded))) {
         if (object->eid().is_valid()) after.emplace(engine_id(*object), object_name(*object));
     }
     for (const auto &[id, entry] : probed) {
@@ -459,18 +459,18 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-base::Box<engrave::Document> created_types_document(muse::HashSet<std::string> &types) {
+base::Optional<base::Box<engrave::Document>> created_types_document(muse::HashSet<std::string> &types) {
     auto created = g_engine->create_document({.template_id = "Treble_Clef"});
     if (!created) {
         ADD_FAILURE() << "the Treble_Clef template: " << created.error().message.c_str();
-        return nullptr;
+        return base::nullopt;
     }
     base::Box<engrave::Document> document = base::move(*created);
     engrave::Document &doc = *document;
     const auto outline = doc.outline();
     if (!outline || outline->measures.empty() || outline->parts.empty()) {
         ADD_FAILURE() << "the Treble_Clef template has no measure or no part";
-        return nullptr;
+        return base::nullopt;
     }
     const ElementId first_measure = outline->measures.front().id;
     const ElementId first_part = outline->parts.front().id;
@@ -573,13 +573,13 @@ CraftedInput crafted_input() {
         if (extension != ".musicxml" && extension != ".mxl" && extension != ".mid") continue;
         auto document = open_path(path);
         if (!document) continue;
-        MasterScore &master = master_of(*document);
+        MasterScore &master = master_of(**document);
         if (master.excerpts().empty()) music::generate_score_excerpts(&master);
         engrave::assign_missing_ids(master);
-        std::string written = export_mscx(*document);
+        std::string written = export_mscx(**document);
         if (written.find("version=\"5.00\"") == std::string::npos) continue;
         input.master = std::move(written);
-        if (!master.excerpts().empty()) input.excerpt = export_mscx(*document, 0);
+        if (!master.excerpts().empty()) input.excerpt = export_mscx(**document, 0);
         return input;
     }
     return input;
@@ -635,7 +635,7 @@ muse::BTreeMap<std::string, std::string> id_types(const std::string &text) {
     muse::BTreeMap<std::string, std::string> types;
     auto document = open_text(text);
     if (!document) return types;
-    for (const engrave::LiveId &entry : engrave::live_ids(master_of(*document))) {
+    for (const engrave::LiveId &entry : engrave::live_ids(master_of(**document))) {
         types.emplace(to_std(engrave::to_string(entry.id)), object_name(*entry.object));
     }
     return types;
@@ -654,26 +654,26 @@ bool warned_about(engrave::Document &document, std::string_view text) {
 bool reader_sees_duplicate(const std::string &text) {
     auto document = open_text(text);
     if (!document) return false;
-    return master_of(*document).eid_register()->repairs().duplicate > 0;
+    return master_of(**document).eid_register()->repairs().duplicate > 0;
 }
 
 void expect_repaired(const std::string &text) {
     auto document = open_text(text);
     ASSERT_TRUE(document);
-    MasterScore &master = master_of(*document);
+    MasterScore &master = master_of(**document);
     // If the reader keeps both elements it repairs the duplicate; if it rebuilds one of
     // them, there is nothing left to repair and the register is consistent either way.
     const bool repaired = master.eid_register()->repairs().any();
-    if (repaired) EXPECT_TRUE(warned_about(*document, "shared an id"));
+    if (repaired) EXPECT_TRUE(warned_about(**document, "shared an id"));
     EXPECT_FALSE(engrave::live_ids(master).empty());
-    expect_inv(*document);
+    expect_inv(**document);
 
     // The repaired score is usable: it saves and comes back with the same ids.
-    const auto before = element_map(*document);
-    auto reloaded = reopen(*document);
+    const auto before = element_map(**document);
+    auto reloaded = reopen(**document);
     if (reloaded) {
-        EXPECT_EQ(element_map(*reloaded), before);
-        expect_inv(*reloaded);
+        EXPECT_EQ(element_map(**reloaded), before);
+        expect_inv(**reloaded);
     }
 
     // A caller that cannot accept the repair asks for strict ids instead.

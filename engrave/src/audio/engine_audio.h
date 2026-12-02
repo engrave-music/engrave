@@ -60,7 +60,9 @@ struct EngineAudio {
 
     struct State;
 
-    State &state() const { return *state_; }
+    State &state() { return *state_; }
+
+    const State &state() const { return *state_; }
 
 private:
     base::Box<State> state_;
@@ -261,7 +263,7 @@ struct PreparedAudioRender {
     base::usize synth_track_count() const noexcept;
 
     struct Impl;
-    base::Box<Impl> impl;
+    base::Optional<base::Box<Impl>> impl;
 };
 
 // Owner thread. Everything that reads the score or loads SoundFonts: excerpt
@@ -281,7 +283,8 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 // follow export_score_audio(); a callback exception is rethrown after cleanup.
 // encoder_factory is the export_score_audio() test seam.
 AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrView output_path, muse::UniqueFn<bool() const> cancelled,
-                                     muse::FnRef<EncoderFactory> encoder_factory = {}, bool remove_on_encoder_failure = true);
+                                     base::Optional<muse::FnRef<EncoderFactory>> encoder_factory = base::nullopt,
+                                     bool remove_on_encoder_failure = true);
 
 // One playable track for score_audio_tracks. `id` is the raw score identity
 // (muse::ID hex string / muse::String); the public trackId is this entry's

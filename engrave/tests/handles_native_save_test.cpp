@@ -100,13 +100,13 @@ TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
     xml.replace(xml.find("<frets>4</frets>"), 16, "<frets>7</frets><visible>0</visible>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *box = to_f_box(master.first());
     ASSERT_EQ(box->el().size(), 2u);
     EXPECT_EQ(to_fret_diagram(box->el().front())->frets(), 7);
     EXPECT_FALSE(box->el().front()->visible());
     expect_no_layout(master);
-    const auto saved = document->export_score({.format = engrave::Format::MSCX});
+    const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     auto reopened = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCX});
     ASSERT_TRUE(reopened);
@@ -115,10 +115,11 @@ TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
     EXPECT_EQ(to_fret_diagram(copy_box->el().front())->frets(), 7);
     EXPECT_FALSE(copy_box->el().front()->visible());
     ASSERT_TRUE(
-        document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{0}}})}));
+        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{0}}})}));
     const auto children = box->el();
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{2}}},
-                                                           engrave::Op{engrave::SetStyle{base::nullopt, "capoPosition", base::i64{2}}})}));
+    ASSERT_TRUE(
+        (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{base::nullopt, "displayCapoChords", base::i64{2}}},
+                                                      engrave::Op{engrave::SetStyle{base::nullopt, "capoPosition", base::i64{2}}})}));
     EXPECT_EQ(box->el(), children);
     ASSERT_EQ(box->el().size(), 2u);
     EXPECT_EQ(to_fret_diagram(box->el().front())->frets(), 7);
@@ -130,26 +131,26 @@ TEST(NativeSave, S13HiddenFBoxHarmonyDoesNotPaintItsOldLabel) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *box = to_f_box(master.first());
     auto *diagram = to_fret_diagram(box->el().front());
     const auto label_id = engine_id(*diagram->harmony());
-    ASSERT_TRUE(
-        document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{label_id, "color", engrave::Color{255, 0, 0, 255}}})}));
-    auto before = document->render({.format = engrave::RenderFormat::SVG});
+    ASSERT_TRUE((*document)->edit(
+        {base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{label_id, "color", engrave::Color{255, 0, 0, 255}}})}));
+    auto before = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(before);
     ASSERT_NE(text_of(before->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
     const engrave::Address at = engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
         engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", false}},
         engrave::Op{engrave::Add{at, "Harmony",
                                  base::Vec<base::Pair<base::String, engrave::Value>>::of(
                                      base::Pair<base::String, engrave::Value>{"text", base::String("Dm")})}})}));
-    auto hidden = document->render({.format = engrave::RenderFormat::SVG});
+    auto hidden = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(hidden);
     EXPECT_EQ(text_of(hidden->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", true}})}));
-    auto visible = document->render({.format = engrave::RenderFormat::SVG});
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{engine_id(*diagram), "visible", true}})}));
+    auto visible = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(visible);
     EXPECT_NE(text_of(visible->pages.front()).find("rgb(100%, 0%, 0%)"), std::string::npos);
 }
@@ -159,13 +160,13 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
     for (bool type_first : {false, true}) {
         auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
         ASSERT_TRUE(document);
-        auto &master = master_of(*document);
+        auto &master = master_of(**document);
         const engrave::Address at =
             engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
         using Prop = base::Pair<base::String, engrave::Value>;
         auto props = base::Vec<Prop>::of(Prop{"text", base::String("1")}, Prop{"harmonyType", base::i64{2}});
         if (type_first) std::reverse(props.begin(), props.end());
-        const auto added = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
+        const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
         ASSERT_TRUE(added) << added.error().message.c_str();
         ASSERT_FALSE(added->rejection);
         ASSERT_EQ(added->ops.front().created.size(), 1u);
@@ -180,7 +181,7 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
         EXPECT_TRUE(harmony->is_realizable());
         EXPECT_EQ(harmony->display_name(), u"1");
         expect_no_layout(master);
-        const auto saved = document->export_score({.format = engrave::Format::MSCX});
+        const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCX});
         ASSERT_TRUE(reopened);
@@ -205,18 +206,18 @@ TEST(NativeSave, S13EmptyHarmonyCreationIsRejectedBeforePublication) {
     for (const Props &props : cases) {
         auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
         ASSERT_TRUE(document);
-        auto &master = master_of(*document);
-        const auto before = native_captures(*document);
+        auto &master = master_of(**document);
+        const auto before = native_captures(**document);
         const engrave::Address at =
             engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-        const auto added = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
+        const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{at, "Harmony", props}})});
         ASSERT_FALSE(added);
         EXPECT_EQ(added.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-        const auto harmonies = document->query({.types = base::Vec<base::String>::of("Harmony")});
+        const auto harmonies = (*document)->query({.types = base::Vec<base::String>::of("Harmony")});
         ASSERT_TRUE(harmonies);
         EXPECT_EQ(harmonies->total, 4u);
-        EXPECT_EQ(document->revision(), 1u);
-        EXPECT_EQ(native_captures(*document), before);
+        EXPECT_EQ((*document)->revision(), 1u);
+        EXPECT_EQ(native_captures(**document), before);
         expect_no_layout(master);
     }
 }
@@ -225,7 +226,7 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     ASSERT_TRUE(master.first()->is_f_box());
     FBox *box = to_f_box(master.first());
     ASSERT_NE(box, nullptr);
@@ -238,14 +239,14 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     EXPECT_FALSE(box->needs_rebuild());
     expect_no_layout(master);
     const engrave::Address at = engrave::SegmentAddress{.measure = engine_id(*master.first_measure()), .tick = {0, 1}, .kind = "ChordRest"};
-    const auto added = document->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{
+    const auto added = (*document)->edit({base::Vec<engrave::Op>::of(engrave::Op{engrave::Add{
         at, "Harmony",
         base::Vec<base::Pair<base::String, engrave::Value>>::of(base::Pair<base::String, engrave::Value>{"text", base::String("Dm")})}})});
     ASSERT_TRUE(added) << added.error().message.c_str();
     EXPECT_EQ(names(*box), (std::vector<std::string>{"C", "Dm", "G"}));
     EXPECT_FALSE(box->needs_rebuild());
     expect_no_layout(master);
-    const auto saved = document->export_score({.format = engrave::Format::MSCX});
+    const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     auto reopened = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCX});
     ASSERT_TRUE(reopened);
@@ -269,7 +270,7 @@ TEST(NativeSave, S13KeepsAuthoredOffsetAndGraceOrderCold) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/layout-scratch.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     Chord *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_NE(chord, nullptr);
     ASSERT_EQ(chord->grace_notes().size(), 3u);
@@ -280,13 +281,13 @@ TEST(NativeSave, S13KeepsAuthoredOffsetAndGraceOrderCold) {
     ASSERT_NE(note->accidental(), nullptr);
     EXPECT_EQ(note->accidental()->stacking_order_offset(), 20);
     EXPECT_EQ(note->user_dot_position(), DirectionV::DOWN);
-    const auto cold = native_captures(*document);
+    const auto cold = native_captures(**document);
     expect_no_layout(master);
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     EXPECT_EQ(note->accidental()->stacking_order_offset(), 20);
     EXPECT_EQ(note->accidental()->ldata()->stacking_order_offset, 0);
     EXPECT_EQ(note->user_dot_position(), DirectionV::DOWN);
-    EXPECT_EQ(cold, native_captures(*document));
+    EXPECT_EQ(cold, native_captures(**document));
     Chord *removed = chord->grace_notes()[1];
     chord->remove(removed);
     EXPECT_EQ(chord->grace_notes()[0]->grace_index(), 0u);
@@ -309,11 +310,11 @@ TEST(NativeSave, S13TwoRendersPreserveSourceBytes) {
         SCOPED_TRACE(name);
         auto document = open_path(g_source_root / "tests/data/inputs" / name);
         ASSERT_TRUE(document);
-        const auto before = native_captures(*document);
-        expect_no_layout(master_of(*document));
+        const auto before = native_captures(**document);
+        expect_no_layout(master_of(**document));
         for (int pass = 0; pass < 2; ++pass) {
-            ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-            EXPECT_EQ(before, native_captures(*document));
+            ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+            EXPECT_EQ(before, native_captures(**document));
         }
     }
 }
@@ -351,8 +352,8 @@ TEST(NativeSave, TestModeKeepsAuthoredOverridesAndOmitsGeometry) {
 <Segment><subtype>0</subtype><offset x="2" y="1"/><off2 x="-1" y="0.5"/></Segment></Pedal>
 </SpannerMap></Score></museScore>)");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    const auto cold = native_captures(*document);
+    auto &master = master_of(**document);
+    const auto cold = native_captures(**document);
     expect_no_layout(master);
     const auto &xml = cold.begin()->second;
     for (const auto authored : {"<minDistance>3.25</minDistance>", "<y1>-3.25</y1>", "<y2>-2.5</y2>", "<y1>1.25</y1>", "<y2>2.75</y2>",
@@ -360,14 +361,14 @@ TEST(NativeSave, TestModeKeepsAuthoredOverridesAndOmitsGeometry) {
         EXPECT_NE(xml.find(authored), std::string::npos) << authored;
     auto copy = open_text(xml);
     ASSERT_TRUE(copy);
-    const auto &spanners = master_of(*copy).spanner_map().map();
+    const auto &spanners = master_of(**copy).spanner_map().map();
     auto slur = std::ranges::find_if(spanners, [](const auto &entry) { return entry.second->is_slur(); });
     ASSERT_NE(slur, spanners.end());
     const auto *distance = slur->second->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT}, Pid::MIN_DISTANCE);
     ASSERT_NE(distance, nullptr);
     EXPECT_DOUBLE_EQ(distance->value.value<Spatium>().val(), 3.25);
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-    const auto warm = native_captures(*document);
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+    const auto warm = native_captures(**document);
     EXPECT_EQ(cold, warm);
     for (const auto &[key, saved] : warm) {
         EXPECT_EQ(saved.find("<l1>"), std::string::npos) << key;
@@ -418,7 +419,7 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
             ASSERT_NE(fragment, nullptr);
             EXPECT_EQ(fragment->value.value<PairF>(), PairF(-3.25, -2.5));
         };
-        auto &master = master_of(*document);
+        auto &master = master_of(**document);
         check(master);
         auto bend = engrave::resolve(master, *engrave::element_id_from_string("H_H"));
         auto tapping = engrave::resolve(master, *engrave::element_id_from_string("T_T"));
@@ -427,17 +428,17 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         EXPECT_EQ(to_tapping(tapping->object)->half_slur_above(), nullptr);
         EXPECT_EQ(to_tapping(tapping->object)->half_slur_below(), nullptr);
         expect_no_layout(master);
-        const auto cold = native_captures(*document);
+        const auto cold = native_captures(**document);
         expect_no_layout(master);
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-            const auto saved = document->export_score({.format = format});
+            const auto saved = (*document)->export_score({.format = format});
             ASSERT_TRUE(saved);
             auto copy = g_engine->open(saved->as_span(), {.format = format});
             ASSERT_TRUE(copy);
             check(master_of(**copy));
         }
-        ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-        EXPECT_EQ(cold, native_captures(*document));
+        ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+        EXPECT_EQ(cold, native_captures(**document));
         const auto *hold = to_guitar_bend(bend->object)->hold_line();
         ASSERT_NE(hold, nullptr);
         EXPECT_EQ(hold->get_property(Pid::COLOR).value<muse::draw::Color>(), muse::draw::Color(100, 50, 25));
@@ -450,25 +451,25 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         for (const auto show : {GuitarBendShowHoldLine::HIDE, GuitarBendShowHoldLine::SHOW}) {
             auto bend = engrave::resolve(master, *engrave::element_id_from_string("H_H"));
             ASSERT_TRUE(bend);
-            ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(
+            ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
                 engrave::Op{engrave::SetProperty{engine_id(*bend->object), "bendShowHoldLine", base::i64(show)}})}));
             master.style().set(Sid::LH_TAPPING_SHOW_ITEMS_TAB,
                                int(show == GuitarBendShowHoldLine::HIDE ? LHTappingShowItems::SYMBOL : LHTappingShowItems::HALF_SLUR));
             master.set_layout_all();
-            const auto edited = native_captures(*document);
-            ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-            EXPECT_EQ(edited, native_captures(*document));
+            const auto edited = native_captures(**document);
+            ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+            EXPECT_EQ(edited, native_captures(**document));
             check(master);
             master.layout_data_store()->clear();
-            EXPECT_EQ(edited, native_captures(*document));
-            ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-            EXPECT_EQ(edited, native_captures(*document));
+            EXPECT_EQ(edited, native_captures(**document));
+            ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+            EXPECT_EQ(edited, native_captures(**document));
         }
         master.first_measure()->next_measure()->mstaves()[0]->set_stemless(false);
         master.set_layout_all();
-        const auto stems = native_captures(*document);
-        ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-        EXPECT_EQ(stems, native_captures(*document));
+        const auto stems = native_captures(**document);
+        ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+        EXPECT_EQ(stems, native_captures(**document));
         check(master);
     }
 }
@@ -482,17 +483,17 @@ TEST(NativeSave, AuthoredHoldWidthReachesDrawingAfterRecreation) {
         while ((pos = input.find("<play>0</play>", pos)) != std::string::npos) input.replace(pos, 14, "<play>1</play>");
         auto document = open_text(input);
         ASSERT_TRUE(document);
-        auto &master = master_of(*document);
-        const auto cold = native_captures(*document);
+        auto &master = master_of(**document);
+        const auto cold = native_captures(**document);
         auto reopened = open_text(cold.begin()->second);
         ASSERT_TRUE(reopened);
-        const auto bend = engrave::resolve(master_of(*reopened), *engrave::element_id_from_string("H_H"));
+        const auto bend = engrave::resolve(master_of(**reopened), *engrave::element_id_from_string("H_H"));
         ASSERT_TRUE(bend);
         const auto *play = to_guitar_bend(bend->object)->authored_overrides.find({AuthoredChildRole::HOLD_LINE}, Pid::PLAY);
         ASSERT_NE(play, nullptr);
         EXPECT_TRUE(play->value.to_bool());
         for (int cycle = 0; cycle < 2; ++cycle) {
-            const auto rendered = document->render({.format = engrave::RenderFormat::SVG});
+            const auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
             ASSERT_TRUE(rendered);
             const auto svg = text_of(rendered->pages.front());
             const auto color = svg.find("stroke=\"rgb(39.215686%, 19.607843%, 9.803922%)\"");
@@ -500,7 +501,7 @@ TEST(NativeSave, AuthoredHoldWidthReachesDrawingAfterRecreation) {
             const auto path = svg.rfind("<path", color);
             ASSERT_NE(path, std::string::npos);
             EXPECT_NE(svg.substr(path, color - path).find(std::string("stroke-width=\"") + stroke + "\""), std::string::npos);
-            EXPECT_EQ(cold, native_captures(*document));
+            EXPECT_EQ(cold, native_captures(**document));
             master.layout_data_store()->clear();
         }
     }
@@ -518,7 +519,7 @@ TEST(NativeSave, EmptyTupletChordWritesRestWithoutCreatingSourceObjects) {
 <Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord><endTuplet/>
 <Rest><dots>1</dots><durationType>half</durationType></Rest></voice></Measure></Staff></Score></museScore>)");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto found = engrave::resolve(master, *engrave::element_id_from_string("C_C"));
     ASSERT_TRUE(found && found->object->is_chord());
     auto *chord = to_chord(found->object);
@@ -526,7 +527,7 @@ TEST(NativeSave, EmptyTupletChordWritesRestWithoutCreatingSourceObjects) {
     const auto members = chord->tuplet()->elements();
     const auto children = chord->segment()->children();
     const auto handles = master.eid_register()->size();
-    const auto saved = document->export_score({.format = engrave::Format::MSCX});
+    const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     EXPECT_EQ(chord->tuplet()->elements(), members);
     EXPECT_EQ(chord->segment()->children(), children);
@@ -559,7 +560,7 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
             ADD_FAILURE() << "native property units read layout";
             return nullptr;
         }
-    } probe(&master_of(*document));
+    } probe(&master_of(**document));
 
     probe.set_visible(false);
     muse::io::Buffer buffer;
@@ -574,7 +575,7 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
 
     struct Frame : VBox {
         explicit Frame(Score *score) : VBox(score) {}
@@ -602,20 +603,20 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     });
     expect_no_layout(master);
     frame->guard = true;
-    const auto cold = native_captures(*document);
+    const auto cold = native_captures(**document);
     frame->guard = false;
     expect_no_layout(master);
     EXPECT_NE(cold.begin()->second.find("<size w=\"2\" h=\"1\""), std::string::npos);
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     frame->guard = true;
-    EXPECT_EQ(cold, native_captures(*document));
+    EXPECT_EQ(cold, native_captures(**document));
     frame->guard = false;
 }
 
 TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
     auto document = open_path(g_source_root / "engrave/tests/data/write470/excerpts.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     const auto check = [](MasterScore &score, bool standalone) {
         for (const auto id : {"I_I", "NB_NB"}) {
             if (standalone && std::string_view(id) == "I_I") continue;
@@ -629,7 +630,7 @@ TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
     };
     check(master, false);
     expect_no_layout(master);
-    const auto cold = native_captures(*document, true);
+    const auto cold = native_captures(**document, true);
     expect_no_layout(master);
     for (auto *score : native_scores(master)) {
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
@@ -637,7 +638,7 @@ TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
                 engrave::ExportOptions options{.format = format, .native_version = version};
                 if (!score->is_master()) options.score.excerpt = engine_id(*score);
                 options.capture.max_bytes = 1024 * 1024;
-                const auto output = document->export_score(options);
+                const auto output = (*document)->export_score(options);
                 ASSERT_TRUE(output) << output.error().message.c_str();
                 expect_no_layout(master);
                 auto reopened = g_engine->open(output->as_span(), {.format = format});
@@ -648,10 +649,10 @@ TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
         }
     }
     for (auto *score : native_scores(master)) {
-        ASSERT_TRUE(document->render({.score = score->is_master() ? engrave::ScoreSel{} : engrave::ScoreSel{engine_id(*score)},
-                                      .format = engrave::RenderFormat::SVG}));
+        ASSERT_TRUE((*document)->render({.score = score->is_master() ? engrave::ScoreSel{} : engrave::ScoreSel{engine_id(*score)},
+                                         .format = engrave::RenderFormat::SVG}));
     }
-    EXPECT_EQ(cold, native_captures(*document, true));
+    EXPECT_EQ(cold, native_captures(**document, true));
     check(master, false);
 }
 
@@ -659,11 +660,11 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
     using namespace mu::engraving;
     auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto note = engrave::resolve(master, *engrave::element_id_from_string("NB_NB"));
     ASSERT_TRUE(note && note->object->is_note());
-    ASSERT_TRUE(document->render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(
         engrave::Op{engrave::SetProperty{engine_id(*note->object), "color", engrave::Color{200, 10, 20, 255}}})}));
     const auto check = [&] {
         for (auto *selected : native_scores(master)) {
@@ -673,7 +674,7 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
                 std::vector<std::pair<uint64_t, uint64_t>> counts;
                 for (auto *score : native_scores(master))
                     counts.emplace_back(score->layout_state.whole_count, score->layout_state.range_count);
-                const auto saved = document->export_score(options);
+                const auto saved = (*document)->export_score(options);
                 ASSERT_TRUE(saved);
                 size_t index = 0;
                 for (auto *score : native_scores(master)) {
@@ -711,12 +712,12 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
                 }
             }
         }
-        const auto cold = native_captures(*document);
+        const auto cold = native_captures(**document);
         for (auto *score : native_scores(master)) {
-            ASSERT_TRUE(document->render({.score = score->is_master() ? engrave::ScoreSel{} : engrave::ScoreSel{engine_id(*score)},
-                                          .format = engrave::RenderFormat::SVG}));
+            ASSERT_TRUE((*document)->render({.score = score->is_master() ? engrave::ScoreSel{} : engrave::ScoreSel{engine_id(*score)},
+                                             .format = engrave::RenderFormat::SVG}));
         }
-        EXPECT_EQ(cold, native_captures(*document));
+        EXPECT_EQ(cold, native_captures(**document));
     };
     EXPECT_EQ(to_note(note->object)->color(), muse::draw::Color(200, 10, 20, 255));
     const auto original = engrave::resolve(master, *engrave::element_id_from_string("I_I"));
@@ -726,16 +727,16 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
     auto mmr_document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
     ASSERT_TRUE(mmr_document);
     for (bool enabled : {false, true, false, true}) {
-        auto &mmr = master_of(*mmr_document);
+        auto &mmr = master_of(**mmr_document);
         mmr.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, enabled);
         mmr.set_layout_all();
         const auto whole = mmr.layout_state.whole_count;
         const auto range = mmr.layout_state.range_count;
-        const auto cold = native_captures(*mmr_document);
+        const auto cold = native_captures(**mmr_document);
         EXPECT_EQ(mmr.layout_state.whole_count, whole);
         EXPECT_EQ(mmr.layout_state.range_count, range);
-        ASSERT_TRUE(mmr_document->render({.format = engrave::RenderFormat::SVG}));
-        EXPECT_EQ(cold, native_captures(*mmr_document));
+        ASSERT_TRUE((*mmr_document)->render({.format = engrave::RenderFormat::SVG}));
+        EXPECT_EQ(cold, native_captures(**mmr_document));
         EXPECT_EQ(cold.begin()->second.find("<multiMeasureRest>"), std::string::npos);
     }
 }

@@ -60,9 +60,8 @@ EID parse_note_eid(base::StrView text) {
         if (!is_base64_char(c)) throw std::invalid_argument("Malformed note id characters");
     }
     if (separators != 1) throw std::invalid_argument("Malformed note id separator");
-    const base::usize separator = text.find('_');
-    if (separator == base::StrView::npos || separator == 0 || separator + 1 == text.size())
-        throw std::invalid_argument("Malformed note id fields");
+    const auto separator = text.find('_');
+    if (!separator || *separator == 0 || *separator + 1 == text.size()) throw std::invalid_argument("Malformed note id fields");
 
     const EID eid = EID::from_std_string(text);
     // from_std_string accepts non-canonical base64 such as leading zero digits;

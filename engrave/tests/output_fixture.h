@@ -5,6 +5,7 @@
 #pragma once
 
 #include <base/box.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/vec.h>
@@ -14,7 +15,9 @@
 
 namespace music::test {
 
-extern base::Box<engrave::Engine> g_engine;
+extern base::Optional<base::Box<engrave::Engine>> g_engine_storage;
+extern engrave::Engine *g_engine;
+void set_engine(base::Optional<base::Box<engrave::Engine>> replacement);
 extern base::Vec<base::String> g_corpus;
 extern base::Vec<base::String> g_soundfonts;
 extern base::Vec<base::String> g_retained_for_cleanup;

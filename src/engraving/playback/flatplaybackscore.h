@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include <base/optional.h>
+
 #include "../types/types.h"
 #include "global/fn.h"
 #include "global/unique_fn.h"
@@ -27,7 +29,7 @@ struct PlaybackScore {
     muse::mpe::TrackEvents &track(const InstrumentTrackId &id);
     const muse::mpe::TrackEvents *find(const InstrumentTrackId &id) const;
     // Drains nontrivial owners before freeing buffers. If a poll throws, finish cleanup and rethrow.
-    void release(muse::FnRef<void()> checkpoint = {});
+    void release(base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt);
 };
 
 //! Builds an export snapshot on the score's owner thread.
@@ -46,6 +48,7 @@ struct PlaybackScoreBuilder {
     // is then discarded. charge_bytes, when set, receives incremental flat-store buffer growth in bytes as
     // tracks and buffers expand and may throw to enforce working-memory budgets. Throws muse::mpe::StoreLimit
     // when a buffer would leave the uint32 format. An empty score gives an empty store
-    PlaybackScore build(Score *score, muse::FnRef<void()> checkpoint = {}, muse::FnRef<void(std::uint64_t)> charge_bytes = {}) const;
+    PlaybackScore build(Score *score, base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt,
+                        base::Optional<muse::FnRef<void(std::uint64_t)>> charge_bytes = base::nullopt) const;
 };
 } // namespace mu::engraving

@@ -3084,7 +3084,7 @@ muse::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t tra
                 continue;
             }
 
-            if (staff_accepted(*staff)) {
+            if ((*staff_accepted)(*staff)) {
                 result.insert(idx);
             }
         }

@@ -108,13 +108,13 @@ std::filesystem::path fixture(std::string_view name) {
     return {};
 }
 
-base::Box<engrave::Document> open(std::string_view name) {
+base::Optional<base::Box<engrave::Document>> open(std::string_view name) {
     const std::filesystem::path path = fixture(name);
     EXPECT_FALSE(path.empty()) << name << " is not in the corpus";
     const std::string p = utf8_path(path);
     auto document = g_engine->open(base::StrView(p.data(), p.size()));
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
 template <typename... Ops>
@@ -139,21 +139,21 @@ std::string native_source(engrave::Document &document) {
 TEST(Checkpoint, RestoresSourceAndIdsBeforeNativeSave) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto before = native_source(*document);
+    const auto before = native_source(**document);
     std::vector<ElementId> ids;
-    for (const auto &entry : engrave::live_ids(engrave::harness::master_of(*document))) ids.push_back(entry.id);
-    ASSERT_TRUE(document->checkpoint("before"));
-    const auto outline = document->outline();
+    for (const auto &entry : engrave::live_ids(engrave::harness::master_of(**document))) ids.push_back(entry.id);
+    ASSERT_TRUE((*document)->checkpoint("before"));
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
-    ASSERT_TRUE(document->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 2})));
-    ASSERT_TRUE(document->restore_checkpoint("before"));
-    EXPECT_EQ(native_source(*document), before);
+    ASSERT_TRUE((*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 2})));
+    ASSERT_TRUE((*document)->restore_checkpoint("before"));
+    EXPECT_EQ(native_source(**document), before);
     std::vector<ElementId> restored_ids;
-    for (const auto &entry : engrave::live_ids(engrave::harness::master_of(*document))) restored_ids.push_back(entry.id);
+    for (const auto &entry : engrave::live_ids(engrave::harness::master_of(**document))) restored_ids.push_back(entry.id);
     EXPECT_EQ(restored_ids, ids);
-    for (const auto *score : engrave::harness::master_of(*document).score_list())
+    for (const auto *score : engrave::harness::master_of(**document).score_list())
         EXPECT_EQ(score->layout_state.whole_count + score->layout_state.range_count, 0u);
-    auto saved = document->export_score({.format = engrave::Format::MSCZ});
+    auto saved = (*document)->export_score({.format = engrave::Format::MSCZ});
     ASSERT_TRUE(saved) << saved.error().message.c_str();
     auto reopened = g_engine->open(saved->as_span());
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
@@ -186,39 +186,39 @@ TEST(Checkpoint, RestoresGoldenSourceBytesExactly) {
 TEST(Checkpoint, LimitRefusalKeepsExistingCheckpoint) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto before = native_source(*document);
-    ASSERT_TRUE(document->checkpoint("before"));
-    auto &state = engrave::DocumentAccess::impl(*document);
+    const auto before = native_source(**document);
+    ASSERT_TRUE((*document)->checkpoint("before"));
+    auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 1;
-    const auto rejected = document->checkpoint("before");
+    const auto rejected = (*document)->checkpoint("before");
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::RESOURCE_LIMIT);
-    const auto note = find_id(*document, "Note");
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
-    ASSERT_TRUE(document->restore_checkpoint("before"));
-    EXPECT_EQ(native_source(*document), before);
+    const auto note = find_id(**document, "Note");
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+    ASSERT_TRUE((*document)->restore_checkpoint("before"));
+    EXPECT_EQ(native_source(**document), before);
 }
 
 TEST(Checkpoint, CancelsDuringSerializationAndKeepsOriginalCheckpoint) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto revision = document->revision();
-    const auto before = document->export_score({.format = engrave::Format::MSCX});
+    const auto revision = (*document)->revision();
+    const auto before = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(before);
-    ASSERT_TRUE(document->checkpoint("before"));
+    ASSERT_TRUE((*document)->checkpoint("before"));
     int polls = 0;
-    const auto rejected = document->checkpoint("before", [&] { return ++polls == 64; });
+    const auto rejected = (*document)->checkpoint("before", [&] { return ++polls == 64; });
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::CANCELLED);
     EXPECT_FALSE(rejected.error().poisoned);
     EXPECT_EQ(polls, 64);
-    EXPECT_EQ(document->revision(), revision);
-    const auto after_cancel = document->export_score({.format = engrave::Format::MSCX});
+    EXPECT_EQ((*document)->revision(), revision);
+    const auto after_cancel = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(after_cancel);
     EXPECT_EQ(*after_cancel, *before);
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{find_id(*document, "Note"), "color", Color{255, 0, 0}})));
-    ASSERT_TRUE(document->restore_checkpoint("before"));
-    const auto after_restore = document->export_score({.format = engrave::Format::MSCX});
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{find_id(**document, "Note"), "color", Color{255, 0, 0}})));
+    ASSERT_TRUE((*document)->restore_checkpoint("before"));
+    const auto after_restore = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(after_restore);
     EXPECT_EQ(*after_restore, *before);
 }
@@ -226,24 +226,24 @@ TEST(Checkpoint, CancelsDuringSerializationAndKeepsOriginalCheckpoint) {
 TEST(Checkpoint, StopsBeforeCompletingAnOversizedCapture) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(48 * 1024, '&'));
-    auto &state = engrave::DocumentAccess::impl(*document);
-    const auto revision = document->revision();
+    auto &state = engrave::DocumentAccess::impl(**document);
+    const auto revision = (*document)->revision();
     state.checkpoint_byte_limit = 64 * 1024;
     int limited_polls = 0;
-    const auto rejected = document->checkpoint("large", [&] {
+    const auto rejected = (*document)->checkpoint("large", [&] {
         ++limited_polls;
         return false;
     });
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_FALSE(rejected.error().poisoned);
-    EXPECT_EQ(document->revision(), revision);
+    EXPECT_EQ((*document)->revision(), revision);
     EXPECT_TRUE(state.checkpoints.empty());
     state.checkpoint_byte_limit = 1024 * 1024;
     int full_polls = 0;
-    ASSERT_TRUE(document->checkpoint("large", [&] {
+    ASSERT_TRUE((*document)->checkpoint("large", [&] {
         ++full_polls;
         return false;
     }));
@@ -254,20 +254,20 @@ TEST(Checkpoint, StopsBeforeCompletingAnOversizedCapture) {
 TEST(Checkpoint, LargeTextCaptureStopsOnLimitAndCancellation) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto added = document->edit(batch_of(engrave::AddText{engrave::RelativePosition{}, "staff", "seed"}));
+    const auto added = (*document)->edit(batch_of(engrave::AddText{engrave::RelativePosition{}, "staff", "seed"}));
     ASSERT_TRUE(added && !added->rejection);
     ASSERT_TRUE(added->ops.front().created.front());
     const auto id = *added->ops.front().created.front();
-    const auto item = engrave::resolve(engrave::harness::master_of(*document), id);
+    const auto item = engrave::resolve(engrave::harness::master_of(**document), id);
     ASSERT_TRUE(item && item->object->is_text_base());
     std::u16string text(2 * 1024 * 1024, u'a');
     for (std::size_t i = 1023; i < text.size(); i += 1024) text[i] = u'\n';
     mu::engraving::to_text_base(item->object)->set_xml_text(muse::String(std::u16string_view(text)));
 
-    auto &state = engrave::DocumentAccess::impl(*document);
+    auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 64 * 1024;
     int refused_at = 0;
-    const auto too_large = document->checkpoint("text", [&] {
+    const auto too_large = (*document)->checkpoint("text", [&] {
         ++refused_at;
         return false;
     });
@@ -277,12 +277,12 @@ TEST(Checkpoint, LargeTextCaptureStopsOnLimitAndCancellation) {
 
     state.checkpoint_byte_limit = 8 * 1024 * 1024;
     int polls = 0;
-    const auto stopped = document->checkpoint("text", [&] { return ++polls == refused_at + 20; });
+    const auto stopped = (*document)->checkpoint("text", [&] { return ++polls == refused_at + 20; });
     ASSERT_FALSE(stopped);
     EXPECT_EQ(stopped.error().code, ErrorCode::CANCELLED);
     EXPECT_TRUE(state.checkpoints.empty());
     polls = 0;
-    ASSERT_TRUE(document->checkpoint("text", [&] {
+    ASSERT_TRUE((*document)->checkpoint("text", [&] {
         ++polls;
         return false;
     }));
@@ -292,30 +292,30 @@ TEST(Checkpoint, LargeTextCaptureStopsOnLimitAndCancellation) {
 TEST(Checkpoint, ReplacingANameNearTheLimitReusesItsSpace) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto &state = engrave::DocumentAccess::impl(*document);
+    const auto &state = engrave::DocumentAccess::impl(**document);
     const auto baseline = state.capture_snapshot();
     ASSERT_TRUE(baseline);
     const std::string name(state.checkpoint_byte_limit - 3 * baseline->byte_count, 'x');
     const base::StrView name_sv(name.data(), name.size());
-    ASSERT_TRUE(document->checkpoint(name_sv));
-    ASSERT_TRUE(document->checkpoint("other"));
-    const auto note = find_id(*document, "Note");
-    const auto original = property(*document, note, "color");
+    ASSERT_TRUE((*document)->checkpoint(name_sv));
+    ASSERT_TRUE((*document)->checkpoint("other"));
+    const auto note = find_id(**document, "Note");
+    const auto original = property(**document, note, "color");
     const engrave::Value red = Color{255, 0, 0};
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", red})));
-    ASSERT_TRUE(document->checkpoint(name_sv));
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", red})));
+    ASSERT_TRUE((*document)->checkpoint(name_sv));
     EXPECT_EQ(state.checkpoints.size(), 2u);
-    ASSERT_TRUE(document->restore_checkpoint("other"));
-    EXPECT_EQ(property(*document, note, "color"), original);
-    ASSERT_TRUE(document->restore_checkpoint(name_sv));
-    EXPECT_EQ(property(*document, note, "color"), red);
+    ASSERT_TRUE((*document)->restore_checkpoint("other"));
+    EXPECT_EQ(property(**document, note, "color"), original);
+    ASSERT_TRUE((*document)->restore_checkpoint(name_sv));
+    EXPECT_EQ(property(**document, note, "color"), red);
 }
 
 TEST(Checkpoint, TempoTimelineCanExhaustTheBudgetBeforeSerialization) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
-    auto &state = engrave::DocumentAccess::impl(*document);
+    auto &master = engrave::harness::master_of(**document);
+    auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 64 * 1024;
     mu::engraving::TempoValues tempo;
     for (int tick = 0; tick < 4096; ++tick) tempo.emplace_back(tick, 2.0 + (tick % 2));
@@ -323,7 +323,7 @@ TEST(Checkpoint, TempoTimelineCanExhaustTheBudgetBeforeSerialization) {
     timeline.rebuild(tempo, {});
     master.set_tempo_timeline_override(std::move(timeline));
     int polls = 0;
-    const auto result = document->checkpoint("timeline", [&] {
+    const auto result = (*document)->checkpoint("timeline", [&] {
         ++polls;
         return false;
     });
@@ -338,26 +338,26 @@ TEST(Checkpoint, CompactXmlPreservesWhitespaceInPublicMscx) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     const engrave::RelativePosition at{};
-    const auto added = document->edit(batch_of(engrave::AddText{at, "staff", "  first  line\nsecond  "},
-                                               engrave::AddText{at, "lyrics_odd", "  lyric  one\nlyric  two  "},
-                                               engrave::Add{at, "Harmony", base::Vec<Prop>::of(Prop{"text", base::String("no chord")})}));
+    const auto added = (*document)->edit(
+        batch_of(engrave::AddText{at, "staff", "  first  line\nsecond  "}, engrave::AddText{at, "lyrics_odd", "  lyric  one\nlyric  two  "},
+                 engrave::Add{at, "Harmony", base::Vec<Prop>::of(Prop{"text", base::String("no chord")})}));
     ASSERT_TRUE(added && !added->rejection) << (added ? added->rejection->error.message.c_str() : added.error().message.c_str());
     ASSERT_TRUE(added->ops[2].created.front());
-    const auto harmony = engrave::resolve(engrave::harness::master_of(*document), *added->ops[2].created.front());
+    const auto harmony = engrave::resolve(engrave::harness::master_of(**document), *added->ops[2].created.front());
     ASSERT_TRUE(harmony && harmony->object->is_harmony());
     auto *symbol = mu::engraving::to_harmony(harmony->object);
     ASSERT_FALSE(symbol->chords().empty());
     symbol->chords().front()->set_text_name(u"  chord  one\nchord  two  ");
     const engrave::ExportOptions mscx{.format = engrave::Format::MSCX};
-    const auto before = document->export_score(mscx);
+    const auto before = (*document)->export_score(mscx);
     ASSERT_TRUE(before);
     const std::string_view xml(reinterpret_cast<const char *>(before->data()), before->size());
     EXPECT_TRUE(xml.contains("<text>  first  line<br/>second  </text>"));
     EXPECT_TRUE(xml.contains("<text>  lyric  one<br/>lyric  two  </text>"));
     EXPECT_TRUE(xml.contains("<name>  chord  one\nchord  two  </name>"));
-    ASSERT_TRUE(document->checkpoint("whitespace"));
-    ASSERT_TRUE(document->restore_checkpoint("whitespace"));
-    const auto after = document->export_score(mscx);
+    ASSERT_TRUE((*document)->checkpoint("whitespace"));
+    ASSERT_TRUE((*document)->restore_checkpoint("whitespace"));
+    const auto after = (*document)->export_score(mscx);
     ASSERT_TRUE(after);
     EXPECT_EQ(*after, *before);
 }
@@ -365,46 +365,46 @@ TEST(Checkpoint, CompactXmlPreservesWhitespaceInPublicMscx) {
 TEST(EditAtomic, CancelledEmptyBatchLeavesTheRevisionUnchanged) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     for (const auto mode : {engrave::EditMode::Atomic, engrave::EditMode::Prefix}) {
-        const auto result = document->edit({}, engrave::EditOptions{.mode = mode, .cancelled = [] { return true; }});
+        const auto result = (*document)->edit({}, engrave::EditOptions{.mode = mode, .cancelled = [] { return true; }});
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, ErrorCode::CANCELLED);
-        EXPECT_EQ(document->revision(), revision);
+        EXPECT_EQ((*document)->revision(), revision);
     }
 }
 
 TEST(Checkpoint, RestoresRuntimeTempoForPlayback) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     mu::engraving::TempoTimeline timeline;
     timeline.rebuild(mu::engraving::TempoValues{{0, 3.0}}, {});
     timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
     master.set_tempo_timeline_override(timeline);
-    ASSERT_TRUE(document->checkpoint("tempo"));
+    ASSERT_TRUE((*document)->checkpoint("tempo"));
     master.set_tempo_timeline_override(std::nullopt);
-    ASSERT_TRUE(document->restore_checkpoint("tempo"));
+    ASSERT_TRUE((*document)->restore_checkpoint("tempo"));
     // Four quarter notes at 4.5 beats per second last eight ninths of a second.
-    EXPECT_DOUBLE_EQ(engrave::harness::master_of(*document).tempo_timeline().utick2utime(1920), 8.0 / 9.0);
+    EXPECT_DOUBLE_EQ(engrave::harness::master_of(**document).tempo_timeline().utick2utime(1920), 8.0 / 9.0);
 }
 
 TEST(Checkpoint, InternalRestoreRecoversRevisionWithoutNamedStorage) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &state = engrave::DocumentAccess::impl(*document);
+    auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 0;
-    const auto before = native_source(*document);
-    const auto revision = document->revision();
+    const auto before = native_source(**document);
+    const auto revision = (*document)->revision();
     const auto snapshot = state.capture_snapshot();
     ASSERT_TRUE(snapshot) << snapshot.error().message.c_str();
-    const auto note = find_id(*document, "Note");
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
-    ASSERT_GT(document->revision(), revision);
+    const auto note = find_id(**document, "Note");
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+    ASSERT_GT((*document)->revision(), revision);
     ASSERT_TRUE(state.restore_snapshot(*snapshot, false));
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(native_source(*document), before);
-    const auto missing = document->restore_checkpoint("before");
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ(native_source(**document), before);
+    const auto missing = (*document)->restore_checkpoint("before");
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().code, ErrorCode::NOT_FOUND);
 }
@@ -412,14 +412,14 @@ TEST(Checkpoint, InternalRestoreRecoversRevisionWithoutNamedStorage) {
 TEST(Checkpoint, PreservesSubToleranceAuthoredOffset) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto note = find_id(*document, "Note");
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "offset", engrave::Point{0.00005, -0.00003}})));
-    const auto before = native_source(*document);
-    ASSERT_TRUE(document->checkpoint("small offset"));
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "offset", engrave::Point{2.0, 3.0}})));
-    ASSERT_TRUE(document->restore_checkpoint("small offset"));
-    EXPECT_EQ(std::get<engrave::Point>(property(*document, note, "offset")), (engrave::Point{0.00005, -0.00003}));
-    EXPECT_EQ(native_source(*document), before);
+    const auto note = find_id(**document, "Note");
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "offset", engrave::Point{0.00005, -0.00003}})));
+    const auto before = native_source(**document);
+    ASSERT_TRUE((*document)->checkpoint("small offset"));
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "offset", engrave::Point{2.0, 3.0}})));
+    ASSERT_TRUE((*document)->restore_checkpoint("small offset"));
+    EXPECT_EQ(std::get<engrave::Point>(property(**document, note, "offset")), (engrave::Point{0.00005, -0.00003}));
+    EXPECT_EQ(native_source(**document), before);
 }
 
 TEST(Checkpoint, RestoresSnapshotAbovePublicImportLimit) {
@@ -434,90 +434,91 @@ TEST(Checkpoint, RestoresSnapshotAbovePublicImportLimit) {
         random ^= random << 5;
         value = alphabet[random & 63];
     }
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     master.meta_tags()[u"large metadata"] = muse::String::from_std_string(payload);
-    ASSERT_TRUE(document->checkpoint("large"));
-    ASSERT_GT(engrave::DocumentAccess::impl(*document).checkpoints.front().snapshot.bytes.size(), 8u * 1024 * 1024);
+    ASSERT_TRUE((*document)->checkpoint("large"));
+    ASSERT_GT(engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot.bytes.size(), 8u * 1024 * 1024);
     master.meta_tags()[u"large metadata"] = u"changed";
-    ASSERT_TRUE(document->restore_checkpoint("large"));
-    EXPECT_TRUE(engrave::harness::master_of(*document).meta_tags().at(u"large metadata").to_std_string() == payload);
+    ASSERT_TRUE((*document)->restore_checkpoint("large"));
+    EXPECT_TRUE(engrave::harness::master_of(**document).meta_tags().at(u"large metadata").to_std_string() == payload);
 }
 
 TEST(Edit, RepeatedKeySignatureKeepsRevisionAndSource) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     const auto first = outline->measures.front().id;
-    ASSERT_TRUE(document->edit(batch_of(engrave::SetKeySig{first, 2, base::nullopt})));
-    const auto before = native_source(*document);
-    const auto revision = document->revision();
-    ASSERT_TRUE(document->edit(batch_of(engrave::SetKeySig{first, 2, base::nullopt})));
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(native_source(*document), before);
+    ASSERT_TRUE((*document)->edit(batch_of(engrave::SetKeySig{first, 2, base::nullopt})));
+    const auto before = native_source(**document);
+    const auto revision = (*document)->revision();
+    ASSERT_TRUE((*document)->edit(batch_of(engrave::SetKeySig{first, 2, base::nullopt})));
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ(native_source(**document), before);
 }
 
 TEST(Edit, TupletAcrossNewBarRejectsAndCommitsPrefix) {
     auto document = open("hairpins_and_repeats.mscx");
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     auto *measure = master.first_measure()->next_measure();
     ASSERT_NE(measure, nullptr);
     const auto tick = measure->tick();
     auto *chord = master.find_cr(tick, 0);
     ASSERT_NE(chord, nullptr);
     const auto chord_id = engrave::from_engine(chord->eid());
-    ASSERT_TRUE(document->edit(batch_of(engrave::AddTuplet{chord_id, chord_id, 3, 2})));
+    ASSERT_TRUE((*document)->edit(batch_of(engrave::AddTuplet{chord_id, chord_id, 3, 2})));
     chord = master.find_cr(tick, 0);
     auto *start = master.find_cr(master.first_measure()->tick(), 0);
     ASSERT_NE(start, nullptr);
     ASSERT_NE(chord, nullptr);
-    const auto added =
-        document->edit(batch_of(engrave::AddSpanner{"Slur", engrave::from_engine(start->eid()), engrave::from_engine(chord->eid()), {}}));
+    const auto added = (*document)->edit(
+        batch_of(engrave::AddSpanner{"Slur", engrave::from_engine(start->eid()), engrave::from_engine(chord->eid()), {}}));
     ASSERT_TRUE(added) << added.error().message.c_str();
     const auto slur_id = added->ops.front().created.front();
     ASSERT_TRUE(slur_id);
-    ASSERT_TRUE(document->edit(batch_of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{find_id(*document, "Part")})})));
+    ASSERT_TRUE(
+        (*document)->edit(batch_of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{find_id(**document, "Part")})})));
     const auto measure_id = engrave::from_engine(measure->eid());
-    const auto note = find_id(*document, "Note");
-    ASSERT_TRUE(document->checkpoint("prefix"));
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
-    const auto prefix = native_source(*document);
-    ASSERT_TRUE(document->restore_checkpoint("prefix"));
-    const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {3, 16}},
-                                                SetProperty{note, "color", Color{0, 0, 255}}));
+    const auto note = find_id(**document, "Note");
+    ASSERT_TRUE((*document)->checkpoint("prefix"));
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+    const auto prefix = native_source(**document);
+    ASSERT_TRUE((*document)->restore_checkpoint("prefix"));
+    const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {3, 16}},
+                                                   SetProperty{note, "color", Color{0, 0, 255}}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_TRUE(result->rejection);
     EXPECT_EQ(result->applied, 1u);
     EXPECT_EQ(result->rejection->op_index, 1u);
     EXPECT_EQ(result->rejection->error.code, ErrorCode::EDIT_REJECTED);
     EXPECT_FALSE(result->rejection->error.poisoned);
-    EXPECT_EQ(native_source(*document), prefix);
-    EXPECT_TRUE(document->page_count());
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{0, 255, 0}})));
+    EXPECT_EQ(native_source(**document), prefix);
+    EXPECT_TRUE((*document)->page_count());
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{0, 255, 0}})));
 }
 
 TEST(Edit, RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary) {
     for (bool at_end : {false, true}) {
         auto document = open("hairpins_and_repeats.mscx");
         ASSERT_TRUE(document);
-        auto &master = engrave::harness::master_of(*document);
-        ASSERT_TRUE(document->edit(batch_of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 16}})));
+        auto &master = engrave::harness::master_of(**document);
+        ASSERT_TRUE((*document)->edit(batch_of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 16}})));
         auto *measure = master.first_measure()->next_measure()->next_measure();
         ASSERT_NE(measure, nullptr);
-        const auto changed = document->edit(batch_of(engrave::SetTimeSig{engrave::from_engine(measure->eid()), {4, 4}}));
+        const auto changed = (*document)->edit(batch_of(engrave::SetTimeSig{engrave::from_engine(measure->eid()), {4, 4}}));
         ASSERT_TRUE(changed);
         ASSERT_FALSE(changed->rejection);
         measure = master.first_measure()->next_measure()->next_measure();
         const engrave::SegmentAddress at{
             engrave::from_engine(measure->eid()), 0, 0, {measure->tick().numerator(), measure->tick().denominator()}, "ChordRest"};
-        const auto entered = document->edit(batch_of(engrave::EnterNotes{at, {1, 2}, pitches_of(60)}));
+        const auto entered = (*document)->edit(batch_of(engrave::EnterNotes{at, {1, 2}, pitches_of(60)}));
         ASSERT_TRUE(entered) << entered.error().message.c_str();
         ASSERT_FALSE(entered->rejection);
         auto *chord = master.find_cr(measure->tick(), 0);
         ASSERT_NE(chord, nullptr);
         const auto chord_id = engrave::from_engine(chord->eid());
-        const auto tuplet = document->edit(batch_of(engrave::AddTuplet{chord_id, chord_id, 3, 2}));
+        const auto tuplet = (*document)->edit(batch_of(engrave::AddTuplet{chord_id, chord_id, 3, 2}));
         ASSERT_TRUE(tuplet);
         ASSERT_FALSE(tuplet->rejection);
         auto *signature = measure->first(mu::engraving::SegmentType::TIME_SIG)->element(0);
@@ -528,75 +529,75 @@ TEST(Edit, RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary) {
             master.end_cmd();
         }
         const auto signature_id = engrave::from_engine(signature->eid());
-        const auto note = find_id(*document, "Note");
-        ASSERT_TRUE(document->checkpoint("prefix"));
-        ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
-        const auto prefix = native_source(*document);
-        ASSERT_TRUE(document->restore_checkpoint("prefix"));
-        const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::Remove{signature_id}));
+        const auto note = find_id(**document, "Note");
+        ASSERT_TRUE((*document)->checkpoint("prefix"));
+        ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+        const auto prefix = native_source(**document);
+        ASSERT_TRUE((*document)->restore_checkpoint("prefix"));
+        const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::Remove{signature_id}));
         ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_TRUE(result->rejection);
         EXPECT_EQ(result->applied, 1u);
         EXPECT_EQ(result->rejection->op_index, 1u);
         EXPECT_EQ(result->rejection->error.code, ErrorCode::EDIT_REJECTED);
         EXPECT_FALSE(result->rejection->error.poisoned);
-        EXPECT_EQ(native_source(*document), prefix);
-        ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{0, 255, 0}})));
+        EXPECT_EQ(native_source(**document), prefix);
+        ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{0, 255, 0}})));
     }
 }
 
 TEST(Edit, NonrepresentableRewritePoisonsAndCheckpointRestoresExactBytes) {
     auto document = open("hairpins_and_repeats.mscx");
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     auto *measure = master.first_measure()->next_measure();
     const auto measure_id = engrave::from_engine(measure->eid());
     auto *start = master.find_cr(master.first_measure()->tick(), 0);
     auto *end = master.find_cr(measure->tick(), 0);
     ASSERT_TRUE(start && end);
     const auto added =
-        document->edit(batch_of(engrave::AddSpanner{"Slur", engrave::from_engine(start->eid()), engrave::from_engine(end->eid()), {}}));
+        (*document)->edit(batch_of(engrave::AddSpanner{"Slur", engrave::from_engine(start->eid()), engrave::from_engine(end->eid()), {}}));
     ASSERT_TRUE(added);
     const auto slur_id = added->ops.front().created.front();
     ASSERT_TRUE(slur_id);
-    const auto note = find_id(*document, "Note");
-    const auto before = native_source(*document);
-    ASSERT_TRUE(document->checkpoint("before"));
-    const auto failed = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {1, 5}}));
+    const auto note = find_id(**document, "Note");
+    const auto before = native_source(**document);
+    ASSERT_TRUE((*document)->checkpoint("before"));
+    const auto failed = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {1, 5}}));
     ASSERT_FALSE(failed);
     EXPECT_TRUE(failed.error().poisoned);
     EXPECT_EQ(failed.error().op_index, 1u);
     EXPECT_EQ(failed.error().applied_ops, base::Vec<base::usize>::of(base::usize{0}));
-    const auto blocked = document->edit({});
+    const auto blocked = (*document)->edit({});
     ASSERT_FALSE(blocked);
     EXPECT_EQ(blocked.error().code, ErrorCode::POISONED);
-    const auto save = document->export_score({.format = engrave::Format::MSCZ});
+    const auto save = (*document)->export_score({.format = engrave::Format::MSCZ});
     ASSERT_FALSE(save);
     EXPECT_EQ(save.error().code, ErrorCode::POISONED);
     const auto surviving = engrave::resolve(master, *slur_id);
     ASSERT_TRUE(surviving);
     EXPECT_EQ(mu::engraving::to_spanner(surviving->object)->end_element(), nullptr);
-    EXPECT_TRUE(document->query({.types = base::Vec<base::String>::of("Slur")}));
-    EXPECT_TRUE(document->page_count());
-    ASSERT_TRUE(document->restore_checkpoint("before"));
-    EXPECT_EQ(native_source(*document), before);
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+    EXPECT_TRUE((*document)->query({.types = base::Vec<base::String>::of("Slur")}));
+    EXPECT_TRUE((*document)->page_count());
+    ASSERT_TRUE((*document)->restore_checkpoint("before"));
+    EXPECT_EQ(native_source(**document), before);
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
 }
 
 TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) {
     auto document = open("linked_parts.mscx");
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     ASSERT_FALSE(master.excerpts().empty());
     auto &excerpt = *master.excerpts().front()->excerpt_score();
     const auto excerpt_id = engrave::from_engine(excerpt.eid());
-    const auto notes = document->query({.types = base::Vec<base::String>::of("Note")});
+    const auto notes = (*document)->query({.types = base::Vec<base::String>::of("Note")});
     ASSERT_TRUE(notes);
     const auto linked = std::ranges::find_if(notes->elements, [](const auto &note) { return note.links.size() > 1; });
     ASSERT_NE(linked, notes->elements.end());
     const auto note_id = linked->id;
     const auto links = linked->links;
-    const auto style = document->edit(
+    const auto style = (*document)->edit(
         batch_of(SetStyle{base::nullopt, "staffDistance", 9.25}, SetStyle{engrave::ScoreSel{excerpt_id}, "staffDistance", 11.75}));
     ASSERT_TRUE(style && !style->rejection);
     master.set_mscore_version(u"4.6.3");
@@ -609,24 +610,24 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
     master.set_tempo_timeline_override(std::move(timeline));
 
-    const auto before = native_source(*document);
+    const auto before = native_source(**document);
     const engrave::ExportOptions master_xml{.format = engrave::Format::MSCX};
     const engrave::ExportOptions excerpt_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{excerpt_id}};
-    const auto public_before = document->export_score(master_xml);
-    const auto excerpt_before = document->export_score(excerpt_xml);
+    const auto public_before = (*document)->export_score(master_xml);
+    const auto excerpt_before = (*document)->export_score(excerpt_xml);
     ASSERT_TRUE(public_before && excerpt_before);
-    const auto revision = document->revision();
-    const auto original_color = property(*document, note_id, "color");
-    ASSERT_TRUE(document->checkpoint("before"));
-    auto &state = engrave::DocumentAccess::impl(*document);
+    const auto revision = (*document)->revision();
+    const auto original_color = property(**document, note_id, "color");
+    ASSERT_TRUE((*document)->checkpoint("before"));
+    auto &state = engrave::DocumentAccess::impl(**document);
     ASSERT_EQ(state.checkpoints.size(), 1u);
     state.checkpoint_byte_limit = state.checkpoints.front().byte_count;
     const auto checkpoint_bytes = state.checkpoints.front().snapshot.bytes;
     const auto checkpoint_charge = state.checkpoints.front().byte_count;
 
     const auto result =
-        document->edit(batch_of(SetProperty{note_id, "color", Color{255, 0, 0}}, engrave::SetPitch{engrave::OpRef{0, 0}, 65}),
-                       engrave::EditOptions{.expected_revision = revision});
+        (*document)->edit(batch_of(SetProperty{note_id, "color", Color{255, 0, 0}}, engrave::SetPitch{engrave::OpRef{0, 0}, 65}),
+                          engrave::EditOptions{.expected_revision = revision});
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_TRUE(result->rejection);
     EXPECT_EQ(result->rejection->op_index, 1u);
@@ -638,23 +639,23 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     EXPECT_TRUE(result->removed.empty());
     EXPECT_TRUE(result->replaced.empty());
     EXPECT_EQ(result->revision, revision);
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(native_source(*document), before);
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ(native_source(**document), before);
     {
-        const auto public_after = document->export_score(master_xml);
-        const auto excerpt_after = document->export_score(excerpt_xml);
+        const auto public_after = (*document)->export_score(master_xml);
+        const auto excerpt_after = (*document)->export_score(excerpt_xml);
         ASSERT_TRUE(public_after && excerpt_after);
         EXPECT_EQ(*public_after, *public_before);
         EXPECT_EQ(*excerpt_after, *excerpt_before);
     }
-    EXPECT_EQ(property(*document, note_id, "color"), original_color);
-    for (const auto &id : links) EXPECT_TRUE(document->get(id));
-    const auto after_notes = document->query({.types = base::Vec<base::String>::of("Note")});
+    EXPECT_EQ(property(**document, note_id, "color"), original_color);
+    for (const auto &id : links) EXPECT_TRUE((*document)->get(id));
+    const auto after_notes = (*document)->query({.types = base::Vec<base::String>::of("Note")});
     ASSERT_TRUE(after_notes);
     const auto after = std::ranges::find(after_notes->elements, note_id, &engrave::ElementInfo::id);
     ASSERT_NE(after, after_notes->elements.end());
     EXPECT_EQ(after->links, links);
-    const auto &restored = engrave::harness::master_of(*document);
+    const auto &restored = engrave::harness::master_of(**document);
     ASSERT_FALSE(restored.excerpts().empty());
     const auto &restored_excerpt = *restored.excerpts().front()->excerpt_score();
     EXPECT_EQ(engrave::from_engine(restored_excerpt.eid()), excerpt_id);
@@ -670,17 +671,17 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     EXPECT_EQ(state.checkpoints.front().byte_count, checkpoint_charge);
     EXPECT_EQ(state.checkpoints.front().snapshot.bytes, checkpoint_bytes);
 
-    const auto committed = document->edit(batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}), engrave::EditOptions{});
+    const auto committed = (*document)->edit(batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}), engrave::EditOptions{});
     ASSERT_TRUE(committed) << committed.error().message.c_str();
     EXPECT_FALSE(committed->rejection);
     EXPECT_EQ(committed->applied, 1u);
-    EXPECT_EQ(document->revision(), revision + 1);
-    EXPECT_EQ(property(*document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
-    ASSERT_TRUE(document->restore_checkpoint("before"));
-    EXPECT_EQ(native_source(*document), before);
+    EXPECT_EQ((*document)->revision(), revision + 1);
+    EXPECT_EQ(property(**document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
+    ASSERT_TRUE((*document)->restore_checkpoint("before"));
+    EXPECT_EQ(native_source(**document), before);
     {
-        const auto public_restored = document->export_score(master_xml);
-        const auto excerpt_restored = document->export_score(excerpt_xml);
+        const auto public_restored = (*document)->export_score(master_xml);
+        const auto excerpt_restored = (*document)->export_score(excerpt_xml);
         ASSERT_TRUE(public_restored && excerpt_restored);
         EXPECT_EQ(*public_restored, *public_before);
         EXPECT_EQ(*excerpt_restored, *excerpt_before);
@@ -690,124 +691,124 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
 TEST(EditAtomic, CancelsDuringRollbackCaptureBeforeApplyingEdits) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     const auto measure_count = outline->measures.size();
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     int polls = 0;
     const Batch batch = batch_of(engrave::InsertMeasures{outline->measures.front().id, 1});
-    const auto rejected = document->edit(batch, engrave::EditOptions{.cancelled = [&] { return ++polls == 64; }});
+    const auto rejected = (*document)->edit(batch, engrave::EditOptions{.cancelled = [&] { return ++polls == 64; }});
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::CANCELLED);
     EXPECT_EQ(rejected.error().message, "snapshot capture cancelled");
     EXPECT_FALSE(rejected.error().poisoned);
     EXPECT_EQ(polls, 64);
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(document->outline()->measures.size(), measure_count);
-    ASSERT_TRUE(document->edit(batch, engrave::EditOptions{}));
-    EXPECT_EQ(document->revision(), revision + 1);
-    EXPECT_EQ(document->outline()->measures.size(), measure_count + 1);
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ((*document)->outline()->measures.size(), measure_count);
+    ASSERT_TRUE((*document)->edit(batch, engrave::EditOptions{}));
+    EXPECT_EQ((*document)->revision(), revision + 1);
+    EXPECT_EQ((*document)->outline()->measures.size(), measure_count + 1);
 }
 
 TEST(EditAtomic, RestoresAfterRejectionDuringMeasureRewrite) {
     auto document = open("hairpins_and_repeats.mscx");
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     auto *first = master.first_measure();
     auto *second = first->next_measure();
     const auto measure_id = engrave::from_engine(second->eid());
-    const auto slur = document->edit(batch_of(engrave::AddSpanner{"Slur",
-                                                                  engrave::from_engine(master.find_cr(first->tick(), 0)->eid()),
-                                                                  engrave::from_engine(master.find_cr(second->tick(), 0)->eid()),
-                                                                  {}}));
+    const auto slur = (*document)->edit(batch_of(engrave::AddSpanner{"Slur",
+                                                                     engrave::from_engine(master.find_cr(first->tick(), 0)->eid()),
+                                                                     engrave::from_engine(master.find_cr(second->tick(), 0)->eid()),
+                                                                     {}}));
     ASSERT_TRUE(slur);
     ASSERT_EQ(slur->applied, 1u);
     const auto slur_id = *slur->ops.front().created.front();
-    const auto before = native_source(*document);
-    const auto revision = document->revision();
+    const auto before = native_source(**document);
+    const auto revision = (*document)->revision();
 
-    const auto result = document->edit(batch_of(engrave::SetTimeSig{measure_id, {1, 5}}), engrave::EditOptions{});
+    const auto result = (*document)->edit(batch_of(engrave::SetTimeSig{measure_id, {1, 5}}), engrave::EditOptions{});
     ASSERT_TRUE(result) << result.error().message.c_str();
     ASSERT_TRUE(result->rejection);
     EXPECT_EQ(result->rejection->op_index, 0u);
     EXPECT_FALSE(result->rejection->error.poisoned);
     EXPECT_EQ(result->applied, 0u);
-    EXPECT_EQ(document->revision(), revision);
-    const auto restored = engrave::resolve(engrave::harness::master_of(*document), slur_id);
+    EXPECT_EQ((*document)->revision(), revision);
+    const auto restored = engrave::resolve(engrave::harness::master_of(**document), slur_id);
     ASSERT_TRUE(restored);
     const auto *endpoint = mu::engraving::to_spanner(restored->object)->end_element();
     ASSERT_NE(endpoint, nullptr);
     EXPECT_EQ(endpoint->tick(), (mu::engraving::Fraction{1, 1}));
-    EXPECT_EQ(native_source(*document), before);
+    EXPECT_EQ(native_source(**document), before);
 }
 
 TEST(EditAtomic, RestoresAfterCommitThrows) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     constexpr auto exhausted = std::numeric_limits<std::uint64_t>::max();
-    engrave::harness::master_of(*document).restore_source_revisions(exhausted, 10);
-    const auto before = native_source(*document);
-    const auto revision = document->revision();
-    const auto note = find_id(*document, "Note");
-    const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), engrave::EditOptions{});
+    engrave::harness::master_of(**document).restore_source_revisions(exhausted, 10);
+    const auto before = native_source(**document);
+    const auto revision = (*document)->revision();
+    const auto note = find_id(**document, "Note");
+    const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), engrave::EditOptions{});
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, ErrorCode::EDIT_REJECTED);
     EXPECT_FALSE(result.error().op_index);
     EXPECT_FALSE(result.error().poisoned);
     EXPECT_TRUE(result.error().applied_ops.empty());
-    EXPECT_EQ(document->revision(), revision);
-    const auto &restored = engrave::harness::master_of(*document);
+    EXPECT_EQ((*document)->revision(), revision);
+    const auto &restored = engrave::harness::master_of(**document);
     EXPECT_EQ(restored.source_revision(), exhausted);
     EXPECT_EQ(restored.saved_revision(), 10u);
-    EXPECT_EQ(native_source(*document), before);
+    EXPECT_EQ(native_source(**document), before);
 }
 
 TEST(EditAtomic, RejectsSnapshotLargerThanZipEntryLimitBeforeWriting) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
-    const auto outline = document->outline();
+    auto &master = engrave::harness::master_of(**document);
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     const auto measure_count = outline->measures.size();
     // The writer serializes each ampersand as five bytes of XML.
     master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     const auto source_revision = master.source_revision();
-    const auto result = document->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
+    const auto result = (*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_FALSE(result.error().poisoned);
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(engrave::harness::master_of(*document).source_revision(), source_revision);
-    EXPECT_EQ(document->outline()->measures.size(), measure_count);
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ(engrave::harness::master_of(**document).source_revision(), source_revision);
+    EXPECT_EQ((*document)->outline()->measures.size(), measure_count);
 }
 
 TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapshot) {
     auto document = open("linked_parts.mscx");
     ASSERT_TRUE(document);
-    auto &master = engrave::harness::master_of(*document);
+    auto &master = engrave::harness::master_of(**document);
     ASSERT_FALSE(master.excerpts().empty());
     auto &excerpt = *master.excerpts().front()->excerpt_score();
     const auto excerpt_id = engrave::from_engine(excerpt.eid());
-    const auto notes = document->query({.types = base::Vec<base::String>::of("Note")});
+    const auto notes = (*document)->query({.types = base::Vec<base::String>::of("Note")});
     ASSERT_TRUE(notes);
     const auto linked = std::ranges::find_if(notes->elements, [](const auto &note) { return note.links.size() > 1; });
     ASSERT_NE(linked, notes->elements.end());
     const auto note_id = linked->id;
     const auto first_measure_id = engrave::from_engine(master.first_measure()->eid());
 
-    const auto before = native_source(*document);
+    const auto before = native_source(**document);
     const engrave::ExportOptions master_xml{.format = engrave::Format::MSCX};
     const engrave::ExportOptions excerpt_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{excerpt_id}};
-    const auto public_before = document->export_score(master_xml);
-    const auto excerpt_before = document->export_score(excerpt_xml);
+    const auto public_before = (*document)->export_score(master_xml);
+    const auto excerpt_before = (*document)->export_score(excerpt_xml);
     ASSERT_TRUE(public_before && excerpt_before);
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     const auto source_revision = master.source_revision();
-    const auto original_color = property(*document, note_id, "color");
+    const auto original_color = property(**document, note_id, "color");
 
     // Mutates linked note color, master & excerpt styles, and adds a line break before failing on OpRef.
-    const auto rejected = document->edit(
+    const auto rejected = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{255, 0, 0}}, SetStyle{base::nullopt, "staffDistance", 13.5},
                  SetStyle{engrave::ScoreSel{excerpt_id}, "staffDistance", 15.25}, engrave::SetLayoutBreak{first_measure_id, "line", true},
                  SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 255, 0}}),
@@ -817,14 +818,14 @@ TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapsh
     EXPECT_EQ(rejected->rejection->op_index, 4u);
     EXPECT_FALSE(rejected->rejection->error.poisoned);
     EXPECT_EQ(rejected->applied, 0u);
-    EXPECT_EQ(document->revision(), revision);
+    EXPECT_EQ((*document)->revision(), revision);
     EXPECT_EQ(master.source_revision(), source_revision);
     EXPECT_FALSE(master.normalize_state.dirty);
-    EXPECT_EQ(property(*document, note_id, "color"), original_color);
-    EXPECT_EQ(native_source(*document), before);
+    EXPECT_EQ(property(**document, note_id, "color"), original_color);
+    EXPECT_EQ(native_source(**document), before);
     {
-        const auto public_after = document->export_score(master_xml);
-        const auto excerpt_after = document->export_score(excerpt_xml);
+        const auto public_after = (*document)->export_score(master_xml);
+        const auto excerpt_after = (*document)->export_score(excerpt_xml);
         ASSERT_TRUE(public_after && excerpt_after);
         EXPECT_EQ(*public_after, *public_before);
         EXPECT_EQ(*excerpt_after, *excerpt_before);
@@ -832,21 +833,21 @@ TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapsh
 
     // Leaf delta edits succeed and roll back even when XML metadata exceeds the 64 MiB snapshot entry limit.
     master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
-    const auto committed = document->edit(
+    const auto committed = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}, SetStyle{base::nullopt, "staffDistance", 12.0}), engrave::EditOptions{});
     ASSERT_TRUE(committed) << committed.error().message.c_str();
     EXPECT_FALSE(committed->rejection);
     EXPECT_EQ(committed->applied, 2u);
-    EXPECT_EQ(document->revision(), revision + 1);
-    EXPECT_EQ(property(*document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
+    EXPECT_EQ((*document)->revision(), revision + 1);
+    EXPECT_EQ(property(**document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
 
     const auto reset_rejected =
-        document->edit(batch_of(engrave::ResetProperty{note_id, "color"}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
-                       engrave::EditOptions{});
+        (*document)->edit(batch_of(engrave::ResetProperty{note_id, "color"}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
+                          engrave::EditOptions{});
     ASSERT_TRUE(reset_rejected) << reset_rejected.error().message.c_str();
     ASSERT_TRUE(reset_rejected->rejection);
-    EXPECT_EQ(document->revision(), revision + 1);
-    EXPECT_EQ(property(*document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
+    EXPECT_EQ((*document)->revision(), revision + 1);
+    EXPECT_EQ(property(**document, note_id, "color"), (engrave::Value{Color{0, 0, 255}}));
 }
 
 TEST(EditAtomic, TextBaseRichTextAndFrameColorRollbackPreserveExactSource) {
@@ -1088,10 +1089,10 @@ TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
 TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
     auto document = open("linked_parts.mscx");
     ASSERT_TRUE(document);
-    ASSERT_TRUE(document->checkpoint("linked"));
-    auto &snapshot = engrave::DocumentAccess::impl(*document).checkpoints.front().snapshot;
-    const auto before = native_source(*document);
-    const auto revision = document->revision();
+    ASSERT_TRUE((*document)->checkpoint("linked"));
+    auto &snapshot = engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot;
+    const auto before = native_source(**document);
+    const auto revision = (*document)->revision();
     auto original = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, muse::ByteArray(snapshot.bytes.data(), snapshot.bytes.size()));
     muse::ZipReader source(&original);
     const auto entries = source.file_info_list();
@@ -1121,59 +1122,59 @@ TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
             raw[payload] = 'X';
         }
         snapshot.bytes = base::String(raw.data(), raw.size());
-        const auto result = document->restore_checkpoint("linked");
+        const auto result = (*document)->restore_checkpoint("linked");
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, ErrorCode::IO);
         EXPECT_NE(std::string_view(result.error().message.data(), result.error().message.size()).find("cannot read excerpt"),
                   std::string_view::npos);
-        EXPECT_EQ(document->revision(), revision);
-        EXPECT_EQ(native_source(*document), before);
+        EXPECT_EQ((*document)->revision(), revision);
+        EXPECT_EQ(native_source(**document), before);
     }
 }
 
 TEST(Edit, StaticMeasureErrorsAreRejectedBeforeEarlierWrites) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto before = native_source(*document);
-    const auto note = find_id(*document, "Note");
-    const auto outline = document->outline();
+    const auto before = native_source(**document);
+    const auto note = find_id(**document, "Note");
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     const auto first = outline->measures.front().id;
     const auto last = outline->measures.back().id;
     for (const engrave::Op bad : {engrave::Op{engrave::InsertMeasures{note, 1}}, engrave::Op{engrave::RemoveMeasures{note, first}},
                                   engrave::Op{engrave::RemoveMeasures{first, note}}, engrave::Op{engrave::RemoveMeasures{last, first}}}) {
-        const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, bad));
+        const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, bad));
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_EQ(result.error().op_index, 1u);
-        EXPECT_EQ(native_source(*document), before);
+        EXPECT_EQ(native_source(**document), before);
     }
 }
 
 TEST(Edit, SegmentAddressWithNonMeasureIdIsRejectedBeforePrefixWrites) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto note = find_id(*document, "Note");
-    const auto color = property(*document, note, "color");
-    const auto revision = document->revision();
+    const auto note = find_id(**document, "Note");
+    const auto color = property(**document, note, "color");
+    const auto revision = (*document)->revision();
     const engrave::SegmentAddress bad{note, 0, 0, {0, 1}, "ChordRest"};
     const auto result =
-        document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::EnterNotes{bad, {1, 4}, pitches_of(60)}));
+        (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::EnterNotes{bad, {1, 4}, pitches_of(60)}));
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_EQ(result.error().op_index, 1u);
-    EXPECT_EQ(document->revision(), revision);
-    EXPECT_EQ(property(*document, note, "color"), color);
+    EXPECT_EQ((*document)->revision(), revision);
+    EXPECT_EQ(property(**document, note, "color"), color);
 }
 
 TEST(Edit, CommitAdvancesTheRevision) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const ElementId note = find_id(*document, "Note");
-    const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), 1);
+    const ElementId note = find_id(**document, "Note");
+    const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), 1);
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->revision, 2u);
-    EXPECT_EQ(document->revision(), 2u);
+    EXPECT_EQ((*document)->revision(), 2u);
     ASSERT_EQ(result->ops.size(), 1u);
     EXPECT_TRUE(result->ops[0].created.empty());
     EXPECT_TRUE(result->created.empty() && result->removed.empty() && result->replaced.empty());
@@ -1182,9 +1183,9 @@ TEST(Edit, CommitAdvancesTheRevision) {
 TEST(Edit, ABatchThatChangesNothingKeepsTheRevision) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const ElementId note = find_id(*document, "Note");
-    EXPECT_EQ(document->edit({})->revision, 1u);
-    const auto same = document->edit(batch_of(SetProperty{note, "color", property(*document, note, "color")}));
+    const ElementId note = find_id(**document, "Note");
+    EXPECT_EQ((*document)->edit({})->revision, 1u);
+    const auto same = (*document)->edit(batch_of(SetProperty{note, "color", property(**document, note, "color")}));
     ASSERT_TRUE(same) << same.error().message.c_str();
     EXPECT_EQ(same->revision, 1u);
 }
@@ -1192,18 +1193,18 @@ TEST(Edit, ABatchThatChangesNothingKeepsTheRevision) {
 TEST(Edit, AStaleRevisionConflicts) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const ElementId note = find_id(*document, "Note");
-    const auto result = document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), 7);
+    const ElementId note = find_id(**document, "Note");
+    const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}), 7);
     ASSERT_FALSE(result);
     EXPECT_EQ(result.error().code, ErrorCode::REVISION_CONFLICT);
-    EXPECT_EQ(document->revision(), 1u);
+    EXPECT_EQ((*document)->revision(), 1u);
 }
 
 TEST(Edit, PreflightFailureKeepsNativeBytes) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const ElementId note = find_id(*document, "Note");
-    const auto before = native_source(*document);
+    const ElementId note = find_id(**document, "Note");
+    const auto before = native_source(**document);
     const SetProperty red{note, "color", Color{255, 0, 0}};
 
     struct Bad {
@@ -1227,12 +1228,12 @@ TEST(Edit, PreflightFailureKeepsNativeBytes) {
         {SetStyle{engrave::ScoreSel{ElementId{1, 2}}, "staffDistance", 9.0}, ErrorCode::NOT_FOUND},
     };
     for (const Bad &entry : bad) {
-        const auto result = document->edit(batch_of(red, entry.op));
+        const auto result = (*document)->edit(batch_of(red, entry.op));
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().code, entry.code) << result.error().message.c_str();
         EXPECT_EQ(result.error().op_index, 1u) << result.error().message.c_str();
-        EXPECT_EQ(document->revision(), 1u);
-        EXPECT_EQ(native_source(*document), before);
+        EXPECT_EQ((*document)->revision(), 1u);
+        EXPECT_EQ(native_source(**document), before);
         EXPECT_FALSE(result.error().poisoned);
         EXPECT_TRUE(result.error().applied_ops.empty());
     }
@@ -1241,18 +1242,18 @@ TEST(Edit, PreflightFailureKeepsNativeBytes) {
 TEST(Edit, LaterExcerptTargetIsCheckedBeforeAnyExcerptIsCreated) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto part = find_id(*document, "Part");
-    const auto note = find_id(*document, "Note");
-    const auto before = native_source(*document);
+    const auto part = find_id(**document, "Part");
+    const auto note = find_id(**document, "Note");
+    const auto before = native_source(**document);
     const auto result =
-        document->edit(batch_of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{part}, engrave::Ref{note})}));
+        (*document)->edit(batch_of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(engrave::Ref{part}, engrave::Ref{note})}));
     ASSERT_TRUE(result);
     ASSERT_TRUE(result->rejection);
     EXPECT_EQ(result->applied, 0u);
     EXPECT_EQ(result->rejection->op_index, 0u);
     EXPECT_EQ(result->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
-    EXPECT_EQ(native_source(*document), before);
-    EXPECT_TRUE(document->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
+    EXPECT_EQ(native_source(**document), before);
+    EXPECT_TRUE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
 }
 
 TEST(Edit, SegmentAddressesResolveAfterEarlierNoteEntry) {
@@ -1729,28 +1730,28 @@ TEST(Edit, MultinoteEntryUsesTheTupletsActualDurationAtTheBarline) {
 TEST(Edit, RejectionCommitsOnlyTheCompletedPrefix) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    const auto note = find_id(*document, "Note");
-    const auto measures = document->outline()->measures.size();
-    const auto result = document->edit(batch_of(engrave::InsertMeasures{base::nullopt, 1}, engrave::Remove{note}, engrave::Remove{note},
-                                                engrave::InsertMeasures{base::nullopt, 2}));
+    const auto note = find_id(**document, "Note");
+    const auto measures = (*document)->outline()->measures.size();
+    const auto result = (*document)->edit(batch_of(engrave::InsertMeasures{base::nullopt, 1}, engrave::Remove{note}, engrave::Remove{note},
+                                                   engrave::InsertMeasures{base::nullopt, 2}));
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(result->applied, 2u);
     ASSERT_TRUE(result->rejection);
     EXPECT_EQ(result->rejection->op_index, 2u);
     EXPECT_EQ(result->rejection->error.code, ErrorCode::STALE_HANDLE);
     EXPECT_FALSE(result->rejection->error.poisoned);
-    EXPECT_EQ(document->revision(), 2u);
-    EXPECT_EQ(document->outline()->measures.size(), measures + 1);
-    EXPECT_FALSE(engrave::resolve(engrave::harness::master_of(*document), note));
+    EXPECT_EQ((*document)->revision(), 2u);
+    EXPECT_EQ((*document)->outline()->measures.size(), measures + 1);
+    EXPECT_FALSE(engrave::resolve(engrave::harness::master_of(**document), note));
     ASSERT_EQ(result->ops.size(), 2u);
     ASSERT_FALSE(result->ops[0].created.empty());
     ASSERT_TRUE(result->ops[0].created[0]);
-    const auto inserted = engrave::from_engine(engrave::harness::master_of(*document).last_measure()->eid());
+    const auto inserted = engrave::from_engine(engrave::harness::master_of(**document).last_measure()->eid());
     EXPECT_EQ(*result->ops[0].created[0], inserted);
     EXPECT_NE(std::ranges::find(result->created, inserted), result->created.end());
-    const auto next = find_id(*document, "Note");
-    ASSERT_TRUE(document->edit(batch_of(SetProperty{next, "color", Color{255, 0, 0}})));
-    EXPECT_EQ(property(*document, next, "color"), (engrave::Value{Color{255, 0, 0}}));
+    const auto next = find_id(**document, "Note");
+    ASSERT_TRUE((*document)->edit(batch_of(SetProperty{next, "color", Color{255, 0, 0}})));
+    EXPECT_EQ(property(**document, next, "color"), (engrave::Value{Color{255, 0, 0}}));
 }
 
 // Native PATH commands use the same BatchGuard as public property batches;
@@ -1810,20 +1811,20 @@ engrave::api::Step set_line(ChordLine &line, Pid pid, PropertyValue value) {
 TEST(ChordLineEdit, PathAssignmentResetAndMode) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &line = chord_line(*document);
+    auto &line = chord_line(**document);
     seed_controls(line);
     const auto source = line.appearance_state();
-    ASSERT_TRUE(chord_line_batch(*document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
+    ASSERT_TRUE(chord_line_batch(**document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
     EXPECT_FALSE(line.has_source_offsets());
     EXPECT_TRUE(line.modified());
-    ASSERT_TRUE(chord_line_batch(*document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
+    ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
         line.undo_reset_property(Pid::PATH);
         return {};
     }));
     EXPECT_FALSE(line.modified());
     EXPECT_FALSE(line.has_source_offsets());
     seed_controls(line);
-    ASSERT_TRUE(chord_line_batch(*document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
+    ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
         line.undo_reset_property(Pid::PATH);
         return {};
     }));
@@ -1832,7 +1833,7 @@ TEST(ChordLineEdit, PathAssignmentResetAndMode) {
     const base::Array<muse::PointF, 4> zero{};
     EXPECT_EQ(line.source_offsets(), zero);
     seed_controls(line);
-    ASSERT_TRUE(chord_line_batch(*document,
+    ASSERT_TRUE(chord_line_batch(**document,
                                  set_line(line, Pid::SIZE_SPATIUM_DEPENDENT, !line.get_property(Pid::SIZE_SPATIUM_DEPENDENT).to_bool())));
     EXPECT_EQ(line.source_offsets(), source.controls);
 }
@@ -1840,13 +1841,13 @@ TEST(ChordLineEdit, PathAssignmentResetAndMode) {
 TEST(ChordLineEdit, PathEditAndOffsetResetSurviveNativeReopen) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &line = chord_line(*document);
+    auto &line = chord_line(**document);
     seed_controls(line);
-    ASSERT_TRUE(chord_line_batch(*document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
+    ASSERT_TRUE(chord_line_batch(**document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
     const auto expected = edited_path();
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         SCOPED_TRACE(format == engrave::Format::MSCX ? "MSCX" : "MSCZ");
-        const auto saved = document->export_score({.format = format, .native_version = "5.00"});
+        const auto saved = (*document)->export_score({.format = format, .native_version = "5.00"});
         ASSERT_TRUE(saved) << saved.error().message.c_str();
         auto reopened = g_engine->open(saved->as_span(), {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
@@ -1863,13 +1864,13 @@ TEST(ChordLineEdit, PathEditAndOffsetResetSurviveNativeReopen) {
         }
     }
     seed_controls(line);
-    ASSERT_TRUE(chord_line_batch(*document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
+    ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
         line.undo_reset_property(Pid::PATH);
         return {};
     }));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         SCOPED_TRACE(format == engrave::Format::MSCX ? "MSCX" : "MSCZ");
-        const auto saved = document->export_score({.format = format, .native_version = "5.00"});
+        const auto saved = (*document)->export_score({.format = format, .native_version = "5.00"});
         ASSERT_TRUE(saved) << saved.error().message.c_str();
         auto reopened = g_engine->open(saved->as_span(), {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
@@ -1882,12 +1883,12 @@ TEST(ChordLineEdit, PathEditAndOffsetResetSurviveNativeReopen) {
 TEST(ChordLineEdit, StyleScalePreservesAuthoredPaths) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &line = chord_line(*document);
+    auto &line = chord_line(**document);
     seed_controls(line);
-    auto &score = engrave::harness::master_of(*document);
+    auto &score = engrave::harness::master_of(**document);
     const auto before = line.appearance_state();
     const double old_spatium = score.style().spatium();
-    ASSERT_TRUE(chord_line_batch(*document, [&score, old_spatium](engrave::api::EditContext &) -> engrave::Result<void> {
+    ASSERT_TRUE(chord_line_batch(**document, [&score, old_spatium](engrave::api::EditContext &) -> engrave::Result<void> {
         score.undo_change_style_val(mu::engraving::Sid::SPATIUM, old_spatium * 2.0);
         return {};
     }));
@@ -1897,10 +1898,10 @@ TEST(ChordLineEdit, StyleScalePreservesAuthoredPaths) {
 TEST(ChordLineEdit, EmptyAssignmentIsNotReset) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &line = chord_line(*document);
+    auto &line = chord_line(**document);
     seed_controls(line);
     const auto before = line.appearance_state();
-    ASSERT_TRUE(chord_line_batch(*document, set_line(line, Pid::PATH, PropertyValue::from_value(PainterPath()))));
+    ASSERT_TRUE(chord_line_batch(**document, set_line(line, Pid::PATH, PropertyValue::from_value(PainterPath()))));
     EXPECT_FALSE(line.has_source_offsets());
     EXPECT_TRUE(line.modified());
     EXPECT_TRUE(line.get_property(Pid::PATH).value<PainterPath>().is_empty());
@@ -1957,8 +1958,8 @@ TEST(ChordLineEdit, DefaultPathResetKeepsPartLinked) {
 TEST(ChordLineEdit, LegacyPathSurvivesDisplayCacheReplacement) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
-    auto &line = chord_line(*document);
-    ASSERT_TRUE(chord_line_batch(*document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
+    auto &line = chord_line(**document);
+    ASSERT_TRUE(chord_line_batch(**document, set_line(line, Pid::PATH, PropertyValue::from_value(edited_path()))));
     const auto before = line.appearance_state();
     const auto path = line.legacy_absolute_path();
     line.mutldata()->path = PainterPath();

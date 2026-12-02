@@ -47,10 +47,11 @@ namespace muse::audio::soundtrack {
 // thread has joined and any prefetched synthesis has been drained.
 struct SoundTrackWriter {
 
-    SoundTrackWriter(io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration,
-                     engine::OfflineRenderSession *source, muse::UniqueFn<void(uint64_t) const> block_completed = {},
-                     muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const> encoder_factory = {},
-                     muse::UniqueFn<bool() const> cancelled = {}, std::atomic<bool> *encoder_stop = nullptr);
+    SoundTrackWriter(
+        io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
+        muse::UniqueFn<void(uint64_t) const> block_completed = {},
+        base::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = base::nullopt,
+        muse::UniqueFn<bool() const> cancelled = {}, std::atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
     Ret write();
@@ -76,7 +77,7 @@ private:
 
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
-    muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const> encoder_factory_;
+    base::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
     std::atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.

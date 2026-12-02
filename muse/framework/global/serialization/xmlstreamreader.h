@@ -108,7 +108,7 @@ private:
     struct Xml;
 
     void try_parse_entity(Xml *xml);
-    String node_value(Xml *xml) const;
+    String node_value(const Xml *xml) const;
 
     base::Box<Xml> xml_;
     TokenType token_ = TokenType::NO_TOKEN;

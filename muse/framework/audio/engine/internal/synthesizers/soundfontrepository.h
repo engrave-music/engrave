@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <base/optional.h>
 #include <base/span.h>
 
 #include "audio/common/soundfonttypes.h"
@@ -46,7 +47,8 @@ struct SoundFontRepository {
 private:
     void notify_sound_fonts_changed();
 
-    void do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache = nullptr, muse::FnRef<void()> on_finished = nullptr);
+    void do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache = nullptr,
+                           base::Optional<muse::FnRef<void()>> on_finished = base::nullopt);
 
     SoundFontsMap sound_fonts_;
 

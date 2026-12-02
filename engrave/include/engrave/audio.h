@@ -107,7 +107,7 @@ struct AudioOptions {
     // encoded-file write, including finalization. No sink is called when
     // cancellation is observed. prepare_audio polls it during setup only;
     // PreparedAudio::run takes its own callback.
-    FnRef<bool()> cancelled;
+    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
 };
 
 // Receives the finished encoded stream in chunks after the intermediate file has
@@ -146,7 +146,7 @@ struct PreparedAudio {
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
     // Document; its exceptions propagate after cleanup.
-    Result<AudioRenderResult> run(base::StrView output_path, FnRef<bool()> cancelled = {});
+    Result<AudioRenderResult> run(base::StrView output_path, base::Optional<FnRef<bool()>> cancelled = base::nullopt);
 
     // Document::revision() when prepare_audio ran.
     base::u64 source_revision() const noexcept;
@@ -155,7 +155,7 @@ private:
     friend struct Document;
     struct Impl;
     explicit PreparedAudio(base::Box<Impl> impl) noexcept;
-    base::Box<Impl> impl_;
+    base::Optional<base::Box<Impl>> impl_;
 };
 
 } // namespace engrave

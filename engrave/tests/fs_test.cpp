@@ -35,7 +35,7 @@ struct TempDir {
             const base::String candidate =
                 efs::join(*temp, base::String("engrave-fs-test-") + std::to_string(rd()) + "-" + std::to_string(rd()));
             auto created = efs::create_directory(candidate);
-            if (created && *created) {
+            if (created.is_ok() && *created) {
                 path = candidate;
                 return;
             }
@@ -91,7 +91,7 @@ TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     EXPECT_EQ(r2.error().code, std::errc::illegal_byte_sequence);
 
     // to_native_wide normalizes long paths before adding \\?\ and preserves explicit device paths.
-    const base::String long_seg(130, 'a');
+    const base::String long_seg = base::String::repeated('a', 130);
     const base::String long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
     auto native_drive = efs::to_native_wide(long_drive);
     ASSERT_TRUE(native_drive) << native_drive.error().message.c_str();
@@ -201,14 +201,14 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     TempDir root;
     const base::String sub = efs::join(root.path, "dir-\xE9\x9F\xB3\xE6\xA5\xBD", "nested-\xF0\x9D\x84\x9E");
     auto created = efs::create_directories(sub);
-    ASSERT_TRUE(created) << created.error().message.c_str();
+    ASSERT_TRUE(created.is_ok()) << created.error().message.c_str();
     EXPECT_TRUE(*created);
     EXPECT_TRUE(efs::is_directory(sub));
     EXPECT_FALSE(efs::is_regular_file(sub));
 
     // Second create_directory returns false (not an error) for an existing directory.
     auto dup = efs::create_directory(sub);
-    ASSERT_TRUE(dup) << dup.error().message.c_str();
+    ASSERT_TRUE(dup.is_ok()) << dup.error().message.c_str();
     EXPECT_FALSE(*dup);
 
     const base::String file_path = efs::join(sub, "score-\xC3\xA9-\xF0\x9F\x8E\xBC.bin");
@@ -237,7 +237,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
     // create_directory over a regular file fails with file_exists.
     auto over_file = efs::create_directory(file_path);
-    ASSERT_FALSE(over_file);
+    ASSERT_FALSE(over_file.is_ok());
     EXPECT_EQ(over_file.error().code, std::errc::file_exists);
 
     // last_write_time_sec & available_space succeed.
@@ -264,7 +264,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
 
     // list_directory and is_empty_directory.
     auto empty = efs::is_empty_directory(sub);
-    ASSERT_TRUE(empty);
+    ASSERT_TRUE(empty.is_ok());
     EXPECT_FALSE(*empty);
     auto entries = efs::list_directory(sub);
     ASSERT_TRUE(entries) << entries.error().message.c_str();
@@ -287,17 +287,17 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     EXPECT_TRUE(rw_st->is_writable_perm());
 
     auto removed = efs::remove(moved_path);
-    ASSERT_TRUE(removed);
+    ASSERT_TRUE(removed.is_ok());
     EXPECT_TRUE(*removed);
     auto removed_again = efs::remove(moved_path);
-    ASSERT_TRUE(removed_again);
+    ASSERT_TRUE(removed_again.is_ok());
     EXPECT_FALSE(*removed_again);
 }
 
 TEST(EngraveFs, CanonicalWeaklyCanonicalAndRelative) {
     TempDir root;
     const base::String sub = efs::join(root.path, "alpha", "beta");
-    ASSERT_TRUE(efs::create_directories(sub));
+    ASSERT_TRUE(efs::create_directories(sub).is_ok());
 
     auto canon_root = efs::canonical(root.path);
     ASSERT_TRUE(canon_root) << canon_root.error().message.c_str();
@@ -360,11 +360,11 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     TempDir root;
     const base::String target_dir = efs::join(root.path, "real_dir");
     const base::String sentinel = efs::join(target_dir, "keep.txt");
-    ASSERT_TRUE(efs::create_directory(target_dir));
+    ASSERT_TRUE(efs::create_directory(target_dir).is_ok());
     ASSERT_TRUE(efs::write_file_string(sentinel, "precious"));
 
     const base::String link_parent = efs::join(root.path, "holder");
-    ASSERT_TRUE(efs::create_directory(link_parent));
+    ASSERT_TRUE(efs::create_directory(link_parent).is_ok());
     const base::String link_path = efs::join(link_parent, "dir_link");
 
     auto linked = efs::create_symlink(target_dir, link_path, true);
@@ -404,7 +404,7 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     // Same invariant for direct remove(".../dir_link/") and remove_all on parent directory.
     ASSERT_TRUE(efs::create_symlink(target_dir, link_path, true));
     auto removed_single = efs::remove(link_with_slash);
-    ASSERT_TRUE(removed_single) << removed_single.error().message.c_str();
+    ASSERT_TRUE(removed_single.is_ok()) << removed_single.error().message.c_str();
     EXPECT_TRUE(*removed_single);
     EXPECT_FALSE(efs::exists(link_path));
     EXPECT_TRUE(efs::is_regular_file(sentinel));
@@ -420,7 +420,7 @@ TEST(EngraveFs, WeaklyCanonicalResolvesSymlinkBeforeDotDot) {
     TempDir root;
     const base::String real_dir = efs::join(root.path, "real");
     const base::String real_sub = efs::join(real_dir, "sub");
-    ASSERT_TRUE(efs::create_directories(real_sub));
+    ASSERT_TRUE(efs::create_directories(real_sub).is_ok());
     const base::String sibling = efs::join(real_dir, "sibling.txt");
     ASSERT_TRUE(efs::write_file_string(sibling, "ok"));
 

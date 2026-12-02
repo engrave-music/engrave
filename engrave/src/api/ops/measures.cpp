@@ -187,10 +187,10 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
                     return refused("a repeat barline cannot split a measure repeat group");
                 }
             }
-            if (start) linked->undo_change_property(mu::engraving::Pid::REPEAT_START, *start);
-            if (end) linked->undo_change_property(mu::engraving::Pid::REPEAT_END, *end);
+            if (start.has_value()) linked->undo_change_property(mu::engraving::Pid::REPEAT_START, *start);
+            if (end.has_value()) linked->undo_change_property(mu::engraving::Pid::REPEAT_END, *end);
             if (count) linked->undo_change_property(mu::engraving::Pid::REPEAT_COUNT, *count);
-            if (end) score->undo_update_play_count_text(linked);
+            if (end.has_value()) score->undo_update_play_count_text(linked);
         }
         return {};
     };

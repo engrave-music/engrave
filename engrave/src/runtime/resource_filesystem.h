@@ -80,11 +80,17 @@ private:
     bool is_protected_path(base::StrView path) const;
     bool is_resource_ancestor(base::StrView path) const;
 
+    struct StreamTable {
+        StreamTable();
+        ~StreamTable();
+
+        muse::HashMap<muse::io::StreamId, base::Box<Stream>> map;
+        muse::io::StreamId next_id = 0;
+    };
+
     base::String resource_root_;
     bool has_resource_root_ = false;
-    mutable base::Mutex streams_mutex_;
-    muse::HashMap<muse::io::StreamId, base::Box<Stream>> streams_;
-    muse::io::StreamId next_stream_id_ = 0;
+    mutable base::Mutex<StreamTable> streams_;
 };
 
 NativeFileSystem *file_system();

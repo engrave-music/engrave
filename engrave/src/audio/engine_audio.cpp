@@ -104,12 +104,12 @@ struct EngineAudio::State {
     const muse::mpe::ArticulationProfilesRepository &profiles;
     MidiCapture midi_out_port;
     engine::AudioResources resources;
-    base::Box<engine::AudioServices> services;
+    base::Optional<base::Box<engine::AudioServices>> services;
     bool services_initialized = false;
     int sample_rate_value = ::music::k_default_sample_rate;
     int audio_threads = 0;
     // Started by the first render that fans out; idle between renders.
-    base::Box<engine::WorkerPool> synthesis_pool;
+    base::Optional<base::Box<engine::WorkerPool>> synthesis_pool;
     // Held from prepare_score_audio() until its render session is gone. The
     // release store publishes the teardown (FluidSynth sample unloads, shared
     // SoundFont reference counts, the pool) to the next acquirer.
@@ -134,7 +134,7 @@ struct PreparedAudioRender::Impl {
 
     EngineAudio::State &state;
     bool owns_lane = false;
-    base::Box<engine::OfflineRenderSession> session;
+    base::Optional<base::Box<engine::OfflineRenderSession>> session;
     EngineAudioFormat format = EngineAudioFormat::WAV;
     SoundTrackFormat soundtrack_format;
     secs_t render_secs;
@@ -153,9 +153,11 @@ PreparedAudioRender::PreparedAudioRender(PreparedAudioRender &&) noexcept = defa
 PreparedAudioRender &PreparedAudioRender::operator=(PreparedAudioRender &&) noexcept = default;
 PreparedAudioRender::~PreparedAudioRender() = default;
 
-bool PreparedAudioRender::ready() const noexcept { return impl && impl->session; }
+bool PreparedAudioRender::ready() const noexcept { return impl && (*impl)->session; }
 
-base::usize PreparedAudioRender::synth_track_count() const noexcept { return impl && impl->session ? impl->session->track_count() : 0; }
+base::usize PreparedAudioRender::synth_track_count() const noexcept {
+    return impl && (*impl)->session ? (*(*impl)->session)->track_count() : 0;
+}
 
 EngineAudio::EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles) : state_(base::make_box<State>(profiles)) {}
 
@@ -384,7 +386,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         AudioEngineConfig config;
         config.use_sound_font_low_pass_filter = true;
         state.sample_rate_value = setup.sample_rate;
-        engine::AudioEngineConfiguration &configuration = state.services->configuration();
+        engine::AudioEngineConfiguration &configuration = (*state.services)->configuration();
         configuration.set_config(config);
     }
     auto *repository = &state.resources.repository;
@@ -457,7 +459,7 @@ bool initialize_engine_audio(EngineAudio &audio, base::StrView soundfont_path, b
 }
 
 bool engine_audio_initialized(const EngineAudio &audio) {
-    EngineAudio::State &state = audio.state();
+    const EngineAudio::State &state = audio.state();
     return state.services_initialized && !state.resources.soundfont_id.empty();
 }
 
@@ -465,7 +467,7 @@ bool engine_audio_render_active(const EngineAudio &audio) { return audio.state()
 
 base::usize engine_audio_worker_threads(const EngineAudio &audio) {
     const auto &pool = audio.state().synthesis_pool;
-    return pool ? pool->started_threads() : 0;
+    return pool ? (*pool)->started_threads() : 0;
 }
 
 base::String engine_soundfont_resource_id(const EngineAudio &audio) {
@@ -518,7 +520,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     };
     if (poll()) return abort_setup();
 
-    auto setup_timer = base::make_box<OfflineTimer>(OfflineTiming::current().setup);
+    base::Optional<OfflineTimer> setup_timer(base::in_place, OfflineTiming::current().setup);
     MasterScore *master_score = master;
     // Excerpt selection mutes every master part that is absent from, or
     // invisible in, the excerpt (masternotation.cpp:748-770).
@@ -639,7 +641,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 
     // Destroyed before `playback` on a failed setup, as the graph always was.
     auto session = base::make_box<engine::OfflineRenderSession>(
-        output_spec(state.sample_rate_value), state.resources, state.services->configuration().render_settings(),
+        output_spec(state.sample_rate_value), state.resources, (*state.services)->configuration().render_settings(),
         [&state](const midi::Event &event) { state.midi_out_port.send_event(event); });
     configure_master(*session, request);
     // A MIDI hook observes events in track order on this thread, and reads the frames encoded so far,
@@ -647,7 +649,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     const base::usize threads = state.midi_out_port.hook ? 1 : render_worker_threads(state.audio_threads);
     if (threads > 1) {
         if (!state.synthesis_pool) state.synthesis_pool = base::make_box<engine::WorkerPool>();
-        session->set_parallelism(state.synthesis_pool.get(), threads);
+        session->set_parallelism(state.synthesis_pool->get(), threads);
     }
 
     // The public mix is indexed by the same deterministic track list that
@@ -687,7 +689,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     if (test::PlaybackCapture::synth) *test::PlaybackCapture::synth << "total_frames " << total_frames << '\n';
     if (FlatPlaybackCapture::projection) FlatPlaybackCapture::projection(playback);
 #endif
-    auto tracks_timer = base::make_box<OfflineTimer>(OfflineTiming::current().tracks);
+    base::Optional<OfflineTimer> tracks_timer(base::in_place, OfflineTiming::current().tracks);
     for (const auto &[track_id, events] : playback.tracks) {
         if (poll()) return abort_setup();
         if (!events.setup.is_valid()) {
@@ -781,7 +783,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // AUX_CHANNEL_NUM aux tracks, playbackcontroller.cpp:1717-1719, in
     // addAuxTrack (:1304-1360)).
     tracks_timer.reset();
-    auto aux_timer = base::make_box<OfflineTimer>(OfflineTiming::current().aux);
+    base::Optional<OfflineTimer> aux_timer(base::in_place, OfflineTiming::current().aux);
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
     RetVal2<TrackId, TrackParams> reverb = session->add_aux_track(::music::k_reverb_track_name, reverb_params);
@@ -816,7 +818,7 @@ base::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 }
 
 AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrView output_path, muse::UniqueFn<bool() const> cancel,
-                                     muse::FnRef<EncoderFactory> encoder_factory, bool remove_on_encoder_failure) {
+                                     base::Optional<muse::FnRef<EncoderFactory>> encoder_factory, bool remove_on_encoder_failure) {
     ScopedDenormalGuard denormal_guard;
     OfflineTimingReport timing_report;
     AudioRenderResult result;
@@ -829,12 +831,12 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrVie
 
     if (!prepared.ready()) return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "audio render was not prepared or has already run");
     if (output_path.empty()) return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "output path is empty");
-    PreparedAudioRender::Impl &render = *prepared.impl;
+    PreparedAudioRender::Impl &render = **prepared.impl;
     EngineAudio::State &state = render.state;
     OfflineTiming::current() = render.timing;
     // A render runs once: the session is torn down on this thread before the
     // report prints, and the EngineAudio stays held until `prepared` is destroyed.
-    const base::Box<engine::OfflineRenderSession> session = base::move(render.session);
+    base::Box<engine::OfflineRenderSession> session = *render.session.take();
 
     bool cancelled = false;
     std::exception_ptr callback_error;
@@ -864,7 +866,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, base::StrVie
     const auto device_cancelled = [&] { return base::this_thread::id() == caller ? poll() : encoder_stop.load(std::memory_order_relaxed); };
     const auto remove_output = [output_path]() -> base::Optional<base::String> {
         auto removed = engrave::fs::remove(output_path);
-        if (!removed) return removed.error().message;
+        if (!removed.is_ok()) return removed.error().message;
         return base::nullopt;
     };
     const auto to_std_opt = [](base::Optional<base::u64> value) -> std::optional<std::uint64_t> {
@@ -1009,7 +1011,9 @@ AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, co
     if (!prepared) return base::move(prepared.error());
     muse::UniqueFn<bool() const> cancelled;
     if (request.cancelled) cancelled = [&request] { return request.cancelled(); };
-    return run_prepared_audio(*prepared, request.output_path, base::move(cancelled), request.encoder_factory,
+    base::Optional<muse::FnRef<EncoderFactory>> factory;
+    if (request.encoder_factory) factory.emplace(request.encoder_factory);
+    return run_prepared_audio(*prepared, request.output_path, base::move(cancelled), factory,
                               /*remove_on_encoder_failure=*/false);
 }
 

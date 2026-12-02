@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <base/optional.h>
 #include <base/traits.h>
 #include <base/utility.h>
 
@@ -11,8 +12,8 @@ namespace muse::audio {
 // codecs; inner polls return failure, never unwind through a C callback.
 struct OfflineCancellation {
 private:
-    inline static thread_local muse::FnRef<bool() const> s_poll = nullptr;
-    muse::FnRef<bool() const> previous_;
+    inline static thread_local base::Optional<muse::FnRef<bool() const>> s_poll = base::nullopt;
+    base::Optional<muse::FnRef<bool() const>> previous_;
 public:
     enum class Phase { OTHER, PLAYBACK_MODEL, SEQUENCER, SYNTHESIS, ENCODING, EVENT_RELEASE };
     inline static thread_local Phase phase = Phase::OTHER;
@@ -55,8 +56,7 @@ public:
     explicit OfflineCancellation(muse::FnRef<bool() const> poll) : previous_(base::exchange(s_poll, poll)) {}
 
     template <class F>
-        requires(!base::is_lvalue_reference_v<F> && !base::SameAs<base::remove_cvref_t<F>, muse::FnRef<bool() const>> &&
-                 !base::SameAs<base::remove_cvref_t<F>, base::nullptr_t>)
+        requires(!base::is_lvalue_reference_v<F> && !base::SameAs<base::remove_cvref_t<F>, muse::FnRef<bool() const>>)
     explicit OfflineCancellation(F &&) = delete;
 
     ~OfflineCancellation() { s_poll = previous_; }
@@ -64,6 +64,6 @@ public:
     OfflineCancellation(const OfflineCancellation &) = delete;
     OfflineCancellation &operator=(const OfflineCancellation &) = delete;
 
-    static bool requested() { return s_poll && s_poll(); }
+    static bool requested() { return s_poll && (*s_poll)(); }
 };
 } // namespace muse::audio

@@ -73,13 +73,14 @@ RetVal2<TrackId, TrackParams> OfflineRenderSession::add_track(const std::string 
                                                               const TrackParams &params) {
     using Result = RetVal2<TrackId, TrackParams>;
     Track track;
-    track.source = base::make_box<FluidTrackSource>(resources_, config_, spec_, sink_, events);
-    track.source->set_output_spec(spec_);
-    track.source->apply_input_params(params.source);
-    if (!track.source->initialized()) return Result::make_ret(make_ret(Err::INVALID_SYNTH));
-    track.source->set_mode(ProcessMode::IDLE);
+    const MidiEventSink sink = sink_ ? MidiEventSink(sink_) : base::nullopt;
+    track.source = base::make_box<FluidTrackSource>(resources_, config_, spec_, sink, events);
+    (*track.source)->set_output_spec(spec_);
+    (*track.source)->apply_input_params(params.source);
+    if (!(*track.source)->initialized()) return Result::make_ret(make_ret(Err::INVALID_SYNTH));
+    (*track.source)->set_mode(ProcessMode::IDLE);
     initialize(track, params);
-    track.source->seek(TimePosition::zero(spec_.sample_rate));
+    (*track.source)->seek(TimePosition::zero(spec_.sample_rate));
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (fail_after_tracks == static_cast<int>(tracks_.size())) throw std::bad_alloc();
 #endif
@@ -98,12 +99,12 @@ RetVal2<TrackId, TrackParams> OfflineRenderSession::add_aux_track(const std::str
 }
 
 void OfflineRenderSession::reset_sources() {
-    for (auto &track : tracks_) track.source->seek(TimePosition::zero(spec_.sample_rate));
+    for (auto &track : tracks_) (*track.source)->seek(TimePosition::zero(spec_.sample_rate));
 }
 
 void OfflineRenderSession::set_mode(ProcessMode mode) {
     if (mode != ProcessMode::PLAYING_OFFLINE) cancel_prefetch();
-    for (auto &track : tracks_) track.source->set_mode(mode);
+    for (auto &track : tracks_) (*track.source)->set_mode(mode);
 }
 
 void OfflineRenderSession::cancel_prefetch() noexcept {
@@ -146,7 +147,7 @@ std::size_t OfflineRenderSession::synthesis_threads() const {
 
 void OfflineRenderSession::process_track(Track &track, float *buffer, samples_t frames) {
     if (!track.control.muted()) {
-        if (track.source) track.source->process(buffer, frames);
+        if (track.source) (*track.source)->process(buffer, frames);
         for (auto &effect : track.effects)
             if (effect->active()) effect->process(buffer, frames, 0);
         track.control.process(buffer, frames);

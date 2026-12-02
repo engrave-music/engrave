@@ -157,7 +157,7 @@ Result<base::Vec<Setting>> settings(const base::Vec<base::Pair<base::String, Val
         const Pid pid = pid_of(name);
         if (pid == Pid::END) return invalid(base::format("no property '{}'", name));
         const base::Optional<bool> listed = settable(type, pid);
-        if (!listed) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
+        if (!listed.has_value()) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
         if (!*listed) {
             return invalid(base::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
         }

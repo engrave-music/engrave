@@ -157,11 +157,11 @@ struct TrackEvents;
 struct FreezeProgress {
     static constexpr std::uint32_t k_stride = 4096;
 
-    muse::FnRef<void()> checkpoint;
+    base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt;
     std::uint32_t pending = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Dump A reads the original articulation data before it leaves the renderer.
-    muse::FnRef<std::string(const TrackEvents &, const NoteRecord &, const ArticulationMap &)> dump_note;
+    base::Optional<muse::FnRef<std::string(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = base::nullopt;
 #endif
 
     void advance() {
@@ -170,7 +170,7 @@ struct FreezeProgress {
         }
         pending = 0;
         if (checkpoint) {
-            checkpoint();
+            (*checkpoint)();
         }
     }
 };

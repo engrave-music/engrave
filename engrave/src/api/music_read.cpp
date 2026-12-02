@@ -287,7 +287,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
         }
     }
     const auto first = first_linked_annotation(item, mark.scope, read);
-    if (!first) return base::Unexpected(first.error());
+    if (!first.is_ok()) return base::Unexpected(first.error());
     if (!*first) return {};
     switch (type) {
         case ElementType::DYNAMIC: {

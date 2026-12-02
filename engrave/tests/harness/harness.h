@@ -88,7 +88,8 @@ std::string run_case(Engine &engine, const OpCase &op_case, const std::filesyste
 mu::engraving::MasterScore &master_of(Document &document);
 // The id of the first element of an MSCX type (in document order) that has one
 // and matches; throws when there is none, so a case fails on a fixture that lacks it.
-ElementId find_id(Document &document, std::string_view type, muse::FnRef<bool(const mu::engraving::EngravingObject &)> match = {});
+ElementId find_id(Document &document, std::string_view type,
+                  base::Optional<muse::FnRef<bool(const mu::engraving::EngravingObject &)>> match = base::nullopt);
 // The element an id names; throws when it names nothing live.
 mu::engraving::EngravingObject &element(Document &document, const ElementId &id);
 // A property of an element, by its catalogue name.

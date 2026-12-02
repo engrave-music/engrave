@@ -15,19 +15,19 @@ bool track_less(const std::pair<InstrumentTrackId, muse::mpe::TrackEvents> &entr
 struct FlatStore {
     PlaybackScore &score;
     muse::mpe::FreezeProgress progress;
-    muse::FnRef<void()> on_grow;
+    base::Optional<muse::FnRef<void()>> on_grow = base::nullopt;
 
     bool contains(const InstrumentTrackId &track_id) const { return score.find(track_id) != nullptr; }
 
     void touch(const InstrumentTrackId &track_id) {
         std::ignore = score.track(track_id);
-        if (on_grow) on_grow();
+        if (on_grow) (*on_grow)();
     }
 
     template <class Resolve>
     void resolve_setup(const InstrumentTrackId &track_id, Resolve &&resolve) {
         resolve(score.track(track_id).setup);
-        if (on_grow) on_grow();
+        if (on_grow) (*on_grow)();
     }
 
     const muse::mpe::PlaybackSetupData *find_setup(const InstrumentTrackId &track_id) const {
@@ -39,13 +39,13 @@ struct FlatStore {
     void apply_context(const InstrumentTrackId &track_id, const PlaybackPartData &data, const Walk &walk, bool) {
         muse::mpe::TrackEvents &track = score.track(track_id);
         muse::mpe::freeze_dynamics(track, data.dynamics, progress);
-        if (on_grow) on_grow();
+        if (on_grow) (*on_grow)();
 
         const auto append_events = [&](const auto &events) {
             for (const auto &pair : events) {
                 walk.checkpoint();
                 muse::mpe::freeze_cold_events(track, pair.first, std::span{pair.second}, progress);
-                if (on_grow) on_grow();
+                if (on_grow) (*on_grow)();
             }
         };
 
@@ -57,7 +57,7 @@ struct FlatStore {
     template <class Render>
     void emit(const InstrumentTrackId &track_id, Render &&render) {
         render(score.track(track_id), progress);
-        if (on_grow) on_grow();
+        if (on_grow) (*on_grow)();
     }
 };
 
@@ -94,13 +94,13 @@ const muse::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) c
     return it == tracks.end() || it->first != id ? nullptr : &it->second;
 }
 
-void PlaybackScore::release(muse::FnRef<void()> checkpoint) {
+void PlaybackScore::release(base::Optional<muse::FnRef<void()>> checkpoint) {
     std::exception_ptr error;
     std::size_t remaining = 4096;
     const auto poll = [&] {
         if (checkpoint && !error) {
             try {
-                checkpoint();
+                (*checkpoint)();
             } catch (...) {
                 error = std::current_exception();
             }
@@ -126,8 +126,8 @@ void PlaybackScore::release(muse::FnRef<void()> checkpoint) {
     if (error) std::rethrow_exception(error);
 }
 
-PlaybackScore PlaybackScoreBuilder::build(Score *score, muse::FnRef<void()> checkpoint,
-                                          muse::FnRef<void(std::uint64_t)> charge_bytes) const {
+PlaybackScore PlaybackScoreBuilder::build(Score *score, base::Optional<muse::FnRef<void()>> checkpoint,
+                                          base::Optional<muse::FnRef<void(std::uint64_t)>> charge_bytes) const {
     PlaybackScore result;
     if (!score) return result;
 
@@ -138,7 +138,7 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, muse::FnRef<void()> chec
         if (current > charged_bytes) {
             const std::uint64_t delta = current - charged_bytes;
             charged_bytes = current;
-            charge_bytes(delta);
+            (*charge_bytes)(delta);
         }
     };
 
@@ -151,10 +151,11 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, muse::FnRef<void()> chec
 
     const auto polled_checkpoint = [&] {
         charge_growth();
-        if (checkpoint) checkpoint();
+        if (checkpoint) (*checkpoint)();
     };
-    const muse::FnRef<void()> active_checkpoint = (checkpoint || charge_bytes) ? muse::FnRef<void()>{polled_checkpoint} : checkpoint;
-    const muse::FnRef<void()> on_grow = charge_bytes ? muse::FnRef<void()>{charge_growth} : muse::FnRef<void()>{};
+    const base::Optional<muse::FnRef<void()>> active_checkpoint =
+        (checkpoint || charge_bytes) ? base::Optional<muse::FnRef<void()>>(polled_checkpoint) : checkpoint;
+    const base::Optional<muse::FnRef<void()>> on_grow = charge_bytes ? base::Optional<muse::FnRef<void()>>(charge_growth) : base::nullopt;
 
     FlatStore store{result, {}, on_grow};
     store.progress.checkpoint = active_checkpoint;
@@ -162,11 +163,11 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, muse::FnRef<void()> chec
     auto dump_note_cb = [this](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
                                const muse::mpe::ArticulationMap &articulations) { return dump_note(track, note, articulations); };
     if (dump_note) {
-        store.progress.dump_note = decltype(store.progress.dump_note)(dump_note_cb);
+        store.progress.dump_note.emplace(dump_note_cb);
     }
 #endif
     if (active_checkpoint) {
-        active_checkpoint();
+        (*active_checkpoint)();
     }
 
     result.context = std::make_shared<PlaybackContext>(score);

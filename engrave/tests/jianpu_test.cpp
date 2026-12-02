@@ -269,7 +269,7 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
                                                  "<jianpuNumbering>custom</jianpuNumbering><jianpuTonicKey>Eb</jianpuTonicKey>"
                                                  "<jianpuTonicMode>phrygian</jianpuTonicMode></KeySig>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *segment = master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1));
     ASSERT_NE(segment, nullptr);
     auto *keysig = to_key_sig(segment->element(0));
@@ -285,37 +285,37 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
     EXPECT_EQ(keysig->property_default(Pid::JIANPU_TONIC_MODE).value<KeyMode>(), KeyMode::MAJOR);
     EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
 
-    const auto written = export_mscx(*document);
+    const auto written = export_mscx(**document);
     for (const auto tag :
          {"<jianpuNumbering>custom</jianpuNumbering>", "<jianpuTonicKey>Eb</jianpuTonicKey>", "<jianpuTonicMode>phrygian</jianpuTonicMode>",
           "<StaffType group=\"jianpu\">", "<jianpuTextStyle>jianpu_number</jianpuTextStyle>"})
         EXPECT_NE(written.find(tag), std::string::npos) << tag;
-    auto reopened = reopen(*document);
+    auto reopened = reopen(**document);
     ASSERT_TRUE(reopened);
-    EXPECT_EQ(master_of(*reopened).staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
+    EXPECT_EQ(master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
 
     // Eb Phrygian numbers its tonic 3.
-    render(*document);
+    render(**document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
     EXPECT_TRUE(keysig->ldata()->key_symbols.empty());
 
     const auto id = engine_id(*keysig);
-    auto edited = document->edit(
+    auto edited = (*document)->edit(
         engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"D"}},
                                                          engrave::SetProperty{id, "jianpuTonicMode", engrave::Enum{"major"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
-    render(*document);
+    render(**document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
     EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).jianpu_tonic_key(), Key::D);
-    edited = document->edit(
+    edited = (*document)->edit(
         engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuNumbering", engrave::Enum{"followScoreKey"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
-    render(*document);
+    render(**document);
     // Follow the signature: two sharps, D major.
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
-    EXPECT_EQ(export_mscx(*document).find("<jianpuNumbering>"), std::string::npos);
+    EXPECT_EQ(export_mscx(**document).find("<jianpuNumbering>"), std::string::npos);
 
-    const auto rejected = document->edit(
+    const auto rejected = (*document)->edit(
         engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"invalid"}})});
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::INVALID_ARGUMENT);
@@ -324,9 +324,9 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
 TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     ASSERT_TRUE(master.staff(0)->is_jianpu_staff(Fraction(0, 1)));
-    render(*document);
+    render(**document);
 
     const StaffType *type = master.staff(0)->staff_type(Fraction(0, 1));
     EXPECT_EQ(type->group(), StaffGroup::JIANPU);
@@ -419,8 +419,8 @@ TEST(Jianpu, ChordDigitsStackHighestOnTopInOneColumn) {
                                                  "<Note><eid>W_W</eid><pitch>64</pitch><tpc>18</tpc></Note>"
                                                  "<Note><eid>V_V</eid><pitch>67</pitch><tpc>15</tpc></Note></Chord>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     auto *chord = to_chord(chord_rests(master, 0).front());
     ASSERT_EQ(chord->notes().size(), 3u);
     const double x = chord->notes().front()->x();
@@ -438,8 +438,8 @@ TEST(Jianpu, SingleGraceNoteGetsItsOwnDiminutionBeam) {
     auto document = open_text(jianpu_source_with("<Chord><eid>U_U</eid><acciaccatura/><durationType>eighth</durationType>"
                                                  "<Note><eid>T_T</eid><pitch>62</pitch><tpc>16</tpc></Note></Chord>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     auto *main = to_chord(chord_rests(master, 0).front());
     ASSERT_EQ(main->grace_notes().size(), 1u);
     Chord *grace = main->grace_notes().front();
@@ -455,8 +455,8 @@ TEST(Jianpu, SingleGraceNoteGetsItsOwnDiminutionBeam) {
 TEST(Jianpu, BeamsAreHorizontalWithoutRewritingTheAuthoredBeam) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     int beams = 0;
     for (ChordRest *cr : chord_rests(master, 0)) {
         Beam *beam = cr->beam();
@@ -480,8 +480,8 @@ TEST(Jianpu, SecondVoiceStacksBelowTheFirst) {
                     "<Note><eid>R_R</eid><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     int shared = 0;
     for (Segment *s = master.first_segment(SegmentType::CHORD_REST); s; s = s->next1(SegmentType::CHORD_REST)) {
         auto *upper = s->element(0);
@@ -500,14 +500,14 @@ TEST(Jianpu, SecondVoiceStacksBelowTheFirst) {
 TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     expect_no_layout(master);
-    const auto cold_native = native_captures(*document);
+    const auto cold_native = native_captures(**document);
     const auto cold_source = source_native(master);
     const auto cold_semantic = music::dump_json(music::semantic_dump(&master));
     const auto cold_objects = engrave::document_objects(master);
     const auto cold_handles = master.eid_register()->size();
-    const auto cold_outline = document->outline();
+    const auto cold_outline = (*document)->outline();
     ASSERT_TRUE(cold_outline);
     ASSERT_EQ(cold_outline->parts.size(), 1u);
     ASSERT_EQ(cold_outline->parts.front().staves.size(), 1u);
@@ -515,7 +515,7 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
 
     for (int cycle = 0; cycle < 2; ++cycle) {
         SCOPED_TRACE(cycle);
-        render(*document);
+        render(**document);
         size_t dots = 0, lines = 0;
         for (EngravingObject *object : cold_objects) {
             EXPECT_FALSE(object->is_jianpu_octave_dot() || object->is_jianpu_duration_line());
@@ -535,7 +535,7 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
         EXPECT_EQ(master.eid_register()->size(), cold_handles);
         EXPECT_EQ(source_native(master), cold_source);
         EXPECT_EQ(music::dump_json(music::semantic_dump(&master)), cold_semantic);
-        EXPECT_EQ(native_captures(*document), cold_native);
+        EXPECT_EQ(native_captures(**document), cold_native);
 
         master.layout_data_store()->clear();
         for (ChordRest *cr : chord_rests(master, 0)) {
@@ -554,20 +554,20 @@ TEST(Jianpu, SvgDrawsTheFreeSansDigitsAndRests) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
     // The default Jianpu face is a bundled font, not the tablature fallback (FreeSerif).
-    const auto &fonts = engrave::DocumentAccess::context(*document).fonts_database();
+    const auto &fonts = engrave::DocumentAccess::context(**document).fonts_database();
     EXPECT_EQ(fonts.actual_font(muse::draw::FontDataKey(u"FreeSans"), muse::draw::Font::Type::TABLATURE).family(),
               muse::draw::Font::FontFamily(u"FreeSans"));
-    const auto *type = master_of(*document).staff(0)->staff_type(Fraction(0, 1));
+    const auto *type = master_of(**document).staff(0)->staff_type(Fraction(0, 1));
     muse::draw::Font serif(type->jianpu_font());
     serif.set_family(u"FreeSerif", muse::draw::Font::Type::TABLATURE);
     EXPECT_NE(muse::draw::FontMetrics(serif).tight_bounding_rect(u"01234567").height(), type->jianpu_box_h());
 
-    const auto svg = document->render({.format = engrave::RenderFormat::SVG});
+    const auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(svg) << svg.error().message.c_str();
     ASSERT_EQ(svg->pages.size(), 1u);
     EXPECT_GT(text_of(svg->pages.front()).size(), 1000u);
 
-    const auto png = document->render({.format = engrave::RenderFormat::PNG, .dpi = 72});
+    const auto png = (*document)->render({.format = engrave::RenderFormat::PNG, .dpi = 72});
     ASSERT_TRUE(png) << png.error().message.c_str();
     ASSERT_EQ(png->pages.size(), 1u);
     EXPECT_GT(png->pages.front().size(), 1000u);
@@ -579,8 +579,8 @@ TEST(Jianpu, RestsKeepTheDotsTheirLinesDoNotShow) {
                                             four_four, rest("quarter", "<dots>1</dots>"), rest("eighth", "<dots>1</dots>"), rest("16th"),
                                             rest("quarter"), rest("eighth"), rest("half", "<dots>2</dots>"), rest("eighth"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
 
     struct Expected {
         Fraction tick;
@@ -619,8 +619,8 @@ TEST(Jianpu, ResidualDotsTakeTheOverridesOfTheirAuthoredDot) {
     auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
                                                         four_four, note, rest("eighth"), double_dotted_rest, rest("eighth"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     const auto *chord = to_chord(chord_rest_at(master, {0, 1}));
     const auto *r = to_rest(chord_rest_at(master, {1, 1}));
     for (const auto *residual : {&chord->up_note()->dots(), &r->dot_list()}) {
@@ -639,8 +639,8 @@ TEST(Jianpu, RestDotsFollowTheDrawnZeroOnAScaledStaff) {
     xml.insert(xml.find(lines) + lines.size(), "<mag>1.5</mag>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     const auto *r = to_rest(chord_rest_at(master, {0, 1}));
     ASSERT_DOUBLE_EQ(r->mag(), 1.5);
     // TDraw draws the zero in the staff's Jianpu font at mag_s.
@@ -661,8 +661,8 @@ TEST(Jianpu, RestsInABeamGroupKeepTheirOwnUnderlines) {
         chord("eighth", 62, 16, mid), chord("16th", 64, 18, mid), chord("quarter", 65, 13), chord("half", 67, 15),
         chord("16th", 62, 16, begin), rest("16th", mid), chord("eighth", 64, 18, mid), chord("quarter", 65, 13), chord("half", 67, 15))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
 
     using Segments = std::vector<std::tuple<int, int, int>>;
     const auto segments = [&](Fraction tick) {
@@ -691,8 +691,8 @@ TEST(Jianpu, ARestBetweenEighthsUnderlinesItsOwnDigit) {
         "<Measure><voice>{}{}{}{}{}{}</voice></Measure>", four_four, chord("eighth", 60, 14, begin), rest("16th", mid),
         chord("eighth", 62, 16, base::format("{}<dots>1</dots>", mid)), chord("eighth", 64, 18, begin), chord("half", 65, 13))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     auto *r = to_rest(chord_rest_at(master, {1, 8}));
     const Beam *beam = r->beam();
     ASSERT_NE(beam, nullptr);
@@ -725,13 +725,13 @@ TEST(Jianpu, VoiceBandsFollowTheStaffTypeOfEachMeasure) {
 
     auto pitched = open_text(source(false, false));
     ASSERT_TRUE(pitched);
-    render(*pitched);
+    render(**pitched);
     for (const bool jianpu_first : {false, true}) {
         SCOPED_TRACE(jianpu_first ? "Jianpu to pitched" : "pitched to Jianpu");
         auto mixed = open_text(source(jianpu_first, !jianpu_first));
         ASSERT_TRUE(mixed);
-        auto &master = master_of(*mixed);
-        render(*mixed);
+        auto &master = master_of(**mixed);
+        render(**mixed);
         ASSERT_EQ(master.first_measure()->system(), master.first_measure()->next_measure()->system());
         const Fraction jianpu_tick = jianpu_first ? Fraction(0, 1) : Fraction(1, 1);
         const Fraction pitched_tick = jianpu_first ? Fraction(1, 1) : Fraction(0, 1);
@@ -743,7 +743,7 @@ TEST(Jianpu, VoiceBandsFollowTheStaffTypeOfEachMeasure) {
         // The pitched measure keeps its notes on their staff lines, as on a pitched staff.
         for (const track_idx_t track : {track_idx_t(0), track_idx_t(1)})
             EXPECT_DOUBLE_EQ(baseline(chord_rest_at(master, pitched_tick, track)),
-                             baseline(chord_rest_at(master_of(*pitched), pitched_tick, track)))
+                             baseline(chord_rest_at(master_of(**pitched), pitched_tick, track)))
                 << track;
     }
 }
@@ -754,7 +754,7 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
                                                         four_four, chord("half", 72, 14, "", "<visible>0</visible>"),
                                                         rest("half", "<visible>0</visible>"), chord("half", 72, 14), rest("half"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     const auto marks_of = [](ChordRest *cr) {
         std::vector<const EngravingItem *> marks(cr->jianpu_duration_lines().begin(), cr->jianpu_duration_lines().end());
         if (cr->is_chord())
@@ -762,7 +762,7 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
                 marks.insert(marks.end(), note->jianpu_octave_dots().begin(), note->jianpu_octave_dots().end());
         return marks;
     };
-    render(*document);
+    render(**document);
     ChordRest *hidden_chord = chord_rest_at(master, {0, 1});
     ChordRest *hidden_rest = chord_rest_at(master, {1, 2});
     ChordRest *shown_chord = chord_rest_at(master, {1, 1});
@@ -777,7 +777,7 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
     // A gap rest is not drawn; the marks of its layout as a rest go with it.
     to_rest(gap)->set_gap(true);
     master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
-    render(*document);
+    render(**document);
     EXPECT_TRUE(marks_of(gap).empty());
     master.scan_elements([&](EngravingItem *item) {
         if (item->is_jianpu_duration_line()) EXPECT_NE(to_jianpu_duration_line(item)->chord_rest(), gap);
@@ -791,11 +791,11 @@ TEST(Jianpu, HiddenOverlappedNotesDrawNoMarks) {
     auto document = open_text(
         jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 72, 14), chord("half", 72, 14))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *hidden = to_chord(chord_rest_at(master, {0, 1}));
     auto *shown = to_chord(chord_rest_at(master, {1, 2}));
     hidden->up_note()->set_hidden(true);
-    render(*document);
+    render(**document);
     ASSERT_TRUE(hidden->up_note()->visible());
     for (const Chord *chord : {hidden, shown}) {
         SCOPED_TRACE(chord == hidden ? "hidden" : "shown");
@@ -843,12 +843,12 @@ TEST(Jianpu, DurationMarksFollowTheTopDrawnDigit) {
                                             chord, duration.fill));
         auto document = open_text(jianpu_score(measures));
         ASSERT_TRUE(document);
-        auto &master = master_of(*document);
+        auto &master = master_of(**document);
         const auto *reference = to_chord(chord_rest_at(master, {0, 1}));
         auto *invisible_top = to_chord(chord_rest_at(master, {1, 1}));
         auto *overlapped_top = to_chord(chord_rest_at(master, {2, 1}));
         overlapped_top->up_note()->set_hidden(true);
-        render(*document);
+        render(**document);
 
         const Note *drawn = reference->up_note();
         ASSERT_EQ(reference->jianpu_duration_lines().size(), duration.lines);
@@ -888,8 +888,8 @@ TEST(Jianpu, ResidualDotsFollowTheLastDurationLine) {
     auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>",
                                                         four_four, alone, rest("eighth"), c_and_g("half", 2, ""), rest("eighth"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     for (const Fraction tick : {Fraction(0, 1), Fraction(1, 1)}) {
         SCOPED_TRACE(tick.ticks());
         const auto *chord = to_chord(chord_rest_at(master, tick));
@@ -915,14 +915,14 @@ TEST(Jianpu, AnUndrawnDottedChordShowsNoResidualDot) {
         jianpu_score(base::format("<Measure><voice>{}{}{}{}</voice></Measure><Measure><voice>{}{}</voice></Measure>", four_four,
                                   c_and_g("quarter", 1, ""), rest("eighth"), rest("half"), c_and_g("half", 2, ""), rest("eighth"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::vector<Chord *> chords;
     for (const Fraction tick : {Fraction(0, 1), Fraction(1, 1)}) {
         auto *chord = to_chord(chord_rest_at(master, tick));
         for (Note *note : chord->notes()) note->set_hidden(true);
         chords.push_back(chord);
     }
-    render(*document);
+    render(**document);
     for (const Chord *chord : chords) {
         SCOPED_TRACE(chord->tick().ticks());
         for (const Note *note : chord->notes()) {
@@ -939,8 +939,8 @@ TEST(Jianpu, ChordShapeHoldsTheFinalDurationLines) {
     auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, c_and_g("half", 0, ""),
                                                         c_and_g("half", 0, "<visible>0</visible>"))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     for (const Fraction tick : {Fraction(0, 1), Fraction(1, 2)}) {
         SCOPED_TRACE(tick.ticks());
         const auto *chord = to_chord(chord_rest_at(master, tick));
@@ -968,19 +968,19 @@ TEST(Jianpu, TheJianpuGroupAloneMakesAJianpuStaff) {
     xml.replace(start, end - start, "<StaffType group=\"jianpu\"><lines>0</lines></StaffType>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     const StaffType *type = master.staff(0)->staff_type(Fraction(0, 1));
     ASSERT_EQ(type->group(), StaffGroup::JIANPU);
     ASSERT_EQ(type->type(), StaffTypes::STANDARD);
     EXPECT_TRUE(master.staff(0)->is_jianpu_staff(Fraction(0, 1)));
-    render(*document);
+    render(**document);
     for (ChordRest *cr : chord_rests(master, 0)) {
         const auto *chord = to_chord(cr);
         EXPECT_EQ(chord->stem(), nullptr);
         EXPECT_EQ(chord->up_note()->jianpu_digit().to_std_string(), "2");
         EXPECT_EQ(chord->jianpu_duration_lines().size(), 1u);
     }
-    EXPECT_NE(export_mscx(*document).find("<StaffType group=\"jianpu\">"), std::string::npos);
+    EXPECT_NE(export_mscx(**document).find("<StaffType group=\"jianpu\">"), std::string::npos);
 }
 
 // Styles are in spatium units and the digit font and box in default-spatium units, so
@@ -1010,8 +1010,8 @@ TEST(Jianpu, GeometryScalesWithTheSpatiumAndTheNoteSize) {
         xml.replace(at, xml.find("</spatium>", at) - at, to_std(base::format("<spatium>{}", spatium)));
         auto document = open_text(xml);
         if (!document) return base::nullopt;
-        auto &master = master_of(*document);
-        render(*document);
+        auto &master = master_of(**document);
+        render(**document);
         const auto *beamed = to_chord(chord_rest_at(master, {0, 1}));
         const Note *top = beamed->up_note();
         const Note *low = beamed->notes().front();
@@ -1070,8 +1070,8 @@ TEST(Jianpu, VoiceBandsClearGraceDigits) {
     auto document = open_text(
         jianpu_score(base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four, chord("whole", 48, 14), lower)));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     const Note *upper = to_chord(chord_rest_at(master, {0, 1}, 0))->up_note();
     const auto *main = to_chord(chord_rest_at(master, {0, 1}, 1));
     ASSERT_EQ(main->grace_notes().size(), 1u);
@@ -1120,8 +1120,8 @@ const SpannerSegment *first_slur_segment(const Chord *start) {
 TEST(Jianpu, EvictedMeasureKeepsTheSlursOfItsSystem) {
     auto document = open_text(slurred_lower_voice_score(160));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     ASSERT_GE(master.pages().size(), 2u);
     const System *first_on_page = master.pages()[1]->systems().front();
     Measure *evicted = first_on_page->first_measure();
@@ -1137,7 +1137,7 @@ TEST(Jianpu, EvictedMeasureKeepsTheSlursOfItsSystem) {
     ASSERT_GT(band_before, 0.0) << "the lower voice sits in a lower band";
 
     master.invalidate_layout(last_on_previous_page->tick(), last_on_previous_page->end_tick());
-    render(*document);
+    render(**document);
     ASSERT_EQ(evicted->system(), first_on_page);
     EXPECT_DOUBLE_EQ(band_chord->up_note()->pos().y(), band_before);
     const auto *after = first_slur_segment(band_chord);
@@ -1155,8 +1155,8 @@ TEST(Jianpu, RelaidMeasureSlursFollowTheirBand) {
     using namespace mu::engraving::rendering::score;
     auto document = open_text(slurred_lower_voice_score(2));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     Measure *relaid = master.first_measure()->next_measure();
     System *system = relaid->system();
     ASSERT_EQ(system, master.first_measure()->system());
@@ -1208,8 +1208,8 @@ TEST(Jianpu, RestsKeepTheirVoiceBandAndLines) {
     xml.insert(xml.find("</Style>"), "<jianpuVoiceVerticalDistance>0.2</jianpuVoiceVerticalDistance>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     const auto *full = to_rest(chord_rest_at(master, {0, 1}));
     ASSERT_TRUE(full->is_full_measure_rest());
     ASSERT_EQ(full->measure()->system(), master.first_measure()->next_measure()->system());
@@ -1234,8 +1234,8 @@ TEST(Jianpu, RestsKeepTheirVoiceBandAndLines) {
 TEST(Jianpu, ALoneStaffHasAPositiveHeight) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     ASSERT_EQ(master.staff(0)->lines(Fraction(0, 1)), 0);
     EXPECT_GE(master.staff(0)->staff_height(), 0.0);
     ASSERT_FALSE(master.systems().empty());
@@ -1270,7 +1270,7 @@ TEST(Jianpu, InvalidKeysNumberFromCAndLowSharpsKeepTheirOctave) {
 TEST(Jianpu, DetachedKeySignatureTakesItsProperties) {
     auto document = open_path(jianpu_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::unique_ptr<KeySig> keysig(Factory::create_key_sig(master.dummy()));
     ASSERT_EQ(keysig->staff(), nullptr);
     EXPECT_TRUE(keysig->set_property(Pid::KEY_CONCERT, int(Key::D)));
@@ -1293,8 +1293,8 @@ TEST(Jianpu, ATieWithoutAStartNoteKeepsTheAccidental) {
     auto document = open_text(
         jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 66, 20))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     Note *start = to_chord(chord_rest_at(master, {0, 1}))->up_note();
     Note *end = to_chord(chord_rest_at(master, {1, 2}))->up_note();
     ASSERT_EQ(end->ldata()->jianpu_accidental, u"♯");
@@ -1315,8 +1315,8 @@ TEST(Jianpu, AccidentalsTakeTheirSpaceBeforeTheDigit) {
     auto document = open_text(jianpu_score(
         base::format("<Measure><voice>{}{}{}{}</voice></Measure>", four_four, run, chord("quarter", 64, 18), chord("half", 67, 15))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
 
     int sharps = 0;
     const Note *previous = nullptr;
@@ -1372,8 +1372,8 @@ TEST(Jianpu, LargeDigitsTakeTheirInkIntoSpacing) {
     xml.insert(xml.find("</Style>"), "<jianpuNumberFontSize>30</jianpuNumberFontSize>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
 
     const Note *previous = nullptr;
     int wider = 0;
@@ -1397,8 +1397,8 @@ TEST(Jianpu, DurationLinesClearALargeDigit) {
     xml.insert(xml.find("</Style>"), "<jianpuNumberFontSize>30</jianpuNumberFontSize>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     for (const Fraction tick : {Fraction(0, 1), Fraction(1, 2)}) {
         SCOPED_TRACE(tick.ticks());
         const auto *chord = to_chord(chord_rest_at(master, tick));
@@ -1417,8 +1417,8 @@ TEST(Jianpu, VoiceBandsClearAnAccidentalAboveTheDigit) {
     auto document = open_text(jianpu_score(base::format("<Measure><voice>{}{}</voice><voice>{}</voice></Measure>", four_four,
                                                         chord("whole", 48, 14), chord("whole", 54, 20))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     const Note *upper = to_chord(chord_rest_at(master, {0, 1}, 0))->up_note();
     const Note *lower = to_chord(chord_rest_at(master, {0, 1}, 1))->up_note();
     ASSERT_TRUE(upper->jianpu_octave_dots().empty());
@@ -1433,8 +1433,8 @@ TEST(Jianpu, PageQueriesFindANoteByItsAccidental) {
     auto document = open_text(
         jianpu_score(base::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 66, 20), chord("half", 67, 15))));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     master.ensure_layout();
     Note *note = to_chord(chord_rest_at(master, {0, 1}))->up_note();
     const RectF accidental = note->ldata()->jianpu_accidental_box;
@@ -1467,8 +1467,8 @@ TEST(Jianpu, TablatureRelayoutDropsTheJianpuMarks) {
 </voice></Measure></Staff></Score></museScore>)";
     auto document = open_text(guitar);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    render(**document);
     auto *chord = to_chord(chord_rest_at(master, {0, 1}));
     ChordRest *r = chord_rest_at(master, {1, 2});
     auto *dotted = to_rest(chord_rest_at(master, {1, 1}));
@@ -1484,7 +1484,7 @@ TEST(Jianpu, TablatureRelayoutDropsTheJianpuMarks) {
     tab.set_show_rests(true);
     master.staff(0)->set_staff_type(Fraction(0, 1), tab);
     master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
-    render(*document);
+    render(**document);
     ASSERT_TRUE(master.staff(0)->is_tab_staff(Fraction(0, 1)));
     ASSERT_NE(dotted->tab_dur(), nullptr);
     EXPECT_TRUE(chord->up_note()->jianpu_octave_dots().empty());
@@ -1503,9 +1503,9 @@ TEST(Jianpu, DraggedBeamDrawsFlatAndKeepsItsAuthoredEnds) {
     xml.insert(xml.find(beam_id) + beam_id.size(), "<Fragment><y1>1.25</y1><y2>2.5</y2></Fragment>");
     auto document = open_text(xml);
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    const auto cold_native = native_captures(*document);
-    render(*document);
+    auto &master = master_of(**document);
+    const auto cold_native = native_captures(**document);
+    render(**document);
 
     Beam *beam = chord_rests(master, 0).front()->beam();
     ASSERT_NE(beam, nullptr);
@@ -1517,7 +1517,7 @@ TEST(Jianpu, DraggedBeamDrawsFlatAndKeepsItsAuthoredEnds) {
     const auto ends = dragged->value.value<PairF>();
     EXPECT_DOUBLE_EQ(ends.first, 1.25);
     EXPECT_DOUBLE_EQ(ends.second, 2.5);
-    EXPECT_EQ(native_captures(*document), cold_native);
+    EXPECT_EQ(native_captures(**document), cold_native);
 }
 
 TEST(Jianpu, KeyEditsKeepTheCustomNumbering) {
@@ -1525,24 +1525,24 @@ TEST(Jianpu, KeyEditsKeepTheCustomNumbering) {
                                                  "<jianpuNumbering>custom</jianpuNumbering><jianpuTonicKey>Eb</jianpuTonicKey>"
                                                  "<jianpuTonicMode>phrygian</jianpuTonicMode></KeySig>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *keysig = to_key_sig(master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1))->element(0));
     const auto id = engine_id(*keysig);
     for (const auto &[property, key] : {std::pair{"concertKey", 3}, std::pair{"actualKey", 4}}) {
         SCOPED_TRACE(property);
         const auto edited =
-            document->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
+            (*document)->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
         ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_EQ(keysig->jianpu_numbering(), JianpuNumbering::CUSTOM);
         EXPECT_EQ(keysig->jianpu_tonic_key(), Key::E_B);
         EXPECT_EQ(keysig->jianpu_tonic_mode(), KeyMode::PHRYGIAN);
         EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
-        render(*document);
+        render(**document);
         EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
 
-        auto reopened = reopen(*document);
+        auto reopened = reopen(**document);
         ASSERT_TRUE(reopened);
-        const KeySigEvent saved = master_of(*reopened).staff(0)->key_sig_event(Fraction(0, 1));
+        const KeySigEvent saved = master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1));
         EXPECT_EQ(saved, keysig->key_sig_event());
         EXPECT_EQ(saved.jianpu_tonic_key(), Key::E_B);
     }
@@ -1554,25 +1554,25 @@ TEST(Jianpu, KeyEditsKeepTheCustomNumbering) {
 TEST(Jianpu, KeyEditsKeepTheScoreKeyMode) {
     auto document = open_text(jianpu_source_with("<KeySig><eid>Z_Z</eid><concertKey>2</concertKey><mode>minor</mode></KeySig>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *keysig = to_key_sig(master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1))->element(0));
-    render(*document);
+    render(**document);
     ASSERT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "6=B");
     const auto id = engine_id(*keysig);
     // Three sharps are F# minor, four C# minor.
     for (const auto &[property, key, label] : {std::tuple{"concertKey", 3, "6=F♯"}, std::tuple{"actualKey", 4, "6=C♯"}}) {
         SCOPED_TRACE(property);
         const auto edited =
-            document->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
+            (*document)->edit(engrave::Batch{.ops = base::Vec<engrave::Op>::of(engrave::SetProperty{id, property, std::int64_t(key)})});
         ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_EQ(keysig->mode(), KeyMode::MINOR);
         EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).mode(), KeyMode::MINOR);
-        render(*document);
+        render(**document);
         EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), label);
 
-        auto reopened = reopen(*document);
+        auto reopened = reopen(**document);
         ASSERT_TRUE(reopened);
-        const KeySigEvent saved = master_of(*reopened).staff(0)->key_sig_event(Fraction(0, 1));
+        const KeySigEvent saved = master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1));
         EXPECT_EQ(saved, keysig->key_sig_event());
         EXPECT_EQ(saved.mode(), KeyMode::MINOR);
     }
@@ -1585,7 +1585,7 @@ TEST(Jianpu, InactiveTonicIsSavedAndDefaultsWriteNothing) {
     };
     auto plain = open_text(jianpu_source_with("<KeySig><eid>Z_Z</eid><concertKey>2</concertKey></KeySig>"));
     ASSERT_TRUE(plain);
-    const auto plain_keysig = keysig_xml(export_mscx(*plain));
+    const auto plain_keysig = keysig_xml(export_mscx(**plain));
     ASSERT_FALSE(plain_keysig.empty());
     EXPECT_EQ(plain_keysig.find("jianpu"), std::string::npos) << plain_keysig;
 
@@ -1593,25 +1593,25 @@ TEST(Jianpu, InactiveTonicIsSavedAndDefaultsWriteNothing) {
         open_text(jianpu_source_with("<KeySig><eid>Z_Z</eid><concertKey>2</concertKey>"
                                      "<jianpuTonicKey>Eb</jianpuTonicKey><jianpuTonicMode>phrygian</jianpuTonicMode></KeySig>"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *keysig = to_key_sig(master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1))->element(0));
     EXPECT_EQ(keysig->jianpu_numbering(), JianpuNumbering::FOLLOW_SCORE_KEY);
-    render(*document);
+    render(**document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D") << "the inactive tonic leaves the score key in charge";
 
-    const auto written = keysig_xml(export_mscx(*document));
+    const auto written = keysig_xml(export_mscx(**document));
     EXPECT_EQ(written.find("<jianpuNumbering>"), std::string::npos) << written;
     EXPECT_NE(written.find("<jianpuTonicKey>Eb</jianpuTonicKey>"), std::string::npos) << written;
     EXPECT_NE(written.find("<jianpuTonicMode>phrygian</jianpuTonicMode>"), std::string::npos) << written;
-    auto reopened = reopen(*document);
+    auto reopened = reopen(**document);
     ASSERT_TRUE(reopened);
-    EXPECT_EQ(master_of(*reopened).staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
+    EXPECT_EQ(master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
 
     // Switching to a custom numbering picks up the kept tonic: Eb Phrygian numbers its tonic 3.
-    const auto edited = document->edit(engrave::Batch{
+    const auto edited = (*document)->edit(engrave::Batch{
         .ops = base::Vec<engrave::Op>::of(engrave::SetProperty{engine_id(*keysig), "jianpuNumbering", engrave::Enum{"custom"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
-    render(*document);
+    render(**document);
     EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
 }
 

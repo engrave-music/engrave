@@ -3,6 +3,8 @@
 
 #include <iterator>
 
+#include <base/optional.h>
+
 #include "global/fn.h"
 
 //! The score walk sends rendered events and playback context to a Store:
@@ -49,11 +51,11 @@ inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
 
 //! One part's context, applied to each of the part's tracks
 struct PlaybackPartData {
-    explicit PlaybackPartData(muse::FnRef<void()> checkpoint = {}) : checkpoint_(checkpoint) {}
+    explicit PlaybackPartData(base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
-        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, muse::FnRef<void()>> &&
-                 !std::same_as<std::remove_cvref_t<F>, std::nullptr_t>)
+        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, base::Optional<muse::FnRef<void()>>> &&
+                 !std::same_as<std::remove_cvref_t<F>, muse::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, base::NullOptT>)
     explicit PlaybackPartData(F &&) = delete;
 
     PlaybackPartData(const PlaybackPartData &) = delete;
@@ -75,7 +77,7 @@ struct PlaybackPartData {
         });
     }
 
-    muse::FnRef<void()> checkpoint_;
+    base::Optional<muse::FnRef<void()>> checkpoint_ = base::nullopt;
     muse::mpe::DynamicAutomationLayers dynamics;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
@@ -91,13 +93,13 @@ struct PlaybackWalk {
     const PlaybackEventsRenderer &renderer;
     const PlaybackSetupDataResolver &setup_resolver;
     const Profiles *profiles_repository = nullptr;
-    muse::FnRef<void()> checkpoint_callback;
+    base::Optional<muse::FnRef<void()>> checkpoint_callback = base::nullopt;
     bool expand_repeats = true;
     bool metronome_enabled = true;
     Store &store;
 
     void checkpoint() const {
-        if (checkpoint_callback) checkpoint_callback();
+        if (checkpoint_callback) (*checkpoint_callback)();
     }
 
     void update(const int tick_from, const int tick_to, const track_idx_t track_from, const track_idx_t track_to,

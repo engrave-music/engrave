@@ -7,6 +7,7 @@
 
 #include <base/algo.h>
 #include <base/fn.h>
+#include <base/optional.h>
 #include <base/span.h>
 
 #include "realfn.h"
@@ -26,10 +27,10 @@ std::uint32_t buffer_end(const Buf<T> &buf) {
 
 template <class Curve>
 Span append_curve(TrackEvents &track, const Curve &curve, FreezeProgress &progress,
-                  base::FnRef<percentage_t(percentage_t) const> scale = nullptr) {
+                  base::Optional<base::FnRef<percentage_t(percentage_t) const>> scale = base::nullopt) {
     Span span{buffer_end(track.curve_points), 0};
     for (const auto &[at, value] : curve) {
-        emplace_checked(track.curve_points, CurvePoint{at, scale ? scale(value) : value});
+        emplace_checked(track.curve_points, CurvePoint{at, scale ? (*scale)(value) : value});
         progress.advance();
     }
     span.count = buffer_end(track.curve_points) - span.first;
@@ -54,7 +55,7 @@ void append_note(TrackEvents &track, const NoteRecord &record, [[maybe_unused]] 
     emplace_checked(track.notes, record);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (progress.dump_note) {
-        track.note_dumps.push_back(progress.dump_note(track, record, articulations));
+        track.note_dumps.push_back((*progress.dump_note)(track, record, articulations));
     }
 #endif
     progress.advance();

@@ -781,7 +781,7 @@ TEST(Read, FirstLayoutOfGraceArpeggiosMatchesReflow) {
 TEST(Read, UnlaidSnapChainStartsAtOwner) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::unique_ptr<mu::engraving::Chord> chord(mu::engraving::Factory::create_chord(master.dummy()));
     std::vector<mu::engraving::EngravingItem *> visited;
     chord->scan_connected_items_in_snapping_chain(nullptr, [&](auto *item) { visited.push_back(item); });
@@ -792,7 +792,7 @@ TEST(Read, UnlaidSnapChainStartsAtOwner) {
 TEST(Read, CenteringAcceptsUnlaidDynamic) {
     auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *system = master.first_measure()->system();
     ASSERT_NE(system, nullptr);
     auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
@@ -808,7 +808,7 @@ TEST(Read, CenteringAcceptsUnlaidDynamic) {
 TEST(Read, LayoutResetDoesNotAllocateHiddenItems) {
     auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
     std::unique_ptr<mu::engraving::Dynamic> original(mu::engraving::Factory::create_dynamic(segment));
     original->set_track(mu::engraving::voices);
@@ -825,7 +825,7 @@ TEST(Read, NormalizeOnlyRepairsLinesWithoutLayoutAndPreservesGeometryDirtiness) 
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
     auto *original = to_chord(segment->element(0));
     auto *replacement = Factory::copy_chord(*original);
@@ -863,7 +863,7 @@ TEST(Read, NormalizePersistsMidiRequestsAcrossCommandStateReset) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     ASSERT_FALSE(master.midi_mapping().empty());
     master.set_playback_score(nullptr);
     master.midi_mapping().clear();
@@ -989,7 +989,7 @@ TEST(Read, NormalizeRepairsNoteOwnedLinesAfterMeasureInsertion) {
     for (const auto type : {ElementType::GLISSANDO, ElementType::GUITAR_BEND, ElementType::NOTELINE}) {
         auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
         ASSERT_TRUE(document);
-        auto &master = master_of(*document);
+        auto &master = master_of(**document);
         auto *measure = master.first_measure();
         auto *first = measure->first(SegmentType::CHORD_REST);
         auto *start = to_chord(first->element(0))->notes().front();
@@ -2503,7 +2503,7 @@ TEST(Read, NormalizeRepairsGraceTieTicksAfterMeasureInsertion) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *measure = master.first_measure();
     auto *main = to_chord(measure->first(SegmentType::CHORD_REST)->element(0));
     auto *before = Factory::copy_chord(*main);
@@ -2541,7 +2541,7 @@ TEST(Read, NormalizeCleansInvalidMelismaBeforeRepairingLyricTicks) {
         for (const auto syllabic : {LyricsSyllabic::BEGIN, LyricsSyllabic::MIDDLE}) {
             auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
             ASSERT_TRUE(document);
-            auto &master = master_of(*document);
+            auto &master = master_of(**document);
             auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
             auto *first = to_chord(segment->element(0));
             auto *second = to_chord(segment->next(SegmentType::CHORD_REST)->element(0));
@@ -2659,15 +2659,15 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
 TEST(Read, BoundedNativeWritePreservesDisabledAutoplace) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     master.style().set(mu::engraving::Sid::AUTOPLACE_ENABLED, false);
     auto *chord = mu::engraving::to_chord(master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST)->element(0));
     chord->notes().front()->set_autoplace(false);
-    auto complete = document->export_score({.format = engrave::Format::MSCX});
+    auto complete = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(complete);
     const auto offset = std::string(reinterpret_cast<const char *>(complete->data()), complete->size()).find("<autoplace>0</autoplace>");
     ASSERT_NE(offset, std::string::npos);
-    const auto limited = document->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = offset + 5}});
+    const auto limited = (*document)->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = offset + 5}});
     ASSERT_FALSE(limited);
     EXPECT_EQ(limited.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_FALSE(master.style().style_b(mu::engraving::Sid::AUTOPLACE_ENABLED));
@@ -3069,7 +3069,7 @@ TEST(Read, NormalizeRepairsLyricDurationsAndTieTicksWithoutLayout) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     auto *lyrics = Factory::create_lyrics(chord);
     lyrics->set_track(chord->track());
@@ -3085,7 +3085,7 @@ TEST(Read, NormalizeRepairsLyricDurationsAndTieTicksWithoutLayout) {
 
     auto tied = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
     ASSERT_TRUE(tied);
-    auto &tie_score = master_of(*tied);
+    auto &tie_score = master_of(**tied);
     std::vector<Tie *> ties;
     for (auto *object : engrave::document_objects(tie_score)) {
         if (object->is_note()) {
@@ -3107,7 +3107,7 @@ TEST(Read, NormalizeKeepsOffNoteAnchorsOutOfSourceAndDoesNotLayOut) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *hairpin = Factory::create_hairpin(master.dummy());
     hairpin->set_track(0);
     hairpin->set_track2(0);
@@ -3129,7 +3129,7 @@ TEST(Read, ExplicitFullLayoutNormalizesLegacyDirectPitchChanges) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *note = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0))->notes().front();
     const int line = note->line();
     ASSERT_FALSE(master.normalize_state.dirty);
@@ -3142,7 +3142,7 @@ TEST(Read, FullStaffSemanticNormalizationDoesNotLayOut) {
     using namespace mu::engraving;
     auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "four_flutes.mscx"));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     master.parts()[1]->set_show(false);
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(voices));
     auto *note = chord->notes().front();
@@ -3162,7 +3162,7 @@ TEST(Read, SemanticNoteLineAndCrossMeasureUpdatesDoNotAllocateLayout) {
     using namespace mu::engraving;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     auto *original = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     std::unique_ptr<Chord> chord(Factory::copy_chord(*original));
     auto *note = chord->notes().front();
@@ -3183,7 +3183,7 @@ TEST(Read, SemanticNoteLineAndCrossMeasureUpdatesDoNotAllocateLayout) {
 TEST(Read, UnlaidElementsHaveImmutableTypedLayoutDefaults) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::unique_ptr<mu::engraving::Chord> first_owner(mu::engraving::Factory::create_chord(master.dummy()));
     auto &first = *first_owner;
     std::unique_ptr<mu::engraving::Chord> second_owner(mu::engraving::Factory::create_chord(master.dummy()));
@@ -3217,7 +3217,7 @@ TEST(Read, UnlaidElementsHaveImmutableTypedLayoutDefaults) {
 TEST(Read, MeasureRepeatCopiesPreserveZWhenConvertedToRest) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     for (const bool read_source : {false, true}) {
         for (const int explicit_z : {-1, 4321}) {
             std::unique_ptr<mu::engraving::MeasureRepeat> repeat(mu::engraving::Factory::create_measure_repeat(master.dummy()));
@@ -3246,7 +3246,7 @@ TEST(Read, MeasureRepeatCopiesPreserveZWhenConvertedToRest) {
 TEST(Read, GraceNoteQueryResultsAreIndependent) {
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     std::unique_ptr<mu::engraving::Chord> chord_owner(mu::engraving::Factory::create_chord(master.dummy()));
     auto &chord = *chord_owner;
     auto *grace = mu::engraving::Factory::create_chord(master.dummy());
@@ -3283,7 +3283,7 @@ TEST(Read, GraceGroupsAreOwnedByLayoutScope) {
     using namespace mu::engraving::rendering::score;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     Segment *segment = master.first_measure()->first(SegmentType::CHORD_REST);
     Chord *chord = to_chord(segment->element(0));
     add_test_grace(chord, NoteType::ACCIACCATURA);
@@ -3327,14 +3327,14 @@ TEST(Read, GraceGroupsAreOwnedByLayoutScope) {
 TEST(Read, GraceGroupsDoNotSurviveRepeatedScoreLayout) {
     auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     EXPECT_EQ(grace_group_count(&master), 0);
-    auto baseline = document->render({.format = engrave::RenderFormat::SVG});
+    auto baseline = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(baseline);
     for (int run = 0; run < 2; ++run) {
         master.do_layout();
         EXPECT_EQ(grace_group_count(&master), 0);
-        auto rendered = document->render({.format = engrave::RenderFormat::SVG});
+        auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
         ASSERT_TRUE(rendered);
         EXPECT_EQ(rendered->pages, baseline->pages);
     }
@@ -3345,7 +3345,7 @@ TEST(Read, GraceSpacingIsIndependentOfPreviousLayoutContext) {
     using namespace mu::engraving::rendering::score;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     Measure *measure = master.first_measure();
     Segment *segment = measure->first(SegmentType::CHORD_REST);
     add_test_grace(to_chord(segment->element(0)), NoteType::ACCIACCATURA);
@@ -3364,14 +3364,14 @@ TEST(Read, GraceSpacingIsIndependentOfPreviousLayoutContext) {
 TEST(Read, SlurGraceGroupsDoNotSurviveRepeatedScoreLayout) {
     auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/slurs.mscz");
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     EXPECT_EQ(grace_group_count(&master), 0);
-    auto baseline = document->render({.format = engrave::RenderFormat::SVG});
+    auto baseline = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(baseline);
     for (int run = 0; run < 2; ++run) {
         master.do_layout();
         EXPECT_EQ(grace_group_count(&master), 0);
-        auto rendered = document->render({.format = engrave::RenderFormat::SVG});
+        auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
         ASSERT_TRUE(rendered);
         EXPECT_EQ(rendered->pages, baseline->pages);
     }
@@ -3430,7 +3430,7 @@ TEST(Read, GraceLayoutScopeSurvivesDeletedNonemptyMergedSegment) {
     using namespace mu::engraving::rendering::score;
     auto document = open_path(write470_fixture());
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     Measure *measure = master.first_measure();
     Chord *first = to_chord(measure->first(SegmentType::CHORD_REST)->element(0));
     first->set_duration_type(DurationType::V_HALF);
@@ -3760,7 +3760,7 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
                      "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
         auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / fixture);
         ASSERT_TRUE(document) << type;
-        auto &master = master_of(*document);
+        auto &master = master_of(**document);
         EngravingItem *target = nullptr;
         master.scan_elements([&](EngravingItem *item) {
             if ((std::string_view(type) == "Volta" && item->is_volta()) || (std::string_view(type) == "Jump" && item->is_jump()))
@@ -3796,32 +3796,32 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
 TEST(Read, GeometryBoundaryReusesFreshLayout) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     master.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
     const auto count = layout_count(master);
-    ASSERT_TRUE(document->render({}));
+    ASSERT_TRUE((*document)->render({}));
     EXPECT_EQ(layout_count(master), count + 1);
     for (int i = 0; i < 2; ++i) {
-        ASSERT_TRUE(document->render({}));
-        ASSERT_TRUE(document->page_count());
-        ASSERT_TRUE(document->positions(engrave::PositionKind::MEASURE));
-        ASSERT_TRUE(document->query({.types = base::Vec<base::String>::of("Note"), .layout_boxes = true}));
-        ASSERT_TRUE(document->export_score({.format = engrave::Format::MSCX}));
+        ASSERT_TRUE((*document)->render({}));
+        ASSERT_TRUE((*document)->page_count());
+        ASSERT_TRUE((*document)->positions(engrave::PositionKind::MEASURE));
+        ASSERT_TRUE((*document)->query({.types = base::Vec<base::String>::of("Note"), .layout_boxes = true}));
+        ASSERT_TRUE((*document)->export_score({.format = engrave::Format::MSCX}));
     }
     EXPECT_EQ(layout_count(master), count + 1);
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
     const auto after_edit = layout_count(master);
     EXPECT_EQ(after_edit, count + 1); // Edits preserve pending geometry until the boundary.
-    ASSERT_TRUE(document->render({}));
-    ASSERT_TRUE(document->page_count());
+    ASSERT_TRUE((*document)->render({}));
+    ASSERT_TRUE((*document)->page_count());
     EXPECT_EQ(layout_count(master), after_edit + 1);
 }
 
 TEST(Read, DirtyLayoutRangeSurvivesCommandReset) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
-    ASSERT_TRUE(document->page_count());
+    auto &master = master_of(**document);
+    ASSERT_TRUE((*document)->page_count());
     using mu::engraving::Fraction;
     master.set_layout(Fraction(1, 4), 0);
     master.cmd_state().reset();
@@ -3831,17 +3831,17 @@ TEST(Read, DirtyLayoutRangeSurvivesCommandReset) {
     EXPECT_EQ(master.layout_state.start, Fraction(1, 4));
     EXPECT_EQ(master.layout_state.end, Fraction(3, 4));
     const auto count = layout_count(master);
-    ASSERT_TRUE(document->page_count());
+    ASSERT_TRUE((*document)->page_count());
     EXPECT_EQ(layout_count(master), count + 1);
     EXPECT_FALSE(master.layout_state.dirty);
-    ASSERT_TRUE(document->page_count());
+    ASSERT_TRUE((*document)->page_count());
     EXPECT_EQ(layout_count(master), count + 1);
 }
 
 TEST(Read, LayoutRangeIncludesEveryOverlappingSpanner) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    auto &master = master_of(*document);
+    auto &master = master_of(**document);
     using mu::engraving::Fraction;
     // Neither endpoint of the union belongs to every spanner. The previous
     // loop discarded the earlier interval's extension on every iteration.
@@ -3902,10 +3902,10 @@ TEST(Read, PositionsUsePageLocalCoordinatesOnLaterPages) {
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
-    const auto pages = document->page_count();
+    const auto pages = (*document)->page_count();
     ASSERT_TRUE(pages);
     ASSERT_GE(*pages, 2);
-    const auto positions = document->positions(engrave::PositionKind::MEASURE);
+    const auto positions = (*document)->positions(engrave::PositionKind::MEASURE);
     ASSERT_TRUE(positions);
     EXPECT_NEAR(positions->page_width, 9921.264, 1.0);
     EXPECT_NEAR(positions->page_height, 1417.32, 1.0);
@@ -3918,21 +3918,21 @@ TEST(Read, PositionsUsePageLocalCoordinatesOnLaterPages) {
         EXPECT_GE(element.page, 0);
         EXPECT_LT(element.page, *pages);
     }
-    EXPECT_EQ(document->revision(), 1u);
+    EXPECT_EQ((*document)->revision(), 1u);
 }
 
 TEST(Read, PositionCaptureLimitsAndCancellation) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
     for (const auto kind : {engrave::PositionKind::MEASURE, engrave::PositionKind::SEGMENT}) {
-        const auto original = document->positions(kind);
+        const auto original = (*document)->positions(kind);
         ASSERT_TRUE(original);
         ASSERT_FALSE(original->elements.empty());
         const auto size = engrave::position_payload_bytes(*original);
         ASSERT_GT(size, 0u);
-        const auto rejected = document->positions(kind, {}, {.max_bytes = size - 1});
+        const auto rejected = (*document)->positions(kind, {}, {.max_bytes = size - 1});
         expect_code(rejected, ErrorCode::RESOURCE_LIMIT, "position payload limit");
-        const auto bounded = document->positions(kind, {}, {.max_bytes = size + 1});
+        const auto bounded = (*document)->positions(kind, {}, {.max_bytes = size + 1});
         ASSERT_TRUE(bounded);
         EXPECT_EQ(bounded->page_width, original->page_width);
         EXPECT_EQ(bounded->page_height, original->page_height);
@@ -3957,7 +3957,7 @@ TEST(Read, PositionCaptureLimitsAndCancellation) {
         const auto pass = elements + original->events.size();
         for (const std::size_t stop : {3uz, 3 + elements, 3 + pass, 3 + pass + elements, 3 + 2 * pass}) {
             std::size_t checks = 0;
-            const auto cancelled = document->positions(kind, {}, {.cancelled = [&] { return ++checks == stop; }});
+            const auto cancelled = (*document)->positions(kind, {}, {.cancelled = [&] { return ++checks == stop; }});
             ASSERT_FALSE(cancelled);
             EXPECT_EQ(cancelled.error().code, ErrorCode::CANCELLED);
             EXPECT_EQ(cancelled.error().message, "position capture cancelled");
@@ -3971,18 +3971,18 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     ASSERT_FALSE(outline->excerpts.empty());
     const engrave::ScoreSel excerpt{outline->excerpts.front().id};
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     for (const auto kind : {engrave::PositionKind::MEASURE, engrave::PositionKind::SEGMENT}) {
-        const auto positions = document->positions(kind, excerpt);
+        const auto positions = (*document)->positions(kind, excerpt);
         ASSERT_TRUE(positions);
         ASSERT_FALSE(positions->elements.empty());
-        const auto pages = document->page_count(excerpt);
+        const auto pages = (*document)->page_count(excerpt);
         ASSERT_TRUE(pages);
-        auto selected = engrave::select_score(master_of(*document), excerpt);
+        auto selected = engrave::select_score(master_of(**document), excerpt);
         ASSERT_TRUE(selected);
         const auto legacy = music::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
         EXPECT_DOUBLE_EQ(positions->page_width, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "width")));
@@ -4014,23 +4014,23 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
             EXPECT_EQ(positions->events[i].position, music::json_as<int>(music::json_at(legacy_events[i], "position")));
         }
     }
-    EXPECT_EQ(document->revision(), revision);
+    EXPECT_EQ((*document)->revision(), revision);
     const ElementId missing{0x1234, 0x5678};
-    expect_code(document->positions(engrave::PositionKind::MEASURE, {missing}), ErrorCode::NOT_FOUND, "missing score");
-    const auto notes = document->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
+    expect_code((*document)->positions(engrave::PositionKind::MEASURE, {missing}), ErrorCode::NOT_FOUND, "missing score");
+    const auto notes = (*document)->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
     ASSERT_TRUE(notes);
     ASSERT_FALSE(notes->elements.empty());
-    expect_code(document->positions(engrave::PositionKind::MEASURE, {notes->elements.front().id}), ErrorCode::INVALID_ARGUMENT,
+    expect_code((*document)->positions(engrave::PositionKind::MEASURE, {notes->elements.front().id}), ErrorCode::INVALID_ARGUMENT,
                 "note is not a score");
-    expect_code(document->positions(static_cast<engrave::PositionKind>(99)), ErrorCode::INVALID_ARGUMENT, "unknown kind");
+    expect_code((*document)->positions(static_cast<engrave::PositionKind>(99)), ErrorCode::INVALID_ARGUMENT, "unknown kind");
 
     // Keep the removed score alive in the engine's id registry while checking
     // that it is no longer reachable from the document, then restore ownership.
-    MasterScore &master = master_of(*document);
+    MasterScore &master = master_of(**document);
     auto *removed = master.excerpts().front();
     master.remove_excerpt(removed);
-    expect_code(document->outline(excerpt), ErrorCode::STALE_HANDLE, "stale outline");
-    expect_code(document->positions(engrave::PositionKind::MEASURE, excerpt), ErrorCode::STALE_HANDLE, "stale score");
+    expect_code((*document)->outline(excerpt), ErrorCode::STALE_HANDLE, "stale outline");
+    expect_code((*document)->positions(engrave::PositionKind::MEASURE, excerpt), ErrorCode::STALE_HANDLE, "stale score");
     master.add_excerpt(removed);
 }
 
@@ -4039,21 +4039,21 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
-    const auto full = document->outline();
+    const auto full = (*document)->outline();
     ASSERT_TRUE(full);
     ASSERT_GE(full->parts.size(), 2u);
     const engrave::Batch create{base::Vec<engrave::Op>::of(engrave::GenerateExcerpts{base::Vec<engrave::Ref>::of(full->parts[1].id)})};
-    ASSERT_TRUE(document->edit(create));
-    const auto with_excerpt = document->outline();
+    ASSERT_TRUE((*document)->edit(create));
+    const auto with_excerpt = (*document)->outline();
     ASSERT_TRUE(with_excerpt);
     ASSERT_EQ(with_excerpt->excerpts.size(), 1u);
     const engrave::ScoreSel selection{with_excerpt->excerpts.front().id};
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
-    const auto source = document->outline(selection);
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
+    const auto source = (*document)->outline(selection);
     ASSERT_TRUE(source);
     ASSERT_EQ(source->parts.size(), 1u);
-    const auto source_notes =
-        document->query({.score = selection, .types = base::Vec<base::String>::of("Note"), .props = base::Vec<base::String>::of("pitch")});
+    const auto source_notes = (*document)->query(
+        {.score = selection, .types = base::Vec<base::String>::of("Note"), .props = base::Vec<base::String>::of("pitch")});
     ASSERT_TRUE(source_notes);
     ASSERT_FALSE(source_notes->elements.empty());
     const auto pitches = [](const engrave::QueryResult &notes) {
@@ -4064,23 +4064,23 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
         std::ranges::sort(result);
         return result;
     };
-    const auto revision = document->revision();
+    const auto revision = (*document)->revision();
     for (const auto format :
          {engrave::Format::MSCX, engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
         SCOPED_TRACE(to_std_view(engrave::to_string(format)));
-        const auto exported = document->export_score({.format = format, .score = selection});
+        const auto exported = (*document)->export_score({.format = format, .score = selection});
         ASSERT_TRUE(exported);
         if (format == engrave::Format::MSCX) {
             const std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
             EXPECT_EQ(xml.find("<linkedTo>"), std::string::npos) << "this one-staff excerpt must not refer to master-score elements";
             const auto bounded =
-                document->export_score({.format = format, .score = selection, .capture = {.max_bytes = exported->size() + 1}});
+                (*document)->export_score({.format = format, .score = selection, .capture = {.max_bytes = exported->size() + 1}});
             ASSERT_TRUE(bounded);
             EXPECT_EQ(*bounded, *exported);
-            expect_code(document->export_score({.format = format, .score = selection, .capture = {.max_bytes = exported->size() - 1}}),
+            expect_code((*document)->export_score({.format = format, .score = selection, .capture = {.max_bytes = exported->size() - 1}}),
                         ErrorCode::RESOURCE_LIMIT, "standalone excerpt output limit");
         }
-        const auto reopened = g_engine->open(*exported, {.format = format});
+        auto reopened = g_engine->open(*exported, {.format = format});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto part = (*reopened)->outline();
         ASSERT_TRUE(part);
@@ -4097,24 +4097,24 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
         EXPECT_EQ(pitches(*notes), pitches(*source_notes));
         if (format == engrave::Format::MSCX || format == engrave::Format::MSCZ) {
             EXPECT_DOUBLE_EQ(master_of(**reopened).style().style_s(mu::engraving::Sid::STAFF_DISTANCE).val(), 9.0);
-            EXPECT_EQ(master_of(**reopened).meta_tag(u"workTitle"), master_of(*document).meta_tag(u"workTitle"));
+            EXPECT_EQ(master_of(**reopened).meta_tag(u"workTitle"), master_of(**document).meta_tag(u"workTitle"));
             EXPECT_EQ(master_of(**reopened).meta_tag(u"partName").to_std_string(), with_excerpt->excerpts.front().name);
         }
     }
-    EXPECT_EQ(document->revision(), revision);
+    EXPECT_EQ((*document)->revision(), revision);
     const ElementId missing{0x1234, 0x5678};
-    expect_code(document->export_score({.format = engrave::Format::MSCZ, .score = {missing}}), ErrorCode::NOT_FOUND,
+    expect_code((*document)->export_score({.format = engrave::Format::MSCZ, .score = {missing}}), ErrorCode::NOT_FOUND,
                 "missing excerpt export");
-    const auto master_notes = document->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
+    const auto master_notes = (*document)->query({.types = base::Vec<base::String>::of("Note"), .limit = 1});
     ASSERT_TRUE(master_notes);
     ASSERT_FALSE(master_notes->elements.empty());
-    expect_code(document->export_score({.format = engrave::Format::MUSIC_XML, .score = {master_notes->elements.front().id}}),
+    expect_code((*document)->export_score({.format = engrave::Format::MUSIC_XML, .score = {master_notes->elements.front().id}}),
                 ErrorCode::INVALID_ARGUMENT, "note is not an excerpt");
-    auto *removed = master_of(*document).excerpts().front();
-    master_of(*document).remove_excerpt(removed);
-    expect_code(document->export_score({.format = engrave::Format::MSCZ, .score = selection}), ErrorCode::STALE_HANDLE,
+    auto *removed = master_of(**document).excerpts().front();
+    master_of(**document).remove_excerpt(removed);
+    expect_code((*document)->export_score({.format = engrave::Format::MSCZ, .score = selection}), ErrorCode::STALE_HANDLE,
                 "stale excerpt export");
-    master_of(*document).add_excerpt(removed);
+    master_of(**document).add_excerpt(removed);
 }
 
 TEST(Read, MscxMasterExportRetainsStyle) {
@@ -4122,13 +4122,13 @@ TEST(Read, MscxMasterExportRetainsStyle) {
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
-    const auto original = document->outline();
+    const auto original = (*document)->outline();
     ASSERT_TRUE(original);
     ASSERT_FALSE(original->excerpts.empty());
-    ASSERT_TRUE(document->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
-    const auto exported = document->export_score({.format = engrave::Format::MSCX});
+    ASSERT_TRUE((*document)->edit({base::Vec<engrave::Op>::of(engrave::SetStyle{{}, "staffDistance", 9.0})}));
+    const auto exported = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(exported);
-    const auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
+    auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
     ASSERT_TRUE(reopened);
     EXPECT_DOUBLE_EQ(master_of(**reopened).style().style_s(mu::engraving::Sid::STAFF_DISTANCE).val(), 9.0);
     const auto outline = (*reopened)->outline();
@@ -4144,10 +4144,10 @@ TEST(Read, ScoreCaptureLimitsAndCancellation) {
          {engrave::Format::MSCX, engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
         SCOPED_TRACE(to_std_view(engrave::to_string(format)));
         auto tick = std::time(nullptr) / 2;
-        auto original = document->export_score({.format = format});
+        auto original = (*document)->export_score({.format = format});
         ASSERT_TRUE(original);
         ASSERT_FALSE(original->empty());
-        auto bounded = document->export_score({.format = format, .capture = {.max_bytes = original->size() + 1}});
+        auto bounded = (*document)->export_score({.format = format, .capture = {.max_bytes = original->size() + 1}});
         // ZIP stores the current time in two-second units. Retry a pair that
         // happened to straddle that boundary, so identical writers compare
         // exactly without masking any archive bytes.
@@ -4155,31 +4155,31 @@ TEST(Read, ScoreCaptureLimitsAndCancellation) {
              attempt < 2 && (format == engrave::Format::MSCZ || format == engrave::Format::MXL) && tick != std::time(nullptr) / 2;
              ++attempt) {
             tick = std::time(nullptr) / 2;
-            original = document->export_score({.format = format});
+            original = (*document)->export_score({.format = format});
             ASSERT_TRUE(original);
-            bounded = document->export_score({.format = format, .capture = {.max_bytes = original->size() + 1}});
+            bounded = (*document)->export_score({.format = format, .capture = {.max_bytes = original->size() + 1}});
         }
         ASSERT_TRUE(bounded) << bounded.error().message.c_str();
         EXPECT_EQ(*bounded, *original);
-        const auto rejected = document->export_score({.format = format, .capture = {.max_bytes = original->size() - 1}});
+        const auto rejected = (*document)->export_score({.format = format, .capture = {.max_bytes = original->size() - 1}});
         expect_code(rejected, ErrorCode::RESOURCE_LIMIT, "score output limit");
-        const auto workspace = document->export_score({.format = format, .capture = {.max_working_bytes = 64}});
+        const auto workspace = (*document)->export_score({.format = format, .capture = {.max_working_bytes = 64}});
         expect_code(workspace, ErrorCode::RESOURCE_LIMIT, "score workspace limit");
         int checks = 0;
-        const auto cancelled = document->export_score({.format = format, .capture = {.cancelled = [&] { return ++checks == 20; }}});
+        const auto cancelled = (*document)->export_score({.format = format, .capture = {.cancelled = [&] { return ++checks == 20; }}});
         expect_code(cancelled, ErrorCode::CANCELLED, "cancelled score capture");
         EXPECT_EQ(checks, 20);
     }
     int checks = 0;
-    EXPECT_THROW(std::ignore =
-                     document->export_score({.format = engrave::Format::MSCZ, .capture = {.cancelled = [&]() -> bool {
-                                                                                  if (++checks == 20)
-                                                                                      throw std::runtime_error("capture callback failure");
-                                                                                  return false;
-                                                                              }}}),
+    EXPECT_THROW(std::ignore = (*document)->export_score({.format = engrave::Format::MSCZ, .capture = {.cancelled = [&]() -> bool {
+                                                                                               if (++checks == 20)
+                                                                                                   throw std::runtime_error(
+                                                                                                       "capture callback failure");
+                                                                                               return false;
+                                                                                           }}}),
                  std::runtime_error);
     EXPECT_EQ(checks, 20);
-    EXPECT_TRUE(document->export_score({.format = engrave::Format::MSCZ}));
+    EXPECT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ}));
 }
 
 TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
@@ -4270,25 +4270,25 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
 TEST(Read, LargeScoreCaptureStopsBeforeMaterializingTheOutput) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    master_of(*document).set_meta_tag(u"workTitle", muse::String::from_std_string(std::string(512 * 1024, 'x')));
-    const auto rejected = document->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = 1024}});
+    master_of(**document).set_meta_tag(u"workTitle", muse::String::from_std_string(std::string(512 * 1024, 'x')));
+    const auto rejected = (*document)->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = 1024}});
     expect_code(rejected, ErrorCode::RESOURCE_LIMIT, "large score output limit");
-    const auto success = document->export_score({.format = engrave::Format::MSCX});
+    const auto success = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(success);
     ASSERT_GT(success->size(), 512u * 1024u);
-    const auto bounded = document->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = success->size() + 1}});
+    const auto bounded = (*document)->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = success->size() + 1}});
     ASSERT_TRUE(bounded);
     EXPECT_EQ(*bounded, *success);
     auto tick = std::time(nullptr) / 2;
-    auto archive = document->export_score({.format = engrave::Format::MSCZ});
+    auto archive = (*document)->export_score({.format = engrave::Format::MSCZ});
     ASSERT_TRUE(archive);
-    auto bounded_archive = document->export_score(
+    auto bounded_archive = (*document)->export_score(
         {.format = engrave::Format::MSCZ, .capture = {.max_bytes = archive->size() + 1, .max_working_bytes = 16 * 1024 * 1024}});
     for (int attempt = 0; attempt < 2 && tick != std::time(nullptr) / 2; ++attempt) {
         tick = std::time(nullptr) / 2;
-        archive = document->export_score({.format = engrave::Format::MSCZ});
+        archive = (*document)->export_score({.format = engrave::Format::MSCZ});
         ASSERT_TRUE(archive);
-        bounded_archive = document->export_score(
+        bounded_archive = (*document)->export_score(
             {.format = engrave::Format::MSCZ, .capture = {.max_bytes = archive->size() + 1, .max_working_bytes = 16 * 1024 * 1024}});
     }
     ASSERT_TRUE(bounded_archive);
@@ -4300,11 +4300,11 @@ TEST(Read, StandaloneExcerptKeepsLinksBetweenItsOwnStaves) {
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
-    const auto full = document->outline();
+    const auto full = (*document)->outline();
     ASSERT_TRUE(full);
     ASSERT_FALSE(full->excerpts.empty());
     const engrave::ScoreSel selection{full->excerpts.front().id};
-    const auto exported = document->export_score({.format = engrave::Format::MSCX, .score = selection});
+    const auto exported = (*document)->export_score({.format = engrave::Format::MSCX, .score = selection});
     ASSERT_TRUE(exported);
     const std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
     muse::HashSet<std::string> seen;
@@ -4327,7 +4327,7 @@ TEST(Read, StandaloneExcerptKeepsLinksBetweenItsOwnStaves) {
         }
     }
     ASSERT_GT(links, 0u);
-    const auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
+    auto reopened = g_engine->open(*exported, {.format = engrave::Format::MSCX});
     ASSERT_TRUE(reopened);
     const auto outline = (*reopened)->outline();
     ASSERT_TRUE(outline);
@@ -4346,16 +4346,16 @@ TEST(Read, MatchesTheSemanticOracle) {
         auto document = open_path(path);
         if (!document) continue;
         SCOPED_TRACE(path.string());
-        const music::Json dump = music::semantic_dump(&master_of(*document));
+        const music::Json dump = music::semantic_dump(&master_of(**document));
 
-        const auto outline = document->outline();
+        const auto outline = (*document)->outline();
         ASSERT_TRUE(outline) << outline.error().message.c_str();
         const std::size_t measures = outline->measures.size();
 
         muse::BTreeMultiSet<Row> expected;
         oracle_rows(dump, expected);
         muse::BTreeMultiSet<Row> actual;
-        query_rows(read_all(*document, {}, measures), actual);
+        query_rows(read_all(**document, {}, measures), actual);
         expect_same_rows(expected, actual, "the master score");
         rows += expected.size();
         ++scores;
@@ -4373,12 +4373,12 @@ TEST(Read, MatchesTheSemanticOracle) {
                 continue;
             }
             const engrave::ExcerptInfo &excerpt = outline->excerpts[next++];
-            const auto excerpt_outline = document->outline(engrave::ScoreSel{excerpt.id});
+            const auto excerpt_outline = (*document)->outline(engrave::ScoreSel{excerpt.id});
             ASSERT_TRUE(excerpt_outline) << excerpt_outline.error().message.c_str();
             muse::BTreeMultiSet<Row> excerpt_expected;
             oracle_rows(music::json_at(listed, "score"), excerpt_expected);
             muse::BTreeMultiSet<Row> excerpt_actual;
-            query_rows(read_all(*document, engrave::ScoreSel{excerpt.id}, excerpt_outline->measures.size()), excerpt_actual);
+            query_rows(read_all(**document, engrave::ScoreSel{excerpt.id}, excerpt_outline->measures.size()), excerpt_actual);
             expect_same_rows(excerpt_expected, excerpt_actual, "the excerpt '" + excerpt.name + "'");
             rows += excerpt_expected.size();
         }
@@ -4394,9 +4394,9 @@ TEST(Read, OutlineDescribesTheScore) {
         auto document = open_path(path);
         if (!document) continue;
         SCOPED_TRACE(path.string());
-        MasterScore &master = master_of(*document);
+        MasterScore &master = master_of(**document);
         const auto metadata = music::score_metadata(&master, base::Span<const music::ScoreMetadataTrack>{});
-        const auto outline = document->outline();
+        const auto outline = (*document)->outline();
         ASSERT_TRUE(outline) << outline.error().message.c_str();
 
         // The metadata fields are the engine's own derivation.
@@ -4420,10 +4420,10 @@ TEST(Read, OutlineDescribesTheScore) {
             const engrave::PartInfo &part = outline->parts[i];
             EXPECT_EQ(part.name, music::json_as<base::String>(music::json_at(parts[i], "name")));
             EXPECT_EQ(part.instrument_id, music::json_as<base::String>(music::json_at(parts[i], "instrumentId")));
-            EXPECT_TRUE(document->get(part.id).has_value()) << "the part id does not resolve";
+            EXPECT_TRUE((*document)->get(part.id).has_value()) << "the part id does not resolve";
             ASSERT_FALSE(part.staves.empty());
             for (const engrave::StaffInfo &staff : part.staves) {
-                EXPECT_TRUE(document->get(staff.id).has_value()) << "the staff id does not resolve";
+                EXPECT_TRUE((*document)->get(staff.id).has_value()) << "the staff id does not resolve";
                 EXPECT_EQ(staff.part, static_cast<std::int32_t>(i));
                 EXPECT_GE(staff.lines, 0);
             }
@@ -4437,7 +4437,7 @@ TEST(Read, OutlineDescribesTheScore) {
             EXPECT_EQ(measure.index, static_cast<std::int32_t>(i));
             EXPECT_GT(measure.duration.num, 0);
             if (i > 0) EXPECT_LE(ticks_of(outline->measures[i - 1].tick), ticks_of(measure.tick));
-            const auto read = document->get(measure.id);
+            const auto read = (*document)->get(measure.id);
             ASSERT_TRUE(read) << "measure " << i << ": " << read.error().message.c_str();
         }
 
@@ -4482,7 +4482,7 @@ TEST(Read, OutlineDescribesTheScore) {
 TEST(Read, FiltersAndPagingAgree) {
     auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/layout_elements.mscx");
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     const auto measures = static_cast<std::size_t>(outline->measures.size());
     ASSERT_GT(measures, 1u);
@@ -4490,7 +4490,7 @@ TEST(Read, FiltersAndPagingAgree) {
     // Every element of the score, in one call.
     engrave::Query all;
     all.limit = engrave::max_query_results;
-    const auto full = document->query(all);
+    const auto full = (*document)->query(all);
     ASSERT_TRUE(full) << full.error().message.c_str();
     ASSERT_EQ(full->total, full->elements.size());
     ASSERT_GT(full->total, 20u) << "the corpus score is too small to page";
@@ -4504,7 +4504,7 @@ TEST(Read, FiltersAndPagingAgree) {
     const std::vector<base::String> order = ids(full->elements);
 
     // The same query twice is the same answer, in the same order.
-    const auto again = document->query(all);
+    const auto again = (*document)->query(all);
     ASSERT_TRUE(again) << again.error().message.c_str();
     EXPECT_EQ(ids(again->elements), order) << "a repeated query reordered its results";
 
@@ -4515,7 +4515,7 @@ TEST(Read, FiltersAndPagingAgree) {
     std::size_t calls = 0;
     for (std::size_t cursor = 0;;) {
         paged.cursor = cursor;
-        const auto page = document->query(paged);
+        const auto page = (*document)->query(paged);
         ASSERT_TRUE(page) << page.error().message.c_str();
         EXPECT_EQ(page->total, full->total) << "paging changed the total";
         pages.insert(pages.end(), page->elements.begin(), page->elements.end());
@@ -4530,7 +4530,7 @@ TEST(Read, FiltersAndPagingAgree) {
     engrave::Query typed;
     typed.types = base::Vec<base::String>::of("Note");
     typed.limit = engrave::max_query_results;
-    const auto notes = document->query(typed);
+    const auto notes = (*document)->query(typed);
     ASSERT_TRUE(notes) << notes.error().message.c_str();
     std::size_t notes_in_full = 0;
     for (const auto &element : full->elements) notes_in_full += element.type == "Note";
@@ -4544,7 +4544,7 @@ TEST(Read, FiltersAndPagingAgree) {
         window.first_measure = static_cast<std::int32_t>(first);
         window.measure_count = 1;
         window.limit = engrave::max_query_results;
-        const auto part = document->query(window);
+        const auto part = (*document)->query(window);
         ASSERT_TRUE(part) << part.error().message.c_str();
         for (const auto &element : part->elements) {
             EXPECT_EQ(element.measure_index, static_cast<std::int32_t>(first));
@@ -4563,11 +4563,11 @@ TEST(Read, FiltersAndPagingAgree) {
 
     // A staff or a voice filter keeps the elements of that staff or voice and drops
     // the rest.
-    if (master_of(*document).nstaves() > 1) {
+    if (master_of(**document).nstaves() > 1) {
         engrave::Query staff;
         staff.staves = base::Vec<base::i32>::of(1);
         staff.limit = engrave::max_query_results;
-        const auto on_staff = document->query(staff);
+        const auto on_staff = (*document)->query(staff);
         ASSERT_TRUE(on_staff) << on_staff.error().message.c_str();
         std::size_t expected = 0;
         for (const auto &element : full->elements) expected += element.staff == 1;
@@ -4577,7 +4577,7 @@ TEST(Read, FiltersAndPagingAgree) {
     engrave::Query voice;
     voice.voices = base::Vec<base::i32>::of(2);
     voice.limit = engrave::max_query_results;
-    const auto in_voice = document->query(voice);
+    const auto in_voice = (*document)->query(voice);
     ASSERT_TRUE(in_voice) << in_voice.error().message.c_str();
     for (const auto &element : in_voice->elements) EXPECT_EQ(element.voice, 2);
 
@@ -4586,7 +4586,7 @@ TEST(Read, FiltersAndPagingAgree) {
     ticks.from_tick = engrave::Fraction{1, 4};
     ticks.to_tick = engrave::Fraction{1, 2};
     ticks.limit = engrave::max_query_results;
-    const auto in_ticks = document->query(ticks);
+    const auto in_ticks = (*document)->query(ticks);
     ASSERT_TRUE(in_ticks) << in_ticks.error().message.c_str();
     std::size_t expected = 0;
     for (const auto &element : full->elements) {
@@ -4606,23 +4606,23 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
 
     engrave::Query request;
     request.types = base::Vec<base::String>::of("Note");
-    const auto all = document->query(request);
+    const auto all = (*document)->query(request);
     ASSERT_TRUE(all);
     ASSERT_GT(all->total, 0u);
 
     // Zero with an extreme denominator must select the same notes as zero/1.
     request.from_tick = engrave::Fraction{0, max};
-    const auto zero = document->query(request);
+    const auto zero = (*document)->query(request);
     ASSERT_TRUE(zero);
     EXPECT_EQ(zero->total, all->total);
     request.from_tick = engrave::Fraction{min, max};
     request.to_tick = engrave::Fraction{max, 1};
-    const auto wide = document->query(request);
+    const auto wide = (*document)->query(request);
     ASSERT_TRUE(wide);
     EXPECT_EQ(wide->total, all->total);
     request.from_tick = engrave::Fraction{max, 1};
     request.to_tick.reset();
-    const auto beyond = document->query(request);
+    const auto beyond = (*document)->query(request);
     ASSERT_TRUE(beyond);
     EXPECT_EQ(beyond->total, 0u);
 
@@ -4630,29 +4630,29 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
     // notes at tick 1, even though cross products would require 128 bits.
     request.from_tick = engrave::Fraction{max - 1, max};
     request.to_tick = engrave::Fraction{max, max - 1};
-    const auto narrow = document->query(request);
+    const auto narrow = (*document)->query(request);
     ASSERT_TRUE(narrow);
     const auto at_one = std::ranges::count_if(all->elements, [](const auto &element) { return element.tick.num == element.tick.den; });
     ASSERT_GT(at_one, 0);
     EXPECT_EQ(narrow->total, static_cast<std::size_t>(at_one));
     std::swap(request.from_tick, request.to_tick);
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "reversed extreme bounds");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "reversed extreme bounds");
 
     request.from_tick = engrave::Fraction{1, 2};
     request.to_tick.reset();
-    const auto reduced = document->query(request);
+    const auto reduced = (*document)->query(request);
     ASSERT_TRUE(reduced);
     request.from_tick = engrave::Fraction{(max - 1) / 2, max - 1};
-    const auto unreduced = document->query(request);
+    const auto unreduced = (*document)->query(request);
     ASSERT_TRUE(unreduced);
     EXPECT_EQ(unreduced->total, reduced->total);
 
     for (const std::int64_t denominator : {std::int64_t{0}, std::int64_t{-1}, min}) {
         request.from_tick = engrave::Fraction{0, denominator};
-        expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "invalid lower denominator");
+        expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "invalid lower denominator");
         request.from_tick.reset();
         request.to_tick = engrave::Fraction{0, denominator};
-        expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "invalid upper denominator");
+        expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "invalid upper denominator");
         request.to_tick.reset();
     }
     const auto max32 = std::numeric_limits<std::int32_t>::max();
@@ -4661,7 +4661,7 @@ TEST(Read, ExtremeTickRangesAndMeasureWindows) {
          {std::pair{max32, std::int32_t{1}}, std::pair{max32, max32}, std::pair{min32, min32}, std::pair{std::int32_t{0}, min32}}) {
         request.first_measure = first;
         request.measure_count = count;
-        expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "out-of-range measure window");
+        expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "out-of-range measure window");
     }
 }
 
@@ -4697,15 +4697,15 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     ASSERT_TRUE(document);
     engrave::Query request;
     request.types = base::Vec<base::String>::of("TimeSig");
-    const auto signatures = document->query(request);
+    const auto signatures = (*document)->query(request);
     ASSERT_TRUE(signatures);
     ASSERT_FALSE(signatures->elements.empty());
     const auto id = signatures->elements.front().id;
-    const auto found = engrave::resolve(master_of(*document), id);
+    const auto found = engrave::resolve(master_of(**document), id);
     ASSERT_TRUE(found);
     auto *signature = static_cast<mu::engraving::TimeSig *>(found->object);
     signature->set_sig(mu::engraving::Fraction(2, 2));
-    const auto written = document->get(id, base::Vec<base::String>::of("timesig"));
+    const auto written = (*document)->get(id, base::Vec<base::String>::of("timesig"));
     ASSERT_TRUE(written);
     ASSERT_EQ(written->size(), 1u);
     const auto actual = std::get<engrave::Fraction>(written->front().value);
@@ -4714,7 +4714,7 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
     EXPECT_FALSE(written->front().is_default); // the default is written as 4/4
 
     signature->set_sig(mu::engraving::Fraction(4, 4));
-    const auto default_value = document->get(id, base::Vec<base::String>::of("timesig"));
+    const auto default_value = (*document)->get(id, base::Vec<base::String>::of("timesig"));
     ASSERT_TRUE(default_value);
     ASSERT_EQ(default_value->size(), 1u);
     EXPECT_TRUE(default_value->front().is_default);
@@ -4723,45 +4723,45 @@ TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
 TEST(Read, LimitsAreEnforced) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    MasterScore &master = master_of(*document);
-    const auto outline = document->outline();
+    MasterScore &master = master_of(**document);
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     const auto measures = static_cast<std::int32_t>(outline->measures.size());
 
     engrave::Query request;
     request.limit = 0;
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a limit of 0");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a limit of 0");
     request.limit = engrave::max_query_results + 1;
-    expect_code(document->query(request), ErrorCode::RESOURCE_LIMIT, "a limit over the cap");
+    expect_code((*document)->query(request), ErrorCode::RESOURCE_LIMIT, "a limit over the cap");
     request.limit = engrave::max_query_results;
     request.types = base::Vec<base::String>::of("NoSuchType");
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "an unknown type");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "an unknown type");
     request.types = {};
     request.props = base::Vec<base::String>::of("noSuchProperty");
-    expect_code(document->query(request), ErrorCode::NOT_FOUND, "an unknown property name");
+    expect_code((*document)->query(request), ErrorCode::NOT_FOUND, "an unknown property name");
     request.props = {};
     request.staves = base::Vec<base::i32>::of(99);
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a staff the score has not");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a staff the score has not");
     request.staves = {};
     request.voices = base::Vec<base::i32>::of(4);
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a voice over 3");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a voice over 3");
     request.voices = {};
     request.first_measure = 0;
     request.measure_count = static_cast<std::int32_t>(engrave::max_query_measures) + 1;
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a window over the measure cap");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a window over the measure cap");
     request.measure_count = measures + 1;
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a window past the last measure");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a window past the last measure");
     request.measure_count.reset();
     request.first_measure = measures + 1;
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a window that starts past the end");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a window that starts past the end");
     request.first_measure.reset();
     request.from_tick = engrave::Fraction{1, 2};
     request.to_tick = engrave::Fraction{1, 4};
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a reversed tick range");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a reversed tick range");
     request.from_tick.reset();
     request.to_tick.reset();
     request.cursor = 100000;
-    expect_code(document->query(request), ErrorCode::INVALID_ARGUMENT, "a cursor past the end");
+    expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "a cursor past the end");
     request.cursor = 0;
 
     // A score with more elements than one query may report is a ResourceLimit, not a
@@ -4778,7 +4778,7 @@ TEST(Read, LimitsAreEnforced) {
     }
     engrave::Query everything;
     everything.types = base::Vec<base::String>::of("Measure");
-    const auto too_many = document->query(everything);
+    const auto too_many = (*document)->query(everything);
     ASSERT_FALSE(too_many) << "a query over " << everything.types.front().c_str() << " elements succeeded";
     EXPECT_EQ(too_many.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_FALSE(too_many.error().message.empty());
@@ -4786,7 +4786,7 @@ TEST(Read, LimitsAreEnforced) {
     // The same score narrowed to a measure window fits again.
     everything.first_measure = 0;
     everything.measure_count = 16;
-    const auto window = document->query(everything);
+    const auto window = (*document)->query(everything);
     ASSERT_TRUE(window) << window.error().message.c_str();
     EXPECT_LE(window->total, 16u);
 }
@@ -4794,23 +4794,23 @@ TEST(Read, LimitsAreEnforced) {
 TEST(Read, GetReadsProperties) {
     auto document = open_with("Dynamic");
     ASSERT_TRUE(document) << "no corpus score has a dynamic";
-    MasterScore &master = master_of(*document);
+    MasterScore &master = master_of(**document);
 
     // A note: the properties the catalogue lists for its type, and pitch among them.
     engrave::Query notes;
     notes.types = base::Vec<base::String>::of("Note");
-    const auto found = document->query(notes);
+    const auto found = (*document)->query(notes);
     ASSERT_TRUE(found) << found.error().message.c_str();
     ASSERT_FALSE(found->elements.empty()) << "no note in the corpus score";
     const ElementId note_id = found->elements.front().id;
 
-    const auto all = document->get(note_id);
+    const auto all = (*document)->get(note_id);
     ASSERT_TRUE(all) << all.error().message.c_str();
     muse::HashSet<std::string> names;
     for (const PropertyRead &read : *all) names.insert(to_std_string(read.name));
     EXPECT_EQ(names.size(), all->size()) << "a property is reported twice";
     EXPECT_TRUE(names.contains("pitch"));
-    const auto pitch = document->get(note_id, base::Vec<base::String>::of("pitch"));
+    const auto pitch = (*document)->get(note_id, base::Vec<base::String>::of("pitch"));
     ASSERT_TRUE(pitch) << pitch.error().message.c_str();
     ASSERT_EQ(pitch->size(), 1u);
     EXPECT_EQ((*pitch)[0].name, "pitch");
@@ -4821,7 +4821,7 @@ TEST(Read, GetReadsProperties) {
     // A dynamic: minDistance is a style's value until the element sets one.
     engrave::Query dynamics;
     dynamics.types = base::Vec<base::String>::of("Dynamic");
-    const auto dynamic_found = document->query(dynamics);
+    const auto dynamic_found = (*document)->query(dynamics);
     ASSERT_TRUE(dynamic_found) << dynamic_found.error().message.c_str();
     ASSERT_FALSE(dynamic_found->elements.empty()) << "no dynamic in the corpus score";
     const ElementId dynamic_id = dynamic_found->elements.front().id;
@@ -4833,7 +4833,7 @@ TEST(Read, GetReadsProperties) {
         dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
-    auto styled = document->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto styled = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
     ASSERT_TRUE(styled) << styled.error().message.c_str();
     ASSERT_EQ(styled->size(), 1u);
     EXPECT_TRUE((*styled)[0].styled) << "minDistance is not reported as styled";
@@ -4847,7 +4847,7 @@ TEST(Read, GetReadsProperties) {
                                               mu::engraving::PropertyFlags::UNSTYLED);
         command.commit();
     }
-    auto changed = document->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto changed = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
     ASSERT_TRUE(changed) << changed.error().message.c_str();
     EXPECT_FALSE((*changed)[0].styled) << "a value the element sets is still reported as styled";
     EXPECT_FALSE((*changed)[0].is_default) << "a value the element sets is reported as the default";
@@ -4860,24 +4860,24 @@ TEST(Read, GetReadsProperties) {
         dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
-    auto reset = document->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
+    auto reset = (*document)->get(dynamic_id, base::Vec<base::String>::of("minDistance"));
     ASSERT_TRUE(reset) << reset.error().message.c_str();
     EXPECT_TRUE((*reset)[0].styled) << "a reset property did not go back to its style";
     EXPECT_TRUE((*reset)[0].is_default) << "a reset property is not the default again";
 
     // A property name the catalogue does not know, and one the type does not have.
-    const auto unknown = document->get(note_id, base::Vec<base::String>::of("noSuchProperty"));
+    const auto unknown = (*document)->get(note_id, base::Vec<base::String>::of("noSuchProperty"));
     expect_code(unknown, ErrorCode::NOT_FOUND, "an unknown property name");
-    const auto foreign = document->get(dynamic_id, base::Vec<base::String>::of("concertClefType"));
+    const auto foreign = (*document)->get(dynamic_id, base::Vec<base::String>::of("concertClefType"));
     expect_code(foreign, ErrorCode::INVALID_ARGUMENT, "a property of another type");
     // A reference only a batch can use.
-    expect_code(document->get(engrave::OpRef{}), ErrorCode::INVALID_ARGUMENT, "an OpRef");
+    expect_code((*document)->get(engrave::OpRef{}), ErrorCode::INVALID_ARGUMENT, "an OpRef");
 }
 
 TEST(Read, LayoutBoxesComeFromTheLayout) {
     auto document = open_path(corpus_file({".mscx"}));
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
     ASSERT_TRUE(outline->pages.has_value());
     ASSERT_GT(*outline->pages, 0);
@@ -4885,7 +4885,7 @@ TEST(Read, LayoutBoxesComeFromTheLayout) {
     engrave::Query request;
     request.types = base::Vec<base::String>::of("Measure");
     request.layout_boxes = true;
-    const auto measures = document->query(request);
+    const auto measures = (*document)->query(request);
     ASSERT_TRUE(measures) << measures.error().message.c_str();
     ASSERT_EQ(measures->total, outline->measures.size());
 
@@ -4904,7 +4904,7 @@ TEST(Read, LayoutBoxesComeFromTheLayout) {
     // Without the flag, no box is filled in.
     engrave::Query plain;
     plain.types = base::Vec<base::String>::of("Measure");
-    const auto bare = document->query(plain);
+    const auto bare = (*document)->query(plain);
     ASSERT_TRUE(bare) << bare.error().message.c_str();
     for (const auto &measure : bare->elements) EXPECT_FALSE(measure.box);
 }
@@ -4914,52 +4914,52 @@ TEST(Read, ErrorsForStaleAndMissingReferences) {
     ASSERT_FALSE(path.empty());
     auto document = open_path(path);
     ASSERT_TRUE(document);
-    const auto outline = document->outline();
+    const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
 
     engrave::Query notes;
     notes.types = base::Vec<base::String>::of("Note");
-    const auto found = document->query(notes);
+    const auto found = (*document)->query(notes);
     ASSERT_TRUE(found) << found.error().message.c_str();
     ASSERT_FALSE(found->elements.empty());
     const ElementId note_id = found->elements.front().id;
 
     // An id that names nothing is NotFound, in get() and in a measure window alike.
     const ElementId missing{0x1234, 0x5678};
-    expect_code(document->get(missing), ErrorCode::NOT_FOUND, "an id nothing has");
+    expect_code((*document)->get(missing), ErrorCode::NOT_FOUND, "an id nothing has");
     engrave::Query window;
     window.from_measure = missing;
-    expect_code(document->query(window), ErrorCode::NOT_FOUND, "a measure id nothing has");
+    expect_code((*document)->query(window), ErrorCode::NOT_FOUND, "a measure id nothing has");
     // A selection has to name a score.
     engrave::Query wrong_score;
     wrong_score.score = engrave::ScoreSel{note_id};
-    expect_code(document->query(wrong_score), ErrorCode::INVALID_ARGUMENT, "a selection that names a note");
+    expect_code((*document)->query(wrong_score), ErrorCode::INVALID_ARGUMENT, "a selection that names a note");
     wrong_score.score = engrave::ScoreSel{missing};
-    expect_code(document->query(wrong_score), ErrorCode::NOT_FOUND, "a selection nothing has");
-    expect_code(document->outline(engrave::ScoreSel{missing}), ErrorCode::NOT_FOUND, "an outline of nothing");
-    expect_code(document->outline(engrave::ScoreSel{note_id}), ErrorCode::INVALID_ARGUMENT, "an outline of a note");
+    expect_code((*document)->query(wrong_score), ErrorCode::NOT_FOUND, "a selection nothing has");
+    expect_code((*document)->outline(engrave::ScoreSel{missing}), ErrorCode::NOT_FOUND, "an outline of nothing");
+    expect_code((*document)->outline(engrave::ScoreSel{note_id}), ErrorCode::INVALID_ARGUMENT, "an outline of a note");
     // A measure window names a measure of this score.
     engrave::Query not_a_measure;
     not_a_measure.from_measure = note_id;
-    expect_code(document->query(not_a_measure), ErrorCode::INVALID_ARGUMENT, "a window that names a note");
+    expect_code((*document)->query(not_a_measure), ErrorCode::INVALID_ARGUMENT, "a window that names a note");
     engrave::Query both_forms;
     both_forms.first_measure = 0;
     both_forms.from_measure = outline->measures.front().id;
-    expect_code(document->query(both_forms), ErrorCode::INVALID_ARGUMENT, "a window named twice");
+    expect_code((*document)->query(both_forms), ErrorCode::INVALID_ARGUMENT, "a window named twice");
 
     // A page, a system and a segment that the layout does not have are stale.
-    expect_code(document->get(engrave::Address{engrave::PageAddress{.score = {}, .index = 9999}}), ErrorCode::STALE_HANDLE,
+    expect_code((*document)->get(engrave::Address{engrave::PageAddress{.score = {}, .index = 9999}}), ErrorCode::STALE_HANDLE,
                 "a page past the end");
-    expect_code(document->get(engrave::Address{engrave::SystemAddress{.score = {}, .page = 9999, .index = 0}}), ErrorCode::STALE_HANDLE,
+    expect_code((*document)->get(engrave::Address{engrave::SystemAddress{.score = {}, .page = 9999, .index = 0}}), ErrorCode::STALE_HANDLE,
                 "a system on no page");
-    expect_code(document->get(engrave::Address{engrave::SegmentAddress{
+    expect_code((*document)->get(engrave::Address{engrave::SegmentAddress{
                     .measure = outline->measures.front().id, .tick = engrave::Fraction{1000, 1}, .kind = "ChordRest"}}),
                 ErrorCode::STALE_HANDLE, "a segment at no tick");
     // The first page and the first measure's own segment do resolve.
-    const auto first_page = document->get(engrave::Address{engrave::PageAddress{.score = {}, .index = 0}});
+    const auto first_page = (*document)->get(engrave::Address{engrave::PageAddress{.score = {}, .index = 0}});
     ASSERT_TRUE(first_page) << first_page.error().message.c_str();
     EXPECT_FALSE(first_page->empty());
-    const auto first_segment = document->get(engrave::Address{
+    const auto first_segment = (*document)->get(engrave::Address{
         engrave::SegmentAddress{.measure = outline->measures.front().id, .tick = engrave::Fraction{0, 1}, .kind = "ChordRest"}});
     ASSERT_TRUE(first_segment) << first_segment.error().message.c_str();
 
@@ -4968,7 +4968,7 @@ TEST(Read, ErrorsForStaleAndMissingReferences) {
     ASSERT_FALSE(other.empty());
     auto second = open_path(other);
     ASSERT_TRUE(second);
-    expect_code(second->get(note_id), ErrorCode::NOT_FOUND, "an id of another document");
+    expect_code((*second)->get(note_id), ErrorCode::NOT_FOUND, "an id of another document");
 }
 
 // A leading omitted rest must remain part of the triplet. Otherwise measure
@@ -5055,7 +5055,7 @@ TEST(Read, HiddenLeadingTupletRestPreservesFollowingNotes) {
         EXPECT_EQ(ticks_of(rests->elements.front().duration), 320);
         const auto saved = (*document)->export_score({.format = engrave::Format::MSCZ});
         ASSERT_TRUE(saved);
-        const auto reopened = g_engine->open(*saved);
+        auto reopened = g_engine->open(*saved);
         ASSERT_TRUE(reopened);
         query.types = base::Vec<base::String>::of("Note");
         const auto roundtrip = (*reopened)->query(query);
@@ -5131,10 +5131,10 @@ TEST(Read, MusicXmlDynamicsVelocityIsBoundedBeforeConversion) {
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
             auto reopened = dynamics_native_roundtrip(**opened, "", format);
             ASSERT_TRUE(reopened);
-            check(*reopened);
+            check(**reopened);
         }
     }
-    const auto plain = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
+    auto plain = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
     ASSERT_TRUE(plain);
     engrave::Query query;
     query.types = base::Vec<base::String>::of("Note");
@@ -5228,7 +5228,7 @@ TEST(Read, MusicXmlDynamicsContainersAndLiteralSafety) {
             for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
                 auto reopened = dynamics_native_roundtrip(**opened, c.type == DynamicType::OTHER ? c.xml : "", format);
                 ASSERT_TRUE(reopened);
-                check(*reopened, true);
+                check(**reopened, true);
             }
         }
     }
@@ -5281,7 +5281,7 @@ TEST(Read, MusicXmlDynamicsSeparateContainersKeepStyleAndTiming) {
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
             auto reopened = dynamics_native_roundtrip(**opened, "", format);
             ASSERT_TRUE(reopened);
-            check(*reopened);
+            check(**reopened);
         }
     }
 }
@@ -5398,7 +5398,7 @@ TEST(Read, MusicXmlGroupedDynamicsSoundOverrideAndReimport) {
             for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
                 auto reopened = dynamics_native_roundtrip(**opened, "", format);
                 ASSERT_TRUE(reopened);
-                check(*reopened);
+                check(**reopened);
             }
             const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(saved);
@@ -5450,7 +5450,7 @@ TEST(Read, MusicXmlOrdinarySingleDynamicsSerializeAsStandardTags) {
             for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
                 auto reopened = dynamics_native_roundtrip(**opened, "", format);
                 ASSERT_TRUE(reopened);
-                check(*reopened);
+                check(**reopened);
             }
             const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
             ASSERT_TRUE(saved);
@@ -8974,7 +8974,7 @@ TEST(Read, ChordLineActualGoldenTypedGeometry) {
     ASSERT_NE(it, g_corpus.end()) << "actual golden fixture must be supplied with --corpus";
     auto doc = open_path(*it);
     ASSERT_TRUE(doc);
-    auto lines = offset_test_lines(master_of(*doc));
+    auto lines = offset_test_lines(master_of(**doc));
     ASSERT_FALSE(lines.empty());
     auto edited = std::ranges::find_if(lines, [](const auto *l) { return l->modified(); });
     ASSERT_NE(edited, lines.end());
@@ -8989,7 +8989,7 @@ TEST(Read, ChordLineActualGoldenTypedGeometry) {
         EXPECT_NEAR(path.element_at(i).y, 2.5 * line->spatium(), 1e-6);
     }
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        auto saved = doc->export_score({.format = format, .native_version = "5.00"});
+        auto saved = (*doc)->export_score({.format = format, .native_version = "5.00"});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved, {.format = format});
         ASSERT_TRUE(reopened);

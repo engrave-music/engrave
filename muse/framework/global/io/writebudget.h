@@ -18,7 +18,7 @@ struct WriteBudget {
     base::Optional<std::uint64_t> working;
     base::Optional<std::uint64_t> archive_entry;
     std::uint64_t archive_written = 0;
-    muse::FnRef<bool() const> cancelled = nullptr;
+    base::Optional<muse::FnRef<bool() const>> cancelled = base::nullopt;
     std::uint64_t charged = 0;
     Failure failure = Failure::NONE;
     std::exception_ptr callback_error;
@@ -27,7 +27,7 @@ struct WriteBudget {
         if (failure != Failure::NONE) return false;
         if (cancelled) {
             try {
-                if (cancelled()) failure = Failure::CANCELLED;
+                if ((*cancelled)()) failure = Failure::CANCELLED;
             } catch (...) {
                 callback_error = std::current_exception();
                 failure = Failure::CANCELLED;

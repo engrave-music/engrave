@@ -374,7 +374,7 @@ std::vector<GlyphImage> FontsEngine::render(const Font &f, const std::u32string 
 
 FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
                                                     bool is_symbol_mode) const {
-    for (const base::Box<FontFace> &face : loaded_faces_) {
+    for (base::Box<FontFace> &face : loaded_faces_) {
         if (face->key().data_key == actual_data_key && face->key().type == type && face->key().pixel_size == input_loaded_pixel_size &&
             face->is_symbol_mode() == is_symbol_mode) {
             return face.get();
@@ -432,7 +432,7 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
     }
 
     //! NOTE We are looking for the require font we need among the previously loaded ones
-    for (const base::Box<RequireFace> &face : required_faces_) {
+    for (base::Box<RequireFace> &face : required_faces_) {
         if (face->require_key == require_key && face->is_symbol_mode() == is_symbol_mode) {
             return face.get();
         }

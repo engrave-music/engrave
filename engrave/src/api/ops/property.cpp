@@ -35,7 +35,7 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
     auto object = context.object(target);
     if (!object) return object;
     const base::Optional<bool> listed = settable((*object)->type_name(), pid);
-    if (!listed) return invalid(base::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid)));
+    if (!listed.has_value()) return invalid(base::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid)));
     if (!*listed)
         return invalid(base::format("'{}' of a {} is changed by structural operations only", name_of(pid), (*object)->type_name()));
     return object;

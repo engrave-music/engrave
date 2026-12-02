@@ -102,7 +102,7 @@ int usage() {
 int run_export(engrave::Engine &engine, base::StrView score, base::StrView out) {
     auto document = engine.open(score);
     if (!document) return report_error(document.error());
-    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
+    if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
     const auto before = notes(**document);
     const base::Pair<engrave::Format, const char *> formats[] = {{engrave::Format::MUSIC_XML, "score.musicxml"},
                                                                  {engrave::Format::MSCZ, "score.mscz"},
@@ -132,7 +132,7 @@ int run_render(engrave::Engine &engine, base::StrView score, base::StrView out, 
     render.format = engrave::RenderFormat::SVG;
     const auto svg = (*document)->render(render);
     if (!svg) return report_error(svg.error());
-    if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
+    if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
     for (base::usize page = 0; page < svg->pages.size(); ++page) write(efs::join(out, base::format("page-{}.svg", page)), svg->pages[page]);
 
     render.format = engrave::RenderFormat::PNG;
@@ -263,7 +263,7 @@ int main(int argc, char **argv) {
         if (!test_startup_font.empty()) options.fonts.push_back(test_startup_font);
         if (test_output_open_failure) {
             auto created = efs::create_directory(out);
-            if (mode != "audio" || format != "wav" || !created || !*created)
+            if (mode != "audio" || format != "wav" || !created.is_ok() || !*created)
                 throw std::runtime_error("test needs a new cache directory and WAV audio");
             cache_cleanup.path = out;
             options.cache_dir = out;
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
 #endif
             const base::String blocked = efs::join(out, base::format("engrave-audio-{}-1.wav", process));
             auto blocked_ok = efs::create_directory(blocked);
-            if (!blocked_ok || !*blocked_ok) throw std::runtime_error("cannot block test output path");
+            if (!blocked_ok.is_ok() || !*blocked_ok) throw std::runtime_error("cannot block test output path");
             cache_cleanup.blocked = blocked;
         }
         auto engine = engrave::Engine::create(options);
@@ -289,7 +289,7 @@ int main(int argc, char **argv) {
             const auto source_bytes = efs::read_file_string(test_startup_font);
             if (!retained_bytes || !source_bytes || retained_bytes->empty() || *retained_bytes != *source_bytes)
                 throw std::runtime_error("startup font metadata did not identify the retained copy");
-            (*engine).reset();
+            { auto doomed = base::move(*engine); }
             if (efs::exists(retained)) throw std::runtime_error("startup font survived Engine destruction");
             return 0;
         }
@@ -297,7 +297,7 @@ int main(int argc, char **argv) {
         if (mode == "positions") {
             auto document = (*engine)->open(score);
             if (!document) return report_error(document.error());
-            if (auto ok = efs::create_directories(out); !ok) throw std::runtime_error(ok.error().message.c_str());
+            if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
             for (const auto [kind, filename] : {base::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
                                                 base::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
                 const auto positions = (*document)->positions(kind);

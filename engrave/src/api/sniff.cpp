@@ -19,7 +19,7 @@
 namespace engrave {
 namespace {
 bool ends_with(base::StrView text, base::StrView suffix) {
-    return text.size() >= suffix.size() && base::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(),
+    return text.size() >= suffix.size() && base::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(), text.end(),
                                                        [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
 }
 
@@ -74,7 +74,7 @@ bool looks_like_xml(base::StrView data) {
     }
     if (data.starts_with("\xEF\xBB\xBF")) data.remove_prefix(3);
     const auto first = data.find_first_not_of(" \t\r\n");
-    return first != base::StrView::npos && data[first] == '<';
+    return first && data[*first] == '<';
 }
 
 base::Optional<Format> sniff_format(base::StrView data) {
@@ -85,7 +85,7 @@ base::Optional<Format> sniff_format(base::StrView data) {
     base::StrView text = data;
     if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
     const auto first = text.find_first_not_of(" \t\r\n");
-    if (first != base::StrView::npos && text[first] == '{') {
+    if (first && text[*first] == '{') {
         base::JsonReader reader(text, {.allow_bom = false});
         if (reader.begin_object()) {
             base::String key;

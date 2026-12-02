@@ -31,7 +31,7 @@ struct EditOptions {
     EditMode mode = EditMode::Atomic;
     // Polled during Atomic rollback capture on the document's thread.
     // The callable target must outlive the call and must not reenter the engine.
-    FnRef<bool()> cancelled = {};
+    base::Optional<FnRef<bool()>> cancelled = base::nullopt;
 };
 
 // One open score. A Document keeps the engine runtime alive and remains usable
@@ -177,7 +177,7 @@ struct Document {
     // The capture callback runs on the document's thread and must not reenter the engine.
     // Capture and restore do not lay out. Restore preserves public element ids,
     // advances the revision, dirties geometry and clears a failed edit's poison.
-    Result<void> checkpoint(base::StrView name, FnRef<bool()> cancelled = {});
+    Result<void> checkpoint(base::StrView name, base::Optional<FnRef<bool()>> cancelled = base::nullopt);
     Result<void> restore_checkpoint(base::StrView name);
     Result<void> drop_checkpoint(base::StrView name);
 

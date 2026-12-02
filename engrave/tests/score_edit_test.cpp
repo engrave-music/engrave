@@ -509,7 +509,7 @@ int main(int argc, char **argv) {
         // Round-trip the edited master score through MusicXML: the persisted
         // sounding pitches and ties must match the live DOM semantics.
         const base::String exported = music::export_native_score(context, project, "musicxml", 0).value();
-        expect(exported.find("<score-partwise") != base::String::npos, "MusicXML export was empty");
+        expect(exported.contains("<score-partwise"), "MusicXML export was empty");
         const auto reimported = music::load_native_score(context, exported, "musicxml").value();
         auto *reimported_score = reimported->master_score();
         const ScoreRegionView piano_export = music::query_score_region(reimported_score, make_region(0, 0, total_measures));

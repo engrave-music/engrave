@@ -55,9 +55,26 @@ constexpr base::usize k_max_queued_png_bytes = 256u << 20;
 // the calling thread, which alone polls cancellation; workers only encode the
 // surfaces handed to them and see the stop flag. The destructor stops and joins
 // the workers and frees every surface not yet encoded.
+struct PngEncodersShared {
+    // Written under shared while workers run; read after the workers have joined.
+    base::Vec<base::Vec<base::u8>> encoded;
+    base::Vec<double> encode_seconds;
+    // in_flight counts surfaces queued or being encoded.
+    base::Vec<music::PngRaster> queue;
+    base::usize in_flight = 0, in_flight_bytes = 0;
+    bool closed = false;
+    bool limit_exceeded = false;
+    std::exception_ptr error;
+};
+
 struct PngEncoders {
-    explicit PngEncoders(base::usize pages, base::Optional<base::u64> max_bytes)
-        : encoded(pages), encode_seconds(pages), max_bytes(max_bytes) {}
+    using Shared = PngEncodersShared;
+
+    explicit PngEncoders(base::usize pages, base::Optional<base::u64> max_bytes) : max_bytes(max_bytes) {
+        auto &s = shared.get_mut();
+        s.encoded = base::Vec<base::Vec<base::u8>>(pages);
+        s.encode_seconds = base::Vec<double>(pages);
+    }
 
     ~PngEncoders() { stop_and_join(); }
 
@@ -75,22 +92,22 @@ struct PngEncoders {
 
     void stop_and_join() {
         stop.store(true, std::memory_order_relaxed);
-        { const base::LockGuard lock(mutex); }
+        shared.lock().unlock();
         work.notify_all();
         for (auto &thread : threads) thread.join();
         threads.clear();
-        queue.clear();
+        shared.get_mut().queue.clear();
     }
 
     void loop(int first) {
         for (;;) {
             music::PngRaster raster;
             {
-                base::UniqueLock lock(mutex);
-                work.wait(lock, [&] { return stop.load(std::memory_order_relaxed) || closed || !queue.empty(); });
-                if (stop.load(std::memory_order_relaxed) || queue.empty()) return;
-                raster = base::move(queue.front());
-                queue.erase(queue.begin());
+                auto guard = shared.lock();
+                work.wait(guard, [&](const Shared &s) { return stop.load(std::memory_order_relaxed) || s.closed || !s.queue.empty(); });
+                if (stop.load(std::memory_order_relaxed) || guard->queue.empty()) return;
+                raster = base::move(guard->queue.front());
+                guard->queue.erase(guard->queue.begin());
             }
             const base::usize bytes = raster.bytes();
             const auto index = static_cast<base::usize>(raster.page - first);
@@ -109,40 +126,31 @@ struct PngEncoders {
                 failure = std::current_exception();
             }
             {
-                const base::LockGuard lock(mutex);
-                --in_flight;
-                in_flight_bytes -= bytes;
+                auto guard = shared.lock();
+                --guard->in_flight;
+                guard->in_flight_bytes -= bytes;
                 if (failure) {
-                    if (!error) error = base::move(failure);
+                    if (!guard->error) guard->error = base::move(failure);
                     stop.store(true, std::memory_order_relaxed);
                 } else if (status == music::PngRaster::EncodeStatus::LIMIT_EXCEEDED) {
-                    limit_exceeded = true;
+                    guard->limit_exceeded = true;
                     stop.store(true, std::memory_order_relaxed);
                 } else if (status == music::PngRaster::EncodeStatus::OK && !stop.load(std::memory_order_relaxed)) {
-                    encoded[index] = base::move(page_bytes);
-                    encode_seconds[index] = seconds;
+                    guard->encoded[index] = base::move(page_bytes);
+                    guard->encode_seconds[index] = seconds;
                 }
             }
             progress.signal();
         }
     }
 
-    // Written under mutex while workers run; read after the workers have joined.
-    base::Vec<base::Vec<base::u8>> encoded;
-    base::Vec<double> encode_seconds;
     base::Optional<base::u64> max_bytes;
-    base::Mutex mutex;
+    base::Mutex<Shared> shared;
     base::CondVar work;
     muse::PollWait progress;
     base::Vec<base::Thread> threads;
     std::atomic<bool> stop{false};
     std::atomic<base::u64> encoded_bytes{0};
-    // Guarded by mutex. in_flight counts surfaces queued or being encoded.
-    base::Vec<music::PngRaster> queue;
-    base::usize in_flight = 0, in_flight_bytes = 0;
-    bool closed = false;
-    bool limit_exceeded = false;
-    std::exception_ptr error;
 };
 
 // Empty when no worker thread could start.
@@ -159,13 +167,14 @@ base::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
     base::Vec<int> dpis(count);
     // Waits, polling cancellation, until `ready` holds or an encoder stopped;
     // false when the render was cancelled.
-    const auto wait_until = [&](base::UniqueLock<base::Mutex> &lock, const auto &ready) {
-        while (!encoders.error && !encoders.limit_exceeded && !ready()) {
-            encoders.progress.wait(lock);
-            if (encoders.error || encoders.limit_exceeded || ready()) break;
-            lock.unlock();
+    const auto wait_until = [&](base::MutexGuard<PngEncoders::Shared> &guard, const auto &ready) {
+        while (!guard->error && !guard->limit_exceeded && !ready(*guard)) {
+            encoders.progress.wait(encoders.shared, guard,
+                                   [&](const PngEncoders::Shared &s) { return s.error || s.limit_exceeded || ready(s); });
+            if (guard->error || guard->limit_exceeded || ready(*guard)) break;
+            guard.unlock();
             const bool stop = poll();
-            lock.lock();
+            guard = encoders.shared.lock();
             if (stop) return false;
         }
         return true;
@@ -179,37 +188,38 @@ base::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
         raster_seconds[index] = raster->raster_seconds;
         dpis[index] = raster->dpi;
         const base::usize bytes = raster->bytes();
-        base::UniqueLock lock(encoders.mutex);
-        const bool proceed = wait_until(lock, [&] {
-            return encoders.in_flight < workers && (encoders.in_flight == 0 || encoders.in_flight_bytes + bytes <= k_max_queued_png_bytes);
+        auto guard = encoders.shared.lock();
+        const bool proceed = wait_until(guard, [&](const PngEncoders::Shared &s) {
+            return s.in_flight < workers && (s.in_flight == 0 || s.in_flight_bytes + bytes <= k_max_queued_png_bytes);
         });
         if (!proceed) return cancelled();
-        if (encoders.error || encoders.limit_exceeded) break;
-        ++encoders.in_flight;
-        encoders.in_flight_bytes += bytes;
-        encoders.queue.push_back(base::move(*raster));
-        lock.unlock();
+        if (guard->error || guard->limit_exceeded) break;
+        ++guard->in_flight;
+        guard->in_flight_bytes += bytes;
+        guard->queue.push_back(base::move(*raster));
+        guard.unlock();
         encoders.work.notify_one();
     }
     {
-        base::UniqueLock lock(encoders.mutex);
-        encoders.closed = true;
-        lock.unlock();
+        auto guard = encoders.shared.lock();
+        guard->closed = true;
+        guard.unlock();
         encoders.work.notify_all();
-        lock.lock();
-        if (!wait_until(lock, [&] { return encoders.in_flight == 0; })) return cancelled();
+        guard = encoders.shared.lock();
+        if (!wait_until(guard, [](const PngEncoders::Shared &s) { return s.in_flight == 0; })) return cancelled();
     }
     encoders.stop_and_join();
     if (const auto &hook = api::on_png_encoders_joined_for_test()) hook();
     if (poll()) return cancelled();
-    if (encoders.error) std::rethrow_exception(encoders.error);
-    if (encoders.limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit");
+    auto &state = encoders.shared.get_mut();
+    if (state.error) std::rethrow_exception(state.error);
+    if (state.limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit");
     RenderOutput output;
-    output.pages = base::move(encoders.encoded);
+    output.pages = base::move(state.encoded);
     if (music::render_timing_enabled()) {
         for (base::usize i = 0; i < count; ++i)
             std::fprintf(stderr, "render_seconds format=png page=%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n",
-                         first + static_cast<int>(i), dpis[i], raster_seconds[i], encoders.encode_seconds[i],
+                         first + static_cast<int>(i), dpis[i], raster_seconds[i], state.encode_seconds[i],
                          static_cast<unsigned long long>(output.pages[i].size()));
     }
     return output;
@@ -262,14 +272,14 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     backend.png_dpi = options.dpi;
     backend.draw_page_background = options.background;
     backend.transparent = options.transparent;
-    if (options.cancelled) backend.cancelled = [cancelled = options.cancelled] { return cancelled(); };
+    if (options.cancelled) backend.cancelled = [cancelled = *options.cancelled] { return cancelled(); };
     backend.first_page = first;
     backend.last_page = last;
     const base::StrView format = format_name;
     RenderOutput output;
     if (options.format == RenderFormat::PDF) {
         backend.max_bytes = options.max_bytes;
-        auto data = music::render_score(*impl_->engine->context, &score, format, backend);
+        auto data = music::render_score(**impl_->engine->context, &score, format, backend);
         if (!data) return base::Unexpected(base::move(data.error()));
         output.document = bytes_of(*data);
         return output;
@@ -284,7 +294,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     if (options.format == RenderFormat::PNG && last > first) {
         workers = base::min(music::render_worker_threads(impl_->engine->audio_threads), static_cast<base::usize>(last - first + 1));
         if (workers > 1) {
-            if (auto encoded = render_png_pages(*impl_->engine->context, score, backend, first, last, workers, options.max_bytes)) {
+            if (auto encoded = render_png_pages(**impl_->engine->context, score, backend, first, last, workers, options.max_bytes)) {
                 if (*encoded) report_wall();
                 return base::move(*encoded);
             }
@@ -296,7 +306,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     for (base::i32 page = first; page <= last; ++page) {
         backend.page = page;
         if (options.max_bytes) backend.max_bytes = *options.max_bytes - total_bytes;
-        auto data = music::render_score(*impl_->engine->context, &score, format, backend);
+        auto data = music::render_score(**impl_->engine->context, &score, format, backend);
         if (!data) return base::Unexpected(base::move(data.error()));
         total_bytes += data->size();
         output.pages.push_back(bytes_of(*data));
@@ -310,7 +320,7 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
 Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selection, const CaptureOptions &capture) {
     impl_->engine->check_thread();
     if (kind != PositionKind::MEASURE && kind != PositionKind::SEGMENT) return fail(ErrorCode::INVALID_ARGUMENT, "unknown position kind");
-    const auto cancelled = [&] { return capture.cancelled && capture.cancelled(); };
+    const auto cancelled = [&] { return capture.cancelled && (*capture.cancelled)(); };
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     const auto selected = select_score(*impl_->project->master_score(), selection);
     if (!selected) return base::Unexpected(selected.error());

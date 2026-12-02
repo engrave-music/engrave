@@ -93,8 +93,8 @@ struct muse::draw::FData {
     base::Span<const uint8_t> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
-    muse::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
-    muse::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
+    mutable muse::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
+    mutable muse::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
     FT_Size_Metrics metrics;
     HeightMetrics height_metrics;
 };

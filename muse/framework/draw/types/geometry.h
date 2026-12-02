@@ -22,13 +22,13 @@
 #pragma once
 
 #include <cassert>
-#include <charconv>
 #include <cmath>
 #include <initializer_list>
 #include <string>
 #include <utility>
 
 #include <base/algo.h>
+#include <base/charconv.h>
 #include <base/traits.h>
 #include <base/vec.h>
 
@@ -144,16 +144,14 @@ namespace detail {
 template <typename T>
 inline void append_dump_number(std::string &out, T val) {
     if constexpr (base::is_integral_v<T>) {
-        char buf[24]{};
-        const auto [last, ec] = std::to_chars(buf, buf + sizeof(buf), val);
-        if (ec == std::errc{}) {
-            out.append(buf, static_cast<size_t>(last - buf));
+        char buf[base::kMaxIntChars]{};
+        if (const auto written = base::to_chars(base::Span<char>(buf), val)) {
+            out.append(written->data(), written->size());
         }
     } else {
         char buf[32]{};
-        const auto [last, ec] = std::to_chars(buf, buf + sizeof(buf), static_cast<double>(val), std::chars_format::general, 6);
-        if (ec == std::errc{}) {
-            out.append(buf, static_cast<size_t>(last - buf));
+        if (const auto written = base::to_chars(base::Span<char>(buf), static_cast<double>(val), base::FloatFormat::General, 6)) {
+            out.append(written->data(), written->size());
         }
     }
 }

@@ -122,7 +122,7 @@ int64_t Date::days_to(const Date &d) const {
 }
 
 Date Date::current_date() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now_unix_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;
@@ -246,7 +246,7 @@ int Time::minute() const { return minute_; }
 int Time::second() const { return second_; }
 
 Time Time::current_time() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now_unix_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;
@@ -286,7 +286,7 @@ const Date &DateTime::date() const { return date_; }
 const Time &DateTime::time() const { return time_; }
 
 DateTime DateTime::current_date_time() {
-    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now_unix_ns() / 1'000'000'000LL);
+    const std::time_t sec = static_cast<std::time_t>(base::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
     std::tm tm;
 #ifdef WIN32
     bool err = localtime_s(&tm, &sec) != 0;

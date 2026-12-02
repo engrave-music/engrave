@@ -22,7 +22,6 @@
 
 #include "automationrw.h"
 
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -122,7 +121,7 @@ AutomationPoint read_point(base::JsonRef source) {
         point.item_id = EID::from_std_string(std::string(s.data(), s.size()));
     }
     if (const base::JsonRef generated = source["generated"]) {
-        if (const auto b = generated.try_bool())
+        if (const auto b = generated.try_bool(); b.has_value())
             point.generated = *b;
         else if (const auto n = generated.try_f64())
             point.generated = *n != 0.0;
@@ -146,12 +145,12 @@ base::String automation_number(double value) {
 
     // A fixed decimal can need all 309 significant integer digits of a double.
     char buffer[320];
-    const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed, 6);
-    if (error != std::errc{}) throw std::overflow_error("Cannot write automation point");
-    const char *trimmed = end;
-    while (trimmed[-1] == '0') --trimmed;
-    if (trimmed[-1] == '.') --trimmed;
-    return base::String(buffer, static_cast<base::usize>(trimmed - buffer));
+    const auto written = base::to_chars(base::Span<char>(buffer), value, base::FloatFormat::Fixed, 6);
+    if (!written) throw std::overflow_error("Cannot write automation point");
+    base::StrView trimmed = *written;
+    while (!trimmed.empty() && trimmed.back() == '0') trimmed.remove_suffix(1);
+    if (!trimmed.empty() && trimmed.back() == '.') trimmed.remove_suffix(1);
+    return base::String(trimmed);
 }
 
 void write_point(base::JsonWriter &writer, utick_t tick, const AutomationPoint &point) {

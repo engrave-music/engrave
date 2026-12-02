@@ -81,9 +81,7 @@ struct muse::audio::synth::Fluid {
 
 FluidTrack::FluidTrack(const AudioSourceParams &params, const engine::OfflineRenderSettings &config, engine::MidiEventSink midi_event_sink,
                        engine::AudioResources &resources)
-    : params_(params), config_(config), resources_(resources) {
-    fluid_ = base::make_box<Fluid>();
-    midi_event_sink_ = base::move(midi_event_sink);
+    : params_(params), config_(config), resources_(resources), fluid_(base::make_box<Fluid>()), midi_event_sink_(midi_event_sink) {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     ++live_tracks;
 #endif
@@ -170,7 +168,7 @@ void FluidTrack::create_fluid_instance() {
 
     fluid_sfloader_t *sfloader = new_fluid_sfloader(load_sound_font, delete_fluid_sfloader);
 
-    fluid_->loader_data = {fluid_->settings, resources_.cache.get()};
+    fluid_->loader_data = {fluid_->settings, resources_.cache->get()};
     fluid_sfloader_set_data(sfloader, &fluid_->loader_data);
     fluid_synth_add_sfloader(fluid_->synth, sfloader);
 }
@@ -209,20 +207,20 @@ void FluidTrack::do_flush_sound() {
             muse::midi::Event e(muse::midi::Event::Opcode::CONTROL_CHANGE, muse::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_index(123); // CC#123 = All notes off
-            midi_event_sink_(e);
+            (*midi_event_sink_)(e);
         }
         for (int i = lower_bound; i < upper_bound; i++) {
             muse::midi::Event e(muse::midi::Event::Opcode::CONTROL_CHANGE, muse::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_index(midi::sustain_pedal_controller);
             e.set_data(0);
-            midi_event_sink_(e);
+            (*midi_event_sink_)(e);
         }
         for (int i = lower_bound; i < upper_bound; i++) {
             muse::midi::Event e(muse::midi::Event::Opcode::PITCH_BEND, muse::midi::Event::MessageType::CHANNEL_VOICE20);
             e.set_channel(i);
             e.set_data(0x80000000);
-            midi_event_sink_(e);
+            (*midi_event_sink_)(e);
         }
     }
 }
@@ -267,10 +265,10 @@ bool FluidTrack::handle_event(const midi::Event &event) {
                 int channel = staff % k_fluid_channel_count;
                 midi::Event me(event);
                 me.set_channel(channel);
-                midi_event_sink_(me);
+                (*midi_event_sink_)(me);
             }
         } else {
-            midi_event_sink_(event);
+            (*midi_event_sink_)(event);
         }
     }
 
@@ -505,7 +503,7 @@ void FluidTrack::update_expression_levels() {
         return;
     }
 
-    base::Vec<bool> covered(channel_count, false);
+    auto covered = base::Vec<bool>::filled(channel_count, false);
 
     for (const FluidSequencer::ChannelExpressionLevel &expression_level : levels) {
         fluid_synth_cc(fluid_->synth, expression_level.channel, muse::midi::expression_controller, expression_level.level);
@@ -544,7 +542,6 @@ int FluidTrack::set_pitch_bend(int channel, int pitch_bend) {
 }
 
 FluidTrack::~FluidTrack() {
-    fluid_.reset();
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     --live_tracks;
 #endif

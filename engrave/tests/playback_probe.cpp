@@ -46,7 +46,7 @@ base::String utf8(const std::filesystem::path &p) {
 double milliseconds(base::TimePoint a, base::TimePoint b) { return (b - a).as_s_f64() * 1000.0; }
 } // namespace
 
-int export_probe(int argc, char **argv, base::Box<engrave::Engine> &engine) {
+int export_probe(int argc, char **argv, base::Optional<base::Box<engrave::Engine>> &engine) {
     try {
         if (argc < 5)
             throw std::invalid_argument("playback_probe ASSETS FONT SCORE OUTDIR [--rate N] [--no-repeats] [--no-reverb] [--mute-part N] "
@@ -94,7 +94,7 @@ int export_probe(int argc, char **argv, base::Box<engrave::Engine> &engine) {
             if (!created) throw std::runtime_error(created.error().message.c_str());
             engine = base::move(*created);
         }
-        auto document = engine->open(argv[3]);
+        auto document = (*engine)->open(argv[3]);
         if (!document) throw std::runtime_error(document.error().message.c_str());
         auto &context = engrave::DocumentAccess::context(**document);
         auto *master = engrave::DocumentAccess::master_score(**document);
@@ -238,7 +238,7 @@ int export_probe(int argc, char **argv, base::Box<engrave::Engine> &engine) {
 
 // Each invocation owns fresh requests, streams and capture callbacks; the Engine survives the sequence.
 int main(int argc, char **argv) {
-    base::Box<engrave::Engine> engine;
+    base::Optional<base::Box<engrave::Engine>> engine;
     base::Vec<char *> args(argv, argv + argc);
     base::Vec<base::Pair<char *, char *>> next;
     for (base::usize i = 5; i < args.size();) {

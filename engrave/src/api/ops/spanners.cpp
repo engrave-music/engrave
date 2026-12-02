@@ -124,7 +124,7 @@ Result<void> validate_properties(base::StrView type, const base::Vec<base::Pair<
     for (const auto &property : props) {
         const Pid pid = property.first;
         const base::Optional<bool> listed = settable(type, pid);
-        if (!listed) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
+        if (!listed.has_value()) return invalid(base::format("a {} has no property '{}'", type, name_of(pid)));
         if (!*listed) {
             return invalid(base::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
         }

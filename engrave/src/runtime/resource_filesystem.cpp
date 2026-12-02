@@ -31,7 +31,7 @@ constexpr base::u64 k_max_read_file_size = 256ull * 1024ull * 1024ull;
 
 std::string to_std(base::StrView sv) { return std::string(sv.data(), sv.size()); }
 
-bool has_embedded_nul(base::StrView value) { return value.find('\0') != base::StrView::npos; }
+bool has_embedded_nul(base::StrView value) { return value.contains('\0'); }
 
 Ret failure(io::Err code, base::StrView text) { return Ret(static_cast<int>(code), to_std(text)); }
 
@@ -116,8 +116,8 @@ base::String clean_path_string(base::StrView raw_path) {
 
     base::Vec<base::StrView> components;
     for (base::usize split = index; split <= body.size();) {
-        const base::usize slash = body.find('/', split);
-        const base::StrView component = body.substr(split, slash == base::StrView::npos ? base::StrView::npos : slash - split);
+        const auto slash = body.find('/', split);
+        const base::StrView component = slash ? body.substr(split, *slash - split) : body.substr(split);
         if (component.empty() || component == ".") {
             // Redundant separator or current directory.
         } else if (component == "..") {
@@ -130,10 +130,10 @@ base::String clean_path_string(base::StrView raw_path) {
         } else {
             components.push_back(component);
         }
-        if (slash == base::StrView::npos) {
+        if (!slash) {
             break;
         }
-        split = slash + 1;
+        split = *slash + 1;
     }
 
     base::String result(drive);
@@ -153,11 +153,11 @@ bool unsafe_virtual_component(base::StrView component) {
     }
 #ifdef _WIN32
     // Win32 strips trailing spaces/dots before resolving a component, so ".. " is also "..".
-    const base::usize last = component.find_last_not_of(" .");
-    if (last == base::StrView::npos) {
+    const auto last = component.find_last_not_of(" .");
+    if (!last) {
         return component != ".";
     }
-    component = component.substr(0, last + 1);
+    component = component.substr(0, *last + 1);
 #endif
     return component == "..";
 }
@@ -173,7 +173,7 @@ bool glob_char_equal(char lhs, char rhs) {
 bool glob_match(base::StrView name, base::StrView pattern) {
     base::usize name_index = 0;
     base::usize pattern_index = 0;
-    base::usize star_index = base::StrView::npos;
+    base::Optional<base::usize> star_index;
     base::usize star_name_index = 0;
 
     while (name_index < name.size()) {
@@ -184,8 +184,8 @@ bool glob_match(base::StrView name, base::StrView pattern) {
                    (pattern[pattern_index] == '?' || glob_char_equal(pattern[pattern_index], name[name_index]))) {
             ++pattern_index;
             ++name_index;
-        } else if (star_index != base::StrView::npos) {
-            pattern_index = star_index + 1;
+        } else if (star_index) {
+            pattern_index = *star_index + 1;
             name_index = ++star_name_index;
         } else {
             return false;
@@ -239,7 +239,8 @@ Ret copy_entry(base::StrView source, base::StrView destination) {
         }
         case efs::FileType::DIRECTORY: {
             auto created = efs::create_directories(destination);
-            if (!created) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to create copy destination", destination, created.error());
+            if (!created.is_ok())
+                return fs_failure(io::Err::FS_COPY_ERROR, "Failed to create copy destination", destination, created.error());
             if (!efs::is_directory(destination)) {
                 return failure(io::Err::FS_COPY_ERROR, base::format("Copy destination is not a directory: {}", destination));
             }
@@ -310,7 +311,7 @@ bool paths_overlap(base::StrView lhs, base::StrView rhs) {
 
 efs::Result<void> remove_once_with_retry(base::StrView path) {
     auto removed = efs::remove(path);
-    if (removed) return {};
+    if (removed.is_ok()) return {};
     if (removed.error().code != std::errc::permission_denied) {
         return base::Unexpected(base::move(removed.error()));
     }
@@ -319,7 +320,7 @@ efs::Result<void> remove_once_with_retry(base::StrView path) {
         return base::Unexpected(base::move(removed.error()));
     }
     auto retried = efs::remove(path);
-    if (!retried) return base::Unexpected(base::move(retried.error()));
+    if (!retried.is_ok()) return base::Unexpected(base::move(retried.error()));
     return {};
 }
 
@@ -342,6 +343,9 @@ struct NativeFileSystem::Stream {
     efs::File file;
 };
 
+NativeFileSystem::StreamTable::StreamTable() = default;
+NativeFileSystem::StreamTable::~StreamTable() = default;
+
 NativeFileSystem::NativeFileSystem(base::StrView resource_root) {
     if (resource_root.empty()) {
         return;
@@ -361,13 +365,13 @@ NativeFileSystem::NativeFileSystem(base::StrView resource_root) {
 }
 
 NativeFileSystem::~NativeFileSystem() {
-    base::LockGuard<base::Mutex> lock(streams_mutex_);
-    for (auto &item : streams_) {
-        if (item.second && item.second->file.is_open()) {
+    auto table = streams_.lock();
+    for (auto &item : table->map) {
+        if (item.second->file.is_open()) {
             base::ignore = item.second->file.close();
         }
     }
-    streams_.clear();
+    table->map.clear();
 }
 
 NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const {
@@ -384,8 +388,8 @@ NativeFileSystem::Target NativeFileSystem::resolve(const io::PathT &path) const 
         }
 
         // ":/" and "://" name the same resource root. Fret diagrams use "://data/...".
-        const base::usize start = raw_sv.find_first_not_of('/', 1);
-        const base::StrView rel_raw = start == base::StrView::npos ? base::StrView{} : raw_sv.substr(start);
+        const auto start = raw_sv.find_first_not_of('/', 1);
+        const base::StrView rel_raw = start ? raw_sv.substr(*start) : base::StrView{};
         if (efs::is_absolute(rel_raw) || efs::has_root_name(rel_raw) || efs::has_root_directory(rel_raw)) {
             return target;
         }
@@ -524,7 +528,7 @@ Ret NativeFileSystem::remove(const io::PathT &path, bool only_if_empty) {
     if (st->is_directory()) {
         if (only_if_empty) {
             auto empty = efs::is_empty_directory(target_path);
-            if (!empty) {
+            if (!empty.is_ok()) {
                 return fs_failure(io::Err::FS_REMOVE_ERROR, "Failed to inspect directory", target_path, empty.error());
             }
             if (!*empty) {
@@ -673,7 +677,7 @@ Ret NativeFileSystem::make_path(const io::PathT &path) const {
     }
 
     auto created = efs::create_directories(target.path);
-    if (!created) {
+    if (!created.is_ok()) {
         return fs_failure(io::Err::FS_MAKING_ERROR, "Failed to create directory", target.path, created.error());
     }
     if (!efs::is_directory(target.path)) {
@@ -922,22 +926,22 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
     auto stream = base::make_box<Stream>();
     stream->file = base::move(*opened);
 
-    base::LockGuard<base::Mutex> lock(streams_mutex_);
-    while (streams_.find(next_stream_id_) != streams_.end()) {
-        if (next_stream_id_ == std::numeric_limits<StreamId>::max()) {
-            next_stream_id_ = 0;
+    auto table = streams_.lock();
+    while (table->map.find(table->next_id) != table->map.end()) {
+        if (table->next_id == std::numeric_limits<StreamId>::max()) {
+            table->next_id = 0;
         } else {
-            ++next_stream_id_;
+            ++table->next_id;
         }
     }
 
-    const StreamId id = next_stream_id_;
-    if (next_stream_id_ == std::numeric_limits<StreamId>::max()) {
-        next_stream_id_ = 0;
+    const StreamId id = table->next_id;
+    if (table->next_id == std::numeric_limits<StreamId>::max()) {
+        table->next_id = 0;
     } else {
-        ++next_stream_id_;
+        ++table->next_id;
     }
-    streams_.emplace(id, base::move(stream));
+    table->map.emplace(id, base::move(stream));
 
     result.ret = make_ok();
     result.val = id;
@@ -945,9 +949,9 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
 }
 
 Ret NativeFileSystem::write_to_stream(StreamId file_id, base::Span<const base::u8> data, base::u64 offset) {
-    base::LockGuard<base::Mutex> lock(streams_mutex_);
-    auto it = streams_.find(file_id);
-    if (it == streams_.end() || !it->second) {
+    auto table = streams_.lock();
+    auto it = table->map.find(file_id);
+    if (it == table->map.end()) {
         return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
     }
 
@@ -967,21 +971,18 @@ Ret NativeFileSystem::write_to_stream(StreamId file_id, base::Span<const base::u
 }
 
 Ret NativeFileSystem::close_stream(StreamId file_id) {
-    base::Box<Stream> stream;
+    base::Optional<base::Box<Stream>> stream;
     {
-        base::LockGuard<base::Mutex> lock(streams_mutex_);
-        auto it = streams_.find(file_id);
-        if (it == streams_.end() || !it->second) {
+        auto table = streams_.lock();
+        auto it = table->map.find(file_id);
+        if (it == table->map.end()) {
             return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
         }
         stream = base::move(it->second);
-        streams_.erase(it);
+        table->map.erase(it);
     }
 
-    if (!stream) {
-        return failure(io::Err::FS_WRITE_ERROR, "Invalid stream id");
-    }
-    if (auto closed = stream->file.close(); !closed) {
+    if (auto closed = (*stream)->file.close(); !closed) {
         return failure(io::Err::FS_WRITE_ERROR, "Failed to flush or close stream");
     }
     return make_ok();

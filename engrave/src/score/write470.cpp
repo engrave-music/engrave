@@ -507,7 +507,7 @@ bool legacy_excerpt_tracks(pugi::xml_node score_node, const Score &score) {
     if (auto *budget = muse::io::active_write_budget;
         budget && !budget->charge(destination_track_count * sizeof(track_idx_t) + master->nstaves()))
         throw muse::io::WriteBudgetStop{};
-    base::Vec<track_idx_t> source_tracks(destination_track_count, muse::nidx);
+    auto source_tracks = base::Vec<track_idx_t>::filled(destination_track_count, muse::nidx);
     for (auto entry : score_node.children("Tracklist")) {
         poll();
         const auto src = entry.attribute("sTrack").as_ullong(muse::nidx);
@@ -518,7 +518,7 @@ bool legacy_excerpt_tracks(pugi::xml_node score_node, const Score &score) {
 
     // The 4.7.6 reader initially allocates staff IDs in file order. It applies
     // Tracklist to those IDs, then reconciles IDs from links and rebuilds tracks.
-    base::Vec<bool> assigned(master->nstaves(), false);
+    auto assigned = base::Vec<bool>::filled(master->nstaves(), false);
     for (const auto *staff : score.staves()) {
         poll();
         const auto local = staff->idx();
@@ -633,7 +633,7 @@ void convert_note_indices(pugi::xml_node chord, const Score &score, base::Option
     };
 
     base::Vec<Group> groups;
-    base::Vec<base::usize> covering(notes.size(), 0);
+    auto covering = base::Vec<base::usize>::filled(notes.size(), 0);
     for (auto group = chord.child("NoteParenGroup"); group;) {
         const auto next = group.next_sibling("NoteParenGroup");
         base::Vec<base::usize> members;
@@ -1000,9 +1000,8 @@ bool valid_tie_locator(base::StrView id) {
         if (!id.starts_with(prefix)) return false;
         id.remove_prefix(base::StrView(prefix).size());
         const auto slash = id.find('/');
-        if (slash == base::StrView::npos || slash == 0 || id.substr(0, slash).find_first_not_of("0123456789") != base::StrView::npos)
-            return false;
-        id.remove_prefix(slash + 1);
+        if (!slash || *slash == 0 || id.substr(0, *slash).find_first_not_of("0123456789").has_value()) return false;
+        id.remove_prefix(*slash + 1);
     }
     return id == "tieFor";
 }
@@ -1039,12 +1038,11 @@ void normalize_warnings(base::Vec<ExportWarning> &warnings) {
         bool valid = (w.object->kind == "tie" && valid_tie_locator(id)) || (w.object->kind == "request" && id.starts_with("version:"));
         if (w.object->kind == "page_lock") {
             const auto separator = id.find("..");
-            valid = separator != base::StrView::npos && element_id_from_string(id.substr(0, separator)) &&
-                    element_id_from_string(id.substr(separator + 2));
+            valid = separator && element_id_from_string(id.substr(0, *separator)) && element_id_from_string(id.substr(*separator + 2));
         } else if (w.object->kind == "group_bracket") {
             const auto separator = id.find(':');
-            valid = separator != base::StrView::npos && element_id_from_string(id.substr(0, separator)) && separator + 1 < id.size() &&
-                    id.find_first_not_of("0123456789", separator + 1) == base::StrView::npos;
+            valid = separator && element_id_from_string(id.substr(0, *separator)) && *separator + 1 < id.size() &&
+                    !id.find_first_not_of("0123456789", *separator + 1).has_value();
         } else
             valid = valid || element_id_from_string(id).has_value();
         if (!valid) throw std::invalid_argument("4.70 source warning has an invalid identity");
@@ -1063,7 +1061,7 @@ void remove_xml_indentation(pugi::xml_node node) {
         if (child.type() == pugi::node_element)
             remove_xml_indentation(child);
         else if (child.type() == pugi::node_pcdata && node.first_child() != node.last_child() &&
-                 base::StrView(child.value()).find_first_not_of(" \t\r\n") == base::StrView::npos)
+                 !base::StrView(child.value()).find_first_not_of(" \t\r\n").has_value())
             node.remove_child(child);
         child = next;
     }
@@ -1150,7 +1148,7 @@ void warn_active_instrument_groups(const Score &score, base::Vec<ExportWarning> 
     }
     base::sort(ticks.begin(), ticks.end());
     dedup_sorted(ticks);
-    base::Vec<bool> grouped(score.parts().size(), false);
+    auto grouped = base::Vec<bool>::filled(score.parts().size(), false);
     for (const auto tick : ticks) {
         const Instrument *group_start = nullptr;
         base::usize group_start_index = 0;

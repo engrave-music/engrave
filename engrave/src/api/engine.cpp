@@ -39,8 +39,7 @@
 
 namespace engrave {
 namespace {
-base::Mutex s_engine_slot_mutex;
-std::weak_ptr<EngineState> s_active_engine;
+base::Mutex<std::weak_ptr<EngineState>> s_active_engine;
 
 base::Unexpected<Error> fail(ErrorCode code, base::String message) { return base::Unexpected(Error{code, base::move(message)}); }
 
@@ -63,9 +62,8 @@ bool uncompressed_xml(base::Optional<Format> format) { return format == Format::
 base::String template_id(base::StrView mscx) {
     base::StrView stem = fs::stem(mscx);
     const auto dash = stem.find('-');
-    if (dash != base::StrView::npos && dash > 0 &&
-        base::all_of(stem.begin(), stem.begin() + dash, [](char c) { return c >= '0' && c <= '9'; }))
-        stem.remove_prefix(dash + 1);
+    if (dash && *dash > 0 && base::all_of(stem.begin(), stem.begin() + *dash, [](char c) { return c >= '0' && c <= '9'; }))
+        stem.remove_prefix(*dash + 1);
     return base::String(stem);
 }
 
@@ -106,7 +104,7 @@ Engine::Engine(PrivateTag, base::Box<Impl> impl) : impl_(base::move(impl)) {}
 void EngineState::release(std::shared_ptr<EngineState> state) noexcept {
     // The weak slot expires before teardown starts. Keep startup excluded until
     // the final owner's reset finishes cleaning up process globals.
-    const base::LockGuard lock(s_engine_slot_mutex);
+    const auto active = s_active_engine.lock();
     if (state.use_count() == 1)
         check(!state->audio_job_active.load(std::memory_order_acquire), "Engine destroyed while a PreparedAudio is still active");
     state.reset();
@@ -132,8 +130,8 @@ Result<base::Box<Engine>> Engine::create(const EngineOptions &options) {
         if (ext != ".sf2" && ext != ".sf3")
             return fail(ErrorCode::INVALID_ARGUMENT, "a SoundFont is an .sf2 or .sf3 file, not '" + soundfont + "'");
     }
-    const base::LockGuard lock(s_engine_slot_mutex);
-    if (!s_active_engine.expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
+    auto active = s_active_engine.lock();
+    if (!active->expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
 
     auto state = std::make_shared<EngineState>();
     std::exception_ptr oom;
@@ -159,7 +157,7 @@ Result<base::Box<Engine>> Engine::create(const EngineOptions &options) {
         for (const auto &font : options.fonts) {
             auto abs_font = fs::absolute(font);
             if (!abs_font) throw std::runtime_error(abs_font.error().message.c_str());
-            state->context->assets().add_font(*abs_font);
+            (*state->context)->assets().add_font(*abs_font);
         }
     } catch (const std::bad_alloc &) {
         oom = std::current_exception();
@@ -169,7 +167,7 @@ Result<base::Box<Engine>> Engine::create(const EngineOptions &options) {
     if (oom) std::rethrow_exception(oom);
     auto impl = base::make_box<Impl>(state);
     auto engine = base::make_box<Engine>(PrivateTag{}, base::move(impl));
-    s_active_engine = state;
+    *active = state;
     return engine;
 }
 
@@ -181,7 +179,7 @@ Result<void> Engine::add_font(base::StrView file) {
     try {
         // addFont publishes a new registry and replaces the font engine, discarding
         // its cached FreeType faces and glyph metrics before documents relayout.
-        impl_->state->context->assets().add_font(*abs_file);
+        (*impl_->state->context)->assets().add_font(*abs_file);
     } catch (const std::runtime_error &error) {
         return fail(ErrorCode::INVALID_INPUT, error.what());
     }
@@ -191,7 +189,7 @@ Result<void> Engine::add_font(base::StrView file) {
 
 base::Vec<RuntimeFontInfo> Engine::runtime_fonts() const {
     impl_->state->check_thread();
-    const auto active = impl_->state->context->assets().fonts();
+    const auto active = (*impl_->state->context)->assets().fonts();
     base::Vec<RuntimeFontInfo> result;
     result.reserve(active.size());
     for (const auto &font : active) {
@@ -302,11 +300,11 @@ Result<base::Box<Document>> Engine::Impl::open_input(base::StrView bytes, const 
     std::exception_ptr oom;
     try {
         if (*format == Format::MNX) {
-            auto opened = open_mnx(*state->context, bytes);
+            auto opened = open_mnx(**state->context, bytes);
             if (!opened) return fail(ErrorCode::INVALID_INPUT, base::format("cannot read the data as MNX: {}", opened.error()));
             project = base::move(*opened);
         } else {
-            auto loaded = music::load_native_score(*state->context, bytes, backend_name(*format));
+            auto loaded = music::load_native_score(**state->context, bytes, backend_name(*format));
             if (!loaded) {
                 if (loaded.error().code == ErrorCode::UNSUPPORTED) return base::Unexpected(base::move(loaded.error()));
                 return fail(ErrorCode::INVALID_INPUT,
@@ -380,7 +378,7 @@ Result<base::Box<Document>> Engine::create_document(const CreateOptions &options
     try {
         auto abs_mscx = fs::absolute(mscx);
         if (!abs_mscx) throw std::runtime_error(abs_mscx.error().message.c_str());
-        auto loaded = music::load_native_score_dir(*impl_->state->context, *abs_mscx);
+        auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx);
         if (!loaded) {
             if (loaded.error().code == ErrorCode::UNSUPPORTED) return base::Unexpected(base::move(loaded.error()));
             return fail(ErrorCode::INVALID_INPUT, base::format("cannot read the template '{}': {}", mscx, loaded.error().message));

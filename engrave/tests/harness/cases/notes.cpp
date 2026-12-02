@@ -30,6 +30,10 @@ using mu::engraving::Segment;
 
 using Matcher = muse::UniqueFn<bool(const EngravingObject &) const>;
 
+base::Optional<muse::FnRef<bool(const EngravingObject &)>> matcher_ref(const Matcher &match) {
+    return match ? base::Optional<muse::FnRef<bool(const EngravingObject &)>>(match) : base::nullopt;
+}
+
 // What a removal needs to know about the element it took out.
 struct Removal {
     ElementId target;
@@ -177,7 +181,7 @@ OpCase pitch_case(std::string name, std::string fixture, int pitch, base::Option
         .fixture = std::move(fixture),
         .make =
             [shared, match = std::move(match), pitch, tpc](Document &document) {
-                shared->note = find_id(document, "Note", match);
+                shared->note = find_id(document, "Note", matcher_ref(match));
                 const Note &note = *mu::engraving::to_note(&element(document, shared->note));
                 shared->others = pitches_of(note);
                 std::erase(shared->others, note.pitch());
@@ -201,7 +205,7 @@ OpCase duration_case(std::string name, std::string fixture, std::string type, Fr
         .fixture = std::move(fixture),
         .make =
             [shared, type, duration, match = std::move(match)](Document &document) {
-                shared->chord_rest = find_id(document, type, match);
+                shared->chord_rest = find_id(document, type, matcher_ref(match));
                 shared->at = address_of(*mu::engraving::to_chord_rest(&element(document, shared->chord_rest)));
                 return Batch{base::Vec<Op>::of(Op{SetDuration{shared->chord_rest, duration}})};
             },
@@ -229,7 +233,7 @@ OpCase remove_case(std::string name, std::string fixture, std::string type, Matc
         .make =
             [shared, type, match = std::move(match)](Document &document) {
                 Removal &removal = shared->removal;
-                removal.target = find_id(document, type, match);
+                removal.target = find_id(document, type, matcher_ref(match));
                 EngravingObject &object = element(document, removal.target);
                 for (const EngravingObject *linked : object.link_list()) {
                     if (linked != &object && takes_id(*linked) && linked->eid().is_valid())

@@ -43,8 +43,8 @@ void FluidTrackSource::on_mode_changed(const ProcessMode mode) {
         return;
     }
 
-    synth_->set_mode(mode);
-    synth_->flush_sound();
+    (*synth_)->set_mode(mode);
+    (*synth_)->flush_sound();
 }
 
 void FluidTrackSource::on_output_spec_changed(const OutputSpec &spec) {
@@ -52,7 +52,7 @@ void FluidTrackSource::on_output_spec_changed(const OutputSpec &spec) {
         return;
     }
 
-    synth_->set_output_spec(spec);
+    (*synth_)->set_output_spec(spec);
 }
 
 void FluidTrackSource::do_self_process(float *buffer, samples_t samples_per_channel) {
@@ -60,21 +60,21 @@ void FluidTrackSource::do_self_process(float *buffer, samples_t samples_per_chan
         return;
     }
 
-    synth_->process(buffer, samples_per_channel);
+    (*synth_)->process(buffer, samples_per_channel);
 }
 
 void FluidTrackSource::seek(const TimePosition &position, const bool flush_sound) {
 
     IF_ASSERT_FAILED(synth_) { return; }
 
-    if (synth_->playback_position() == position) {
+    if ((*synth_)->playback_position() == position) {
         return;
     }
 
-    synth_->set_playback_position(position);
+    (*synth_)->set_playback_position(position);
 
     if (flush_sound) {
-        synth_->flush_sound();
+        (*synth_)->flush_sound();
     }
 }
 
@@ -82,7 +82,7 @@ void FluidTrackSource::flush() {
 
     IF_ASSERT_FAILED(synth_) { return; }
 
-    synth_->flush_sound();
+    (*synth_)->flush_sound();
 }
 
 void FluidTrackSource::apply_input_params(const AudioInputParams &required_params) {
@@ -90,7 +90,7 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
     const auto *data = base::exchange(initial_data_, nullptr);
     IF_ASSERT_FAILED(default_spec_.is_valid()) { return; }
 
-    if (synth_ && synth_->params().is_valid() && synth_->params() == required_params) {
+    if (synth_ && (*synth_)->params().is_valid() && (*synth_)->params() == required_params) {
         return;
     }
 

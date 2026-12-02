@@ -82,7 +82,7 @@ struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, std::shared_ptr<cons
         if (lhs.size() != rhs.size()) {
             return false;
         }
-        return base::equal(lhs.begin(), lhs.end(), rhs.begin(), [](const auto &a, const auto &b) {
+        return base::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), [](const auto &a, const auto &b) {
             return a.first == b.first && (a.second == b.second || (a.second && b.second && *a.second == *b.second));
         });
     }

@@ -36,19 +36,19 @@ std::string normalize_lf(std::string_view text) {
     return normalized;
 }
 
-base::Box<engrave::Document> open_path(const std::filesystem::path &path) {
+base::Optional<base::Box<engrave::Document>> open_path(const std::filesystem::path &path) {
     const auto u8 = path.generic_u8string();
     auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
     EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
     if (document) EXPECT_TRUE((*document)->page_count());
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
-base::Box<engrave::Document> open_path(const base::String &path) {
+base::Optional<base::Box<engrave::Document>> open_path(const base::String &path) {
     auto document = g_engine->open(path);
     EXPECT_TRUE(document) << path.c_str() << ": " << document.error().message.c_str();
     if (document) EXPECT_TRUE((*document)->page_count());
-    return document ? base::move(*document) : nullptr;
+    return document ? base::Optional<base::Box<engrave::Document>>(base::move(*document)) : base::nullopt;
 }
 
 MasterScore &master_of(engrave::Document &document) {
@@ -274,7 +274,7 @@ std::filesystem::path corpus_file(std::initializer_list<std::string_view> extens
 }
 
 /// The first corpus score that has an element of a type.
-base::Box<engrave::Document> open_with(base::StrView type) {
+base::Optional<base::Box<engrave::Document>> open_with(base::StrView type) {
     for (const auto &path : g_corpus) {
         const auto u8 = path.generic_u8string();
         auto document = g_engine->open(base::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
@@ -284,7 +284,7 @@ base::Box<engrave::Document> open_with(base::StrView type) {
         const auto found = (*document)->query(request);
         if (found && !found->elements.empty()) return base::move(*document);
     }
-    return nullptr;
+    return base::nullopt;
 }
 
 std::uint64_t layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
@@ -316,11 +316,11 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
 
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-base::Box<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
-                                                       engrave::Format format) {
+base::Optional<base::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
+                                                                       engrave::Format format) {
     const auto saved = document.export_score({.format = format});
     EXPECT_TRUE(saved);
-    if (!saved) return nullptr;
+    if (!saved) return base::nullopt;
     if (format == engrave::Format::MSCX && !expected_text.empty()) {
         const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
         EXPECT_NE(xml.find(base::format("<text>{}</text>", expected_text).c_str()), std::string::npos);
@@ -333,7 +333,7 @@ base::Box<engrave::Document> dynamics_native_roundtrip(engrave::Document &docume
     }
     auto reopened = g_engine->open(*saved, {.format = format});
     EXPECT_TRUE(reopened);
-    return reopened ? base::move(*reopened) : nullptr;
+    return reopened ? base::Optional<base::Box<engrave::Document>>(base::move(*reopened)) : base::nullopt;
 }
 
 std::string chordline_offset_fixture() {

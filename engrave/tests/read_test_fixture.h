@@ -188,8 +188,8 @@ std::string read_text(const std::filesystem::path &path);
 base::Vec<base::u8> as_bytes(base::StrView text);
 std::string_view as_text(base::Span<const base::u8> bytes);
 std::string normalize_lf(std::string_view text);
-base::Box<engrave::Document> open_path(const std::filesystem::path &path);
-base::Box<engrave::Document> open_path(const base::String &path);
+base::Optional<base::Box<engrave::Document>> open_path(const std::filesystem::path &path);
+base::Optional<base::Box<engrave::Document>> open_path(const base::String &path);
 MasterScore &master_of(engrave::Document &document);
 std::int64_t ticks_of(const engrave::Fraction &value);
 std::string write470_fixture();
@@ -275,7 +275,7 @@ base::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engr
 
 std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions);
 /// The first corpus score that has an element of a type.
-base::Box<engrave::Document> open_with(base::StrView type);
+base::Optional<base::Box<engrave::Document>> open_with(base::StrView type);
 
 std::uint64_t layout_count(const mu::engraving::Score &score);
 
@@ -294,8 +294,8 @@ std::string dynamics_musicxml(std::string_view direction, std::string_view notat
 std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document);
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-base::Box<engrave::Document> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
-                                                       engrave::Format format = engrave::Format::MSCX);
+base::Optional<base::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
+                                                                       engrave::Format format = engrave::Format::MSCX);
 
 bool looks_like_score(const std::filesystem::path &path);
 void collect(const std::filesystem::path &path);

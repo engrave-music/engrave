@@ -210,15 +210,15 @@ void commit(MasterScore &master, const Function &function) {
     command.commit();
 }
 
-base::Box<engrave::Document> open_path(const std::filesystem::path &path);
-base::Box<engrave::Document> open_text(std::string_view text, engrave::OpenOptions options = {});
+base::Optional<base::Box<engrave::Document>> open_path(const std::filesystem::path &path);
+base::Optional<base::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options = {});
 std::string export_mscz(engrave::Document &document);
 muse::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes);
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
 std::string export_mscx(engrave::Document &document, int excerpt_id = -1);
 /// The snapshot path: write the score and read it back into a new document.
-base::Box<engrave::Document> reopen(engrave::Document &document);
+base::Optional<base::Box<engrave::Document>> reopen(engrave::Document &document);
 
 /// A corpus file with one of these extensions (any, when none is given).
 std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions);
@@ -243,7 +243,7 @@ muse::BTreeMap<std::string, std::string> element_map(engrave::Document &document
 void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, const muse::BTreeMap<std::string, std::string> &after,
                      std::string_view what);
 /// The first corpus score that has an element of this type with an id.
-base::Box<engrave::Document> open_with(ElementType type);
+base::Optional<base::Box<engrave::Document>> open_with(ElementType type);
 
 void expect_inv(engrave::Document &document);
 
@@ -266,7 +266,7 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-base::Box<engrave::Document> created_types_document(muse::HashSet<std::string> &types);
+base::Optional<base::Box<engrave::Document>> created_types_document(muse::HashSet<std::string> &types);
 
 void expect_first_ids(engrave::Document &document);
 

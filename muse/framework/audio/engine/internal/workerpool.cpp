@@ -12,98 +12,98 @@ WorkerPool::WorkerPool() = default;
 
 WorkerPool::~WorkerPool() {
     abandon();
+    base::Vec<base::Thread> threads;
     {
-        const base::LockGuard lock(mutex_);
-        shutdown_ = true;
+        auto state = state_.lock();
+        state->shutdown = true;
+        threads = base::move(state->threads);
     }
     work_cv_.notify_all();
-    // Explicit join before member destruction so workers exit before mutex_/work_cv_/state are destroyed.
-    for (auto &thread : threads_) thread.join();
+    // Explicit join before member destruction so workers exit before state_/work_cv_ are destroyed.
+    for (auto &thread : threads) thread.join();
 }
 
-std::size_t WorkerPool::started_threads() const {
-    const base::LockGuard lock(mutex_);
-    return threads_.size();
-}
+std::size_t WorkerPool::started_threads() const { return state_.lock()->threads.size(); }
 
-void WorkerPool::grow_locked(std::size_t target) {
+void WorkerPool::grow_locked(State &state, std::size_t target) {
     target = base::min(target, k_max_workers);
-    while (threads_.size() < target) {
-        auto thread = base::Thread::try_spawn([this, index = threads_.size()] { loop(index); });
+    while (state.threads.size() < target) {
+        auto thread = base::Thread::try_spawn([this, index = state.threads.size()] { loop(index); });
         if (!thread) break; // Run on the threads the system granted.
-        threads_.push_back(base::move(*thread));
+        state.threads.push_back(base::move(*thread));
     }
 }
 
 std::size_t WorkerPool::ensure_workers(const std::size_t requested) {
-    const base::LockGuard lock(mutex_);
-    grow_locked(requested);
-    return threads_.size();
+    auto state = state_.lock();
+    grow_locked(*state, requested);
+    return state->threads.size();
 }
 
 void WorkerPool::loop(const std::size_t index) {
     std::uint64_t seen = 0;
-    base::UniqueLock lock(mutex_);
+    auto state = state_.lock();
     for (;;) {
-        work_cv_.wait(lock, [&] { return shutdown_ || (generation_ != seen && index < participants_); });
-        if (shutdown_) return;
-        seen = generation_;
-        while (next_ < count_ && !stop_.load(std::memory_order_relaxed)) {
-            const std::size_t task = next_++;
-            lock.unlock();
+        work_cv_.wait(state, [&](const State &s) { return s.shutdown || (s.generation != seen && index < s.participants); });
+        if (state->shutdown) return;
+        seen = state->generation;
+        const auto task_fn = *state->task;
+        while (state->next < state->count && !stop_.load(std::memory_order_relaxed)) {
+            const std::size_t task = state->next++;
+            state.unlock();
             std::exception_ptr error;
             try {
-                task_(task);
+                task_fn(task);
             } catch (...) {
                 error = std::current_exception();
             }
-            lock.lock();
+            state = state_.lock();
             if (error) {
-                if (!error_) error_ = base::move(error);
+                if (!state->error) state->error = base::move(error);
                 stop_.store(true, std::memory_order_relaxed);
             }
         }
-        if (--running_ == 0) drained_.signal();
+        if (--state->running == 0) drained_.signal();
     }
 }
 
 bool WorkerPool::start(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task) {
-    base::UniqueLock lock(mutex_);
+    auto state = state_.lock();
     if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
     stop_.store(false, std::memory_order_relaxed);
     if (count > 0) {
         workers = base::clamp<std::size_t>(base::min(workers, count), 1, k_max_workers);
-        grow_locked(workers);
-        if (threads_.empty()) return false;
-        task_ = task;
-        participants_ = base::min(workers, threads_.size());
+        grow_locked(*state, workers);
+        if (state->threads.empty()) return false;
+        state->task = task;
+        state->participants = base::min(workers, state->threads.size());
     }
-    count_ = count;
-    next_ = 0;
-    running_ = participants_;
-    error_ = nullptr;
-    ++generation_;
+    state->count = count;
+    state->next = 0;
+    state->running = state->participants;
+    state->error = nullptr;
+    ++state->generation;
     in_flight_ = true;
-    lock.unlock();
+    state.unlock();
     if (count > 0) work_cv_.notify_all();
     return true;
 }
 
-std::exception_ptr WorkerPool::end_block_locked() {
-    task_ = nullptr;
-    participants_ = 0;
+std::exception_ptr WorkerPool::end_block_locked(State &state) {
+    state.task.reset();
+    state.participants = 0;
     in_flight_ = false;
-    return base::exchange(error_, nullptr);
+    return base::exchange(state.error, nullptr);
 }
 
 bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
     bool stopped = false;
     std::exception_ptr poll_error;
-    base::UniqueLock lock(mutex_);
-    while (running_ != 0) {
-        drained_.wait(lock);
-        if (running_ == 0 || stopped) continue;
-        lock.unlock();
+    auto state = state_.lock();
+    while (state->running != 0) {
+        drained_.wait(state_, state, [](const State &s) { return s.running == 0; });
+        if (state->running == 0 || stopped) continue;
+        state.unlock();
         try {
             stopped = poll();
         } catch (...) {
@@ -111,10 +111,10 @@ bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
             stopped = true;
         }
         if (stopped) stop_.store(true, std::memory_order_relaxed);
-        lock.lock();
+        state = state_.lock();
     }
-    std::exception_ptr error = end_block_locked();
-    lock.unlock();
+    std::exception_ptr error = end_block_locked(*state);
+    state.unlock();
     // Prioritize cancellation and poll exceptions over concurrent worker errors,
     // including when a worker failed before the first poll tick elapsed.
     if (!stopped && error) {
@@ -134,9 +134,11 @@ bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
 void WorkerPool::abandon() noexcept {
     if (!in_flight_) return;
     stop_.store(true, std::memory_order_relaxed);
-    base::UniqueLock lock(mutex_);
-    while (running_ != 0) drained_.wait(lock);
-    end_block_locked();
+    auto state = state_.lock();
+    while (state->running != 0) {
+        drained_.wait(state_, state, [](const State &s) { return s.running == 0; });
+    }
+    end_block_locked(*state);
 }
 
 bool WorkerPool::run(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task,

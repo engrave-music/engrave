@@ -133,7 +133,7 @@ private:
     OutputSpec output_spec_;
 
     base::Box<Fluid> fluid_;
-    engine::MidiEventSink midi_event_sink_ = nullptr;
+    engine::MidiEventSink midi_event_sink_ = base::nullopt;
 
     FluidSequencer sequencer_;
     muse::FlatSet<io::PathT> sfont_paths_;

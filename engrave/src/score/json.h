@@ -97,7 +97,7 @@ inline void erase_key(Json &object, base::StrView key) {
 template <class T>
 [[nodiscard]] inline T json_as(JsonRef value) {
     if constexpr (base::SameAs<T, bool>) {
-        if (const auto v = value.try_bool()) return *v;
+        if (const auto v = value.try_bool(); v.has_value()) return *v;
         throw std::runtime_error("json_as<bool>: value is not a boolean");
     } else if constexpr (base::SameAs<T, base::StrView>) {
         if (const auto v = value.try_str()) return *v;

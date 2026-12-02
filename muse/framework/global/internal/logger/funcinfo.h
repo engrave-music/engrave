@@ -26,6 +26,7 @@ SOFTWARE.
 #define KORS__FI_H
 
 #include <base/algo.h>
+#include <base/optional.h>
 #include <base/str_view.h>
 
 #ifndef KORS_FUNC_SIG
@@ -53,23 +54,18 @@ constexpr base::StrView funcNameBySig(base::StrView sig) {
     constexpr base::StrView ArgBegin("(");
     constexpr base::StrView Space(" ");
 
-    base::usize endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == base::StrView::npos) {
+    const auto endFunc = sig.find_first_of(ArgBegin);
+    if (!endFunc) {
         return sig;
     }
 
-    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == base::StrView::npos) {
-        beginFunc = sig.find_last_of(Space, endFunc);
+    auto beginFunc = sig.find_last_of(Colon, *endFunc);
+    if (!beginFunc) {
+        beginFunc = sig.find_last_of(Space, *endFunc);
     }
 
-    if (beginFunc == base::StrView::npos) {
-        beginFunc = 0;
-    } else {
-        beginFunc += 1;
-    }
-
-    return sig.substr(beginFunc, (endFunc - beginFunc));
+    const base::usize start = beginFunc ? (*beginFunc + 1) : 0;
+    return sig.substr(start, *endFunc - start);
 }
 
 //! NOTE Signature maybe like:
@@ -80,35 +76,30 @@ constexpr base::StrView classNameBySig(base::StrView sig) {
     constexpr base::StrView ArgBegin("(");
     constexpr base::StrView Space(" ");
 
-    base::usize endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == base::StrView::npos) {
+    const auto endFunc = sig.find_first_of(ArgBegin);
+    if (!endFunc) {
         return sig;
     }
 
-    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == base::StrView::npos) {
+    const auto beginFunc = sig.find_last_of(Colon, *endFunc);
+    if (!beginFunc || *beginFunc < 1) {
         return base::StrView();
     }
 
-    base::usize beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    base::usize beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
+    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : base::Optional<base::usize>{};
+    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : base::Optional<base::usize>{};
 
-    base::usize beginClass = base::StrView::npos;
-    if (beginClassColon == base::StrView::npos) {
+    base::Optional<base::usize> beginClass;
+    if (!beginClassColon) {
         beginClass = beginClassSpace;
-    } else if (beginClassSpace == base::StrView::npos) {
+    } else if (!beginClassSpace) {
         beginClass = beginClassColon;
     } else {
-        beginClass = base::max(beginClassColon, beginClassSpace);
+        beginClass = base::max(*beginClassColon, *beginClassSpace);
     }
 
-    if (beginClass == base::StrView::npos) {
-        beginClass = 0;
-    } else {
-        beginClass += 1;
-    }
-
-    return sig.substr(beginClass, (beginFunc - 1 - beginClass));
+    const base::usize start = beginClass ? (*beginClass + 1) : 0;
+    return sig.substr(start, *beginFunc - 1 - start);
 }
 
 //! NOTE Signature maybe like:
@@ -119,35 +110,30 @@ constexpr base::StrView classFuncBySig(base::StrView sig) {
     constexpr base::StrView ArgBegin("(");
     constexpr base::StrView Space(" ");
 
-    base::usize endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == base::StrView::npos) {
+    const auto endFunc = sig.find_first_of(ArgBegin);
+    if (!endFunc) {
         return sig;
     }
 
-    base::usize beginFunc = sig.find_last_of(Colon, endFunc);
-    if (beginFunc == base::StrView::npos) {
+    const auto beginFunc = sig.find_last_of(Colon, *endFunc);
+    if (!beginFunc) {
         return funcNameBySig(sig);
     }
 
-    base::usize beginClassColon = sig.find_last_of(Colon, beginFunc - 2);
-    base::usize beginClassSpace = sig.find_last_of(Space, beginFunc - 2);
+    const auto beginClassColon = (*beginFunc >= 2) ? sig.find_last_of(Colon, *beginFunc - 2) : base::Optional<base::usize>{};
+    const auto beginClassSpace = (*beginFunc >= 2) ? sig.find_last_of(Space, *beginFunc - 2) : base::Optional<base::usize>{};
 
-    base::usize beginClass = base::StrView::npos;
-    if (beginClassColon == base::StrView::npos) {
+    base::Optional<base::usize> beginClass;
+    if (!beginClassColon) {
         beginClass = beginClassSpace;
-    } else if (beginClassSpace == base::StrView::npos) {
+    } else if (!beginClassSpace) {
         beginClass = beginClassColon;
     } else {
-        beginClass = base::max(beginClassColon, beginClassSpace);
+        beginClass = base::max(*beginClassColon, *beginClassSpace);
     }
 
-    if (beginClass == base::StrView::npos) {
-        beginClass = 0;
-    } else {
-        beginClass += 1;
-    }
-
-    return sig.substr(beginClass, (endFunc - beginClass));
+    const base::usize start = beginClass ? (*beginClass + 1) : 0;
+    return sig.substr(start, *endFunc - start);
 }
 
 //! NOTE Signature should be like
@@ -157,27 +143,28 @@ constexpr base::StrView moduleNameBySig(base::StrView sig) {
     constexpr base::StrView Space(" ");
     constexpr base::StrView Colon("::");
 
-    base::usize endFunc = sig.find_first_of(ArgBegin);
-    if (endFunc == base::StrView::npos) {
+    const auto endFunc = sig.find_first_of(ArgBegin);
+    if (!endFunc) {
         return sig;
     }
 
-    base::usize beginFunc = sig.find_last_of(Space, endFunc);
-    if (beginFunc == base::StrView::npos) {
+    const auto beginFunc = sig.find_last_of(Space, *endFunc);
+    if (!beginFunc) {
         return base::StrView();
     }
 
-    base::usize beginModule = sig.find_first_of(Colon, beginFunc) + 2;
-    if (beginModule == base::StrView::npos) {
+    const auto colonPos = sig.find_first_of(Colon, *beginFunc);
+    if (!colonPos) {
+        return base::StrView();
+    }
+    const base::usize beginModule = *colonPos + 2;
+
+    const auto endModule = sig.find_first_of(Colon, beginModule);
+    if (!endModule) {
         return base::StrView();
     }
 
-    base::usize endModule = sig.find_first_of(Colon, beginModule);
-    if (endModule == base::StrView::npos) {
-        return base::StrView();
-    }
-
-    return sig.substr(beginModule, (endModule - beginModule));
+    return sig.substr(beginModule, *endModule - beginModule);
 }
 
 } // namespace kors::funcinfo

@@ -49,7 +49,7 @@ struct EngineState {
     // PreparedAudio once its render graph is gone. A PreparedAudio borrows
     // this state without owning it, so the final release must find it clear.
     std::atomic<bool> audio_job_active{false};
-    base::Box<music::EngineContext> context;
+    base::Optional<base::Box<music::EngineContext>> context;
 
     static void release(std::shared_ptr<EngineState> state) noexcept;
 
@@ -96,10 +96,11 @@ struct Document::Impl {
         base::usize byte_count = 0;
     };
 
-    Result<Snapshot> capture_snapshot(FnRef<bool()> cancelled = {}, base::usize byte_limit = 128 * 1024 * 1024,
+    Result<Snapshot> capture_snapshot(base::Optional<FnRef<bool()>> cancelled = base::nullopt, base::usize byte_limit = 128 * 1024 * 1024,
                                       base::Optional<base::usize> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    Result<RollbackSnapshot> capture_rollback_snapshot(FnRef<bool()> cancelled = {}, base::usize byte_limit = 128 * 1024 * 1024) const;
+    Result<RollbackSnapshot> capture_rollback_snapshot(base::Optional<FnRef<bool()>> cancelled = base::nullopt,
+                                                       base::usize byte_limit = 128 * 1024 * 1024) const;
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 

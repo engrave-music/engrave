@@ -66,7 +66,7 @@ static dynamic_level_t to_dynamic_level(double normalized_value) {
 template <typename ByTrackMap, typename ResultMap, typename MergeFn>
 static void collect_by_track_range(const ByTrackMap &by_track_map, const track_idx_t track_from, const track_idx_t track_to,
                                    const Score *score, const muse::FlatSet<track_idx_t> &used_tracks, ResultMap &result,
-                                   muse::FnRef<void()> checkpoint, MergeFn merge) {
+                                   base::Optional<muse::FnRef<void()>> checkpoint, MergeFn merge) {
     // Merge sorted track ranges; ties retain track order, then per-track emission order.
     using Iterator = typename ByTrackMap::mapped_type::const_iterator;
 
@@ -76,14 +76,14 @@ static void collect_by_track_range(const ByTrackMap &by_track_map, const track_i
 
     std::vector<Cursor> cursors;
     for (auto it = by_track_map.lower_bound(track_from); it != by_track_map.end() && it->first < track_to; ++it) {
-        if (checkpoint) checkpoint();
+        if (checkpoint) (*checkpoint)();
         if (used_tracks.contains(it->first) && !it->second.empty()) cursors.push_back({it->second.begin(), it->second.end()});
     }
     for (;;) {
         std::size_t selected = cursors.size();
         timestamp_t earliest = 0;
         for (std::size_t i = 0; i < cursors.size(); ++i) {
-            if (checkpoint) checkpoint();
+            if (checkpoint) (*checkpoint)();
             if (cursors[i].at == cursors[i].end) continue;
             const auto timestamp = timestamp_from_ticks(score, cursors[i].at->first);
             if (selected == cursors.size() || timestamp < earliest) {
@@ -160,13 +160,14 @@ muse::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const t
 }
 
 muse::FlatMap<timestamp_t, SoundPresetChangeEventList>
-PlaybackContext::sound_presets(const track_idx_t track_from, const track_idx_t track_to, muse::FnRef<void()> checkpoint) const {
+PlaybackContext::sound_presets(const track_idx_t track_from, const track_idx_t track_to,
+                               base::Optional<muse::FnRef<void()>> checkpoint) const {
     muse::FlatMap<timestamp_t, SoundPresetChangeEventList> result;
 
     collect_by_track_range(sound_presets_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
                            [&](SoundPresetChangeEventList &list, const SoundPresetChangeEventList &events) {
                                for (const auto &event : events) {
-                                   if (checkpoint) checkpoint();
+                                   if (checkpoint) (*checkpoint)();
                                    list.push_back(event);
                                }
                            });
@@ -190,7 +191,8 @@ SoundPresetChangeEventList PlaybackContext::sound_presets(const track_idx_t trac
 }
 
 muse::FlatMap<timestamp_t, TextArticulationEventList>
-PlaybackContext::text_articulations(const track_idx_t track_from, const track_idx_t track_to, muse::FnRef<void()> checkpoint) const {
+PlaybackContext::text_articulations(const track_idx_t track_from, const track_idx_t track_to,
+                                    base::Optional<muse::FnRef<void()>> checkpoint) const {
     muse::FlatMap<timestamp_t, TextArticulationEventList> result;
 
     collect_by_track_range(text_articulations_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
@@ -218,7 +220,7 @@ TextArticulationEvent PlaybackContext::text_articulation(const track_idx_t track
 }
 
 muse::FlatMap<timestamp_t, SyllableEventList> PlaybackContext::syllables(const track_idx_t track_from, const track_idx_t track_to,
-                                                                         muse::FnRef<void()> checkpoint) const {
+                                                                         base::Optional<muse::FnRef<void()>> checkpoint) const {
     muse::FlatMap<timestamp_t, SyllableEventList> result;
 
     collect_by_track_range(syllables_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
@@ -246,7 +248,7 @@ SyllableEvent PlaybackContext::syllable(const track_idx_t track_idx, const int n
 }
 
 DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t track_from, const track_idx_t track_to,
-                                                              muse::FnRef<void()> checkpoint) const {
+                                                              base::Optional<muse::FnRef<void()>> checkpoint) const {
 
     if (!score_ || !score_->automation_data()) {
         return {};
@@ -256,7 +258,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     muse::FlatMap<const AutomationCurve *, std::shared_ptr<const DynamicAutomationMap>> converted;
 
     for (track_idx_t track_idx = track_from; track_idx < track_to; ++track_idx) {
-        if (checkpoint) checkpoint();
+        if (checkpoint) (*checkpoint)();
         const AutomationCurve *curve = dynamics_curve(track_idx);
         if (!curve || curve->empty()) {
             continue;
@@ -276,7 +278,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
             }
 
             for (const auto &[tick, point] : *curve) {
-                if (checkpoint) checkpoint();
+                if (checkpoint) (*checkpoint)();
                 levels.insert(levels.end(), {expanded_timeline.utick2utime(tick) * 1000000, point.value});
             }
             entry->second = std::make_shared<const DynamicAutomationMap>(std::move(levels));
@@ -289,7 +291,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
 }
 
 void PlaybackContext::update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to,
-                             bool expand_repeats, muse::FnRef<void()> checkpoint) {
+                             bool expand_repeats, base::Optional<muse::FnRef<void()>> checkpoint) {
 
     IF_ASSERT_FAILED(score_) { return; }
 
@@ -298,7 +300,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
     dynamics_curve_by_track_.clear();
 
     for (const RepeatSegment *repeat_segment : score_->repeat_list(expand_repeats)) {
-        if (checkpoint) checkpoint();
+        if (checkpoint) (*checkpoint)();
         const int repeat_start_tick = repeat_segment->tick;
         const int repeat_end_tick = repeat_segment->end_tick();
 
@@ -310,7 +312,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
         int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
 
         for (const Measure *measure : repeat_segment->measure_list()) {
-            if (checkpoint) checkpoint();
+            if (checkpoint) (*checkpoint)();
             const int measure_start_tick = measure->tick().ticks();
             const int measure_end_tick = measure->end_tick().ticks();
 
@@ -319,7 +321,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
             }
 
             for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
-                if (checkpoint) checkpoint();
+                if (checkpoint) (*checkpoint)();
                 const int segment_tick = segment->tick().ticks();
                 if (segment_tick > tick_to) {
                     break;

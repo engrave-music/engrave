@@ -219,16 +219,17 @@ PreparedAudio::PreparedAudio(PreparedAudio &&) noexcept = default;
 PreparedAudio &PreparedAudio::operator=(PreparedAudio &&) noexcept = default;
 PreparedAudio::~PreparedAudio() = default;
 
-base::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? impl_->revision : 0; }
+base::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
 
-Result<AudioRenderResult> PreparedAudio::run(base::StrView output_path, FnRef<bool()> cancelled) {
-    if (!impl_ || !impl_->render.ready()) return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
+Result<AudioRenderResult> PreparedAudio::run(base::StrView output_path, base::Optional<FnRef<bool()>> cancelled) {
+    if (!impl_ || !(*impl_)->render.ready())
+        return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
     const base::String path = fs::to_generic(output_path);
     muse::UniqueFn<bool() const> poll;
     // run_prepared_audio runs synchronously and destroys its file device before returning.
-    if (cancelled) poll = [cancelled] { return cancelled(); };
-    const music::AudioRenderResult rendered = music::run_prepared_audio(impl_->render, path, base::move(poll));
+    if (cancelled) poll = [fn = *cancelled] { return fn(); };
+    const music::AudioRenderResult rendered = music::run_prepared_audio((*impl_)->render, path, base::move(poll));
     if (rendered.ok) return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs};
     return render_failure(rendered);
 }
@@ -237,7 +238,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     impl_->engine->check_thread();
     const auto format = engine_format(options.format);
     if (!format) return fail(ErrorCode::INVALID_ARGUMENT, "unrecognized audio format");
-    if (options.cancelled && options.cancelled()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
+    if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
     EngineState &engine = *impl_->engine;
     if (engine.audio_job_active.load(std::memory_order_acquire))
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
@@ -275,7 +276,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         resolve_mix(impl_->audio_defaults, *excerpt_id, **selected, excerpt_name_of(impl_->project, *excerpt_id));
     if (!context) return base::Unexpected(context.error());
 
-    base::Vec<const AudioTrackOptions *> by_track(context->tracks.size(), nullptr);
+    auto by_track = base::Vec<const AudioTrackOptions *>::filled(context->tracks.size(), nullptr);
     for (const AudioTrackOptions &track : options.tracks) {
         if (track.track < 0 || static_cast<base::usize>(track.track) >= context->tracks.size())
             return fail(ErrorCode::INVALID_ARGUMENT, base::format("no track {} of {}", track.track, context->tracks.size()));
@@ -299,7 +300,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     request.max_bytes = options.max_bytes;
     request.max_write_bytes = options.max_write_bytes;
     // Preserve stateful mutable predicates across setup and run in synchronous render_audio.
-    if (options.cancelled) request.cancelled = [cancelled = options.cancelled] { return cancelled(); };
+    if (options.cancelled) request.cancelled = [cancelled = *options.cancelled] { return cancelled(); };
     request.reverb = options.reverb;
     request.reverb_send = options.reverb_send;
     request.tracks.resize(context->tracks.size());
@@ -330,9 +331,9 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     base::String error;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().
-    if (!music::initialize_engine_audio(engine.context->audio(), setup, &error)) return fail(ErrorCode::INVALID_INPUT, error);
+    if (!music::initialize_engine_audio((*engine.context)->audio(), setup, &error)) return fail(ErrorCode::INVALID_INPUT, error);
 
-    auto prepared = music::prepare_score_audio(engine.context->audio(), &master, request);
+    auto prepared = music::prepare_score_audio((*engine.context)->audio(), &master, request);
     if (!prepared) return render_failure(prepared.error());
     return PreparedAudio(base::make_box<PreparedAudio::Impl>(engine.audio_job_active, base::move(*prepared), impl_->revision));
 }
@@ -340,9 +341,8 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
     EngineState &engine = *impl_->engine;
     engine.check_thread();
-    if (!sink) return fail(ErrorCode::INVALID_ARGUMENT, "audio byte sink must not be empty");
     base::Optional<TempFile> file;
-    Result<AudioRenderResult> rendered;
+    base::Optional<Result<AudioRenderResult>> rendered;
     {
         Result<PreparedAudio> prepared = prepare_audio(options);
         if (!prepared) return base::Unexpected(prepared.error());
@@ -363,27 +363,27 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
 
         // run_prepared_audio removes the file on any post-open failure/exception,
         // so arm TempFile cleanup only after run() succeeds to avoid double removal.
-        rendered = prepared->run(file->path, options.cancelled);
-        if (rendered) file->armed = true;
+        rendered.emplace(prepared->run(file->path, options.cancelled));
+        if (*rendered) file->armed = true;
     }
     // Release the prepared render graph and audio lane before calling the synchronous sink.
-    if (!rendered) return base::Unexpected(rendered.error());
+    if (!*rendered) return base::Unexpected(rendered->error());
 
     // Publication starts only after the whole encoded file has succeeded.
-    if (options.cancelled && options.cancelled()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
+    if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
     auto in = fs::File::open(file->path, fs::OpenMode::READ);
     if (!in) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
     base::u64 bytes = 0;
     base::Vec<base::u8> chunk(audio_chunk_bytes);
     for (;;) {
-        if (options.cancelled && options.cancelled()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
+        if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
         auto count = in->read(chunk.as_span());
         if (!count) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
         if (*count == 0) break;
         sink(base::Span<const base::u8>(chunk.data(), *count));
         bytes += static_cast<base::u64>(*count);
     }
-    return AudioRenderResult{bytes, rendered->frames, rendered->seconds};
+    return AudioRenderResult{bytes, (*rendered)->frames, (*rendered)->seconds};
 }
 
 } // namespace engrave

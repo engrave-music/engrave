@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <base/optional.h>
+
 #include "../types/types.h"
 #include "engraving/automation/automationtypes.h"
 #include "global/flatmap.h"
@@ -54,24 +56,27 @@ struct PlaybackContext {
                                                             const int start_from_tick) const;
 
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList>
-    sound_presets(const track_idx_t track_from, const track_idx_t track_to, muse::FnRef<void()> checkpoint = {}) const;
+    sound_presets(const track_idx_t track_from, const track_idx_t track_to,
+                  base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) const;
     muse::mpe::SoundPresetChangeEventList sound_presets(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList>
-    text_articulations(const track_idx_t track_from, const track_idx_t track_to, muse::FnRef<void()> checkpoint = {}) const;
+    text_articulations(const track_idx_t track_from, const track_idx_t track_to,
+                       base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) const;
     muse::mpe::TextArticulationEvent text_articulation(const track_idx_t track_idx, const int nominal_position_tick) const;
 
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList> syllables(const track_idx_t track_from, const track_idx_t track_to,
-                                                                                  muse::FnRef<void()> checkpoint = {}) const;
+    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList>
+    syllables(const track_idx_t track_from, const track_idx_t track_to,
+              base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) const;
     muse::mpe::SyllableEvent syllable(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::mpe::DynamicAutomationLayers dynamic_level_layers(const track_idx_t track_from, const track_idx_t track_to,
-                                                            muse::FnRef<void()> checkpoint = {}) const;
+                                                            base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt) const;
 
     bool has_sound_flags(const track_idx_t track_from, const track_idx_t track_to) const;
 
     void update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to,
-                bool expand_repeats = true, muse::FnRef<void()> checkpoint = {});
+                bool expand_repeats = true, base::Optional<muse::FnRef<void()>> checkpoint = base::nullopt);
     void clear(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to);
 
 private:

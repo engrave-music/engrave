@@ -24,7 +24,7 @@ Result<void> Engine::set_soundfonts(const base::Vec<base::String> &files) {
             return base::Unexpected(Error{ErrorCode::INVALID_INPUT, abs.error().message});
         }
         try {
-            retained.push_back(impl_->state->context->assets().freeze_sound_font(*abs).path);
+            retained.push_back((*impl_->state->context)->assets().freeze_sound_font(*abs).path);
         } catch (const std::runtime_error &error) {
             return base::Unexpected(Error{ErrorCode::INVALID_INPUT, error.what()});
         }

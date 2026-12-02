@@ -120,17 +120,17 @@ void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProv
 } // namespace
 
 struct EngineContext::Impl {
-    base::Box<NativeFileSystem> file_system;
-    base::Box<RuntimeAssets> assets;
-    base::Box<EngravingFontsProvider> engraving_fonts;
-    base::Box<EngravingConfiguration> configuration;
-    base::Box<rendering::score::ScoreRenderer> renderer;
-    base::Box<mpe::ArticulationProfilesRepository> articulation_profiles;
-    base::Box<mu::iex::musicxml::MusicXmlConfiguration> music_xml;
-    base::Box<EngravingContextConfiguration> context_configuration;
+    base::Optional<base::Box<NativeFileSystem>> file_system;
+    base::Optional<base::Box<RuntimeAssets>> assets;
+    base::Optional<base::Box<EngravingFontsProvider>> engraving_fonts;
+    base::Optional<base::Box<EngravingConfiguration>> configuration;
+    base::Optional<base::Box<rendering::score::ScoreRenderer>> renderer;
+    base::Optional<base::Box<mpe::ArticulationProfilesRepository>> articulation_profiles;
+    base::Optional<base::Box<mu::iex::musicxml::MusicXmlConfiguration>> music_xml;
+    base::Optional<base::Box<EngravingContextConfiguration>> context_configuration;
     EngravingServices engraving;
-    base::Box<InstrumentCatalog> catalog;
-    base::Box<ImageStore> images;
+    base::Optional<base::Box<InstrumentCatalog>> catalog;
+    base::Optional<base::Box<ImageStore>> images;
 
     void teardown() noexcept;
 };
@@ -145,14 +145,14 @@ void EngineContext::Impl::teardown() noexcept {
     articulation_profiles.reset();
     renderer.reset();
     configuration.reset();
-    if (engraving_fonts) engraving_fonts->deinit();
+    if (engraving_fonts) (*engraving_fonts)->deinit();
     engraving_fonts.reset();
     MScore::test_mode = false;
 
     if (assets) {
         FontMetrics::set_provider(nullptr);
         try {
-            assets->shutdown();
+            (*assets)->shutdown();
         } catch (const std::exception &error) {
             std::fprintf(stderr, "engrave: engine teardown failed: %s\n", error.what());
         }
@@ -186,35 +186,35 @@ EngineContext::EngineContext(base::StrView assets, base::StrView cache_root) : i
     } guard{d};
 
     d.file_system = base::make_box<NativeFileSystem>(assets);
-    io::set_file_system(d.file_system.get());
+    io::set_file_system(d.file_system->get());
 
     d.assets = base::make_box<RuntimeAssets>(cache_root);
-    FontMetrics::set_provider(&d.assets->font_provider());
+    FontMetrics::set_provider(&(*d.assets)->font_provider());
 
-    d.engraving_fonts = base::make_box<EngravingFontsProvider>(d.assets->font_provider());
+    d.engraving_fonts = base::make_box<EngravingFontsProvider>((*d.assets)->font_provider());
     d.configuration = base::make_box<EngravingConfiguration>();
     d.renderer = base::make_box<rendering::score::ScoreRenderer>();
-    d.articulation_profiles = base::make_box<mpe::ArticulationProfilesRepository>(*d.file_system);
+    d.articulation_profiles = base::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
     d.music_xml = base::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
     d.context_configuration = base::make_box<EngravingContextConfiguration>();
-    d.engraving.configuration = d.configuration.get();
-    d.engraving.engraving_fonts = d.engraving_fonts.get();
-    d.engraving.context_configuration = d.context_configuration.get();
-    d.engraving.renderer = d.renderer.get();
+    d.engraving.configuration = d.configuration->get();
+    d.engraving.engraving_fonts = d.engraving_fonts->get();
+    d.engraving.context_configuration = d.context_configuration->get();
+    d.engraving.renderer = d.renderer->get();
 
-    register_builtin_fonts(d.assets->fonts_database(), *d.engraving_fonts);
+    register_builtin_fonts((*d.assets)->fonts_database(), **d.engraving_fonts);
 
     muse::settings()->reset();
-    d.configuration->init();
-    DefaultStyle::instance()->init(d.configuration->default_style_file_path(), d.configuration->part_style_file_path(),
-                                   d.configuration->default_page_size());
-    StaffType::init_staff_types(d.configuration->default_color());
+    (*d.configuration)->init();
+    DefaultStyle::instance()->init((*d.configuration)->default_style_file_path(), (*d.configuration)->part_style_file_path(),
+                                   (*d.configuration)->default_page_size());
+    StaffType::init_staff_types((*d.configuration)->default_color());
 
     Drumset::init_drumset();
     FiguredBass::read_config_file(String());
     FretDiagram::clear_harmony_caches();
 
-    d.music_xml->init();
+    (*d.music_xml)->init();
 
     d.images = base::make_box<ImageStore>();
     d.catalog = base::make_box<InstrumentCatalog>();
@@ -232,15 +232,15 @@ EngineContext::~EngineContext() {
     s_context_active = false;
 }
 
-io::NativeFileSystem &EngineContext::file_system() const { return *impl_->file_system; }
+io::NativeFileSystem &EngineContext::file_system() const { return **impl_->file_system; }
 
-RuntimeAssets &EngineContext::assets() const { return *impl_->assets; }
+RuntimeAssets &EngineContext::assets() const { return **impl_->assets; }
 
-music::RuntimeFontsDatabase &EngineContext::fonts_database() const { return impl_->assets->fonts_database(); }
+music::RuntimeFontsDatabase &EngineContext::fonts_database() const { return (*impl_->assets)->fonts_database(); }
 
 EngravingServices &EngineContext::engraving() const { return impl_->engraving; }
 
-const mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() const { return *impl_->articulation_profiles; }
+const mpe::ArticulationProfilesRepository &EngineContext::articulation_profiles() const { return **impl_->articulation_profiles; }
 
-const mu::iex::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return *impl_->music_xml; }
+const mu::iex::musicxml::MusicXmlConfiguration &EngineContext::music_xml() const { return **impl_->music_xml; }
 } // namespace music

@@ -362,10 +362,10 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
         EXPECT_EQ(ended, 1);
         EXPECT_GT(std::filesystem::file_size(output), 0u);
         if (fail_encode) {
-            EXPECT_EQ(failed.error.find("injected finalization failure"), base::String::npos)
+            EXPECT_FALSE(failed.error.contains("injected finalization failure"))
                 << "a later finalization failure replaced the encode failure";
         } else {
-            EXPECT_NE(failed.error.find("injected finalization failure"), base::String::npos);
+            EXPECT_TRUE(failed.error.contains("injected finalization failure"));
         }
         EXPECT_EQ(render(), expected);
     }
@@ -625,7 +625,7 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     ASSERT_EXIT(
         {
-            music::test::g_engine.reset();
+            music::test::set_engine(base::nullopt);
             const auto check = [] {
                 AudioResources resources;
                 AudioEngineConfiguration config;
@@ -1368,34 +1368,35 @@ TEST(AudioInternal, FirstRenderCancelThenRepeatedRenderAndTeardown) {
     // parent engine and clear the parent's retained cache directory on teardown.
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     ASSERT_EXIT(([] {
-                    auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
-                    if (!opened) std::exit(11);
-                    auto &document = **opened;
-                    auto &audio = engrave::DocumentAccess::context(document).audio();
-                    bool cancelled = false;
-                    music::set_engine_audio_midi_event_hook(audio, [&](const muse::midi::Event &event, base::u64) {
-                        // Startup flushes send all-notes-off/controllers first; wait for a score note.
-                        if (event.opcode() == muse::midi::Event::Opcode::NOTE_ON) cancelled = true;
-                    });
-                    engrave::AudioOptions options;
-                    const auto check_cancelled = [&] { return cancelled; };
-                    options.cancelled = engrave::FnRef<bool()>(check_cancelled);
-                    int published = 0;
-                    auto failed = document.render_audio(options, [&](auto) { ++published; });
-                    if (failed || failed.error().code != engrave::ErrorCode::CANCELLED || published || !cancelled) std::exit(12);
-                    music::set_engine_audio_midi_event_hook(audio, {});
-                    auto render = [&] {
-                        base::Vec<base::u8> bytes;
-                        if (!document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); })) std::exit(13);
-                        return bytes;
-                    };
-                    auto first = render();
-                    if (first.empty() || render() != first) std::exit(14);
-                    const auto reference = fresh_process_wav("ghost_note.mscx");
-                    if (!reference) std::exit(17);
-                    if (reference->empty() || *reference != first) std::exit(18);
-                    opened->reset();
-                    music::test::g_engine.reset();
+                    {
+                        auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
+                        if (!opened) std::exit(11);
+                        auto &document = **opened;
+                        auto &audio = engrave::DocumentAccess::context(document).audio();
+                        bool cancelled = false;
+                        music::set_engine_audio_midi_event_hook(audio, [&](const muse::midi::Event &event, base::u64) {
+                            // Startup flushes send all-notes-off/controllers first; wait for a score note.
+                            if (event.opcode() == muse::midi::Event::Opcode::NOTE_ON) cancelled = true;
+                        });
+                        engrave::AudioOptions options;
+                        const auto check_cancelled = [&] { return cancelled; };
+                        options.cancelled = engrave::FnRef<bool()>(check_cancelled);
+                        int published = 0;
+                        auto failed = document.render_audio(options, [&](auto) { ++published; });
+                        if (failed || failed.error().code != engrave::ErrorCode::CANCELLED || published || !cancelled) std::exit(12);
+                        music::set_engine_audio_midi_event_hook(audio, {});
+                        auto render = [&] {
+                            base::Vec<base::u8> bytes;
+                            if (!document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); })) std::exit(13);
+                            return bytes;
+                        };
+                        auto first = render();
+                        if (first.empty() || render() != first) std::exit(14);
+                        const auto reference = fresh_process_wav("ghost_note.mscx");
+                        if (!reference) std::exit(17);
+                        if (reference->empty() || *reference != first) std::exit(18);
+                    }
+                    music::test::set_engine(base::nullopt);
                     const auto always_cancelled = [] { return true; };
                     muse::audio::OfflineCancellation cancel_probe(always_cancelled);
                     if (fluid_is_cancelled()) std::exit(15);
@@ -1697,12 +1698,10 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     muse::audio::engine::WorkerPool pool;
     const auto owner = base::this_thread::id();
     std::vector<std::atomic<int>> runs(200);
-    base::Mutex mutex;
-    muse::BTreeSet<base::ThreadId> threads;
+    base::Mutex<muse::BTreeSet<base::ThreadId>> threads;
     const auto count_task = [&](std::size_t index) {
         runs[index].fetch_add(1);
-        const base::LockGuard lock(mutex);
-        threads.insert(base::this_thread::id());
+        threads.lock()->insert(base::this_thread::id());
     };
     const auto never = [] { return false; };
     const auto check_counts = [&] {
@@ -1710,8 +1709,8 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     };
     EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
     check_counts();
-    EXPECT_FALSE(threads.contains(owner));
-    EXPECT_LE(threads.size(), 4u);
+    EXPECT_FALSE(threads.get_mut().contains(owner));
+    EXPECT_LE(threads.get_mut().size(), 4u);
     EXPECT_EQ(pool.started_threads(), 4u);
 
     // A task in flight runs to its own cancellation check; run() returns only after it does.
@@ -1751,7 +1750,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     EXPECT_THROW(pool.run(2, 10, until_stopped, throwing_poll), std::logic_error);
     EXPECT_EQ(started.load(), finished.load());
 
-    threads.clear();
+    threads.lock()->clear();
     EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
     check_counts();
     EXPECT_FALSE(pool.stopping());
@@ -2069,7 +2068,7 @@ TEST(AudioInternal, SingleInstrumentWithMutedMetronomeStartsNoWorkers) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     ASSERT_EXIT(
         {
-            music::test::g_engine.reset();
+            music::test::set_engine(base::nullopt);
             const auto check = [] {
                 engrave::EngineOptions options;
                 options.resources = music::test::g_assets;
@@ -2118,21 +2117,17 @@ struct EncoderRecord {
     // Read by the caller's cancellation callback while the encoder runs.
     std::atomic<int> blocks{0};
     bool hold_encode = false;
-    base::Mutex gate_mutex;
+    base::Mutex<bool> gate{false};
     base::CondVar gate_cv;
-    bool released = false;
 
     void wait_if_held() {
         if (!hold_encode) return;
-        base::UniqueLock lock(gate_mutex);
-        gate_cv.wait(lock, [this] { return released; });
+        auto guard = gate.lock();
+        gate_cv.wait(guard, [](bool released) { return released; });
     }
 
     void release() {
-        {
-            base::LockGuard lock(gate_mutex);
-            released = true;
-        }
+        *gate.lock() = true;
         gate_cv.notify_all();
     }
 };
@@ -2303,7 +2298,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
                 const auto result = music::export_score_audio(audio, master, request);
                 EXPECT_EQ(result.ok, mode == Mode::OK) << result.error.c_str();
                 if (mode != Mode::OK) EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
-                EXPECT_EQ(result.error.find("injected end failure") != base::String::npos, mode == Mode::END_FAILS) << result.error.c_str();
+                EXPECT_EQ(result.error.contains("injected end failure"), mode == Mode::END_FAILS) << result.error.c_str();
             }
             ASSERT_EQ(record.threads.size(), 1u) << "the encoder migrated between threads";
             EXPECT_EQ(*record.threads.begin() == owner, threads == 1);
@@ -2548,8 +2543,12 @@ TEST(AudioInternal, PreparedAudioRunOnAnotherThreadMatchesRenderAudio) {
 // document the render came from: first while the run thread synthesizes, then while
 // that thread is held at a poll mid-render (the encoder thread keeps draining).
 TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
-    auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
-    ASSERT_TRUE(opened);
+    base::Optional<base::Box<engrave::Document>> opened;
+    {
+        auto result = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
+        ASSERT_TRUE(result);
+        opened = base::move(*result);
+    }
     const auto baseline = render_chars(**opened, {});
     ASSERT_GT(baseline.size(), 1u << 20);
     const RemoveFile output{temp_output("engrave-prepared-edit", ".wav")};
@@ -2599,7 +2598,7 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
         EXPECT_TRUE(other);
     };
     owner_work();
-    opened->reset();
+    opened.reset();
     resume.store(true, std::memory_order_release);
     runner.join();
 
@@ -2704,7 +2703,7 @@ TEST(AudioInternal, PreparedAudioHoldsTheEngineUntilDestroyed) {
         setup.soundfonts = engine.soundfonts;
         base::String error;
         EXPECT_FALSE(music::initialize_engine_audio(audio, setup, &error));
-        EXPECT_NE(error.find("active"), base::String::npos) << error.c_str();
+        EXPECT_TRUE(error.contains("active")) << error.c_str();
 
         engrave::PreparedAudio moved = base::move(*first);
         const auto from_moved = first->run(output.path);
@@ -3104,19 +3103,8 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
                             [](char b) { return b == 0; }));
 }
 
-TEST(AudioInternal, EmptyByteSinkFailsBeforeRender) {
-    auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    bool polled = false;
-    const auto check_cancel = [&] {
-        polled = true;
-        return false;
-    };
-    engrave::AudioOptions options;
-    options.cancelled = engrave::FnRef<bool()>(check_cancel);
-    const auto result = document.render_audio(options, {});
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-    EXPECT_FALSE(polled);
+TEST(AudioInternal, ByteSinkIsNonNullAtCompileTime) {
+    static_assert(!std::is_default_constructible_v<engrave::ByteSink>);
+    static_assert(!std::is_constructible_v<engrave::ByteSink, std::nullptr_t>);
+    SUCCEED();
 }

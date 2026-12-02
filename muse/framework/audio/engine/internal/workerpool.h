@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <exception>
 
+#include <base/optional.h>
 #include <base/sync.h>
 #include <base/thread.h>
 #include <base/vec.h>
@@ -13,6 +14,20 @@
 #include "global/pollwait.h"
 
 namespace muse::audio::engine {
+namespace detail {
+struct WorkerPoolState {
+    base::Vec<base::Thread> threads;
+    base::Optional<muse::FnRef<void(std::size_t) const>> task;
+    std::uint64_t generation = 0;
+    std::size_t participants = 0;
+    std::size_t count = 0;
+    std::size_t next = 0;
+    std::size_t running = 0;
+    std::exception_ptr error;
+    bool shutdown = false;
+};
+} // namespace detail
+
 // Persistent threads for fork/join blocks issued by one coordinator thread at a
 // time. Threads start on the first block that needs them and are joined by the
 // destructor. A block is either run() synchronously, or start()ed and later
@@ -56,22 +71,17 @@ struct WorkerPool {
 
     std::size_t started_threads() const;
 private:
-    void grow_locked(std::size_t target);
-    void loop(std::size_t index);
-    std::exception_ptr end_block_locked();
+    using State = detail::WorkerPoolState;
 
-    mutable base::Mutex mutex_;
+    void grow_locked(State &state, std::size_t target);
+    void loop(std::size_t index);
+    std::exception_ptr end_block_locked(State &state);
+
+    mutable base::Mutex<State> state_;
     muse::PollWait drained_;
     base::CondVar work_cv_;
-    base::Vec<base::Thread> threads_;
     std::atomic<bool> stop_{false};
     // Coordinator-only.
     bool in_flight_ = false;
-    // Block state, guarded by mutex_.
-    muse::FnRef<void(std::size_t) const> task_;
-    std::uint64_t generation_ = 0;
-    std::size_t participants_ = 0, count_ = 0, next_ = 0, running_ = 0;
-    std::exception_ptr error_;
-    bool shutdown_ = false;
 };
 } // namespace muse::audio::engine

@@ -48,7 +48,7 @@ constexpr bool is_ascii_alpha(char c) noexcept { return (c >= 'A' && c <= 'Z') |
 
 constexpr char ascii_lower(char c) noexcept { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
-bool has_nul(base::StrView s) noexcept { return s.find('\0') != base::StrView::npos; }
+bool has_nul(base::StrView s) noexcept { return s.contains('\0'); }
 
 base::Unexpected<Error> make_errc(std::errc ec, base::String message = {}) {
     const std::error_code code = std::make_error_code(ec);
@@ -465,7 +465,7 @@ Result<base::String> from_wide(std::wstring_view wide) {
     const int needed =
         WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
     if (needed <= 0) return make_win32_error(GetLastError(), "path contains invalid UTF-16");
-    base::String result(static_cast<base::usize>(needed), '\0');
+    base::String result = base::String::repeated('\0', static_cast<base::usize>(needed));
     const int written = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()), result.data(),
                                             needed, nullptr, nullptr);
     if (written <= 0) return make_win32_error(GetLastError(), "path contains invalid UTF-16");
@@ -602,9 +602,9 @@ base::StrView filename(base::StrView path) noexcept {
 base::StrView extension(base::StrView path) noexcept {
     const base::StrView fn = filename(path);
     if (fn.empty() || fn == "." || fn == "..") return {};
-    const base::usize dot = fn.rfind('.');
-    if (dot == base::StrView::npos || dot == 0) return {};
-    return fn.substr(dot);
+    const auto dot = fn.rfind('.');
+    if (!dot || *dot == 0) return {};
+    return fn.substr(*dot);
 }
 
 base::StrView stem(base::StrView path) noexcept {
@@ -1335,7 +1335,7 @@ Result<bool> create_directories(base::StrView path) {
     const base::StrView parent = parent_path(trimmed);
     if (!parent.empty() && parent != trimmed) {
         auto parent_res = create_directories(parent);
-        if (!parent_res) return base::Unexpected(base::move(parent_res.error()));
+        if (!parent_res.is_ok()) return base::Unexpected(base::move(parent_res.error()));
     }
     return create_directory(trimmed);
 }
@@ -1420,13 +1420,13 @@ Result<base::u64> remove_all(base::StrView path) {
                 count += *sub;
             } else {
                 auto removed = remove(entry.path);
-                if (!removed) return base::Unexpected(base::move(removed.error()));
+                if (!removed.is_ok()) return base::Unexpected(base::move(removed.error()));
                 if (*removed) ++count;
             }
         }
     }
     auto removed_self = remove(path);
-    if (!removed_self) return base::Unexpected(base::move(removed_self.error()));
+    if (!removed_self.is_ok()) return base::Unexpected(base::move(removed_self.error()));
     if (*removed_self) ++count;
     return count;
 }

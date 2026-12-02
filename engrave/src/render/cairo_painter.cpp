@@ -380,7 +380,7 @@ struct CachedFont {
             throw std::runtime_error(
                 base::format("CairoPainter: cannot retain FT font resources: {}", cairo_status_to_string(status)).c_str());
         }
-        base::ignore = owner.release();
+        base::ignore = base::move(owner).into_raw();
         slot = face;
         return slot;
     }
@@ -1709,7 +1709,7 @@ void CairoPainter::Impl::draw_shaped_line(const CachedFont &cached, const Font &
     apply_font_state(cached, font, pixel_size);
     set_source_color(state.pen.color());
 
-    base::Vec<char> is_space(line.glyphs.size(), 0);
+    auto is_space = base::Vec<char>::filled(line.glyphs.size(), 0);
     size_t space_count = 0;
     for (size_t i = 0; i < line.glyphs.size(); ++i) {
         const size_t cluster = line.clusters[i];
