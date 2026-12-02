@@ -1,7 +1,5 @@
 #include "score_render.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -11,6 +9,8 @@
 #include <cairo/cairo.h>
 #include <loia/algo.h>
 #include <loia/atomic.h>
+#include <loia/env.h>
+#include <loia/io.h>
 #include <loia/math.h>
 #include <loia/time.h>
 #include <loia/utility.h>
@@ -78,7 +78,7 @@ void check(cairo_status_t status) {
 // finish across the exported page or PDF range), one stderr line per export.
 struct RenderTiming {
     static bool enabled() {
-        static const bool value = std::getenv("ENGRAVE_RENDER_TIMING") != nullptr;
+        static const bool value = loia::env::has("ENGRAVE_RENDER_TIMING");
         return value;
     }
 
@@ -97,13 +97,12 @@ struct RenderTiming {
         if (!enabled()) return;
         const double total = (loia::SteadyClock::now() - start).as_s_f64();
         const double raster = loia::max(0.0, total - encode_seconds);
-        const loia::String fmt(format);
         if (format == "pdf") {
-            std::fprintf(stderr, "render_seconds format=%s pages=%d-%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n", fmt.c_str(),
-                         first_page, last_page, dpi, raster, encode_seconds, static_cast<unsigned long long>(bytes));
+            loia::eprintln("render_seconds format={} pages={}-{} dpi={} raster={:.9f} encode={:.9f} bytes={}", format, first_page,
+                           last_page, dpi, raster, encode_seconds, bytes);
         } else {
-            std::fprintf(stderr, "render_seconds format=%s page=%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n", fmt.c_str(), first_page,
-                         dpi, raster, encode_seconds, static_cast<unsigned long long>(bytes));
+            loia::eprintln("render_seconds format={} page={} dpi={} raster={:.9f} encode={:.9f} bytes={}", format, first_page, dpi, raster,
+                           encode_seconds, bytes);
         }
     }
 };

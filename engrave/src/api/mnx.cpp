@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "mnx.h"
 
-#include <stdexcept>
 #include <string_view>
 
 #include <loia/utility.h>
@@ -37,7 +36,7 @@ loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext 
     score->rebuild_midi_mapping();
     score->update_channel();
     const auto result = project.setup_master_score(true);
-    if (!result) throw std::runtime_error(result.to_string());
+    if (!result) return loia::Unexpected(loia::String(result.to_string()));
     // Keep imported programs and banks stable across native save/reopen.
     for (auto *part : score->parts()) {
         for (const auto &pair : part->instruments()) {

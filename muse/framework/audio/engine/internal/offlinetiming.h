@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 
+#include <loia/env.h>
+#include <loia/io.h>
 #include <loia/time.h>
 
 #include "playbackmetrics.h"
@@ -23,7 +23,7 @@ struct OfflineTiming {
     std::size_t synth_threads = 0, synth_tracks = 0;
 
     static bool enabled() {
-        static const bool value = std::getenv("ENGRAVE_AUDIO_TIMING") != nullptr;
+        static const bool value = loia::env::has("ENGRAVE_AUDIO_TIMING");
         return value;
     }
 
@@ -68,15 +68,14 @@ struct OfflineTimingReport {
     ~OfflineTimingReport() {
         if (!OfflineTiming::enabled()) return;
         const auto &t = OfflineTiming::current();
-        std::fprintf(stderr, "offline_audio_seconds synth=%.9f mix=%.9f encode=%.9f encode_wait=%.9f\n", t.synth, t.mix, t.encode,
-                     t.encode_wait);
-        std::fprintf(stderr, "offline_audio_seconds setup=%.9f teardown=%.9f create=%.9f fonts=%.9f flush=%.9f\n", t.setup, t.teardown,
-                     t.create, t.fonts, t.flush);
-        std::fprintf(stderr, "offline_audio_seconds model=%.9f tracks=%.9f aux=%.9f\n", t.model, t.tracks, t.aux);
-        std::fprintf(stderr, "offline_audio_seconds synth_wall=%.9f synth_total=%.9f synth_max_track=%.9f\n", t.synth, t.synth_total,
-                     t.synth_max_track);
-        std::fprintf(stderr, "offline_audio_synth threads=%llu tracks=%llu\n", static_cast<unsigned long long>(t.synth_threads),
-                     static_cast<unsigned long long>(t.synth_tracks));
+        loia::eprintln("offline_audio_seconds synth={:.9f} mix={:.9f} encode={:.9f} encode_wait={:.9f}", t.synth, t.mix, t.encode,
+                       t.encode_wait);
+        loia::eprintln("offline_audio_seconds setup={:.9f} teardown={:.9f} create={:.9f} fonts={:.9f} flush={:.9f}", t.setup, t.teardown,
+                       t.create, t.fonts, t.flush);
+        loia::eprintln("offline_audio_seconds model={:.9f} tracks={:.9f} aux={:.9f}", t.model, t.tracks, t.aux);
+        loia::eprintln("offline_audio_seconds synth_wall={:.9f} synth_total={:.9f} synth_max_track={:.9f}", t.synth, t.synth_total,
+                       t.synth_max_track);
+        loia::eprintln("offline_audio_synth threads={} tracks={}", t.synth_threads, t.synth_tracks);
     }
 };
 } // namespace muse::audio

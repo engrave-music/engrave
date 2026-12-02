@@ -2,7 +2,6 @@
 
 #include <exception>
 #include <new>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/expected.h>

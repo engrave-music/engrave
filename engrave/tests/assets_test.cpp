@@ -8,6 +8,7 @@
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/thread.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engrave/src/score/json.h"
@@ -107,7 +108,9 @@ int main(int argc, char **argv) {
         const std::u32string sample = U"MMMWWWiii012345";
         const auto before = engine->horizontal_advance(font, sample); // Cache its missing-family fallback.
         const auto initial_count = assets.fonts().size();
-        const auto info = assets.add_font(input);
+        const auto added_info = assets.add_font(input);
+        expect(bool(added_info), "Cannot register font");
+        const auto &info = *added_info;
         expect(info.family == family && info.path != input, "Font was not copied with correct family");
         expect(assets.fonts().size() == initial_count + 1, "Font registry count mismatch");
         const auto public_fonts = public_engine->runtime_fonts();
@@ -151,27 +154,23 @@ int main(int argc, char **argv) {
                        "Cannot write replacement font");
             }
             const auto replacement = assets.add_font(padded_path);
-            expect(replacement.id != info.id, "Replacement font was not registered");
+            expect(bool(replacement) && replacement->id != info.id, "Replacement font was not registered");
             const auto replaced = context.fonts_database().font_data(borrowed.key, muse::draw::Font::Type::TEXT);
             expect(replaced.data.data() != borrowed.data.data(), "Replacement reused old resource bytes");
             for (const auto &face : faces) expect(face->glyph_index(U'M') != 0, "Replacement invalidated a borrowed face");
-            expect(assets.add_font(input).id == info.id, "Original resource reactivation failed");
+            const auto reactivated = assets.add_font(input);
+            expect(bool(reactivated) && reactivated->id == info.id, "Original resource reactivation failed");
             for (const auto &face : faces) expect(face->glyph_index(U'W') != 0, "Reactivation invalidated a borrowed face");
         }
         const auto again = assets.add_font(input);
-        expect(again.id == info.id && again.path == info.path, "Identical font was not deduplicated");
+        expect(bool(again) && again->id == info.id && again->path == info.path, "Identical font was not deduplicated");
         expect(assets.fonts().size() == initial_count + 1, "Deduplication added a font");
         muse::draw::Font folded(muse::draw::Font::FontFamily(muse::String::from_utf8(family).to_lower()), muse::draw::Font::Type::TEXT);
         folded.set_point_size_f(12);
         expect(loia::abs(engine->horizontal_advance(folded, sample) - after) < 0.0001, "Family lookup lost case-insensitivity");
         expect(bool(engrave::fs::write_file_string(input, "invalid-font")), "Cannot overwrite test font");
-        bool bad_rejected = false;
-        try {
-            assets.add_font(input);
-        } catch (const std::exception &) {
-            bad_rejected = true;
-        }
-        expect(bad_rejected && assets.fonts().size() == initial_count + 1, "Bad font changed registry");
+        const auto bad = assets.add_font(input);
+        expect(!bad && assets.fonts().size() == initial_count + 1, "Bad font changed registry");
         expect(read(info.path) == bytes, "Cached font changed with source file");
         expect(loia::abs(engine->horizontal_advance(font, sample) - after) < 0.0001, "Bad input changed font engine state");
         bool thread_rejected = false, engine_thread_rejected = false;
@@ -212,29 +211,25 @@ int main(int argc, char **argv) {
             const auto sound_input = engrave::fs::join(out, "mutable-input.sf2");
             expect(bool(engrave::fs::write_file_string(sound_input, loia::StrView(sound_bytes.data(), sound_bytes.size()))),
                    "Cannot write SoundFont test fixture");
-            const auto sound = assets.freeze_sound_font(sound_input);
+            const auto frozen_sound = assets.freeze_sound_font(sound_input);
+            expect(bool(frozen_sound), "Cannot freeze SoundFont");
+            const auto &sound = *frozen_sound;
             const auto repeated = assets.freeze_sound_font(sound_input);
-            expect(sound.path != sound_input && repeated.path == sound.path, "SoundFont immutable copy/dedup failed");
+            expect(bool(repeated) && sound.path != sound_input && repeated->path == sound.path, "SoundFont immutable copy/dedup failed");
             expect(read(sound.path) == sound_bytes, "SoundFont copy changed bytes");
             const auto cache_dir = engrave::fs::parent_path(sound.path);
             const auto initial_entries = engrave::fs::list_directory(cache_dir);
             expect(bool(initial_entries), "Cannot list SoundFont cache dir");
             const auto file_count = initial_entries->size();
             expect(bool(engrave::fs::write_file_string(sound_input, "invalid-soundfont")), "Cannot overwrite SoundFont fixture");
-            bool rejected = false;
-            try {
-                assets.freeze_sound_font(sound_input);
-            } catch (const std::exception &) {
-                rejected = true;
-            }
-            expect(rejected, "Invalid SoundFont was published");
+            expect(!assets.freeze_sound_font(sound_input), "Invalid SoundFont was published");
             const auto after_entries = engrave::fs::list_directory(cache_dir);
             expect(bool(after_entries) && after_entries->size() == file_count, "Rejected SoundFont leaked a cache file");
             expect(read(sound.path) == sound_bytes, "Source mutation altered retained SoundFont");
             bool wrong_thread = false;
             loia::Thread wrong([&] {
                 try {
-                    assets.freeze_sound_font(sound.path);
+                    loia::ignore = assets.freeze_sound_font(sound.path);
                 } catch (const std::exception &) {
                     wrong_thread = true;
                 }
@@ -274,7 +269,7 @@ int main(int argc, char **argv) {
         }
         { auto doomed = loia::move(document); }
         auto lease = assets.retain();
-        assets.shutdown();
+        expect(bool(assets.shutdown()), "RuntimeAssets shutdown failed");
         expect(engrave::fs::exists(info.path), "Outstanding lease lost its font file");
         if (const auto *sf = result.find_value("soundfont"))
             expect(engrave::fs::exists(music::json_as<loia::StrView>((*sf)["cachedPath"])), "Outstanding lease lost its SoundFont file");

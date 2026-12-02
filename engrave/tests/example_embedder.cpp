@@ -7,8 +7,8 @@
 // each of them to MSCZ, MusicXML, MXL and MIDI; every export is opened again.
 // Exits non-zero on the first failure.
 
-#include <cstdio>
-
+#include <loia/array.h>
+#include <loia/io.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 
@@ -19,23 +19,23 @@
 namespace {
 
 bool report(const engrave::Error &error, loia::StrView what) {
-    std::fprintf(stderr, "FAIL %.*s: %.*s: %s\n", static_cast<int>(what.size()), what.data(),
-                 static_cast<int>(to_string(error.code).size()), to_string(error.code).data(), error.message.c_str());
+    loia::eprintln("FAIL {}: {}: {}", what, to_string(error.code), error.message);
     return false;
 }
 
 bool exercise(engrave::Engine &engine, engrave::Document &document, loia::StrView name) {
-    for (const auto format : {engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
+    const loia::Array<engrave::Format, 4> formats = {engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL,
+                                                     engrave::Format::MIDI};
+    for (const auto format : formats) {
         const loia::String what = loia::String(name) + " -> " + to_string(format);
         const auto bytes = document.export_score({.format = format});
         if (!bytes) return report(bytes.error(), what.view());
         const auto reopened = engine.open(bytes->as_span());
         if (!reopened) return report(reopened.error(), (what + " -> open").view());
-        std::printf("ok %s (%zu bytes, reopened)\n", what.c_str(), bytes->size());
+        loia::println("ok {} ({} bytes, reopened)", what, bytes->size());
     }
     if (document.revision() != 1) {
-        std::fprintf(stderr, "FAIL %.*s: revision %llu after export\n", static_cast<int>(name.size()), name.data(),
-                     static_cast<unsigned long long>(document.revision()));
+        loia::eprintln("FAIL {}: revision {} after export", name, document.revision());
         return false;
     }
     return true;
@@ -45,7 +45,7 @@ bool exercise(engrave::Engine &engine, engrave::Document &document, loia::StrVie
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: example_embedder <resources> <score file>...\n");
+        loia::eprintln("usage: example_embedder <resources> <score file>...");
         return 2;
     }
     auto engine = engrave::Engine::create({.resources = argv[1]});
@@ -55,10 +55,9 @@ int main(int argc, char **argv) {
     }
 
     const auto capabilities = (*engine)->capabilities();
-    std::printf("engrave %.*s, engine %s, %zu import and %zu export formats\n", static_cast<int>(engrave::version_string.size()),
-                engrave::version_string.data(), capabilities.engine_version.c_str(), capabilities.import_formats.size(),
-                capabilities.export_formats.size());
-    std::printf("%zu runtime text fonts\n", (*engine)->runtime_fonts().size());
+    loia::println("engrave {}, engine {}, {} import and {} export formats", engrave::version_string, capabilities.engine_version,
+                  capabilities.import_formats.size(), capabilities.export_formats.size());
+    loia::println("{} runtime text fonts", (*engine)->runtime_fonts().size());
 
     int failures = 0;
     for (int i = 2; i < argc; ++i) {
@@ -68,13 +67,13 @@ int main(int argc, char **argv) {
             failures += !report(document.error(), file.view());
             continue;
         }
-        for (const auto &diagnostic : (*document)->diagnostics()) std::printf("note %s: %s\n", file.c_str(), diagnostic.message.c_str());
+        for (const auto &diagnostic : (*document)->diagnostics()) loia::println("note {}: {}", file, diagnostic.message);
         failures += !exercise(**engine, **document, engrave::fs::filename(file.view()));
     }
 
     const auto templates = (*engine)->templates();
     if (templates.empty()) {
-        std::fprintf(stderr, "FAIL no templates in %s\n", argv[1]);
+        loia::eprintln("FAIL no templates in {}", argv[1]);
         ++failures;
     }
     for (const auto &info : templates) {
@@ -86,6 +85,6 @@ int main(int argc, char **argv) {
         failures += !exercise(**engine, **document, (info.category + "/" + info.id).view());
     }
 
-    std::printf("%d failure(s)\n", failures);
+    loia::println("{} failure(s)", failures);
     return failures == 0 ? 0 : 1;
 }

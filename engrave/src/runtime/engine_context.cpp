@@ -1,9 +1,9 @@
 #include "engine_context.h"
 
-#include <cstdio>
 #include <stdexcept>
 
 #include <loia/atomic.h>
+#include <loia/io.h>
 
 #include "draw/fontmetrics.h"
 #include "engrave/src/runtime/fonts_database.h"
@@ -153,9 +153,11 @@ void EngineContext::Impl::teardown() noexcept {
     if (assets) {
         FontMetrics::set_provider(nullptr);
         try {
-            (*assets)->shutdown();
+            if (auto closed = (*assets)->shutdown(); !closed) {
+                loia::eprintln("engrave: engine teardown failed: {}", closed.error());
+            }
         } catch (const std::exception &error) {
-            std::fprintf(stderr, "engrave: engine teardown failed: %s\n", error.what());
+            loia::eprintln("engrave: engine teardown failed: {}", error.what());
         }
         assets.reset();
     }

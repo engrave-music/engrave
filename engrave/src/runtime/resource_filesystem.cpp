@@ -3,7 +3,6 @@
 #include <ctime>
 #include <new>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include <loia/algo.h>
@@ -232,12 +231,12 @@ Ret copy_entry(loia::StrView source, loia::StrView destination) {
     }
 
     switch (source_status->type) {
-        case efs::FileType::REGULAR: {
+        case efs::FileType::Regular: {
             auto copied = efs::copy_file(source, destination, false);
             if (!copied) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to copy", source, copied.error());
             return make_ok();
         }
-        case efs::FileType::DIRECTORY: {
+        case efs::FileType::Directory: {
             auto created = efs::create_directories(destination);
             if (!created.is_ok())
                 return fs_failure(io::Err::FS_COPY_ERROR, "Failed to create copy destination", destination, created.error());
@@ -252,14 +251,14 @@ Ret copy_entry(loia::StrView source, loia::StrView destination) {
             }
             return make_ok();
         }
-        case efs::FileType::SYMLINK: {
+        case efs::FileType::Symlink: {
             auto target = efs::read_symlink(source);
             if (!target) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to read symlink", source, target.error());
             auto linked = efs::create_symlink(*target, destination, efs::is_directory(source));
             if (!linked) return fs_failure(io::Err::FS_COPY_ERROR, "Failed to copy symlink", source, linked.error());
             return make_ok();
         }
-        case efs::FileType::NOT_FOUND: return failure(io::Err::FS_NOT_EXIST, loia::format("Copy source does not exist: {}", source));
+        case efs::FileType::NotFound: return failure(io::Err::FS_NOT_EXIST, loia::format("Copy source does not exist: {}", source));
         default: return failure(io::Err::FS_COPY_ERROR, loia::format("Unsupported copy source type: {}", source));
     }
 }
@@ -273,7 +272,7 @@ void scan_directory(loia::StrView directory, const io::PathT &output_directory, 
     }
 
     for (const auto &entry : *entries) {
-        const bool is_link = entry.symlink_type == efs::FileType::SYMLINK;
+        const bool is_link = entry.symlink_type == efs::FileType::Symlink;
         efs::FileType effective_type = entry.symlink_type;
         if (is_link) {
             auto followed = efs::status(entry.path);
@@ -284,7 +283,7 @@ void scan_directory(loia::StrView directory, const io::PathT &output_directory, 
         }
 
         const bool matched = matches_any_filter(entry.name, filters);
-        if (effective_type == efs::FileType::DIRECTORY) {
+        if (effective_type == efs::FileType::Directory) {
             if (want_folders && matched) {
                 output.push_back(append_name(output_directory, entry.name));
             }
@@ -292,7 +291,7 @@ void scan_directory(loia::StrView directory, const io::PathT &output_directory, 
                 scan_directory(entry.path, append_name(output_directory, entry.name), true, want_files, false, filters, output, result);
                 if (!result) return;
             }
-        } else if (effective_type == efs::FileType::REGULAR && want_files && matched) {
+        } else if (effective_type == efs::FileType::Regular && want_files && matched) {
             output.push_back(append_name(output_directory, entry.name));
         }
     }
@@ -312,7 +311,7 @@ bool paths_overlap(loia::StrView lhs, loia::StrView rhs) {
 efs::Result<void> remove_once_with_retry(loia::StrView path) {
     auto removed = efs::remove(path);
     if (removed.is_ok()) return {};
-    if (removed.error().code != std::errc::permission_denied) {
+    if (removed.error().code != efs::ErrorCode::PermissionDenied) {
         return loia::Unexpected(loia::move(removed.error()));
     }
     // Windows read-only attribute (and some POSIX ACLs) prevent deletion; match upstream retry.
@@ -328,7 +327,7 @@ efs::Result<void> remove_tree(loia::StrView path) {
     auto entries = efs::list_directory(path);
     if (!entries) return loia::Unexpected(loia::move(entries.error()));
     for (const auto &entry : *entries) {
-        if (entry.symlink_type == efs::FileType::DIRECTORY) {
+        if (entry.symlink_type == efs::FileType::Directory) {
             if (auto sub = remove_tree(entry.path); !sub) return sub;
         } else {
             if (auto del = remove_once_with_retry(entry.path); !del) return del;
@@ -578,7 +577,7 @@ Ret NativeFileSystem::clear(const io::PathT &path) {
     }
 
     for (const auto &entry : *entries) {
-        auto removed = (entry.symlink_type == efs::FileType::DIRECTORY) ? remove_tree(entry.path) : remove_once_with_retry(entry.path);
+        auto removed = (entry.symlink_type == efs::FileType::Directory) ? remove_tree(entry.path) : remove_once_with_retry(entry.path);
         if (!removed) {
             return fs_failure(io::Err::FS_CLEAR_ERROR, "Failed to remove directory entry", entry.path, removed.error());
         }
@@ -837,7 +836,7 @@ Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) con
         return failure(io::Err::FS_READ_ERROR, loia::format("Invalid path: {}", file_path.to_std_string()));
     }
 
-    auto file = efs::File::open(target.path, efs::OpenMode::READ);
+    auto file = efs::File::open(target.path, efs::OpenMode::Read);
     if (!file) {
         return failure(io::Err::FS_READ_ERROR, loia::format("Failed to open file: {}", target.path));
     }
@@ -916,7 +915,7 @@ RetVal<StreamId> NativeFileSystem::open_stream(const io::PathT &file_path, OpenM
         return result;
     }
 
-    const efs::OpenMode fs_mode = (mode == OpenMode::APPEND) ? efs::OpenMode::WRITE_APPEND : efs::OpenMode::WRITE_TRUNCATE;
+    const efs::OpenMode fs_mode = (mode == OpenMode::APPEND) ? efs::OpenMode::WriteAppend : efs::OpenMode::WriteTruncate;
     auto opened = efs::File::open(target.path, fs_mode);
     if (!opened) {
         result.ret = failure(io::Err::FS_WRITE_ERROR, loia::format("Failed to open stream: {}", target.path));
@@ -1101,7 +1100,7 @@ Ret NativeFileSystem::is_writable(const io::PathT &file_path) const {
         return failure(io::Err::FS_WRITE_ERROR, loia::format("Directory is not writable: {}", target.path));
     }
 
-    auto opened = efs::File::open(target.path, efs::OpenMode::WRITE_APPEND);
+    auto opened = efs::File::open(target.path, efs::OpenMode::WriteAppend);
     if (!opened) {
         return failure(io::Err::FS_WRITE_ERROR, loia::format("Path is not writable: {}", target.path));
     }

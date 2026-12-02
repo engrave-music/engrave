@@ -1,7 +1,6 @@
-#include <stdexcept>
-
 #include <loia/expected.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engrave/src/audio/engine_audio.h"
@@ -23,11 +22,11 @@ Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
         if (!abs) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, abs.error().message});
         }
-        try {
-            retained.push_back((*impl_->state->context)->assets().freeze_sound_font(*abs).path);
-        } catch (const std::runtime_error &error) {
-            return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, error.what()});
+        auto frozen = (*impl_->state->context)->assets().freeze_sound_font(*abs);
+        if (!frozen) {
+            return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, loia::move(frozen.error())});
         }
+        retained.push_back(loia::move(frozen->path));
     }
     if (!retained.empty()) {
         loia::String error;

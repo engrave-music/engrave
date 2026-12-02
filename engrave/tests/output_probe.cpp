@@ -16,11 +16,12 @@
 // an exception.
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 
+#include <loia/env.h>
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -32,12 +33,6 @@
 #include "engrave/src/score/json.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
-
-#ifdef _WIN32
-#include <process.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace {
 namespace efs = engrave::fs;
@@ -85,17 +80,16 @@ loia::Vec<loia::String> notes(engrave::Document &doc) {
 }
 
 int report_error(const engrave::Error &err) {
-    const loia::String code_str(engrave::to_string(err.code));
-    std::fprintf(stderr, "error: %s: %s\n", code_str.c_str(), err.message.c_str());
+    loia::eprintln("error: {}: {}", engrave::to_string(err.code), err.message);
     return 2;
 }
 
 int usage() {
-    std::fprintf(stderr, "usage: --assets=DIR [--soundfont=FILE]... --render=SCORE --out=DIR\n"
-                         "       --assets=DIR --positions=SCORE --out=DIR\n"
-                         "       --assets=DIR --export=SCORE --out=DIR\n"
-                         "       --assets=DIR [--soundfont=FILE]... --audio=SCORE --format=NAME --out=FILE\n"
-                         "       --assets=DIR (--soundfont=FILE... | --no-audio) --capture=SCORE --out=DIR\n");
+    loia::eprintln("usage: --assets=DIR [--soundfont=FILE]... --render=SCORE --out=DIR\n"
+                   "       --assets=DIR --positions=SCORE --out=DIR\n"
+                   "       --assets=DIR --export=SCORE --out=DIR\n"
+                   "       --assets=DIR [--soundfont=FILE]... --audio=SCORE --format=NAME --out=FILE\n"
+                   "       --assets=DIR (--soundfont=FILE... | --no-audio) --capture=SCORE --out=DIR");
     return 1;
 }
 
@@ -181,9 +175,8 @@ int run_audio(engrave::Engine &engine, loia::StrView score, loia::StrView out_fi
     if (!rendered) return report_error(rendered.error());
     write_audio(out_file, bytes);
     if (print_summary) {
-        std::printf("{\"bytes\": %llu, \"frames\": %llu, \"seconds\": %.3f, \"extension\": \"%s\"}\n",
-                    static_cast<unsigned long long>(rendered->bytes), static_cast<unsigned long long>(rendered->frames), rendered->seconds,
-                    extension_of(audio.format));
+        loia::println("{{\"bytes\": {}, \"frames\": {}, \"seconds\": {:.3f}, \"extension\": \"{}\"}}", rendered->bytes, rendered->frames,
+                      rendered->seconds, extension_of(audio.format));
     }
     return 0;
 }
@@ -267,11 +260,7 @@ int main(int argc, char **argv) {
                 throw std::runtime_error("test needs a new cache directory and WAV audio");
             cache_cleanup.path = out;
             options.cache_dir = out;
-#ifdef _WIN32
-            const int process = _getpid();
-#else
-            const int process = getpid();
-#endif
+            const loia::u64 process = loia::env::current_pid();
             const loia::String blocked = efs::join(out, loia::format("engrave-audio-{}-1.wav", process));
             auto blocked_ok = efs::create_directory(blocked);
             if (!blocked_ok.is_ok() || !*blocked_ok) throw std::runtime_error("cannot block test output path");
@@ -329,7 +318,7 @@ int main(int argc, char **argv) {
             loia::usize pages = 0;
             const int rc = run_render(**engine, score, out, &pages, png_dpi);
             if (rc != 0) return rc;
-            std::printf("{\"pages\": %zu}\n", pages);
+            loia::println("{{\"pages\": {}}}", pages);
             return 0;
         }
 
@@ -342,13 +331,13 @@ int main(int argc, char **argv) {
                     rc != 0)
                     return rc;
             }
-            std::printf("{\"pages\": %zu}\n", pages);
+            loia::println("{{\"pages\": {}}}", pages);
             return 0;
         }
 
         return run_audio(**engine, score, out, format, repeats, sample_rate, test_output_open_failure, true);
     } catch (const std::exception &error) {
-        std::fprintf(stderr, "exception: %s\n", error.what());
+        loia::eprintln("exception: {}", error.what());
         return 3;
     }
 }

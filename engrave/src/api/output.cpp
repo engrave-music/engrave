@@ -1,10 +1,10 @@
-#include <cstdio>
 #include <exception>
 
 #include <loia/algo.h>
 #include <loia/atomic.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
@@ -216,9 +216,8 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
     output.pages = loia::move(state.encoded);
     if (music::render_timing_enabled()) {
         for (loia::usize i = 0; i < count; ++i)
-            std::fprintf(stderr, "render_seconds format=png page=%d dpi=%d raster=%.9f encode=%.9f bytes=%llu\n",
-                         first + static_cast<int>(i), dpis[i], raster_seconds[i], state.encode_seconds[i],
-                         static_cast<unsigned long long>(output.pages[i].size()));
+            loia::eprintln("render_seconds format=png page={} dpi={} raster={:.9f} encode={:.9f} bytes={}", first + static_cast<int>(i),
+                           dpis[i], raster_seconds[i], state.encode_seconds[i], output.pages[i].size());
     }
     return output;
 }
@@ -286,8 +285,8 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     loia::usize workers = 1;
     const auto report_wall = [&] {
         if (options.format != RenderFormat::PNG || last == first || !music::render_timing_enabled()) return;
-        std::fprintf(stderr, "render_wall format=png pages=%d-%d dpi=%d workers=%llu seconds=%.9f\n", first, last, options.dpi,
-                     static_cast<unsigned long long>(workers), (loia::SteadyClock::now() - started).as_s_f64());
+        loia::eprintln("render_wall format=png pages={}-{} dpi={} workers={} seconds={:.9f}", first, last, options.dpi, workers,
+                       (loia::SteadyClock::now() - started).as_s_f64());
     };
     if (options.format == RenderFormat::PNG && last > first) {
         workers = loia::min(music::render_worker_threads(impl_->engine->audio_threads), static_cast<loia::usize>(last - first + 1));

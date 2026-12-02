@@ -356,12 +356,13 @@ def main():
     allowed_system_includes = frozenset(
         {
             "compare",
-            "cstdio",
-            "system_error",
             "loia/box.h",
             "loia/expected.h",
             "loia/fn.h",
+            "loia/fs.h",
+            "loia/io_error.h",
             "loia/optional.h",
+            "loia/path.h",
             "loia/span.h",
             "loia/str_view.h",
             "loia/string.h",
@@ -372,7 +373,6 @@ def main():
             "loia/vec.h",
         }
     )
-    win32_bridge_includes = frozenset({"string", "string_view"})
 
     def check_headers():
         public_root = a.engine_source / "engrave/include/engrave"
@@ -381,11 +381,9 @@ def main():
             token_match = forbidden_tokens.search(text)
             if token_match:
                 raise RuntimeError(f"public header leak in {header}: forbidden token {token_match.group(0)!r}")
-            rel = header.relative_to(public_root).as_posix()
-            allowed = allowed_system_includes | (win32_bridge_includes if rel == "fs_win32.h" else frozenset())
             for inc_match in include_directive.finditer(text):
                 delim, target = inc_match.group(1), inc_match.group(2)
-                if delim != "<" or (not target.startswith("engrave/") and target not in allowed):
+                if delim != "<" or (not target.startswith("engrave/") and target not in allowed_system_includes):
                     raise RuntimeError(
                         f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}"
                     )

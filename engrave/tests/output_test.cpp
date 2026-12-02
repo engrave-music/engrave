@@ -15,8 +15,6 @@
 // The audio tests are in audio_test.cpp; the Engine is shared.
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
 #include <exception>
 #include <string>
 #include <string_view>
@@ -25,7 +23,9 @@
 #include <gtest/gtest.h>
 #include <loia/arc.h>
 #include <loia/box.h>
+#include <loia/env.h>
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -47,8 +47,6 @@
 
 #ifdef _WIN32
 #include <process.h>
-
-#include <engrave/fs_win32.h>
 #else
 #include <spawn.h>
 #include <sys/wait.h>
@@ -97,11 +95,11 @@ int run_probe(const loia::Vec<loia::String> &arguments) {
     command.push_back(probe_binary());
     command.append_range(arguments.as_span());
 #ifdef _WIN32
-    std::vector<std::wstring> wide;
+    loia::Vec<engrave::fs::WideString> wide;
     wide.reserve(command.size());
     for (const loia::String &argument : command) wide.push_back(engrave::fs::to_wide(argument).value());
     loia::Vec<const wchar_t *> pointers;
-    for (const std::wstring &argument : wide) pointers.push_back(argument.c_str());
+    for (const engrave::fs::WideString &argument : wide) pointers.push_back(argument.c_str());
     pointers.push_back(nullptr);
     return _wspawnv(_P_WAIT, wide.front().c_str(), pointers.data());
 #else
@@ -146,8 +144,7 @@ loia::Vec<loia::u8> with_lf_newlines(const loia::Vec<loia::u8> &data) {
 
 music::Json load_goldens() {
     loia::String path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests", golden_file_name);
-    const char *env = std::getenv("ENGRAVE_RENDER_GOLDENS");
-    if (env) path = env;
+    if (auto env = loia::env::get("ENGRAVE_RENDER_GOLDENS")) path = loia::move(*env);
     const auto text = engrave::fs::read_file_string(path);
     if (!text) throw std::runtime_error("cannot read the render goldens in '" + std::string(path.data(), path.size()) + "'");
     auto goldens = music::parse_sorted_json(*text);
@@ -164,7 +161,7 @@ OpenedScore open(loia::StrView name) {
     if (path.empty()) return {};
     auto result = g_engine->open(path);
     if (!result) {
-        std::fprintf(stderr, "cannot open %s: %s\n", path.c_str(), result.error().message.c_str());
+        loia::eprintln("cannot open {}: {}", path, result.error().message);
         return {};
     }
     return OpenedScore{loia::move(*result)};
@@ -346,7 +343,7 @@ struct RenderThreads {
 
 // The serial schedule: one thread draws and encodes every page in turn.
 TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
     // This fixture has exactly two pages on both supported platforms.
     auto opened = music::test::open("slurs.mscz");
     ASSERT_TRUE(opened.document);
@@ -407,7 +404,7 @@ loia::Optional<loia::Box<engrave::Document>> open_multi_page_score() {
 // Pages drawn on the caller and deflated on worker threads equal the serial render, and only
 // the caller polls.
 TEST(Output, ParallelPngEncodeMatchesSerialPages) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     auto opened = open_multi_page_score();
     ASSERT_TRUE(opened);
     engrave::Document &document = **opened;
@@ -451,7 +448,7 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
 }
 
 TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     auto opened = open_multi_page_score();
     ASSERT_TRUE(opened);
     engrave::Document &document = **opened;
@@ -490,7 +487,7 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
 }
 
 TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     auto opened = open_multi_page_score();
     ASSERT_TRUE(opened);
     engrave::Document &document = **opened;
@@ -790,11 +787,7 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
 
 TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
     const loia::String source = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
+    const loia::u64 process = loia::env::current_pid();
     const loia::String copy =
         engrave::fs::join(engrave::fs::temp_directory_path().value(), loia::format("engrave-font-metadata-{}.otf", process));
 
@@ -823,7 +816,7 @@ TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
     // An appended byte leaves this font usable but creates a distinct copy of
     // the same family/style, exercising replacement without another fixture.
     {
-        auto file = engrave::fs::File::open(copy, engrave::fs::OpenMode::WRITE_APPEND);
+        auto file = engrave::fs::File::open(copy, engrave::fs::OpenMode::WriteAppend);
         ASSERT_TRUE(file);
         const loia::u8 zero{0};
         ASSERT_TRUE(file->write_all(loia::Span<const loia::u8>(&zero, 1)));
@@ -882,8 +875,8 @@ int main(int argc, char **argv) {
         }
     }
     if (music::test::g_soundfonts.empty()) {
-        if (const char *env = std::getenv("MUSIC_MCP_SOUNDFONT"))
-            music::test::g_soundfonts.push_back(engrave::fs::absolute(env).value_or(loia::String(env)));
+        if (auto env = loia::env::get("MUSIC_MCP_SOUNDFONT"))
+            music::test::g_soundfonts.push_back(engrave::fs::absolute(*env).value_or(loia::move(*env)));
     }
     music::test::g_self = engrave::fs::absolute(argv[0]).value_or(loia::String(argv[0]));
     music::test::g_assets = assets;
@@ -900,7 +893,7 @@ int main(int argc, char **argv) {
     options.soundfonts = music::test::g_soundfonts;
     auto engine = engrave::Engine::create(options);
     if (!engine) {
-        std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", engine.error().message.c_str());
+        loia::eprintln("Engine::create: {} (pass --assets=<resources>)", engine.error().message);
         return 1;
     }
     music::test::set_engine(loia::move(*engine));
@@ -909,7 +902,7 @@ int main(int argc, char **argv) {
     music::test::set_engine(loia::nullopt);
     for (const auto &path : music::test::g_retained_for_cleanup) {
         if (engrave::fs::exists(path)) {
-            std::fprintf(stderr, "retained SoundFont survived Engine teardown: %s\n", path.c_str());
+            loia::eprintln("retained SoundFont survived Engine teardown: {}", path);
             result = 1;
         }
     }

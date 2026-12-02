@@ -1,12 +1,12 @@
 #include "test_environment.h"
 
-#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <loia/box.h>
+#include <loia/env.h>
 #include <loia/optional.h>
 
 #include "global/stringutils.h"
@@ -63,10 +63,9 @@ std::string find_assets_dir(const std::string &hint) {
     }
 
     // 2. Standard project environment variable
-    if (const char *env = std::getenv("MUSIC_MCP_RESOURCES")) {
-        const loia::StrView p(env);
-        if (is_valid_assets_dir(p)) {
-            return normalize_path(p);
+    if (const auto env = loia::env::get("MUSIC_MCP_RESOURCES")) {
+        if (is_valid_assets_dir(*env)) {
+            return normalize_path(*env);
         }
     }
 
@@ -91,16 +90,14 @@ std::string find_engraving_data_dir(const std::string &hint) {
     }
 
     // 2. Environment variables
-    if (const char *env = std::getenv("ENGRAVING_TESTS_DATA_ROOT")) {
-        const loia::StrView p(env);
-        if (is_valid_engraving_data_dir(p)) {
-            return normalize_path(p);
+    if (const auto env = loia::env::get("ENGRAVING_TESTS_DATA_ROOT")) {
+        if (is_valid_engraving_data_dir(*env)) {
+            return normalize_path(*env);
         }
     }
-    if (const char *env = std::getenv("MUSE_TEST_DATA_ROOT")) {
-        const loia::StrView p(env);
-        if (is_valid_engraving_data_dir(p)) {
-            return normalize_path(p);
+    if (const auto env = loia::env::get("MUSE_TEST_DATA_ROOT")) {
+        if (is_valid_engraving_data_dir(*env)) {
+            return normalize_path(*env);
         }
     }
 

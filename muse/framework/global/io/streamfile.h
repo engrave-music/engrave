@@ -31,7 +31,7 @@ protected:
             return false;
         }
 
-        auto opened = engrave::fs::File::open(path_, engrave::fs::OpenMode::WRITE_TRUNCATE);
+        auto opened = engrave::fs::File::open(path_, engrave::fs::OpenMode::WriteTruncate);
         if (!opened) {
             set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot open audio output for writing");
             return false;

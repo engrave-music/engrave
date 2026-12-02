@@ -1,6 +1,7 @@
 // Focused export probe for the preserved independent 4.7.6 reader.
-#include <cstdio>
 #include <string>
+
+#include <loia/io.h>
 
 #include "engrave/src/score/json.h"
 #include <engrave/engrave.h>
@@ -8,20 +9,19 @@
 
 int main(int argc, char **argv) {
     if (argc != 6 && argc != 7) {
-        std::fprintf(stderr,
-                     "usage: write470_probe ASSETS INPUT OUTPUT mscx|mscz default|4.70|5.00 [paired|paired-sharp|one-end|excerpt]\n");
+        loia::eprintln("usage: write470_probe ASSETS INPUT OUTPUT mscx|mscz default|4.70|5.00 [paired|paired-sharp|one-end|excerpt]");
         return 1;
     }
     engrave::EngineOptions engine_options;
     engine_options.resources = argv[1];
     auto engine = engrave::Engine::create(engine_options);
     if (!engine) {
-        std::fprintf(stderr, "%s\n", engine.error().message.c_str());
+        loia::eprintln("{}", engine.error().message);
         return 2;
     }
     auto document = (*engine)->open(argv[2]);
     if (!document) {
-        std::fprintf(stderr, "%s\n", document.error().message.c_str());
+        loia::eprintln("{}", document.error().message);
         return 2;
     }
     engrave::ScoreSel selection;
@@ -63,10 +63,9 @@ int main(int argc, char **argv) {
         if (warning.object) value.set("object", music::sorted_json_obj({{"kind", warning.object->kind}, {"id", warning.object->id}}));
         json.push_back(loia::move(value));
     }
-    std::fprintf(stdout, "%s\n", music::dump_json(music::Json(loia::move(json))).c_str());
+    loia::println("{}", music::dump_json(music::Json(loia::move(json))));
     if (!result) {
-        const auto code_str = engrave::to_string(result.error().code);
-        std::fprintf(stderr, "%.*s: %s\n", static_cast<int>(code_str.size()), code_str.data(), result.error().message.c_str());
+        loia::eprintln("{}: {}", engrave::to_string(result.error().code), result.error().message);
         return 2;
     }
     return engrave::fs::write_file_bytes(argv[3], result->bytes.as_span()) ? 0 : 3;

@@ -18,6 +18,7 @@
 
 #include <loia/atomic.h>
 #include <loia/box.h>
+#include <loia/env.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/math.h>
@@ -237,7 +238,7 @@ private:
 // Owner-thread write granularity: one audio thread keeps encoding, and so every device write, on the
 // caller. AsyncEncodeCancellationDrainsAndRecovers covers the encoder thread.
 TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecovers) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
     auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
@@ -465,7 +466,7 @@ TEST(AudioInternal, SoundFontRefreshWaitsForNextRender) {
 // Real driver/graph teardown is included. Phase requests occur synchronously on
 // the owner thread; the separate delayed case samples arbitrary operation work.
 TEST(AudioInternal, CancellationGranularityAndRecovery) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
     auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
     ASSERT_TRUE(opened);
     auto &document = **opened;
@@ -1902,7 +1903,7 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 } // namespace
 
 TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-parallel-identity", 3, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
@@ -1926,7 +1927,7 @@ TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
 }
 
 TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Phase = muse::audio::OfflineCancellation::Phase;
     const auto owner = loia::this_thread::id();
     // Dense chords keep each block busy for longer than the coordinator's poll interval.
@@ -1968,7 +1969,7 @@ TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
 }
 
 TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto owner = loia::this_thread::id();
     const auto xml = write_parallel_score("engrave-parallel-hook", 2, 2);
     auto opened = music::test::g_engine->open(xml);
@@ -2005,7 +2006,7 @@ TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
 }
 
 TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSeeds) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
 
     struct RestoreRounding {
         int saved = std::fegetround();
@@ -2084,7 +2085,7 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
 }
 
 TEST(AudioInternal, SingleInstrumentWithMutedMetronomeStartsNoWorkers) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     if (music::test::g_soundfonts.empty()) GTEST_SKIP() << "no SoundFont configured";
     // Isolate a fresh Engine so an earlier parallel test's live worker pool cannot mask thread starts.
     GTEST_FLAG_SET(death_test_style, "threadsafe");
@@ -2228,7 +2229,7 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 
 // The encoder thread and the overlapped mix must not change a byte of any container.
 TEST(AudioInternal, AsyncEncodeAndOverlapMatchSerialForEveryFormat) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-async-formats", 3, 6);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
@@ -2284,7 +2285,7 @@ TEST(AudioInternal, IntegerWavSamplesAreTheConvertedFloatRender) {
 }
 
 TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Mode = EncoderRecord::Mode;
     const auto owner = loia::this_thread::id();
     const auto xml = write_parallel_score("engrave-async-failures", 2, 4);
@@ -2380,7 +2381,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
 }
 
 TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Phase = muse::audio::OfflineCancellation::Phase;
     const auto owner = loia::this_thread::id();
     const auto xml = write_parallel_score("engrave-async-cancel", 6, 3);
@@ -2442,7 +2443,7 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
 
 // The byte limits hold for writes from the encoder thread, including the header rewrites in end().
 TEST(AudioInternal, AsyncEncodeEnforcesByteLimitsIncludingHeaderRewrites) {
-    if (std::getenv("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto xml = write_parallel_score("engrave-async-limits", 2, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
@@ -3060,7 +3061,7 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
     // Exercise both serial (1 thread) and async-encode (4 threads) paths when zero synths are instantiated.
     const AutomaticAudioThreads restore{document};
     for (const int thread_count : {1, 4}) {
-        if (std::getenv("ENGRAVE_AUDIO_THREADS") && thread_count == 1) continue;
+        if (loia::env::has("ENGRAVE_AUDIO_THREADS") && thread_count == 1) continue;
         SCOPED_TRACE(thread_count);
         set_audio_threads(document, thread_count);
 

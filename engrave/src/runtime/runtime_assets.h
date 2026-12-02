@@ -5,6 +5,7 @@
 #include <memory>
 
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -55,7 +56,7 @@ struct RuntimeAssets {
     // Owner-thread final shutdown, after scores and background jobs have been
     // destroyed. Releases cached faces; retained files survive outstanding leases.
     // The destructor shuts down when this was not called.
-    void shutdown();
+    loia::Expected<void, loia::String> shutdown();
 
     // Keeps immutable files alive for an audio session that outlives the core.
     // Acquire and release on the owner thread; the last lease performs deferred
@@ -66,14 +67,14 @@ struct RuntimeAssets {
     // A family whose only faces are not regular (e.g. a Medium face that FreeType
     // flags bold) also satisfies regular lookups when upstream has no such family.
     // The score layer owns relayout.
-    RuntimeFontInfo add_font(loia::StrView source_path);
+    loia::Expected<RuntimeFontInfo, loia::String> add_font(loia::StrView source_path);
 
     // Returns an immutable snapshot of the currently selected fonts.
     loia::Vec<RuntimeFontInfo> fonts() const;
 
     // Copies and validates a SoundFont. The immutable retained path remains valid
     // until shutdown and the last lease. Owner-thread only.
-    RuntimeSoundFontInfo freeze_sound_font(loia::StrView source_path);
+    loia::Expected<RuntimeSoundFontInfo, loia::String> freeze_sound_font(loia::StrView source_path);
 
 private:
     struct Impl;

@@ -14,6 +14,7 @@
 
 #include <loia/atomic.h>
 #include <loia/box.h>
+#include <loia/env.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/math.h>
@@ -26,15 +27,6 @@
 #include <loia/variant.h>
 #include <loia/vec.h>
 
-#include <engrave/document.h>
-#include <engrave/fs.h>
-
-#ifdef _WIN32
-#include <process.h>
-#else
-#include <unistd.h>
-#endif
-
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
 #include "engrave/src/audio/engine_audio.h"
@@ -44,6 +36,8 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/score.h"
 #include "engraving/engravingproject.h"
+#include <engrave/document.h>
+#include <engrave/fs.h>
 
 namespace engrave {
 namespace {
@@ -349,11 +343,7 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
         loia::ignore = fs::create_directories(engine.cache_dir);
         if (!fs::is_directory(engine.cache_dir))
             return fail(ErrorCode::IO, "cannot use the cache directory '" + engine.cache_dir + "' for the render");
-#ifdef _WIN32
-        const int process = _getpid();
-#else
-        const int process = getpid();
-#endif
+        const loia::u64 process = loia::env::current_pid();
         file.emplace(TempFile{
             fs::join(engine.cache_dir,
                      loia::format("engrave-audio-{}-{}{}", process, ++engine.audio_render_index, file_extension(options.format))),
@@ -370,7 +360,7 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
 
     // Publication starts only after the whole encoded file has succeeded.
     if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
-    auto in = fs::File::open(file->path, fs::OpenMode::READ);
+    auto in = fs::File::open(file->path, fs::OpenMode::Read);
     if (!in) return fail(ErrorCode::IO, "cannot read the rendered audio '" + file->path + "'");
     loia::u64 bytes = 0;
     loia::Vec<loia::u8> chunk(audio_chunk_bytes);

@@ -137,12 +137,12 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
             state->cache_dir = fs::temp_directory_path().value_or(loia::String{});
         } else {
             auto abs_cache = fs::absolute(options.cache_dir);
-            if (!abs_cache) throw std::runtime_error(abs_cache.error().message.c_str());
+            if (!abs_cache) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_cache.error().message));
             state->cache_dir = loia::move(*abs_cache);
         }
         for (const auto &soundfont : options.soundfonts) {
             auto abs_sf = fs::absolute(soundfont);
-            if (!abs_sf) throw std::runtime_error(abs_sf.error().message.c_str());
+            if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
             state->soundfonts.push_back(loia::move(*abs_sf));
         }
         state->audio_sample_rate = options.audio_sample_rate;
@@ -152,8 +152,9 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         mu::engraving::MScore::test_mode = options.deterministic_ids;
         for (const auto &font : options.fonts) {
             auto abs_font = fs::absolute(font);
-            if (!abs_font) throw std::runtime_error(abs_font.error().message.c_str());
-            (*state->context)->assets().add_font(*abs_font);
+            if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));
+            if (auto added = (*state->context)->assets().add_font(*abs_font); !added)
+                return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
         }
     } catch (const std::bad_alloc &) {
         oom = std::current_exception();
@@ -172,13 +173,10 @@ Result<void> Engine::add_font(loia::StrView file) {
     if (!fs::is_regular_file(file)) return fail(ErrorCode::NOT_FOUND, loia::format("no font file '{}'", file));
     auto abs_file = fs::absolute(file);
     if (!abs_file) return fail(ErrorCode::INVALID_INPUT, abs_file.error().message);
-    try {
-        // addFont publishes a new registry and replaces the font engine, discarding
-        // its cached FreeType faces and glyph metrics before documents relayout.
-        (*impl_->state->context)->assets().add_font(*abs_file);
-    } catch (const std::runtime_error &error) {
-        return fail(ErrorCode::INVALID_INPUT, error.what());
-    }
+    // add_font publishes a new registry and replaces the font engine, discarding
+    // its cached FreeType faces and glyph metrics before documents relayout.
+    if (auto added = (*impl_->state->context)->assets().add_font(*abs_file); !added)
+        return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
     ++impl_->state->font_generation;
     return {};
 }
@@ -344,7 +342,7 @@ Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &
 
     auto data = fs::read_file_string(file, limit);
     if (!data) {
-        if (data.error().code == std::errc::file_too_large) {
+        if (data.error().code == fs::ErrorCode::FileTooLarge) {
             return fail(ErrorCode::RESOURCE_LIMIT, loia::format("'{}' exceeds {} bytes", display, limit));
         }
         return fail(ErrorCode::IO, "cannot read '" + display + "'");
@@ -369,11 +367,12 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     if (!fs::is_regular_file(mscx)) return fail(ErrorCode::NOT_FOUND, "no template file '" + mscx + "'");
     if (fs::extension(mscx) != ".mscx") return fail(ErrorCode::INVALID_ARGUMENT, "a template is an .mscx file, not '" + mscx + "'");
 
+    auto abs_mscx = fs::absolute(mscx);
+    if (!abs_mscx) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, abs_mscx.error().message));
+
     music::ScoreProject project;
     std::exception_ptr oom;
     try {
-        auto abs_mscx = fs::absolute(mscx);
-        if (!abs_mscx) throw std::runtime_error(abs_mscx.error().message.c_str());
         auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx);
         if (!loaded) {
             if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));

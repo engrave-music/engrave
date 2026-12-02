@@ -2,17 +2,17 @@
 // Native runtime font services and retained asset storage.
 #include "runtime_assets.h"
 
-#include <cstdio>
 #include <cstring>
+#include <exception>
 #include <memory>
-#include <stdexcept>
-#include <system_error>
 
 #include <ft2build.h>
 #include <loia/arc.h>
 #include <loia/atomic.h>
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/optional.h>
 #include <loia/rng.h>
 #include <loia/span.h>
@@ -51,13 +51,13 @@ constexpr loia::usize k_max_retained_bytes = 256ull * 1024ull * 1024ull;
 struct CacheStore {
     explicit CacheStore(loia::String root) : root_(loia::move(root)) {}
 
-    void ensure_directory() {
-        if (owned_) return;
+    loia::Expected<void, loia::String> ensure_directory() {
+        if (owned_) return {};
         loia::String base_dir = root_;
         if (base_dir.empty()) {
             auto temp = efs::temp_directory_path();
             if (!temp || temp->empty()) {
-                throw std::runtime_error("Failed to resolve the temporary directory for runtime fonts");
+                return loia::Unexpected(loia::String("Failed to resolve the temporary directory for runtime fonts"));
             }
             base_dir = loia::move(*temp);
         }
@@ -71,8 +71,8 @@ struct CacheStore {
 
             auto created = efs::create_directory(candidate);
             if (!created.is_ok()) {
-                throw std::runtime_error(
-                    loia::format("Failed to create runtime font cache directory '{}': {}", candidate, created.error().message).c_str());
+                return loia::Unexpected(
+                    loia::format("Failed to create runtime font cache directory '{}': {}", candidate, created.error().message));
             }
             if (!*created) {
                 continue; // Never adopt a pre-existing path; try fresh randomness.
@@ -81,15 +81,15 @@ struct CacheStore {
             auto absolute = efs::absolute(candidate);
             if (!absolute || absolute->empty() || !efs::is_absolute(*absolute)) {
                 loia::ignore = efs::remove(candidate);
-                throw std::runtime_error("Failed to resolve the runtime font cache directory path");
+                return loia::Unexpected(loia::String("Failed to resolve the runtime font cache directory path"));
             }
 
             dir_ = loia::move(*absolute);
             owned_ = true;
-            return;
+            return {};
         }
 
-        throw std::runtime_error("Failed to create a unique runtime font cache directory");
+        return loia::Unexpected(loia::String("Failed to create a unique runtime font cache directory"));
     }
 
     ~CacheStore() {
@@ -99,30 +99,30 @@ struct CacheStore {
         loia::ignore = efs::remove_all(dir_);
     }
 
-    void clear() {
-        if (!owned_) return;
+    loia::Expected<void, loia::String> clear() {
+        if (!owned_) return {};
         if (auto removed = efs::remove_all(dir_); !removed) {
-            throw std::system_error(removed.error().code, "Failed to remove the owned runtime resource cache");
+            return loia::Unexpected(loia::format("Failed to remove the owned runtime resource cache: {}", removed.error().message));
         }
         owned_ = false;
         dir_.clear();
+        return {};
     }
 
     void retain() { ++leases_; }
 
     void release() noexcept {
         if (--leases_ == 0 && shutdown_pending_) {
-            try {
-                clear();
-            } catch (const std::exception &error) {
-                std::fprintf(stderr, "Runtime resource cleanup: %s\n", error.what());
+            if (auto cleared = clear(); !cleared) {
+                loia::eprintln("Runtime resource cleanup: {}", cleared.error());
             }
         }
     }
 
-    void shutdown() {
+    loia::Expected<void, loia::String> shutdown() {
         shutdown_pending_ = true;
-        if (leases_ == 0) clear();
+        if (leases_ == 0) return clear();
+        return {};
     }
 
     CacheStore(const CacheStore &) = delete;
@@ -130,9 +130,9 @@ struct CacheStore {
     CacheStore(CacheStore &&) = delete;
     CacheStore &operator=(CacheStore &&) = delete;
 
-    const loia::String &dir() {
-        ensure_directory();
-        return dir_;
+    loia::Expected<loia::StrView, loia::String> dir() {
+        if (auto ensured = ensure_directory(); !ensured) return loia::Unexpected(loia::move(ensured.error()));
+        return dir_.view();
     }
 
 private:
@@ -201,12 +201,12 @@ struct FreeTypeFaceGuard {
     }
 };
 
-ParsedFont validate_font(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
+loia::Expected<ParsedFont, loia::String> validate_font(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
     FT_Library library = nullptr;
     const FT_Error init_error = FT_Init_FreeType(&library);
     FreeTypeLibraryGuard library_guard{library};
     if (init_error != 0) {
-        throw std::runtime_error(loia::format("Failed to initialize FreeType for font validation: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Failed to initialize FreeType for font validation: {}", input_source_path));
     }
 
     FT_Face face = nullptr;
@@ -214,20 +214,20 @@ ParsedFont validate_font(loia::Span<const loia::u8> bytes, loia::StrView input_s
         FT_New_Memory_Face(library, reinterpret_cast<const FT_Byte *>(bytes.data()), static_cast<FT_Long>(bytes.size()), 0, &face);
     FreeTypeFaceGuard face_guard{face};
     if (face_error != 0 || !face) {
-        throw std::runtime_error(loia::format("FreeType could not parse the font: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("FreeType could not parse the font: {}", input_source_path));
     }
 
     if (face->num_faces != 1) {
-        throw std::runtime_error(loia::format("Multi-face font files are not supported: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Multi-face font files are not supported: {}", input_source_path));
     }
     if (!FT_IS_SCALABLE(face)) {
-        throw std::runtime_error(loia::format("Font is not scalable: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Font is not scalable: {}", input_source_path));
     }
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
-        throw std::runtime_error(loia::format("Font has no Unicode character map: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Font has no Unicode character map: {}", input_source_path));
     }
     if (!face->family_name || face->family_name[0] == '\0') {
-        throw std::runtime_error(loia::format("Font has no family name: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Font has no family name: {}", input_source_path));
     }
 
     ParsedFont parsed;
@@ -237,26 +237,26 @@ ParsedFont validate_font(loia::Span<const loia::u8> bytes, loia::StrView input_s
     return parsed;
 }
 
-loia::Vec<loia::u8> read_resource_file(loia::StrView input_source_path, loia::u64 limit, loia::StrView kind) {
+loia::Expected<loia::Vec<loia::u8>, loia::String> read_resource_file(loia::StrView input_source_path, loia::u64 limit, loia::StrView kind) {
     if (input_source_path.empty() || input_source_path.contains('\0')) {
-        throw std::runtime_error(loia::format("{} path is empty or contains NUL", kind).c_str());
+        return loia::Unexpected(loia::format("{} path is empty or contains NUL", kind));
     }
 
     if (!efs::is_regular_file(input_source_path)) {
-        throw std::runtime_error(loia::format("{} path is not a regular file: {}", kind, input_source_path).c_str());
+        return loia::Unexpected(loia::format("{} path is not a regular file: {}", kind, input_source_path));
     }
 
     auto size = efs::file_size(input_source_path);
     if (!size) {
-        throw std::runtime_error(loia::format("Failed to read {} file size: {}", kind, input_source_path).c_str());
+        return loia::Unexpected(loia::format("Failed to read {} file size: {}", kind, input_source_path));
     }
     if (*size == 0 || *size > limit) {
-        throw std::runtime_error(loia::format("{} file is empty or exceeds {} bytes: {}", kind, limit, input_source_path).c_str());
+        return loia::Unexpected(loia::format("{} file is empty or exceeds {} bytes: {}", kind, limit, input_source_path));
     }
 
-    auto file = efs::File::open(input_source_path, efs::OpenMode::READ);
+    auto file = efs::File::open(input_source_path, efs::OpenMode::Read);
     if (!file) {
-        throw std::runtime_error(loia::format("Failed to open {} file: {}", kind, input_source_path).c_str());
+        return loia::Unexpected(loia::format("Failed to open {} file: {}", kind, input_source_path));
     }
 
     loia::Vec<loia::u8> bytes(static_cast<loia::usize>(*size));
@@ -265,14 +265,14 @@ loia::Vec<loia::u8> read_resource_file(loia::StrView input_source_path, loia::u6
         const loia::Span<loia::u8> slice(bytes.data() + total, bytes.size() - total);
         auto n = file->read(slice);
         if (!n || *n == 0) {
-            throw std::runtime_error(loia::format("Failed to read the complete {} file: {}", kind, input_source_path).c_str());
+            return loia::Unexpected(loia::format("Failed to read the complete {} file: {}", kind, input_source_path));
         }
         total += *n;
     }
     loia::u8 extra = 0;
     auto trailing = file->read(loia::Span<loia::u8>(&extra, 1));
     if (!trailing || *trailing != 0) {
-        throw std::runtime_error(loia::format("Failed to read the complete {} file: {}", kind, input_source_path).c_str());
+        return loia::Unexpected(loia::format("Failed to read the complete {} file: {}", kind, input_source_path));
     }
     return bytes;
 }
@@ -280,10 +280,11 @@ loia::Vec<loia::u8> read_resource_file(loia::StrView input_source_path, loia::u6
 // SoundFont 2/3 files are RIFF containers with form type "sfbk". The host must
 // not initialise the audio engine just to validate runtime_set_soundfont, so
 // this is a structural check only; the worker's engine parses the font fully.
-void validate_sound_font_header(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
+loia::Expected<void, loia::String> validate_sound_font_header(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
     if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) != 0 || std::memcmp(bytes.data() + 8, "sfbk", 4) != 0) {
-        throw std::runtime_error(loia::format("Invalid SoundFont file: {}", input_source_path).c_str());
+        return loia::Unexpected(loia::format("Invalid SoundFont file: {}", input_source_path));
     }
+    return {};
 }
 
 struct SoundFontRecord {
@@ -373,9 +374,11 @@ RuntimeAssets::RuntimeAssets(loia::StrView cache_root) : impl_(loia::make_box<Im
 RuntimeAssets::~RuntimeAssets() {
     if (!impl_->owner.installed) return;
     try {
-        shutdown();
+        if (auto closed = shutdown(); !closed) {
+            loia::eprintln("Runtime resource cleanup: {}", closed.error());
+        }
     } catch (const std::exception &error) {
-        std::fprintf(stderr, "Runtime resource cleanup: %s\n", error.what());
+        loia::eprintln("Runtime resource cleanup: {}", error.what());
     }
 }
 
@@ -387,17 +390,20 @@ draw::FontProvider &RuntimeAssets::font_provider() { return **impl_->provider; }
 
 draw::CairoFontCache &RuntimeAssets::cairo_fonts() { return **impl_->cairo_fonts; }
 
-void RuntimeAssets::shutdown() {
-    if (!impl_->owner.installed) return;
+loia::Expected<void, loia::String> RuntimeAssets::shutdown() {
+    if (!impl_->owner.installed) return {};
     impl_->owner.check();
     // Release the face cache and retained files explicitly; leases keep the
     // cache directory until the last one is released.
     impl_->cairo_fonts.reset();
     (*impl_->proxy_engine)->set_engine(loia::nullopt);
-    impl_->cache_store->shutdown();
+    if (auto cleared = impl_->cache_store->shutdown(); !cleared) {
+        return cleared;
+    }
     impl_->retained_fonts.clear();
     impl_->retained_sound_fonts.clear();
     impl_->owner.installed = false;
+    return {};
 }
 
 std::shared_ptr<const void> RuntimeAssets::retain() {
@@ -405,11 +411,13 @@ std::shared_ptr<const void> RuntimeAssets::retain() {
     return std::make_shared<ResourceLease>(impl_->cache_store);
 }
 
-RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
+loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrView source_path) {
     Impl &d = *impl_;
     d.owner.check();
 
-    loia::Vec<loia::u8> bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
+    auto loaded_bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
+    if (!loaded_bytes) return loia::Unexpected(loia::move(loaded_bytes.error()));
+    loia::Vec<loia::u8> bytes = loia::move(*loaded_bytes);
 
     for (const FontRecord &retained : d.retained_fonts) {
         if (retained.bytes && retained.bytes->size() == bytes.size() &&
@@ -418,14 +426,16 @@ RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
         }
     }
 
-    const ParsedFont parsed = validate_font(bytes, source_path);
+    auto parsed_result = validate_font(bytes, source_path);
+    if (!parsed_result) return loia::Unexpected(loia::move(parsed_result.error()));
+    const ParsedFont &parsed = *parsed_result;
 
     const loia::usize retained_bytes = d.retained_resource_bytes();
     if (d.retained_fonts.size() >= ::music::k_max_retained_fonts) {
-        throw std::runtime_error("Maximum number of retained runtime fonts (32) exceeded");
+        return loia::Unexpected(loia::String("Maximum number of retained runtime fonts (32) exceeded"));
     }
     if (bytes.size() > ::music::k_max_retained_bytes || retained_bytes > ::music::k_max_retained_bytes - bytes.size()) {
-        throw std::runtime_error("Retained runtime resource bytes exceed the 256 MiB limit");
+        return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
 
     const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(muse::String::from_utf8(parsed.family)), parsed.bold, parsed.italic);
@@ -436,16 +446,18 @@ RuntimeFontInfo RuntimeAssets::add_font(loia::StrView source_path) {
     const int font_id = d.next_font_id;
     static loia::Atomic<loia::u64> file_sequence{0};
     const loia::String file_name = loia::format("font_{}_{}.ttf", font_id, file_sequence.fetch_add(1, loia::MemoryOrder::Relaxed));
-    const loia::String destination = efs::join(d.cache_store->dir(), file_name);
+    auto cache_dir = d.cache_store->dir();
+    if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
+    const loia::String destination = efs::join(*cache_dir, file_name);
     TempFileGuard cache_file_guard(destination);
 
     if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
-        throw std::runtime_error(loia::format("Failed to write cached runtime font: {}", destination).c_str());
+        return loia::Unexpected(loia::format("Failed to write cached runtime font: {}", destination));
     }
 
     auto absolute_destination = efs::absolute(destination);
     if (!absolute_destination || absolute_destination->empty() || !efs::is_absolute(*absolute_destination)) {
-        throw std::runtime_error("Failed to resolve the cached runtime font path");
+        return loia::Unexpected(loia::String("Failed to resolve the cached runtime font path"));
     }
     const loia::String retained_path = loia::move(*absolute_destination);
 
@@ -503,28 +515,37 @@ loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     return result;
 }
 
-RuntimeSoundFontInfo RuntimeAssets::freeze_sound_font(loia::StrView source_path) {
+loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_font(loia::StrView source_path) {
     Impl &d = *impl_;
     d.owner.check();
-    const auto bytes = read_resource_file(source_path, ::music::k_max_sound_font_file_bytes, "SoundFont");
-    validate_sound_font_header(bytes, source_path);
+    auto loaded_bytes = read_resource_file(source_path, ::music::k_max_sound_font_file_bytes, "SoundFont");
+    if (!loaded_bytes) return loia::Unexpected(loia::move(loaded_bytes.error()));
+    const loia::Vec<loia::u8> &bytes = *loaded_bytes;
+    if (auto valid = validate_sound_font_header(bytes, source_path); !valid) {
+        return loia::Unexpected(loia::move(valid.error()));
+    }
     const auto fingerprint = content_fingerprint(bytes);
     for (const auto &retained : d.retained_sound_fonts) {
-        if (retained.size == bytes.size() && retained.info.content_hash == fingerprint &&
-            read_resource_file(retained.info.path, ::music::k_max_sound_font_file_bytes, "Cached SoundFont") == bytes) {
-            return retained.info; // Exact byte comparison; the fingerprint is only a prefilter.
+        if (retained.size == bytes.size() && retained.info.content_hash == fingerprint) {
+            auto existing = read_resource_file(retained.info.path, ::music::k_max_sound_font_file_bytes, "Cached SoundFont");
+            if (!existing) return loia::Unexpected(loia::move(existing.error()));
+            if (*existing == bytes) {
+                return retained.info; // Exact byte comparison; the fingerprint is only a prefilter.
+            }
         }
     }
     if (d.retained_sound_fonts.size() >= ::music::k_max_retained_sound_fonts) {
-        throw std::runtime_error("Maximum number of retained SoundFonts (32) exceeded");
+        return loia::Unexpected(loia::String("Maximum number of retained SoundFonts (32) exceeded"));
     }
     if (d.retained_resource_bytes() > ::music::k_max_retained_bytes - bytes.size()) {
-        throw std::runtime_error("Retained runtime resource bytes exceed the 256 MiB limit");
+        return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
-    const loia::String destination = efs::join(d.cache_store->dir(), loia::format("soundfont_{}.sf2", d.retained_sound_fonts.size()));
+    auto cache_dir = d.cache_store->dir();
+    if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
+    const loia::String destination = efs::join(*cache_dir, loia::format("soundfont_{}.sf2", d.retained_sound_fonts.size()));
     TempFileGuard guard(destination);
     if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
-        throw std::runtime_error("Failed to write retained SoundFont");
+        return loia::Unexpected(loia::String("Failed to write retained SoundFont"));
     }
     RuntimeSoundFontInfo result{destination, fingerprint};
     auto next = d.retained_sound_fonts;

@@ -1,6 +1,6 @@
-#include <cstdio>
 #include <cstdlib>
 
+#include <loia/io.h>
 #include <loia/str_view.h>
 
 #include "engrave/src/api/state.h"
@@ -13,8 +13,7 @@ namespace engrave {
 void check(bool condition, loia::StrView message) noexcept {
     if (condition) [[likely]]
         return;
-    std::fprintf(stderr, "engrave: contract violation: %.*s\n", static_cast<int>(message.size()), message.data());
-    std::fflush(stderr);
+    loia::eprintln("engrave: contract violation: {}", message);
     std::abort();
 }
 

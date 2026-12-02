@@ -1,13 +1,7 @@
 #include <engrave/fs.h>
-#ifdef _WIN32
-#include <engrave/fs_win32.h>
-#endif
-
-#include <string>
-#include <string_view>
-#include <system_error>
 
 #include <loia/array.h>
+#include <loia/fmt.h>
 #include <loia/rng.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -32,8 +26,7 @@ struct TempDir {
         EXPECT_TRUE(temp) << (temp ? "" : temp.error().message.c_str());
         auto rng = loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(reinterpret_cast<loia::usize>(this)));
         for (int i = 0; i < 32; ++i) {
-            const loia::String candidate =
-                efs::join(*temp, loia::String("engrave-fs-test-") + std::to_string(rng.next_u32()) + "-" + std::to_string(rng.next_u32()));
+            const loia::String candidate = efs::join(*temp, loia::format("engrave-fs-test-{}-{}", rng.next_u32(), rng.next_u32()));
             auto created = efs::create_directory(candidate);
             if (created.is_ok() && *created) {
                 path = candidate;
@@ -65,52 +58,94 @@ TEST(EngraveFs, Utf8Validation) {
 }
 
 #ifdef _WIN32
+bool wide_eq(const efs::WideString &lhs, const wchar_t *rhs) {
+    loia::usize n = 0;
+    while (rhs[n] != L'\0') ++n;
+    if (lhs.size() != n) return false;
+    for (loia::usize i = 0; i < n; ++i) {
+        if (lhs[i] != rhs[i]) return false;
+    }
+    return true;
+}
+
+bool wide_starts_with(const efs::WideString &haystack, const wchar_t *prefix) {
+    loia::usize n = 0;
+    while (prefix[n] != L'\0') ++n;
+    if (haystack.size() < n) return false;
+    for (loia::usize i = 0; i < n; ++i) {
+        if (haystack[i] != prefix[i]) return false;
+    }
+    return true;
+}
+
+bool wide_contains(const efs::WideString &haystack, const wchar_t *needle) {
+    loia::usize n = 0;
+    while (needle[n] != L'\0') ++n;
+    if (n == 0) return true;
+    if (haystack.size() < n) return false;
+    for (loia::usize i = 0; i + n <= haystack.size(); ++i) {
+        bool match = true;
+        for (loia::usize j = 0; j < n; ++j) {
+            if (haystack[i + j] != needle[j]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return true;
+    }
+    return false;
+}
+
 TEST(EngraveFs, WindowsWideRoundTripAndSurrogateRejection) {
     const loia::String utf8 = "C:/dir/\xE9\x9F\xB3\xF0\x9D\x84\x9E/test.mscz";
     auto w = efs::to_wide(utf8);
     ASSERT_TRUE(w) << w.error().message.c_str();
-    auto back = efs::from_wide(*w);
+    auto back = efs::from_wide(w->view());
     ASSERT_TRUE(back) << back.error().message.c_str();
     EXPECT_EQ(*back, utf8);
+    auto back_z = efs::from_wide_z(w->c_str());
+    ASSERT_TRUE(back_z) << back_z.error().message.c_str();
+    EXPECT_EQ(*back_z, utf8);
 
     // Embedded NUL and invalid UTF-8 rejected.
     EXPECT_FALSE(efs::to_wide(loia::StrView("a\0b", 3)));
     EXPECT_FALSE(efs::to_wide("\xFF\xFE"));
-    auto nul_wide = efs::from_wide(std::wstring_view(L"a\0b", 3));
+    const wchar_t embedded_nul[3] = {L'a', L'\0', L'b'};
+    auto nul_wide = efs::from_wide(loia::Span<const wchar_t>(embedded_nul, 3));
     ASSERT_FALSE(nul_wide);
-    EXPECT_EQ(nul_wide.error().code, std::errc::invalid_argument);
+    EXPECT_EQ(nul_wide.error().code, efs::ErrorCode::InvalidInput);
 
-    // Unpaired UTF-16 surrogates rejected with illegal_byte_sequence.
-    const std::wstring bad_high = {L'a', static_cast<wchar_t>(0xD800), L'b'};
-    const std::wstring bad_low = {L'a', static_cast<wchar_t>(0xDC00), L'b'};
-    auto r1 = efs::from_wide(bad_high);
+    // Unpaired UTF-16 surrogates rejected with InvalidUtf8.
+    const wchar_t bad_high[3] = {L'a', static_cast<wchar_t>(0xD800), L'b'};
+    const wchar_t bad_low[4] = {L'a', static_cast<wchar_t>(0xDC00), L'b', L'\0'};
+    auto r1 = efs::from_wide(loia::Span<const wchar_t>(bad_high, 3));
     ASSERT_FALSE(r1);
-    EXPECT_EQ(r1.error().code, std::errc::illegal_byte_sequence);
-    auto r2 = efs::from_wide(bad_low);
+    EXPECT_EQ(r1.error().code, efs::ErrorCode::InvalidUtf8);
+    auto r2 = efs::from_wide_z(bad_low);
     ASSERT_FALSE(r2);
-    EXPECT_EQ(r2.error().code, std::errc::illegal_byte_sequence);
+    EXPECT_EQ(r2.error().code, efs::ErrorCode::InvalidUtf8);
 
     // to_native_wide normalizes long paths before adding \\?\ and preserves explicit device paths.
     const loia::String long_seg = loia::String::repeated('a', 130);
     const loia::String long_drive = "C:/" + long_seg + "/skip/../" + long_seg + "//file.txt";
     auto native_drive = efs::to_native_wide(long_drive);
     ASSERT_TRUE(native_drive) << native_drive.error().message.c_str();
-    EXPECT_TRUE(native_drive->starts_with(L"\\\\?\\C:\\"));
-    EXPECT_EQ(native_drive->find(L".."), std::wstring::npos);
-    EXPECT_EQ(native_drive->find(L"skip"), std::wstring::npos);
-    EXPECT_EQ(native_drive->find(L'/'), std::wstring::npos);
+    EXPECT_TRUE(wide_starts_with(*native_drive, L"\\\\?\\C:\\"));
+    EXPECT_FALSE(wide_contains(*native_drive, L".."));
+    EXPECT_FALSE(wide_contains(*native_drive, L"skip"));
+    EXPECT_FALSE(wide_contains(*native_drive, L"/"));
 
     const loia::String long_unc = "//server/share/" + long_seg + "/skip/../" + long_seg + "/file.txt";
     auto native_unc = efs::to_native_wide(long_unc);
     ASSERT_TRUE(native_unc) << native_unc.error().message.c_str();
-    EXPECT_TRUE(native_unc->starts_with(L"\\\\?\\UNC\\server\\share\\"));
-    EXPECT_EQ(native_unc->find(L".."), std::wstring::npos);
-    EXPECT_EQ(native_unc->find(L"skip"), std::wstring::npos);
+    EXPECT_TRUE(wide_starts_with(*native_unc, L"\\\\?\\UNC\\server\\share\\"));
+    EXPECT_FALSE(wide_contains(*native_unc, L".."));
+    EXPECT_FALSE(wide_contains(*native_unc, L"skip"));
 
     const loia::String verbatim = R"(\\?\C:\keep\..\verbatim)";
     auto native_verbatim = efs::to_native_wide(verbatim);
     ASSERT_TRUE(native_verbatim) << native_verbatim.error().message.c_str();
-    EXPECT_EQ(*native_verbatim, L"\\\\?\\C:\\keep\\..\\verbatim");
+    EXPECT_TRUE(wide_eq(*native_verbatim, L"\\\\?\\C:\\keep\\..\\verbatim"));
 }
 #endif
 
@@ -229,16 +264,16 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     auto capped = efs::read_file_string(file_path, 4);
     EXPECT_FALSE(capped);
 
-    // Status of missing file returns NOT_FOUND (not an error); child of file returns error or NOT_FOUND cleanly.
+    // Status of missing file returns NotFound (not an error); child of file returns error or NotFound cleanly.
     auto missing = efs::status(efs::join(sub, "does-not-exist"));
     ASSERT_TRUE(missing) << missing.error().message.c_str();
-    EXPECT_EQ(missing->type, efs::FileType::NOT_FOUND);
+    EXPECT_EQ(missing->type, efs::FileType::NotFound);
     EXPECT_FALSE(missing->exists());
 
-    // create_directory over a regular file fails with file_exists.
+    // create_directory over a regular file fails with AlreadyExists.
     auto over_file = efs::create_directory(file_path);
     ASSERT_FALSE(over_file.is_ok());
-    EXPECT_EQ(over_file.error().code, std::errc::file_exists);
+    EXPECT_EQ(over_file.error().code, efs::ErrorCode::AlreadyExists);
 
     // last_write_time_sec & available_space succeed.
     auto mtime = efs::last_write_time_sec(file_path);
@@ -253,7 +288,7 @@ TEST(EngraveFs, UnicodeFilesDirectoriesAndMetadata) {
     ASSERT_TRUE(efs::copy_file(file_path, copy_path, false));
     auto dup_copy = efs::copy_file(file_path, copy_path, false);
     ASSERT_FALSE(dup_copy);
-    EXPECT_EQ(dup_copy.error().code, std::errc::file_exists);
+    EXPECT_EQ(dup_copy.error().code, efs::ErrorCode::AlreadyExists);
     ASSERT_TRUE(efs::copy_file(file_path, copy_path, true));
 
     // resize_file truncates and extends.
@@ -324,7 +359,7 @@ TEST(EngraveFs, FileStreamingReadWriteSeekAndClose) {
     const loia::String path = efs::join(root.path, "stream.bin");
 
     {
-        auto f = efs::File::open(path, efs::OpenMode::WRITE_TRUNCATE);
+        auto f = efs::File::open(path, efs::OpenMode::WriteTruncate);
         ASSERT_TRUE(f) << f.error().message.c_str();
         const loia::Array<loia::u8, 6> initial = {loia::u8{1}, loia::u8{2}, loia::u8{3}, loia::u8{4}, loia::u8{5}, loia::u8{6}};
         ASSERT_TRUE(f->write_all(initial));
@@ -336,7 +371,7 @@ TEST(EngraveFs, FileStreamingReadWriteSeekAndClose) {
     }
 
     {
-        auto f = efs::File::open(path, efs::OpenMode::READ);
+        auto f = efs::File::open(path, efs::OpenMode::Read);
         ASSERT_TRUE(f) << f.error().message.c_str();
         loia::Array<loia::u8, 4> buf{};
         loia::Vec<loia::u8> all;
@@ -376,10 +411,10 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     EXPECT_TRUE(efs::is_symlink(link_path));
     auto lst = efs::symlink_status(link_path);
     ASSERT_TRUE(lst);
-    EXPECT_EQ(lst->type, efs::FileType::SYMLINK);
+    EXPECT_EQ(lst->type, efs::FileType::Symlink);
     auto fst = efs::status(link_path);
     ASSERT_TRUE(fst);
-    EXPECT_EQ(fst->type, efs::FileType::DIRECTORY);
+    EXPECT_EQ(fst->type, efs::FileType::Directory);
 
     auto target_read = efs::read_symlink(link_path);
     ASSERT_TRUE(target_read) << target_read.error().message.c_str();
@@ -390,7 +425,7 @@ TEST(EngraveFs, SymlinksAndRemoveAllDoesNotFollow) {
     EXPECT_TRUE(efs::is_symlink(link_with_slash));
     auto lst_slash = efs::symlink_status(link_with_slash);
     ASSERT_TRUE(lst_slash) << lst_slash.error().message.c_str();
-    EXPECT_EQ(lst_slash->type, efs::FileType::SYMLINK);
+    EXPECT_EQ(lst_slash->type, efs::FileType::Symlink);
     auto target_read_slash = efs::read_symlink(link_with_slash);
     ASSERT_TRUE(target_read_slash) << target_read_slash.error().message.c_str();
 

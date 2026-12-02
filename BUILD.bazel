@@ -34,9 +34,6 @@ cc_library(
 
 cc_library(
     name = "engrave_fs",
-    srcs = ["engrave/src/runtime/fs.cpp"],
-    copts = ENGINE_COPTS,
-    defines = ENGINE_PLATFORM_DEFINES,
     deps = [
         ":public_headers",
         "@loia",
@@ -342,7 +339,6 @@ cc_library(
         ["engrave/src/**/*.cpp"],
         exclude = [
             "engrave/src/global/*.cpp",
-            "engrave/src/runtime/fs.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
             "engrave/src/render/cairo_painter.cpp",
             "engrave/src/audio/engine_audio.cpp",

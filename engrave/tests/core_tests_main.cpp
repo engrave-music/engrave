@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <string_view>
 
 #include <gtest/gtest.h>
+#include <loia/env.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/utility.h>
@@ -40,13 +41,8 @@ void collect_corpus(loia::StrView path, std::vector<loia::String> &out) {
 }
 
 void clear_gtest_shard_env() {
-#ifdef _WIN32
-    _putenv("GTEST_TOTAL_SHARDS=");
-    _putenv("GTEST_SHARD_INDEX=");
-#else
-    unsetenv("GTEST_TOTAL_SHARDS");
-    unsetenv("GTEST_SHARD_INDEX");
-#endif
+    loia::ignore = loia::env::unset("GTEST_TOTAL_SHARDS");
+    loia::ignore = loia::env::unset("GTEST_SHARD_INDEX");
 }
 
 } // namespace
@@ -71,7 +67,7 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
 <part id="P1"><measure number="1"><note><rest/><duration>4</duration></note></measure></part></score-partwise>)";
         auto opened = engine->open(loia::as_bytes(loia::Span<const char>(anchor.data(), anchor.size())));
         if (!opened) {
-            std::fprintf(stderr, "Engine::open (describe anchor): %s\n", opened.error().message.c_str());
+            loia::eprintln("Engine::open (describe anchor): {}", opened.error().message);
             std::exit(1);
         }
         describe_anchor = loia::move(*opened);
@@ -136,13 +132,13 @@ int main(int argc, char **argv) {
         if (!env.deterministic) {
             auto missing = engrave::Engine::create({.resources = engrave::fs::join(env.assets, "c5-missing-resources")});
             if (missing || missing.error().code != engrave::ErrorCode::NOT_FOUND) {
-                std::fprintf(stderr, "C5 startup failure did not leave services unbound\n");
+                loia::eprintln("C5 startup failure did not leave services unbound");
                 return 1;
             }
         }
         auto created = engrave::Engine::create({.resources = env.assets, .deterministic_ids = env.deterministic});
         if (!created) {
-            std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", created.error().message.c_str());
+            loia::eprintln("Engine::create: {} (pass --assets=<resources>)", created.error().message);
             return 1;
         }
         env.set_engine(loia::move(*created));
