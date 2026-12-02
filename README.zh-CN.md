@@ -89,7 +89,7 @@
 - **Python 3** 与 **Git**（用于资源安装与清单校验）
 - **[Pixi](https://pixi.sh/)**（可选，仅在运行 `engrave_output_test` 的运行时字体测试时需要）：在 `pixi.toml` / `pixi.lock` 中固定 `font-ttf-ubuntu`。
 
-所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、utfcpp、dyn、amc、unordered_dense、gtl、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia`（`<loia/json.h>`）是引擎唯一的 JSON 库。
+所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、utfcpp、dyn、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia`（`<loia/json.h>`）是引擎唯一的 JSON 库。
 
 ### 构建命令（Windows 与 Linux）
 

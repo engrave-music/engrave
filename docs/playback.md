@@ -86,7 +86,7 @@ Hot records reference child ranges via `Span` (offset and count). Buffer allocat
 
 Non-trivially copyable events stored separately in `loia::Vec<ColdEvent>`:
 
-- `ColdEvent`: Holds a `std::variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent>` along with group timestamp and sequence ordinal.
+- `ColdEvent`: Holds a `loia::Variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent>` along with group timestamp and sequence ordinal.
 - Separation ensures that string allocations for lyrics, staff text, and preset identifiers do not fragment or pollute the hot note playback buffers.
 
 ## Event Lowering and Sequencing

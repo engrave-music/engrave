@@ -89,7 +89,7 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 - **Python** 3 and **Git** (for asset installation and manifest verification)
 - **[Pixi](https://pixi.sh/)** (optional, for running `engrave_output_test`'s runtime-font tests): pins `font-ttf-ubuntu` in `pixi.toml` / `pixi.lock`.
 
-All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, utfcpp, dyn, amc, unordered_dense, gtl, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`<loia/json.h>`) is the engine's only JSON library.
+All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, utfcpp, dyn, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`<loia/json.h>`) is the engine's only JSON library.
 
 ### Build Commands (Windows and Linux)
 
