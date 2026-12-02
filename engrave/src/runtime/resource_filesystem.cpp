@@ -841,7 +841,7 @@ Ret NativeFileSystem::read_file(const io::PathT &file_path, ByteArray &data) con
         return failure(io::Err::FS_READ_ERROR, loia::format("Failed to open file: {}", target.path));
     }
 
-    auto size = efs::file_size(target.path);
+    auto size = file->size();
     if (!size) {
         return fs_failure(io::Err::FS_READ_ERROR, "Failed to get file size", target.path, size.error());
     }

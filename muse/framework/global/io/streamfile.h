@@ -83,7 +83,7 @@ protected:
         }
 
         // Only seek for non-sequential writes (such as WAV/FLAC header patches)
-        // so sequential writes stay buffered in stdio.
+        // so sequential writes avoid redundant seek syscalls.
         if (stream_pos_ != pos()) {
             if (auto sought = file_.seek(static_cast<loia::u64>(pos())); !sought) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot seek output");

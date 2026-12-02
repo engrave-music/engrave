@@ -134,7 +134,7 @@ python tools/install_assets.py <destination_dir> --verify
 - `engrave/music.h`：结构化音乐窗口（音符、记号、跨度记号）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Phrase`、`PhraseLane`）。
 - `engrave/handle.h`：文档作用域 `ElementId`、乐谱/排版地址（`ScoreSel`、`SegmentAddress`、`PageAddress`、`SystemAddress`、`SpannerSegmentAddress`）与编辑引用（`OpRef`、`MeasureIndex`、`StaffIndex`、`RelativePosition`、`Ref`、`EditAddress`、`EntryAddress`）。
 - `engrave/fn.h`：非持有可调用对象引用（`FnRef<Sig>`），用于同步回调参数（例如 `ByteSink`、取消回调）。
-- `engrave/fs.h`：纯 UTF-8、无异常的文件系统、路径与流式文件门面（`engrave::fs::*`、`File`、`IoError` 及 Windows `WideString` 辅助函数），直接透出 `@loia`。
+- `engrave/fs.h`：纯 UTF-8、无异常的文件系统、路径与流式文件门面（`engrave::fs::*`、`File`、`engrave::fs::Error` / `loia::IoError` 及 Windows `WideString` 辅助函数），直接透出 `@loia`。
 - `engrave/value.h`：强类型属性与样式值（`Value`、`ValueKind`、`Unit`、`Fraction`、`Point`、`Size`、`Color`、`Enum`、`Transposition`）。
 - `engrave/describe.h`：元素类型、属性与样式目录描述符（`PropInfo`、`TypeInfo`、`StyleInfo`）。
 - `engrave/export_warning.h`：兼容导出器发出的结构化警告。
