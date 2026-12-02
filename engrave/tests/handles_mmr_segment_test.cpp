@@ -10,7 +10,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
         for (const auto capo : {DisplayCapoChordType::CONCERT, DisplayCapoChordType::BOTH, DisplayCapoChordType::TRANSPOSED}) {
             SCOPED_TRACE(name);
             SCOPED_TRACE(static_cast<int>(capo));
-            auto document = open_path(g_source_root / "tests/data/inputs" / name);
+            auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs", name));
             ASSERT_TRUE(document);
             auto &master = master_of(**document);
             master.style().set(Sid::CAPO_POSITION, 2);
@@ -43,7 +43,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
 
 TEST(MmrOutput, InternalLockKeepsSourceIdentityWithoutAnInternalDisplayBoundary) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *second = master.first_measure()->next_measure();
@@ -65,7 +65,7 @@ TEST(MmrOutput, InternalLockKeepsSourceIdentityWithoutAnInternalDisplayBoundary)
 
 TEST(MmrOutput, AuthoredStartClefIsCopiedAtTheDisplayStart) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
     const auto position = xml.find("<clefToBarlinePos>1</clefToBarlinePos>");
     ASSERT_NE(position, std::string::npos);
     xml.replace(position, std::string("<clefToBarlinePos>1</clefToBarlinePos>").size(), "<clefToBarlinePos>2</clefToBarlinePos>");
@@ -122,7 +122,7 @@ TEST(MmrOutput, AuthoredEndKeyRemainsAtTheDisplayEnd) {
 
 TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure();
@@ -161,7 +161,7 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
 
 TEST(MmrOutput, DestinationSignatureSegmentWinsWithoutMergingTracks) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/mmr-conflict.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-conflict.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *second = master.first_measure()->next_measure();
@@ -188,7 +188,7 @@ TEST(MmrOutput, DestinationSignatureSegmentWinsWithoutMergingTracks) {
 
 TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure();
@@ -284,7 +284,7 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
 
 TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure();
@@ -341,8 +341,8 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
 
 TEST(SegmentOutput, AuthoredKeyAtOutputNodeMatchesFullLayout) {
     using namespace mu::engraving;
-    auto ranged = open_path(g_source_root / "tests/data/inputs/segment-range.mscx");
-    auto full = open_path(g_source_root / "tests/data/inputs/segment-range.mscx");
+    auto ranged = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-range.mscx"));
+    auto full = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-range.mscx"));
     ASSERT_TRUE(ranged);
     ASSERT_TRUE(full);
     auto &range_master = master_of(**ranged);
@@ -375,7 +375,7 @@ TEST(SegmentOutput, AuthoredKeyAtOutputNodeMatchesFullLayout) {
 
 TEST(SegmentOutput, RemovingKeyEventRemovesAuthoredSignature) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure()->next_measure();
@@ -396,8 +396,8 @@ TEST(SegmentOutput, RemovingKeyEventRemovesAuthoredSignature) {
 
 TEST(SegmentOutput, ResizedMeasureRetiresOldBoundary) {
     using namespace mu::engraving;
-    auto ranged = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
-    auto full = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto ranged = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
+    auto full = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(ranged);
     ASSERT_TRUE(full);
     auto &master = master_of(**ranged);
@@ -430,7 +430,7 @@ TEST(SegmentOutput, ResizedMeasureRetiresOldBoundary) {
 
 TEST(SegmentOutput, ImplicitWrittenKeyAndGeneratedRemovalStayOutOfSource) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     master.parts().front()->instrument()->set_transpose(Interval(-1, -2));
@@ -459,7 +459,7 @@ TEST(SegmentOutput, ImplicitWrittenKeyAndGeneratedRemovalStayOutOfSource) {
 
 TEST(SegmentOutput, RepeatDisplayKeepsAuthoredBarline) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure();
@@ -482,7 +482,7 @@ TEST(SegmentOutput, RepeatDisplayKeepsAuthoredBarline) {
 
 TEST(SegmentOutput, OutputHeaderOrdersKeysBeforeAuthoredClef) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure();
@@ -515,7 +515,7 @@ TEST(SegmentOutput, OutputHeaderOrdersKeysBeforeAuthoredClef) {
 
 TEST(SegmentOutput, AuthoredCourtesiesSurviveSuppressedDisplay) {
     using namespace mu::engraving;
-    auto source = read_text(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     source.insert(source.find("</voice>"), R"(<TimeSig><isCourtesy>1</isCourtesy><sigN>3</sigN><sigD>4</sigD></TimeSig>
 <KeySig><isCourtesy>1</isCourtesy><concertKey>2</concertKey></KeySig>)");
     auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
@@ -546,7 +546,7 @@ TEST(SegmentOutput, AuthoredCourtesiesSurviveSuppressedDisplay) {
 
 TEST(SegmentOutput, NonzeroVoiceSpannerUsesOwnedTimeAnchor) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *line = Factory::create_hairpin(master.dummy());

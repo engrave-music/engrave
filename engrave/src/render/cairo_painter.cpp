@@ -48,8 +48,6 @@
 namespace muse::draw {
 namespace {
 
-// ---------------------------------------------------------------- utilities
-
 bool is_finite(double v) { return std::isfinite(v); }
 
 bool finite_rect(const RectF &r) { return is_finite(r.x()) && is_finite(r.y()) && is_finite(r.width()) && is_finite(r.height()); }
@@ -281,8 +279,6 @@ struct CairoStateGuard {
 
     cairo_t *cr;
 };
-
-// ------------------------------------------------------------ font resources
 
 struct FtFaceEntry {
     std::shared_ptr<FT_LibraryRec_> library;
@@ -651,8 +647,6 @@ private:
     cairo_surface_t *pixmap_surface(const Pixmap &pm);
 };
 
-// --------------------------------------------------------------- lifecycle
-
 CairoPainter::Impl::Impl(cairo_t *context, CairoFontCache &font_cache, double device_dpi)
     : cr(context), fonts(font_cache), dpi(device_dpi) {
     if (!cr) {
@@ -734,8 +728,6 @@ bool CairoPainter::Impl::end_target(bool end_draw) {
 void CairoPainter::Impl::begin_object(loia::StrView) {}
 
 void CairoPainter::Impl::end_object() {}
-
-// --------------------------------------------------------------- transform
 
 void CairoPainter::Impl::validate_affine(const Transform &transform) const {
     if (!finite_transform(transform)) {
@@ -873,8 +865,6 @@ void CairoPainter::Impl::set_viewport(const RectF &viewport) {
     state.viewport = viewport;
     update_view_transform();
 }
-
-// --------------------------------------------------------- paint state
 
 void CairoPainter::Impl::set_antialiasing(bool arg) {
     if (!active) {
@@ -1064,8 +1054,6 @@ void CairoPainter::Impl::apply_brush_source() {
                 loia::format("CairoPainter: unsupported brush style {}", static_cast<int>(state.brush.style())).c_str());
     }
 }
-
-// --------------------------------------------------------------- clipping
 
 loia::Vec<cairo_rectangle_t> CairoPainter::Impl::copy_clip_rects() {
     cairo_rectangle_list_t *list = cairo_copy_clip_rectangle_list(cr);
@@ -1316,8 +1304,6 @@ void CairoPainter::Impl::set_clipping(bool enable) {
 
 bool CairoPainter::Impl::has_clipping() const { return state.clipping_enabled && state.has_user_clip; }
 
-// ------------------------------------------------------------------- paths
-
 void CairoPainter::Impl::build_path(const PainterPath &path) {
     bool have_current = false;
     bool have_ctrl1 = false;
@@ -1468,8 +1454,6 @@ void CairoPainter::Impl::draw_polygon(const PointF *points, size_t point_count, 
     }
     ensure_ok("drawPolygon");
 }
-
-// -------------------------------------------------------------------- text
 
 ShapedLine CairoPainter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text) {
     ShapedLine line;
@@ -1852,8 +1836,6 @@ void CairoPainter::Impl::draw_symbol(const PointF &point, char32_t ucs4_code) {
     draw_text(point, String::from_ucs4(ucs4_code));
 }
 
-// ----------------------------------------------------------------- pixmaps
-
 cairo_surface_t *CairoPainter::Impl::pixmap_surface(const Pixmap &pm) {
     if (pm.is_null()) {
         throw std::runtime_error("CairoPainter: cannot draw an empty Pixmap");
@@ -2006,8 +1988,6 @@ void CairoPainter::Impl::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, 
     cairo_paint(cr);
     ensure_ok("drawTiledPixmap");
 }
-
-// -------------------------------------------------------- CairoPainter glue
 
 CairoPainter::CairoPainter(cairo_t *context, CairoFontCache &font_cache, double device_dpi)
     : impl_(loia::make_box<Impl>(context, font_cache, device_dpi)) {}

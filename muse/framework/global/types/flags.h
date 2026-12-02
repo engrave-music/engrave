@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_FLAGS_H
-#define MUSE_GLOBAL_FLAGS_H
+#pragma once
 
 #include <loia/traits.h>
 
@@ -129,5 +128,3 @@ private:
         return muse::Flags<Name::enum_type>(f1) | f2;                                                 \
     }
 } // namespace muse
-
-#endif // MUSE_GLOBAL_FLAGS_H

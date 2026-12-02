@@ -17,31 +17,36 @@ fail.
 ## Layers
 
 1. **Document model** (`mnx_model.h`, generated). One C++ struct per object
-   definition of the MNX schema, with snake_case members; optional properties
-   are `std::optional` (with `<name>_or_default()` accessors where the MNX
-   specification gives a default), string enums are enum structs, the `anyOf`
-   content lists are `std::variant` lists (`SequenceItem`, `SystemLayoutItem`),
-   and `patternProperties` maps are ordered key/value vectors.
-   `tools/mnx_codegen.py` generates the header from `model/mnx-schema.json`; CI
-   checks it is current. Hand-written support types (`Fraction`, `Id`,
-   `SimpleColor`) and their `<loia/json_reflect.h>` codecs for the generated
-   `JsonMeta` / `JsonEnum` tables are in `model_support.h`.
+   definition of the MNX schema, with snake_case members; required string
+   properties are `loia::String`, optional properties are `loia::Optional` (with
+   `<name>_or_default()` accessors where the MNX specification gives a default),
+   string enums are enum structs, array properties are `loia::Vec`, the `anyOf`
+   content lists are `loia::Vec` of `std::variant` (`SequenceItem`,
+   `SystemLayoutItem`), and `patternProperties` maps are `OrderedMap` wrappers
+   over `loia::Vec<loia::Pair<loia::String, V>>`. `tools/mnx_codegen.py`
+   generates the header from `model/mnx-schema.json`; CI checks it is current.
+   Hand-written support types (`Fraction`, `Id` and `SimpleColor` composition
+   wrappers over `loia::String`, and `OrderedMap`) and their
+   `<loia/json_reflect.h>` codecs for the generated `JsonMeta` / `JsonEnum`
+   tables are in `model_support.h`.
 2. **Reading and writing** (`document.h`). `read_document(text)` runs a single
-   `loia::from_json<Root>` streaming pass into the structs. It enforces the whole
-   schema: JSON syntax, types, required members, unknown members
-   (`unevaluatedProperties: false`), duplicate keys, enum and literal values,
-   the `id` and colour patterns, and the integer enums; the error carries
-   `loia::format_json_error`'s message with line, column, path and the offending
-   text. `write_document(root)` streams compact JSON through `loia::to_json`.
+   `loia::from_json<Root>` streaming pass into the structs and returns
+   `loia::Expected<Root, LoadError>`. It enforces the whole schema: JSON syntax,
+   types, required members, unknown members (`unevaluatedProperties: false`),
+   duplicate keys, enum and literal values, the `id` and colour patterns, and
+   the integer enums; the error carries `loia::format_json_error`'s message with
+   line, column, path and the offending text. `write_document(root)` streams
+   compact JSON into a `loia::String` through `loia::to_json`.
 3. **Semantic index** (`index.h`). `build_index(root)` checks the rules the
    schema cannot express (unique and resolvable IDs, measure counts, sequence
    and tuplet durations, staff numbers, beams, ties, slurs, ottavas, endings,
-   layouts, scores) and returns either the diagnostics or an index: ID
-   lookups, each event's part, measure, sequence, container, start time,
-   duration, grace index and ottava shift, beam membership and levels, the
-   lyric line order, and the measure whose time and key apply at each global
-   measure. `load_document(text)` runs both steps and returns a `Document`
-   (the root, its index and the warnings) or a `LoadError`.
+   layouts, scores) and returns `loia::Expected<IndexResult, loia::Vec<Diagnostic>>`
+   with either the diagnostics or an index: ID lookups, each event's part,
+   measure, sequence, container, start time, duration, grace index and ottava
+   shift, beam membership and levels, the lyric line order, and the measure
+   whose time and key apply at each global measure. `load_document(text)` runs
+   both steps and returns `loia::Expected<Document, LoadError>` (the root, its
+   index and the warnings, or a `LoadError`).
 4. **Helpers**: `walk.h` walks a sequence with MNX timing, `music.h` computes
    durations and written pitches, `layout.h` flattens layouts into staff and
    group spans.

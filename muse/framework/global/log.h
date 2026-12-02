@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_GLOBAL_LOG_H
-#define MUSE_GLOBAL_LOG_H
+#pragma once
 
 #include <cassert> // IWYU pragma: export
 #include <cstdlib> // IWYU pragma: export
@@ -35,5 +34,3 @@
 #define MUSE_NOT_IMPLEMENTED LOGD() << "Not implemented!!"
 #define MUSE_NOT_SUPPORTED LOGW() << "Not supported!!"
 #define NOT_IMPL_RETURN MUSE_NOT_IMPLEMENTED return
-
-#endif // MUSE_GLOBAL_LOG_H

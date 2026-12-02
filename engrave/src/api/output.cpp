@@ -31,8 +31,6 @@
 namespace engrave {
 namespace {
 
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
-
 loia::Vec<loia::u8> bytes_of(loia::StrView data) {
     const auto *first = reinterpret_cast<const loia::u8 *>(data.data());
     return loia::Vec<loia::u8>(first, first + data.size());

@@ -2,6 +2,8 @@
 // Musical values computed from MNX model objects: durations, time signatures and pitches.
 #pragma once
 
+#include <loia/optional.h>
+
 #include "mnx_model.h"
 #include "rational.h"
 
@@ -43,6 +45,6 @@ int semitones(const Pitch &pitch);
 int transposed_key(const PartTransposition &transposition, int concert_fifths);
 // The written pitch of a note in a part with this transposition when the concert key is
 // `concert_fifths`. Without a transposition the written pitch is the stored pitch.
-SpelledPitch written_pitch(const Note &note, const std::optional<PartTransposition> &transposition, int concert_fifths);
+SpelledPitch written_pitch(const Note &note, const loia::Optional<PartTransposition> &transposition, int concert_fifths);
 
 } // namespace mu::iex::mnxio::model

@@ -29,7 +29,6 @@
 namespace muse {
 template <typename T>
 struct VectorView {
-public:
     VectorView(std::vector<T> &vec) : begin_(vec.begin()), end_(vec.end()) {}
 
     using iterator = typename std::vector<T>::iterator;

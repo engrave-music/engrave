@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "layout.h"
 
-#include <algorithm>
-#include <tuple>
-#include <utility>
 #include <variant>
+
+#include <loia/algo.h>
+#include <loia/str_view.h>
+#include <loia/utility.h>
 
 namespace mu::iex::mnxio::model {
 
-std::optional<std::vector<StaffKey>> staff_keys(const Staff &staff) {
-    if (staff.sources.empty()) return std::nullopt;
+loia::Optional<loia::Vec<StaffKey>> staff_keys(const Staff &staff) {
+    if (staff.sources.empty()) return loia::nullopt;
 
     struct State {
         StaffKey key;
-        std::size_t count = 0;
+        loia::usize count = 0;
         bool missing_voice = false;
-        std::vector<std::string> voices;
+        loia::Vec<loia::String> voices;
     };
 
-    std::vector<State> states;
+    loia::Vec<State> states;
     for (const auto &source : staff.sources) {
-        const StaffKey key{source.part, source.staff_or_default()};
-        auto it = std::ranges::find(states, key, &State::key);
+        const StaffKey key{source.part.str(), source.staff_or_default()};
+        auto *it = loia::find_if(states.begin(), states.end(), [&](const State &state) { return state.key == key; });
         if (it == states.end()) {
             states.push_back(State{.key = key});
             it = states.end() - 1;
@@ -31,19 +32,19 @@ std::optional<std::vector<StaffKey>> staff_keys(const Staff &staff) {
             it->missing_voice = true;
             continue;
         }
-        if (source.voice->empty() || std::ranges::contains(it->voices, *source.voice)) return std::nullopt;
+        if (source.voice->empty() || loia::contains(it->voices.as_span(), *source.voice)) return loia::nullopt;
         it->voices.push_back(*source.voice);
     }
-    std::vector<StaffKey> keys;
+    loia::Vec<StaffKey> keys;
     for (const auto &state : states) {
-        if (state.count > 1 && (state.missing_voice || state.voices.size() != state.count)) return std::nullopt;
+        if (state.count > 1 && (state.missing_voice || state.voices.size() != state.count)) return loia::nullopt;
         keys.push_back(state.key);
     }
     return keys;
 }
 
-std::vector<const Staff *> flatten_staves(const SystemLayout &layout) {
-    std::vector<const Staff *> staves;
+loia::Vec<const Staff *> flatten_staves(const SystemLayout &layout) {
+    loia::Vec<const Staff *> staves;
     const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content) -> void {
         for (const auto &item : content) {
             if (const auto *group = std::get_if<StaffGroup>(&item))
@@ -57,7 +58,7 @@ std::vector<const Staff *> flatten_staves(const SystemLayout &layout) {
 }
 
 bool is_part_group(const StaffGroup &group) {
-    std::optional<std::string> part;
+    loia::Optional<loia::StrView> part;
     bool mixed = false;
     const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content) -> void {
         for (const auto &item : content) {
@@ -67,7 +68,7 @@ bool is_part_group(const StaffGroup &group) {
             }
             for (const auto &source : std::get<Staff>(item).sources) {
                 if (!part)
-                    part = source.part;
+                    part = source.part.view();
                 else if (*part != source.part)
                     mixed = true;
             }
@@ -87,22 +88,22 @@ BarlineOverride barline_override(const StaffGroup &group) {
     return BarlineOverride::NONE;
 }
 
-std::vector<LayoutSpan> layout_spans(const SystemLayout &layout) {
+loia::Vec<LayoutSpan> layout_spans(const SystemLayout &layout) {
     struct Tagged {
         LayoutSpan span;
-        std::size_t encounter;
+        loia::usize encounter;
     };
 
-    std::vector<Tagged> tagged;
-    std::size_t staff_index = 0;
+    loia::Vec<Tagged> tagged;
+    loia::usize staff_index = 0;
     // Returns the first and last staff index under `content`, if it has staves.
     const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content,
-                          std::size_t depth) -> std::optional<std::pair<std::size_t, std::size_t>> {
-        std::optional<std::size_t> first;
-        std::optional<std::size_t> last;
+                          loia::usize depth) -> loia::Optional<loia::Pair<loia::usize, loia::usize>> {
+        loia::Optional<loia::usize> first;
+        loia::Optional<loia::usize> last;
         for (const auto &item : content) {
             if (const auto *staff = std::get_if<Staff>(&item)) {
-                const std::size_t i = staff_index++;
+                const loia::usize i = staff_index++;
                 LayoutSpan span;
                 span.kind = LayoutSpan::Kind::STAFF;
                 span.depth = depth + 1; // staff spans sort after the groups starting with them
@@ -111,7 +112,7 @@ std::vector<LayoutSpan> layout_spans(const SystemLayout &layout) {
                 span.label = staff->label;
                 span.labelref = staff->labelref;
                 span.sources = staff_keys(*staff);
-                tagged.push_back({std::move(span), tagged.size()});
+                tagged.push_back({loia::move(span), tagged.size()});
                 first = first.value_or(i);
                 last = i;
                 continue;
@@ -127,32 +128,32 @@ std::vector<LayoutSpan> layout_spans(const SystemLayout &layout) {
             span.symbol = group.symbol;
             span.label = group.label;
             span.barline = barline_override(group);
-            tagged.push_back({std::move(span), tagged.size()});
+            tagged.push_back({loia::move(span), tagged.size()});
             first = first.value_or(range->first);
             last = range->second;
         }
-        if (!first) return std::nullopt;
-        return std::pair{*first, *last};
+        if (!first) return loia::nullopt;
+        return loia::Pair{*first, *last};
     };
-    std::ignore = walk(walk, layout.content, 0);
-    std::ranges::stable_sort(tagged, [](const Tagged &a, const Tagged &b) {
+    loia::ignore = walk(walk, layout.content, 0);
+    loia::stable_sort(tagged.begin(), tagged.end(), [](const Tagged &a, const Tagged &b) {
         if (a.span.start != b.span.start) return a.span.start < b.span.start;
         if (a.span.depth != b.span.depth) return a.span.depth < b.span.depth;
         return a.encounter < b.encounter;
     });
-    std::vector<LayoutSpan> spans;
+    loia::Vec<LayoutSpan> spans;
     spans.reserve(tagged.size());
-    for (auto &t : tagged) spans.push_back(std::move(t.span));
+    for (auto &t : tagged) spans.push_back(loia::move(t.span));
     return spans;
 }
 
-std::vector<LayoutSpan> default_layout_spans(const Root &root) {
-    std::vector<LayoutSpan> spans;
-    std::size_t staff_index = 0;
+loia::Vec<LayoutSpan> default_layout_spans(const Root &root) {
+    loia::Vec<LayoutSpan> spans;
+    loia::usize staff_index = 0;
     for (const auto &part : root.parts) {
         const int staves = part.staves_or_default();
         if (staves < 1) continue;
-        const auto count = static_cast<std::size_t>(staves);
+        const auto count = static_cast<loia::usize>(staves);
         if (count > 1) {
             LayoutSpan group;
             group.kind = LayoutSpan::Kind::GROUP;
@@ -162,15 +163,15 @@ std::vector<LayoutSpan> default_layout_spans(const Root &root) {
             group.end = staff_index + count - 1;
             group.label = part.name;
             group.barline = BarlineOverride::UNIFIED;
-            spans.push_back(std::move(group));
+            spans.push_back(loia::move(group));
         }
-        for (std::size_t s = 0; s < count; ++s) {
+        for (loia::usize s = 0; s < count; ++s) {
             LayoutSpan staff;
             staff.kind = LayoutSpan::Kind::STAFF;
             staff.depth = 1;
             staff.start = staff.end = staff_index++;
             if (count == 1) staff.label = part.name;
-            spans.push_back(std::move(staff));
+            spans.push_back(loia::move(staff));
         }
     }
     return spans;
@@ -178,16 +179,16 @@ std::vector<LayoutSpan> default_layout_spans(const Root &root) {
 
 const SystemLayout *full_score_layout(const Root &root) {
     if (!root.layouts) return nullptr;
-    std::vector<StaffKey> expected;
+    loia::Vec<StaffKey> expected;
     for (const auto &part : root.parts) {
         if (!part.id) return nullptr; // a part without an id cannot appear in any layout
-        for (int s = 1; s <= part.staves_or_default(); ++s) expected.push_back({*part.id, s});
+        for (int s = 1; s <= part.staves_or_default(); ++s) expected.push_back({part.id->str(), s});
     }
     for (const auto &layout : *root.layouts) {
         const auto staves = flatten_staves(layout);
         if (staves.size() != expected.size()) continue;
         bool matches = true;
-        for (std::size_t i = 0; i < staves.size() && matches; ++i) {
+        for (loia::usize i = 0; i < staves.size() && matches; ++i) {
             const auto keys = staff_keys(*staves[i]);
             matches = keys && keys->size() == 1 && keys->front() == expected[i];
         }

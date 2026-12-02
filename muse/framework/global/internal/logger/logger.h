@@ -22,7 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include <loia/vec.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "log_forward.h"
 
@@ -32,45 +33,12 @@ using Type = loia::StrView;
 struct LogMsg {
     Type type;
     loia::StrView tag;
-    std::string message;
+    loia::String message;
 };
 
-class LogLayout {
-public:
-    explicit LogLayout(const std::string &format) : m_format(format) {}
-
-    std::string output(const LogMsg &) const;
-
-private:
-    std::string m_format;
-};
-
-class LogDest {
-public:
-    explicit LogDest(const LogLayout &layout) : m_layout(layout) {}
-
-    virtual ~LogDest() = default;
-    virtual std::string name() const = 0;
-    virtual void write(const LogMsg &) = 0;
-
-protected:
-    LogLayout m_layout;
-};
-
-class Logger {
-public:
-    static constexpr Type ERRR = "ERROR", WARN = "WARN", INFO = "INFO", DEBG = "DEBUG";
+struct Logger {
     static Logger *instance();
     void setLevel(Level);
-    Level level() const;
-    bool isLevel(Level value) const;
     void write(const LogMsg &);
-    void addDest(LogDest *);
-    void removeDest(LogDest *);
-    void clearDests();
-
-private:
-    ~Logger();
-    loia::Vec<LogDest *> m_dests;
 };
 } // namespace kors::logger

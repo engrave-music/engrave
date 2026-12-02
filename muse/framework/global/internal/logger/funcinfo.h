@@ -22,8 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-#ifndef KORS__FI_H
-#define KORS__FI_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/optional.h>
@@ -168,5 +167,3 @@ constexpr loia::StrView moduleNameBySig(loia::StrView sig) {
 }
 
 } // namespace kors::funcinfo
-
-#endif // KORS__FI_H

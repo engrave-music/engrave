@@ -60,11 +60,10 @@ cc_library(
         [
             "muse/framework/global/**/*.h",
             "muse/framework/global/**/*.hpp",
-            "muse/modularity/**/*.h",
-            "engrave/src/**/*.h",
+            "engrave/src/global/*.h",
         ],
         allow_empty = True,
-    ),
+    ) + ["engrave/src/runtime/resource_filesystem.h"],
     copts = ENGINE_COPTS,
     defines = ENGINE_PLATFORM_DEFINES,
     implementation_deps = [
@@ -79,10 +78,6 @@ cc_library(
         "src",
     ],
     linkopts = ENGINE_LINKOPTS,
-    textual_hdrs = glob(
-        ["engrave/src/**/*.inc"],
-        allow_empty = True,
-    ),
     deps = [
         ":engrave_fs",
         ":public_headers",
@@ -105,7 +100,6 @@ cc_library(
 cc_library(
     name = "muse_draw",
     srcs = glob(["muse/framework/draw/**/*.cpp"]) + [
-        "engrave/src/render/cairo_font_cache.h",
         "engrave/src/render/cairo_painter.cpp",
     ],
     hdrs = glob(
@@ -114,7 +108,13 @@ cc_library(
             "muse/framework/draw/**/*.hpp",
         ],
         allow_empty = True,
-    ),
+    ) + [
+        "engrave/src/render/cairo_font_cache.h",
+        "engrave/src/render/cairo_painter.h",
+        "engrave/src/runtime/fonts_database.h",
+        "engrave/src/runtime/fonts_engine_proxy.h",
+        "engrave/src/runtime/runtime_assets.h",
+    ],
     copts = ENGINE_COPTS,
     includes = ["muse/framework/draw"],
     deps = [
@@ -219,17 +219,6 @@ cc_library(
     strip_include_prefix = "muse/framework",
     visibility = ["//visibility:private"],
     deps = ["@loia"],
-)
-
-cc_library(
-    name = "btree",
-    hdrs = ["muse/framework/global/btree.h"],
-    strip_include_prefix = "muse/framework",
-    visibility = ["//visibility:private"],
-    deps = [
-        "@loia",
-        "@gtl",
-    ],
 )
 
 cc_library(
@@ -370,8 +359,28 @@ cc_library(
             "engrave/src/api/soundfonts.cpp",
         ],
     ),
+    hdrs = glob(
+        ["engrave/src/**/*.h"],
+        exclude = [
+            "engrave/src/api/sniff.h",
+            "engrave/src/audio/engine_audio.h",
+            "engrave/src/audio/flat_playback_capture.h",
+            "engrave/src/global/*.h",
+            "engrave/src/render/cairo_font_cache.h",
+            "engrave/src/render/cairo_painter.h",
+            "engrave/src/runtime/fonts_database.h",
+            "engrave/src/runtime/fonts_engine_proxy.h",
+            "engrave/src/runtime/resource_filesystem.h",
+            "engrave/src/runtime/runtime_assets.h",
+            "engrave/src/score/json.h",
+        ],
+    ),
     copts = ENGINE_COPTS,
     implementation_deps = ["@pugixml"],
+    textual_hdrs = glob(
+        ["engrave/src/**/*.inc"],
+        allow_empty = True,
+    ),
     deps = [
         ":engraving",
         ":iex_guitarpro",
@@ -382,6 +391,7 @@ cc_library(
         ":muse_draw",
         ":muse_global",
         ":muse_mpe",
+        ":probe_internal_headers",
         ":public_headers",
         "@loia",
     ],
@@ -395,8 +405,11 @@ cc_library(
         "engrave/src/audio/engine_audio.cpp",
         "engrave/src/runtime/engine_context_audio.cpp",
     ],
+    hdrs = [
+        "engrave/src/audio/engine_audio.h",
+        "engrave/src/audio/flat_playback_capture.h",
+    ],
     copts = ENGINE_COPTS,
-    implementation_deps = ["@pugixml"],
     deps = [
         ":engrave_core_internal",
         ":muse_audio_engine",
@@ -405,7 +418,7 @@ cc_library(
     ],
 )
 
-# Public std-only boundary: consumers only see engrave/include/.
+# Public @loia-only boundary: consumers only see engrave/include/.
 cc_library(
     name = "engrave_core",
     implementation_deps = [":engrave_core_internal"],
@@ -513,6 +526,7 @@ cc_binary(
     copts = ENGINE_COPTS,
     deps = [
         ":muse_global",
+        ":probe_internal_headers",
         ":test_harness_headers",
         "@amc",
         "@loia",

@@ -2,12 +2,12 @@
 // Reading and writing MNX documents (see docs/mnx.md).
 #pragma once
 
-#include <cstddef>
-#include <expected>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <loia/expected.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "index.h"
 #include "mnx_model.h"
@@ -16,27 +16,27 @@ namespace mu::iex::mnxio::model {
 
 // Why a text is not an MNX document: invalid JSON or a schema violation.
 struct ReadError {
-    std::string message;    // formatted error with line, column and the offending text
-    std::size_t offset = 0; // byte offset of the error in the input
+    loia::String message;   // formatted error with line, column and the offending text
+    loia::usize offset = 0; // byte offset of the error in the input
 };
 
 // Reads an MNX document. A leading UTF-8 byte order mark is skipped. The read enforces the
 // MNX schema (docs/mnx.md lists the deliberate departures); it does not check the semantic
 // rules, which build_index does.
-std::expected<Root, ReadError> read_document(std::string_view text);
+loia::Expected<Root, ReadError> read_document(loia::StrView text);
 
 // Writes a document as compact JSON, omitting absent optional members.
-std::string write_document(const Root &root);
+loia::String write_document(const Root &root);
 
 // A document that passed reading and indexing, with its index and the warnings found. Its
 // index points into `root`: move a Document, but do not copy it or change `root`.
 struct Document {
     Root root;
     Index index;
-    std::vector<Diagnostic> warnings;
+    loia::Vec<Diagnostic> warnings;
 
-    Document(Root root_in, Index index_in, std::vector<Diagnostic> warnings_in)
-        : root(std::move(root_in)), index(std::move(index_in)), warnings(std::move(warnings_in)) {}
+    Document(Root root_in, Index index_in, loia::Vec<Diagnostic> warnings_in)
+        : root(loia::move(root_in)), index(loia::move(index_in)), warnings(loia::move(warnings_in)) {}
 
     Document(Document &&) = default;
     Document &operator=(Document &&) = default;
@@ -47,10 +47,10 @@ struct Document {
 // Why a text could not be loaded: a read error, or the semantic errors build_index found,
 // one per line as "<pointer>: <message>".
 struct LoadError {
-    std::string message;
+    loia::String message;
 };
 
 // Reads and indexes an MNX document.
-std::expected<Document, LoadError> load_document(std::string_view text, const IndexOptions &options = {});
+loia::Expected<Document, LoadError> load_document(loia::StrView text, const IndexOptions &options = {});
 
 } // namespace mu::iex::mnxio::model

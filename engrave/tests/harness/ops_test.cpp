@@ -2,8 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -73,6 +71,7 @@
 #include "global/io/buffer.h"
 #include "global/serialization/zipreader.h"
 #include "global/serialization/zipwriter.h"
+#include <engrave/fs.h>
 
 namespace engrave::api {
 extern void (*after_batch_step_for_test)(std::size_t);
@@ -96,23 +95,18 @@ using engrave::harness::property;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::string utf8_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
-}
-
-std::filesystem::path fixture(std::string_view name) {
+loia::String fixture(std::string_view name) {
+    const loia::StrView wanted(name.data(), name.size());
     for (const auto &path : g_corpus) {
-        if (path.filename() == name) return path;
+        if (engrave::fs::filename(path) == wanted) return path;
     }
     return {};
 }
 
 loia::Optional<loia::Box<engrave::Document>> open(std::string_view name) {
-    const std::filesystem::path path = fixture(name);
+    const loia::String path = fixture(name);
     EXPECT_FALSE(path.empty()) << name << " is not in the corpus";
-    const std::string p = utf8_path(path);
-    auto document = g_engine->open(loia::StrView(p.data(), p.size()));
+    auto document = g_engine->open(path);
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
@@ -164,9 +158,9 @@ TEST(Checkpoint, RestoresSourceAndIdsBeforeNativeSave) {
 
 TEST(Checkpoint, RestoresGoldenSourceBytesExactly) {
     for (const auto &path : g_corpus) {
-        SCOPED_TRACE(path.filename().string());
-        const std::string p = utf8_path(path);
-        auto opened = g_engine->open(loia::StrView(p.data(), p.size()));
+        const loia::StrView name = engrave::fs::filename(path);
+        SCOPED_TRACE(std::string(name.data(), name.size()));
+        auto opened = g_engine->open(path);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         auto &document = **opened;
         const auto before = native_source(document);
@@ -174,10 +168,12 @@ TEST(Checkpoint, RestoresGoldenSourceBytesExactly) {
         ASSERT_TRUE(document.restore_checkpoint("source"));
         const auto after = native_source(document);
         if (before != after) {
-            const auto output = std::filesystem::path(".runtime/checkpoint-diffs") / path.filename();
-            std::filesystem::create_directories(output);
-            std::ofstream(output / "before.mscx", std::ios::binary) << before;
-            std::ofstream(output / "after.mscx", std::ios::binary) << after;
+            const auto output = engrave::fs::join(".runtime/checkpoint-diffs", name);
+            loia::ignore = engrave::fs::create_directories(output);
+            loia::ignore =
+                engrave::fs::write_file_string(engrave::fs::join(output, "before.mscx"), loia::StrView(before.data(), before.size()));
+            loia::ignore =
+                engrave::fs::write_file_string(engrave::fs::join(output, "after.mscx"), loia::StrView(after.data(), after.size()));
         }
         EXPECT_TRUE(before == after);
     }
@@ -1908,9 +1904,8 @@ TEST(ChordLineEdit, EmptyAssignmentIsNotReset) {
 }
 
 TEST(ChordLineEdit, EmptyCachedPathAssignmentSwitchesRepresentation) {
-    const auto source = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/chordline-offsets/offsets-500.mscx";
-    const std::string p = utf8_path(source);
-    auto opened = g_engine->open(loia::StrView(p.data(), p.size()));
+    const auto source = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx");
+    auto opened = g_engine->open(source);
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto document = loia::move(*opened);
     auto &line = chord_line(*document);
@@ -1925,9 +1920,8 @@ TEST(ChordLineEdit, EmptyCachedPathAssignmentSwitchesRepresentation) {
 }
 
 TEST(ChordLineEdit, DefaultPathResetKeepsPartLinked) {
-    const auto source = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/chordline-offsets/offsets-500.mscx";
-    const std::string p = utf8_path(source);
-    auto opened = g_engine->open(loia::StrView(p.data(), p.size()));
+    const auto source = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx");
+    auto opened = g_engine->open(source);
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto document = loia::move(*opened);
     auto &master_line = chord_line(*document);

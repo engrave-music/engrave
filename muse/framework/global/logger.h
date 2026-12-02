@@ -19,12 +19,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_LOGGER_H
-#define MU_LOGGER_H
+#pragma once
 
-#include "internal/logger/log_base.h"   // IWYU pragma: export
-#include "internal/logger/logdefdest.h" // IWYU pragma: export
-#include "internal/logger/logger.h"     // IWYU pragma: export
+#include "internal/logger/log_base.h" // IWYU pragma: export
+#include "internal/logger/logger.h"   // IWYU pragma: export
 
 namespace muse::logger {
 using Logger = kors::logger::Logger;
@@ -32,8 +30,4 @@ using Type = kors::logger::Type;
 using Level = kors::logger::Level;
 using Color = kors::logger::Color;
 using LogMsg = kors::logger::LogMsg;
-using LogLayout = kors::logger::LogLayout;
-using LogDest = kors::logger::LogDest;
 } // namespace muse::logger
-
-#endif // MU_LOGGER_H

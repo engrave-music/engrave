@@ -134,7 +134,7 @@ python tools/install_assets.py <destination_dir> --verify
 - `engrave/music.h`：结构化音乐窗口（音符、记号、跨度记号）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Phrase`、`PhraseLane`）。
 - `engrave/handle.h`：文档作用域 `ElementId`、乐谱/排版地址（`ScoreSel`、`SegmentAddress`、`PageAddress`、`SystemAddress`、`SpannerSegmentAddress`）与编辑引用（`OpRef`、`MeasureIndex`、`StaffIndex`、`RelativePosition`、`Ref`、`EditAddress`、`EntryAddress`）。
 - `engrave/fn.h`：非持有可调用对象引用（`FnRef<Sig>`），用于同步回调参数（例如 `ByteSink`、取消回调）。
-- `engrave/fs.h`：纯 UTF-8、无异常的文件系统与流式文件工具（`engrave::fs::*`、`File`）。
+- `engrave/fs.h`：纯 UTF-8、无异常的文件系统与流式文件工具（`engrave::fs::*`、`File`），Windows UTF-16 路径辅助函数隔离在 `engrave/fs_win32.h` 中。
 - `engrave/value.h`：强类型属性与样式值（`Value`、`ValueKind`、`Unit`、`Fraction`、`Point`、`Size`、`Color`、`Enum`、`Transposition`）。
 - `engrave/describe.h`：元素类型、属性与样式目录描述符（`PropInfo`、`TypeInfo`、`StyleInfo`）。
 - `engrave/export_warning.h`：兼容导出器发出的结构化警告。
@@ -210,7 +210,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 - **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py`、`tests/test_inventory.py`、`tools/mnx_codegen.py --check` 以及 `tests/test_playback_witness.py`（同时以 `python -O` 运行）。
 - **`build-test`**：在 Windows 与 Linux 上使用 Bazel 与隔离的 `xclang` 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
-- **`asan`**：在 Linux 上启用 ASan、LSan 与 UBSan（`--config=asan`），运行 4 个分片的 `engrave_core_tests`、2 个分片的 `engrave_output_test`（使用两份正弦 SoundFont）、两套上游 GTest 套件及无 SoundFont 黄金探针。
+- **`asan`**：在 Linux 上启用 ASan、LSan 与 UBSan（`--config=asan`），运行 4 个分片的 `engrave_core_tests`、2 个分片的 `engrave_output_test`（使用两份正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件及无 SoundFont 黄金探针。
 - **`tsan`**：在 Linux 上启用 ThreadSanitizer（`--config=tsan`），运行 2 个分片的 `engrave_output_test`（配合两份正弦 SoundFont 与 `engrave_output_probe`），覆盖并行音频合成、异步编码、后台 `PreparedAudio::run` 与多页 PNG 编码。各消毒器任务均使用与 release 分离的磁盘缓存键。
 - 包含音频黄金与音频语料的完整门禁作为里程碑手动检查项运行。
 

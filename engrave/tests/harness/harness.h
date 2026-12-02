@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -81,7 +80,7 @@ bool register_cases(OpCase (&&cases)[N]) {
 
 const std::vector<OpCase> &registered_cases();
 
-std::string run_case(Engine &engine, const OpCase &op_case, const std::filesystem::path &fixture);
+std::string run_case(Engine &engine, const OpCase &op_case, loia::StrView fixture);
 
 // --- helpers for cases ------------------------------------------------------
 

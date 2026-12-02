@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The MNX document model: every MNX test input reads, round-trips and indexes; reading rejects
 // schema violations with a located error, and indexing rejects semantic ones.
-#include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,24 +11,34 @@
 #include "model/document.h"
 #include "model/index.h"
 #include "model/layout.h"
+#include <engrave/fs.h>
 
 namespace model = mu::iex::mnxio::model;
 
 namespace {
 
-const std::filesystem::path data = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/mnx/tests/data";
+const loia::String data = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data");
 
-std::string read_file(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    std::stringstream text;
-    text << in.rdbuf();
-    return text.str();
+std::string read_file(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path);
+    return text ? std::string(text->data(), text->size()) : std::string{};
 }
 
-std::vector<std::filesystem::path> inputs() {
-    std::vector<std::filesystem::path> out;
-    for (const auto &entry : std::filesystem::recursive_directory_iterator(data))
-        if (entry.path().extension() == ".mnx") out.push_back(entry.path());
+void collect_mnx(loia::StrView dir, std::vector<loia::String> &out) {
+    const auto entries = engrave::fs::list_directory(dir);
+    if (!entries) return;
+    for (const auto &entry : *entries) {
+        if (engrave::fs::is_directory(entry.path)) {
+            collect_mnx(entry.path, out);
+        } else if (engrave::fs::extension(entry.path) == ".mnx") {
+            out.push_back(entry.path);
+        }
+    }
+}
+
+std::vector<loia::String> inputs() {
+    std::vector<loia::String> out;
+    collect_mnx(data, out);
     return out;
 }
 
@@ -49,10 +56,10 @@ std::string with_content(std::string_view content) {
 }
 
 // Expects the read to fail and returns the message.
-std::string rejection(std::string_view text) {
+loia::String rejection(loia::StrView text) {
     auto result = model::read_document(text);
-    EXPECT_FALSE(result) << text;
-    return result ? std::string() : result.error().message;
+    EXPECT_FALSE(result) << std::string_view(text.data(), text.size());
+    return result ? loia::String() : result.error().message;
 }
 
 } // namespace
@@ -61,19 +68,19 @@ TEST(MnxModel, TestInputsReadAndRoundTrip) {
     const auto files = inputs();
     ASSERT_GE(files.size(), 30U);
     for (const auto &path : files) {
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         const auto first = model::read_document(read_file(path));
-        ASSERT_TRUE(first) << first.error().message;
-        const std::string written = model::write_document(*first);
+        ASSERT_TRUE(first) << first.error().message.c_str();
+        const loia::String written = model::write_document(*first);
         const auto second = model::read_document(written);
-        ASSERT_TRUE(second) << second.error().message;
+        ASSERT_TRUE(second) << second.error().message.c_str();
         EXPECT_EQ(model::write_document(*second), written);
     }
 }
 
 TEST(MnxModel, ReadsTheMinimalDocument) {
     const auto root = model::read_document(with_content(R"({"duration": {"base": "whole"}, "rest": {}})"));
-    ASSERT_TRUE(root) << root.error().message;
+    ASSERT_TRUE(root) << root.error().message.c_str();
     ASSERT_EQ(root->parts.size(), 1U);
     const auto &content = root->parts[0].measures[0].sequences[0].content;
     ASSERT_EQ(content.size(), 1U);
@@ -92,7 +99,7 @@ TEST(MnxModel, ContentAlternativesFollowTheirType) {
         {"type": "grace", "content": [{"type": "event", "duration": {"base": "eighth"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}]},
         {"type": "tuplet", "inner": {"duration": {"base": "eighth"}, "multiple": 3}, "outer": {"duration": {"base": "quarter"}, "multiple": 1},
          "content": [{"duration": {"base": "eighth"}, "rest": {}}]})"));
-    ASSERT_TRUE(root) << root.error().message;
+    ASSERT_TRUE(root) << root.error().message.c_str();
     const auto &content = root->parts[0].measures[0].sequences[0].content;
     ASSERT_EQ(content.size(), 5U);
     EXPECT_TRUE(std::holds_alternative<model::Event>(content[0]));
@@ -107,33 +114,28 @@ TEST(MnxModel, ContentAlternativesFollowTheirType) {
 TEST(MnxModel, RejectsSchemaViolations) {
     const std::string rest = R"({"duration": {"base": "whole"}, "rest": {}})";
     // Missing required member, unknown member, wrong type, unknown enum value.
-    EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "parts": []})").find("MissingKey"), std::string::npos);
-    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole"}, "rest": {}, "colour": "red"})")).find("UnknownKey"),
-              std::string::npos);
+    EXPECT_TRUE(rejection(R"({"mnx": {"version": 1}, "parts": []})").contains("MissingKey"));
+    EXPECT_TRUE(rejection(with_content(R"({"duration": {"base": "whole"}, "rest": {}, "colour": "red"})")).contains("UnknownKey"));
     rejection(with_content(R"({"duration": {"base": "whole", "dots": "1"}, "rest": {}})"));
     rejection(with_content(R"({"duration": {"base": "sixteenth"}, "rest": {}})"));
     // Literal tags and unknown alternatives.
     rejection(with_content(R"({"type": "chord", "duration": {"base": "whole"}})"));
     rejection(with_content(R"({"type": "space", "duration": {"base": "whole"}})"));
     // Patterns and integer enums.
-    EXPECT_NE(rejection(with_content(R"({"id": "has space", "duration": {"base": "whole"}, "rest": {}})")).find("id must be"),
-              std::string::npos);
+    EXPECT_TRUE(rejection(with_content(R"({"id": "has space", "duration": {"base": "whole"}, "rest": {}})")).contains("id must be"));
     rejection(with_content(R"({"id": "", "duration": {"base": "whole"}, "rest": {}})"));
     std::string time_unit(minimal);
     time_unit.replace(time_unit.find("\"unit\": 4"), 9, "\"unit\": 3");
-    EXPECT_NE(rejection(time_unit).find("time.unit"), std::string::npos);
+    EXPECT_TRUE(rejection(time_unit).contains("time.unit"));
     // Duplicate map keys are rejected during decoding.
-    EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})")
-                  .find("DuplicateKey"),
-              std::string::npos);
+    EXPECT_TRUE(rejection(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})")
+                    .contains("DuplicateKey"));
     // Integers must be integers in range (no fractional or exponent parts; see docs/mnx.md).
-    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})")).find("ExpectedInt"),
-              std::string::npos);
-    const std::string sci_int = rejection(with_content(R"({"duration": {"base": "whole", "dots": 1e2}, "rest": {}})"));
-    EXPECT_NE(sci_int.find("ExpectedInt"), std::string::npos) << sci_int;
-    EXPECT_NE(sci_int.find("duration.dots"), std::string::npos) << sci_int;
-    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 5e-1}, "rest": {}})")).find("ExpectedInt"),
-              std::string::npos);
+    EXPECT_TRUE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})")).contains("ExpectedInt"));
+    const loia::String sci_int = rejection(with_content(R"({"duration": {"base": "whole", "dots": 1e2}, "rest": {}})"));
+    EXPECT_TRUE(sci_int.contains("ExpectedInt")) << sci_int.c_str();
+    EXPECT_TRUE(sci_int.contains("duration.dots")) << sci_int.c_str();
+    EXPECT_TRUE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 5e-1}, "rest": {}})")).contains("ExpectedInt"));
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 18446744073709551615}, "rest": {}})"));
     // Fractions have exactly two elements.
     rejection(with_content(R"({"type": "space", "duration": []})"));
@@ -159,9 +161,9 @@ TEST(MnxModel, ErrorsAreLocated) {
     const auto result = model::read_document(text);
     ASSERT_FALSE(result);
     // An unknown key is reported at its first character.
-    EXPECT_EQ(text.substr(result.error().offset, 5), "bogus") << result.error().message;
-    EXPECT_TRUE(result.error().message.starts_with("6:")) << result.error().message;
-    EXPECT_NE(result.error().message.find("UnknownKey"), std::string::npos) << result.error().message;
+    EXPECT_EQ(text.substr(result.error().offset, 5), "bogus") << result.error().message.c_str();
+    EXPECT_TRUE(result.error().message.starts_with("6:")) << result.error().message.c_str();
+    EXPECT_TRUE(result.error().message.contains("UnknownKey")) << result.error().message.c_str();
 
     const std::string bom = "\xEF\xBB\xBF" + text + "outside the view";
     const auto bounded = model::read_document(std::string_view(bom).substr(0, text.size() + 3));
@@ -180,8 +182,8 @@ TEST(MnxModel, ReadsBoundedDocument) {
     // Exact-size heap allocations with no trailing NUL catch over-reads under ASan.
     auto check_exact = [](std::string_view sample, bool expect_ok) {
         std::vector<char> exact(sample.begin(), sample.end());
-        const auto parsed = model::read_document(std::string_view(exact.data(), exact.size()));
-        EXPECT_EQ(parsed.has_value(), expect_ok) << sample;
+        const auto parsed = model::read_document(loia::StrView(exact.data(), exact.size()));
+        EXPECT_EQ(parsed.is_ok(), expect_ok) << sample;
     };
     check_exact(text, true);
     check_exact(text + "  \n\t", true);
@@ -192,25 +194,25 @@ TEST(MnxModel, ReadsBoundedDocument) {
 
 namespace {
 
-model::Root parse(std::string_view text) {
+model::Root parse(loia::StrView text) {
     auto root = model::read_document(text);
-    EXPECT_TRUE(root) << root.error().message;
-    return root ? *std::move(root) : model::Root{};
+    EXPECT_TRUE(root) << root.error().message.c_str();
+    return root ? *loia::move(root) : model::Root{};
 }
 
 // Expects indexing to fail and returns the error pointers.
-std::vector<std::string> semantic_errors(std::string_view text) {
+loia::Vec<loia::String> semantic_errors(loia::StrView text) {
     const auto root = parse(text);
     const auto indexed = model::build_index(root);
-    EXPECT_FALSE(indexed) << text;
-    std::vector<std::string> pointers;
+    EXPECT_FALSE(indexed) << std::string_view(text.data(), text.size());
+    loia::Vec<loia::String> pointers;
     if (!indexed)
         for (const auto &d : indexed.error())
             if (d.severity == model::Severity::ERROR) pointers.push_back(d.pointer);
     return pointers;
 }
 
-bool contains(const std::vector<std::string> &pointers, std::string_view pointer) {
+bool contains(const loia::Vec<loia::String> &pointers, loia::StrView pointer) {
     return loia::find(pointers.begin(), pointers.end(), pointer) != pointers.end();
 }
 
@@ -218,12 +220,12 @@ bool contains(const std::vector<std::string> &pointers, std::string_view pointer
 
 TEST(MnxIndex, TestInputsIndexWithoutErrors) {
     for (const auto &path : inputs()) {
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         const auto root = model::read_document(read_file(path));
         ASSERT_TRUE(root);
         const auto indexed = model::build_index(*root);
         if (!indexed) {
-            for (const auto &d : indexed.error()) ADD_FAILURE() << d.pointer << ": " << d.message;
+            for (const auto &d : indexed.error()) ADD_FAILURE() << d.pointer.c_str() << ": " << d.message.c_str();
         }
     }
 }
@@ -276,11 +278,11 @@ TEST(MnxIndex, RejectsSemanticErrors) {
         dup_sounds.mnx.version = 1;
         dup_sounds.global.measures.emplace_back();
         dup_sounds.global.sounds.emplace();
-        dup_sounds.global.sounds->push_back({model::Id{"a"}, model::Sound{}});
-        dup_sounds.global.sounds->push_back({model::Id{"a"}, model::Sound{}});
+        dup_sounds.global.sounds->push_back({"a", model::Sound{}});
+        dup_sounds.global.sounds->push_back({"a", model::Sound{}});
         const auto indexed = model::build_index(dup_sounds);
         ASSERT_FALSE(indexed);
-        std::vector<std::string> pointers;
+        loia::Vec<loia::String> pointers;
         for (const auto &d : indexed.error())
             if (d.severity == model::Severity::ERROR) pointers.push_back(d.pointer);
         EXPECT_TRUE(contains(pointers, "/global/sounds/a"));
@@ -372,7 +374,7 @@ TEST(MnxIndex, OttavaShiftsCoverTheirSpan) {
         {"sequences": [{"content": [{"id": "c", "duration": {"base": "half"}, "notes": [{"pitch": {"step": "C", "octave": 5}}]}]}]}]}]
     })");
     const auto indexed = model::build_index(root);
-    ASSERT_TRUE(indexed) << indexed.error().front().message;
+    ASSERT_TRUE(indexed) << indexed.error().front().message.c_str();
     EXPECT_EQ(indexed->index.find_event("a")->ottava_shift, 0);
     EXPECT_EQ(indexed->index.find_event("b")->ottava_shift, -1);
     EXPECT_EQ(indexed->index.find_event("c")->ottava_shift, 0);

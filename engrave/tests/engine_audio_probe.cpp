@@ -18,8 +18,9 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
+#ifndef _WIN32
 #include <fstream>
+#endif
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -38,6 +39,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/engravingproject.h"
 #include "global/types/uri.h"
+#include <engrave/fs.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -45,7 +47,6 @@
 #endif
 
 namespace {
-namespace fs = std::filesystem;
 using Json = music::Json;
 
 constexpr std::size_t k_max_score_bytes = 8 * 1024 * 1024;
@@ -55,18 +56,9 @@ std::string lowercase(std::string value) {
     return value;
 }
 
-std::string to_utf8(const fs::path &path) {
-    const std::u8string utf8 = path.u8string();
-    std::string result;
-    result.reserve(utf8.size());
-    for (const char8_t c : utf8) {
-        result.push_back(static_cast<char>(c));
-    }
-    return result;
-}
-
-std::string score_format_from_path(const fs::path &path) {
-    const std::string ext = lowercase(to_utf8(path.extension()));
+std::string score_format_from_path(loia::StrView path) {
+    const loia::StrView raw_ext = engrave::fs::extension(path);
+    const std::string ext = lowercase(std::string(raw_ext.data(), raw_ext.size()));
     if (ext == ".musicxml" || ext == ".xml") {
         return "musicxml";
     }
@@ -89,8 +81,9 @@ std::string score_format_from_path(const fs::path &path) {
     throw std::invalid_argument("unsupported score extension: " + ext);
 }
 
-std::string audio_format_from_path(const fs::path &path) {
-    const std::string ext = lowercase(to_utf8(path.extension()));
+std::string audio_format_from_path(loia::StrView path) {
+    const loia::StrView raw_ext = engrave::fs::extension(path);
+    const std::string ext = lowercase(std::string(raw_ext.data(), raw_ext.size()));
     if (ext == ".wav") {
         return "wav";
     }
@@ -122,27 +115,19 @@ music::EngineAudioFormat parse_audio_format(const std::string &name) {
     throw std::invalid_argument("unsupported audio format: " + name);
 }
 
-std::string read_file(const fs::path &path) {
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream.is_open()) {
-        throw std::runtime_error("cannot open score file: " + to_utf8(path));
+std::string read_file(loia::StrView path) {
+    const auto size = engrave::fs::file_size(path);
+    if (!size) {
+        throw std::runtime_error("cannot stat score file: " + std::string(path.data(), path.size()));
     }
-
-    std::error_code ec;
-    const auto size = fs::file_size(path, ec);
-    if (ec) {
-        throw std::runtime_error("cannot stat score file: " + to_utf8(path));
-    }
-    if (size == 0 || size > ::k_max_score_bytes) {
+    if (*size == 0 || *size > ::k_max_score_bytes) {
         throw std::runtime_error("score file must contain 1..8388608 bytes");
     }
-
-    std::string data(static_cast<std::size_t>(size), '\0');
-    stream.read(data.data(), static_cast<std::streamsize>(data.size()));
-    if (!stream || static_cast<std::size_t>(stream.gcount()) != data.size()) {
-        throw std::runtime_error("short read from score file: " + to_utf8(path));
+    const auto data = engrave::fs::read_file_string(path, ::k_max_score_bytes);
+    if (!data) {
+        throw std::runtime_error("cannot open score file: " + std::string(path.data(), path.size()));
     }
-    return data;
+    return std::string(data->data(), data->size());
 }
 
 std::uint64_t peak_working_set_bytes() {
@@ -219,8 +204,8 @@ int main(int argc, char **argv) {
 
     const std::string assets = argv[1];
     const std::string soundfont = argv[2];
-    const fs::path score_path = fs::u8path(argv[3]);
-    const fs::path output_path_value = fs::u8path(argv[4]);
+    const loia::String score_path(argv[3]);
+    const loia::String output_path_value(argv[4]);
 
     bool use_repeats_value = true;
     bool capture_midi = false;
@@ -252,13 +237,13 @@ int main(int argc, char **argv) {
         out.set("error", message);
         out.set("peakWorkingSetBytes", peak_working_set_bytes());
         out.set("peakWorkingSetMiB", peak_working_set_bytes() / (1024.0 * 1024.0));
-        std::cout << music::dump_json(Json(loia::move(out)), 2) << '\n';
+        std::cout << music::dump_json(Json(loia::move(out)), 2).c_str() << '\n';
         return 1;
     };
     try {
         out.set("assets", assets);
-        out.set("score", to_utf8(score_path));
-        out.set("output", to_utf8(output_path_value));
+        out.set("score", to_std(score_path));
+        out.set("output", to_std(output_path_value));
         out.set("repeats", use_repeats_value);
         out.set("excerptId", excerpt_id_value);
         loia::JsonArray mute_parts_json;
@@ -298,9 +283,11 @@ int main(int argc, char **argv) {
             // ':' and non-safe bytes, uri.cpp:117-154).
             const muse::Uri uri(to_std(music::engine_soundfont_uri(context.audio())));
             const std::string round_tripped = uri.to_local_file().to_std_string();
-            std::error_code ec;
-            const fs::path expected = fs::absolute(fs::u8path(soundfont), ec).lexically_normal();
-            soundfont_json.set("uriRoundTrip", !ec && fs::u8path(round_tripped).lexically_normal() == expected);
+            const auto expected = engrave::fs::absolute(loia::StrView(soundfont.data(), soundfont.size()));
+            soundfont_json.set("uriRoundTrip", expected.has_value() &&
+                                                   engrave::fs::path_equal(engrave::fs::lexically_normal(
+                                                                               loia::StrView(round_tripped.data(), round_tripped.size())),
+                                                                           engrave::fs::lexically_normal(*expected)));
         }
         out.set("soundfont", loia::move(soundfont_json));
 
@@ -315,7 +302,7 @@ int main(int argc, char **argv) {
 
         music::AudioRenderRequest request;
         request.format = parse_audio_format(audio_format);
-        request.output_path = loia::String(to_utf8(output_path_value));
+        request.output_path = output_path_value;
         request.excerpt_id = excerpt_id_value;
         request.use_repeats = use_repeats_value;
         request.tracks.resize(tracks.size());
@@ -375,6 +362,6 @@ int main(int argc, char **argv) {
     }
 
     const Json out_json(loia::move(out));
-    std::cout << music::dump_json(out_json, 2) << '\n';
+    std::cout << music::dump_json(out_json, 2).c_str() << '\n';
     return music::json_as<bool>(out_json["ok"]) ? 0 : 1;
 }

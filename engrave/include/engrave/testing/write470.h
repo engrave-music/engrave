@@ -1,12 +1,12 @@
 #pragma once
 
-#include <loia/traits.h>
+#include <loia/types.h>
 
 namespace engrave::testing {
 // Diagnostic seam only: query on the capture callback's owner thread. Does not
 // call client code or change conversion. Zero outside the indicated phase.
 struct Write470Progress {
-    enum class Stage { NONE, CONVERTING, SERIALIZING };
+    enum struct Stage { NONE, CONVERTING, SERIALIZING };
     Stage stage = Stage::NONE;
     loia::u64 units = 0;
     loia::u64 working_bytes = 0;

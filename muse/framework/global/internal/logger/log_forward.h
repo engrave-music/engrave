@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
+#include <loia/str_view.h>
+
 #include "logstream.h"
 
 namespace kors::logger {
@@ -29,20 +31,19 @@ enum class Level { Off, Normal, Debug, Full };
 enum class Color { None, Black, Red, Green, Yellow, Blue, Magenta, Cyan, White };
 bool enabled(Level level);
 
-class LogInput {
-public:
+struct LogInput {
     LogInput(loia::StrView type, loia::StrView tag, Color);
     ~LogInput();
     LogInput(const LogInput &) = delete;
     LogInput &operator=(const LogInput &) = delete;
 
-    Stream &stream() { return m_stream; }
+    Stream &stream() { return stream_; }
 
     Stream &stream(const char *format, ...);
 
 private:
-    loia::StrView m_type;
-    loia::StrView m_tag;
-    Stream m_stream;
+    loia::StrView type_;
+    loia::StrView tag_;
+    Stream stream_;
 };
 } // namespace kors::logger

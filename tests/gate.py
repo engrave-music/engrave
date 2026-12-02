@@ -349,15 +349,44 @@ def main():
     if a.goldens_only:
         return _compare_goldens(a, sources, platform, suffix, run, start)
 
-    forbidden = re.compile(
-        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|"
-        r'#\s*include\s*[<"](?:muse/|framework/|engraving/|nlohmann/|glaze/|loia/(?:json|reflect|json_reflect)\.h)'
+    forbidden_tokens = re.compile(
+        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::function\b"
     )
+    include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
+    allowed_system_includes = frozenset(
+        {
+            "compare",
+            "cstdio",
+            "system_error",
+            "tuple",
+            "variant",
+            "loia/box.h",
+            "loia/expected.h",
+            "loia/fn.h",
+            "loia/optional.h",
+            "loia/span.h",
+            "loia/str_view.h",
+            "loia/string.h",
+            "loia/types.h",
+            "loia/utility.h",
+            "loia/vec.h",
+        }
+    )
+    win32_bridge_includes = frozenset({"string", "string_view"})
 
     def check_headers():
-        for header in (a.engine_source / "engrave/include/engrave").rglob("*.h"):
-            if forbidden.search(header.read_text(encoding="utf-8")):
-                raise RuntimeError(f"public header leak: {header}")
+        public_root = a.engine_source / "engrave/include/engrave"
+        for header in sorted(public_root.rglob("*.h")):
+            text = header.read_text(encoding="utf-8")
+            token_match = forbidden_tokens.search(text)
+            if token_match:
+                raise RuntimeError(f"public header leak in {header}: forbidden token {token_match.group(0)!r}")
+            rel = header.relative_to(public_root).as_posix()
+            allowed = allowed_system_includes | (win32_bridge_includes if rel == "fs_win32.h" else frozenset())
+            for inc_match in include_directive.finditer(text):
+                delim, target = inc_match.group(1), inc_match.group(2)
+                if delim != "<" or (not target.startswith("engrave/") and target not in allowed):
+                    raise RuntimeError(f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}")
 
     run_check("header_scan", check_headers)
     asset = "--assets=" + str(a.assets)

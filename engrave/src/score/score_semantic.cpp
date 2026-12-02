@@ -75,7 +75,7 @@ std::string fraction(const Fraction &f) {
     return std::string(s.data(), s.size());
 }
 
-// Same names as the MSCX grace tags parsed by scripts/test_roundtrip.py.
+// Same names as the MSCX grace tags parsed by tests/integration/test_roundtrip.py.
 const char *grace_kind(NoteType type) {
     switch (type) {
         case NoteType::NORMAL: return "none";

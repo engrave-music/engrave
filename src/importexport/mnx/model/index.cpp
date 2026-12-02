@@ -3,48 +3,49 @@
 // Patterson), restated over the generated model; see docs/mnx.md.
 #include "index.h"
 
-#include <algorithm>
-#include <cstdlib>
-#include <utility>
+#include <variant>
 
+#include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "global/hashmap.h"
 #include "music.h"
 
 namespace mu::iex::mnxio::model {
 
-const EventEntry *Index::find_event(std::string_view id) const {
+const EventEntry *Index::find_event(loia::StrView id) const {
     const auto it = event_ids.find(id);
     return it == event_ids.end() ? nullptr : &events[it->second];
 }
 
-const NoteEntry<Note> *Index::find_note(std::string_view id) const {
+const NoteEntry<Note> *Index::find_note(loia::StrView id) const {
     const auto it = note_ids.find(id);
     return it == note_ids.end() ? nullptr : &notes[it->second];
 }
 
-const NoteEntry<KitNote> *Index::find_kit_note(std::string_view id) const {
+const NoteEntry<KitNote> *Index::find_kit_note(loia::StrView id) const {
     const auto it = kit_note_ids.find(id);
     return it == kit_note_ids.end() ? nullptr : &kit_notes[it->second];
 }
 
-std::optional<std::uint32_t> Index::find_measure(std::string_view id) const {
+loia::Optional<loia::u32> Index::find_measure(loia::StrView id) const {
     const auto it = measure_ids.find(id);
-    return it == measure_ids.end() ? std::nullopt : std::optional(it->second);
+    return it == measure_ids.end() ? loia::nullopt : loia::Optional<loia::u32>(it->second);
 }
 
-std::optional<std::uint32_t> Index::find_part(std::string_view id) const {
+loia::Optional<loia::u32> Index::find_part(loia::StrView id) const {
     const auto it = part_ids.find(id);
-    return it == part_ids.end() ? std::nullopt : std::optional(it->second);
+    return it == part_ids.end() ? loia::nullopt : loia::Optional<loia::u32>(it->second);
 }
 
-std::optional<std::uint32_t> Index::find_layout(std::string_view id) const {
+loia::Optional<loia::u32> Index::find_layout(loia::StrView id) const {
     const auto it = layout_ids.find(id);
-    return it == layout_ids.end() ? std::nullopt : std::optional(it->second);
+    return it == layout_ids.end() ? loia::nullopt : loia::Optional<loia::u32>(it->second);
 }
 
-const BeamEntry *Index::find_beam(std::string_view event_id) const {
+const BeamEntry *Index::find_beam(loia::StrView event_id) const {
     const auto it = beams.find(event_id);
     return it == beams.end() ? nullptr : &it->second;
 }
@@ -62,17 +63,17 @@ int compare(const Position &lhs, const Position &rhs, bool rhs_includes_trailing
     return *l < *r ? -1 : 1;
 }
 
-const Time *current_time(const Root &root, const Index &index, std::uint32_t measure) {
+const Time *current_time(const Root &root, const Index &index, loia::u32 measure) {
     const auto from = index.time_from[measure];
     return from ? &*root.global.measures[*from].time : nullptr;
 }
 
-const Key *current_key(const Root &root, const Index &index, std::uint32_t measure) {
+const Key *current_key(const Root &root, const Index &index, loia::u32 measure) {
     const auto from = index.key_from[measure];
     return from ? &*root.global.measures[*from].key : nullptr;
 }
 
-Rational measure_length(const Root &root, const Index &index, std::uint32_t measure) {
+Rational measure_length(const Root &root, const Index &index, loia::u32 measure) {
     const Time *time = current_time(root, index, measure);
     return time ? duration_of(*time) : Rational(1);
 }
@@ -92,14 +93,14 @@ constexpr int max_time_count = 1024;
 constexpr int max_measure_number = 1 << 20;
 constexpr int max_staff_position = 1024;
 // The length of a score in whole notes; MuseScore ticks (1920 per whole note) must fit an int.
-constexpr std::int64_t max_score_length = 1000000;
+constexpr loia::i64 max_score_length = 1000000;
 
 // |value| > limit, without std::abs (which overflows for INT_MIN).
 constexpr bool beyond(int value, int limit) { return value < -limit || value > limit; }
 
 // A JSON pointer token for an object key (RFC 6901 escaping).
-std::string key_token(std::string_view key) {
-    std::string out;
+loia::String key_token(loia::StrView key) {
+    loia::String out;
     for (const char c : key) {
         if (c == '~')
             out += "~0";
@@ -111,145 +112,136 @@ std::string key_token(std::string_view key) {
     return out;
 }
 
-template <class... Args>
-std::string fmt_std(loia::FormatString<loia::type_identity_t<Args>...> fmt, const Args &...args) {
-    const loia::String s = loia::format(fmt, args...);
-    return std::string(s.data(), s.size());
-}
+loia::String at(loia::StrView base, loia::StrView key) { return loia::format("{}/{}", base, key); }
 
-std::string at(std::string_view base, std::string_view key) { return fmt_std("{}/{}", base, key); }
-
-std::string at(std::string_view base, std::string_view key, std::size_t i) { return fmt_std("{}/{}/{}", base, key, i); }
+loia::String at(loia::StrView base, loia::StrView key, loia::usize i) { return loia::format("{}/{}/{}", base, key, i); }
 
 template <class C>
-const C &items(const std::optional<C> &list) {
+const C &items(const loia::Optional<C> &list) {
     static const C empty;
     return list ? *list : empty;
 }
 
 template <class T>
-std::string id_or(const T &object, std::string_view fallback = "<no-id>") {
-    return object.id ? std::string(*object.id) : std::string(fallback);
+loia::StrView id_or(const T &object, loia::StrView fallback = "<no-id>") {
+    return object.id ? object.id->view() : fallback;
 }
 
 struct OttavaSpan {
     int staff = 1;
-    std::optional<std::string> voice;
+    loia::Optional<loia::String> voice;
     Position start;
     Position end;
     int value = 0;
     bool ends_at_measure_end = false;
 };
 
-struct PendingGrace {
-    std::uint32_t event;
-};
-
 struct Builder {
     Builder(const Root &root, const IndexOptions &options) : root_(root), options_(options) {}
 
-    std::expected<Indexed, std::vector<Diagnostic>> run() {
+    loia::Expected<Indexed, loia::Vec<Diagnostic>> run() {
         index_measures();
         {
             Rational length;
-            for (std::uint32_t m = 0; m < root_.global.measures.size() && length.is_bounded(); ++m)
-                length += measure_length(root_, index_, m);
+            for (loia::u32 m = 0; m < root_.global.measures.size() && length.is_bounded(); ++m) length += measure_length(root_, index_, m);
             if (length > Rational(max_score_length))
-                error("/global/measures", fmt_std("The score is longer than {} whole notes.", max_score_length));
+                error("/global/measures", loia::format("The score is longer than {} whole notes.", max_score_length));
         }
         index_lyric_lines();
-        for (std::uint32_t p = 0; p < root_.parts.size(); ++p) index_part(p);
+        for (loia::u32 p = 0; p < root_.parts.size(); ++p) index_part(p);
         index_layouts();
         if (index_.lyric_line_order.empty()) {
-            std::ranges::sort(found_lyric_lines_);
-            const auto duplicates = std::ranges::unique(found_lyric_lines_);
-            found_lyric_lines_.erase(duplicates.begin(), duplicates.end());
-            index_.lyric_line_order = std::move(found_lyric_lines_);
+            loia::sort(found_lyric_lines_.begin(), found_lyric_lines_.end());
+            auto *last = loia::unique(found_lyric_lines_.begin(), found_lyric_lines_.end());
+            found_lyric_lines_.erase(last, found_lyric_lines_.end());
+            index_.lyric_line_order = loia::move(found_lyric_lines_);
         }
-        for (std::uint32_t p = 0; p < root_.parts.size(); ++p) index_ottavas(p);
+        for (loia::u32 p = 0; p < root_.parts.size(); ++p) index_ottavas(p);
 
         validate_global();
-        for (std::uint32_t p = 0; p < root_.parts.size(); ++p) validate_part(p);
+        for (loia::u32 p = 0; p < root_.parts.size(); ++p) validate_part(p);
         validate_events();
         validate_layouts();
         validate_scores();
 
-        const bool failed = std::ranges::any_of(diagnostics_, [](const Diagnostic &d) { return d.severity == Severity::ERROR; });
-        if (failed) return std::unexpected(std::move(diagnostics_));
-        return Indexed{std::move(index_), std::move(diagnostics_)};
+        const bool failed =
+            loia::any_of(diagnostics_.begin(), diagnostics_.end(), [](const Diagnostic &d) { return d.severity == Severity::ERROR; });
+        if (failed) return loia::Unexpected(loia::move(diagnostics_));
+        return Indexed{loia::move(index_), loia::move(diagnostics_)};
     }
 
 private:
     const Root &root_;
     const IndexOptions &options_;
     Index index_;
-    std::vector<Diagnostic> diagnostics_;
-    IdMap<std::string> all_ids_; // every id, to the pointer of its first definition
-    std::vector<std::string> found_lyric_lines_;
-    std::vector<std::uint32_t> part_measure_count_; // part measures that have a global measure
+    loia::Vec<Diagnostic> diagnostics_;
+    IdMap<loia::String> all_ids_; // every id, to the pointer of its first definition
+    loia::Vec<loia::String> found_lyric_lines_;
+    loia::Vec<loia::u32> part_measure_count_; // part measures that have a global measure
 
-    void error(std::string pointer, std::string message) {
-        diagnostics_.push_back({Severity::ERROR, std::move(pointer), std::move(message)});
+    void error(loia::String pointer, loia::String message) {
+        diagnostics_.push_back({Severity::ERROR, loia::move(pointer), loia::move(message)});
     }
 
-    void warning(std::string pointer, std::string message) {
-        diagnostics_.push_back({Severity::WARNING, std::move(pointer), std::move(message)});
+    void warning(loia::String pointer, loia::String message) {
+        diagnostics_.push_back({Severity::WARNING, loia::move(pointer), loia::move(message)});
     }
 
     // Records an id; a second definition is an error. Returns whether it was new.
-    bool add_id(const std::optional<Id> &id, const std::string &pointer) {
+    bool add_id(const loia::Optional<Id> &id, const loia::String &pointer) {
         if (!id) return false;
-        const auto [it, added] = all_ids_.try_emplace(*id, pointer);
-        if (!added) error(pointer, fmt_std("ID \"{}\" already exists at {}", std::string(*id), it->second));
+        const auto [it, added] = all_ids_.try_emplace(id->str(), pointer);
+        if (!added) error(pointer, loia::format("ID \"{}\" already exists at {}", *id, it->second));
         return added;
     }
 
     // A JSON object read as key/value pairs; MNX gives each key one meaning, so a repeat is an error.
     template <class T>
-    void check_unique_keys(const std::optional<OrderedMap<T>> &map, const std::string &pointer) {
+    void check_unique_keys(const loia::Optional<OrderedMap<T>> &map, const loia::String &pointer) {
         if (!map) return;
-        muse::HashSet<std::string_view> keys;
+        muse::HashSet<loia::StrView> keys;
         for (const auto &[key, _] : *map)
-            if (!keys.insert(key).second) error(at(pointer, key_token(key)), fmt_std("Key \"{}\" appears more than once.", key));
+            if (!keys.insert(key.view()).second)
+                error(at(pointer, key_token(key)), loia::format("Key \"{}\" appears more than once.", key));
     }
 
-    void check_fraction(const Fraction &fraction, const std::string &pointer) {
+    void check_fraction(const Fraction &fraction, const loia::String &pointer) {
         if (fraction.denominator <= 0 || fraction.numerator < 0)
-            error(pointer, fmt_std("Fraction [{}, {}] must have a non-negative numerator and a positive denominator.", fraction.numerator,
-                                   fraction.denominator));
+            error(pointer, loia::format("Fraction [{}, {}] must have a non-negative numerator and a positive denominator.",
+                                        fraction.numerator, fraction.denominator));
         else if (fraction.denominator > max_denominator || fraction.numerator > max_numerator)
-            error(pointer, fmt_std("Fraction [{}, {}] is too fine or too large.", fraction.numerator, fraction.denominator));
+            error(pointer, loia::format("Fraction [{}, {}] is too fine or too large.", fraction.numerator, fraction.denominator));
     }
 
     // Position fractions are checked here, so a valid position converts to a Rational safely.
-    bool check_position(const RhythmicPosition &position, const std::string &pointer) {
+    bool check_position(const RhythmicPosition &position, const loia::String &pointer) {
         check_fraction(position.fraction, at(pointer, "fraction"));
         if (position.grace_index && *position.grace_index < 0) error(at(pointer, "graceIndex"), "Grace index must not be negative.");
         return position.fraction.denominator > 0 && position.fraction.numerator >= 0;
     }
 
-    bool check_note_value(const NoteValue &value, const std::string &pointer) {
+    bool check_note_value(const NoteValue &value, const loia::String &pointer) {
         const int dots = value.dots_or_default();
         if (dots < 0 || dots > max_dots) {
-            error(at(pointer, "dots"), fmt_std("A note value may have 0 to {} dots, not {}.", max_dots, dots));
+            error(at(pointer, "dots"), loia::format("A note value may have 0 to {} dots, not {}.", max_dots, dots));
             return false;
         }
         return true;
     }
 
-    bool check_quantity(const NoteValueQuantity &quantity, const std::string &pointer) {
+    bool check_quantity(const NoteValueQuantity &quantity, const loia::String &pointer) {
         bool ok = check_note_value(quantity.duration, at(pointer, "duration"));
         if (quantity.multiple < 1) {
-            error(at(pointer, "multiple"), fmt_std("A note value quantity needs a positive multiple, not {}.", quantity.multiple));
+            error(at(pointer, "multiple"), loia::format("A note value quantity needs a positive multiple, not {}.", quantity.multiple));
             ok = false;
         }
         return ok;
     }
 
-    std::optional<Position> position_in(std::uint32_t measure, const RhythmicPosition &position, bool respect_grace) {
-        if (position.fraction.denominator <= 0) return std::nullopt;
-        Position out{measure, Rational(position.fraction), std::nullopt};
-        if (respect_grace && position.grace_index) out.grace_index = static_cast<std::uint32_t>(*position.grace_index);
+    loia::Optional<Position> position_in(loia::u32 measure, const RhythmicPosition &position, bool respect_grace) {
+        if (position.fraction.denominator <= 0) return loia::nullopt;
+        Position out{measure, Rational(position.fraction), loia::nullopt};
+        if (respect_grace && position.grace_index) out.grace_index = static_cast<loia::u32>(*position.grace_index);
         return out;
     }
 
@@ -257,44 +249,44 @@ private:
         const auto &measures = root_.global.measures;
         index_.time_from.resize(measures.size());
         index_.key_from.resize(measures.size());
-        std::optional<std::uint32_t> time;
-        std::optional<std::uint32_t> key;
-        for (std::uint32_t m = 0; m < measures.size(); ++m) {
+        loia::Optional<loia::u32> time;
+        loia::Optional<loia::u32> key;
+        for (loia::u32 m = 0; m < measures.size(); ++m) {
             const auto &measure = measures[m];
-            const std::string pointer = at("/global", "measures", m);
-            if (add_id(measure.id, pointer)) index_.measure_ids.emplace(*measure.id, m);
+            const loia::String pointer = at("/global", "measures", m);
+            if (add_id(measure.id, pointer)) index_.measure_ids.emplace(measure.id->str(), m);
             if (measure.time) {
                 if (measure.time->count < 1 || measure.time->count > max_time_count)
                     error(at(pointer, "time/count"),
-                          fmt_std("A time signature count is 1 to {}, not {}.", max_time_count, measure.time->count));
+                          loia::format("A time signature count is 1 to {}, not {}.", max_time_count, measure.time->count));
                 else
                     time = m;
             }
             if (measure.key) {
                 key = m;
                 if (beyond(measure.key->fifths, max_fifths))
-                    error(at(pointer, "key/fifths"), fmt_std("A key has at most {} fifths, not {}.", max_fifths, measure.key->fifths));
+                    error(at(pointer, "key/fifths"), loia::format("A key has at most {} fifths, not {}.", max_fifths, measure.key->fifths));
             }
             if (measure.repeat_end && measure.repeat_end->times && *measure.repeat_end->times < 1)
                 error(at(pointer, "repeatEnd/times"), "A repeat is played at least once.");
             index_.time_from[m] = time;
             index_.key_from[m] = key;
             if (measure.number && (*measure.number < 0 || *measure.number > max_measure_number))
-                error(at(pointer, "number"), fmt_std("A measure number is 0 to {}.", max_measure_number));
-            for (std::size_t i = 0; i < items(measure.tempos).size(); ++i) {
+                error(at(pointer, "number"), loia::format("A measure number is 0 to {}.", max_measure_number));
+            for (loia::usize i = 0; i < items(measure.tempos).size(); ++i) {
                 const auto &tempo = (*measure.tempos)[i];
-                const std::string tempo_pointer = at(pointer, "tempos", i);
+                const loia::String tempo_pointer = at(pointer, "tempos", i);
                 if (tempo.location) check_position(*tempo.location, at(tempo_pointer, "location"));
-                if (tempo.bpm < 1) error(at(tempo_pointer, "bpm"), fmt_std("A tempo needs a positive bpm, not {}.", tempo.bpm));
+                if (tempo.bpm < 1) error(at(tempo_pointer, "bpm"), loia::format("A tempo needs a positive bpm, not {}.", tempo.bpm));
                 check_note_value(tempo.value, at(tempo_pointer, "value"));
             }
             if (measure.fine) check_position(measure.fine->location, at(pointer, "fine/location"));
             if (measure.jump) check_position(measure.jump->location, at(pointer, "jump/location"));
             if (measure.segno) check_position(measure.segno->location, at(pointer, "segno/location"));
             if (measure.ending &&
-                (measure.ending->duration < 1 || m + static_cast<std::size_t>(measure.ending->duration) > measures.size()))
-                error(at(pointer, "ending/duration"), fmt_std("An ending of {} measures does not fit in the remaining {} measures.",
-                                                              measure.ending->duration, measures.size() - m));
+                (measure.ending->duration < 1 || m + static_cast<loia::usize>(measure.ending->duration) > measures.size()))
+                error(at(pointer, "ending/duration"), loia::format("An ending of {} measures does not fit in the remaining {} measures.",
+                                                                   measure.ending->duration, measures.size() - m));
         }
     }
 
@@ -306,24 +298,24 @@ private:
     // Walks one sequence's content, indexing its events and notes with their timing (mnxdom's
     // walkSequenceContent semantics) and checking the durations of tuplets and tremolos.
     struct Walk {
-        std::uint32_t part;
-        std::uint32_t measure;
-        std::uint32_t sequence;
+        loia::u32 part;
+        loia::u32 measure;
+        loia::u32 sequence;
         int staff;
-        std::optional<std::string> voice;
-        std::vector<std::uint32_t> pending_grace;
+        loia::Optional<loia::String> voice;
+        loia::Vec<loia::u32> pending_grace;
         bool out_of_range = false;
     };
 
     void flush_grace(Walk &walk) {
-        std::uint32_t grace_index = 1;
-        for (auto it = walk.pending_grace.rbegin(); it != walk.pending_grace.rend(); ++it) index_.events[*it].grace_index = grace_index++;
+        loia::u32 grace_index = 1;
+        for (loia::usize i = walk.pending_grace.size(); i > 0; --i) index_.events[walk.pending_grace[i - 1]].grace_index = grace_index++;
         walk.pending_grace.clear();
     }
 
     // A computed duration or position, if it is bounded (see Rational). Otherwise the sequence is
     // reported once and the value replaced by zero, so later arithmetic stays defined.
-    Rational bounded(Walk &walk, const Rational &value, const std::string &pointer) {
+    Rational bounded(Walk &walk, const Rational &value, const loia::String &pointer) {
         if (value.is_bounded()) return value;
         if (!walk.out_of_range) error(pointer, "Durations or positions in this sequence are too large to represent.");
         walk.out_of_range = true;
@@ -331,14 +323,14 @@ private:
     }
 
     // The length of an event's note value, if it is valid (an invalid one is reported).
-    std::optional<Rational> note_length(const Event &event, const std::string &pointer) {
-        if (!check_note_value(event.duration, at(pointer, "duration"))) return std::nullopt;
+    loia::Optional<Rational> note_length(const Event &event, const loia::String &pointer) {
+        if (!check_note_value(event.duration, at(pointer, "duration"))) return loia::nullopt;
         return duration_of(event.duration);
     }
 
-    void index_event(Walk &walk, const Event &event, const std::string &pointer, EventContainer container, Rational start,
+    void index_event(Walk &walk, const Event &event, const loia::String &pointer, EventContainer container, Rational start,
                      Rational duration) {
-        const auto entry_index = static_cast<std::uint32_t>(index_.events.size());
+        const auto entry_index = static_cast<loia::u32>(index_.events.size());
         EventEntry entry;
         entry.event = &event;
         entry.part = walk.part;
@@ -348,20 +340,20 @@ private:
         entry.start = start;
         entry.duration = duration;
         entry.pointer = pointer;
-        index_.events.push_back(std::move(entry));
+        index_.events.push_back(loia::move(entry));
         index_.event_of.emplace(&event, entry_index);
-        if (add_id(event.id, pointer)) index_.event_ids.emplace(*event.id, entry_index);
+        if (add_id(event.id, pointer)) index_.event_ids.emplace(event.id->str(), entry_index);
         const auto &notes = items(event.notes);
-        for (std::uint32_t n = 0; n < notes.size(); ++n) {
-            const auto note_index = static_cast<std::uint32_t>(index_.notes.size());
+        for (loia::u32 n = 0; n < notes.size(); ++n) {
+            const auto note_index = static_cast<loia::u32>(index_.notes.size());
             index_.notes.push_back({&notes[n], entry_index, n});
-            if (add_id(notes[n].id, at(pointer, "notes", n))) index_.note_ids.emplace(*notes[n].id, note_index);
+            if (add_id(notes[n].id, at(pointer, "notes", n))) index_.note_ids.emplace(notes[n].id->str(), note_index);
         }
         const auto &kit_notes = items(event.kit_notes);
-        for (std::uint32_t n = 0; n < kit_notes.size(); ++n) {
-            const auto note_index = static_cast<std::uint32_t>(index_.kit_notes.size());
+        for (loia::u32 n = 0; n < kit_notes.size(); ++n) {
+            const auto note_index = static_cast<loia::u32>(index_.kit_notes.size());
             index_.kit_notes.push_back({&kit_notes[n], entry_index, n});
-            if (add_id(kit_notes[n].id, at(pointer, "kitNotes", n))) index_.kit_note_ids.emplace(*kit_notes[n].id, note_index);
+            if (add_id(kit_notes[n].id, at(pointer, "kitNotes", n))) index_.kit_note_ids.emplace(kit_notes[n].id->str(), note_index);
         }
         if (index_.lyric_line_order.empty() && event.lyrics) {
             for (const auto &[line, _] : items(event.lyrics->lines)) found_lyric_lines_.push_back(line);
@@ -375,26 +367,26 @@ private:
 
     // Returns the nominal (unscaled) length of the content, for duration checks. Every value it
     // computes is bounded (see bounded()).
-    Rational walk_content(Walk &walk, const std::vector<SequenceItem> &content, const std::string &pointer, EventContainer container,
+    Rational walk_content(Walk &walk, const std::vector<SequenceItem> &content, const loia::String &pointer, EventContainer container,
                           Rational &elapsed, Rational ratio) {
         Rational nominal;
-        for (std::size_t i = 0; i < content.size(); ++i) {
-            const std::string item_pointer = at(pointer, "content", i);
+        for (loia::usize i = 0; i < content.size(); ++i) {
+            const loia::String item_pointer = at(pointer, "content", i);
             std::visit(
                 [&]<class T>(const T &item) {
-                    if constexpr (std::is_same_v<T, Event>) {
+                    if constexpr (loia::is_same_v<T, Event>) {
                         const auto length = note_length(item, item_pointer);
                         const Rational duration = length ? bounded(walk, *length * ratio, item_pointer) : Rational();
                         index_event(walk, item, item_pointer, container, elapsed, duration);
                         elapsed = bounded(walk, elapsed + duration, item_pointer);
                         if (length) nominal = bounded(walk, nominal + *length, item_pointer);
-                    } else if constexpr (std::is_same_v<T, Grace>) {
-                        for (std::size_t e = 0; e < item.content.size(); ++e) {
-                            const std::string event_pointer = at(item_pointer, "content", e);
-                            std::ignore = note_length(item.content[e], event_pointer);
+                    } else if constexpr (loia::is_same_v<T, Grace>) {
+                        for (loia::usize e = 0; e < item.content.size(); ++e) {
+                            const loia::String event_pointer = at(item_pointer, "content", e);
+                            loia::ignore = note_length(item.content[e], event_pointer);
                             index_event(walk, item.content[e], event_pointer, EventContainer::GRACE, elapsed, Rational());
                         }
-                    } else if constexpr (std::is_same_v<T, Tuplet>) {
+                    } else if constexpr (loia::is_same_v<T, Tuplet>) {
                         const bool inner_ok = check_quantity(item.inner, at(item_pointer, "inner"));
                         const bool outer_ok = check_quantity(item.outer, at(item_pointer, "outer"));
                         if (item.staff) check_staff(walk.part, *item.staff, at(item_pointer, "staff"));
@@ -410,10 +402,10 @@ private:
                         else if (inner < inner_length)
                             error(item_pointer, "Entries in content array add up to less than the expected value.");
                         nominal = bounded(walk, nominal + outer_length, item_pointer);
-                    } else if constexpr (std::is_same_v<T, MultiNoteTremolo>) {
+                    } else if constexpr (loia::is_same_v<T, MultiNoteTremolo>) {
                         if (!check_quantity(item.outer, at(item_pointer, "outer"))) return;
                         const int multiple = item.outer.multiple;
-                        if (multiple < 2) error(item_pointer, fmt_std("Multi-note tremolo has {} events.", multiple));
+                        if (multiple < 2) error(item_pointer, loia::format("Multi-note tremolo has {} events.", multiple));
                         if (item.marks < 1) error(at(item_pointer, "marks"), "A tremolo needs at least one mark.");
                         if (item.individual_duration) check_note_value(*item.individual_duration, at(item_pointer, "individualDuration"));
                         const Rational start = elapsed;
@@ -421,9 +413,9 @@ private:
                         const Rational expected = bounded(walk, outer * Rational(multiple), item_pointer);
                         const Rational child_ratio = bounded(walk, ratio / Rational(multiple), item_pointer);
                         Rational inner;
-                        for (std::size_t e = 0; e < item.content.size(); ++e) {
+                        for (loia::usize e = 0; e < item.content.size(); ++e) {
                             const auto &event = item.content[e];
-                            const std::string event_pointer = at(item_pointer, "content", e);
+                            const loia::String event_pointer = at(item_pointer, "content", e);
                             const auto length = note_length(event, event_pointer);
                             const Rational duration = length ? bounded(walk, *length * child_ratio, event_pointer) : Rational();
                             index_event(walk, event, event_pointer, EventContainer::TREMOLO, elapsed, duration);
@@ -437,7 +429,7 @@ private:
                         // The tremolo always spans its outer value, whatever its events add up to.
                         elapsed = bounded(walk, start + bounded(walk, outer * ratio, item_pointer), item_pointer);
                         nominal = bounded(walk, nominal + outer, item_pointer);
-                    } else if constexpr (std::is_same_v<T, Space>) {
+                    } else if constexpr (loia::is_same_v<T, Space>) {
                         check_fraction(item.duration, at(item_pointer, "duration"));
                         if (item.duration.denominator <= 0 || item.duration.numerator < 0) return;
                         elapsed = bounded(walk, elapsed + bounded(walk, Rational(item.duration) * ratio, item_pointer), item_pointer);
@@ -449,29 +441,29 @@ private:
         return nominal;
     }
 
-    bool check_staff(std::uint32_t part, int staff, const std::string &pointer) {
+    bool check_staff(loia::u32 part, int staff, const loia::String &pointer) {
         const int staves = root_.parts[part].staves_or_default();
         if (staff < 1 || staff > staves) {
-            error(pointer, fmt_std("Staff {} does not exist in part {} ({} staves).", staff, id_or(root_.parts[part]), staves));
+            error(pointer, loia::format("Staff {} does not exist in part {} ({} staves).", staff, id_or(root_.parts[part]), staves));
             return false;
         }
         return true;
     }
 
-    void index_part(std::uint32_t p) {
+    void index_part(loia::u32 p) {
         const auto &part = root_.parts[p];
-        const std::string pointer = at("", "parts", p);
-        if (add_id(part.id, pointer)) index_.part_ids.emplace(*part.id, p);
+        const loia::String pointer = at("", "parts", p);
+        if (add_id(part.id, pointer)) index_.part_ids.emplace(part.id->str(), p);
         // Part measures beyond the global measures have no time or position; validate_part
         // reports them, and nothing below them is indexed.
-        const auto measures = static_cast<std::uint32_t>(std::min(part.measures.size(), root_.global.measures.size()));
+        const auto measures = static_cast<loia::u32>(loia::min(part.measures.size(), root_.global.measures.size()));
         part_measure_count_.push_back(measures);
-        for (std::uint32_t m = 0; m < measures; ++m) {
+        for (loia::u32 m = 0; m < measures; ++m) {
             const auto &measure = part.measures[m];
-            const std::string measure_pointer = at(pointer, "measures", m);
-            for (std::uint32_t s = 0; s < measure.sequences.size(); ++s) {
+            const loia::String measure_pointer = at(pointer, "measures", m);
+            for (loia::u32 s = 0; s < measure.sequences.size(); ++s) {
                 const auto &sequence = measure.sequences[s];
-                const std::string sequence_pointer = at(measure_pointer, "sequences", s);
+                const loia::String sequence_pointer = at(measure_pointer, "sequences", s);
                 Walk walk{p, m, s, sequence.staff_or_default(), sequence.voice, {}, false};
                 Rational elapsed;
                 if (sequence.full_measure) elapsed = measure_length(root_, index_, m);
@@ -485,19 +477,19 @@ private:
         }
     }
 
-    void index_beams(const PartMeasure &measure, const std::string &pointer) {
+    void index_beams(const PartMeasure &measure, const loia::String &pointer) {
         const auto &beams = items(measure.beams);
-        for (std::size_t b = 0; b < beams.size(); ++b) {
+        for (loia::usize b = 0; b < beams.size(); ++b) {
             const auto &beam = beams[b];
             for (const auto &event : beam.events) {
-                const auto [it, added] = index_.beams.try_emplace(event, BeamEntry{&beam, 0});
-                if (!added) error(at(pointer, "beams", b), fmt_std("ID \"{}\" already exists in another beam.", std::string(event)));
+                const auto [it, added] = index_.beams.try_emplace(event.str(), BeamEntry{&beam, 0});
+                if (!added) error(at(pointer, "beams", b), loia::format("ID \"{}\" already exists in another beam.", event));
             }
             // validate_beams reports a sub-beam event that is not in its parent beam.
             const auto walk_levels = [&](const auto &self, const Beam &level_beam, int level) -> void {
                 if (!level_beam.events.empty()) {
                     if (const auto it = index_.beams.find(level_beam.events.front()); it != index_.beams.end())
-                        it->second.start_level = it->second.start_level == 0 ? level : std::min(it->second.start_level, level);
+                        it->second.start_level = it->second.start_level == 0 ? level : loia::min(it->second.start_level, level);
                 }
                 for (const auto &child : items(level_beam.beams)) self(self, child, level + 1);
             };
@@ -507,24 +499,24 @@ private:
 
     void index_layouts() {
         const auto &layouts = items(root_.layouts);
-        for (std::uint32_t l = 0; l < layouts.size(); ++l)
-            if (add_id(layouts[l].id, at("", "layouts", l))) index_.layout_ids.emplace(*layouts[l].id, l);
+        for (loia::u32 l = 0; l < layouts.size(); ++l)
+            if (add_id(layouts[l].id, at("", "layouts", l))) index_.layout_ids.emplace(layouts[l].id->str(), l);
     }
 
-    void index_ottavas(std::uint32_t p) {
+    void index_ottavas(loia::u32 p) {
         const auto &part = root_.parts[p];
-        std::vector<OttavaSpan> spans;
-        for (std::uint32_t m = 0; m < part_measure_count_[p]; ++m) {
+        loia::Vec<OttavaSpan> spans;
+        for (loia::u32 m = 0; m < part_measure_count_[p]; ++m) {
             const auto &ottavas = items(part.measures[m].ottavas);
-            for (std::size_t o = 0; o < ottavas.size(); ++o) {
+            for (loia::usize o = 0; o < ottavas.size(); ++o) {
                 const auto &ottava = ottavas[o];
-                const std::string pointer = at(at("", "parts", p), "measures", m) + fmt_std("/ottavas/{}", o);
+                const loia::String pointer = loia::format("{}/ottavas/{}", at(at("", "parts", p), "measures", m), o);
                 if (ottava.staff) check_staff(p, *ottava.staff, at(pointer, "staff"));
                 const bool start_ok = check_position(ottava.position, at(pointer, "position"));
                 const bool end_ok = check_position(ottava.end.position, at(pointer, "end/position"));
                 const auto end_measure = index_.find_measure(ottava.end.measure);
                 if (!end_measure) {
-                    error(at(pointer, "end/measure"), fmt_std("ID \"{}\" is not a global measure.", std::string(ottava.end.measure)));
+                    error(at(pointer, "end/measure"), loia::format("ID \"{}\" is not a global measure.", ottava.end.measure));
                     continue;
                 }
                 if (!start_ok || !end_ok) continue;
@@ -539,7 +531,7 @@ private:
                 span.end = *position_in(*end_measure, ottava.end.position, options_.ottavas_respect_grace_targets);
                 span.value = static_cast<int>(ottava.value);
                 span.ends_at_measure_end = span.end.fraction == measure_length(root_, index_, *end_measure);
-                spans.push_back(std::move(span));
+                spans.push_back(loia::move(span));
             }
         }
         if (spans.empty()) return;
@@ -547,7 +539,7 @@ private:
             if (entry.part != p) continue;
             const auto &sequence = part.measures[entry.measure].sequences[entry.sequence];
             const int staff = entry.event->staff.value_or(sequence.staff_or_default());
-            Position position{entry.measure, entry.start, std::nullopt};
+            Position position{entry.measure, entry.start, loia::nullopt};
             if (options_.ottavas_respect_grace_targets) position.grace_index = entry.grace_index;
             int total = 0;
             for (const auto &span : spans) {
@@ -563,12 +555,12 @@ private:
 
     void validate_global() {
         if (const auto &lyrics = root_.global.lyrics) {
-            muse::HashMap<std::string, std::string> lines;
+            muse::HashMap<loia::String, loia::String> lines;
             const auto &order = items(lyrics->line_order);
-            for (std::size_t i = 0; i < order.size(); ++i) {
-                const std::string pointer = at("/global/lyrics", "lineOrder", i);
+            for (loia::usize i = 0; i < order.size(); ++i) {
+                const loia::String pointer = at("/global/lyrics", "lineOrder", i);
                 if (const auto [it, added] = lines.try_emplace(order[i], pointer); !added)
-                    error(pointer, fmt_std("ID \"{}\" already exists at {}", order[i], it->second));
+                    error(pointer, loia::format("ID \"{}\" already exists at {}", order[i], it->second));
             }
             const auto &metadata = items(lyrics->line_metadata);
             if (lyrics->line_order) {
@@ -576,131 +568,134 @@ private:
                     error("/global/lyrics/lineMetadata", "Size of line metadata does not match size of line order.");
                 for (const auto &[line, _] : metadata)
                     if (!lines.contains(line))
-                        error(at("/global/lyrics/lineMetadata", key_token(line)), fmt_std("ID \"{}\" not found in line order", line));
+                        error(at("/global/lyrics/lineMetadata", key_token(line)), loia::format("ID \"{}\" not found in line order", line));
             }
         }
         check_unique_keys(root_.global.sounds, "/global/sounds");
         if (root_.global.lyrics) check_unique_keys(root_.global.lyrics->line_metadata, "/global/lyrics/lineMetadata");
         for (const auto &[sound_id, sound] : items(root_.global.sounds)) {
             if (sound.midi_number && (*sound.midi_number < 0 || *sound.midi_number > 127))
-                error(at("/global/sounds", key_token(sound_id)), fmt_std("Invalid midi number: {}", *sound.midi_number));
+                error(at("/global/sounds", key_token(sound_id)), loia::format("Invalid midi number: {}", *sound.midi_number));
         }
     }
 
-    void validate_measure_repeats(std::uint32_t p) {
+    void validate_measure_repeats(loia::u32 p) {
         // A repeat of N measures covers the N measures starting with the one declaring it.
         const auto &measures = root_.parts[p].measures;
-        std::size_t block_start = 0;
-        std::size_t block_end = 0;
-        for (std::size_t m = 0; m < measures.size(); ++m) {
+        loia::usize block_start = 0;
+        loia::usize block_end = 0;
+        for (loia::usize m = 0; m < measures.size(); ++m) {
             const auto &repeat = measures[m].measure_repeat;
             if (!repeat) continue;
-            const std::string pointer = at(at("", "parts", p), "measures", m) + "/measureRepeat";
+            const loia::String pointer = at(at("", "parts", p), "measures", m) + "/measureRepeat";
             if (m < block_end) {
-                error(pointer,
-                      fmt_std("Measure repeat at measure index {} is already covered by the measure repeat at index {}.", m, block_start));
+                error(pointer, loia::format("Measure repeat at measure index {} is already covered by the measure repeat at index {}.", m,
+                                            block_start));
                 continue;
             }
             if (repeat->number < 1) {
-                error(at(pointer, "number"), fmt_std("A measure repeat needs a positive count, not {}.", repeat->number));
+                error(at(pointer, "number"), loia::format("A measure repeat needs a positive count, not {}.", repeat->number));
                 continue;
             }
-            const auto count = static_cast<std::size_t>(repeat->number);
+            const auto count = static_cast<loia::usize>(repeat->number);
             block_start = m;
             block_end = m + count;
-            if (count > m) error(pointer, fmt_std("Measure repeat of {} measures reaches back before the start of the part.", count));
+            if (count > m) error(pointer, loia::format("Measure repeat of {} measures reaches back before the start of the part.", count));
             if (block_end > measures.size())
-                error(pointer, fmt_std("Measure repeat of {} measures extends past the end of the part.", count));
+                error(pointer, loia::format("Measure repeat of {} measures extends past the end of the part.", count));
         }
     }
 
-    void validate_part(std::uint32_t p) {
+    void validate_part(loia::u32 p) {
         const auto &part = root_.parts[p];
-        const std::string pointer = at("", "parts", p);
-        const std::size_t global_count = root_.global.measures.size();
+        const loia::String pointer = at("", "parts", p);
+        const loia::usize global_count = root_.global.measures.size();
         if (part.measures.size() != global_count)
-            error(pointer, fmt_std("Part contains a different number of measures ({}) than are defined globally ({}).",
-                                   part.measures.size(), global_count));
+            error(pointer, loia::format("Part contains a different number of measures ({}) than are defined globally ({}).",
+                                        part.measures.size(), global_count));
         const int staves = part.staves_or_default();
         if (staves < 1 || staves > max_staves)
-            error(at(pointer, "staves"), fmt_std("A part has 1 to {} staves, not {}.", max_staves, staves));
+            error(at(pointer, "staves"), loia::format("A part has 1 to {} staves, not {}.", max_staves, staves));
         check_unique_keys(part.kit, at(pointer, "kit"));
         for (const auto &[component_id, component] : items(part.kit)) {
             if (beyond(component.staff_position, max_staff_position))
                 error(at(at(at(pointer, "kit"), key_token(component_id)), "staffPosition"), "The staff position is out of range.");
             if (!component.sound) continue;
             const auto &sounds = items(root_.global.sounds);
-            const bool defined = std::ranges::any_of(sounds, [&](const auto &entry) { return entry.first == *component.sound; });
+            const bool defined =
+                loia::any_of(sounds.begin(), sounds.end(), [&](const auto &entry) { return entry.first == *component.sound; });
             if (!defined)
                 error(at(at(pointer, "kit"), key_token(component_id)),
-                      fmt_std("Sound ID {} is not defined in global.sounds.", std::string(*component.sound)));
+                      loia::format("Sound ID {} is not defined in global.sounds.", *component.sound));
         }
         if (const auto &transposition = part.transposition) {
             const auto &interval = transposition->interval;
             if (beyond(interval.staff_distance, max_interval_steps) || beyond(interval.half_steps, 2 * max_interval_steps))
                 error(at(pointer, "transposition/interval"), "The transposition interval is too large.");
             if (transposition->key_fifths_flip_at && beyond(*transposition->key_fifths_flip_at, max_fifths))
-                error(at(pointer, "transposition/keyFifthsFlipAt"), fmt_std("keyFifthsFlipAt is at most {} fifths.", max_fifths));
+                error(at(pointer, "transposition/keyFifthsFlipAt"), loia::format("keyFifthsFlipAt is at most {} fifths.", max_fifths));
         }
         if (!part.measures.empty() && !part.kit && staves >= 1 && staves <= max_staves) {
-            std::vector<bool> has_clef(static_cast<std::size_t>(staves) + 1, false);
+            auto has_clef = loia::Vec<bool>::filled(static_cast<loia::usize>(staves) + 1, false);
             for (const auto &clef : items(part.measures[0].clefs)) {
                 const int staff = clef.staff_or_default();
                 const bool at_start = !clef.position || (clef.position->fraction.numerator == 0 && clef.position->fraction.denominator > 0);
-                if (staff >= 1 && staff <= staves && at_start) has_clef[static_cast<std::size_t>(staff)] = true;
+                if (staff >= 1 && staff <= staves && at_start) has_clef[static_cast<loia::usize>(staff)] = true;
             }
             // The importer gives such a staff a default clef, so this does not block the import.
-            std::string missing;
+            loia::String missing;
             for (int staff = 1; staff <= staves; ++staff)
-                if (!has_clef[static_cast<std::size_t>(staff)]) missing += fmt_std("{}{}", missing.empty() ? "" : ", ", staff);
+                if (!has_clef[static_cast<loia::usize>(staff)]) missing += loia::format("{}{}", missing.empty() ? "" : ", ", staff);
             if (!missing.empty())
                 warning(at(pointer, "measures", 0),
-                        fmt_std("Missing clef at the beginning of staff {} in part {} (first measure).", missing, id_or(part)));
+                        loia::format("Missing clef at the beginning of staff {} in part {} (first measure).", missing, id_or(part)));
         }
         validate_measure_repeats(p);
-        for (std::uint32_t m = 0; m < part_measure_count_[p]; ++m) {
+        for (loia::u32 m = 0; m < part_measure_count_[p]; ++m) {
             const auto &measure = part.measures[m];
-            const std::string measure_pointer = at(pointer, "measures", m);
+            const loia::String measure_pointer = at(pointer, "measures", m);
             const auto &clefs = items(measure.clefs);
-            for (std::size_t c = 0; c < clefs.size(); ++c) {
-                const std::string clef_pointer = at(measure_pointer, "clefs", c);
+            for (loia::usize c = 0; c < clefs.size(); ++c) {
+                const loia::String clef_pointer = at(measure_pointer, "clefs", c);
                 check_staff(p, clefs[c].staff_or_default(), clef_pointer);
                 if (clefs[c].position) check_position(*clefs[c].position, at(clef_pointer, "position"));
             }
-            muse::HashMap<std::string, std::string> voices;
-            for (std::size_t s = 0; s < measure.sequences.size(); ++s) {
+            muse::HashMap<loia::String, loia::String> voices;
+            for (loia::usize s = 0; s < measure.sequences.size(); ++s) {
                 const auto &sequence = measure.sequences[s];
-                const std::string sequence_pointer = at(measure_pointer, "sequences", s);
+                const loia::String sequence_pointer = at(measure_pointer, "sequences", s);
                 check_staff(p, sequence.staff_or_default(), at(sequence_pointer, "staff"));
                 if (sequence.full_measure && sequence.full_measure->visual_duration)
                     check_note_value(*sequence.full_measure->visual_duration, at(sequence_pointer, "fullMeasure/visualDuration"));
                 if (sequence.full_measure && !sequence.content.empty())
-                    error(sequence_pointer, fmt_std("Sequence \"{}\" has full measure rest but content is not empty.", id_or(sequence)));
+                    error(sequence_pointer,
+                          loia::format("Sequence \"{}\" has full measure rest but content is not empty.", id_or(sequence)));
                 if (sequence.voice) {
                     if (sequence.voice->empty())
                         error(at(sequence_pointer, "voice"), "Sequence has an empty voice identifier.");
                     else if (const auto [it, added] = voices.try_emplace(*sequence.voice, sequence_pointer); !added)
-                        error(at(sequence_pointer, "voice"), fmt_std("Voice \"{}\" already exists at {}.", *sequence.voice, it->second));
+                        error(at(sequence_pointer, "voice"),
+                              loia::format("Voice \"{}\" already exists at {}.", *sequence.voice, it->second));
                 }
             }
             validate_beams(items(measure.beams), at(measure_pointer, "beams"), p, m, 1, nullptr);
             validate_dynamics(p, items(measure.dynamics), at(measure_pointer, "dynamics"));
             const auto &arpeggios = items(measure.arpeggios);
-            for (std::size_t a = 0; a < arpeggios.size(); ++a)
+            for (loia::usize a = 0; a < arpeggios.size(); ++a)
                 validate_arpeggio(p, m, arpeggios[a].position, arpeggios[a].span, arpeggios[a].direction_or_default(),
                                   at(measure_pointer, "arpeggios", a), "Arpeggio");
             const auto &non_arpeggios = items(measure.non_arpeggios);
-            for (std::size_t a = 0; a < non_arpeggios.size(); ++a)
-                validate_arpeggio(p, m, non_arpeggios[a].position, non_arpeggios[a].span, std::nullopt,
+            for (loia::usize a = 0; a < non_arpeggios.size(); ++a)
+                validate_arpeggio(p, m, non_arpeggios[a].position, non_arpeggios[a].span, loia::nullopt,
                                   at(measure_pointer, "nonArpeggios", a), "Non-arpeggio");
         }
     }
 
-    void validate_ties(const std::vector<Tie> &ties, const std::string &pointer, std::uint32_t part, const Event *owner, const Note *note,
+    void validate_ties(const loia::Vec<Tie> &ties, const loia::String &pointer, loia::u32 part, const Event *owner, const Note *note,
                        const KitNote *kit_note) {
-        for (std::size_t t = 0; t < ties.size(); ++t) {
+        for (loia::usize t = 0; t < ties.size(); ++t) {
             const auto &tie = ties[t];
-            const std::string tie_pointer = at(pointer, "ties", t);
+            const loia::String tie_pointer = at(pointer, "ties", t);
             if (!tie.target) {
                 if (!tie.lv_or_default())
                     error(tie_pointer, "Tie has neither a target nor is it an lv tie.");
@@ -712,7 +707,7 @@ private:
             if (note) {
                 const auto *target = index_.find_note(*tie.target);
                 if (!target) {
-                    error(at(tie_pointer, "target"), fmt_std("Tie points to non-existent target {}", std::string(*tie.target)));
+                    error(at(tie_pointer, "target"), loia::format("Tie points to non-existent target {}", *tie.target));
                     continue;
                 }
                 if (index_.events[target->event].part != part) error(tie_pointer, "Tie points to a note in a different part.");
@@ -721,7 +716,7 @@ private:
             } else {
                 const auto *target = index_.find_kit_note(*tie.target);
                 if (!target) {
-                    error(at(tie_pointer, "target"), fmt_std("Tie points to non-existent target {}", std::string(*tie.target)));
+                    error(at(tie_pointer, "target"), loia::format("Tie points to non-existent target {}", *tie.target));
                     continue;
                 }
                 if (index_.events[target->event].part != part) error(tie_pointer, "Tie points to a note in a different part.");
@@ -732,7 +727,7 @@ private:
     }
 
     void validate_events() {
-        muse::HashSet<std::string> lyric_lines;
+        muse::HashSet<loia::String> lyric_lines;
         if (root_.global.lyrics) {
             for (const auto &line : items(root_.global.lyrics->line_order)) lyric_lines.insert(line);
             if (!root_.global.lyrics->line_order)
@@ -743,38 +738,38 @@ private:
         for (const auto &entry : index_.events) {
             const Event &event = *entry.event;
             const auto &part = root_.parts[entry.part];
-            const std::string &pointer = entry.pointer;
+            const loia::String &pointer = entry.pointer;
             const bool has_notes = !items(event.notes).empty();
             const bool has_kit_notes = !items(event.kit_notes).empty();
             if (event.rest) {
-                if (has_notes) error(pointer, fmt_std("Event \"{}\" is a rest but also has notes.", id_or(event)));
+                if (has_notes) error(pointer, loia::format("Event \"{}\" is a rest but also has notes.", id_or(event)));
             } else if (!has_notes && !has_kit_notes) {
-                error(pointer, fmt_std("Event \"{}\" is neither a rest nor has notes.", id_or(event)));
+                error(pointer, loia::format("Event \"{}\" is neither a rest nor has notes.", id_or(event)));
             }
             if (event.staff) check_staff(entry.part, *event.staff, at(pointer, "staff"));
             const auto &notes = items(event.notes);
-            for (std::size_t n = 0; n < notes.size(); ++n) {
+            for (loia::usize n = 0; n < notes.size(); ++n) {
                 const auto &note = notes[n];
-                const std::string note_pointer = at(pointer, "notes", n);
+                const loia::String note_pointer = at(pointer, "notes", n);
                 const int alter = note.pitch.alter_or_default();
                 if (beyond(note.pitch.octave, max_octave))
-                    error(at(note_pointer, "pitch/octave"), fmt_std("Octave {} is out of range.", note.pitch.octave));
+                    error(at(note_pointer, "pitch/octave"), loia::format("Octave {} is out of range.", note.pitch.octave));
                 if (note.written && beyond(note.written->diatonic_delta_or_default(), max_diatonic_delta))
-                    error(at(note_pointer, "written/diatonicDelta"), fmt_std("diatonicDelta is at most {}.", max_diatonic_delta));
+                    error(at(note_pointer, "written/diatonicDelta"), loia::format("diatonicDelta is at most {}.", max_diatonic_delta));
                 if (alter < -3 || alter > 3)
                     error(at(note_pointer, "pitch/alter"),
-                          fmt_std("Note \"{}\" has alteration value {}. MNX files are limited to +/-3.", id_or(note), alter));
+                          loia::format("Note \"{}\" has alteration value {}. MNX files are limited to +/-3.", id_or(note), alter));
                 if (note.staff) check_staff(entry.part, *note.staff, at(note_pointer, "staff"));
                 validate_ties(items(note.ties), note_pointer, entry.part, &event, &note, nullptr);
             }
             const auto &kit_notes = items(event.kit_notes);
-            for (std::size_t n = 0; n < kit_notes.size(); ++n) {
+            for (loia::usize n = 0; n < kit_notes.size(); ++n) {
                 const auto &kit_note = kit_notes[n];
-                const std::string note_pointer = at(pointer, "kitNotes", n);
+                const loia::String note_pointer = at(pointer, "kitNotes", n);
                 const auto &kit = items(part.kit);
-                if (!std::ranges::any_of(kit, [&](const auto &component) { return component.first == kit_note.kit_component; }))
-                    error(note_pointer, fmt_std("Kit note has kit element {} that is not defined in the part's kit.",
-                                                std::string(kit_note.kit_component)));
+                if (!loia::any_of(kit.begin(), kit.end(), [&](const auto &component) { return component.first == kit_note.kit_component; }))
+                    error(note_pointer,
+                          loia::format("Kit note has kit element {} that is not defined in the part's kit.", kit_note.kit_component));
                 if (kit_note.staff) check_staff(entry.part, *kit_note.staff, at(note_pointer, "staff"));
                 validate_ties(items(kit_note.ties), note_pointer, entry.part, &event, nullptr, &kit_note);
             }
@@ -782,62 +777,62 @@ private:
             if (check_lyric_lines && event.lyrics) {
                 for (const auto &[line, _] : items(event.lyrics->lines))
                     if (!lyric_lines.contains(line))
-                        error(at(at(pointer, "lyrics/lines"), key_token(line)), fmt_std("ID \"{}\" not found in the lyric lines", line));
+                        error(at(at(pointer, "lyrics/lines"), key_token(line)),
+                              loia::format("ID \"{}\" not found in the lyric lines", line));
             }
             const auto &slurs = items(event.slurs);
-            for (std::size_t s = 0; s < slurs.size(); ++s) {
+            for (loia::usize s = 0; s < slurs.size(); ++s) {
                 const auto &slur = slurs[s];
-                const std::string slur_pointer = at(pointer, "slurs", s);
+                const loia::String slur_pointer = at(pointer, "slurs", s);
                 const auto *target = index_.find_event(slur.target);
                 if (!target)
-                    error(at(slur_pointer, "target"), fmt_std("Slur target \"{}\" is not an event.", std::string(slur.target)));
+                    error(at(slur_pointer, "target"), loia::format("Slur target \"{}\" is not an event.", slur.target));
                 else if (target->measure < entry.measure || (target->measure == entry.measure && target->start < entry.start))
                     error(at(slur_pointer, "target"), "A slur cannot end before it starts.");
                 if (slur.end_note) {
                     const auto *end = index_.find_note(*slur.end_note);
                     if (!target || !end || index_.events[end->event].event != target->event)
-                        error(slur_pointer,
-                              fmt_std("Slur contains end note \"{}\" that does not exist in target.", std::string(*slur.end_note)));
+                        error(slur_pointer, loia::format("Slur contains end note \"{}\" that does not exist in target.", *slur.end_note));
                 }
                 if (slur.start_note) {
                     const auto *start = index_.find_note(*slur.start_note);
                     if (!start || index_.events[start->event].event != &event)
-                        error(slur_pointer, fmt_std("Slur contains start note \"{}\" that does not exist in the containing event.",
-                                                    std::string(*slur.start_note)));
+                        error(slur_pointer, loia::format("Slur contains start note \"{}\" that does not exist in the containing event.",
+                                                         *slur.start_note));
                 }
             }
         }
     }
 
     // `parent` is the beam a level of sub-beams belongs to; its events must contain theirs.
-    void validate_beams(const std::vector<Beam> &beams, const std::string &pointer, std::uint32_t part, std::uint32_t measure, int depth,
+    void validate_beams(const std::vector<Beam> &beams, const loia::String &pointer, loia::u32 part, loia::u32 measure, int depth,
                         const Beam *parent) {
-        muse::HashSet<std::string> seen;
-        for (std::size_t b = 0; b < beams.size(); ++b) {
+        muse::HashSet<loia::String> seen;
+        for (loia::usize b = 0; b < beams.size(); ++b) {
             const auto &beam = beams[b];
-            const std::string beam_pointer = fmt_std("{}/{}", pointer, b);
+            const loia::String beam_pointer = loia::format("{}/{}", pointer, b);
             if (beam.events.empty()) {
                 error(beam_pointer, "Beam contains no events.");
                 continue;
             }
-            std::uint32_t current_measure = measure;
+            loia::u32 current_measure = measure;
             bool first = depth == 1;
-            std::optional<bool> grace_beam;
-            std::optional<std::string> voice;
+            loia::Optional<bool> grace_beam;
+            loia::Optional<loia::String> voice;
             Rational current_time;
             for (const auto &id : beam.events) {
-                if (!seen.insert(id).second) {
-                    error(beam_pointer, fmt_std("Event \"{}\" is duplicated in beam at depth {}.", std::string(id), depth));
+                if (!seen.insert(id.str()).second) {
+                    error(beam_pointer, loia::format("Event \"{}\" is duplicated in beam at depth {}.", id, depth));
                     continue;
                 }
                 const auto *entry = index_.find_event(id);
                 if (!entry) {
-                    error(beam_pointer, fmt_std("Beam event \"{}\" is not an event.", std::string(id)));
+                    error(beam_pointer, loia::format("Beam event \"{}\" is not an event.", id));
                     continue;
                 }
-                if (entry->part != part) error(beam_pointer, fmt_std("Beam event \"{}\" is in another part.", std::string(id)));
-                if (parent && !std::ranges::contains(parent->events, id))
-                    error(beam_pointer, fmt_std("Sub-beam event \"{}\" is not in its parent beam.", std::string(id)));
+                if (entry->part != part) error(beam_pointer, loia::format("Beam event \"{}\" is in another part.", id));
+                if (parent && !loia::contains(parent->events.as_span(), id))
+                    error(beam_pointer, loia::format("Sub-beam event \"{}\" is not in its parent beam.", id));
                 if (first && entry->measure != current_measure)
                     error(beam_pointer, "First event in beam is not in the same measure as the beam.");
                 else if (entry->measure < current_measure)
@@ -849,21 +844,21 @@ private:
                 if (entry->start < current_time) error(beam_pointer, "Beam events are out of sequence.");
                 current_time = entry->start;
                 if (entry->container == EventContainer::TREMOLO) {
-                    error(beam_pointer, fmt_std("Beam containing event \"{}\" is actually a multi-note tremolo and should not be a beam.",
-                                                std::string(id)));
+                    error(beam_pointer,
+                          loia::format("Beam containing event \"{}\" is actually a multi-note tremolo and should not be a beam.", id));
                     continue;
                 }
                 const bool is_grace = entry->container == EventContainer::GRACE;
-                if (grace_beam && *grace_beam != is_grace)
-                    error(beam_pointer, fmt_std("Event \"{}\" attempts to beam a grace note to a non grace note.", std::string(id)));
+                if (grace_beam.has_value() && *grace_beam != is_grace)
+                    error(beam_pointer, loia::format("Event \"{}\" attempts to beam a grace note to a non grace note.", id));
                 grace_beam = is_grace;
                 const auto &sequence = root_.parts[entry->part].measures[entry->measure].sequences[entry->sequence];
-                const std::string event_voice = sequence.voice.value_or("");
+                const loia::StrView event_voice = sequence.voice ? sequence.voice->view() : loia::StrView{};
                 if (voice && *voice != event_voice)
-                    error(beam_pointer, fmt_std("Event \"{}\" attempts to beam events from different voices together.", std::string(id)));
-                voice = event_voice;
+                    error(beam_pointer, loia::format("Event \"{}\" attempts to beam events from different voices together.", id));
+                voice = loia::String(event_voice);
                 if (depth > flag_count(entry->event->duration.base))
-                    error(beam_pointer, fmt_std("Event \"{}\" cannot have {} beams", std::string(id), depth));
+                    error(beam_pointer, loia::format("Event \"{}\" cannot have {} beams", id, depth));
             }
             if (beam.direction && beam.events.size() != 1)
                 error(beam_pointer, "Beam specifies a hook direction but contains more than one event.");
@@ -871,15 +866,15 @@ private:
         }
     }
 
-    void validate_dynamics(std::uint32_t part, const std::vector<DynamicGroup> &dynamics, const std::string &pointer) {
-        for (std::size_t d = 0; d < dynamics.size(); ++d) {
+    void validate_dynamics(loia::u32 part, const loia::Vec<DynamicGroup> &dynamics, const loia::String &pointer) {
+        for (loia::usize d = 0; d < dynamics.size(); ++d) {
             const auto &dynamic = dynamics[d];
-            const std::string dynamic_pointer = fmt_std("{}/{}", pointer, d);
-            const auto require = [&](bool present, std::string_view type, std::string_view field) {
-                if (!present) error(dynamic_pointer, fmt_std("Dynamic of type \"{}\" requires field \"{}\".", type, field));
+            const loia::String dynamic_pointer = loia::format("{}/{}", pointer, d);
+            const auto require = [&](bool present, loia::StrView type, loia::StrView field) {
+                if (!present) error(dynamic_pointer, loia::format("Dynamic of type \"{}\" requires field \"{}\".", type, field));
             };
-            const bool has_text = dynamic.value || !dynamic.prefix.value_or("").empty() || !dynamic.suffix.value_or("").empty() ||
-                                  !items(dynamic.glyphs).empty();
+            const bool has_text = dynamic.value || (dynamic.prefix && !dynamic.prefix->empty()) ||
+                                  (dynamic.suffix && !dynamic.suffix->empty()) || !items(dynamic.glyphs).empty();
             switch (dynamic.type) {
                 case DynamicGroupType::IMMEDIATE: require(dynamic.value.has_value(), "immediate", "value"); break;
                 case DynamicGroupType::GRADUAL:
@@ -897,8 +892,7 @@ private:
             check_position(dynamic.position, at(dynamic_pointer, "position"));
             if (dynamic.end) {
                 if (!index_.find_measure(dynamic.end->measure))
-                    error(at(dynamic_pointer, "end/measure"),
-                          fmt_std("ID \"{}\" is not a global measure.", std::string(dynamic.end->measure)));
+                    error(at(dynamic_pointer, "end/measure"), loia::format("ID \"{}\" is not a global measure.", dynamic.end->measure));
                 check_position(dynamic.end->position, at(dynamic_pointer, "end/position"));
             }
             if (dynamic.staff) check_staff(part, *dynamic.staff, at(dynamic_pointer, "staff"));
@@ -906,33 +900,33 @@ private:
         }
     }
 
-    void validate_arpeggio(std::uint32_t part, std::uint32_t measure, const RhythmicPosition &position, const IdPair &span,
-                           std::optional<UpDownAuto> direction, const std::string &pointer, std::string_view name) {
+    void validate_arpeggio(loia::u32 part, loia::u32 measure, const RhythmicPosition &position, const IdPair &span,
+                           loia::Optional<UpDownAuto> direction, const loia::String &pointer, loia::StrView name) {
         check_position(position, at(pointer, "position"));
         const auto *start = index_.find_note(span.start);
         const auto *end = index_.find_note(span.end);
-        if (!start) error(at(pointer, "span/start"), fmt_std("ID \"{}\" is not a note.", std::string(span.start)));
-        if (!end) error(at(pointer, "span/end"), fmt_std("ID \"{}\" is not a note.", std::string(span.end)));
+        if (!start) error(at(pointer, "span/start"), loia::format("ID \"{}\" is not a note.", span.start));
+        if (!end) error(at(pointer, "span/end"), loia::format("ID \"{}\" is not a note.", span.end));
         if (!start || !end) return;
         const auto &start_event = index_.events[start->event];
         const auto &end_event = index_.events[end->event];
-        if (start_event.part != end_event.part) error(pointer, fmt_std("{} span notes must be in the same part.", name));
-        if (start_event.measure != end_event.measure) error(pointer, fmt_std("{} span notes must be in the same bar.", name));
+        if (start_event.part != end_event.part) error(pointer, loia::format("{} span notes must be in the same part.", name));
+        if (start_event.measure != end_event.measure) error(pointer, loia::format("{} span notes must be in the same bar.", name));
         if (start_event.part != part || start_event.measure != measure || end_event.measure != measure)
-            error(pointer, fmt_std("{} span notes must be in the same bar as the {}.", name, name));
+            error(pointer, loia::format("{} span notes must be in the same bar as the {}.", name, name));
         const bool same_sequence =
             start_event.sequence == end_event.sequence && start_event.measure == end_event.measure && start_event.part == end_event.part;
         const bool same_position =
             start_event.start == end_event.start && (!same_sequence || start_event.grace_index == end_event.grace_index);
         if (!same_position) {
-            error(pointer, fmt_std("{} span notes must be in the same rhythmic position.", name));
+            error(pointer, loia::format("{} span notes must be in the same rhythmic position.", name));
             return;
         }
         if (position.fraction.denominator > 0) {
             const bool matches =
                 Rational(position.fraction) == start_event.start &&
-                (!same_sequence || !position.grace_index || static_cast<std::uint32_t>(*position.grace_index) == start_event.grace_index);
-            if (!matches) error(pointer, fmt_std("{} position must match the span notes' rhythmic position.", name));
+                (!same_sequence || !position.grace_index || static_cast<loia::u32>(*position.grace_index) == start_event.grace_index);
+            if (!matches) error(pointer, loia::format("{} position must match the span notes' rhythmic position.", name));
         }
         const int start_pitch = semitones(start->note->pitch);
         const int end_pitch = semitones(end->note->pitch);
@@ -945,9 +939,9 @@ private:
         }
     }
 
-    void validate_layout_content(const std::vector<SystemLayoutItem> &content, const std::string &pointer, std::string_view layout_id) {
-        for (std::size_t i = 0; i < content.size(); ++i) {
-            const std::string item_pointer = at(pointer, "content", i);
+    void validate_layout_content(const std::vector<SystemLayoutItem> &content, const loia::String &pointer, loia::StrView layout_id) {
+        for (loia::usize i = 0; i < content.size(); ++i) {
+            const loia::String item_pointer = at(pointer, "content", i);
             if (const auto *group = std::get_if<StaffGroup>(&content[i])) {
                 if (group->content.empty()) error(item_pointer, "Layout group contains no content.");
                 validate_layout_content(group->content, item_pointer, layout_id);
@@ -958,28 +952,28 @@ private:
 
             // Each (part, staff) appears once, or every occurrence names a distinct voice.
             struct KeyState {
-                std::size_t count = 0;
+                loia::usize count = 0;
                 bool missing_voice = false;
-                std::vector<std::string> voices;
+                loia::Vec<loia::String> voices;
             };
 
-            std::vector<std::pair<std::pair<std::string, int>, KeyState>> keys;
+            loia::Vec<loia::Pair<loia::Pair<loia::String, int>, KeyState>> keys;
             bool voices_ok = true;
-            for (std::size_t s = 0; s < staff.sources.size(); ++s) {
+            for (loia::usize s = 0; s < staff.sources.size(); ++s) {
                 const auto &source = staff.sources[s];
-                const std::string source_pointer = at(item_pointer, "sources", s);
+                const loia::String source_pointer = at(item_pointer, "sources", s);
                 const auto part = index_.find_part(source.part);
                 if (!part) {
-                    error(at(source_pointer, "part"), fmt_std("ID \"{}\" is not a part.", std::string(source.part)));
+                    error(at(source_pointer, "part"), loia::format("ID \"{}\" is not a part.", source.part));
                 } else {
                     const int staves = root_.parts[*part].staves_or_default();
                     const int staff_number = source.staff_or_default();
                     if (staff_number < 1 || staff_number > staves)
-                        error(source_pointer, fmt_std("Layout \"{}\" has invalid staff number ({}) for part {}", layout_id, staff_number,
-                                                      std::string(source.part)));
+                        error(source_pointer, loia::format("Layout \"{}\" has invalid staff number ({}) for part {}", layout_id,
+                                                           staff_number, source.part));
                 }
-                const std::pair key{std::string(source.part), source.staff_or_default()};
-                auto it = std::ranges::find(keys, key, [](const auto &entry) { return entry.first; });
+                const loia::Pair<loia::String, int> key{source.part.str(), source.staff_or_default()};
+                auto *it = loia::find_if(keys.begin(), keys.end(), [&](const auto &entry) { return entry.first == key; });
                 if (it == keys.end()) {
                     keys.push_back({key, {}});
                     it = keys.end() - 1;
@@ -988,7 +982,7 @@ private:
                 ++state.count;
                 if (!source.voice) {
                     state.missing_voice = true;
-                } else if (source.voice->empty() || std::ranges::contains(state.voices, *source.voice)) {
+                } else if (source.voice->empty() || loia::contains(state.voices.as_span(), *source.voice)) {
                     voices_ok = false;
                 } else {
                     state.voices.push_back(*source.voice);
@@ -997,88 +991,90 @@ private:
             for (const auto &[_, state] : keys)
                 if (state.count > 1 && (state.missing_voice || state.voices.size() != state.count)) voices_ok = false;
             if (!voices_ok)
-                error(item_pointer, fmt_std("Layout staff \"{}\" has one or more part voices specified multiple times.", id_or(staff)));
+                error(item_pointer,
+                      loia::format("Layout staff \"{}\" has one or more part voices specified multiple times.", id_or(staff)));
         }
     }
 
     void validate_layouts() {
         const auto &layouts = items(root_.layouts);
-        for (std::size_t l = 0; l < layouts.size(); ++l)
-            validate_layout_content(layouts[l].content, at("", "layouts", l), layouts[l].id ? std::string_view(*layouts[l].id) : "<no-id>");
+        for (loia::usize l = 0; l < layouts.size(); ++l)
+            validate_layout_content(layouts[l].content, at("", "layouts", l),
+                                    layouts[l].id ? layouts[l].id->view() : loia::StrView("<no-id>"));
     }
 
-    void require_layout(const Id &id, const std::string &pointer) {
-        if (!index_.find_layout(id)) error(pointer, fmt_std("ID \"{}\" is not a layout.", std::string(id)));
+    void require_layout(const Id &id, const loia::String &pointer) {
+        if (!index_.find_layout(id)) error(pointer, loia::format("ID \"{}\" is not a layout.", id));
     }
 
     void validate_scores() {
         const auto &scores = items(root_.scores);
-        for (std::size_t s = 0; s < scores.size(); ++s) {
+        for (loia::usize s = 0; s < scores.size(); ++s) {
             const auto &score = scores[s];
-            const std::string pointer = at("", "scores", s);
+            const loia::String pointer = at("", "scores", s);
             if (score.layout) require_layout(*score.layout, at(pointer, "layout"));
             const auto &rests = items(score.multimeasure_rests);
-            for (std::size_t r = 0; r < rests.size(); ++r) {
-                const std::string rest_pointer = at(pointer, "multimeasureRests", r);
+            for (loia::usize r = 0; r < rests.size(); ++r) {
+                const loia::String rest_pointer = at(pointer, "multimeasureRests", r);
                 const auto start = index_.find_measure(rests[r].start);
                 if (!start) {
-                    error(at(rest_pointer, "start"), fmt_std("ID \"{}\" is not a global measure.", std::string(rests[r].start)));
-                } else if (rests[r].duration < 1 || *start + static_cast<std::size_t>(rests[r].duration) > root_.global.measures.size()) {
-                    error(rest_pointer, fmt_std("Multimeasure rest at measure \"{}\" in score \"{}\" spans non-existent measures",
-                                                std::string(rests[r].start), score.name));
+                    error(at(rest_pointer, "start"), loia::format("ID \"{}\" is not a global measure.", rests[r].start));
+                } else if (rests[r].duration < 1 || *start + static_cast<loia::usize>(rests[r].duration) > root_.global.measures.size()) {
+                    error(rest_pointer, loia::format("Multimeasure rest at measure \"{}\" in score \"{}\" spans non-existent measures",
+                                                     rests[r].start, score.name));
                 }
             }
             if (!score.pages) continue;
-            std::optional<std::uint32_t> last_system;
+            loia::Optional<loia::u32> last_system;
             bool first_system = true;
             bool has_system = false;
-            for (std::size_t g = 0; g < score.pages->size(); ++g) {
+            for (loia::usize g = 0; g < score.pages->size(); ++g) {
                 const auto &page = (*score.pages)[g];
-                const std::string page_pointer = at(pointer, "pages", g);
+                const loia::String page_pointer = at(pointer, "pages", g);
                 if (page.layout) require_layout(*page.layout, at(page_pointer, "layout"));
-                for (std::size_t y = 0; y < page.systems.size(); ++y) {
+                for (loia::usize y = 0; y < page.systems.size(); ++y) {
                     const auto &system = page.systems[y];
-                    const std::string system_pointer = at(page_pointer, "systems", y);
+                    const loia::String system_pointer = at(page_pointer, "systems", y);
                     has_system = true;
                     if (system.layout) require_layout(*system.layout, at(system_pointer, "layout"));
                     const auto measure = index_.find_measure(system.measure);
                     if (!measure) {
                         error(at(system_pointer, "measure"),
-                              fmt_std("Score \"{}\" references missing measure \"{}\"", score.name, std::string(system.measure)));
+                              loia::format("Score \"{}\" references missing measure \"{}\"", score.name, system.measure));
                         continue;
                     }
                     if (first_system && *measure > 0)
-                        error(system_pointer, fmt_std("The first system in score \"{}\" starts after the first measure", score.name));
+                        error(system_pointer, loia::format("The first system in score \"{}\" starts after the first measure", score.name));
                     first_system = false;
                     if (last_system && *measure <= *last_system)
-                        error(system_pointer, fmt_std("Score \"{}\" contains system that {} previous system", score.name,
-                                                      *measure < *last_system ? "starts before" : "starts on the same measure as"));
+                        error(system_pointer, loia::format("Score \"{}\" contains system that {} previous system", score.name,
+                                                           *measure < *last_system ? "starts before" : "starts on the same measure as"));
                     last_system = measure;
                     const auto &changes = items(system.layout_changes);
-                    for (std::size_t c = 0; c < changes.size(); ++c) {
+                    for (loia::usize c = 0; c < changes.size(); ++c) {
                         const auto &change = changes[c];
-                        const std::string change_pointer = at(system_pointer, "layoutChanges", c);
+                        const loia::String change_pointer = at(system_pointer, "layoutChanges", c);
                         require_layout(change.layout, at(change_pointer, "layout"));
                         const auto change_measure = index_.find_measure(change.location.measure);
                         if (!change_measure) {
                             error(at(change_pointer, "location/measure"),
-                                  fmt_std("ID \"{}\" is not a global measure.", std::string(change.location.measure)));
+                                  loia::format("ID \"{}\" is not a global measure.", change.location.measure));
                             continue;
                         }
                         if (check_position(change.location.position, at(change_pointer, "location/position")) &&
                             Rational(change.location.position.fraction) >= measure_length(root_, index_, *change_measure))
-                            error(change_pointer, fmt_std("Layout \"{}\" starts at or past the end of the measure.", id_or(change)));
+                            error(change_pointer, loia::format("Layout \"{}\" starts at or past the end of the measure.", id_or(change)));
                     }
                 }
             }
-            if (!has_system) error(pointer, fmt_std("Score \"{}\" has pages but no systems", score.name));
+            if (!has_system) error(pointer, loia::format("Score \"{}\" has pages but no systems", score.name));
         }
     }
 };
 
 } // namespace
 
-std::expected<Indexed, std::vector<Diagnostic>> build_index(const Root &root, const IndexOptions &options) {
+loia::Expected<Indexed, loia::Vec<Diagnostic>> build_index(const Root &root, const IndexOptions &options) {
     return Builder(root, options).run();
 }
 

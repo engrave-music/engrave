@@ -139,7 +139,7 @@ Fingerprint fingerprint(Document &document) {
     const auto saved = document.export_score({.format = Format::MSCZ});
     if (!saved) throw std::runtime_error("fingerprint: the save failed: " + to_std(saved.error().message));
     print.files = mscz_files(saved->as_span());
-    print.semantic = music::dump_json(music::semantic_dump(&master), 1);
+    print.semantic = to_std(music::dump_json(music::semantic_dump(&master), 1));
     for (const LiveId &entry : live_ids(master)) {
         print.ids.push_back(to_std(loia::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
                                                 entry.placement.tick, entry.placement.track)));
@@ -245,9 +245,8 @@ ScoreSel excerpt(Document &document, std::size_t index) {
     return {from_engine(excerpts[index]->excerpt_score()->eid())};
 }
 
-std::string run_case(Engine &engine, const OpCase &op_case, const std::filesystem::path &fixture) {
-    const auto u8 = fixture.generic_u8string();
-    auto opened = engine.open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+std::string run_case(Engine &engine, const OpCase &op_case, loia::StrView fixture) {
+    auto opened = engine.open(fixture);
     if (!opened) return "fail: " + to_std(opened.error().message);
     auto document = loia::move(*opened);
     const Fingerprint before = fingerprint(*document);

@@ -7,7 +7,6 @@
 #include <atomic>
 #include <cstdlib>
 #include <exception>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -41,7 +40,6 @@
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackwalk.h"
 #include "flat_playback_capture.h"
-#include "global/defer.h"
 #include "global/flatmap.h"
 #include "global/flatset.h"
 #include "global/io/iodevice.h"
@@ -557,7 +555,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // The export's flat MPE store, one track per walk track in id order. Sources borrow it only while
     // loading their MIDI sequences; it is released after the track loop (design 4.4).
     PlaybackScore playback;
-    DEFER { playback.release(); };
+    const auto release_playback = loia::make_defer([&] { playback.release(); });
 
     // Only this private sentinel unwinds construction; callback exceptions
     // remain latched by poll() and are rethrown by abortSetup().
@@ -869,22 +867,17 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
         if (!removed.is_ok()) return removed.error().message;
         return loia::nullopt;
     };
-    const auto to_std_opt = [](loia::Optional<loia::u64> value) -> std::optional<std::uint64_t> {
-        return value ? std::optional<std::uint64_t>(*value) : std::nullopt;
-    };
-    io::StreamingFileDevice device(to_std_string(output_path), to_std_opt(render.max_bytes), to_std_opt(render.max_write_bytes),
-                                   device_cancelled);
+    io::StreamingFileDevice device(output_path, render.max_bytes, render.max_write_bytes, device_cancelled);
+
     if (!device.open(io::IODevice::WRITE_ONLY)) {
         return fail(AudioRenderResult::Failure::IO,
                     loia::format("cannot write {} output: '{}'", audio_format_name(render.format), output_path));
     }
-    bool cleanup_armed = true;
-    DEFER {
-        if (!cleanup_armed) return;
+    auto cleanup = loia::make_defer([&] {
         device.close();
         session->set_mode(ProcessMode::IDLE);
         remove_output();
-    };
+    });
 
     // The writer owns the render loop: it sets the source to PlayingOffline,
     // renders in 4096-frame chunks, encodes them (on its encoder thread when
@@ -901,7 +894,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     } catch (const engine::StoreLimit &limit) {
         device.close();
         session->set_mode(ProcessMode::IDLE);
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (const auto remove_error = remove_output()) {
             return fail(AudioRenderResult::Failure::IO,
                         loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
@@ -923,7 +916,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     session->set_mode(ProcessMode::IDLE);
 
     if (poll()) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (const auto remove_error = remove_output())
             return fail(AudioRenderResult::Failure::IO, loia::format("cannot remove cancelled audio output: {}", *remove_error));
         if (callback_error) std::rethrow_exception(callback_error);
@@ -931,7 +924,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     }
 
     if (device.limit_exceeded()) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (const auto remove_error = remove_output()) {
             return fail(AudioRenderResult::Failure::IO,
                         loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
@@ -940,7 +933,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     }
 
     if (write_error) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (const auto remove_error = remove_output()) {
             return fail(AudioRenderResult::Failure::IO,
                         loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
@@ -949,7 +942,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     }
 
     if (!write_ret || device.has_error()) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(AudioRenderResult::Failure::IO,
@@ -971,7 +964,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     result.duration_secs = render.duration_secs;
     const auto size = engrave::fs::file_size(output_path);
     if (!size) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(AudioRenderResult::Failure::IO,
@@ -983,7 +976,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     }
     result.bytes = *size;
     if (result.bytes == 0) {
-        cleanup_armed = false;
+        cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(AudioRenderResult::Failure::IO,
@@ -996,7 +989,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
         return result;
     }
 
-    cleanup_armed = false;
+    cleanup.dismiss();
     return result;
 }
 

@@ -19,11 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <type_traits>
 #include <variant>
+
+#include <loia/algo.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/chord.h"
@@ -57,9 +63,6 @@
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
-//---------------------------------------------------------
-//   exportDrumsetKit
-//---------------------------------------------------------
 
 void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrument, model::Part &mnx_part) {
     IF_ASSERT_FAILED(part && instrument) { return; }
@@ -87,7 +90,7 @@ void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrum
             continue;
         }
 
-        const std::string kit_id = "drum-midi-" + std::to_string(pitch);
+        const loia::String kit_id = loia::format("drum-midi-{}", pitch);
         const int line = drumset->line(pitch);
         const int staff_position = middle_line - line;
 
@@ -97,24 +100,19 @@ void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrum
         if (name.is_empty()) {
             name = String(u"Percussion note");
         }
-        kit_component.name = name.to_std_string();
+        kit_component.name = name.to_loia_string();
 
-        const std::string sound_id = "drum-midi-" + std::to_string(pitch);
+        const loia::String sound_id = loia::format("drum-midi-{}", pitch);
         kit_component.sound = model::Id(sound_id);
-        mnx_kit.emplace_back(kit_id, std::move(kit_component));
-        if (std::ranges::none_of(mnx_sounds, [&](const auto &entry) { return entry.first == sound_id; })) {
+        mnx_kit.emplace_back(kit_id, loia::move(kit_component));
+        if (loia::none_of(mnx_sounds.begin(), mnx_sounds.end(), [&](const auto &entry) { return entry.first == sound_id; })) {
             model::Sound sound;
-            sound.name = name.to_std_string();
+            sound.name = name.to_loia_string();
             sound.midi_number = pitch;
-            mnx_sounds.emplace_back(sound_id, std::move(sound));
+            mnx_sounds.emplace_back(sound_id, loia::move(sound));
         }
     }
 }
-
-//---------------------------------------------------------
-//   appendClefsForMeasure
-//   export clefs for a single measure
-//---------------------------------------------------------
 
 static void append_clefs_for_measure(const Part *part, const Measure *measure, model::PartMeasure &mnx_measure) {
     if (part && part->instrument() && part->instrument()->use_drumset()) {
@@ -123,7 +121,7 @@ static void append_clefs_for_measure(const Part *part, const Measure *measure, m
     }
 
     const bool is_first_measure = (measure->prev_measure() == nullptr);
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
     const TrackRange track_range = part->track_range();
 
     constexpr SegmentType cleft_types = SegmentType::CLEF | SegmentType::HEADER_CLEF;
@@ -152,20 +150,16 @@ static void append_clefs_for_measure(const Part *part, const Measure *measure, m
             model::PositionedClef mnx_clef;
             mnx_clef.clef = *mnx_clef_value;
             if (staves > 1) {
-                const size_t staff_idx = (track - track_range.start_track) / ::mu::engraving::voices;
+                const loia::usize staff_idx = (track - track_range.start_track) / ::mu::engraving::voices;
                 mnx_clef.staff = static_cast<int>(staff_idx + 1);
             }
             if (r_tick.is_not_zero()) {
                 mnx_clef.position = model::RhythmicPosition{.fraction = to_mnx_fraction(r_tick)};
             }
-            ensure(mnx_measure.clefs).push_back(std::move(mnx_clef));
+            ensure(mnx_measure.clefs).push_back(loia::move(mnx_clef));
         }
     }
 }
-
-//---------------------------------------------------------
-//   findFirstChordRest
-//---------------------------------------------------------
 
 static const ChordRest *find_first_chord_rest(const Slur *s) {
     /// @todo this function is copied from same function in musicxml and should probably be a method on Slur
@@ -248,11 +242,6 @@ static void export_mnx_voice_assignment(model::DynamicGroup &mnx_dynamic, int mn
     }
 }
 
-//---------------------------------------------------------
-//   createVolta
-//   export volta as an MNX ending
-//---------------------------------------------------------
-
 void MnxExporter::create_volta(const Volta *volta) {
     IF_ASSERT_FAILED(volta) { return; }
 
@@ -262,8 +251,8 @@ void MnxExporter::create_volta(const Volta *volta) {
         return;
     }
 
-    const size_t mnx_measure_index = mnx_measure_index_from_measure(start_measure);
-    auto &mnx_measure = root_.global.measures.at(mnx_measure_index);
+    const loia::usize mnx_measure_index = mnx_measure_index_from_measure(start_measure);
+    auto &mnx_measure = root_.global.measures[mnx_measure_index];
 
     const Fraction end_tick = volta->tick2() - Fraction::eps();
     Measure *end_measure = start_measure->score()->tick2measure(end_tick);
@@ -293,16 +282,11 @@ void MnxExporter::create_volta(const Volta *volta) {
     auto &mnx_ending = ensure(mnx_measure.ending);
     mnx_ending.duration = duration;
     mnx_ending.open = volta->volta_type() == Volta::Type::OPEN;
-    const std::vector<int> endings = volta->endings();
+    const auto endings = volta->endings();
     if (!endings.empty()) {
-        mnx_ending.numbers = endings;
+        mnx_ending.numbers = loia::Vec<int>::from_span(loia::Span<const int>(endings.data(), endings.size()));
     }
 }
-
-//---------------------------------------------------------
-//   createSlur
-//   export a single slur spanner
-//---------------------------------------------------------
 
 void MnxExporter::create_slur(const Slur *s) {
     IF_ASSERT_FAILED(s) { return; }
@@ -321,22 +305,17 @@ void MnxExporter::create_slur(const Slur *s) {
         model::Event *end_event = end_cr ? mnx_event_from_cr(end_cr) : nullptr;
         if (mnx_event && end_event) {
             model::Slur mnx_slur;
-            mnx_slur.target = model::Id(end_cr->eid().to_std_string());
+            mnx_slur.target = model::Id(eid_to_string(end_cr->eid()));
             mnx_slur.line_type = to_mnx_slur_line_type(s->style_type());
             if (s->slur_direction() != DirectionV::AUTO) {
                 mnx_slur.side = s->up() ? model::SlurSide::UP : model::SlurSide::DOWN;
             }
-            ensure(mnx_event->slurs).push_back(std::move(mnx_slur));
+            ensure(mnx_event->slurs).push_back(loia::move(mnx_slur));
             /// @todo export side and sideEnd in opposite directions, if/when MuseScore supports it.
             /// @todo endNote and startNote are not supported by MuseScore (yet?)
         }
     }
 }
-
-//---------------------------------------------------------
-//   createHairpin
-//   export a single hairpin spanner
-//---------------------------------------------------------
 
 void MnxExporter::create_hairpin(const Hairpin *hairpin) {
     IF_ASSERT_FAILED(hairpin) { return; }
@@ -374,13 +353,13 @@ void MnxExporter::create_hairpin(const Hairpin *hairpin) {
         return;
     }
 
-    const size_t mnx_measure_index = mnx_measure_index_from_measure(start_measure);
+    const loia::usize mnx_measure_index = mnx_measure_index_from_measure(start_measure);
     const auto [mnx_part_idx, mnx_staff_num] = mnx_part_staff_from_staff_idx(start_staff->idx());
-    auto &mnx_measure = root_.parts.at(mnx_part_idx).measures.at(mnx_measure_index);
+    auto &mnx_measure = root_.parts[mnx_part_idx].measures[mnx_measure_index];
 
     const Fraction start_offset = hairpin->tick() - start_measure->tick();
     const Fraction end_offset = hairpin->tick2() - end_measure->tick();
-    const std::string end_measure_id = get_or_assign_eid(const_cast<Measure *>(end_measure)).to_std_string();
+    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(const_cast<Measure *>(end_measure)));
 
     model::DynamicGroup mnx_hairpin;
     mnx_hairpin.type = model::DynamicGroupType::GRADUAL;
@@ -401,13 +380,8 @@ void MnxExporter::create_hairpin(const Hairpin *hairpin) {
 
     set_unless_default(mnx_hairpin.orient, mnx_multi_staff_orient_from_direction(hairpin), model::MultiStaffOrientation::AUTO);
     export_mnx_voice_assignment(mnx_hairpin, mnx_staff_num, hairpin->voice_assignment(), hairpin->track());
-    ensure(mnx_measure.dynamics).push_back(std::move(mnx_hairpin));
+    ensure(mnx_measure.dynamics).push_back(loia::move(mnx_hairpin));
 }
-
-//---------------------------------------------------------
-//   createOttava
-//   export a single ottava spanner
-//---------------------------------------------------------
 
 void MnxExporter::create_ottava(const Ottava *ottava) {
     IF_ASSERT_FAILED(ottava) { return; }
@@ -417,7 +391,7 @@ void MnxExporter::create_ottava(const Ottava *ottava) {
         return;
     }
 
-    const std::optional<model::OttavaAmount> amount = to_mnx_ottava_amount(ottava->ottava_type());
+    const loia::Optional<model::OttavaAmount> amount = to_mnx_ottava_amount(ottava->ottava_type());
     if (!amount) {
         LOGW() << "Skipping unsupported ottava type in MNX export: " << int(ottava->ottava_type());
         return;
@@ -458,9 +432,9 @@ void MnxExporter::create_ottava(const Ottava *ottava) {
 
     const Part *part = staff->part();
     const auto [mnx_part_idx, mnx_staff_num] = mnx_part_staff_from_staff_idx(staff->idx());
-    const size_t mnx_measure_index = mnx_measure_index_from_measure(start_measure);
-    auto &mnx_measure = root_.parts.at(mnx_part_idx).measures.at(mnx_measure_index);
-    const std::string end_measure_id = get_or_assign_eid(const_cast<Measure *>(end_measure)).to_std_string();
+    const loia::usize mnx_measure_index = mnx_measure_index_from_measure(start_measure);
+    auto &mnx_measure = root_.parts[mnx_part_idx].measures[mnx_measure_index];
+    const loia::String end_measure_id = eid_to_string(get_or_assign_eid(const_cast<Measure *>(end_measure)));
 
     model::Ottava mnx_ottava;
     mnx_ottava.value = amount.value();
@@ -481,28 +455,24 @@ void MnxExporter::create_ottava(const Ottava *ottava) {
     if (part && part->nstaves() > 1) {
         mnx_ottava.staff = mnx_staff_num;
     }
-    ensure(mnx_measure.ottavas).push_back(std::move(mnx_ottava));
+    ensure(mnx_measure.ottavas).push_back(loia::move(mnx_ottava));
 
     /// @todo map track-specific ottava to ottava.voice() if MuseScore decides to implements it.
 }
-
-//---------------------------------------------------------
-//   exportSpanners
-//---------------------------------------------------------
 
 void MnxExporter::export_spanners() {
     // All content exists now, so its events have their final addresses.
     events_by_id_.clear();
     const auto index_events = [this](const auto &self, auto &events) -> void {
         for (auto &item : events) {
-            if constexpr (std::is_same_v<std::decay_t<decltype(item)>, model::Event>) {
-                if (item.id) events_by_id_.emplace(std::string(*item.id), &item);
+            if constexpr (loia::is_same_v<loia::decay_t<decltype(item)>, model::Event>) {
+                if (item.id) events_by_id_.emplace(item.id->str(), &item);
             } else {
                 std::visit(
                     [&]<class T>(T &value) {
-                        if constexpr (std::is_same_v<T, model::Event>) {
-                            if (value.id) events_by_id_.emplace(std::string(*value.id), &value);
-                        } else if constexpr (std::is_same_v<T, model::Space>) {
+                        if constexpr (loia::is_same_v<T, model::Event>) {
+                            if (value.id) events_by_id_.emplace(value.id->str(), &value);
+                        } else if constexpr (loia::is_same_v<T, model::Space>) {
                         } else {
                             self(self, value.content);
                         }
@@ -535,11 +505,6 @@ void MnxExporter::export_spanners() {
         }
     }
 }
-
-//---------------------------------------------------------
-//   createArpeggios
-//   emit MNX measure-level arpeggios and non-arpeggios
-//---------------------------------------------------------
 
 void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, model::PartMeasure &mnx_measure) {
     IF_ASSERT_FAILED(part && measure) { return; }
@@ -627,14 +592,14 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
             return;
         }
 
-        const std::optional<MnxChordTargetPosition> position = mnx_chord_target_position(chord, measure);
+        const loia::Optional<MnxChordTargetPosition> position = mnx_chord_target_position(chord, measure);
         if (!position) {
             return;
         }
         // MNX spans an upward arpeggio and a non-arpeggio from the lower note to the higher one;
         // the others run from the top note down.
-        const model::Id top_id(get_or_assign_eid(top_note).to_std_string());
-        const model::Id bottom_id(get_or_assign_eid(bottom_note).to_std_string());
+        const model::Id top_id(eid_to_string(get_or_assign_eid(top_note)));
+        const model::Id bottom_id(eid_to_string(get_or_assign_eid(bottom_note)));
         const ArpeggioType arpeggio_type = arpeggio->arpeggio_type();
         const bool upward =
             arpeggio_type == ArpeggioType::UP || arpeggio_type == ArpeggioType::UP_STRAIGHT || arpeggio_type == ArpeggioType::BRACKET;
@@ -685,7 +650,7 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
 /// Splits a dynamic's text into leading text, SMuFL glyphs, and trailing text. Returns false,
 /// leaving all three empty, when the text interleaves glyphs and words in a way MNX cannot
 /// describe -- the caller must not export a partial reading of it.
-static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, std::vector<SymId> &sym_ids, String &suffix) {
+static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec<SymId> &sym_ids, String &suffix) {
     const auto engraving_fonts = dynamic->score()->services().engraving_fonts;
 
     bool got_glyph{};
@@ -701,7 +666,7 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, std::vect
                 sym_ids.clear();
                 return false;
             }
-            for (size_t i = 0; i < fragment.text.size(); ++i) {
+            for (loia::usize i = 0; i < fragment.text.size(); ++i) {
                 const Char ch = fragment.text.at(i);
                 const SymId sym_id = engraving_fonts->fallback_font()->from_code(ch.unicode());
                 if (sym_id != SymId::NO_SYM) {
@@ -723,17 +688,12 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, std::vect
     return true;
 }
 
-//---------------------------------------------------------
-//   createDynamic
-//   export a dynamic text annotation
-//---------------------------------------------------------
-
 static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int mnx_staff_num, model::PartMeasure &mnx_measure) {
     IF_ASSERT_FAILED(dynamic) { return; }
 
     String prefix{};
     String suffix{};
-    std::vector<SymId> sym_ids{};
+    loia::Vec<SymId> sym_ids{};
     if (!split_dynamic_text(dynamic, prefix, sym_ids, suffix)) {
         LOGI() << "Dynamic \"" << dynamic->plain_text() << "\" mixes glyphs and text in a way MNX cannot describe; not exported.";
         return;
@@ -761,7 +721,7 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
             if (const auto from_glyphs = to_mnx_dynamic_from_sym_ids(sym_ids)) {
                 mapping = from_glyphs.value();
             }
-        } else if (const auto from_letters = to_mnx_dynamic_from_letters(dynamic->plain_text().trimmed().to_std_string())) {
+        } else if (const auto from_letters = to_mnx_dynamic_from_letters(dynamic->plain_text().trimmed().to_loia_string())) {
             // Ask the whole text rather than `prefix`, even though the two hold the same letters
             // here. splitDynamicText drops music-font characters that map to no SymId, so a
             // dynamic carrying one would reach `prefix` looking like a clean spelling and export
@@ -806,35 +766,30 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
     }
 
     if (!prefix.empty()) {
-        mnx_dynamic.prefix = prefix.to_std_string();
+        mnx_dynamic.prefix = prefix.to_loia_string();
     }
     if (!suffix.empty()) {
-        mnx_dynamic.suffix = suffix.to_std_string();
+        mnx_dynamic.suffix = suffix.to_loia_string();
     }
     if (!sym_ids.empty()) {
         auto &mnx_glyphs = ensure(mnx_dynamic.glyphs);
         for (const SymId sym : sym_ids) {
-            mnx_glyphs.push_back(SymNames::name_for_sym_id(sym).ascii());
+            mnx_glyphs.emplace_back(SymNames::name_for_sym_id(sym).ascii());
         }
     }
 
     set_unless_default(mnx_dynamic.orient, mnx_multi_staff_orient_from_direction(dynamic), model::MultiStaffOrientation::AUTO);
     export_mnx_voice_assignment(mnx_dynamic, mnx_staff_num, dynamic->voice_assignment(), dynamic->track());
-    ensure(mnx_measure.dynamics).push_back(std::move(mnx_dynamic));
+    ensure(mnx_measure.dynamics).push_back(loia::move(mnx_dynamic));
 }
 
-//---------------------------------------------------------
-//   exportTextAnnotations
-//   export dynamics, staff text, etc. for a single measure
-//---------------------------------------------------------
-
 static void export_text_annotations(const Part *part, const Measure *measure, model::PartMeasure &mnx_measure) {
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
     const track_idx_t part_start_track = part->track_range().start_track;
     constexpr SegmentType time_segments = SegmentType::DURATION;
     for (Segment *segment = measure->first(time_segments); segment; segment = segment->next(time_segments)) {
         const Fraction r_tick = segment->rtick();
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             const track_idx_t track = part_start_track + ::mu::engraving::voices * staff_idx;
             for (EngravingItem *annotation : segment->annotations()) {
                 if (annotation->track() < track || annotation->track() >= track + ::mu::engraving::voices || !annotation->is_text_base()) {
@@ -849,11 +804,6 @@ static void export_text_annotations(const Part *part, const Measure *measure, mo
         }
     }
 }
-
-//---------------------------------------------------------
-//   exportMeasureRepeat
-//   export a measure repeat, if this measure belongs to one
-//---------------------------------------------------------
 
 // Returns true if the measure belongs to a measure repeat group, in which case its content
 // is represented by the repeat rather than by sequences.
@@ -886,10 +836,6 @@ static bool export_measure_repeat(const Part *part, const Measure *measure, mode
     return true;
 }
 
-//---------------------------------------------------------
-//   createParts
-//---------------------------------------------------------
-
 bool MnxExporter::create_parts() {
     if (!score_) {
         return false;
@@ -917,19 +863,19 @@ bool MnxExporter::create_parts() {
             continue;
         }
 
-        const size_t mnx_part_index = mnx_parts.size();
+        const loia::usize mnx_part_index = mnx_parts.size();
         auto &mnx_part = mnx_parts.emplace_back();
-        mnx_part.id = model::Id(get_or_assign_eid(part).to_std_string());
+        mnx_part.id = model::Id(eid_to_string(get_or_assign_eid(part)));
         has_part = true;
 
         const String long_name = part->long_name();
         if (!long_name.is_empty()) {
-            mnx_part.name = long_name.to_std_string();
+            mnx_part.name = long_name.to_loia_string();
         }
 
         const String short_name = part->short_name();
         if (!short_name.is_empty()) {
-            mnx_part.short_name = short_name.to_std_string();
+            mnx_part.short_name = short_name.to_loia_string();
         }
 
         set_unless_default(mnx_part.staves, static_cast<int>(part->nstaves()), 1);
@@ -952,7 +898,7 @@ bool MnxExporter::create_parts() {
 
         for (staff_idx_t s = 0; s < part->nstaves(); ++s) {
             if (const Staff *staff = part->staff(s)) {
-                staff_to_part_staff_.emplace(staff->idx(), std::make_pair(mnx_part_index, static_cast<int>(s + 1)));
+                staff_to_part_staff_.emplace(staff->idx(), loia::Pair{mnx_part_index, static_cast<int>(s + 1)});
                 exported_staves_.push_back(score_->staff(staff->idx()));
             }
         }
@@ -969,7 +915,7 @@ bool MnxExporter::create_parts() {
             }
             create_sequences(part, measure, mnx_measure);
             export_text_annotations(part, measure, mnx_measure);
-            /// the items below must come after createSequences.
+            /// the items below must come after create_sequences.
             create_arpeggios(part, measure, mnx_measure);
         }
     }
@@ -978,16 +924,20 @@ bool MnxExporter::create_parts() {
 
     if (!lyric_verses_.empty()) {
         /// @todo line metadata if MNX spec expands to include anything we can export.
-        std::vector<int> verses(lyric_verses_.begin(), lyric_verses_.end());
-        std::ranges::sort(verses);
+        loia::Vec<int> verses;
+        verses.reserve(lyric_verses_.size());
+        for (const int verse : lyric_verses_) {
+            verses.push_back(verse);
+        }
+        loia::sort(verses.begin(), verses.end());
         auto &mnx_line_order = ensure(ensure(root_.global.lyrics).line_order);
         mnx_line_order.reserve(verses.size());
         for (const int verse : verses) {
-            mnx_line_order.push_back(std::to_string(verse));
+            mnx_line_order.push_back(loia::format("{}", verse));
         }
     }
 
-    std::sort(exported_staves_.begin(), exported_staves_.end(), [](const Staff *lhs, const Staff *rhs) {
+    loia::sort(exported_staves_.begin(), exported_staves_.end(), [](const Staff *lhs, const Staff *rhs) {
         if (!lhs || !rhs) {
             return lhs != nullptr;
         }

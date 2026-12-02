@@ -23,8 +23,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -176,23 +174,22 @@ using mu::engraving::MasterScore;
 
 // A whole note in the engine's ticks, which is what a Fraction in the API counts.
 constexpr std::int64_t whole_note_ticks = 4 * mu::engraving::Constants::division;
-extern std::filesystem::path g_assets;
-extern std::vector<std::filesystem::path> g_corpus;
+extern loia::String g_assets;
+extern std::vector<loia::String> g_corpus;
 extern engrave::Engine *g_engine;
 
 inline std::string to_std_string(loia::StrView text) { return {text.data(), text.size()}; }
 
 inline std::string_view to_std_view(loia::StrView text) { return {text.data(), text.size()}; }
 
-std::string read_text(const std::filesystem::path &path);
+std::string read_text(loia::StrView path);
 loia::Vec<loia::u8> as_bytes(loia::StrView text);
 std::string_view as_text(loia::Span<const loia::u8> bytes);
 std::string normalize_lf(std::string_view text);
-loia::Optional<loia::Box<engrave::Document>> open_path(const std::filesystem::path &path);
-loia::Optional<loia::Box<engrave::Document>> open_path(const loia::String &path);
+loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 MasterScore &master_of(engrave::Document &document);
 std::int64_t ticks_of(const engrave::Fraction &value);
-std::string write470_fixture();
+loia::String write470_fixture();
 
 struct ItemLayoutSpy {
     static inline std::size_t count = 0;
@@ -273,7 +270,7 @@ loia::Vec<loia::String> names(loia::Span<const loia::StrView> values);
 /// so that paging is part of every corpus run.
 loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures);
 
-std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions);
+loia::String corpus_file(std::initializer_list<loia::StrView> extensions);
 /// The first corpus score that has an element of a type.
 loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type);
 
@@ -297,8 +294,6 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
 loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
                                                                        engrave::Format format = engrave::Format::MSCX);
 
-bool looks_like_score(const std::filesystem::path &path);
-void collect(const std::filesystem::path &path);
 std::string chordline_offset_fixture();
 std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score);
 std::string offset_test_write(const mu::engraving::ChordLine *line);

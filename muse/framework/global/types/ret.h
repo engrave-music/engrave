@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_GLOBAL_RET_H
-#define MUSE_GLOBAL_RET_H
+#pragma once
 
 #include <string>
 
@@ -155,5 +154,3 @@ inline muse::Ret make_ret(int e, const std::string &text) { return Ret(e, text);
 
 inline bool check_ret(const Ret &r, Ret::Code c) { return r.code() == int(c); }
 } // namespace muse
-
-#endif // MUSE_GLOBAL_RET_H

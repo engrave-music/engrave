@@ -25,7 +25,6 @@
 #include <fluidsynth.h>
 #include <loia/utility.h>
 
-#include "defer.h"
 #include "sfloader/fluid_defsfont.h"
 #include "sfloader/fluid_sfont.h"
 
@@ -37,7 +36,7 @@ RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath
     fluid_sfloader_t *loader = nullptr;
     fluid_sfont_t *sfont = nullptr;
 
-    DEFER {
+    const auto release_fluid = loia::make_defer([&] {
         if (sfont) {
             fluid_defsfont_sfont_delete(sfont);
         }
@@ -47,7 +46,7 @@ RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath
         if (settings) {
             delete_fluid_settings(settings);
         }
-    };
+    });
 
     settings = new_fluid_settings();
     if (!settings) {

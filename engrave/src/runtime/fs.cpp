@@ -393,10 +393,6 @@ FileStatus status_from_stat(const struct stat &st) noexcept {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// UTF-8 validation & Windows wide bridge
-// ---------------------------------------------------------------------------
-
 bool is_valid_utf8(loia::StrView text) noexcept {
     const auto *data = reinterpret_cast<const unsigned char *>(text.data());
     const loia::usize n = text.size();
@@ -508,10 +504,6 @@ Result<std::wstring> to_native_wide(loia::StrView utf8) {
 }
 
 #endif
-
-// ---------------------------------------------------------------------------
-// Pure lexical path operations
-// ---------------------------------------------------------------------------
 
 loia::String to_generic(loia::StrView path) {
     loia::String result(path);
@@ -716,10 +708,6 @@ bool is_path_prefix(loia::StrView prefix, loia::StrView path) noexcept {
 }
 
 bool path_equal(loia::StrView lhs, loia::StrView rhs) noexcept { return is_path_prefix(lhs, rhs) && is_path_prefix(rhs, lhs); }
-
-// ---------------------------------------------------------------------------
-// Path resolution
-// ---------------------------------------------------------------------------
 
 Result<loia::String> current_path() {
 #ifdef _WIN32
@@ -940,10 +928,6 @@ Result<loia::String> relative(loia::StrView path, loia::StrView base_dir) {
     if (!cb) return loia::Unexpected(loia::move(cb.error()));
     return lexically_relative(*cp, *cb);
 }
-
-// ---------------------------------------------------------------------------
-// Metadata & directory listing
-// ---------------------------------------------------------------------------
 
 Result<FileStatus> symlink_status(loia::StrView path) {
     if (path.empty()) return FileStatus{FileType::NOT_FOUND, 0};
@@ -1284,10 +1268,6 @@ Result<bool> is_empty_directory(loia::StrView path) {
     return entries->empty();
 }
 
-// ---------------------------------------------------------------------------
-// Filesystem mutations
-// ---------------------------------------------------------------------------
-
 Result<bool> create_directory(loia::StrView path) {
     if (path.empty()) return make_errc(std::errc::invalid_argument, "empty path");
     if (has_nul(path)) return make_errc(std::errc::invalid_argument, "path contains NUL byte");
@@ -1601,10 +1581,6 @@ Result<void> set_permissions_all(loia::StrView path) {
 #endif
 }
 
-// ---------------------------------------------------------------------------
-// Binary File I/O
-// ---------------------------------------------------------------------------
-
 File::~File() noexcept {
     if (handle_) {
         std::fclose(handle_);
@@ -1741,10 +1717,6 @@ Result<void> File::close() {
     if (had_error) return make_errc(std::errc::io_error, "file I/O error");
     return {};
 }
-
-// ---------------------------------------------------------------------------
-// Whole-file binary I/O helpers
-// ---------------------------------------------------------------------------
 
 Result<loia::String> read_file_string(loia::StrView path, loia::Optional<loia::u64> max_bytes) {
     auto file = File::open(path, OpenMode::READ);

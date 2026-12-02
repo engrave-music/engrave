@@ -7,7 +7,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/error.h>

@@ -21,12 +21,18 @@
  */
 #include "mnximporter.h"
 
-#include <algorithm>
-#include <array>
 #include <exception>
-#include <memory>
-#include <string_view>
+#include <stdexcept>
 #include <vector>
+
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/box.h>
+#include <loia/fmt.h>
+#include <loia/str_view.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/barline.h"
 #include "engraving/dom/bracketitem.h"
@@ -76,12 +82,7 @@ int mensur_striche_final_span_to(int lines) {
 }
 } // namespace
 
-//---------------------------------------------------------
-//   createDrumset
-//   Build a MuseScore Drumset from an MNX part kit definition.
-//---------------------------------------------------------
-
-static const model::Sound *find_sound(const model::Root &root, std::string_view sound_id) {
+static const model::Sound *find_sound(const model::Root &root, loia::StrView sound_id) {
     if (!root.global.sounds) {
         return nullptr;
     }
@@ -93,14 +94,14 @@ static const model::Sound *find_sound(const model::Root &root, std::string_view 
     return nullptr;
 }
 
-static std::unique_ptr<Drumset> create_drumset(const model::Root &root, size_t part_idx,
-                                               muse::HashMap<std::pair<size_t, std::string>, int> &kit_component_to_midi) {
+template <class KitMap>
+static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root, loia::usize part_idx, KitMap &kit_component_to_midi) {
     const model::Part &mnx_part = root.parts[part_idx];
     if (!mnx_part.kit) {
-        return nullptr;
+        return loia::nullopt;
     }
 
-    auto drumset = std::make_unique<Drumset>();
+    auto drumset = loia::make_box<Drumset>();
     Drumset *default_drumset = mu::engraving::sm_drumset;
     for (int i = 0; i < ::mu::engraving::drum_instruments; ++i) {
         drumset->drum(i) = DrumInstrument(String(), NoteHeadGroup::HEAD_INVALID, 0, DirectionV::AUTO);
@@ -111,20 +112,20 @@ static std::unique_ptr<Drumset> create_drumset(const model::Root &root, size_t p
     const int middle_line = perc_staff_type ? perc_staff_type->middle_line() : 4;
 
     struct KitEntry {
-        std::string id;
+        loia::String id;
         const model::KitComponent *component = nullptr;
         int midi_pitch = -1;
     };
 
-    std::vector<KitEntry> kit_entries;
+    loia::Vec<KitEntry> kit_entries;
     kit_entries.reserve(mnx_part.kit->size());
     for (const auto &[kit_id, kit_component] : *mnx_part.kit) {
         kit_entries.push_back({kit_id, &kit_component, -1});
     }
     // Fallback pitches are handed out in kit id order, as the JSON object order used to give.
-    std::ranges::stable_sort(kit_entries, {}, &KitEntry::id);
+    loia::stable_sort(kit_entries.begin(), kit_entries.end(), [](const KitEntry &a, const KitEntry &b) { return a.id < b.id; });
 
-    std::array<bool, ::mu::engraving::drum_instruments> used_pitches{};
+    loia::Array<bool, ::mu::engraving::drum_instruments> used_pitches{};
     const auto find_fallback_pitch = [&used_pitches]() -> int {
         for (int pitch = 0; pitch < ::mu::engraving::drum_instruments; ++pitch) {
             if (!used_pitches[pitch]) {
@@ -176,11 +177,11 @@ static std::unique_ptr<Drumset> create_drumset(const model::Root &root, size_t p
 
         String name;
         if (entry.component->name) {
-            name = String::from_std_string(*entry.component->name);
+            name = String::from_utf8(*entry.component->name);
         }
         if (name.is_empty() && entry.component->sound) {
             if (const model::Sound *sound = find_sound(root, *entry.component->sound); sound && sound->name) {
-                name = String::from_std_string(*sound->name);
+                name = String::from_utf8(*sound->name);
             }
         }
         if (name.is_empty()) {
@@ -200,21 +201,16 @@ static std::unique_ptr<Drumset> create_drumset(const model::Root &root, size_t p
     return drumset;
 }
 
-//---------------------------------------------------------
-//   loadInstrument
-//   Populate a MuseScore Instrument from an MNX part definition. Returns the part's
-//   transposition with the keyFifthsFlipAt value MuseScore can represent.
-//---------------------------------------------------------
-
-static std::optional<model::PartTransposition> load_instrument(const model::Root &root, size_t part_idx, Part *part, Instrument *instrument,
-                                                               muse::HashMap<std::pair<size_t, std::string>, int> &kit_component_to_midi) {
+template <class KitMap>
+static loia::Optional<model::PartTransposition> load_instrument(const model::Root &root, loia::usize part_idx, Part *part,
+                                                                Instrument *instrument, KitMap &kit_component_to_midi) {
     const model::Part &mnx_part = root.parts[part_idx];
     // Initialize drumset
     if (mnx_part.kit) {
         instrument->set_use_drumset(true);
         auto drumset = create_drumset(root, part_idx, kit_component_to_midi);
         if (drumset) {
-            instrument->set_drumset(drumset.get());
+            instrument->set_drumset(drumset->get());
             instrument->channel(0)->set_bank(128);
         }
     } else {
@@ -229,7 +225,7 @@ static std::optional<model::PartTransposition> load_instrument(const model::Root
     // Transposition
     // MNX transposition has opposite signs.
     if (!mnx_part.transposition) {
-        return std::nullopt;
+        return loia::nullopt;
     }
     model::PartTransposition transposition = *mnx_part.transposition;
     const model::Interval &interval = transposition.interval;
@@ -246,21 +242,11 @@ static std::optional<model::PartTransposition> load_instrument(const model::Root
     return transposition;
 }
 
-//---------------------------------------------------------
-//   mnxPartStaffToStaffIdx
-//   Map MNX part/staff numbers to MuseScore staff indices.
-//---------------------------------------------------------
-
-staff_idx_t MnxImporter::mnx_part_staff_to_staff_idx(size_t part_index, int staff_num) {
-    staff_idx_t idx = muse::value(mnx_part_staff_to_staff_, std::make_pair(part_index, staff_num), muse::nidx);
+staff_idx_t MnxImporter::mnx_part_staff_to_staff_idx(loia::usize part_index, int staff_num) {
+    staff_idx_t idx = muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, staff_num}, muse::nidx);
     IF_ASSERT_FAILED(idx != muse::nidx) { throw std::logic_error("Unmapped staff encountered"); }
     return idx;
 }
-
-//---------------------------------------------------------
-//   mnxLayoutStaffToStaffIdx
-//   Resolve MNX layout staff sources to MuseScore staff indices.
-//---------------------------------------------------------
 
 staff_idx_t MnxImporter::mnx_layout_staff_to_staff_idx(const model::Staff &mnx_staff) {
     for (const auto &source : mnx_staff.sources) {
@@ -271,12 +257,7 @@ staff_idx_t MnxImporter::mnx_layout_staff_to_staff_idx(const model::Staff &mnx_s
     return muse::nidx;
 }
 
-//---------------------------------------------------------
-//   mnxMeasureToMeasure
-//   Convert an MNX measure index to a MuseScore Measure pointer.
-//---------------------------------------------------------
-
-Measure *MnxImporter::try_mnx_measure_to_measure(const size_t mnx_meas_idx) {
+Measure *MnxImporter::try_mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
     const Fraction meas_tick = muse::value(mnx_meas_to_tick_, mnx_meas_idx, {-1, 1});
     if (meas_tick < Fraction(0, 1)) {
         return nullptr; // not mapped, e.g. an index past the last measure of the score
@@ -284,25 +265,20 @@ Measure *MnxImporter::try_mnx_measure_to_measure(const size_t mnx_meas_idx) {
     return score_->tick2measure(meas_tick);
 }
 
-Measure *MnxImporter::mnx_measure_to_measure(const size_t mnx_meas_idx) {
+Measure *MnxImporter::mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
     Fraction meas_tick = muse::value(mnx_meas_to_tick_, mnx_meas_idx, {-1, 1});
     IF_ASSERT_FAILED(meas_tick >= Fraction(0, 1)) {
-        throw std::logic_error("MNX measure index " + std::to_string(mnx_meas_idx) + " is not mapped.");
+        throw std::logic_error(loia::format("MNX measure index {} is not mapped.", mnx_meas_idx).c_str());
     }
     Measure *measure = score_->tick2measure(meas_tick);
     IF_ASSERT_FAILED(measure) {
-        throw std::logic_error("MNX measure index " + std::to_string(mnx_meas_idx) + " has invalid tick " +
-                               meas_tick.to_string().to_std_string());
+        throw std::logic_error(
+            loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string().to_loia_string()).c_str());
     }
     return measure;
 }
 
-//---------------------------------------------------------
-//   mnxEventIdToCR
-//   Look up a MuseScore ChordRest by MNX event id.
-//---------------------------------------------------------
-
-engraving::ChordRest *MnxImporter::mnx_event_id_to_cr(std::string_view event_id) {
+engraving::ChordRest *MnxImporter::mnx_event_id_to_cr(loia::StrView event_id) {
     const model::EventEntry *entry = index().find_event(event_id);
     if (!entry) {
         return nullptr;
@@ -310,12 +286,7 @@ engraving::ChordRest *MnxImporter::mnx_event_id_to_cr(std::string_view event_id)
     return muse::value(mnx_event_to_cr_, entry->event);
 }
 
-//---------------------------------------------------------
-//   mnxNoteIdToNote
-//   Look up a MuseScore Note by MNX note id.
-//---------------------------------------------------------
-
-engraving::Note *MnxImporter::mnx_note_id_to_note(std::string_view note_id) {
+engraving::Note *MnxImporter::mnx_note_id_to_note(loia::StrView note_id) {
     if (const auto *note = index().find_note(note_id)) {
         return muse::value(mnx_note_to_note_, note->note);
     }
@@ -324,11 +295,6 @@ engraving::Note *MnxImporter::mnx_note_id_to_note(std::string_view note_id) {
     }
     return nullptr;
 }
-
-//---------------------------------------------------------
-//   setAndStyleProperty
-//   Set a property and apply style flags respecting inheritance.
-//---------------------------------------------------------
 
 void MnxImporter::set_and_style_property(EngravingObject *e, Pid id, PropertyValue v) {
     if (v.is_valid()) {
@@ -341,24 +307,14 @@ void MnxImporter::set_and_style_property(EngravingObject *e, Pid id, PropertyVal
     e->set_property_flags(id, can_leave_styled ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED);
 }
 
-//---------------------------------------------------------
-//   mnxMeasurePosToTick
-//   Convert an MNX measure-relative position to absolute tick.
-//---------------------------------------------------------
-
 Fraction MnxImporter::mnx_measure_pos_to_tick(const model::MeasureRhythmicPosition &meas_pos) {
-    const size_t meas_idx = index().measure_ids.at(meas_pos.measure);
+    const loia::usize meas_idx = index().measure_ids.at(meas_pos.measure.str());
     const Fraction meas_tick = muse::value(mnx_meas_to_tick_, meas_idx, Fraction(-1, 1));
     IF_ASSERT_FAILED(meas_tick.positive()) {
-        throw std::logic_error("MNX global measure at " + std::to_string(meas_idx) + " was not mapped.");
+        throw std::logic_error(loia::format("MNX global measure at {} was not mapped.", meas_idx).c_str());
     }
     return meas_tick + to_muse_score_r_tick(meas_pos.position);
 }
-
-//---------------------------------------------------------
-//   importSettings
-//   Import MNX score-level settings.
-//---------------------------------------------------------
 
 void MnxImporter::import_settings() {
     /// @todo add settings as MNX adds them
@@ -367,12 +323,7 @@ void MnxImporter::import_settings() {
     // This appears always to be the case for MuseScore as well, so nothing needs to be done for this.
 }
 
-//---------------------------------------------------------
-//   createStaff
-//   Create a MuseScore staff from an MNX part/staff entry.
-//---------------------------------------------------------
-
-void MnxImporter::create_staff(Part *part, size_t part_index, int staff_num) {
+void MnxImporter::create_staff(Part *part, loia::usize part_index, int staff_num) {
     Staff *staff = Factory::create_staff(part);
     if (part->instrument()->use_drumset() && !staff->is_drum_staff(Fraction(0, 1))) {
         /// @todo If MNX gains explicit staff type/line-count info, use it here.
@@ -381,18 +332,13 @@ void MnxImporter::create_staff(Part *part, size_t part_index, int staff_num) {
         staff->clef_list().set_clef(0, ClefTypeList(ClefType::PERC2, ClefType::PERC2));
     }
     score_->append_staff(staff);
-    mnx_part_staff_to_staff_.emplace(std::make_pair(part_index, staff_num), staff->idx());
+    mnx_part_staff_to_staff_.emplace(loia::Pair{part_index, staff_num}, staff->idx());
     staff_to_mnx_part_.emplace(staff->idx(), part_index);
 }
 
-//---------------------------------------------------------
-//   importParts
-//   Create MuseScore parts, instruments, and staves from MNX parts.
-//---------------------------------------------------------
-
 void MnxImporter::import_parts() {
     part_transpositions_.clear();
-    for (size_t part_index = 0; part_index < root().parts.size(); ++part_index) {
+    for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
         Part *part = new Part(score_);
         /// @todo a better way to find the instrument, perhaps by part name or else some future mnx enhancement
@@ -405,8 +351,8 @@ void MnxImporter::import_parts() {
         if (it) {
             part->init_from_instr_template(it);
         }
-        part->set_long_name(String::from_std_string(mnx_part.name.value_or("")));
-        part->set_short_name(String::from_std_string(mnx_part.short_name.value_or("")));
+        part->set_long_name(mnx_part.name ? String::from_utf8(*mnx_part.name) : String());
+        part->set_short_name(mnx_part.short_name ? String::from_utf8(*mnx_part.short_name) : String());
         part_transpositions_.push_back(load_instrument(root(), part_index, part, part->instrument(), mnx_kit_component_to_midi_));
         for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
             create_staff(part, part_index, staff_num);
@@ -414,11 +360,6 @@ void MnxImporter::import_parts() {
         score_->append_part(part);
     }
 }
-
-//---------------------------------------------------------
-//   importBrackets
-//   Import bracket and barline span information from MNX layouts.
-//---------------------------------------------------------
 
 void MnxImporter::import_brackets() {
     group_barline_overrides_.clear();
@@ -428,7 +369,7 @@ void MnxImporter::import_brackets() {
         LOGI() << "Unable to find full score layout. Using default layout from parts.";
     }
     const auto layout_spans = full_score_layout ? model::layout_spans(*full_score_layout) : model::default_layout_spans(root());
-    std::vector<const model::Staff *> layout_staves;
+    loia::Vec<const model::Staff *> layout_staves;
     if (full_score_layout) {
         layout_staves = model::flatten_staves(*full_score_layout);
     }
@@ -438,7 +379,7 @@ void MnxImporter::import_brackets() {
             continue;
         }
         const staff_idx_t staff_idx =
-            full_score_layout ? mnx_layout_staff_to_staff_idx(*layout_staves.at(span.start)) : static_cast<staff_idx_t>(span.start);
+            full_score_layout ? mnx_layout_staff_to_staff_idx(*layout_staves[span.start]) : static_cast<staff_idx_t>(span.start);
         if (staff_idx == muse::nidx) {
             LOGE() << "Staff not found for span starting at " << span.start << " and ending at " << span.end << ".";
             continue;
@@ -521,11 +462,6 @@ void MnxImporter::import_brackets() {
     }
 }
 
-//---------------------------------------------------------
-//   createKeySig
-//   Create MuseScore key signatures for all staves at a measure.
-//---------------------------------------------------------
-
 void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
     const Key concert_key = to_muse_score_key(key_fifths);
     if (concert_key == Key::INVALID) {
@@ -538,9 +474,9 @@ void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
         key_sig_event.set_concert_key(concert_key);
         key_sig_event.set_key(concert_key);
         if (!score()->style().style_b(Sid::CONCERT_PITCH)) {
-            const size_t mnx_part_index = muse::value(staff_to_mnx_part_, idx, muse::nidx);
-            IF_ASSERT_FAILED(mnx_part_index != muse::nidx) { throw std::logic_error("Staff " + std::to_string(idx) + " is not mapped."); }
-            if (const auto &part_transposition = part_transpositions_.at(mnx_part_index)) {
+            const loia::usize mnx_part_index = muse::value(staff_to_mnx_part_, idx, muse::nidx);
+            IF_ASSERT_FAILED(mnx_part_index != muse::nidx) { throw std::logic_error(loia::format("Staff {} is not mapped.", idx).c_str()); }
+            if (const auto &part_transposition = part_transpositions_[mnx_part_index]) {
                 int transp_fifths = model::transposed_key(*part_transposition, key_fifths);
                 const Key transp_key = to_muse_score_key(transp_fifths);
                 if (transp_key != Key::INVALID) {
@@ -562,11 +498,6 @@ void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
     }
 }
 
-//---------------------------------------------------------
-//   createTimeSig
-//   Create MuseScore time signatures from MNX data.
-//---------------------------------------------------------
-
 // The time signature as written: 6/8 stays 6/8 rather than reducing to 3/4.
 static Fraction time_sig_fraction(const model::Time &time_sig) { return Fraction(time_sig.count, static_cast<int>(time_sig.unit)); }
 
@@ -582,11 +513,6 @@ void MnxImporter::create_time_sig(engraving::Measure *measure, const model::Time
         seg->add(ts);
     }
 }
-
-//---------------------------------------------------------
-//   setBarline
-//   Create MuseScore barlines matching the MNX barline type.
-//---------------------------------------------------------
 
 void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline &barline) {
     const model::BarlineType mnx_blt = barline.type;
@@ -642,11 +568,6 @@ void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline 
     }
 }
 
-//---------------------------------------------------------
-//   createVolta
-//   Create MuseScore volta (ending) spanning measures.
-//---------------------------------------------------------
-
 void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending &ending) {
     constexpr track_idx_t volta_track_idx = 0; /// @todo more options as indicated by mnx spec.
 
@@ -662,7 +583,7 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     volta->set_tick2(end_measure->end_tick());
     volta->set_visible(true);
     if (const auto &numbers = ending.numbers) {
-        volta->set_endings(*numbers);
+        volta->set_endings(std::vector<int>(numbers->begin(), numbers->end()));
         // use default MuseScore ending text format, based on observed defaults in 4.6.x
         String text;
         for (int number : *numbers) {
@@ -678,12 +599,8 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     score_->add_element(volta);
 }
 
-//---------------------------------------------------------
-//   createJumpOrMarker
-//---------------------------------------------------------
-
 void MnxImporter::create_jump_or_marker(engraving::Measure *measure, std::variant<JumpType, MarkerType> type,
-                                        const std::optional<std::string> &glyph_name) {
+                                        const loia::Optional<loia::String> &glyph_name) {
     constexpr track_idx_t cur_track_idx = 0; /// @todo more options as offered by new versions of mnx spec.
 
     const ElementType element_type = std::holds_alternative<JumpType>(type) ? ElementType::JUMP : ElementType::MARKER;
@@ -693,18 +610,18 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, std::varian
 
     std::visit(
         [&](const auto &v) {
-            using T = std::decay_t<decltype(v)>;
+            using T = loia::decay_t<decltype(v)>;
 
-            if constexpr (std::is_same_v<T, JumpType>) {
+            if constexpr (loia::is_same_v<T, JumpType>) {
                 IF_ASSERT_FAILED(item->is_jump()) { throw std::logic_error("Variant is JumpType but created item is not a Jump."); }
                 IF_ASSERT_FAILED(v != JumpType::USER) { throw std::logic_error("JumpType USER not supported."); }
                 to_jump(item)->set_jump_type(v);
-            } else if constexpr (std::is_same_v<T, MarkerType>) {
+            } else if constexpr (loia::is_same_v<T, MarkerType>) {
                 IF_ASSERT_FAILED(item->is_marker()) { throw std::logic_error("Variant is MarkerType but created item is not a Marker."); }
                 to_marker(item)->set_marker_type(v);
                 to_marker(item)->reset_property(engraving::Pid::LABEL);
             } else {
-                static_assert(!sizeof(T), "Unhandled std::variant alternative in createJumpOrMarker");
+                static_assert(!sizeof(T), "Unhandled std::variant alternative in create_jump_or_marker");
             }
         },
         type);
@@ -715,18 +632,13 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, std::varian
     }
 
     if (glyph_name.has_value()) {
-        if (SymNames::sym_id_by_name(glyph_name.value()) != SymId::NO_SYM) {
-            item->set_xml_text(String(u"<sym>%1</sym>").arg(String::from_std_string(glyph_name.value())));
+        if (SymNames::sym_id_by_name(muse::AsciiStringView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
+            item->set_xml_text(String(u"<sym>%1</sym>").arg(String::from_utf8(*glyph_name)));
         }
     }
 
     measure->add(item);
 }
-
-//---------------------------------------------------------
-//   createTempoMark
-//   Create MuseScore tempo text from an MNX tempo element.
-//---------------------------------------------------------
 
 void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Tempo &tempo) {
     /// @todo more options as offered by new versions of mnx spec.
@@ -751,11 +663,6 @@ void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Te
 
     s->add(item);
 }
-
-//---------------------------------------------------------
-//   importGlobalMeasures
-//   Build MuseScore measures and global items from MNX global section.
-//---------------------------------------------------------
 
 void MnxImporter::import_global_measures() {
     Fraction curr_time_sig(4, 4);
@@ -837,12 +744,7 @@ void MnxImporter::import_global_measures() {
     }
 }
 
-//---------------------------------------------------------
-//   createClefs
-//   Import clefs for a part's staves within a measure.
-//---------------------------------------------------------
-
-void MnxImporter::create_clefs(size_t part_index, const std::vector<model::PositionedClef> &mnx_clefs, engraving::Measure *measure) {
+void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::PositionedClef> &mnx_clefs, engraving::Measure *measure) {
     /// @todo honor the MNX clef glyph if MuseScore ever allows it.
     for (const model::PositionedClef &mnx_clef : mnx_clefs) {
         staff_idx_t staff_idx = mnx_part_staff_to_staff_idx(part_index, mnx_clef.staff_or_default());
@@ -865,11 +767,6 @@ void MnxImporter::create_clefs(size_t part_index, const std::vector<model::Posit
         }
     }
 }
-
-//---------------------------------------------------------
-//   importMnx
-//   Main entry to import an MNX document into a MuseScore score.
-//---------------------------------------------------------
 
 void MnxImporter::import_mnx() {
     // The document was validated when it was loaded, so importing it reports no input errors.

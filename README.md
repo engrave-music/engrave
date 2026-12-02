@@ -134,7 +134,7 @@ Public headers live under `engrave/include/engrave/`:
 - `engrave/music.h`: Structured musical window (notes, markings, spanners) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Phrase`, `PhraseLane`).
 - `engrave/handle.h`: Document-scoped `ElementId` values, score/layout addresses (`ScoreSel`, `SegmentAddress`, `PageAddress`, `SystemAddress`, `SpannerSegmentAddress`), and edit references (`OpRef`, `MeasureIndex`, `StaffIndex`, `RelativePosition`, `Ref`, `EditAddress`, `EntryAddress`).
 - `engrave/fn.h`: Non-owning callable reference (`FnRef<Sig>`) used for synchronous callback parameters (e.g., `ByteSink`, cancellation hooks).
-- `engrave/fs.h`: Pure-UTF-8, zero-exception filesystem and streaming file utilities (`engrave::fs::*`, `File`).
+- `engrave/fs.h`: Pure-UTF-8, zero-exception filesystem and streaming file utilities (`engrave::fs::*`, `File`), with Windows UTF-16 path helpers isolated in `engrave/fs_win32.h`.
 - `engrave/value.h`: Typed property and style values (`Value`, `ValueKind`, `Unit`, `Fraction`, `Point`, `Size`, `Color`, `Enum`, `Transposition`).
 - `engrave/describe.h`: Element type, property, and style catalogue descriptors (`PropInfo`, `TypeInfo`, `StyleInfo`).
 - `engrave/export_warning.h`: Structured warnings emitted by compatibility exporters.
@@ -210,7 +210,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 - **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, `tests/test_inventory.py`, `tools/mnx_codegen.py --check`, and `tests/test_playback_witness.py` (also with `python -O`).
 - **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel and hermetic `xclang`. It verifies runtime assets, then runs `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
-- **`asan`** runs four shards of `engrave_core_tests`, two shards of `engrave_output_test` (with the two sine SoundFonts), both upstream GTest suites, and the SoundFont-free golden probes on Linux with ASan, LSan, and UBSan (`--config=asan`).
+- **`asan`** runs four shards of `engrave_core_tests`, two shards of `engrave_output_test` (with the two sine SoundFonts), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden probes on Linux with ASan, LSan, and UBSan (`--config=asan`).
 - **`tsan`** runs two shards of `engrave_output_test` (with the two sine SoundFonts and `engrave_output_probe`) on Linux with ThreadSanitizer (`--config=tsan`), covering parallel audio synthesis, async encoding, background `PreparedAudio::run`, and multi-page PNG encoding. Each sanitizer job uses a disk cache key distinct from release.
 - The full gate with audio goldens and the audio corpus are manual milestone checks.
 

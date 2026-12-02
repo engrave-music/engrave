@@ -20,7 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include <cmath>
-#include <optional>
+
+#include <loia/optional.h>
+#include <loia/types.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/barline.h"
 #include "engraving/dom/engravingitem.h"
@@ -87,10 +90,6 @@ private:
 };
 } // namespace
 
-//---------------------------------------------------------
-//   assignTimeSignature
-//---------------------------------------------------------
-
 /// Finds the time signature element that this measure introduces, if any. The
 /// measure's own timesig() is only a fraction, so this is the only source for the glyph.
 static const TimeSig *find_time_sig_element(const Measure *measure) {
@@ -106,8 +105,8 @@ static const TimeSig *find_time_sig_element(const Measure *measure) {
     return nullptr;
 }
 
-static void assign_time_signature(model::MeasureGlobal &mnx_measure, const Measure *measure, std::optional<Fraction> &prev_time_sig,
-                                  std::optional<model::TimeSignatureDisplay> &prev_display) {
+static void assign_time_signature(model::MeasureGlobal &mnx_measure, const Measure *measure, loia::Optional<Fraction> &prev_time_sig,
+                                  loia::Optional<model::TimeSignatureDisplay> &prev_display) {
     const Fraction time_sig = measure->timesig();
     const TimeSig *time_sig_element = find_time_sig_element(measure);
     const auto display = to_mnx_time_signature_display(time_sig_element ? time_sig_element->time_sig_type() : TimeSigType::NORMAL);
@@ -132,12 +131,8 @@ static void assign_time_signature(model::MeasureGlobal &mnx_measure, const Measu
     prev_display = display;
 }
 
-//---------------------------------------------------------
-//   assignKeySignature
-//---------------------------------------------------------
-
 static void assign_key_signature(model::MeasureGlobal &mnx_measure, const Score *score, const Measure *measure,
-                                 std::optional<int> &prev_key_fifths) {
+                                 loia::Optional<int> &prev_key_fifths) {
     if (score->staves().empty()) {
         return;
     }
@@ -156,10 +151,6 @@ static void assign_key_signature(model::MeasureGlobal &mnx_measure, const Score 
 
     prev_key_fifths = key_fifths;
 }
-
-//---------------------------------------------------------
-//   assignBarline
-//---------------------------------------------------------
 
 static void assign_barline(model::MeasureGlobal &mnx_measure, const Measure *measure) {
     if (!measure->end_bar_line_visible()) {
@@ -207,10 +198,6 @@ static void assign_barline(model::MeasureGlobal &mnx_measure, const Measure *mea
     }
 }
 
-//---------------------------------------------------------
-//   assignRepeats
-//---------------------------------------------------------
-
 static void assign_repeats(model::MeasureGlobal &mnx_measure, const Measure *measure) {
     if (measure->repeat_start()) {
         mnx_measure.repeat_start.emplace();
@@ -224,11 +211,6 @@ static void assign_repeats(model::MeasureGlobal &mnx_measure, const Measure *mea
         }
     }
 }
-
-//---------------------------------------------------------
-//   createTempo
-//   emit a MNX tempo entry from a TempoText item
-//---------------------------------------------------------
 
 static void create_tempo(model::MeasureGlobal &mnx_measure, const TempoText *tempo, const Fraction &rel_tick) {
     IF_ASSERT_FAILED(tempo) { return; }
@@ -253,13 +235,8 @@ static void create_tempo(model::MeasureGlobal &mnx_measure, const TempoText *tem
     if (rel_tick.is_not_zero()) {
         mnx_tempo.location = model::RhythmicPosition{.fraction = location};
     }
-    ensure(mnx_measure.tempos).push_back(std::move(mnx_tempo));
+    ensure(mnx_measure.tempos).push_back(loia::move(mnx_tempo));
 }
-
-//---------------------------------------------------------
-//   exportMeasureElements
-//   export measure-level elements (jumps, markers, tempos)
-//---------------------------------------------------------
 
 static void export_measure_elements(model::MeasureGlobal &mnx_measure, const Measure *measure) {
     for (EngravingItem *item : measure->el()) {
@@ -324,12 +301,8 @@ static void export_measure_elements(model::MeasureGlobal &mnx_measure, const Mea
     }
 }
 
-//---------------------------------------------------------
-//   createGlobal
-//---------------------------------------------------------
-
 void MnxExporter::create_global() {
-    /// @note Lyrics metadata is exported at the end of `createParts`.
+    /// @note Lyrics metadata is exported at the end of `create_parts`.
     /// @todo Export global sounds dictionary (mnx::global::Sound).
 
     if (!score_) {
@@ -338,14 +311,14 @@ void MnxExporter::create_global() {
 
     auto &mnx_measures = root_.global.measures;
     MeasureNumberState measure_number_state;
-    std::optional<Fraction> prev_time_sig;
-    std::optional<model::TimeSignatureDisplay> prev_time_sig_display;
-    std::optional<int> prev_key_fifths;
-    size_t measure_index = 0;
+    loia::Optional<Fraction> prev_time_sig;
+    loia::Optional<model::TimeSignatureDisplay> prev_time_sig_display;
+    loia::Optional<int> prev_key_fifths;
+    loia::usize measure_index = 0;
 
     for (const Measure *measure = score_->first_measure(); measure; measure = measure->next_measure()) {
         auto &mnx_measure = mnx_measures.emplace_back();
-        mnx_measure.id = model::Id(get_or_assign_eid(const_cast<Measure *>(measure)).to_std_string());
+        mnx_measure.id = model::Id(eid_to_string(get_or_assign_eid(const_cast<Measure *>(measure))));
         meas_to_mnx_meas_.emplace(measure, measure_index);
 
         assign_barline(mnx_measure, measure);

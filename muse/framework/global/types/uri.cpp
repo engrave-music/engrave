@@ -21,6 +21,8 @@
  */
 #include "uri.h"
 
+#include <loia/fmt.h>
+
 #include "global/hashmap.h"
 #include "global/stringutils.h"
 #include "log.h"
@@ -177,7 +179,8 @@ void UriQuery::parse_params(const std::string &uri, Params &out) const {
     loia::Vec<std::string> quotes_strings;
     extract_quoted_strings(params_str, quotes_strings);
     for (size_t i = 0; i < quotes_strings.size(); ++i) {
-        std::string key = "s" + std::to_string(i);
+        const loia::String key_text = loia::format("s{}", i);
+        const std::string key(key_text.data(), key_text.size());
         const std::string &val = quotes_strings[i];
 
         strings::replace(params_str, val, key);

@@ -175,10 +175,6 @@ XmlDomElement XmlDomNode::to_element() const {
     return XmlDomElement(xml_, xml_node_handle());
 }
 
-// ================================================
-// XmlDomAttribute
-// ================================================
-
 XmlDomAttribute::XmlDomAttribute(const std::shared_ptr<XmlDomImplData> &data, xml_attr_handle attribute)
     : xml_(data), attribute_(attribute) {}
 
@@ -207,10 +203,6 @@ XmlDomAttribute XmlDomAttribute::next_attribute() const {
     xml_attr_impl a = unpack_handle<xml_attr_impl>(attribute_).next_attribute();
     return XmlDomAttribute(xml_, pack_handle(a));
 }
-
-// ================================================
-// XmlDomElement
-// ================================================
 
 XmlDomElement::XmlDomElement(const std::shared_ptr<XmlDomImplData> &data, xml_node_handle node) : XmlDomNode(data, node) {}
 
@@ -250,10 +242,6 @@ XmlDomAttribute XmlDomElement::attribute(const char *name) const {
     }
     return XmlDomAttribute(xml_, xml_attr_handle());
 }
-
-// ================================================
-// XmlDomDocument
-// ================================================
 
 XmlDomDocument::XmlDomDocument() { xml_ = std::make_shared<XmlDomImplData>(); }
 

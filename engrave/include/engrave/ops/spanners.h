@@ -4,6 +4,7 @@
 
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -46,7 +47,7 @@ struct AddSpannerToBarEnd {
 struct AddVolta {
     Ref first_measure;
     Ref last_measure;
-    loia::Vec<int> endings;
+    loia::Vec<loia::i32> endings;
     bool closed = true;
 };
 
@@ -72,8 +73,8 @@ struct AddTie {
 struct AddTuplet {
     Ref first;
     Ref last;
-    int actual = 3;
-    int normal = 2;
+    loia::i32 actual = 3;
+    loia::i32 normal = 2;
 };
 
 using SpannerOps = std::tuple<AddSpanner, AddTie, AddTuplet, AddSpannerToBarEnd, AddVolta>;

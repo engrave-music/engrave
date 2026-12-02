@@ -19,14 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <string>
-#include <tuple>
-#include <type_traits>
-#include <utility>
-#include <vector>
+
+#include <loia/algo.h>
+#include <loia/fmt.h>
+#include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/articulation.h"
@@ -62,10 +66,6 @@
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
-//---------------------------------------------------------
-//   exportAccidentalDetails
-//   export accidental details into accidentalDisplay
-//---------------------------------------------------------
 
 static void export_accidental_details(model::Note &mnx_note, const Note *note) {
     if (Accidental *acc = note->accidental()) {
@@ -84,13 +84,6 @@ static void export_accidental_details(model::Note &mnx_note, const Note *note) {
     }
 }
 
-//---------------------------------------------------------
-//   calcWrittenDiatonicDelta
-//   calculates if the written pitch matches the expected
-//   pitch from transposition and returns the enharmonic
-//   delta if not
-//---------------------------------------------------------
-
 static int calc_written_diatonic_delta(const Note *note) {
     const Staff *staff = note->staff();
     Interval transpose = staff->transpose(note->tick());
@@ -108,9 +101,9 @@ static int calc_written_diatonic_delta(const Note *note) {
     int expected_written_tpc = Transpose::transpose_tpc(concert_tpc, transpose, true);
     IF_ASSERT_FAILED(tpc2pitch(expected_written_tpc) == tpc2pitch(written_tpc)) {
         LOGW() << "Skipping written pitch override with mismatched chromatic pitch:"
-               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_std_string()
-               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_std_string()
-               << " expectedTransposed=" << tpc_user_name(expected_written_tpc, written_pitch, true).to_std_string();
+               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_loia_string()
+               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_loia_string()
+               << " expectedTransposed=" << tpc_user_name(expected_written_tpc, written_pitch, true).to_loia_string();
         return 0;
     }
     int delta = abs_step(written_tpc, written_pitch) - abs_step(expected_written_tpc, written_pitch);
@@ -118,18 +111,13 @@ static int calc_written_diatonic_delta(const Note *note) {
     static constexpr int max_delta = ::mu::engraving::step_delta_octave / 2;
     if (std::abs(delta) > max_delta) {
         LOGW() << "Skipping written pitch override with large diatonic delta:"
-               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_std_string()
-               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_std_string() << " delta=" << delta;
+               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_loia_string()
+               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_loia_string() << " delta=" << delta;
         return 0;
     }
 
     return delta;
 }
-
-//---------------------------------------------------------
-//   createLyrics
-//   export lyrics on a chord/rest into mnxEvent
-//---------------------------------------------------------
 
 static void create_lyrics(model::Event &mnx_event, const ChordRest *cr, muse::HashSet<int> &lyric_verses) {
     IF_ASSERT_FAILED(cr) { return; }
@@ -142,25 +130,20 @@ static void create_lyrics(model::Event &mnx_event, const ChordRest *cr, muse::Ha
     auto &mnx_lines = ensure(ensure(mnx_event.lyrics).lines);
 
     for (const auto &lyric : lyrics) {
-        const std::string line_id = std::to_string(lyric->verse() + 1);
-        if (std::ranges::any_of(mnx_lines, [&](const auto &entry) { return entry.first == line_id; })) {
+        const loia::String line_id = loia::format("{}", lyric->verse() + 1);
+        if (loia::any_of(mnx_lines.begin(), mnx_lines.end(), [&](const auto &entry) { return entry.first == line_id; })) {
             LOGW() << "Skipping a second lyric in verse " << line_id << " of one event.";
             continue;
         }
         lyric_verses.insert(lyric->verse() + 1);
         model::EventLyricLine mnx_line;
-        mnx_line.text = lyric->plain_text().to_std_string();
+        mnx_line.text = lyric->plain_text().to_loia_string();
         mnx_line.type = to_mnx_lyric_line_type(lyric->syllabic());
-        mnx_lines.emplace_back(line_id, std::move(mnx_line));
+        mnx_lines.emplace_back(line_id, loia::move(mnx_line));
         /// @todo export styled text when supported by MNX.
         /// @todo export word extension span when supported by MNX.
     }
 }
-
-//---------------------------------------------------------
-//   createMarking
-//   export a single marking from an Articulation instance
-//---------------------------------------------------------
 
 static void create_marking(const Articulation *a, model::EventMarkings &mnx_markings) {
     const model::Orientation orient = to_mnx_orientation(a->anchor());
@@ -198,12 +181,6 @@ static void create_marking(const Articulation *a, model::EventMarkings &mnx_mark
     }
 }
 
-//---------------------------------------------------------
-//   processAnnotations
-//   template function to process annotations for both
-//   events and full measure rests
-//---------------------------------------------------------
-
 template <typename EventType>
 void static process_annotations(EventType &mnx_event, ChordRest *cr) {
     // Grace notes are parented to their main chord, not directly to a segment.
@@ -230,12 +207,6 @@ void static process_annotations(EventType &mnx_event, ChordRest *cr) {
         }
     }
 }
-
-//---------------------------------------------------------
-//   createMarkings
-//   export articulations, breath marks, single-note
-//   tremolo
-//---------------------------------------------------------
 
 void MnxExporter::create_markings(model::Event &mnx_event, ChordRest *cr) {
     IF_ASSERT_FAILED(cr) { return; }
@@ -267,10 +238,6 @@ void MnxExporter::create_markings(model::Event &mnx_event, ChordRest *cr) {
     process_annotations(mnx_event, cr);
 }
 
-//---------------------------------------------------------
-//   tupletContainsChordRest
-//---------------------------------------------------------
-
 static bool tuplet_contains_chord_rest(const Tuplet *tuplet, const ChordRest *chord_rest) {
     IF_ASSERT_FAILED(tuplet && chord_rest) { return false; }
 
@@ -293,10 +260,6 @@ static bool tuplet_contains_chord_rest(const Tuplet *tuplet, const ChordRest *ch
     return false;
 }
 
-//---------------------------------------------------------
-//   firstTupletChordRest
-//---------------------------------------------------------
-
 static ChordRest *first_tuplet_chord_rest(const Tuplet *tuplet) {
     IF_ASSERT_FAILED(tuplet) { return nullptr; }
 
@@ -316,12 +279,7 @@ static ChordRest *first_tuplet_chord_rest(const Tuplet *tuplet) {
     return nullptr;
 }
 
-//---------------------------------------------------------
-//   createTies
-//   emits MNX ties for the given note
-//---------------------------------------------------------
-
-void MnxExporter::create_ties(std::optional<std::vector<model::Tie>> &mnx_ties, Note *note) {
+void MnxExporter::create_ties(loia::Optional<loia::Vec<model::Tie>> &mnx_ties, Note *note) {
     IF_ASSERT_FAILED(note) { return; }
 
     auto append_tie = [&](Note *target_note, const Tie *dir_tie, bool is_cross_jump) {
@@ -331,7 +289,7 @@ void MnxExporter::create_ties(std::optional<std::vector<model::Tie>> &mnx_ties, 
         }
 
         model::Tie mnx_tie;
-        mnx_tie.target = model::Id(get_or_assign_eid(target_note).to_std_string());
+        mnx_tie.target = model::Id(eid_to_string(get_or_assign_eid(target_note)));
         if (is_cross_jump) {
             mnx_tie.target_type = model::TieTargetType::CROSS_JUMP;
         } else {
@@ -350,7 +308,7 @@ void MnxExporter::create_ties(std::optional<std::vector<model::Tie>> &mnx_ties, 
         if (dir_tie && dir_tie->slur_direction() != DirectionV::AUTO) {
             mnx_tie.side = dir_tie->up() ? model::SlurSide::UP : model::SlurSide::DOWN;
         }
-        ensure(mnx_ties).push_back(std::move(mnx_tie));
+        ensure(mnx_ties).push_back(loia::move(mnx_tie));
     };
 
     Tie *tie_for = note->tie_for();
@@ -361,7 +319,7 @@ void MnxExporter::create_ties(std::optional<std::vector<model::Tie>> &mnx_ties, 
             if (tie_for->slur_direction() != DirectionV::AUTO) {
                 mnx_tie.side = tie_for->up() ? model::SlurSide::UP : model::SlurSide::DOWN;
             }
-            ensure(mnx_ties).push_back(std::move(mnx_tie));
+            ensure(mnx_ties).push_back(loia::move(mnx_tie));
             return;
         } else {
             append_tie(tie_for->end_note(), tie_for, false);
@@ -382,48 +340,42 @@ void MnxExporter::create_ties(std::optional<std::vector<model::Tie>> &mnx_ties, 
     }
 }
 
-//---------------------------------------------------------
-//   createNotes
-//   emits MNX notes for the given chord
-//   returns true when appended
-//---------------------------------------------------------
-
 bool MnxExporter::create_notes(model::Event &mnx_event, ChordRest *chord_rest) {
     IF_ASSERT_FAILED(chord_rest->is_chord()) { return false; }
 
-    auto append_kit_note = [&](std::vector<model::KitNote> &mnx_kit_notes, Note *note) -> bool {
+    auto append_kit_note = [&](loia::Vec<model::KitNote> &mnx_kit_notes, Note *note) -> bool {
         const int pitch = note->pitch();
         if (!pitch_is_valid(pitch)) {
             LOGW() << "Skipping kit note with invalid MIDI pitch: " << pitch;
             return false;
         }
-        const std::string kit_id = "drum-midi-" + std::to_string(pitch);
+        const loia::String kit_id = loia::format("drum-midi-{}", pitch);
         // A note the drumset does not define still needs a kit component (and its sound) to refer to.
-        auto &kit = ensure(root_.parts.at(mnx_part_staff_from_staff_idx(note->staff_idx()).first).kit);
-        if (std::ranges::none_of(kit, [&](const auto &entry) { return entry.first == kit_id; })) {
+        auto &kit = ensure(root_.parts[mnx_part_staff_from_staff_idx(note->staff_idx()).first].kit);
+        if (loia::none_of(kit.begin(), kit.end(), [&](const auto &entry) { return entry.first == kit_id; })) {
             const StaffType *staff_type = note->staff()->staff_type(note->tick());
             model::KitComponent component;
             component.name = "Percussion note";
             component.staff_position = (staff_type ? staff_type->middle_line() : 4) - note->line();
             component.sound = model::Id(kit_id);
-            kit.emplace_back(kit_id, std::move(component));
+            kit.emplace_back(kit_id, loia::move(component));
             auto &sounds = ensure(root_.global.sounds);
-            if (std::ranges::none_of(sounds, [&](const auto &entry) { return entry.first == kit_id; })) {
+            if (loia::none_of(sounds.begin(), sounds.end(), [&](const auto &entry) { return entry.first == kit_id; })) {
                 model::Sound sound;
                 sound.name = "Percussion note";
                 sound.midi_number = pitch;
-                sounds.emplace_back(kit_id, std::move(sound));
+                sounds.emplace_back(kit_id, loia::move(sound));
             }
         }
         model::KitNote mnx_kit_note;
         mnx_kit_note.kit_component = model::Id(kit_id);
-        mnx_kit_note.id = model::Id(get_or_assign_eid(note).to_std_string());
+        mnx_kit_note.id = model::Id(eid_to_string(get_or_assign_eid(note)));
         create_ties(mnx_kit_note.ties, note);
-        mnx_kit_notes.push_back(std::move(mnx_kit_note));
+        mnx_kit_notes.push_back(loia::move(mnx_kit_note));
         return true;
     };
 
-    auto append_note = [&](std::vector<model::Note> &mnx_notes, Note *note) -> bool {
+    auto append_note = [&](loia::Vec<model::Note> &mnx_notes, Note *note) -> bool {
         const auto pitch = to_mnx_pitch(note);
         if (!pitch) {
             LOGW() << "Skipping note with unsupported pitch.";
@@ -431,19 +383,19 @@ bool MnxExporter::create_notes(model::Event &mnx_event, ChordRest *chord_rest) {
         }
         model::Note mnx_note;
         mnx_note.pitch = *pitch;
-        mnx_note.id = model::Id(get_or_assign_eid(note).to_std_string());
+        mnx_note.id = model::Id(eid_to_string(get_or_assign_eid(note)));
         create_ties(mnx_note.ties, note);
         export_accidental_details(mnx_note, note);
         const int delta = calc_written_diatonic_delta(note);
         if (delta != 0) {
             mnx_note.written = model::Written{.diatonic_delta = delta};
         }
-        mnx_notes.push_back(std::move(mnx_note));
+        mnx_notes.push_back(loia::move(mnx_note));
         return true;
     };
 
     const Chord *chord = to_chord(chord_rest);
-    const std::vector<Note *> &chord_notes = chord->notes();
+    const auto &chord_notes = chord->notes();
     IF_ASSERT_FAILED(!chord_notes.empty()) {
         LOGW() << "Skipping chord event with no notes.";
         return false;
@@ -477,24 +429,18 @@ bool MnxExporter::create_notes(model::Event &mnx_event, ChordRest *chord_rest) {
     return true;
 }
 
-//---------------------------------------------------------
-//   createRest
-//   emits a MNX rest for the given chord/rest
-//   returns true when appended
-//---------------------------------------------------------
-
 // The staff position of a laid-out rest, if it has one.
-static std::optional<int> rest_staff_position(const Rest *rest) {
+static loia::Optional<int> rest_staff_position(const Rest *rest) {
     const Staff *staff = rest->staff();
     if (!staff || !rest->ldata() || !rest->ldata()->is_set_pos()) {
         LOGW() << "Skipping MNX rest staffPosition export; missing layout position or staff.";
-        return std::nullopt;
+        return loia::nullopt;
     }
     const double line_dist = staff->line_distance(rest->tick());
     const double staff_step = line_dist * rest->spatium() * 0.5; // half-space
     if (staff_step <= 0.0) {
         LOGW() << "Skipping MNX rest staffPosition export; invalid staff step.";
-        return std::nullopt;
+        return loia::nullopt;
     }
     const int middle_line = staff->middle_line(rest->tick());
     const double y = rest->pos().y();
@@ -515,11 +461,6 @@ bool MnxExporter::create_rest(model::Event &mnx_event, ChordRest *chord_rest) {
     return true;
 }
 
-//---------------------------------------------------------
-//   createBeam
-//   emits MNX beams for a single primary beam group
-//---------------------------------------------------------
-
 void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
     IF_ASSERT_FAILED(chord_rest) { return; }
 
@@ -527,7 +468,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
     if (!beam) {
         return;
     }
-    const std::vector<ChordRest *> &elements = beam->rendered_elements();
+    const auto &elements = beam->rendered_elements();
     if (elements.empty() || elements.front() != chord_rest) {
         return;
     }
@@ -535,7 +476,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
     // MNX beams cannot contain the events of a multi-note tremolo; MNX readers beam each
     // tremolo on its own.
     const auto in_tremolo = [](const ChordRest *cr) { return cr->is_chord() && to_chord(cr)->tremolo_two_chord(); };
-    if (std::ranges::any_of(elements, in_tremolo)) {
+    if (loia::any_of(elements.begin(), elements.end(), in_tremolo)) {
         return;
     }
     /// @todo Handle beams that cross system breaks, rather than just mirroring layout segments.
@@ -546,9 +487,9 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
     enum class BeamAction { BEGIN, CONTINUE, END, FORWARD_HOOK, BACKWARD_HOOK };
 
-    auto append_beam_level = [&](auto &&self, std::vector<model::Beam> &mnx_beam_array, const std::vector<ChordRest *> &beam_elements,
-                                 size_t start_idx, size_t end_idx, int level) -> void {
-        auto beam_action_for_level = [&](size_t idx) -> std::optional<BeamAction> {
+    auto append_beam_level = [&](auto &&self, std::vector<model::Beam> &mnx_beam_array, loia::Span<ChordRest *const> beam_elements,
+                                 loia::usize start_idx, loia::usize end_idx, int level) -> void {
+        auto beam_action_for_level = [&](loia::usize idx) -> loia::Optional<BeamAction> {
             int prev_beams = -1;
             int current_beams = beam_elements[idx]->beams();
             int next_beams = -1;
@@ -572,7 +513,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
             // Non-participants can never begin/continue/end/hook at this level.
             if (!cur_part) {
-                return std::nullopt;
+                return loia::nullopt;
             }
 
             // Forced begins from BeamMode (but still only on participants)
@@ -605,21 +546,21 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
         // Beams are referred to by index: appending to the array moves its elements.
         struct BeamRange {
-            size_t beam = 0;
-            size_t start_idx = 0;
-            size_t end_idx = 0;
+            loia::usize beam = 0;
+            loia::usize start_idx = 0;
+            loia::usize end_idx = 0;
         };
 
-        std::optional<size_t> current_start;
-        std::optional<size_t> current_beam;
-        std::vector<BeamRange> ranges;
+        loia::Optional<loia::usize> current_start;
+        loia::Optional<loia::usize> current_beam;
+        loia::Vec<BeamRange> ranges;
 
-        for (size_t idx = start_idx; idx <= end_idx; ++idx) {
+        for (loia::usize idx = start_idx; idx <= end_idx; ++idx) {
             const auto action = beam_action_for_level(idx);
             if (!action) {
                 continue;
             }
-            const model::Id event_id(get_or_assign_eid(beam_elements[idx]).to_std_string());
+            const model::Id event_id(eid_to_string(get_or_assign_eid(beam_elements[idx])));
 
             if (action == BeamAction::BEGIN) {
                 current_beam = mnx_beam_array.size();
@@ -644,7 +585,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
         for (auto &range : ranges) {
             bool has_nested = false;
-            for (size_t idx = range.start_idx; idx <= range.end_idx; ++idx) {
+            for (loia::usize idx = range.start_idx; idx <= range.end_idx; ++idx) {
                 if (beam_elements[idx]->beams() >= level + 1) {
                     has_nested = true;
                     break;
@@ -657,27 +598,22 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
         }
     };
 
-    append_beam_level(append_beam_level, mnx_beams, elements, 0, elements.size() - 1, 1);
+    append_beam_level(append_beam_level, mnx_beams, loia::Span<ChordRest *const>(elements.data(), elements.size()), 0, elements.size() - 1,
+                      1);
 }
-
-//---------------------------------------------------------
-//   appendEvent
-//   emits a single MNX event (duration + rest/notes)
-//   returns true when appended
-//---------------------------------------------------------
 
 template <class Content>
 bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *chord_rest) {
     const TDuration duration = chord_rest->duration_type();
     IF_ASSERT_FAILED(duration.type() != DurationType::V_MEASURE) {
-        LOGW() << "appendEvent received V_MEASURE duration; full-measure rests must be exported via sequence.fullMeasure.";
+        LOGW() << "append_event received V_MEASURE duration; full-measure rests must be exported via sequence.fullMeasure.";
         return false;
     }
     const bool is_rest = chord_rest->is_rest();
 
     if (is_rest && (!chord_rest->visible() || to_rest(chord_rest)->is_gap())) {
         /// @todo Revisit doing this for `!visible()` if MNX adds support for explicit rest visibility.
-        if constexpr (std::is_same_v<Content, std::vector<model::SequenceItem>>) {
+        if constexpr (loia::is_same_v<Content, std::vector<model::SequenceItem>>) {
             content.emplace_back(model::Space{.duration = to_mnx_fraction(chord_rest->ticks())});
             return true;
         } else {
@@ -694,7 +630,7 @@ bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *
     model::Event mnx_event;
     mnx_event.duration = *note_value;
 
-    const std::string event_id = get_or_assign_eid(chord_rest).to_std_string();
+    const loia::String event_id = eid_to_string(get_or_assign_eid(chord_rest));
     mnx_event.id = model::Id(event_id);
     create_lyrics(mnx_event, chord_rest, lyric_verses_);
     create_markings(mnx_event, chord_rest);
@@ -715,12 +651,12 @@ bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *
             mnx_event.stem_direction = stem_dir == DirectionV::UP ? model::StemDirection::UP : model::StemDirection::DOWN;
         }
     }
-    /// @note slurs are created in exportSpanners
+    /// @note slurs are created in export_spanners
 
     const bool success = is_rest ? create_rest(mnx_event, chord_rest) : create_notes(mnx_event, chord_rest);
 
     if (success) {
-        content.emplace_back(std::move(mnx_event));
+        content.emplace_back(loia::move(mnx_event));
         cr_to_mnx_event_.emplace(chord_rest, event_id);
         if (export_beams_) {
             create_beam(ctx, chord_rest);
@@ -730,11 +666,6 @@ bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *
     return success;
 }
 
-//---------------------------------------------------------
-//   appendGrace
-//   emit a grace container and recurse into its content
-//---------------------------------------------------------
-
 void MnxExporter::append_grace(std::vector<model::SequenceItem> &content, ExportContext &ctx, GraceNotesView grace_notes) {
     if (grace_notes.empty()) {
         return;
@@ -742,9 +673,9 @@ void MnxExporter::append_grace(std::vector<model::SequenceItem> &content, Export
 
     // Emit separate Grace containers whenever slash visibility changes so runs with
     // identical stem-slash settings stay together.
-    for (size_t start = 0; start < grace_notes.size();) {
+    for (loia::usize start = 0; start < grace_notes.size();) {
         const bool slash = grace_notes[start]->show_stem_slash();
-        size_t end = start + 1;
+        loia::usize end = start + 1;
         while (end < grace_notes.size() && grace_notes[end]->show_stem_slash() == slash) {
             ++end;
         }
@@ -753,30 +684,25 @@ void MnxExporter::append_grace(std::vector<model::SequenceItem> &content, Export
         mnx_grace.slash = slash;
         /// @todo Grace note playback type has no obvious mapping from MuseScore. Revisit as appropriate.
 
-        std::vector<ChordRest *> grace_chord_rests;
+        loia::Vec<ChordRest *> grace_chord_rests;
         grace_chord_rests.reserve(end - start);
-        for (size_t i = start; i < end; ++i) {
+        for (loia::usize i = start; i < end; ++i) {
             grace_chord_rests.push_back(grace_notes[i]);
         }
 
         append_content(mnx_grace.content, ctx, grace_chord_rests, ContentContext::GRACE);
         if (!mnx_grace.content.empty()) {
-            content.emplace_back(std::move(mnx_grace));
+            content.emplace_back(loia::move(mnx_grace));
         }
         start = end;
     }
 }
 
-//---------------------------------------------------------
-//   findTopTuplet
-//   find highest tuplet not already on the stack
-//---------------------------------------------------------
-
 const Tuplet *MnxExporter::find_top_tuplet(ChordRest *chord_rest, const ExportContext &ctx) const {
     const Tuplet *tuplet = chord_rest ? chord_rest->tuplet() : nullptr;
     const Tuplet *top_most = nullptr;
     for (const Tuplet *cursor = tuplet; cursor; cursor = cursor->tuplet()) {
-        const bool active_tuplet = std::find(ctx.tuplet_stack.begin(), ctx.tuplet_stack.end(), cursor) != ctx.tuplet_stack.end();
+        const bool active_tuplet = loia::find(ctx.tuplet_stack.begin(), ctx.tuplet_stack.end(), cursor) != ctx.tuplet_stack.end();
         if (!active_tuplet) {
             top_most = cursor;
         }
@@ -784,20 +710,14 @@ const Tuplet *MnxExporter::find_top_tuplet(ChordRest *chord_rest, const ExportCo
     return top_most;
 }
 
-//---------------------------------------------------------
-//   appendTuplet
-//   start a tuplet container and recurse into its content
-//   returns last processed index
-//---------------------------------------------------------
+loia::Optional<loia::usize> MnxExporter::append_tuplet(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+                                                       const loia::Vec<ChordRest *> &chord_rests, loia::usize idx, ChordRest *chord_rest,
+                                                       const Tuplet *tuplet) {
+    IF_ASSERT_FAILED(tuplet) { return loia::nullopt; }
 
-std::optional<size_t> MnxExporter::append_tuplet(std::vector<model::SequenceItem> &content, ExportContext &ctx,
-                                                 const std::vector<ChordRest *> &chord_rests, size_t idx, ChordRest *chord_rest,
-                                                 const Tuplet *tuplet) {
-    IF_ASSERT_FAILED(tuplet) { return std::nullopt; }
-
-    std::vector<ChordRest *> tuplet_chord_rests;
-    size_t last_tuplet_idx = idx;
-    for (size_t scan = idx; scan < chord_rests.size(); ++scan) {
+    loia::Vec<ChordRest *> tuplet_chord_rests;
+    loia::usize last_tuplet_idx = idx;
+    for (loia::usize scan = idx; scan < chord_rests.size(); ++scan) {
         ChordRest *scan_cr = chord_rests[scan];
         if (tuplet_contains_chord_rest(tuplet, scan_cr)) {
             tuplet_chord_rests.push_back(scan_cr);
@@ -814,7 +734,7 @@ std::optional<size_t> MnxExporter::append_tuplet(std::vector<model::SequenceItem
         if (!tuplet_chord_rests.empty()) {
             LOGW() << "Skipping tuplet with unsupported MNX base note value or ratio.";
         }
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     if (chord_rest->is_chord()) {
@@ -835,7 +755,7 @@ std::optional<size_t> MnxExporter::append_tuplet(std::vector<model::SequenceItem
     append_content(mnx_tuplet.content, ctx, tuplet_chord_rests, ContentContext::TUPLET);
     ctx.tuplet_stack.pop_back();
     if (!mnx_tuplet.content.empty()) {
-        content.emplace_back(std::move(mnx_tuplet));
+        content.emplace_back(loia::move(mnx_tuplet));
     }
     const ChordRest *last_tuplet_cr = tuplet_chord_rests.back();
     if (last_tuplet_cr && last_tuplet_cr->is_chord()) {
@@ -846,47 +766,41 @@ std::optional<size_t> MnxExporter::append_tuplet(std::vector<model::SequenceItem
     return last_tuplet_idx; // shift index to last idx in tuplet
 }
 
-//---------------------------------------------------------
-//   appendTremolo
-//   start a tremolo container and recurse into its content
-//   returns last processed index
-//---------------------------------------------------------
-
-std::optional<size_t> MnxExporter::append_tremolo(std::vector<model::SequenceItem> &content, ExportContext &ctx,
-                                                  const std::vector<ChordRest *> &chord_rests, size_t idx, ChordRest *chord_rest) {
+loia::Optional<loia::usize> MnxExporter::append_tremolo(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+                                                        const loia::Vec<ChordRest *> &chord_rests, loia::usize idx, ChordRest *chord_rest) {
     Chord *chord = chord_rest->is_chord() ? to_chord(chord_rest) : nullptr;
     const TremoloTwoChord *tremolo = chord ? chord->tremolo_two_chord() : nullptr;
     IF_ASSERT_FAILED(chord && tremolo) {
         LOGW() << "Skipping ChordRest that is not part of a tremolo.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     IF_ASSERT_FAILED(tremolo->chord1() == chord_rest) {
         LOGW() << "Skipping tremolo with unexpected first chord.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     Chord *chord2 = tremolo->chord2();
     IF_ASSERT_FAILED(chord2) {
         LOGW() << "Skipping tremolo with missing second chord.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     if (!chord->grace_notes_after().empty() || !chord2->grace_notes_before().empty()) {
         LOGW() << "Skipping tremolo with grace notes inside tremolo content.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     if (idx + 1 >= chord_rests.size() || chord_rests[idx + 1] != chord2) {
         LOGW() << "Skipping tremolo with non-adjacent chord events.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     const TremoloType tremolo_type = tremolo->tremolo_type();
     const int marks = static_cast<int>(tremolo_type) - static_cast<int>(TremoloType::C8) + 1;
     if (marks <= 0) {
         LOGW() << "Skipping tremolo with unsupported tremolo type.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     TDuration tremolo_duration = tremolo->duration_type();
@@ -895,12 +809,12 @@ std::optional<size_t> MnxExporter::append_tremolo(std::vector<model::SequenceIte
     }
     if (!tremolo_duration.is_valid()) {
         LOGW() << "Skipping 2-note tremolo with invalide duration typew.";
-        return std::nullopt;
+        return loia::nullopt;
     }
     const auto tremolo_note_value = to_mnx_note_value(tremolo_duration);
     if (!tremolo_note_value) {
         LOGW() << "Skipping tremolo with unsupported MNX duration type.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     model::MultiNoteTremolo mnx_tremolo;
@@ -908,13 +822,13 @@ std::optional<size_t> MnxExporter::append_tremolo(std::vector<model::SequenceIte
     mnx_tremolo.outer = model::NoteValueQuantity{.duration = *tremolo_note_value, .multiple = 2};
     /// @todo Perhaps export tremolo individual duration if MNX provides clarity about it.
 
-    std::vector<ChordRest *> tremolo_chord_rests{chord_rest, chord2};
+    auto tremolo_chord_rests = loia::Vec<ChordRest *>::of(chord_rest, chord2);
     if (ctx.grace_before_emitted.insert(chord_rest).second) {
         append_grace(content, ctx, chord->grace_notes_before());
     }
     append_content(mnx_tremolo.content, ctx, tremolo_chord_rests, ContentContext::TREMOLO);
     if (mnx_tremolo.content.size() == 2) {
-        content.emplace_back(std::move(mnx_tremolo));
+        content.emplace_back(loia::move(mnx_tremolo));
     }
     if (ctx.grace_after_emitted.insert(chord2).second) {
         append_grace(content, ctx, chord2->grace_notes_after());
@@ -922,18 +836,12 @@ std::optional<size_t> MnxExporter::append_tremolo(std::vector<model::SequenceIte
     return idx + 1; // shift index to last idx in tremolo
 }
 
-//---------------------------------------------------------
-//   appendContent
-//   walk chord/rest events into MNX content
-//---------------------------------------------------------
-
 template <class Content>
-void MnxExporter::append_content(Content &content, ExportContext &ctx, const std::vector<ChordRest *> &chord_rests,
-                                 ContentContext context) {
+void MnxExporter::append_content(Content &content, ExportContext &ctx, const loia::Vec<ChordRest *> &chord_rests, ContentContext context) {
     // Grace notes and tremolos hold events only; tuplets, tremolos and grace notes go in sequence
     // and tuplet content.
-    constexpr bool full_content = std::is_same_v<Content, std::vector<model::SequenceItem>>;
-    for (size_t idx = 0; idx < chord_rests.size(); ++idx) {
+    constexpr bool full_content = loia::is_same_v<Content, std::vector<model::SequenceItem>>;
+    for (loia::usize idx = 0; idx < chord_rests.size(); ++idx) {
         ChordRest *chord_rest = chord_rests[idx];
         IF_ASSERT_FAILED(chord_rest) {
             LOGW() << "Skipping null ChordRest while exporting MNX content.";
@@ -993,24 +901,20 @@ void MnxExporter::append_content(Content &content, ExportContext &ctx, const std
                 }
             }
         } else {
-            std::ignore = event_appended;
+            loia::ignore = event_appended;
         }
     }
 }
 
-//---------------------------------------------------------
-//   createSequences
-//---------------------------------------------------------
-
 void MnxExporter::create_sequences(const Part *part, const Measure *measure, model::PartMeasure &mnx_measure) {
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
     const track_idx_t part_start_track = part->track_range().start_track;
     auto &mnx_sequences = mnx_measure.sequences;
 
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
             const track_idx_t cur_track_idx = part_start_track + ::mu::engraving::voices * staff_idx + voice;
-            std::vector<ChordRest *> chord_rests;
+            loia::Vec<ChordRest *> chord_rests;
 
             for (Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
                 EngravingItem *item = segment->element(cur_track_idx);

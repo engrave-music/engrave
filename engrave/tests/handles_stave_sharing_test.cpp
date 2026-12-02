@@ -18,7 +18,7 @@ using namespace handles_test;
 
 TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (int staff : {3, 4}) {
         const auto start = xml.find(to_std(loia::format("<Staff id=\"{}\">", staff)));
         const auto at = xml.find("<voice>", start) + std::string("<voice>").size();
@@ -59,7 +59,7 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
 // staff's own C.
 TEST(StaveSharingOutput, SharedJianpuDigitsCountFromTheMappedOriginKey) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     constexpr std::string_view jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
     for (const std::string_view eid : {"<eid>B_B</eid>", "<eid>C_C</eid>"}) xml.insert(xml.find(eid) + eid.size(), jianpu);
     // D major on the first origin; the same signature numbered as E minor ("6=E") on the second.
@@ -134,7 +134,7 @@ TEST(StaveSharingOutput, SharedJianpuUnisonsKeepEachOriginsInheritedKey) {
     using namespace mu::engraving;
     for (const bool authored : {true, false}) {
         SCOPED_TRACE(authored ? "authored unison map from the second measure" : "automatic map on a second system");
-        auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+        auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
         constexpr std::string_view jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
         for (const std::string_view eid : {"<eid>B_B</eid>", "<eid>C_C</eid>"}) xml.insert(xml.find(eid) + eid.size(), jianpu);
         // D major on the first origin from its first measure; the second origin stays in C.
@@ -193,7 +193,7 @@ TEST(StaveSharingOutput, AuthoredUnisonChecksTheDestinationStaffsJianpuNumbering
     using namespace mu::engraving;
     for (const bool jianpu_destination : {false, true}) {
         SCOPED_TRACE(jianpu_destination);
-        auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+        auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
         constexpr std::string_view jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
         const std::string_view jianpu_staff = jianpu_destination ? "<eid>B_B</eid>" : "<eid>C_C</eid>";
         xml.insert(xml.find(jianpu_staff) + jianpu_staff.size(), jianpu);
@@ -228,7 +228,7 @@ TEST(StaveSharingOutput, AuthoredUnisonChecksTheDestinationStaffsJianpuNumbering
 
 TEST(StaveSharingOutput, UnisonRenderingPreservesAuthoredSourceAndHandles) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     ASSERT_EQ(master.shared_parts().size(), 1u);
@@ -281,7 +281,7 @@ TEST(StaveSharingOutput, UnisonRenderingPreservesAuthoredSourceAndHandles) {
 
 TEST(StaveSharingOutput, TiesAndSlursRemainOutsideSourceSpannerMembership) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -331,7 +331,7 @@ TEST(StaveSharingOutput, TiesAndSlursRemainOutsideSourceSpannerMembership) {
 // parent, and each copy was autoplaced clear of the previous one.
 TEST(StaveSharingOutput, NestedTupletRangeRelayoutMatchesFullLayout) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     const std::string authored = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><durationType>half</durationType><Note><pitch>72</"
                                  "pitch><tpc>14</tpc></Note></Chord><Chord><durationType>half</durationType><Note><pitch>74</"
                                  "pitch><tpc>16</tpc></Note></Chord>";
@@ -380,7 +380,7 @@ TEST(StaveSharingOutput, NestedTupletRangeRelayoutMatchesFullLayout) {
 
 TEST(StaveSharingOutput, UnmatchedAuthoredRestsStayInSourceAfterSuppression) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     const std::string rest = "<Rest><durationType>measure</durationType></Rest>";
     xml.replace(xml.find(rest), rest.size(),
                 "<Rest><durationType>quarter</durationType></Rest><Rest><durationType>quarter</durationType></"
@@ -401,7 +401,7 @@ TEST(StaveSharingOutput, UnmatchedAuthoredRestsStayInSourceAfterSuppression) {
 
 TEST(StaveSharingOutput, PartialTiesAndBracketClonesKeepSourceLinksAndJumpPoints) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -465,7 +465,7 @@ TEST(StaveSharingOutput, PartialTiesAndBracketClonesKeepSourceLinksAndJumpPoints
 
 TEST(StaveSharingOutput, AuxiliaryRetirementInvalidatesEveryBorrowingPage) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("<Measure>") + 9, "<LayoutBreak><subtype>page</subtype></LayoutBreak>");
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened);
@@ -507,7 +507,7 @@ TEST(StaveSharingOutput, AuxiliaryRetirementInvalidatesEveryBorrowingPage) {
 
 TEST(StaveSharingOutput, MultipleVoicesUseRenderedNotesWithoutChangingSourceVoiceFlags) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing-voices.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-voices.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure();
@@ -532,7 +532,7 @@ TEST(StaveSharingOutput, MultipleVoicesUseRenderedNotesWithoutChangingSourceVoic
 
 TEST(StaveSharingOutput, LocalSignatureProjectionLeavesSourceQueriesColdAndWarmIdentical) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *segment = master.first_measure()->first(SegmentType::TIME_SIG);
@@ -555,7 +555,7 @@ TEST(StaveSharingOutput, LocalSignatureProjectionLeavesSourceQueriesColdAndWarmI
 
 TEST(StaveSharingOutput, SharedHairpinsSnapToOutputAndSuppressAuthoredSharedTrackSpanners) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -601,7 +601,7 @@ TEST(StaveSharingOutput, SharedHairpinsSnapToOutputAndSuppressAuthoredSharedTrac
 
 TEST(StaveSharingOutput, MmrAnnotationGeometryResolvesToTheVisibleSharedCopy) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing-mmr.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-mmr.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     std::vector<Dynamic *> originals;
@@ -626,7 +626,7 @@ TEST(StaveSharingOutput, MmrAnnotationGeometryResolvesToTheVisibleSharedCopy) {
 
 TEST(StaveSharingOutput, HiddenSharedPartDoesNotBlockAnUnrelatedMultiMeasureRest) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("<Staff id=\"1\">"), "<Part><Staff/><Instrument id=\"flute\"/></Part>");
     constexpr loia::StrView rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     xml.insert(xml.find("</Score>"), to_std(loia::format("<Staff id=\"5\">{}{}</Staff>", rest, rest)));
@@ -657,7 +657,7 @@ TEST(StaveSharingOutput, HiddenSharedPartDoesNotBlockAnUnrelatedMultiMeasureRest
 
 TEST(StaveSharingOutput, OriginDynamicStartsANewMultiMeasureRestOnColdLayout) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing-mmr.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-mmr.mscx"));
     constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (int staff = 1; staff <= 4; ++staff) {
         const auto staff_start = xml.find(to_std(loia::format("<Staff id=\"{}\">", staff)));
@@ -697,7 +697,7 @@ TEST(StaveSharingOutput, OriginDynamicStartsANewMultiMeasureRestOnColdLayout) {
 
 TEST(StaveSharingOutput, LocalKeyStartsANewMultiMeasureRestOnColdLayout) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing-mmr.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-mmr.mscx"));
     constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     for (int staff = 1; staff <= 4; ++staff) {
         const auto staff_start = xml.find(to_std(loia::format("<Staff id=\"{}\">", staff)));
@@ -737,7 +737,7 @@ TEST(StaveSharingOutput, LocalKeyStartsANewMultiMeasureRestOnColdLayout) {
 
 TEST(StaveSharingOutput, AuthoredRestsFollowTheDisplayedMeasureRange) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     constexpr loia::StrView rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
     constexpr loia::StrView break_rest = "<Measure><LayoutBreak><subtype>line</subtype></"
                                          "LayoutBreak><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
@@ -795,7 +795,7 @@ TEST(StaveSharingOutput, AuthoredRestsFollowTheDisplayedMeasureRange) {
 
 TEST(StaveSharingOutput, EditedUnisonRangeMatchesFullLayout) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
@@ -823,7 +823,7 @@ TEST(StaveSharingOutput, EditedUnisonRangeMatchesFullLayout) {
 
 TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing-12.mscz");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-12.mscz"));
     ASSERT_TRUE(document);
     for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto saved = (*document)->export_score({.format = format});
@@ -873,7 +873,7 @@ TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
 
 TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("</SharedPart>"),
                R"(<StaveSharingState tick="0/1"><trackMap origin="8" shared="4"/><trackMap origin="12" shared="4"/></StaveSharingState>)"
                R"(<StaveSharingState tick="1/2"><isReset>1</isReset></StaveSharingState>)");
@@ -929,7 +929,7 @@ TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
 
 TEST(StaveSharingOutput, InvalidMapInLaterSystemFallsBackThere) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing-three-systems.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-three-systems.mscx"));
     xml.insert(xml.find("<Division>"), "<Style><enableStaveSharing>1</enableStaveSharing></Style>");
     xml.insert(xml.find("</SharedPart>"),
                R"(<StaveSharingState tick="0/1"><trackMap origin="12" shared="0"/><trackMap origin="16" shared="0"/>)"
@@ -956,7 +956,7 @@ TEST(StaveSharingOutput, InvalidMapInLaterSystemFallsBackThere) {
 
 TEST(StaveSharingOutput, DetachedIndicatorsAcceptDummyParents) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -977,7 +977,7 @@ TEST(StaveSharingOutput, DetachedIndicatorsAcceptDummyParents) {
 
 TEST(StaveSharingOutput, InsertAndRemoveTimeMovesAuthoredStates) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing-12.mscz");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing-12.mscz"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *part = master.shared_parts().front();
@@ -998,7 +998,7 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
                                                      const mu::engraving::AuthoredStaveSharingStates &rewritten_master_states,
                                                      const mu::engraving::AuthoredStaveSharingStates &rewritten_excerpt_states) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     if (stop_at_second_measure) {
         // The explicit second signature stops the rewrite after the first 4/4 measure.
         for (int staff = 1; staff <= 4; ++staff) {
@@ -1107,7 +1107,7 @@ TEST(StaveSharingOutput, PaddedMeterRewriteShiftsAuthoredStateTicks) {
 
 TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAndSave) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (int id = 4; id >= 1; --id) {
         const auto tag = to_std(loia::format("<Staff id=\"{}\">", id));
         xml.replace(xml.find(tag), tag.size(), to_std(loia::format("<Staff id=\"{}\">", id + 1)));
@@ -1167,7 +1167,7 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
 
 TEST(StaveSharingOutput, InvalidAuthoredMapsKeepAllOriginNotesVisible) {
     using namespace mu::engraving;
-    const auto source = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (const std::string_view entries : {
              "",
              R"(<trackMap origin="8" shared="4"/>)",
@@ -1195,7 +1195,7 @@ TEST(StaveSharingOutput, InvalidAuthoredMapsKeepAllOriginNotesVisible) {
 
 TEST(StaveSharingOutput, AuthoredMapsMustIncludeActiveSecondaryOriginVoices) {
     using namespace mu::engraving;
-    const auto source = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (const bool complete : {false, true}) {
         auto xml = source;
         xml.insert(xml.find("</Measure>", xml.find("<Staff id=\"3\">")),
@@ -1224,7 +1224,7 @@ TEST(StaveSharingOutput, AuthoredMapsMustIncludeActiveSecondaryOriginVoices) {
 
 TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAuthoredBoundary) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -1265,7 +1265,7 @@ TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAuthoredBoundary) {
 
 TEST(StaveSharingOutput, CrossingSlurResolvesEachEndpointAndHairpinStaysOnStaff) {
     using namespace mu::engraving;
-    const auto source = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (bool system_break : {false, true}) {
         SCOPED_TRACE(system_break);
         auto xml = source;
@@ -1313,7 +1313,7 @@ TEST(StaveSharingOutput, CrossingSlurResolvesEachEndpointAndHairpinStaysOnStaff)
 
 TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAutomaticSystemMaps) {
     using namespace mu::engraving;
-    const auto source = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (const bool authored : {false, true}) {
         SCOPED_TRACE(authored);
         auto xml = source;
@@ -1378,7 +1378,7 @@ TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAutomaticSystemMaps) {
 
 TEST(StaveSharingOutput, AutomaticCrossSystemSpannersKeepTheirStartTrack) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("<voice>"), "<LayoutBreak><subtype>line</subtype></LayoutBreak>");
     xml.insert(xml.find("</Style>"), "<allowVoiceCrossing>0</allowVoiceCrossing>");
     auto document = open_text(xml);
@@ -1444,7 +1444,7 @@ TEST(StaveSharingOutput, AutomaticCrossSystemSpannersKeepTheirStartTrack) {
 
 TEST(StaveSharingOutput, RemovingSharedStaffKeepsIncompatibleOriginVoicesVisible) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("</Style>"), "<allowVoiceCrossing>1</allowVoiceCrossing>");
     const auto voice = [](int pitch, int tpc) {
         return to_std(loia::format(
@@ -1516,7 +1516,7 @@ TEST(StaveSharingOutput, RemovingSharedStaffKeepsIncompatibleOriginVoicesVisible
 
 TEST(StaveSharingOutput, LateIncompatibleSystemRetiresOutputAndPreservesSourceQueries) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("<voice>"), "<LayoutBreak><subtype>line</subtype></LayoutBreak>");
     xml.insert(xml.find("</Style>"), "<allowVoiceCrossing>0</allowVoiceCrossing>");
     for (const auto &[from, to] : {std::pair{"id=\"flute\"", "id=\"soprano\""}, std::pair{"wind.flutes.flute", "voice.soprano"},
@@ -1620,7 +1620,7 @@ TEST(StaveSharingOutput, LateIncompatibleSystemRetiresOutputAndPreservesSourceQu
 
 TEST(StaveSharingOutput, LateSlurSplitPublishesSegmentsOnAllThreePages) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (int id : {1, 2, 3, 4}) {
         const auto staff = xml.find(to_std(loia::format(R"(<Staff id="{}">)", id)));
         const auto first = xml.find("<Measure>", staff);
@@ -1692,7 +1692,7 @@ TEST(StaveSharingOutput, LateSlurSplitPublishesSegmentsOnAllThreePages) {
 
 TEST(StaveSharingOutput, LateTextLineExtensionRepairsEarlierSystemSegments) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (int id = 1; id <= 4; ++id) {
         const auto staff = xml.find(to_std(loia::format(R"(<Staff id="{}">)", id)));
         const auto second = xml.find("<Measure>", xml.find("</Measure>", staff));
@@ -1754,7 +1754,7 @@ TEST(StaveSharingOutput, LateTextLineExtensionRepairsEarlierSystemSegments) {
 
 TEST(StaveSharingOutput, LateHairpinAssignmentRelayoutsEarlierSegment) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/stave-sharing.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     xml.insert(xml.find("<voice>"), "<LayoutBreak><subtype>page</subtype></LayoutBreak>");
     xml.insert(xml.find("</Style>"), "<hairpinHeight>16</hairpinHeight>");
     xml.insert(xml.find("<Staff id=\"1\">"), R"(<Part><Staff/><Instrument id="flute"><trackName>Flute</trackName>

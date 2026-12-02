@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_IO_PATH_H
-#define MUSE_IO_PATH_H
+#pragma once
 
 #include <string>
 
@@ -143,5 +142,3 @@ PathT to_native_separators(const PathT &path);
 paths_t paths_from_string(const std::string &str, const std::string &delim = ";");
 std::string paths_to_string(const paths_t &ps, const std::string &delim = ";");
 } // namespace muse::io
-
-#endif // MUSE_IO_PATH_H

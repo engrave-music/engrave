@@ -12,12 +12,12 @@ Set `ExportOptions::native_version = "4.70"` for `MSCX` or `MSCZ` exports:
 
 ```cpp
 struct ExportOptions {
-    Format format = Format::MSCZ;        // MSCX or MSCZ
+    Format format = Format::MSCZ;         // MSCX or MSCZ
     bool midi_expand_repeats = true;
     bool midi_rpns = true;
-    ScoreSel score;                      // master by default, or specific excerpt
+    ScoreSel score;                       // master by default, or specific excerpt
     CaptureOptions capture;
-    std::string native_version = "4.70"; // default is "5.00"
+    loia::String native_version = "4.70"; // default is "5.00"
 };
 ```
 
@@ -31,14 +31,14 @@ bytes alongside ordered compatibility warnings:
 
 ```cpp
 struct ExportWarning {
-    std::string code;
-    std::string message;
-    std::optional<ExportWarningObject> object; // { kind, id }
+    loia::String code;
+    loia::String message;
+    loia::Optional<ExportWarningObject> object; // { kind, id }
 };
 
 struct ExportOutput {
-    std::vector<std::byte> bytes;
-    std::vector<ExportWarning> warnings;
+    loia::Vec<loia::u8> bytes;
+    loia::Vec<ExportWarning> warnings;
 };
 ```
 

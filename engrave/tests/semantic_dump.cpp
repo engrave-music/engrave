@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Dev tool: print the format-independent semantic dump of a score file (musical content).
-#include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -13,6 +10,7 @@
 #include "engrave/src/score/score_semantic.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/engravingproject.h"
+#include <engrave/fs.h>
 
 int main(int argc, char **argv) {
     try {
@@ -29,23 +27,22 @@ int main(int argc, char **argv) {
                 args.push_back(arg);
         }
         if (args.size() != 2) throw std::invalid_argument("Usage: semantic_dump ASSETS INPUT [--format=EXT] [--generate-excerpts]");
-        const auto input = std::filesystem::u8path(args[1]);
+        const loia::StrView input(args[1].data(), args[1].size());
         if (format.empty()) {
-            format = input.extension().string();
-            if (!format.empty()) format.erase(0, 1);
+            const loia::StrView ext = engrave::fs::extension(input);
+            if (!ext.empty()) format = std::string(ext.data() + 1, ext.size() - 1);
         }
-        std::ifstream stream(input, std::ios::binary);
-        if (!stream) throw std::runtime_error("Cannot read " + args[1]);
-        const std::string bytes{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+        const auto bytes = engrave::fs::read_file_string(input);
+        if (!bytes) throw std::runtime_error("Cannot read " + args[1]);
         music::EngineContext context(args[0]);
-        auto project = music::load_native_score(context, bytes, format);
+        auto project = music::load_native_score(context, *bytes, format);
         if (!project) {
             std::cerr << "semantic_dump: " << project.error().message.c_str() << '\n';
             return 1;
         }
         auto *master = (*project)->master_score();
         if (generate) music::generate_score_excerpts(master);
-        std::cout << music::dump_json(music::semantic_dump(master), 1) << '\n';
+        std::cout << music::dump_json(music::semantic_dump(master), 1).c_str() << '\n';
         return 0;
     } catch (const std::exception &error) {
         std::cerr << "semantic_dump: " << error.what() << '\n';

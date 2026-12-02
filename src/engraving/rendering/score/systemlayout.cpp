@@ -23,13 +23,14 @@
 
 #include <cfloat>
 
+#include <loia/utility.h>
+
 #include "alignmentlayout.h"
 #include "autoplace.h"
 #include "beamlayout.h"
 #include "beamtremololayout.h"
 #include "boxlayout.h"
 #include "chordlayout.h"
-#include "defer.h"
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/box.h"
@@ -747,7 +748,7 @@ void SystemLayout::hide_empty_staves(System *system, LayoutContext &ctx, bool is
     for (const Staff *staff : ctx.dom().staves()) {
         SysStaff *ss = system->staff(staff_idx);
 
-        DEFER { ++staff_idx; };
+        const auto advance_staff = loia::make_defer([&] { ++staff_idx; });
 
         if (!staff->layout_show()) {
             ss->set_show(false);

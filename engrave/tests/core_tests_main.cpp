@@ -13,27 +13,30 @@
 #include "global/hashmap.h"
 #include "handles_test_fixture.h"
 #include "read_test_fixture.h"
+#include <engrave/fs.h>
 
 namespace engrave::test {
 
 namespace {
 
-bool looks_like_score(const std::filesystem::path &path) {
-    static const muse::HashSet<std::string> extensions = {".mscx", ".mscz", ".musicxml", ".mxl", ".mid", ".midi",
-                                                          ".gp",   ".gp3",  ".gp4",      ".gp5", ".gpx", ".ptb"};
-    return extensions.contains(path.extension().string());
+bool looks_like_score(loia::StrView path) {
+    static const muse::HashSet<loia::StrView> extensions = {".mscx", ".mscz", ".musicxml", ".mxl", ".mid", ".midi",
+                                                            ".gp",   ".gp3",  ".gp4",      ".gp5", ".gpx", ".ptb"};
+    return extensions.contains(engrave::fs::extension(path));
 }
 
-void collect_corpus(const std::filesystem::path &path, std::vector<std::filesystem::path> &out) {
-    std::error_code ec;
-    if (std::filesystem::is_directory(path, ec)) {
-        std::vector<std::filesystem::path> entries;
-        for (const auto &entry : std::filesystem::directory_iterator(path, ec)) entries.push_back(entry.path());
-        std::ranges::sort(entries);
+void collect_corpus(loia::StrView path, std::vector<loia::String> &out) {
+    if (engrave::fs::is_directory(path)) {
+        auto listed = engrave::fs::list_directory(path);
+        if (!listed) return;
+        std::vector<loia::String> entries;
+        entries.reserve(listed->size());
+        for (auto &entry : *listed) entries.push_back(loia::move(entry.path));
+        std::sort(entries.begin(), entries.end());
         for (const auto &entry : entries) collect_corpus(entry, out);
         return;
     }
-    if (std::filesystem::is_regular_file(path, ec) && looks_like_score(path)) out.push_back(path);
+    if (engrave::fs::is_regular_file(path) && looks_like_score(path)) out.emplace_back(path);
 }
 
 void clear_gtest_shard_env() {
@@ -97,22 +100,28 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
         if (arg.starts_with("--assets=")) {
-            env.assets = std::filesystem::path(arg.substr(9));
+            const auto value = arg.substr(9);
+            env.assets = loia::String(value.data(), value.size());
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--golden-corpus=")) {
-            engrave::test::collect_corpus(std::filesystem::path(arg.substr(16)), env.golden_corpus);
+            const auto value = arg.substr(16);
+            engrave::test::collect_corpus(loia::StrView(value.data(), value.size()), env.golden_corpus);
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--inputs-corpus=")) {
-            engrave::test::collect_corpus(std::filesystem::path(arg.substr(16)), env.inputs_corpus);
+            const auto value = arg.substr(16);
+            engrave::test::collect_corpus(loia::StrView(value.data(), value.size()), env.inputs_corpus);
         } else if (arg.starts_with("--corpus=")) {
-            const auto path = std::filesystem::path(arg.substr(9));
+            const auto value = arg.substr(9);
+            const loia::StrView path(value.data(), value.size());
             engrave::test::collect_corpus(path, env.golden_corpus);
             engrave::test::collect_corpus(path, env.inputs_corpus);
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--python=")) {
-            env.python = std::filesystem::path(arg.substr(9));
+            const auto value = arg.substr(9);
+            env.python = loia::String(value.data(), value.size());
         } else if (arg.starts_with("--mnx-out=")) {
-            env.mnx_out = std::filesystem::path(arg.substr(10));
+            const auto value = arg.substr(10);
+            env.mnx_out = loia::String(value.data(), value.size());
         } else if (arg == "--deterministic") {
             env.deterministic = true;
         } else if (arg == "--update-inventory") {
@@ -120,21 +129,18 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (!env.mnx_out.empty()) std::filesystem::create_directories(env.mnx_out);
+    if (!env.mnx_out.empty()) loia::ignore = engrave::fs::create_directories(env.mnx_out);
 
     if (!env.assets.empty()) {
         // Failure before binding services must leave startup retryable.
         if (!env.deterministic) {
-            const std::string missing_path = (env.assets / "c5-missing-resources").string();
-            auto missing = engrave::Engine::create({.resources = loia::String(missing_path.data(), missing_path.size())});
+            auto missing = engrave::Engine::create({.resources = engrave::fs::join(env.assets, "c5-missing-resources")});
             if (missing || missing.error().code != engrave::ErrorCode::NOT_FOUND) {
                 std::fprintf(stderr, "C5 startup failure did not leave services unbound\n");
                 return 1;
             }
         }
-        const std::string assets_path = env.assets.string();
-        auto created = engrave::Engine::create(
-            {.resources = loia::String(assets_path.data(), assets_path.size()), .deterministic_ids = env.deterministic});
+        auto created = engrave::Engine::create({.resources = env.assets, .deterministic_ids = env.deterministic});
         if (!created) {
             std::fprintf(stderr, "Engine::create: %s (pass --assets=<resources>)\n", created.error().message.c_str());
             return 1;

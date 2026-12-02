@@ -3,8 +3,9 @@
 #pragma once
 
 #include <compare>
-#include <cstdint>
-#include <numeric>
+
+#include <loia/algo.h>
+#include <loia/types.h>
 
 #include "mnx_model.h"
 
@@ -14,20 +15,20 @@ namespace mu::iex::mnxio::model {
 // durations or positions are not bounded (|terms| < 2^31), so one operation on two values
 // from an accepted document cannot overflow 64 bits.
 struct Rational {
-    static constexpr std::int64_t bound = std::int64_t{1} << 31;
+    static constexpr loia::i64 bound = loia::i64{1} << 31;
 
-    std::int64_t numerator = 0;
-    std::int64_t denominator = 1;
+    loia::i64 numerator = 0;
+    loia::i64 denominator = 1;
 
     constexpr Rational() = default;
 
     // `den` must not be zero.
-    constexpr Rational(std::int64_t num, std::int64_t den = 1) : numerator(num), denominator(den) {
+    constexpr Rational(loia::i64 num, loia::i64 den = 1) : numerator(num), denominator(den) {
         if (denominator < 0) {
             numerator = -numerator;
             denominator = -denominator;
         }
-        const std::int64_t divisor = std::gcd(numerator, denominator);
+        const loia::i64 divisor = loia::gcd(numerator, denominator);
         if (divisor > 1) {
             numerator /= divisor;
             denominator /= divisor;

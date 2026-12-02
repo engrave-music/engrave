@@ -5,13 +5,13 @@
 
 namespace handles_test {
 
-std::filesystem::path g_assets;
+loia::String g_assets;
 
-std::filesystem::path g_inventory = ENGRAVE_TEST_SOURCE_ROOT "/engrave/tests/handle_inventory.json";
+loia::String g_inventory = ENGRAVE_TEST_SOURCE_ROOT "/engrave/tests/handle_inventory.json";
 
-std::filesystem::path g_source_root = ENGRAVE_TEST_SOURCE_ROOT;
+loia::String g_source_root = ENGRAVE_TEST_SOURCE_ROOT;
 
-std::vector<std::filesystem::path> g_corpus;
+std::vector<loia::String> g_corpus;
 
 std::vector<std::string> g_engine_args;
 // --assets and --corpus again, for the child
@@ -23,9 +23,9 @@ bool g_update_inventory = false;
 
 engrave::Engine *g_engine = nullptr;
 
-std::string read_text(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+std::string read_text(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path);
+    return text ? to_std(*text) : std::string{};
 }
 
 loia::Span<const loia::u8> as_bytes(std::string_view text) { return loia::as_bytes(loia::Span<const char>(text.data(), text.size())); }
@@ -104,10 +104,9 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
     return nullptr;
 }
 
-loia::Optional<loia::Box<engrave::Document>> open_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
-    EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
+loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
+    auto document = g_engine->open(path);
+    EXPECT_TRUE(document) << to_std(path) << ": " << document.error().message.c_str();
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
@@ -160,11 +159,12 @@ loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document)
 }
 
 /// A corpus file with one of these extensions (any, when none is given).
-std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions) {
+loia::String corpus_file(std::initializer_list<loia::StrView> extensions) {
     for (const auto &path : g_corpus) {
         if (extensions.size() == 0) return path;
-        for (std::string_view extension : extensions) {
-            if (path.extension() == extension) return path;
+        const loia::StrView ext = engrave::fs::extension(path);
+        for (loia::StrView extension : extensions) {
+            if (ext == extension) return path;
         }
     }
     return {};
@@ -172,14 +172,14 @@ std::filesystem::path corpus_file(std::initializer_list<std::string_view> extens
 
 /// Whether the corpus file is one the engine writes itself, rather than an import that
 /// brings its own layout quirks.
-bool written_by_engine(const std::filesystem::path &path) {
-    const std::string extension = path.extension().string();
+bool written_by_engine(loia::StrView path) {
+    const loia::StrView extension = engrave::fs::extension(path);
     return extension == ".mscx" || extension == ".mscz" || extension == ".musicxml" || extension == ".mxl";
 }
 
 // Translate the historical composition input, including its part/instrument metadata.
 std::string composition_input() {
-    const std::string raw = read_text(g_source_root / "tests/data/inputs/golden/created.json");
+    const std::string raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
     const auto score = music::parse_json(loia::StrView(raw.data(), raw.size()));
     if (!score) throw std::runtime_error("invalid created.json");
     const auto escaped = [](const music::Json &value) {
@@ -350,8 +350,7 @@ void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, con
 loia::Optional<loia::Box<engrave::Document>> open_with(ElementType type) {
     for (const auto &path : g_corpus) {
         if (!written_by_engine(path)) continue;
-        const auto u8 = path.generic_u8string();
-        auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        auto document = g_engine->open(path);
         if (!document) continue;
         if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return loia::move(*document);
     }
@@ -569,7 +568,7 @@ void expect_first_ids(engrave::Document &document) {
 CraftedInput crafted_input() {
     CraftedInput input;
     for (const auto &path : g_corpus) {
-        const std::string extension = path.extension().string();
+        const loia::StrView extension = engrave::fs::extension(path);
         if (extension != ".musicxml" && extension != ".mxl" && extension != ".mid") continue;
         auto document = open_path(path);
         if (!document) continue;
@@ -619,9 +618,9 @@ std::string with_copied_id(std::string text, std::string_view from, std::string_
 }
 
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.
-std::filesystem::path corpus_mscx(std::string_view tag) {
+loia::String corpus_mscx(std::string_view tag) {
     for (const auto &path : g_corpus) {
-        if (path.extension() != ".mscx") continue;
+        if (engrave::fs::extension(path) != ".mscx") continue;
         const std::string text = read_text(path);
         if (text.find("<eid>") == std::string::npos) continue;
         if (!tag.empty() && text.find(tag) == std::string::npos) continue;

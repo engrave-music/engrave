@@ -1,5 +1,4 @@
 #include <cmath>
-#include <cstdint>
 #include <variant>
 
 #include <loia/algo.h>

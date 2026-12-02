@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_IO_FILEINFO_H
-#define MUSE_IO_FILEINFO_H
+#pragma once
 
 #include "dir.h"
 #include "engrave/src/runtime/resource_filesystem.h"
@@ -66,5 +65,3 @@ private:
     String file_path_;
 };
 } // namespace muse::io
-
-#endif // MUSE_IO_FILEINFO_H

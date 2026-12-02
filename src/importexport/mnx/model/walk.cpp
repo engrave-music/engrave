@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "walk.h"
 
-#include <type_traits>
 #include <variant>
+
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "music.h"
 
@@ -13,7 +15,7 @@ namespace {
 bool walk_content(const std::vector<SequenceItem> &content, const WalkHooks &hooks, WalkContext &context);
 
 // The events of a grace note or tremolo, reported through on_event only.
-bool walk_events(const std::vector<Event> &events, const WalkHooks &hooks, WalkContext &context) {
+bool walk_events(const loia::Vec<Event> &events, const WalkHooks &hooks, WalkContext &context) {
     for (const auto &event : events) {
         const Rational start = context.elapsed;
         const Rational duration = duration_of(event.duration) * context.ratio;
@@ -32,12 +34,12 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
     }
     const bool walked = std::visit(
         [&]<class T>(const T &value) -> bool {
-            if constexpr (std::is_same_v<T, Event>) {
+            if constexpr (loia::is_same_v<T, Event>) {
                 const Rational start = context.elapsed;
                 const Rational duration = duration_of(value.duration) * context.ratio;
                 if (hooks.on_event && !(*hooks.on_event)(value, start, duration, context)) return false;
                 context.elapsed += duration;
-            } else if constexpr (std::is_same_v<T, Grace>) {
+            } else if constexpr (loia::is_same_v<T, Grace>) {
                 if (children) {
                     WalkContext child = context;
                     child.ratio = Rational(0);
@@ -45,7 +47,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
                     if (!walk_events(value.content, hooks, child)) return false;
                     // Grace notes take no time.
                 }
-            } else if constexpr (std::is_same_v<T, Tuplet>) {
+            } else if constexpr (loia::is_same_v<T, Tuplet>) {
                 if (children) {
                     WalkContext child = context;
                     child.ratio = context.ratio * tuplet_ratio(value);
@@ -54,7 +56,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
                 } else {
                     context.elapsed += duration_of(value.outer) * context.ratio;
                 }
-            } else if constexpr (std::is_same_v<T, MultiNoteTremolo>) {
+            } else if constexpr (loia::is_same_v<T, MultiNoteTremolo>) {
                 const Rational span = duration_of(value.outer) * context.ratio;
                 if (children) {
                     const Rational start = context.elapsed;
@@ -66,7 +68,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
                 } else {
                     context.elapsed += span;
                 }
-            } else if constexpr (std::is_same_v<T, Space>) {
+            } else if constexpr (loia::is_same_v<T, Space>) {
                 context.elapsed += Rational(value.duration) * context.ratio;
             }
             return true;

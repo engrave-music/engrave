@@ -131,12 +131,6 @@ using mu::engraving::MsError;
 using mu::engraving::Note;
 using mu::engraving::Tie;
 
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message, loia::Optional<loia::usize> op = {}) {
-    Error error{code, loia::move(message), op};
-    error.poisoned = code == ErrorCode::POISONED;
-    return loia::Unexpected(loia::move(error));
-}
-
 bool engine_failed(const MasterScore &master) {
     const auto &state = master.cmd_state();
     return state.error != MsError::MS_NO_ERROR && !state.error_is_warning;

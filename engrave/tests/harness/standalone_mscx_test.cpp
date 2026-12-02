@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <cstddef>
-#include <filesystem>
 #include <string_view>
 #include <utility>
 
@@ -16,6 +15,7 @@
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/style/style.h"
+#include <engrave/fs.h>
 
 namespace {
 
@@ -28,11 +28,11 @@ auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
 loia::Optional<loia::Box<engrave::Document>> open(std::string_view name) {
-    const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
+    const loia::StrView wanted(name.data(), name.size());
+    const auto found = std::ranges::find(g_corpus, wanted, [](const loia::String &path) { return engrave::fs::filename(path); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return loia::nullopt;
-    const auto u8 = found->generic_u8string();
-    auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+    auto document = g_engine->open(*found);
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }

@@ -112,7 +112,5 @@ private:
     loia::Box<Impl> impl_;
 };
 
-/*! Convenience spelling for callers that name the provider after the file. */
-using CairoPaintProvider = CairoPainter;
 using CairoPainterPtr = std::shared_ptr<CairoPainter>;
 } // namespace muse::draw

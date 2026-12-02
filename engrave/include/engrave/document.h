@@ -4,7 +4,7 @@
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/audio.h>
@@ -24,7 +24,7 @@ struct MusicWindow;
 struct Phrase;
 
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public EditMode spelling.
-enum class EditMode { Atomic, Prefix };
+enum struct EditMode { Atomic, Prefix };
 
 struct EditOptions {
     loia::Optional<loia::u64> expected_revision;

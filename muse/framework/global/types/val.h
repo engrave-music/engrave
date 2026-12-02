@@ -21,7 +21,6 @@
  */
 #pragma once
 
-#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -99,7 +98,7 @@ struct Val {
     }
 
     template <typename T>
-    std::optional<T> to_type() const {
+    loia::Optional<T> to_type() const {
         if constexpr (loia::is_same_v<T, bool>) {
             return do_to_bool();
         } else if constexpr (loia::is_same_v<T, int>) {
@@ -110,8 +109,8 @@ struct Val {
             return do_to_double();
         } else if constexpr (IsNumber<T>()) {
             auto value = to_type<typename T::value_type>();
-            if (!value) {
-                return std::nullopt;
+            if (!value.has_value()) {
+                return loia::nullopt;
             }
             return T(*value);
         } else if constexpr (loia::is_same_v<T, std::string>) {
@@ -126,35 +125,35 @@ struct Val {
             return do_to_map();
         } else if constexpr (IsVector<T>::value) {
             auto list = do_to_list();
-            if (!list) {
-                return std::nullopt;
+            if (!list.has_value()) {
+                return loia::nullopt;
             }
             T result;
             for (const auto &item : *list) {
                 auto value = item.to_type<typename T::value_type>();
-                if (!value) {
-                    return std::nullopt;
+                if (!value.has_value()) {
+                    return loia::nullopt;
                 }
                 result.push_back(*value);
             }
             return result;
         } else if constexpr (is_string_map<T>) {
             auto map = do_to_map();
-            if (!map) {
-                return std::nullopt;
+            if (!map.has_value()) {
+                return loia::nullopt;
             }
             T result;
             for (const auto &item : *map) {
                 auto value = item.second.to_type<typename T::mapped_type>();
-                if (!value) {
-                    return std::nullopt;
+                if (!value.has_value()) {
+                    return loia::nullopt;
                 }
                 result[item.first] = *value;
             }
             return result;
         } else {
             static_assert(loia::is_same_v<T, void>, "Unsupported type");
-            return std::nullopt;
+            return loia::nullopt;
         }
     }
 
@@ -225,14 +224,14 @@ private:
 
     Type value_type() const;
 
-    std::optional<bool> do_to_bool() const;
-    std::optional<int> do_to_int() const;
-    std::optional<int64_t> do_to_int64() const;
-    std::optional<double> do_to_double() const;
-    std::optional<std::string> do_to_string() const;
-    std::optional<io::PathT> do_to_path() const;
-    std::optional<ValList> do_to_list() const;
-    std::optional<ValMap> do_to_map() const;
+    loia::Optional<bool> do_to_bool() const;
+    loia::Optional<int> do_to_int() const;
+    loia::Optional<int64_t> do_to_int64() const;
+    loia::Optional<double> do_to_double() const;
+    loia::Optional<std::string> do_to_string() const;
+    loia::Optional<io::PathT> do_to_path() const;
+    loia::Optional<ValList> do_to_list() const;
+    loia::Optional<ValMap> do_to_map() const;
 
     //! NOTE Should be sync with valueType method
     using Value = std::variant<std::monostate, bool, int, int64_t, double, std::string, ValList, ValMapBox>;

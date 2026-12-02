@@ -22,8 +22,9 @@
 
 #include "stringdata.h"
 
+#include <loia/utility.h>
+
 #include "chord.h"
-#include "defer.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "global/flatmap.h"
 #include "note.h"
@@ -162,7 +163,7 @@ void StringData::fret_chords(Chord *chord) const {
         return;
     }
     b_fretting = true;
-    DEFER { b_fretting = false; };
+    const auto clear_fretting = loia::make_defer([&] { b_fretting = false; });
 
     int strings = static_cast<int>(this->strings());
     const bool skip_dead_notes = chord->configuration()->keep_dead_notes_unchanged_on_transpose();

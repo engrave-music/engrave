@@ -22,15 +22,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include <string>
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
 
 namespace kors::logger {
-class Stream {
-public:
+struct Stream {
     Stream();
     ~Stream();
     Stream(const Stream &) = delete;
@@ -51,23 +49,23 @@ public:
     Stream &operator<<(double);
     Stream &operator<<(const void *);
     Stream &operator<<(const char *);
-    Stream &operator<<(const std::string &);
     Stream &operator<<(loia::StrView);
 
-    template <class T>
-    Stream &operator<<(const std::vector<T> &values) {
-        *this << '[';
-        for (size_t i = 0; i < values.size(); ++i) {
-            if (i) *this << ',';
-            *this << values[i];
+    // Exact match for byte strings (std::string, loia::String): a StrView conversion would be
+    // ambiguous with the implicit std::string constructors of io::PathT and AsciiStringView.
+    template <class S>
+        requires requires(const S &s) {
+            { s.data() } -> loia::SameAs<const char *>;
+            { s.size() } -> loia::Integral;
         }
-        return *this << ']';
+    Stream &operator<<(const S &text) {
+        return *this << loia::StrView(text.data(), static_cast<loia::usize>(text.size()));
     }
 
-    std::string str() const;
+    loia::String str() const;
 
 private:
     struct Impl;
-    loia::Box<Impl> m_impl;
+    loia::Box<Impl> impl_;
 };
 } // namespace kors::logger

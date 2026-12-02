@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_ZIPREADER_H
-#define MUSE_GLOBAL_ZIPREADER_H
+#pragma once
 
 #include <vector>
 
@@ -72,5 +71,3 @@ struct ZipUnpack {
     Ret unpack(const io::PathT &zip_path, const io::PathT &dir_path);
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_ZIPREADER_H

@@ -10,7 +10,6 @@
 #include "audio/engine/audioservices.h"
 #include "audio/engine/internal/offlinerendersession.h"
 #include "audio/engine/offlinerendersettings.h"
-#include "engrave/src/audio/engine_audio.h"
 
 int main() {
     muse::audio::engine::AudioResources resources;

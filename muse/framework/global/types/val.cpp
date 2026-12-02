@@ -106,7 +106,7 @@ Val::Type Val::type() const { return type_; }
 
 bool Val::is_null() const { return val_.index() == 0; }
 
-std::optional<bool> Val::do_to_bool() const {
+loia::Optional<bool> Val::do_to_bool() const {
     switch (value_type()) {
         case Type::BOOL: return std::get<bool>(val_);
         case Type::INT: return muse::is_zero(std::get<int>(val_)) ? false : true;
@@ -120,15 +120,12 @@ std::optional<bool> Val::do_to_bool() const {
         case Type::MAP: return !std::get<ValMapBox>(val_).get().empty();
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-bool Val::to_bool() const {
-    auto value = do_to_bool();
-    return value ? *value : false;
-}
+bool Val::to_bool() const { return do_to_bool().value_or(false); }
 
-std::optional<int> Val::do_to_int() const {
+loia::Optional<int> Val::do_to_int() const {
     switch (value_type()) {
         case Type::BOOL: return std::get<bool>(val_) ? 1 : 0;
         case Type::INT: return std::get<int>(val_);
@@ -142,20 +139,17 @@ std::optional<int> Val::do_to_int() const {
             try {
                 return std::stoi(str);
             } catch (const std::exception &e) {
-                return std::nullopt;
+                return loia::nullopt;
             }
         }
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-int Val::to_int() const {
-    auto value = do_to_int();
-    return value ? *value : 0;
-}
+int Val::to_int() const { return do_to_int().value_or(0); }
 
-std::optional<int64_t> Val::do_to_int64() const {
+loia::Optional<int64_t> Val::do_to_int64() const {
     switch (value_type()) {
         case Type::BOOL: return std::get<bool>(val_) ? 1 : 0;
         case Type::INT: return std::get<int>(val_);
@@ -169,20 +163,17 @@ std::optional<int64_t> Val::do_to_int64() const {
             try {
                 return std::stoll(str);
             } catch (const std::exception &e) {
-                return std::nullopt;
+                return loia::nullopt;
             }
         }
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-int64_t Val::to_int64() const {
-    auto value = do_to_int64();
-    return value ? *value : 0;
-}
+int64_t Val::to_int64() const { return do_to_int64().value_or(0); }
 
-std::optional<double> Val::do_to_double() const {
+loia::Optional<double> Val::do_to_double() const {
     switch (value_type()) {
         case Type::BOOL: return std::get<bool>(val_) ? 1.0 : 0.0;
         case Type::INT: return static_cast<double>(std::get<int>(val_));
@@ -196,20 +187,23 @@ std::optional<double> Val::do_to_double() const {
             try {
                 return std::stod(str);
             } catch (const std::exception &e) {
-                return std::nullopt;
+                return loia::nullopt;
             }
         }
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-double Val::to_double() const {
-    auto value = do_to_double();
-    return value ? *value : 0.0;
-}
+double Val::to_double() const { return do_to_double().value_or(0.0); }
 
 float Val::to_float() const { return static_cast<float>(to_double()); }
+
+static std::string integer_to_string(loia::i64 n) {
+    loia::StrBuf out;
+    loia::append_chars(out, n);
+    return std::string(out.view().data(), out.view().size());
+}
 
 static std::string double_to_string(double n, int prec = 6) {
     if (prec < 0) {
@@ -235,89 +229,77 @@ static std::string double_to_string(double n, int prec = 6) {
     return std::string(s.data(), s.size());
 }
 
-std::optional<std::string> Val::do_to_string() const {
+loia::Optional<std::string> Val::do_to_string() const {
     switch (value_type()) {
         case Type::BOOL: return to_bool() ? ::val_true : ::val_false;
-        case Type::INT: return std::to_string(std::get<int>(val_));
-        case Type::INT64: return std::to_string(std::get<int64_t>(val_));
+        case Type::INT: return integer_to_string(std::get<int>(val_));
+        case Type::INT64: return integer_to_string(std::get<int64_t>(val_));
         case Type::DOUBLE: return double_to_string(std::get<double>(val_));
         case Type::STRING: return std::get<std::string>(val_);
         case Type::LIST: {
             std::string str;
             if (!ValJson::to_string(std::get<ValList>(val_), str)) {
-                return std::nullopt;
+                return loia::nullopt;
             }
             return str;
         }
         case Type::MAP: {
             std::string str;
             if (!ValJson::to_string(std::get<ValMapBox>(val_).get(), str)) {
-                return std::nullopt;
+                return loia::nullopt;
             }
             return str;
         }
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-std::string Val::to_string() const {
-    auto value = do_to_string();
-    return value ? *value : std::string();
-}
+std::string Val::to_string() const { return do_to_string().value_or(std::string()); }
 
-std::optional<io::PathT> Val::do_to_path() const {
+loia::Optional<io::PathT> Val::do_to_path() const {
     if (value_type() == Type::STRING) {
         return std::get<std::string>(val_);
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-io::PathT Val::to_path() const {
-    auto value = do_to_path();
-    return value ? *value : io::PathT();
-}
+io::PathT Val::to_path() const { return do_to_path().value_or(io::PathT()); }
 
-std::optional<ValList> Val::do_to_list() const {
+loia::Optional<ValList> Val::do_to_list() const {
     switch (value_type()) {
         case Type::LIST: return std::get<ValList>(val_);
         case Type::STRING: {
             ValList list;
             if (!ValJson::from_string(std::get<std::string>(val_), list)) {
-                return std::nullopt;
+                return loia::nullopt;
             }
             return list;
         }
         default: break;
     }
 
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-ValList Val::to_list() const {
-    auto value = do_to_list();
-    return value ? *value : ValList();
-}
+ValList Val::to_list() const { return do_to_list().value_or(ValList()); }
 
-std::optional<ValMap> Val::do_to_map() const {
+loia::Optional<ValMap> Val::do_to_map() const {
     switch (value_type()) {
         case Type::MAP: return std::get<ValMapBox>(val_).get();
         case Type::STRING: {
             ValMap map;
             if (!ValJson::from_string(std::get<std::string>(val_), map)) {
-                return std::nullopt;
+                return loia::nullopt;
             }
             return map;
         }
         default: break;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-ValMap Val::to_map() const {
-    auto value = do_to_map();
-    return value ? *value : ValMap();
-}
+ValMap Val::to_map() const { return do_to_map().value_or(ValMap()); }
 
 bool Val::operator==(const Val &v) const { return v.type_ == type_ && v.val_ == val_; }
 
@@ -357,7 +339,7 @@ static void append_quoted(std::string &out, std::string_view text) {
 }
 
 static bool append_value(std::string &out, const Val &value) {
-    const std::optional<std::string> text = value.to_type<std::string>();
+    const loia::Optional<std::string> text = value.to_type<std::string>();
     if (!text) {
         return false;
     }

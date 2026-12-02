@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_IO_IORETCODES_H
-#define MUSE_IO_IORETCODES_H
+#pragma once
 
 #include "global/translation.h"
 #include "global/types/ret.h"
@@ -65,5 +64,3 @@ inline Ret make_ret(Err e) {
     return Ret(static_cast<int>(e));
 }
 } // namespace muse::io
-
-#endif // MUSE_IO_IORETCODES_H

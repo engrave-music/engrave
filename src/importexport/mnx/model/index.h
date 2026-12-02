@@ -3,12 +3,12 @@
 // the importer needs (see docs/mnx.md).
 #pragma once
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <loia/expected.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "global/hashmap.h"
 #include "mnx_model.h"
@@ -16,7 +16,7 @@
 
 namespace mu::iex::mnxio::model {
 
-enum struct Severity : std::uint8_t {
+enum struct Severity : loia::u8 {
     ERROR,   // the document cannot be imported
     WARNING, // the document imports, but something is missing or ignored
 };
@@ -24,12 +24,12 @@ enum struct Severity : std::uint8_t {
 // A semantic problem at a JSON pointer into the document.
 struct Diagnostic {
     Severity severity = Severity::ERROR;
-    std::string pointer;
-    std::string message;
+    loia::String pointer;
+    loia::String message;
 };
 
 // Where an event sits in its sequence.
-enum struct EventContainer : std::uint8_t {
+enum struct EventContainer : loia::u8 {
     SEQUENCE, // directly in the sequence content
     TUPLET,
     GRACE,
@@ -39,29 +39,29 @@ enum struct EventContainer : std::uint8_t {
 // A rhythmic position in the global measure order. A grace index of 0 is the beat itself;
 // grace notes before it count back from 1 (the one nearest the beat).
 struct Position {
-    std::uint32_t measure = 0; // global measure index
-    Rational fraction;         // within the measure
-    std::optional<std::uint32_t> grace_index;
+    loia::u32 measure = 0; // global measure index
+    Rational fraction;     // within the measure
+    loia::Optional<loia::u32> grace_index;
 };
 
 struct EventEntry {
     const Event *event = nullptr;
-    std::uint32_t part = 0;
-    std::uint32_t measure = 0;
-    std::uint32_t sequence = 0;
+    loia::u32 part = 0;
+    loia::u32 measure = 0;
+    loia::u32 sequence = 0;
     EventContainer container = EventContainer::SEQUENCE;
     Rational start;    // metric time from the start of the measure
     Rational duration; // actual duration, with tuplet and tremolo ratios applied
-    std::uint32_t grace_index = 0;
+    loia::u32 grace_index = 0;
     int ottava_shift = 0; // octaves to add to the written pitch for the sounding pitch (negated ottava)
-    std::string pointer;
+    loia::String pointer;
 };
 
 template <class T>
 struct NoteEntry {
     const T *note = nullptr;
-    std::uint32_t event = 0; // index into Index::events
-    std::uint32_t index = 0; // index within the event's notes or kit notes
+    loia::u32 event = 0; // index into Index::events
+    loia::u32 index = 0; // index within the event's notes or kit notes
 };
 
 struct BeamEntry {
@@ -70,35 +70,35 @@ struct BeamEntry {
 };
 
 template <class Value>
-using IdMap = muse::HashMap<std::string, Value>;
+using IdMap = muse::HashMap<loia::String, Value>;
 
 // Lookups into a document. It points into the document's vectors, which must stay unchanged
 // (moving the Root is fine; copying or mutating it is not) while the index is in use.
 struct Index {
-    std::vector<EventEntry> events; // document order
-    std::vector<NoteEntry<Note>> notes;
-    std::vector<NoteEntry<KitNote>> kit_notes;
-    muse::HashMap<const Event *, std::uint32_t> event_of;
-    IdMap<std::uint32_t> event_ids;
-    IdMap<std::uint32_t> note_ids;
-    IdMap<std::uint32_t> kit_note_ids;
-    IdMap<std::uint32_t> measure_ids; // global measures
-    IdMap<std::uint32_t> part_ids;
-    IdMap<std::uint32_t> layout_ids;
+    loia::Vec<EventEntry> events; // document order
+    loia::Vec<NoteEntry<Note>> notes;
+    loia::Vec<NoteEntry<KitNote>> kit_notes;
+    muse::HashMap<const Event *, loia::u32> event_of;
+    IdMap<loia::u32> event_ids;
+    IdMap<loia::u32> note_ids;
+    IdMap<loia::u32> kit_note_ids;
+    IdMap<loia::u32> measure_ids; // global measures
+    IdMap<loia::u32> part_ids;
+    IdMap<loia::u32> layout_ids;
     IdMap<BeamEntry> beams; // by event id
-    std::vector<std::string> lyric_line_order;
-    std::vector<std::optional<std::uint32_t>> time_from; // per global measure: the measure whose time applies
-    std::vector<std::optional<std::uint32_t>> key_from;  // per global measure: the measure whose key applies
+    loia::Vec<loia::String> lyric_line_order;
+    loia::Vec<loia::Optional<loia::u32>> time_from; // per global measure: the measure whose time applies
+    loia::Vec<loia::Optional<loia::u32>> key_from;  // per global measure: the measure whose key applies
 
     const EventEntry &entry(const Event &event) const { return events[event_of.at(&event)]; }
 
-    const EventEntry *find_event(std::string_view id) const;
-    const NoteEntry<Note> *find_note(std::string_view id) const;
-    const NoteEntry<KitNote> *find_kit_note(std::string_view id) const;
-    std::optional<std::uint32_t> find_measure(std::string_view id) const;
-    std::optional<std::uint32_t> find_part(std::string_view id) const;
-    std::optional<std::uint32_t> find_layout(std::string_view id) const;
-    const BeamEntry *find_beam(std::string_view event_id) const;
+    const EventEntry *find_event(loia::StrView id) const;
+    const NoteEntry<Note> *find_note(loia::StrView id) const;
+    const NoteEntry<KitNote> *find_kit_note(loia::StrView id) const;
+    loia::Optional<loia::u32> find_measure(loia::StrView id) const;
+    loia::Optional<loia::u32> find_part(loia::StrView id) const;
+    loia::Optional<loia::u32> find_layout(loia::StrView id) const;
+    const BeamEntry *find_beam(loia::StrView event_id) const;
 };
 
 // -1, 0 or 1 as `lhs` is before, at or after `rhs`. With `rhs_includes_trailing_grace`, a right
@@ -114,17 +114,17 @@ struct IndexOptions {
 
 struct Indexed {
     Index index;
-    std::vector<Diagnostic> warnings;
+    loia::Vec<Diagnostic> warnings;
 };
 
 // Checks the document's semantic rules and indexes it. Fails with every diagnostic (errors
 // and warnings) when any error is found.
-std::expected<Indexed, std::vector<Diagnostic>> build_index(const Root &root, const IndexOptions &options = {});
+loia::Expected<Indexed, loia::Vec<Diagnostic>> build_index(const Root &root, const IndexOptions &options = {});
 
 // The time signature and key in effect at a global measure, if any is set at or before it.
-const Time *current_time(const Root &root, const Index &index, std::uint32_t measure);
-const Key *current_key(const Root &root, const Index &index, std::uint32_t measure);
+const Time *current_time(const Root &root, const Index &index, loia::u32 measure);
+const Key *current_key(const Root &root, const Index &index, loia::u32 measure);
 // The bar length at a global measure: its current time signature, or 4/4 without one.
-Rational measure_length(const Root &root, const Index &index, std::uint32_t measure);
+Rational measure_length(const Root &root, const Index &index, loia::u32 measure);
 
 } // namespace mu::iex::mnxio::model

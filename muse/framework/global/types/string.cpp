@@ -207,9 +207,6 @@ static void trim_helper(std::u16string &s) {
     rtrim_helper(s);
 }
 
-// ============================
-// Char
-// ============================
 char Char::to_ascii(char16_t c, bool *ok) noexcept {
     if (is_ascii(c)) {
         if (ok) {
@@ -265,9 +262,6 @@ char16_t Char::to_upper(char16_t ch) noexcept {
     return std::toupper(static_cast<unsigned char>(ch));
 }
 
-// ============================
-// UtfCodec
-// ============================
 UtfCodec::Encoding UtfCodec::xml_encoding(std::string_view data) noexcept {
     if (data.size() < 3) {
         return Encoding::UNKNOWN;
@@ -347,10 +341,6 @@ void UtfCodec::replace_invalid(std::string_view src, std::string &dst) {
         LOGE() << e.what();
     }
 }
-
-// ============================
-// String
-// ============================
 
 String::String() noexcept = default;
 
@@ -1159,9 +1149,6 @@ double String::to_double(bool *ok) const {
     return to_double_helper(std::string_view(ba.const_char(), ba.size()), ok);
 }
 
-// ============================
-// StringList
-// ============================
 StringList &StringList::append(const StringList &l) {
     for (const String &s : l) {
         push_back(s);
@@ -1209,17 +1196,10 @@ std::vector<std::string> StringList::to_std_string_list() const {
     return result;
 }
 
-// ============================
-// AsciiChar
-// ============================
-
 char AsciiChar::to_lower(char ch) noexcept { return static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); }
 
 char AsciiChar::to_upper(char ch) noexcept { return static_cast<char>(std::toupper(static_cast<unsigned char>(ch))); }
 
-// ============================
-// AsciiStringView
-// ============================
 const char *AsciiStringView::ascii() const noexcept { return data_; }
 
 size_t AsciiStringView::size() const noexcept { return size_; }

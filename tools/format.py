@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Format project files with the formatter selected from their extension.
+"""Format owned engine C++ files.
 
-C++ goes through `clice format` when a clice build is available (one process
-that formats on several threads with the clang-format built into clice), and
-through `clang-format` itself otherwise, run as parallel batches of files.
-Python, JSON, Markdown, YAML and TOML keep their own formatters. The groups
-touch disjoint files, so they run at the same time.
+Uses `clice format` when a clice build and compilation database are available
+(one process formatting on several threads with the clang-format built into
+clice), and `clang-format` in parallel batches otherwise.
 """
 
 from __future__ import annotations
@@ -15,55 +13,12 @@ import os
 import shutil
 import subprocess
 import sys
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from style_files import ENGINE_ROOT, engine_files
 
-FORMATTERS = {
-    "clang-format": {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"},
-    "ruff": {".py", ".pyi"},
-    "prettier": {".json", ".md", ".yaml", ".yml"},
-    "taplo": {".toml"},
-}
-
-COMMANDS = {
-    "clang-format": ["clang-format"],
-    "ruff": ["ruff", "format"],
-    "prettier": ["prettier"],
-    "taplo": ["taplo", "format"],
-}
-
-MODE_ARGUMENTS = {
-    "clang-format": {False: ["-i"], True: ["--dry-run", "--Werror"]},
-    "ruff": {False: [], True: ["--check"]},
-    "prettier": {False: ["--write"], True: ["--check"]},
-    "taplo": {False: [], True: ["--check"]},
-}
-
-LANGUAGES = {
-    "cpp": "clang-format",
-    "json": "prettier",
-    "markdown": "prettier",
-    "python": "ruff",
-    "toml": "taplo",
-}
-
-IGNORED_PREFIXES = (
-    "vendor/",
-    ".upstream/",
-    "tests/data/",
-    ".pixi/",
-    "build/",
-    ".runtime/",
-)
-
-IGNORED_FILENAMES = {
-    "compile_commands.json",
-    "pixi.lock",
-    "tools.json",
-}
+CLANG_FORMAT_MODE_ARGUMENTS = {False: ["-i"], True: ["--dry-run", "--Werror"]}
 
 BACKENDS = ("auto", "clice", "clang-format")
 
@@ -81,18 +36,12 @@ CLICE_BATCH_FILES = 64
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Format tracked project files, selecting a formatter by extension.")
+    parser = argparse.ArgumentParser(description="Format tracked owned engine C++ files.")
     parser.add_argument(
         "paths",
         nargs="+",
         type=Path,
         help="files or directories to format",
-    )
-    parser.add_argument(
-        "-l",
-        "--language",
-        choices=LANGUAGES,
-        help="override language detection for every input",
     )
     parser.add_argument(
         "--check",
@@ -115,68 +64,9 @@ def parse_args() -> argparse.Namespace:
         default=max(1, os.cpu_count() or 1),
         help="formatter processes to run at once (default: CPU count)",
     )
-    parser.add_argument("--engine-root", type=Path, default=ENGINE_ROOT, help="engine checkout (with --engine)")
-    parser.add_argument("--engine", action="store_true", help="format tracked owned engine C++ files")
+    parser.add_argument("--engine-root", type=Path, default=ENGINE_ROOT, help="engine checkout")
+    parser.add_argument("--engine", action="store_true", help="accepted for compatibility; always the engine")
     return parser.parse_args()
-
-
-def should_ignore(path: Path) -> bool:
-    posix_path = path.as_posix()
-    if any(posix_path.startswith(prefix) for prefix in IGNORED_PREFIXES):
-        return True
-    if path.name in IGNORED_FILENAMES:
-        return True
-    return False
-
-
-def project_files(paths: list[Path]) -> list[Path]:
-    for path in paths:
-        if not path.exists():
-            raise FileNotFoundError(path)
-    command = [
-        "git",
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "--",
-        *map(str, paths),
-    ]
-
-    output = subprocess.check_output(command)
-    files = [Path(path.decode()) for path in output.split(b"\0") if path]
-    return [path for path in files if path.is_file() and not should_ignore(path)]
-
-
-def select_formatters(paths: list[Path], language: str | None) -> dict[str, list[Path]]:
-    if language:
-        return {LANGUAGES[language]: paths}
-
-    selected: dict[str, list[Path]] = defaultdict(list)
-    for path in paths:
-        suffix = path.suffix.lower()
-        if not suffix and path.is_file():
-            with path.open("rb") as file:
-                if b"python" in file.readline(128).lower():
-                    selected["ruff"].append(path)
-                    continue
-        for formatter, extensions in FORMATTERS.items():
-            if suffix in extensions:
-                selected[formatter].append(path)
-                break
-    return selected
-
-
-def language_arguments(language: str | None, files: list[Path]) -> list[str]:
-    if language in {"json", "markdown"}:
-        return ["--parser", language]
-    if language == "python":
-        extensions = sorted(
-            {path.suffix[1:].lower() for path in files if path.suffix and path.suffix.lower() not in {".py", ".pyi"}}
-        )
-        return [argument for extension in extensions for argument in ("--extension", f"{extension}:python")]
-    return []
 
 
 def is_within(path: Path, root: Path) -> bool:
@@ -338,7 +228,7 @@ def run_clang_format(executable: str | None, files: list[Path], check: bool, job
         print("format: could not find clang-format", file=sys.stderr)
         return 1
     jobs = worker_count(jobs)
-    prefix = [executable, *MODE_ARGUMENTS["clang-format"][check]]
+    prefix = [executable, *CLANG_FORMAT_MODE_ARGUMENTS[check]]
     batches = batch_files(files, BATCH_FILES, prefix)
 
     def format_batch(batch: list[Path]) -> tuple[int, str, str]:
@@ -374,94 +264,22 @@ def run_clice_format(binary: Path, workspace: Path, files: list[Path], check: bo
         return report(list(pool.map(format_batch, batches)))
 
 
-def run_formatter(formatter: str, files: list[Path], language: str | None, check: bool) -> int:
-    executable = shutil.which(COMMANDS[formatter][0])
-    if executable is None:
-        print(f"format: could not find {formatter}", file=sys.stderr)
-        return 1
-
-    if formatter == "taplo" and language == "toml":
-        for file in files:
-            result = subprocess.run(
-                [
-                    executable,
-                    *COMMANDS[formatter][1:],
-                    "--stdin-filepath",
-                    f"{file}.toml",
-                    "-",
-                ],
-                input=file.read_bytes(),
-                stdout=subprocess.PIPE,
-                check=False,
-            )
-            if result.returncode != 0:
-                return result.returncode
-            if check:
-                if result.stdout != file.read_bytes():
-                    print(f"format: {file} requires taplo formatting", file=sys.stderr)
-                    return 1
-            else:
-                file.write_bytes(result.stdout)
-        return 0
-
-    # The other formatters take a whole tree in one process; only a command
-    # line too long for the platform splits the run.
-    prefix = [
-        executable,
-        *COMMANDS[formatter][1:],
-        *MODE_ARGUMENTS[formatter][check],
-        *language_arguments(language, files),
-    ]
-    outcomes = []
-    for batch in batch_files(files, len(files), prefix):
-        result = run_tool([*prefix, *map(str, batch)], capture_output=True, text=True, errors="replace")
-        outcomes.append((result.returncode, result.stdout, result.stderr))
-    return report(outcomes)
-
-
-def format_files(args: argparse.Namespace, selected: dict[str, list[Path]]) -> int:
-    cpp_files = selected.get("clang-format", [])
-    backend = "clang-format"
-    clice = workspace = None
-    if cpp_files:
-        binary = None
-        backend, binary, workspace = resolve_backend(args.backend, cpp_files)
-        clice = binary
-
-    groups: list[tuple[str, str, list[Path]]] = []
-    for formatter in ("clang-format", "ruff", "prettier", "taplo"):
-        if formatter not in selected:
-            continue
-        label = "clice format" if formatter == "clang-format" and backend == "clice" else formatter
-        groups.append((formatter, label, selected[formatter]))
-
+def format_files(args: argparse.Namespace, files: list[Path]) -> int:
+    backend, clice, workspace = resolve_backend(args.backend, files)
+    label = "clice format" if backend == "clice" else "clang-format"
     action = "Checking" if args.check else "Formatting"
-    for formatter, label, files in groups:
-        print(f"{action} {len(files)} file(s) with {label}...", flush=True)
+    print(f"{action} {len(files)} file(s) with {label}...", flush=True)
 
-    def run(group: tuple[str, str, list[Path]]) -> int:
-        formatter, _, files = group
-        if formatter != "clang-format":
-            return run_formatter(formatter, files, args.language, args.check)
-        if clice is not None and workspace is not None:
-            returncode = run_clice_format(clice, workspace, files, args.check, args.jobs)
-            if returncode != 2:
-                return returncode
-            print("format: clice format could not complete; using clang-format", file=sys.stderr)
-        return run_clang_format(shutil.which("clang-format"), files, args.check, args.jobs)
-
-    with ThreadPoolExecutor(max_workers=max(1, len(groups))) as pool:
-        returncodes = [future.result() for future in [pool.submit(run, group) for group in groups]]
-
-    for returncode in returncodes:
-        if returncode != 0:
+    if clice is not None and workspace is not None:
+        returncode = run_clice_format(clice, workspace, files, args.check, args.jobs)
+        if returncode != 2:
             return returncode
-    return 0
+        print("format: clice format could not complete; using clang-format", file=sys.stderr)
+    return run_clang_format(shutil.which("clang-format"), files, args.check, args.jobs)
 
 
 def main() -> int:
     args = parse_args()
-    args.engine = True
     try:
         paths = engine_files(args.paths, args.engine_root)
     except (ValueError, FileNotFoundError, subprocess.CalledProcessError) as error:
@@ -472,12 +290,7 @@ def main() -> int:
         print("format: no owned engine C++ files selected", file=sys.stderr)
         return 1
 
-    selected = select_formatters(paths, args.language)
-    if not selected:
-        print("No supported files to format.")
-        return 0
-
-    return format_files(args, selected)
+    return format_files(args, paths)
 
 
 if __name__ == "__main__":

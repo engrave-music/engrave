@@ -21,7 +21,8 @@
  */
 #include "tdraw.h"
 
-#include "defer.h"
+#include <loia/utility.h>
+
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
 #include "dom/anchors.h"
@@ -547,7 +548,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
     IF_ASSERT_FAILED(data) { return; }
 
     painter->save();
-    DEFER { painter->restore(); };
+    const auto restore_painter = loia::make_defer([&] { painter->restore(); });
 
     set_mask(item, painter);
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+
+#include <loia/fmt.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/render/score_render.h"
@@ -28,17 +28,15 @@
 #include "global/io/buffer.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
+#include <engrave/fs.h>
 
 namespace {
 void expect(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
 
-void save(const std::filesystem::path &path, loia::StrView bytes) {
-    std::ofstream stream(path, std::ios::binary);
-    stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    stream.close();
-    expect(bool(stream), "Cannot write test output");
+void save(loia::StrView path, loia::StrView bytes) {
+    expect(bool(engrave::fs::write_file_string(path, bytes)), "Cannot write test output");
 }
 
 loia::String finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
@@ -111,7 +109,7 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
     return line;
 }
 
-void test_chordline_playback(const music::EngineContext &context, const std::filesystem::path &out, bool enabled) {
+void test_chordline_playback(const music::EngineContext &context, loia::StrView out, bool enabled) {
     std::string input = chordline_fixture;
     if (enabled) {
         const std::string disabled_play = "<play>0</play>";
@@ -131,7 +129,7 @@ void test_chordline_playback(const music::EngineContext &context, const std::fil
     expect(check_chordline_playback(excerpt, enabled, "generated excerpt") != original, "Expected a cloned chordline in excerpt");
 
     const auto archive = finalized_native_export(context, project);
-    save(out / (enabled ? "chordline-enabled.mscz" : "chordline-disabled.mscz"), archive);
+    save(engrave::fs::join(out, enabled ? "chordline-enabled.mscz" : "chordline-disabled.mscz"), archive);
     auto reopened = music::load_native_score(context, archive, "mscz").value();
     auto *reopened_master = reopened->master_score();
     expect(music::list_score_excerpts(reopened_master).size() == 1, "Saved chordline excerpt lost");
@@ -216,8 +214,10 @@ void test_repeat_lifetimes(const char *assets) {
 int main(int argc, char **argv) {
     try {
         if (argc != 3) throw std::invalid_argument("Usage: excerpts_test ASSETS OUTPUT_DIRECTORY");
-        const auto out = std::filesystem::absolute(std::filesystem::u8path(argv[2]));
-        std::filesystem::create_directories(out);
+        const auto abs_out = engrave::fs::absolute(argv[2]);
+        expect(bool(abs_out), "Cannot resolve output directory");
+        const loia::String out = *abs_out;
+        expect(engrave::fs::create_directories(out).is_ok(), "Cannot create output directory");
         test_repeat_lifetimes(argv[1]);
         music::EngineContext context(argv[1]);
         test_chordline_playback(context, out, false);
@@ -238,9 +238,9 @@ int main(int argc, char **argv) {
             expect(selected->parts().size() == 1 && selected->nstaves() == 1 && selected->npages() > 0,
                    "Excerpt staff/part/layout filter failed");
             expect(records[i].part_ids[0] == master->parts()[i]->id().to_std_string(), "Excerpt part ID mismatch");
-            save(out / ("part" + std::to_string(i) + ".musicxml"), export_selection(context, selected, false));
-            save(out / ("part" + std::to_string(i) + ".mid"), export_selection(context, selected, true));
-            save(out / ("part" + std::to_string(i) + ".svg"), music::render_score(context, selected, "svg", 0).value());
+            save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
+            save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
+            save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
         }
         for (int invalid : {-2, 2}) {
             bool rejected = false;
@@ -252,7 +252,7 @@ int main(int argc, char **argv) {
             expect(rejected, "Invalid excerpt ID accepted");
         }
         const auto archive = finalized_native_export(context, project);
-        save(out / "with-excerpts.mscz", archive);
+        save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
         auto reopened = music::load_native_score(context, archive, "mscz").value();
         expect(music::list_score_excerpts(reopened->master_score()).size() == 2, "Saved excerpts lost on reopen");
         expect(!music::generate_score_excerpts(reopened->master_score()), "Loaded excerpts were regenerated");
@@ -260,7 +260,7 @@ int main(int argc, char **argv) {
             auto *selected = music::select_score(reopened->master_score(), i);
             selected->ensure_layout();
             expect(selected->parts().size() == 1 && selected->npages() > 0, "Reopened excerpt invalid");
-            save(out / ("reopened-part" + std::to_string(i) + ".musicxml"), export_selection(context, selected, false));
+            save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
         }
         auto hidden = music::load_native_score(context, fixture, "musicxml").value();
         hidden->master_score()->parts()[1]->set_show(false);
@@ -292,7 +292,7 @@ int main(int argc, char **argv) {
             duplicate_rejected = true;
         }
         expect(duplicate_rejected, "Duplicate metadata track accepted");
-        save(out / "metadata.json", music::dump_json(metadata, 2));
+        save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
         auto track_project = music::load_native_score(context, fixture, "musicxml").value();
         auto *tracks_score = track_project->master_score();
         tracks_score->parts()[0]->set_id(muse::ID(uint64_t(10)));

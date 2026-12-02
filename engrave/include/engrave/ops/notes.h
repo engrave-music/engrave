@@ -3,6 +3,7 @@
 #include <tuple>
 
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/handle.h>
@@ -14,8 +15,8 @@ namespace engrave {
 // written one follows the staff's transposition. Without it the key at the note's
 // position decides, as it does when the same pitch is played in.
 struct Pitch {
-    int pitch = 0;
-    loia::Optional<int> tpc;
+    loia::i32 pitch = 0;
+    loia::Optional<loia::i32> tpc;
 };
 
 // Enters a chord, or a rest when there are no pitches, on the pitched staff and
@@ -33,10 +34,10 @@ struct EnterNotes {
 
 // Native grace spellings with fixed values carry the written denominator in their name.
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public GraceKind spelling.
-enum class GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16, Grace16After, Grace32, Grace32After };
+enum struct GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16, Grace16After, Grace32, Grace32After };
 
 struct GraceEntry {
-    GraceKind kind;
+    GraceKind kind = GraceKind::Appoggiatura;
     Fraction written_duration;
     loia::Vec<Pitch> pitches;
 };
@@ -51,7 +52,7 @@ struct AddGraceChord {
 };
 
 struct DrumKey {
-    int key = 0; // MIDI key in the staff's drumset
+    loia::i32 key = 0; // MIDI key in the staff's drumset
 };
 
 // An empty key list enters rests. Notes stay in the requested voice and in one
@@ -68,8 +69,8 @@ struct EnterDrums {
 // or of a drum set keeps its pitch: those are set with their fret, string or drum.
 struct SetPitch {
     Ref note;
-    int pitch = 0;
-    loia::Optional<int> tpc;
+    loia::i32 pitch = 0;
+    loia::Optional<loia::i32> tpc;
 };
 
 // Changes the length of a chord or of a rest: the freed time is filled with rests, and

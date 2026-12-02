@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Existing upstream project examples retain the repository GPL-3.0-only licence.
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -17,16 +14,12 @@
 #include "importexport/mnx/internal/export/mnxexporter.h"
 #include "model/document.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace {
 auto &engine = engrave::test::core_env().engine;
-std::filesystem::path data = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/mnx/tests/data/project_examples";
+const loia::String data = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples");
 using Json = music::Json;
-
-std::string utf8_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
-}
 
 Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocumentAccess::master_score(doc)), "events"); }
 
@@ -51,15 +44,18 @@ Json sounding_events(const Json &dump) {
 
 TEST(MnxImport, UpstreamSemanticReferences) {
     unsigned count = 0;
-    for (const auto &entry : std::filesystem::directory_iterator(data)) {
-        if (entry.path().extension() != ".mnx") continue;
+    const auto entries = engrave::fs::list_directory(data);
+    ASSERT_TRUE(entries);
+    for (const auto &entry : *entries) {
+        if (engrave::fs::extension(entry.path) != ".mnx") continue;
         ++count;
-        SCOPED_TRACE(entry.path().filename().string());
-        auto opened = engine->open(utf8_path(entry.path()));
+        SCOPED_TRACE(entry.name.c_str());
+        auto opened = engine->open(entry.path);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
-        auto reference = engine->open(utf8_path(data / (entry.path().stem().string() + "_ref.mscx")));
+        const loia::StrView stem = engrave::fs::stem(entry.path);
+        auto reference = engine->open(engrave::fs::join(data, loia::String(stem) + "_ref.mscx"));
         ASSERT_TRUE(reference) << reference.error().message.c_str();
-        if (entry.path().stem() == "tupletHiddenRest") {
+        if (stem == "tupletHiddenRest") {
             // This retained MSCX reference loses A4 at tick 1280 when the native
             // reader fills its leading tuplet gap. Use the MNX source's explicit
             // two 3:2 groups as the independent oracle, without changing that reader.
@@ -86,9 +82,9 @@ TEST(MnxImport, UpstreamSemanticReferences) {
             EXPECT_TRUE(music::json_equal(sounding_events(events(**opened)), sounding_events(events(**reference))));
         }
         // Byte input without a name exercises JSON content detection.
-        std::ifstream in(entry.path(), std::ios::binary);
-        const std::string bytes{std::istreambuf_iterator<char>(in), {}};
-        auto sniffed = engine->open(loia::as_bytes(loia::Span<const char>(bytes)));
+        const auto bytes = engrave::fs::read_file_bytes(entry.path);
+        ASSERT_TRUE(bytes);
+        auto sniffed = engine->open(bytes->as_span());
         ASSERT_TRUE(sniffed) << sniffed.error().message.c_str();
         EXPECT_TRUE(music::json_equal(events(**opened), events(**sniffed)));
     }
@@ -96,7 +92,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
 }
 
 TEST(MnxImport, IndependentSemanticOracle) {
-    auto opened = engine->open(utf8_path(data.parent_path() / "engine/two-notes.mnx"));
+    auto opened = engine->open(engrave::fs::join(engrave::fs::parent_path(data), "engine/two-notes.mnx"));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     const auto all_events = events(**opened);
     const auto dump = all_events[0][0];
@@ -143,27 +139,26 @@ Json core_content(engrave::Document &doc) {
 }
 
 TEST(MnxExport, SchemaAndCoreRoundtrip) {
-    const auto references = data.parent_path() / "mscx_reference_examples";
+    const auto references = engrave::fs::join(engrave::fs::parent_path(data), "mscx_reference_examples");
     for (const char *fixture : {"hello-world", "two-bar-c-major-scale", "three-note-chord-and-half-rest", "dotted-notes", "grand-staff",
                                 "parts", "multiple-voices", "tuplets"}) {
         SCOPED_TRACE(fixture);
-        auto opened = engine->open(utf8_path(references / (std::string(fixture) + "_ref.mscx")));
+        auto opened = engine->open(engrave::fs::join(references, loia::String(fixture) + "_ref.mscx"));
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         const auto before = core_content(**opened);
         ASSERT_FALSE(music::json_at(before, "notes").empty());
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         const auto result = exporter.export_mnx();
         ASSERT_TRUE(result) << result.to_string();
-        const std::string bytes = mu::iex::mnxio::model::write_document(exporter.document());
+        const loia::String bytes = mu::iex::mnxio::model::write_document(exporter.document());
         // The written document must read back and pass the semantic rules.
         const auto reloaded = mu::iex::mnxio::model::load_document(bytes);
         ASSERT_TRUE(reloaded) << reloaded.error().message.c_str();
         if (!mnx_out.empty()) {
-            std::ofstream out(mnx_out / (std::string(fixture) + ".mnx"), std::ios::binary);
-            out << bytes;
-            ASSERT_TRUE(out.good());
+            const auto written = engrave::fs::write_file_string(engrave::fs::join(mnx_out, loia::String(fixture) + ".mnx"), bytes);
+            ASSERT_TRUE(written);
         }
-        auto imported = engine->open(loia::as_bytes(loia::Span<const char>(bytes)), {.format = engrave::Format::MNX});
+        auto imported = engine->open(loia::as_bytes(loia::Span<const char>(bytes.data(), bytes.size())), {.format = engrave::Format::MNX});
         ASSERT_TRUE(imported) << imported.error().message.c_str();
         EXPECT_TRUE(music::json_equal(core_content(**imported), before));
     }
@@ -172,19 +167,22 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
 // Every project example, and a percussion score with notes its drumset does not define,
 // re-export to a document that loads again.
 TEST(MnxExport, ProjectExamplesExportLoadableDocuments) {
-    std::vector<std::filesystem::path> inputs;
-    for (const auto &entry : std::filesystem::directory_iterator(data))
-        if (entry.path().extension() == ".mnx") inputs.push_back(entry.path());
-    inputs.push_back(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/named_noteheads_perc.musicxml");
+    std::vector<loia::String> inputs;
+    const auto entries = engrave::fs::list_directory(data);
+    ASSERT_TRUE(entries);
+    for (const auto &entry : *entries)
+        if (engrave::fs::extension(entry.path) == ".mnx") inputs.push_back(entry.path);
+    inputs.push_back(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/named_noteheads_perc.musicxml"));
     unsigned count = 0;
     for (const auto &path : inputs) {
-        SCOPED_TRACE(path.filename().string());
-        auto opened = engine->open(utf8_path(path));
+        const loia::StrView fname = engrave::fs::filename(path);
+        SCOPED_TRACE(std::string(fname.data(), fname.size()));
+        auto opened = engine->open(path);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         ASSERT_TRUE(exporter.export_mnx());
         const auto reloaded = mu::iex::mnxio::model::load_document(mu::iex::mnxio::model::write_document(exporter.document()));
-        EXPECT_TRUE(reloaded) << (reloaded ? std::string() : reloaded.error().message);
+        EXPECT_TRUE(reloaded) << (reloaded ? "" : reloaded.error().message.c_str());
         ++count;
     }
     EXPECT_GE(count, 30U);
@@ -236,6 +234,6 @@ TEST(MnxImport, InvalidInputAndRecovery) {
         EXPECT_FALSE(opened);
         if (!opened) EXPECT_EQ(opened.error().code, engrave::ErrorCode::INVALID_INPUT);
     }
-    EXPECT_TRUE(engine->open(utf8_path(data / "tupletSimple.mnx")));
+    EXPECT_TRUE(engine->open(engrave::fs::join(data, "tupletSimple.mnx")));
 }
 } // namespace

@@ -177,14 +177,10 @@ inline void merge_object(Json &target, const Json &source) {
 // two sorted objects have already ordered their keys so pairwise equality matches.
 [[nodiscard]] inline bool json_equal(const Json &left, const Json &right) noexcept { return loia::json_equal(left, right, true); }
 
-[[nodiscard]] inline std::string dump_json(const Json &value, int indent = -1) {
-    const loia::String text = loia::dump_json(value, {.indent = indent});
-    return std::string(text.data(), text.size());
-}
+[[nodiscard]] inline loia::String dump_json(const Json &value, int indent = -1) { return loia::dump_json(value, {.indent = indent}); }
 
-[[nodiscard]] inline std::string dump_sorted_json(const Json &value, int indent = -1) {
-    const loia::String text = loia::dump_json(value, {.indent = indent, .sort_keys = true});
-    return std::string(text.data(), text.size());
+[[nodiscard]] inline loia::String dump_sorted_json(const Json &value, int indent = -1) {
+    return loia::dump_json(value, {.indent = indent, .sort_keys = true});
 }
 
 } // namespace engine_json

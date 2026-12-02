@@ -13,8 +13,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +45,7 @@
 #include "engraving/types/typesconv.h"
 #include "global/hashmap.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace {
 
@@ -69,9 +68,9 @@ auto &g_python = engrave::test::core_env().python;
 auto &g_corpus_files = engrave::test::core_env().inputs_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::string read_file(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
+std::string read_file(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path);
+    return text ? std::string(text->data(), text->size()) : std::string{};
 }
 
 const char *backend_name(engrave::Format format) {
@@ -90,7 +89,7 @@ const char *backend_name(engrave::Format format) {
 struct Corpus {
     std::vector<music::ScoreProject> projects;
     muse::HashMap<ElementType, EngravingObject *> instances;
-    std::vector<std::filesystem::path> unreadable;
+    std::vector<loia::String> unreadable;
 
     void add(EngravingObject *object) { instances.try_emplace(object->type(), object); }
 
@@ -126,7 +125,7 @@ struct Corpus {
         score->scan_elements([this](mu::engraving::EngravingItem *item) { add(item); });
     }
 
-    void load(const std::filesystem::path &file) {
+    void load(const loia::String &file) {
         const std::string bytes = read_file(file);
         const auto format = engrave::sniff_format(bytes);
         if (!format) {
@@ -400,7 +399,7 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     ASSERT_FALSE(g_corpus_files.empty()) << "pass score files or directories on the command line";
     Corpus corpus;
     for (const auto &file : g_corpus_files) {
-        ASSERT_NO_FATAL_FAILURE(corpus.load(file)) << file;
+        ASSERT_NO_FATAL_FAILURE(corpus.load(file)) << file.c_str();
     }
     ASSERT_FALSE(corpus.instances.empty());
 
@@ -435,7 +434,7 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     std::printf("corpus: %zu file(s), %zu unreadable, %zu type(s) with an instance, %d checked (type, pid) pair(s), "
                 "%zu type(s) skipped, %zu pair(s) without a value\n",
                 g_corpus_files.size(), corpus.unreadable.size(), corpus.instances.size(), checked, skipped.size(), without_value.size());
-    for (const auto &file : corpus.unreadable) std::printf("  unreadable: %s\n", file.string().c_str());
+    for (const auto &file : corpus.unreadable) std::printf("  unreadable: %s\n", file.c_str());
     for (const auto &name : skipped) std::printf("  skipped type: %s\n", name.c_str());
     for (const auto &name : without_value) std::printf("  no value: %s\n", name.c_str());
     EXPECT_GT(checked, 1000);
@@ -445,10 +444,8 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
 
 TEST(Generator, CheckedInTableIsCurrent) {
     if (g_python.empty()) GTEST_SKIP() << "pass --python=<interpreter> to run the generator check";
-    const loia::String command =
-        loia::format("\"{}\" \"{}\" --check --root \"{}\"", g_python.make_preferred().string(),
-                     (std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tools" / "gen_pid_support.py").make_preferred().string(),
-                     std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT).make_preferred().string());
+    const loia::String script = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tools/gen_pid_support.py");
+    const loia::String command = loia::format("\"{}\" \"{}\" --check --root \"{}\"", g_python, script, ENGRAVE_TEST_SOURCE_ROOT);
 #ifdef _WIN32
     // cmd.exe drops the first and the last quote of a command line that starts with
     // one; an extra pair keeps the inner quotes intact.

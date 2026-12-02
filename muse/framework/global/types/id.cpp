@@ -22,6 +22,8 @@
 
 #include "id.h"
 
+#include <loia/fmt.h>
+
 using namespace muse;
 
 ID::ID() : id_(0) {}
@@ -58,4 +60,7 @@ bool ID::operator>(const ID &id) const { return id_ > id.id_; }
 
 uint64_t ID::to_uint64() const { return id_; }
 
-std::string ID::to_std_string() const { return std::to_string(id_); }
+std::string ID::to_std_string() const {
+    const loia::String text = loia::format("{}", id_);
+    return std::string(text.data(), text.size());
+}

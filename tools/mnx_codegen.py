@@ -3,13 +3,14 @@
 Usage: python tools/mnx_codegen.py [--check] <schema.json> <output.h>
 
 Every object definition becomes a struct whose members are the schema properties in
-snake_case (required ones plain, optional ones std::optional). String and integer enums
+snake_case (required ones plain, optional ones loia::Optional). String and integer enums
 become enum structs with `loia::JsonEnum` specializations; anyOf arrays become
-std::variant lists whose alternatives are chosen by their "type" key via `loia::JsonMeta`
-`loia::json_tag`; patternProperties objects become ordered key/value vectors tagged with
-`loia::json_kv_map`. The `id` and `simple-color` patterns are the `Id` and `SimpleColor`
-string types with `loia::JsonCodec` specializations (model_support.h). Comments (`_c`)
-and vendor extensions (`_x`) are ignored on global-attrs objects.
+loia::Vec<std::variant<...>> lists whose alternatives are chosen by their "type" key via
+`loia::JsonMeta` `loia::json_tag`; patternProperties objects become ordered key/value
+wrappers (`OrderedMap`, backed by `loia::Vec<loia::Pair<loia::String, V>>`) with
+`loia::JsonCodec` specializations. The `id` and `simple-color` patterns are the `Id` and
+`SimpleColor` string wrapper types with `loia::JsonCodec` specializations (model_support.h).
+Comments (`_c`) and vendor extensions (`_x`) are ignored on global-attrs objects.
 
 Reading through `loia::from_json` enforces schema types, required, unknown, and duplicate
 keys, enums, literals, and patterns; `index.cpp` (`check_unique_keys`) also rejects
@@ -178,7 +179,7 @@ class Generator:
         if "$ref" not in node:
             if "pattern" in node or "enum" in node or "const" in node:
                 raise ValueError(f"inline constraint at {owner}.{key}")
-            simple = {"integer": "int", "string": "std::string", "boolean": "bool", "number": "double"}
+            simple = {"integer": "int", "string": "loia::String", "boolean": "bool", "number": "double"}
             if node.get("type") in simple:
                 return simple[node["type"]]
             raise ValueError(f"unsupported schema node at {owner}.{key}: {node}")
@@ -186,6 +187,7 @@ class Generator:
         d = self.defs[name]
         if name in VARIANTS:
             self.visit(name)
+            # Cyclic variant containers use std::vector because loia::Vec<T> requires complete T.
             return f"std::vector<{VARIANTS[name]}>"
         if name in HAND_WRITTEN:
             return HAND_WRITTEN[name]
@@ -200,7 +202,10 @@ class Generator:
             self.visit(name)
             return camel(name)
         if kind == "array":
-            return f"std::vector<{self.type_of(d['items'], owner, key)}>"
+            item = d["items"]
+            item_ref = self.ref_name(item) if "$ref" in item else None
+            vec = "std::vector" if item_ref == "beam" else "loia::Vec"
+            return f"{vec}<{self.type_of(item, owner, key)}>"
         if "pattern" in d:
             raise ValueError(f"pattern {name} has no hand-written type")
         return self.type_of({k: v for k, v in d.items() if k != "description"}, owner, key)
@@ -247,8 +252,11 @@ class Generator:
         w("// clang-format off")
         w("#pragma once")
         w("")
-        for header in ("optional", "string", "utility", "variant", "vector"):
-            w(f"#include <{header}>")
+        w("#include <variant>")
+        w("#include <vector>")
+        w("")
+        for header in ("array", "optional", "str_view", "string", "utility", "vec"):
+            w(f"#include <loia/{header}.h>")
         w("")
         w('#include "model_support.h"')
         w("")
@@ -282,7 +290,7 @@ class Generator:
                 if required:
                     w(f"    {cpp} {snake(key)}{'{}' if cpp in scalar else ''};")
                 else:
-                    w(f"    std::optional<{cpp}> {snake(key)};")
+                    w(f"    loia::Optional<{cpp}> {snake(key)};")
                     if (name, key) in DEFAULTS:
                         w(
                             f"    {cpp} {snake(key)}_or_default() const {{ return {snake(key)}.value_or({DEFAULTS[(name, key)]}); }}"

@@ -544,7 +544,7 @@ TEST(Read, HiddenStaffEditPublishesNormalizedLinesWithoutLayout) {
 
 TEST(Read, DeferredEditSequenceMatchesEagerAndBatchedOutput) {
     loia::Vec<loia::Vec<loia::u8>> expected_pages;
-    std::string expected_semantics;
+    loia::String expected_semantics;
     for (int lane = 0; lane < 3; ++lane) {
         auto opened = g_engine->open(write470_fixture());
         ASSERT_TRUE(opened);
@@ -636,7 +636,7 @@ TEST(Read, DeadNoteHeadReadKeepsTheAuthoredGroup) {
 
 TEST(Read, BendRemovalPreservesAuthoredNoteAppearance) {
     using namespace mu::engraving;
-    auto source = read_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+    auto source = read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     size_t at = 0;
     while ((at = source.find("<Note>", at)) != std::string::npos) {
         const auto end = source.find("</Note>", at);
@@ -2960,7 +2960,7 @@ TEST(Read, NativeMasterExportLeavesGeneratedExcerptsCold) {
 
 TEST(Read, LegacyMmrMarkersRestoreTheCorrectSourceEndpoint) {
     using namespace mu::engraving;
-    const auto fixture = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/mmr/legacy_source_ownership.mscx";
+    const auto fixture = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/mmr/legacy_source_ownership.mscx");
     for (const auto version : {"4.60", "5.00"}) {
         for (const auto &[type, style, label, at_end] :
              {std::tuple{"fine", "repeat_right", "fine", true}, std::tuple{"coda", "repeat_right", "coda", true},
@@ -3325,7 +3325,7 @@ TEST(Read, GraceGroupsAreOwnedByLayoutScope) {
 }
 
 TEST(Read, GraceGroupsDoNotSurviveRepeatedScoreLayout) {
-    auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+    auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     EXPECT_EQ(grace_group_count(&master), 0);
@@ -3362,7 +3362,7 @@ TEST(Read, GraceSpacingIsIndependentOfPreviousLayoutContext) {
 }
 
 TEST(Read, SlurGraceGroupsDoNotSurviveRepeatedScoreLayout) {
-    auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/slurs.mscz");
+    auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     EXPECT_EQ(grace_group_count(&master), 0);
@@ -3514,7 +3514,7 @@ TEST(Read, NativeViewModesRenderAsPagesAndRoundTrip) {
 }
 
 TEST(Read, InstrumentLabelNumberFlags500) {
-    const auto path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/upstream-label/show-number-short-500.mscx";
+    const auto path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/upstream-label/show-number-short-500.mscx");
     const std::string fixture = read_text(path);
     constexpr std::string_view short_tag = "<showNumberShort>0</showNumberShort>";
     const auto position = fixture.find(short_tag);
@@ -3758,7 +3758,7 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
                      "tests/data/inputs/golden/repeat_with_2_voltas.mscx"},
           std::tuple{"Jump", Pid::JUMP_TO, PropertyValue(muse::String(u"invalid-target")),
                      "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
-        auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / fixture);
+        auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
         ASSERT_TRUE(document) << type;
         auto &master = master_of(**document);
         EngravingItem *target = nullptr;
@@ -3898,7 +3898,7 @@ TEST(Read, PositionsExpandRepeatsInRawPageUnitsWithoutEditing) {
 }
 
 TEST(Read, PositionsUsePageLocalCoordinatesOnLaterPages) {
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "slurs.mscz"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "slurs.mscz"; });
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
@@ -3967,7 +3967,7 @@ TEST(Read, PositionCaptureLimitsAndCancellation) {
 }
 
 TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
@@ -4035,7 +4035,7 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
 }
 
 TEST(Read, ExcerptExportsReopenAsIndependentScores) {
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "chordline_path.mscx"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "chordline_path.mscx"; });
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
@@ -4118,7 +4118,7 @@ TEST(Read, ExcerptExportsReopenAsIndependentScores) {
 }
 
 TEST(Read, MscxMasterExportRetainsStyle) {
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
@@ -4296,7 +4296,7 @@ TEST(Read, LargeScoreCaptureStopsBeforeMaterializingTheOutput) {
 }
 
 TEST(Read, StandaloneExcerptKeepsLinksBetweenItsOwnStaves) {
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(it, g_corpus.end());
     auto document = open_path(*it);
     ASSERT_TRUE(document);
@@ -4345,7 +4345,7 @@ TEST(Read, MatchesTheSemanticOracle) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         const music::Json dump = music::semantic_dump(&master_of(**document));
 
         const auto outline = (*document)->outline();
@@ -4393,7 +4393,7 @@ TEST(Read, OutlineDescribesTheScore) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         MasterScore &master = master_of(**document);
         const auto metadata = music::score_metadata(&master, loia::Span<const music::ScoreMetadataTrack>{});
         const auto outline = (*document)->outline();
@@ -4480,7 +4480,7 @@ TEST(Read, OutlineDescribesTheScore) {
 }
 
 TEST(Read, FiltersAndPagingAgree) {
-    auto document = open_path(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/layout_elements.mscx");
+    auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/layout_elements.mscx"));
     ASSERT_TRUE(document);
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline) << outline.error().message.c_str();
@@ -4597,7 +4597,8 @@ TEST(Read, FiltersAndPagingAgree) {
 }
 
 TEST(Read, ExtremeTickRangesAndMeasureWindows) {
-    const auto fixture = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto fixture =
+        std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(fixture, g_corpus.end());
     auto document = open_path(*fixture);
     ASSERT_TRUE(document);
@@ -4691,7 +4692,8 @@ TEST(Read, SubTickPositionStaysInTheMeasureBeforeTheBarline) {
 }
 
 TEST(Read, FractionPropertyDefaultsKeepWrittenTerms) {
-    const auto fixture = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto fixture =
+        std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(fixture, g_corpus.end());
     auto document = open_path(*fixture);
     ASSERT_TRUE(document);
@@ -5678,13 +5680,13 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
     EXPECT_FALSE(first->is_used());
     EXPECT_FALSE(second->is_used());
 
-    const auto temp_root = std::filesystem::temp_directory_path();
-    std::filesystem::path run_dir;
+    const auto temp_root = engrave::fs::temp_directory_path().value_or(".");
+    loia::String run_dir;
     for (int attempt = 0; attempt < 64; ++attempt) {
         const auto tick = loia::SteadyClock::now().since_epoch().as_ns();
-        const auto candidate = temp_root / ("engrave_read_s22_" + std::to_string(tick) + "_" + std::to_string(attempt));
-        std::error_code mkdir_ec;
-        if (std::filesystem::create_directory(candidate, mkdir_ec)) {
+        const auto candidate = engrave::fs::join(temp_root, loia::format("engrave_read_s22_{}_{}", tick, attempt));
+        const auto created = engrave::fs::create_directory(candidate);
+        if (created.is_ok() && *created) {
             run_dir = candidate;
             break;
         }
@@ -5692,41 +5694,34 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
     ASSERT_FALSE(run_dir.empty());
 
     struct Cleanup {
-        std::filesystem::path dir;
+        loia::String dir;
 
         ~Cleanup() {
             if (dir.empty()) return;
-            std::error_code ec;
-            std::filesystem::remove_all(dir, ec);
+            loia::ignore = engrave::fs::remove_all(dir);
         }
     } cleanup{run_dir};
 
-    const auto file1 = run_dir / "file1.svg";
-    const auto file2 = run_dir / "file2.svg";
-    const auto missing_file = run_dir / "missing.svg";
+    const auto file1 = engrave::fs::join(run_dir, "file1.svg");
+    const auto file2 = engrave::fs::join(run_dir, "file2.svg");
+    const auto missing_file = engrave::fs::join(run_dir, "missing.svg");
     const std::string svg1 = R"(<svg width="41" height="23"/>)";
     const std::string svg2 = R"(<svg width="53" height="29"/>)";
 
-    {
-        std::ofstream out1(file1, std::ios::binary);
-        out1 << svg1;
-        ASSERT_TRUE(static_cast<bool>(out1));
-        std::ofstream out2(file2, std::ios::binary);
-        out2 << svg2;
-        ASSERT_TRUE(static_cast<bool>(out2));
-    }
+    ASSERT_TRUE(engrave::fs::write_file_string(file1, loia::StrView(svg1.data(), svg1.size())));
+    ASSERT_TRUE(engrave::fs::write_file_string(file2, loia::StrView(svg2.data(), svg2.size())));
 
     ImageStoreItem *file_first = nullptr;
     ImageStoreItem *file_second = nullptr;
     {
         Image file_image(master.first_measure());
-        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file1.generic_string())));
+        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file1.c_str())));
         file_first = file_image.store_item();
         ASSERT_NE(file_first, nullptr);
         EXPECT_TRUE(file_first->is_used(&master));
         EXPECT_EQ(file_image.image_size(), muse::SizeF(41, 23));
 
-        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file2.generic_string())));
+        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file2.c_str())));
         file_second = file_image.store_item();
         ASSERT_NE(file_second, nullptr);
         ASSERT_NE(file_second, file_first);
@@ -5739,7 +5734,7 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
         EXPECT_NEAR(laid_out_bbox.height(), 29.0, 1e-9);
         const std::string previous_store_path = file_image.store_path();
 
-        EXPECT_FALSE(file_image.load_from_file(muse::io::PathT(missing_file.generic_string())));
+        EXPECT_FALSE(file_image.load_from_file(muse::io::PathT(missing_file.c_str())));
         EXPECT_EQ(file_image.store_item(), file_second);
         EXPECT_EQ(file_image.store_path(), previous_store_path);
         EXPECT_TRUE(file_second->is_used(&master));
@@ -5782,7 +5777,7 @@ TEST(Read, SvgIntrinsicPhysicalUnitsAndViewBoxAreAvailableCold) {
 TEST(Read, CapoAutoDisplayRefreshesWithoutChangingAuthoredText) {
     using namespace mu::engraving;
     for (const std::string authored : {"", "My capo"}) {
-        auto source = read_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/tab_grace_prebend.mscx");
+        auto source = read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
         source.insert(source.find("<voice>") + 7,
                       "<Capo>" + (authored.empty() ? std::string() : "<text>" + authored + "</text>") + "</Capo>");
         auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
@@ -6053,7 +6048,7 @@ TEST(Read, AuthoredSpannerOffsetsRenderAndColdEditSurvivesReopen) {
 
 TEST(Read, SegmentColorCreationAndReusePreserveSourceAndDrawAuthoredColor) {
     using namespace mu::engraving;
-    auto input = read_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/native-save-overrides.mscx");
+    auto input = read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/native-save-overrides.mscx"));
     input.insert(input.find("<guitarBendType>"), R"(<color r="153" g="51" b="17" a="255"/>)");
     auto opened = g_engine->open(as_bytes(input));
     ASSERT_TRUE(opened);
@@ -8305,7 +8300,7 @@ TEST(Read, AutomaticBeamsStayOutsideSourceAndHandlesAcrossRegrouping) {
 TEST(Read, BeamManualLegacyOrdinalsAndDirectionsSurviveLayout) {
     using namespace mu::engraving;
     for (const std::string version : {"4.60", "5.00"}) {
-        auto input = read_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/layout_elements.mscx");
+        auto input = read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/layout_elements.mscx"));
         const auto score_version = input.find("version=\"", input.find("<museScore"));
         input.replace(score_version + 9, 4, version);
         input.insert(input.find("<Beam>") + 6, R"(<Fragment><y1>1.25</y1><y2>2.5</y2></Fragment>
@@ -8378,8 +8373,8 @@ TEST(Read, BeamManualLegacyOrdinalsAndDirectionsSurviveLayout) {
 }
 
 TEST(Read, TremoloManualFragmentImportsBeforeLayoutAndSurvivesNativeReopen) {
-    const auto path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                      "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx";
+    const auto path = engrave::fs::join(
+        ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/playback/playbackeventsrenderer_data/two_chords_tremolo/two_chords_tremolo.mscx");
     for (const std::string version : {"4.60", "5.00"}) {
         auto xml = read_text(path);
         xml.replace(xml.find("5.00"), 4, version);
@@ -8970,7 +8965,7 @@ TEST(Read, ChordLineZeroMissingAndMalformedOffsets) {
 
 TEST(Read, ChordLineActualGoldenTypedGeometry) {
     // Run with --corpus=<host>/fixtures/golden/chordline_path.mscx.
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &p) { return p.filename() == "chordline_path.mscx"; });
+    const auto it = std::ranges::find_if(g_corpus, [](const auto &p) { return engrave::fs::filename(p) == "chordline_path.mscx"; });
     ASSERT_NE(it, g_corpus.end()) << "actual golden fixture must be supplied with --corpus";
     auto doc = open_path(*it);
     ASSERT_TRUE(doc);

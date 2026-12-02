@@ -22,6 +22,8 @@
 
 #include "ret.h"
 
+#include <loia/fmt.h>
+
 using namespace muse;
 
 Ret::Ret(bool arg) : code_(arg ? int(Code::OK) : int(Code::UNKNOWN_ERROR)) {}
@@ -44,4 +46,7 @@ void Ret::set_text(const std::string &s) { text_ = s; }
 
 const std::string &Ret::text() const { return text_; }
 
-std::string Ret::to_string() const { return "[" + std::to_string(code_) + "] " + text_; }
+std::string Ret::to_string() const {
+    const loia::String code = loia::format("[{}] ", code_);
+    return std::string(code.data(), code.size()) + text_;
+}

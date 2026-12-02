@@ -1,5 +1,4 @@
-#ifndef MUSE_GLOBAL_NUMBER_T_H
-#define MUSE_GLOBAL_NUMBER_T_H
+#pragma once
 
 #include <cassert>
 #include <cmath>
@@ -263,5 +262,3 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Num
     s << n.raw();
     return s;
 }
-
-#endif // MUSE_GLOBAL_NUMBER_T_H

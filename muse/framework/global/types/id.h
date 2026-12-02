@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_ID_H
-#define MUSE_GLOBAL_ID_H
+#pragma once
 
 #include <cstdint>
 #include <vector>
@@ -68,5 +67,3 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::ID 
     s << v.to_uint64();
     return s;
 }
-
-#endif // MUSE_GLOBAL_ID_H

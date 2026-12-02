@@ -23,10 +23,10 @@ struct AddText {
 
 // Adds the item a type names to the element or position the anchor names.  type and
 // props use the descriptions' names (Engine::describe), so a tempo text is "Tempo"
-// and a dynamic's kind is "DYNAMIC_TYPE".  The (anchor type, child type) pairs this
-// may create are the table in src/api/ops/text.cpp: an articulation on a chord, and a
-// fermata, dynamic, expression, staff text, tempo text or harmony on a ChordRest segment.  Every other
-// pair, and every other type, is an InvalidArgument.  props are set as SetProperty
+// and a dynamic's kind is "DYNAMIC_TYPE".  Supported (anchor type, child type) pairs
+// are an articulation on a chord, and a fermata, dynamic, expression, staff text,
+// tempo text or harmony on a ChordRest segment.  Every other pair, and every other
+// type, is an InvalidArgument.  props are set as SetProperty
 // sets them; an articulation needs its "symbol" and a text its "text".
 // A Harmony requires nonempty initial text in props.
 struct Add {

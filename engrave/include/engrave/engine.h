@@ -5,7 +5,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/describe.h>
@@ -66,7 +66,7 @@ struct Capabilities {
 // id identifies the retained copy within this Engine; it is reused when the
 // same bytes are registered again and must not be compared across Engines.
 struct RuntimeFontInfo {
-    int id = 0;
+    loia::i32 id = 0;
     loia::String family;
     bool bold = false;
     bool italic = false;
@@ -87,9 +87,9 @@ struct TemplateInfo {
 };
 
 struct DrumInfo {
-    int key = 0;
-    int line = 0;
-    int default_voice = 0;
+    loia::i32 key = 0;
+    loia::i32 line = 0;
+    loia::i32 default_voice = 0;
     loia::String name;
 };
 
@@ -97,7 +97,7 @@ struct InstrumentInfo {
     loia::String id;
     loia::String name;
     loia::String group_id;
-    int staff_count = 0;
+    loia::i32 staff_count = 0;
     Transposition transpose;
     bool uses_drumset = false;
     loia::Vec<DrumInfo> drums;

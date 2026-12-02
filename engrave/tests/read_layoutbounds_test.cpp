@@ -356,16 +356,15 @@ TEST(LayoutBounds, WarmSlashedGraceBeamRegroupingRebuildsCollisionShapes) {
 
 TEST(LayoutBounds, DottedSlurSurvivesRepeatedOutputRetirement) {
     using namespace mu::engraving;
-    const auto root = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT);
 #ifdef _WIN32
-    const std::filesystem::path platform = "windows";
+    constexpr loia::StrView platform = "windows";
 #else
-    const std::filesystem::path platform = "linux";
+    constexpr loia::StrView platform = "linux";
 #endif
-    const auto golden_dir = root / "tests/data/golden" / platform / "slurs.mscz";
+    const auto golden_dir = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/golden", loia::format("{}/slurs.mscz", platform));
     const std::array<std::string, 2> golden_pages = {
-        normalize_lf(read_text(golden_dir / "page-0.svg")),
-        normalize_lf(read_text(golden_dir / "page-1.svg")),
+        normalize_lf(read_text(engrave::fs::join(golden_dir, "page-0.svg"))),
+        normalize_lf(read_text(engrave::fs::join(golden_dir, "page-1.svg"))),
     };
     ASSERT_NE(golden_pages[0].find("<svg"), std::string::npos);
     ASSERT_NE(golden_pages[1].find("<svg"), std::string::npos);

@@ -54,8 +54,6 @@ loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
-// --- AddText ------------------------------------------------------------------
-
 // The text styles AddText writes at a chord or rest: the ones Score::addText
 // (editing/edit.cpp:718-1040) handles for one. The page styles need a frame, the
 // harmony styles change the part's channels, an instrument change rebuilds the MIDI
@@ -86,8 +84,6 @@ Result<TextStyleType> add_text_style(const loia::String &name) {
     }
     return invalid(loia::format("AddText writes the text styles {}; not '{}'", add_text_style_names(), name));
 }
-
-// --- Add ----------------------------------------------------------------------
 
 // The (anchor type, child type) pairs Add creates, each one the way the engine
 // itself makes the pair.
@@ -140,8 +136,6 @@ Result<void> check_pair(const EngravingObject &anchor, loia::StrView child) {
     if (add_pair(anchor.type_name(), child)) return {};
     return invalid(loia::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
 }
-
-// --- the properties of an Add ------------------------------------------------
 
 struct Setting {
     Pid pid;

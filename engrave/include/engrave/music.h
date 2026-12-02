@@ -4,7 +4,7 @@
 
 #include <loia/optional.h>
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/handle.h>
@@ -14,22 +14,22 @@
 
 namespace engrave {
 
-enum class StepName { C, D, E, F, G, A, B };
+enum struct StepName { C, D, E, F, G, A, B };
 
 struct SpelledPitch {
     StepName step = StepName::C;
-    int alter = 0;
-    int octave = 4;
+    loia::i32 alter = 0;
+    loia::i32 octave = 4;
 };
 
 struct PitchedNote {
-    int midi = 0;
+    loia::i32 midi = 0;
     SpelledPitch concert;
     SpelledPitch written;
 };
 
 struct DrumNote {
-    int key = 0;
+    loia::i32 key = 0;
     loia::Optional<loia::String> kit_name;
 };
 
@@ -47,7 +47,7 @@ struct NoteMusic {
 
 struct GraceMusic {
     ElementId chord;
-    GraceKind kind;
+    GraceKind kind = GraceKind::Appoggiatura;
     Fraction written_duration;
     loia::Vec<NoteMusic> notes;
 };
@@ -55,7 +55,7 @@ struct GraceMusic {
 struct RestMusic {
     bool measure_rest = false;
     // A measure-repeat symbol refers to this many preceding measures.
-    loia::Optional<int> measure_repeat_count;
+    loia::Optional<loia::i32> measure_repeat_count;
 };
 
 struct ChordMusic {
@@ -74,17 +74,17 @@ struct MusicEvent {
 };
 
 struct VoiceEvents {
-    int staff = 0;
-    int voice = 0;
+    loia::i32 staff = 0;
+    loia::i32 voice = 0;
     loia::Vec<MusicEvent> events;
 };
 
 struct StaffContext {
-    int staff = 0;
+    loia::i32 staff = 0;
     loia::String part_name;
     loia::String instrument_id;
     Fraction time_sig;
-    int key = 0;
+    loia::i32 key = 0;
     Transposition transpose;
     bool uses_drumset = false;
     loia::String clef;
@@ -93,16 +93,16 @@ struct StaffContext {
 struct Position {
     ElementId measure;
     Fraction offset;
-    int staff = 0;                // Zero-based; -1 when the endpoint has no track.
-    int voice = 0;                // Zero-based; -1 when the endpoint has no track.
+    loia::i32 staff = 0;          // Zero-based; -1 when the endpoint has no track.
+    loia::i32 voice = 0;          // Zero-based; -1 when the endpoint has no track.
     loia::i32 measure_index = -1; // Zero-based in the selected score; -1 when unknown.
 };
 
-enum class MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };
+enum struct MarkScope { SYSTEM, INSTRUMENT, STAFF, VOICE };
 
 struct GraceAttachment {
     bool after = false;
-    int ordinal = 0;
+    loia::i32 ordinal = 0;
     loia::Optional<ElementId> chord;
 };
 
@@ -125,7 +125,7 @@ struct HarmonyMark {
 };
 
 struct TextMark {
-    enum class Kind { EXPRESSION, STAFF, SYSTEM, REHEARSAL };
+    enum struct Kind { EXPRESSION, STAFF, SYSTEM, REHEARSAL };
     Kind kind = Kind::EXPRESSION;
     loia::String text;
 };
@@ -136,7 +136,7 @@ struct ArticulationMark {
 };
 
 struct LyricMark {
-    int verse = 0;
+    loia::i32 verse = 0;
     loia::String text;
     loia::String syllabic;
     loia::Optional<Fraction> melisma_ticks;
@@ -168,8 +168,8 @@ struct MarkMusic {
     loia::Optional<ElementId> id;
     Fraction offset;
     MarkScope scope = MarkScope::STAFF;
-    int staff = -1; // Anchor staff for instrument-wide markings.
-    int voice = -1;
+    loia::i32 staff = -1; // Anchor staff for instrument-wide markings.
+    loia::i32 voice = -1;
     loia::Optional<MarkAttachment> attachment;
     MarkPayload payload;
 };
@@ -178,7 +178,7 @@ struct MeasureMusic {
     MeasureInfo measure;
     bool repeat_start = false;
     bool repeat_end = false;
-    int repeat_count = 2;
+    loia::i32 repeat_count = 2;
     loia::Vec<SignatureInfo> signature_changes;
     loia::Vec<VoiceEvents> voices;
     loia::Vec<MarkMusic> markings;
@@ -186,8 +186,8 @@ struct MeasureMusic {
 
 struct TupletMusic {
     ElementId id;
-    int actual = 0;
-    int normal = 0;
+    loia::i32 actual = 0;
+    loia::i32 normal = 0;
     Fraction base_duration;
 };
 
@@ -215,7 +215,7 @@ struct SpanMusic {
 
 struct VoltaMusic {
     SpanMusic span;
-    loia::Vec<int> endings;
+    loia::Vec<loia::i32> endings;
     bool closed = true;
 };
 
@@ -231,20 +231,20 @@ struct MusicWindow {
 
 struct MusicRange {
     ScoreSel score;
-    int first_measure = 0;
-    int measure_count = 1;
-    loia::Vec<int> staves;           // Empty selects all staves.
-    loia::Vec<int> voices;           // Empty selects all voices.
+    loia::i32 first_measure = 0;
+    loia::i32 measure_count = 1;
+    loia::Vec<loia::i32> staves;     // Empty selects all staves.
+    loia::Vec<loia::i32> voices;     // Empty selects all voices.
     bool clamp_to_score_end = false; // Shorten the count if the starting bar exists but fewer bars remain.
 };
 
 // NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public PitchDomain spelling.
-enum class PitchDomain { Concert, Written };
+enum struct PitchDomain { Concert, Written };
 
 using EntryPitch = std::variant<SpelledPitch, DrumKey>;
 
 struct PhraseGrace {
-    GraceKind kind;
+    GraceKind kind = GraceKind::Appoggiatura;
     Fraction written_duration;
     loia::Vec<EntryPitch> notes;
 };
@@ -262,8 +262,8 @@ struct PhraseEvent {
 };
 
 struct TupletGroup {
-    int actual = 3;
-    int normal = 2;
+    loia::i32 actual = 3;
+    loia::i32 normal = 2;
     loia::Vec<PhraseEvent> members;
 };
 

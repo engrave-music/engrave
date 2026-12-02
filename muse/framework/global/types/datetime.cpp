@@ -32,9 +32,6 @@
 
 using namespace muse;
 
-// ==================================
-// Format
-// ==================================
 static Date date_from_tm(const std::tm &tm) { return Date(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday); }
 
 static void to_tm(std::tm &tm, const Date &d) {
@@ -88,9 +85,6 @@ static String format_date_time(const DateTime &dt, const char *fmt) {
     return String::from_utf8(mbstr);
 }
 
-// ==================================
-// Date
-// ==================================
 Date::Date(int y, int m, int d) : year_(y), month_(m), day_(d) {}
 
 bool Date::is_null() const { return year_ == 0 && month_ == 0 && day_ == 0; }
@@ -233,10 +227,6 @@ Date Date::from_string_iso_format(const String &str) {
     return date_from_tm(tm);
 }
 
-// ==================================
-// Time
-// ==================================
-
 Time::Time(int h, int m, int s) : hour_(h), minute_(m), second_(s) {}
 
 int Time::hour() const { return hour_; }
@@ -276,9 +266,6 @@ Time Time::from_string_iso_format(const String &str) {
     return time_from_tm(tm);
 }
 
-// ==================================
-// DateTime
-// ==================================
 DateTime::DateTime(const Date &d, const Time &t) : date_(d), time_(t) {}
 
 const Date &DateTime::date() const { return date_; }

@@ -3,11 +3,15 @@
 // clang-format off
 #pragma once
 
-#include <optional>
-#include <string>
-#include <utility>
 #include <variant>
 #include <vector>
+
+#include <loia/array.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "model_support.h"
 
@@ -387,186 +391,186 @@ using SequenceItem = std::variant<Event, Grace, Tuplet, Space, MultiNoteTremolo>
 using SystemLayoutItem = std::variant<StaffGroup, Staff>;
 
 struct LyricLineMetadata {
-    std::optional<Id> id;
-    std::optional<std::string> label;
-    std::optional<std::string> lang;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> label;
+    loia::Optional<loia::String> lang;
 };
 
 struct LyricsGlobal {
-    std::optional<Id> id;
-    std::optional<OrderedMap<LyricLineMetadata>> line_metadata;
-    std::optional<std::vector<std::string>> line_order;
+    loia::Optional<Id> id;
+    loia::Optional<OrderedMap<LyricLineMetadata>> line_metadata;
+    loia::Optional<loia::Vec<loia::String>> line_order;
 };
 
 struct Barline {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     BarlineType type{};
 };
 
 struct Ending {
-    std::optional<Id> id;
-    std::optional<std::string> color;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> color;
     int duration{};
-    std::optional<std::vector<int>> numbers;
-    std::optional<bool> open;
+    loia::Optional<loia::Vec<int>> numbers;
+    loia::Optional<bool> open;
     bool open_or_default() const { return open.value_or(false); }
 };
 
 struct Fermata {
-    std::optional<Id> id;
-    std::optional<FermataDuration> duration;
+    loia::Optional<Id> id;
+    loia::Optional<FermataDuration> duration;
     FermataDuration duration_or_default() const { return duration.value_or(FermataDuration::AUTO); }
-    std::optional<Orientation> orient;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
-    std::optional<UpDownAuto> pointing;
+    loia::Optional<UpDownAuto> pointing;
     UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
-    std::optional<FermataSymbol> symbol;
+    loia::Optional<FermataSymbol> symbol;
     FermataSymbol symbol_or_default() const { return symbol.value_or(FermataSymbol::NORMAL); }
 };
 
 struct RhythmicPosition {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Fraction fraction;
-    std::optional<int> grace_index;
+    loia::Optional<int> grace_index;
 };
 
 struct Fine {
-    std::optional<Id> id;
-    std::optional<std::string> color;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> color;
     RhythmicPosition location;
 };
 
 struct Jump {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     RhythmicPosition location;
     JumpType type{};
 };
 
 struct Key {
-    std::optional<Id> id;
-    std::optional<std::string> color;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> color;
     int fifths{};
 };
 
 struct RepeatEnd {
-    std::optional<Id> id;
-    std::optional<int> times;
+    loia::Optional<Id> id;
+    loia::Optional<int> times;
 };
 
 struct RepeatStart {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
 };
 
 struct Segno {
-    std::optional<Id> id;
-    std::optional<std::string> color;
-    std::optional<std::string> glyph;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> color;
+    loia::Optional<loia::String> glyph;
     RhythmicPosition location;
 };
 
 struct NoteValue {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     NoteValueBase base{};
-    std::optional<int> dots;
+    loia::Optional<int> dots;
     int dots_or_default() const { return dots.value_or(0); }
 };
 
 struct Tempo {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int bpm{};
-    std::optional<RhythmicPosition> location;
+    loia::Optional<RhythmicPosition> location;
     NoteValue value;
 };
 
 struct Time {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int count{};
-    std::optional<TimeSignatureDisplay> display;
+    loia::Optional<TimeSignatureDisplay> display;
     TimeSignatureUnit unit{};
 };
 
 struct MeasureGlobal {
-    std::optional<Id> id;
-    std::optional<Barline> barline;
-    std::optional<Ending> ending;
-    std::optional<Fermata> fermata;
-    std::optional<Fine> fine;
-    std::optional<Jump> jump;
-    std::optional<Key> key;
-    std::optional<int> number;
-    std::optional<RepeatEnd> repeat_end;
-    std::optional<RepeatStart> repeat_start;
-    std::optional<Segno> segno;
-    std::optional<std::vector<Tempo>> tempos;
-    std::optional<Time> time;
+    loia::Optional<Id> id;
+    loia::Optional<Barline> barline;
+    loia::Optional<Ending> ending;
+    loia::Optional<Fermata> fermata;
+    loia::Optional<Fine> fine;
+    loia::Optional<Jump> jump;
+    loia::Optional<Key> key;
+    loia::Optional<int> number;
+    loia::Optional<RepeatEnd> repeat_end;
+    loia::Optional<RepeatStart> repeat_start;
+    loia::Optional<Segno> segno;
+    loia::Optional<loia::Vec<Tempo>> tempos;
+    loia::Optional<Time> time;
 };
 
 struct Sound {
-    std::optional<Id> id;
-    std::optional<int> midi_number;
-    std::optional<std::string> name;
+    loia::Optional<Id> id;
+    loia::Optional<int> midi_number;
+    loia::Optional<loia::String> name;
 };
 
 struct Global {
-    std::optional<Id> id;
-    std::optional<LyricsGlobal> lyrics;
-    std::vector<MeasureGlobal> measures;
-    std::optional<OrderedMap<Sound>> sounds;
+    loia::Optional<Id> id;
+    loia::Optional<LyricsGlobal> lyrics;
+    loia::Vec<MeasureGlobal> measures;
+    loia::Optional<OrderedMap<Sound>> sounds;
 };
 
 struct StaffGroup {
-    std::optional<Id> id;
-    std::optional<StaffGroupBarlineStyle> barline_style;
+    loia::Optional<Id> id;
+    loia::Optional<StaffGroupBarlineStyle> barline_style;
     StaffGroupBarlineStyle barline_style_or_default() const { return barline_style.value_or(StaffGroupBarlineStyle::INSTRUMENT); }
     std::vector<SystemLayoutItem> content;
-    std::optional<std::string> label;
-    std::optional<StaffSymbol> symbol;
+    loia::Optional<loia::String> label;
+    loia::Optional<StaffSymbol> symbol;
     GroupTag type{};
 };
 
 struct StaffSource {
-    std::optional<Id> id;
-    std::optional<std::string> label;
-    std::optional<StaffLabelref> labelref;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> label;
+    loia::Optional<StaffLabelref> labelref;
     Id part;
-    std::optional<int> staff;
+    loia::Optional<int> staff;
     int staff_or_default() const { return staff.value_or(1); }
-    std::optional<StemDirection> stem;
-    std::optional<std::string> voice;
+    loia::Optional<StemDirection> stem;
+    loia::Optional<loia::String> voice;
 };
 
 struct Staff {
-    std::optional<Id> id;
-    std::optional<std::string> label;
-    std::optional<StaffLabelref> labelref;
-    std::vector<StaffSource> sources;
-    std::optional<StaffSymbol> symbol;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> label;
+    loia::Optional<StaffLabelref> labelref;
+    loia::Vec<StaffSource> sources;
+    loia::Optional<StaffSymbol> symbol;
     StaffTag type{};
 };
 
 struct SystemLayout {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     std::vector<SystemLayoutItem> content;
 };
 
 struct Support {
-    std::optional<Id> id;
-    std::optional<bool> use_accidental_display;
+    loia::Optional<Id> id;
+    loia::Optional<bool> use_accidental_display;
     bool use_accidental_display_or_default() const { return use_accidental_display.value_or(false); }
-    std::optional<bool> use_beams;
+    loia::Optional<bool> use_beams;
     bool use_beams_or_default() const { return use_beams.value_or(false); }
 };
 
 struct Mnx {
-    std::optional<Id> id;
-    std::optional<Support> support;
+    loia::Optional<Id> id;
+    loia::Optional<Support> support;
     int version{};
 };
 
 struct KitComponent {
-    std::optional<Id> id;
-    std::optional<std::string> name;
-    std::optional<Id> sound;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> name;
+    loia::Optional<Id> sound;
     int staff_position{};
 };
 
@@ -576,445 +580,445 @@ struct IdPair {
 };
 
 struct Arpeggio {
-    std::optional<Id> id;
-    std::optional<bool> arrow;
+    loia::Optional<Id> id;
+    loia::Optional<bool> arrow;
     bool arrow_or_default() const { return arrow.value_or(false); }
-    std::optional<UpDownAuto> direction;
+    loia::Optional<UpDownAuto> direction;
     UpDownAuto direction_or_default() const { return direction.value_or(UpDownAuto::AUTO); }
     RhythmicPosition position;
     IdPair span;
 };
 
 struct Beam {
-    std::optional<Id> id;
-    std::optional<std::vector<Beam>> beams;
-    std::optional<BeamHookDirection> direction;
-    std::vector<Id> events;
+    loia::Optional<Id> id;
+    loia::Optional<std::vector<Beam>> beams;
+    loia::Optional<BeamHookDirection> direction;
+    loia::Vec<Id> events;
 };
 
 struct Clef {
-    std::optional<Id> id;
-    std::optional<SimpleColor> color;
-    std::optional<std::string> glyph;
-    std::optional<OttavaAmountOrZero> octave;
+    loia::Optional<Id> id;
+    loia::Optional<SimpleColor> color;
+    loia::Optional<loia::String> glyph;
+    loia::Optional<OttavaAmountOrZero> octave;
     OttavaAmountOrZero octave_or_default() const { return octave.value_or(OttavaAmountOrZero::NONE); }
-    std::optional<bool> show_octave;
+    loia::Optional<bool> show_octave;
     bool show_octave_or_default() const { return show_octave.value_or(true); }
     ClefSign sign{};
     int staff_position{};
 };
 
 struct PositionedClef {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Clef clef;
-    std::optional<RhythmicPosition> position;
-    std::optional<int> staff;
+    loia::Optional<RhythmicPosition> position;
+    loia::Optional<int> staff;
     int staff_or_default() const { return staff.value_or(1); }
 };
 
 struct MeasureRhythmicPosition {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Id measure;
     RhythmicPosition position;
 };
 
 struct DynamicGroup {
-    std::optional<Id> id;
-    std::optional<DynamicPrefix> accent_prefix;
+    loia::Optional<Id> id;
+    loia::Optional<DynamicPrefix> accent_prefix;
     DynamicPrefix accent_prefix_or_default() const { return accent_prefix.value_or(DynamicPrefix::S); }
-    std::optional<DynamicSuffix> accent_suffix;
+    loia::Optional<DynamicSuffix> accent_suffix;
     DynamicSuffix accent_suffix_or_default() const { return accent_suffix.value_or(DynamicSuffix::Z); }
-    std::optional<MeasureRhythmicPosition> end;
-    std::optional<std::vector<std::string>> glyphs;
-    std::optional<MultiStaffOrientation> orient;
+    loia::Optional<MeasureRhythmicPosition> end;
+    loia::Optional<loia::Vec<loia::String>> glyphs;
+    loia::Optional<MultiStaffOrientation> orient;
     MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
     RhythmicPosition position;
-    std::optional<std::string> prefix;
-    std::optional<RelativeDynamicValue> relative_value;
-    std::optional<DynamicValue> residual_value;
-    std::optional<int> staff;
-    std::optional<int> staff_end;
-    std::optional<std::string> suffix;
+    loia::Optional<loia::String> prefix;
+    loia::Optional<RelativeDynamicValue> relative_value;
+    loia::Optional<DynamicValue> residual_value;
+    loia::Optional<int> staff;
+    loia::Optional<int> staff_end;
+    loia::Optional<loia::String> suffix;
     DynamicGroupType type{};
-    std::optional<DynamicValue> value;
-    std::optional<Id> visually_continues;
-    std::optional<std::string> voice;
-    std::optional<WedgeType> wedge_type;
+    loia::Optional<DynamicValue> value;
+    loia::Optional<Id> visually_continues;
+    loia::Optional<loia::String> voice;
+    loia::Optional<WedgeType> wedge_type;
 };
 
 struct MeasureRepeatCounter {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int count{};
-    std::optional<MultiStaffOrientation> orient;
+    loia::Optional<MultiStaffOrientation> orient;
     MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
 };
 
 struct MeasureRepeat {
-    std::optional<Id> id;
-    std::optional<MeasureRepeatCounter> counter;
-    std::optional<bool> display_number;
+    loia::Optional<Id> id;
+    loia::Optional<MeasureRepeatCounter> counter;
+    loia::Optional<bool> display_number;
     int number{};
-    std::optional<int> staff_position;
+    loia::Optional<int> staff_position;
 };
 
 struct NonArpeggio {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     RhythmicPosition position;
     IdPair span;
 };
 
 struct Ottava {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     MeasureRhythmicPosition end;
-    std::optional<Orientation> orient;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
     RhythmicPosition position;
-    std::optional<int> staff;
+    loia::Optional<int> staff;
     int staff_or_default() const { return staff.value_or(1); }
     OttavaAmount value{};
-    std::optional<std::string> voice;
+    loia::Optional<loia::String> voice;
 };
 
 struct PerformOptions {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
 };
 
 struct Tie {
-    std::optional<Id> id;
-    std::optional<bool> lv;
+    loia::Optional<Id> id;
+    loia::Optional<bool> lv;
     bool lv_or_default() const { return lv.value_or(false); }
-    std::optional<SlurSide> side;
-    std::optional<Id> target;
-    std::optional<TieTargetType> target_type;
+    loia::Optional<SlurSide> side;
+    loia::Optional<Id> target;
+    loia::Optional<TieTargetType> target_type;
 };
 
 struct KitNote {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Id kit_component;
-    std::optional<PerformOptions> perform;
-    std::optional<int> staff;
-    std::optional<std::vector<Tie>> ties;
+    loia::Optional<PerformOptions> perform;
+    loia::Optional<int> staff;
+    loia::Optional<loia::Vec<Tie>> ties;
 };
 
 struct EventLyricLine {
-    std::optional<Id> id;
-    std::string text;
-    std::optional<EventLyricLineType> type;
+    loia::Optional<Id> id;
+    loia::String text;
+    loia::Optional<EventLyricLineType> type;
     EventLyricLineType type_or_default() const { return type.value_or(EventLyricLineType::WHOLE); }
 };
 
 struct Lyrics {
-    std::optional<Id> id;
-    std::optional<OrderedMap<EventLyricLine>> lines;
+    loia::Optional<Id> id;
+    loia::Optional<OrderedMap<EventLyricLine>> lines;
 };
 
 struct Accent {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct BowDirection {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     UpDown direction{};
-    std::optional<Orientation> orient;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct BreathMark {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
-    std::optional<std::string> symbol;
+    loia::Optional<loia::String> symbol;
 };
 
 struct SoftAccent {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Spiccato {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Staccatissimo {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Staccato {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct StressMarking {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct StrongAccent {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
-    std::optional<UpDownAuto> pointing;
+    loia::Optional<UpDownAuto> pointing;
     UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
 };
 
 struct Tenuto {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct TremoloSingle {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int marks{};
-    std::optional<Orientation> orient;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct UnstressMarking {
-    std::optional<Id> id;
-    std::optional<Orientation> orient;
+    loia::Optional<Id> id;
+    loia::Optional<Orientation> orient;
     Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct EventMarkings {
-    std::optional<Id> id;
-    std::optional<Accent> accent;
-    std::optional<BowDirection> bow_direction;
-    std::optional<BreathMark> breath;
-    std::optional<SoftAccent> soft_accent;
-    std::optional<Spiccato> spiccato;
-    std::optional<Staccatissimo> staccatissimo;
-    std::optional<Staccato> staccato;
-    std::optional<StressMarking> stress;
-    std::optional<StrongAccent> strong_accent;
-    std::optional<Tenuto> tenuto;
-    std::optional<TremoloSingle> tremolo;
-    std::optional<UnstressMarking> unstress;
+    loia::Optional<Id> id;
+    loia::Optional<Accent> accent;
+    loia::Optional<BowDirection> bow_direction;
+    loia::Optional<BreathMark> breath;
+    loia::Optional<SoftAccent> soft_accent;
+    loia::Optional<Spiccato> spiccato;
+    loia::Optional<Staccatissimo> staccatissimo;
+    loia::Optional<Staccato> staccato;
+    loia::Optional<StressMarking> stress;
+    loia::Optional<StrongAccent> strong_accent;
+    loia::Optional<Tenuto> tenuto;
+    loia::Optional<TremoloSingle> tremolo;
+    loia::Optional<UnstressMarking> unstress;
 };
 
 struct AccidentalEnclosure {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     AccidentalEnclosureSymbol symbol{};
 };
 
 struct AccidentalDisplay {
-    std::optional<Id> id;
-    std::optional<AccidentalEnclosure> enclosure;
-    std::optional<bool> force;
+    loia::Optional<Id> id;
+    loia::Optional<AccidentalEnclosure> enclosure;
+    loia::Optional<bool> force;
     bool force_or_default() const { return force.value_or(false); }
     bool show{};
 };
 
 struct Pitch {
-    std::optional<Id> id;
-    std::optional<int> alter;
+    loia::Optional<Id> id;
+    loia::Optional<int> alter;
     int alter_or_default() const { return alter.value_or(0); }
     int octave{};
     Step step{};
 };
 
 struct Written {
-    std::optional<Id> id;
-    std::optional<int> diatonic_delta;
+    loia::Optional<Id> id;
+    loia::Optional<int> diatonic_delta;
     int diatonic_delta_or_default() const { return diatonic_delta.value_or(0); }
 };
 
 struct Note {
-    std::optional<Id> id;
-    std::optional<AccidentalDisplay> accidental_display;
-    std::optional<PerformOptions> perform;
+    loia::Optional<Id> id;
+    loia::Optional<AccidentalDisplay> accidental_display;
+    loia::Optional<PerformOptions> perform;
     Pitch pitch;
-    std::optional<int> staff;
-    std::optional<std::vector<Tie>> ties;
-    std::optional<Written> written;
+    loia::Optional<int> staff;
+    loia::Optional<loia::Vec<Tie>> ties;
+    loia::Optional<Written> written;
 };
 
 struct Rest {
-    std::optional<Id> id;
-    std::optional<int> staff_position;
+    loia::Optional<Id> id;
+    loia::Optional<int> staff_position;
 };
 
 struct Slur {
-    std::optional<Id> id;
-    std::optional<Id> end_note;
-    std::optional<LineType> line_type;
-    std::optional<SlurSide> side;
-    std::optional<SlurSide> side_end;
-    std::optional<Id> start_note;
+    loia::Optional<Id> id;
+    loia::Optional<Id> end_note;
+    loia::Optional<LineType> line_type;
+    loia::Optional<SlurSide> side;
+    loia::Optional<SlurSide> side_end;
+    loia::Optional<Id> start_note;
     Id target;
 };
 
 struct Event {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     NoteValue duration;
-    std::optional<Fermata> fermata;
-    std::optional<std::vector<KitNote>> kit_notes;
-    std::optional<Lyrics> lyrics;
-    std::optional<EventMarkings> markings;
-    std::optional<std::vector<Note>> notes;
-    std::optional<Orientation> orient;
-    std::optional<Rest> rest;
-    std::optional<std::vector<Slur>> slurs;
-    std::optional<int> staff;
-    std::optional<StemDirection> stem_direction;
-    std::optional<EventTag> type;
+    loia::Optional<Fermata> fermata;
+    loia::Optional<loia::Vec<KitNote>> kit_notes;
+    loia::Optional<Lyrics> lyrics;
+    loia::Optional<EventMarkings> markings;
+    loia::Optional<loia::Vec<Note>> notes;
+    loia::Optional<Orientation> orient;
+    loia::Optional<Rest> rest;
+    loia::Optional<loia::Vec<Slur>> slurs;
+    loia::Optional<int> staff;
+    loia::Optional<StemDirection> stem_direction;
+    loia::Optional<EventTag> type;
 };
 
 struct Grace {
-    std::optional<Id> id;
-    std::optional<std::string> color;
-    std::vector<Event> content;
-    std::optional<GraceType> grace_type;
+    loia::Optional<Id> id;
+    loia::Optional<loia::String> color;
+    loia::Vec<Event> content;
+    loia::Optional<GraceType> grace_type;
     GraceType grace_type_or_default() const { return grace_type.value_or(GraceType::STEAL_PREVIOUS); }
-    std::optional<bool> slash;
+    loia::Optional<bool> slash;
     bool slash_or_default() const { return slash.value_or(true); }
     GraceTag type{};
 };
 
 struct NoteValueQuantity {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     NoteValue duration;
     int multiple{};
 };
 
 struct Tuplet {
-    std::optional<Id> id;
-    std::optional<YesNoAuto> bracket;
+    loia::Optional<Id> id;
+    loia::Optional<YesNoAuto> bracket;
     YesNoAuto bracket_or_default() const { return bracket.value_or(YesNoAuto::AUTO); }
     std::vector<SequenceItem> content;
     NoteValueQuantity inner;
-    std::optional<Orientation> orient;
+    loia::Optional<Orientation> orient;
     NoteValueQuantity outer;
-    std::optional<TupletDisplaySetting> show_number;
+    loia::Optional<TupletDisplaySetting> show_number;
     TupletDisplaySetting show_number_or_default() const { return show_number.value_or(TupletDisplaySetting::INNER); }
-    std::optional<TupletDisplaySetting> show_value;
+    loia::Optional<TupletDisplaySetting> show_value;
     TupletDisplaySetting show_value_or_default() const { return show_value.value_or(TupletDisplaySetting::NO_NUMBER); }
-    std::optional<int> staff;
+    loia::Optional<int> staff;
     TupletTag type{};
 };
 
 struct Space {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Fraction duration;
     SpaceTag type{};
 };
 
 struct MultiNoteTremolo {
-    std::optional<Id> id;
-    std::vector<Event> content;
-    std::optional<NoteValue> individual_duration;
+    loia::Optional<Id> id;
+    loia::Vec<Event> content;
+    loia::Optional<NoteValue> individual_duration;
     int marks{};
     NoteValueQuantity outer;
     TremoloTag type{};
 };
 
 struct FullMeasureRest {
-    std::optional<Id> id;
-    std::optional<Fermata> fermata;
-    std::optional<int> staff_position;
-    std::optional<NoteValue> visual_duration;
+    loia::Optional<Id> id;
+    loia::Optional<Fermata> fermata;
+    loia::Optional<int> staff_position;
+    loia::Optional<NoteValue> visual_duration;
 };
 
 struct Sequence {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     std::vector<SequenceItem> content;
-    std::optional<FullMeasureRest> full_measure;
-    std::optional<Orientation> orient;
-    std::optional<int> staff;
+    loia::Optional<FullMeasureRest> full_measure;
+    loia::Optional<Orientation> orient;
+    loia::Optional<int> staff;
     int staff_or_default() const { return staff.value_or(1); }
-    std::optional<std::string> voice;
+    loia::Optional<loia::String> voice;
 };
 
 struct PartMeasure {
-    std::optional<Id> id;
-    std::optional<std::vector<Arpeggio>> arpeggios;
-    std::optional<std::vector<Beam>> beams;
-    std::optional<std::vector<PositionedClef>> clefs;
-    std::optional<std::vector<DynamicGroup>> dynamics;
-    std::optional<MeasureRepeat> measure_repeat;
-    std::optional<std::vector<NonArpeggio>> non_arpeggios;
-    std::optional<std::vector<Ottava>> ottavas;
-    std::vector<Sequence> sequences;
+    loia::Optional<Id> id;
+    loia::Optional<loia::Vec<Arpeggio>> arpeggios;
+    loia::Optional<std::vector<Beam>> beams;
+    loia::Optional<loia::Vec<PositionedClef>> clefs;
+    loia::Optional<loia::Vec<DynamicGroup>> dynamics;
+    loia::Optional<MeasureRepeat> measure_repeat;
+    loia::Optional<loia::Vec<NonArpeggio>> non_arpeggios;
+    loia::Optional<loia::Vec<Ottava>> ottavas;
+    loia::Vec<Sequence> sequences;
 };
 
 struct Interval {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int half_steps{};
     int staff_distance{};
 };
 
 struct PartTransposition {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Interval interval;
-    std::optional<int> key_fifths_flip_at;
-    std::optional<bool> prefers_written_pitches;
+    loia::Optional<int> key_fifths_flip_at;
+    loia::Optional<bool> prefers_written_pitches;
     bool prefers_written_pitches_or_default() const { return prefers_written_pitches.value_or(false); }
 };
 
 struct Part {
-    std::optional<Id> id;
-    std::optional<OrderedMap<KitComponent>> kit;
-    std::vector<PartMeasure> measures;
-    std::optional<std::string> name;
-    std::optional<std::string> short_name;
-    std::optional<std::string> smufl_font;
-    std::optional<int> staves;
+    loia::Optional<Id> id;
+    loia::Optional<OrderedMap<KitComponent>> kit;
+    loia::Vec<PartMeasure> measures;
+    loia::Optional<loia::String> name;
+    loia::Optional<loia::String> short_name;
+    loia::Optional<loia::String> smufl_font;
+    loia::Optional<int> staves;
     int staves_or_default() const { return staves.value_or(1); }
-    std::optional<PartTransposition> transposition;
+    loia::Optional<PartTransposition> transposition;
 };
 
 struct MultimeasureRest {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     int duration{};
-    std::optional<std::string> label;
+    loia::Optional<loia::String> label;
     Id start;
 };
 
 struct LayoutChange {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Id layout;
     MeasureRhythmicPosition location;
 };
 
 struct System {
-    std::optional<Id> id;
-    std::optional<Id> layout;
-    std::optional<std::vector<LayoutChange>> layout_changes;
+    loia::Optional<Id> id;
+    loia::Optional<Id> layout;
+    loia::Optional<loia::Vec<LayoutChange>> layout_changes;
     Id measure;
 };
 
 struct Page {
-    std::optional<Id> id;
-    std::optional<Id> layout;
-    std::vector<System> systems;
+    loia::Optional<Id> id;
+    loia::Optional<Id> layout;
+    loia::Vec<System> systems;
 };
 
 struct Score {
-    std::optional<Id> id;
-    std::optional<Id> layout;
-    std::optional<std::vector<MultimeasureRest>> multimeasure_rests;
-    std::string name;
-    std::optional<std::vector<Page>> pages;
-    std::optional<bool> use_written;
+    loia::Optional<Id> id;
+    loia::Optional<Id> layout;
+    loia::Optional<loia::Vec<MultimeasureRest>> multimeasure_rests;
+    loia::String name;
+    loia::Optional<loia::Vec<Page>> pages;
+    loia::Optional<bool> use_written;
     bool use_written_or_default() const { return use_written.value_or(false); }
 };
 
 struct Root {
-    std::optional<Id> id;
+    loia::Optional<Id> id;
     Global global;
-    std::optional<std::vector<SystemLayout>> layouts;
+    loia::Optional<loia::Vec<SystemLayout>> layouts;
     Mnx mnx;
-    std::vector<Part> parts;
-    std::optional<std::vector<Score>> scores;
+    loia::Vec<Part> parts;
+    loia::Optional<loia::Vec<Score>> scores;
 };
 
 } // namespace mu::iex::mnxio::model

@@ -7,8 +7,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -97,18 +95,13 @@ loia::Vec<loia::u8> bytes_of(std::string_view text) {
 
 std::string text_of(loia::Span<const loia::u8> bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
 
-loia::String utf8_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
-}
-
 std::string read_file(loia::StrView path) {
     const auto text = engrave::fs::read_file_string(path).value_or(loia::String{});
     return {text.data(), text.size()};
 }
 
-const std::filesystem::path &gp_data() {
-    static const std::filesystem::path dir = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/guitarpro/tests/data";
+const loia::String &gp_data() {
+    static const loia::String dir = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/guitarpro/tests/data");
     return dir;
 }
 
@@ -524,7 +517,7 @@ TEST(Sniff, DetectsEveryImportFormat) {
     EXPECT_EQ(engrave::sniff_format(exported(**document, Format::MIDI)), Format::MIDI);
     EXPECT_EQ(engrave::sniff_format(read_file(g_engine->templates().front().path)), Format::MSCX);
     for (const char *name : {"bend.gp3", "bend.gp4", "heavy-accent.gp5", "sforzato.gpx", "sforzato.gp", "ptb-baseline.ptb"})
-        EXPECT_EQ(engrave::sniff_format(read_file(utf8_path(gp_data() / name))), Format::GUITAR_PRO) << name;
+        EXPECT_EQ(engrave::sniff_format(read_file(engrave::fs::join(gp_data(), name))), Format::GUITAR_PRO) << name;
 }
 
 TEST(Sniff, LooksPastByteOrderMarkAndProlog) {
@@ -569,7 +562,7 @@ TEST(Open, ReadsEveryImportFormatAtRevisionOne) {
     auto mscx = g_engine->open(g_engine->templates().front().path);
     ASSERT_TRUE(mscx) << mscx.error().message.c_str();
     for (const char *name : {"bend.gp3", "heavy-accent.gp5", "sforzato.gpx", "sforzato.gp", "ptb-baseline.ptb"}) {
-        auto document = g_engine->open(utf8_path(gp_data() / name));
+        auto document = g_engine->open(engrave::fs::join(gp_data(), name));
         EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
     }
 }
@@ -628,52 +621,52 @@ TEST(Open, ReportsCallerErrors) {
     expect_error(g_engine->open(bytes_of("<score-partwise><part")), ErrorCode::UNSUPPORTED_FORMAT);
     expect_error(g_engine->open(bytes_of("<score-partwise><part"), {.filename_hint = "a.xml"}), ErrorCode::INVALID_INPUT);
     expect_error(g_engine->open(bytes_of("MThd")), ErrorCode::INVALID_INPUT);
-    expect_error(g_engine->open(utf8_path(g_resources / "no-such-score.mscz")), ErrorCode::NOT_FOUND);
-    expect_error(g_engine->open(utf8_path(g_resources)), ErrorCode::INVALID_ARGUMENT);
+    expect_error(g_engine->open(engrave::fs::join(g_resources, "no-such-score.mscz")), ErrorCode::NOT_FOUND);
+    expect_error(g_engine->open(g_resources), ErrorCode::INVALID_ARGUMENT);
 }
 
 TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
     const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto base = std::filesystem::temp_directory_path() / ("engrave-input-ceiling-" + std::to_string(stamp));
+    const auto base = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-input-ceiling-{}", stamp));
 
     struct Files {
-        std::filesystem::path xml;
-        std::filesystem::path archive;
+        loia::String xml;
+        loia::String archive;
 
         ~Files() {
-            std::error_code error;
-            std::filesystem::remove(xml, error);
-            std::filesystem::remove(archive, error);
+            loia::ignore = engrave::fs::remove(xml);
+            loia::ignore = engrave::fs::remove(archive);
         }
-    } files{base.string() + ".mscx", base.string() + ".mscz"};
+    } files{base + ".mscx", base + ".mscz"};
 
     auto original = treble_clef("Large native score");
     ASSERT_TRUE(original);
     auto xml = exported(**original, Format::MSCX);
     ASSERT_FALSE(xml.empty());
     xml.resize(engrave::max_input_bytes + 1, ' ');
-    ASSERT_TRUE(std::ofstream(files.xml, std::ios::binary).write(xml.data(), xml.size()));
+    ASSERT_TRUE(engrave::fs::write_file_string(files.xml, loia::StrView(xml.data(), xml.size())));
 
-    auto opened = g_engine->open(utf8_path(files.xml));
+    auto opened = g_engine->open(files.xml);
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
     const auto bytes = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
     ASSERT_FALSE(bytes);
     EXPECT_EQ(bytes.error().code, ErrorCode::RESOURCE_LIMIT);
 
-    ASSERT_TRUE(std::ofstream(files.archive, std::ios::binary) << exported(**original, Format::MSCZ));
-    std::filesystem::resize_file(files.archive, engrave::max_input_bytes + 1);
-    const auto archive = g_engine->open(utf8_path(files.archive));
+    const auto mscz_bytes = exported(**original, Format::MSCZ);
+    ASSERT_TRUE(engrave::fs::write_file_string(files.archive, loia::StrView(mscz_bytes.data(), mscz_bytes.size())));
+    ASSERT_TRUE(engrave::fs::resize_file(files.archive, engrave::max_input_bytes + 1));
+    const auto archive = g_engine->open(files.archive);
     ASSERT_FALSE(archive);
     EXPECT_EQ(archive.error().code, ErrorCode::RESOURCE_LIMIT);
-    std::filesystem::remove(files.xml);
-    std::filesystem::rename(files.archive, files.xml);
-    const auto disguised_archive = g_engine->open(utf8_path(files.xml));
+    ASSERT_TRUE(engrave::fs::remove(files.xml).is_ok());
+    ASSERT_TRUE(engrave::fs::rename(files.archive, files.xml));
+    const auto disguised_archive = g_engine->open(files.xml);
     ASSERT_FALSE(disguised_archive);
     EXPECT_EQ(disguised_archive.error().code, ErrorCode::RESOURCE_LIMIT);
 
-    std::filesystem::resize_file(files.xml, engrave::max_uncompressed_file_bytes + 1);
-    const auto oversized = g_engine->open(utf8_path(files.xml));
+    ASSERT_TRUE(engrave::fs::resize_file(files.xml, engrave::max_uncompressed_file_bytes + 1));
+    const auto oversized = g_engine->open(files.xml);
     ASSERT_FALSE(oversized);
     EXPECT_EQ(oversized.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_TRUE(oversized.error().message.contains(std::to_string(engrave::max_uncompressed_file_bytes)));
@@ -681,15 +674,13 @@ TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
 
 TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
     const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    auto path = std::filesystem::temp_directory_path() / ("engrave-musicxml-" + std::to_string(stamp) + ".musicxml");
+    const auto stem = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-musicxml-{}", stamp));
+    loia::String path = stem + ".musicxml";
 
     struct Cleanup {
-        const std::filesystem::path &path;
+        const loia::String &path;
 
-        ~Cleanup() {
-            std::error_code error;
-            std::filesystem::remove(path, error);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
     } cleanup{path};
 
     auto original = treble_clef("Large MusicXML score");
@@ -697,21 +688,20 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
     auto xml = exported(**original, Format::MUSIC_XML);
     ASSERT_FALSE(xml.empty());
     xml.resize(engrave::max_input_bytes + 1, ' ');
-    ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(xml.data(), xml.size()));
+    ASSERT_TRUE(engrave::fs::write_file_string(path, loia::StrView(xml.data(), xml.size())));
     const auto check = [&](const engrave::OpenOptions &options) {
-        auto opened = g_engine->open(utf8_path(path), options);
+        auto opened = g_engine->open(path, options);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
     };
     check({});
-    auto temporary = path;
-    temporary.replace_extension(".tmp");
-    std::filesystem::rename(path, temporary);
+    const loia::String temporary = stem + ".tmp";
+    ASSERT_TRUE(engrave::fs::rename(path, temporary));
     path = temporary;
     check({.format = Format::MUSIC_XML, .filename_hint = "ignore.mxl"});
     check({.filename_hint = "score.xml"});
     for (const auto &options : {engrave::OpenOptions{}, engrave::OpenOptions{.format = Format::MXL, .filename_hint = "score.xml"}}) {
-        const auto rejected = g_engine->open(utf8_path(path), options);
+        const auto rejected = g_engine->open(path, options);
         ASSERT_FALSE(rejected);
         EXPECT_EQ(rejected.error().code, ErrorCode::RESOURCE_LIMIT);
     }
@@ -719,15 +709,12 @@ TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
 
 TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
     const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto path = std::filesystem::temp_directory_path() / ("engrave-utf16-" + std::to_string(stamp) + ".mscx");
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-utf16-{}.mscx", stamp));
 
     struct Cleanup {
-        const std::filesystem::path &path;
+        const loia::String &path;
 
-        ~Cleanup() {
-            std::error_code error;
-            std::filesystem::remove(path, error);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
     } cleanup{path};
 
     auto original = treble_clef();
@@ -746,18 +733,18 @@ TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
             encoded[2 + 2 * i + (little_endian ? 0 : 1)] = static_cast<char>(text[i] & 0xff);
             encoded[2 + 2 * i + (little_endian ? 1 : 0)] = static_cast<char>(text[i] >> 8);
         }
-        ASSERT_TRUE(std::ofstream(path, std::ios::binary).write(encoded.data(), encoded.size()));
-        auto opened = g_engine->open(utf8_path(path));
+        ASSERT_TRUE(engrave::fs::write_file_string(path, loia::StrView(encoded.data(), encoded.size())));
+        auto opened = g_engine->open(path);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
     }
 }
 
 TEST(Contract, ActiveEngineRejectsAnotherCreateAfterValidatingOptions) {
-    const auto invalid = engrave::Engine::create({.resources = utf8_path(g_resources), .audio_sample_rate = 100});
+    const auto invalid = engrave::Engine::create({.resources = g_resources, .audio_sample_rate = 100});
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
+    const auto active = engrave::Engine::create({.resources = g_resources});
     ASSERT_FALSE(active);
     EXPECT_EQ(active.error().code, ErrorCode::UNSUPPORTED);
 }
@@ -771,7 +758,7 @@ struct EngineLifecycle : ::testing::Test {
 
     void TearDown() override {
         auto &env = engrave::test::core_env();
-        auto created = engrave::Engine::create({.resources = utf8_path(env.assets), .deterministic_ids = env.deterministic});
+        auto created = engrave::Engine::create({.resources = env.assets, .deterministic_ids = env.deterministic});
         ASSERT_TRUE(created) << created.error().message.c_str();
         env.set_engine(loia::move(*created));
     }
@@ -784,7 +771,7 @@ constinit loia::Optional<loia::Box<engrave::Document>> document_until_exit;
 TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessExit) {
     EXPECT_EXIT(
         {
-            auto engine = engrave::Engine::create({.resources = utf8_path(g_resources)});
+            auto engine = engrave::Engine::create({.resources = g_resources});
             if (!engine) std::exit(EXIT_FAILURE);
             auto document = (*engine)->create_document({.template_id = "Treble_Clef"});
             if (!document) std::exit(EXIT_FAILURE);
@@ -797,7 +784,7 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
 }
 
 TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
-    const engrave::EngineOptions options{.resources = utf8_path(g_resources)};
+    const engrave::EngineOptions options{.resources = g_resources};
     std::barrier rendezvous(2);
     loia::Optional<ErrorCode> worker_error;
     loia::Thread worker([&] {
@@ -817,37 +804,46 @@ TEST_F(EngineLifecycle, ConcurrentStartsHaveOneOwner) {
 }
 
 TEST_F(EngineLifecycle, FontFailureReleasesInitializedRuntime) {
-    const auto bad_font = utf8_path(g_resources / "engraving/instruments/instruments.xml");
-    const auto failed = engrave::Engine::create(
-        {.resources = utf8_path(g_resources), .fonts = loia::Vec<loia::String>::of(bad_font), .deterministic_ids = true});
+    const auto bad_font = engrave::fs::join(g_resources, "engraving/instruments/instruments.xml");
+    const auto failed =
+        engrave::Engine::create({.resources = g_resources, .fonts = loia::Vec<loia::String>::of(bad_font), .deterministic_ids = true});
     ASSERT_FALSE(failed);
     EXPECT_EQ(failed.error().code, ErrorCode::INVALID_INPUT);
     EXPECT_FALSE(mu::engraving::MScore::test_mode);
 
-    const auto retried = engrave::Engine::create({.resources = utf8_path(g_resources)});
+    const auto retried = engrave::Engine::create({.resources = g_resources});
     ASSERT_TRUE(retried) << retried.error().message.c_str();
     EXPECT_TRUE((*retried)->runtime_fonts().empty());
 }
 
 TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
-    namespace fs = std::filesystem;
     const auto id = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto alternate = fs::temp_directory_path() / ("engrave-cairo-restart-" + std::to_string(id));
-    ASSERT_TRUE(fs::create_directory(alternate));
+    const auto alternate =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-cairo-restart-{}", id));
+    ASSERT_TRUE(engrave::fs::create_directory(alternate).is_ok());
 
     struct Cleanup {
-        const fs::path &path;
+        const loia::String &path;
 
-        ~Cleanup() {
-            std::error_code error;
-            fs::remove_all(path, error);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove_all(path); }
     } cleanup{alternate};
 
-    fs::copy(g_resources, alternate, fs::copy_options::recursive);
+    const auto copy_tree = [](auto &&self, loia::StrView src, loia::StrView dst) -> void {
+        ASSERT_TRUE(engrave::fs::create_directories(dst).is_ok());
+        const auto entries = engrave::fs::list_directory(src);
+        ASSERT_TRUE(entries);
+        for (const auto &entry : *entries) {
+            const auto target = engrave::fs::join(dst, entry.name);
+            if (engrave::fs::is_directory(entry.path))
+                self(self, entry.path, target);
+            else
+                ASSERT_TRUE(engrave::fs::copy_file(entry.path, target, true));
+        }
+    };
+    copy_tree(copy_tree, g_resources, alternate);
 
-    const fs::path roman = "fonts/edwin/Edwin-Roman.otf";
-    fs::copy_file(g_resources / "fonts/FreeSerif.ttf", alternate / roman, fs::copy_options::overwrite_existing);
+    constexpr loia::StrView roman = "fonts/edwin/Edwin-Roman.otf";
+    ASSERT_TRUE(engrave::fs::copy_file(engrave::fs::join(g_resources, "fonts/FreeSerif.ttf"), engrave::fs::join(alternate, roman), true));
     const auto render = [](const engrave::EngineOptions &options, std::string_view postscript_name) {
         auto engine = engrave::Engine::create(options);
         ASSERT_TRUE(engine) << engine.error().message.c_str();
@@ -858,19 +854,18 @@ TEST_F(EngineLifecycle, CairoFontsRefreshAcrossResourceDirectories) {
         EXPECT_NE(text_of(pdf->document).find(postscript_name), std::string::npos);
     };
 
-    render({.resources = utf8_path(g_resources)}, "Edwin-Roman");
-    render({.resources = utf8_path(alternate)}, "FreeSerif");
-    render({.resources = utf8_path(alternate), .fonts = loia::Vec<loia::String>::of(utf8_path(g_resources / roman))}, "Edwin-Roman");
+    render({.resources = g_resources}, "Edwin-Roman");
+    render({.resources = alternate}, "FreeSerif");
+    render({.resources = alternate, .fonts = loia::Vec<loia::String>::of(engrave::fs::join(g_resources, roman))}, "Edwin-Roman");
 }
 
 TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
     using namespace muse::draw;
-    const auto path = g_resources.u8string();
     auto surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
         cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 200, 80), cairo_surface_destroy);
     auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
     {
-        const music::EngineContext context(std::string(path.begin(), path.end()));
+        const music::EngineContext context(std::string(g_resources.data(), g_resources.size()));
         CairoPainter painter(cr.get(), context.assets().cairo_fonts(), 72);
         Font font(u"Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
@@ -888,7 +883,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     using mu::engraving::MScore;
     using mu::engraving::sm_drumset;
 
-    auto first_res = engrave::Engine::create({.resources = utf8_path(g_resources)});
+    auto first_res = engrave::Engine::create({.resources = g_resources});
     ASSERT_TRUE(first_res) << first_res.error().message.c_str();
     loia::Optional<loia::Box<engrave::Engine>> first = loia::move(*first_res);
     auto document_res = (*first)->create_document({.template_id = "Treble_Clef"});
@@ -913,7 +908,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     EXPECT_DEATH(loia::Thread([&] { loia::ignore = (*document)->outline(); }).join(), "thread other than");
 
     document.reset();
-    const auto active = engrave::Engine::create({.resources = utf8_path(g_resources)});
+    const auto active = engrave::Engine::create({.resources = g_resources});
     ASSERT_FALSE(active);
     EXPECT_EQ(active.error().code, ErrorCode::UNSUPPORTED);
 
@@ -925,7 +920,7 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     other.reset();
     EXPECT_FALSE(MScore::test_mode);
 
-    auto second = engrave::Engine::create({.resources = utf8_path(g_resources)});
+    auto second = engrave::Engine::create({.resources = g_resources});
     ASSERT_TRUE(second) << second.error().message.c_str();
     EXPECT_FALSE(muse::settings()->items().contains(key));
     EXPECT_NO_THROW(muse::settings()->begin_transaction());
@@ -2406,23 +2401,18 @@ TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
                             "</attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>"
                             "<type>whole</type><lyric><text>" +
                             text + "</text></lyric></note></measure></part></score-partwise>";
-    const auto path = std::filesystem::current_path() / std::filesystem::u8path(text + ".musicxml");
+    const auto cwd = engrave::fs::current_path();
+    ASSERT_TRUE(cwd);
+    const auto path = engrave::fs::join(*cwd, loia::String(text.data(), text.size()) + ".musicxml");
 
     struct Cleanup {
-        std::filesystem::path p;
+        loia::String p;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(p, ec);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
-    {
-        std::ofstream out(path, std::ios::binary);
-        out << xml;
-        ASSERT_TRUE(out.good());
-    }
-    auto document = g_engine->open(utf8_path(path));
+    ASSERT_TRUE(engrave::fs::write_file_string(path, loia::StrView(xml.data(), xml.size())));
+    auto document = g_engine->open(path);
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto saved = (*document)->export_score({.format = Format::MSCZ});
     ASSERT_TRUE(saved) << saved.error().message.c_str();

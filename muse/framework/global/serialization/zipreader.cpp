@@ -94,10 +94,6 @@ bool ZipReader::file_exists(const std::string &file_name) const { return impl_->
 
 ByteArray ZipReader::file_data(const std::string &file_name) const { return impl_->zip->file_data(file_name); }
 
-// ===========================
-// ZipUnpack
-// ===========================
-
 Ret ZipUnpack::unpack(const io::PathT &zip_path, const io::PathT &dir_path) {
     Ret ret = io::Dir::mkpath(dir_path);
     if (!ret) {

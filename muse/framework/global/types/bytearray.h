@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_BYTEARRAY_H
-#define MUSE_GLOBAL_BYTEARRAY_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -74,5 +73,3 @@ private:
     Data data_;
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_BYTEARRAY_H

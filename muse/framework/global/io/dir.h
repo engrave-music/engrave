@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_IO_DIR_H
-#define MUSE_IO_DIR_H
+#pragma once
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "global/types/retval.h"
@@ -52,5 +51,3 @@ private:
     PathT path_;
 };
 } // namespace muse::io
-
-#endif // MUSE_IO_DIR_H

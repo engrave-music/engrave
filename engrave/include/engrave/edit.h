@@ -4,7 +4,7 @@
 #include <variant>
 
 #include <loia/optional.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include <engrave/error.h>
@@ -50,7 +50,7 @@ struct OpResult {
 };
 
 struct BatchRejection {
-    loia::usize op_index;
+    loia::usize op_index = 0;
     Error error;
 };
 

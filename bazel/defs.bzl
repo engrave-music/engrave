@@ -16,9 +16,6 @@ ENGINE_PLATFORM_DEFINES = select({
     ],
     "//conditions:default": [],
 }) + select({
-    "//bazel:windows_msvc": ["_MT"],
-    "//conditions:default": [],
-}) + select({
     "//bazel:playback_harness_enabled": ["ENGRAVE_PLAYBACK_HARNESS"],
     "//conditions:default": [],
 })
@@ -47,12 +44,6 @@ ENGINE_COPTS = [
         "-mllvm",
         "-asan-stack-dynamic-alloca=0",
     ],
-    "//conditions:default": [],
-}) + select({
-    # Under MSVC ABI, empty secondary base std::codecvt_base sits at the end of
-    # libc++'s std::codecvt with zero tail bytes, tripping UBSan object-size in
-    # test binaries that still invoke std::filesystem::u8path / std::codecvt.
-    "//bazel:ubsan_msvc": ["-fno-sanitize=object-size"],
     "//conditions:default": [],
 }) + select({
     "@platforms//os:windows": [],

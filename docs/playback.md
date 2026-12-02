@@ -42,7 +42,7 @@ The pipeline enforces strict single ownership and avoids shared ownership graphs
 
 - **Engine Audio Resources (`AudioResources`) and Services (`AudioServices`)**: Engine-lifetime audio resources (loaded SoundFonts and sound preset metadata in `AudioResources`, destroyed after sibling `AudioServices`) are owned by `EngineAudio` and changed only on the engine owner thread, never while a render is active. Render sessions borrow these resources by reference; sessions never outlive the engine.
 - **Render Session (`OfflineRenderSession`)**: Each export creates a fresh `OfflineRenderSession`. The session owns its track list, aux bus configurations, reverb effect processors (`fx::ReverbProcessor`), and intermediate mix buffers. Render configuration parameters (`OfflineRenderSettings`) are snapshotted and owned by value.
-- **Track Synthesis (`FluidTrack`)**: Each track owns its FluidSynth synthesizer instance (`std::unique_ptr<Fluid> fluid_`), its channel mapping (`ChannelMap`), and its sequencer (`FluidSequencer`). Synthesizers are not shared across tracks or exports.
+- **Track Synthesis (`FluidTrack`)**: Each track owns its FluidSynth synthesizer instance (`loia::Box<Fluid> fluid_`) and its sequencer (`FluidSequencer`, which owns `ChannelMap`). Synthesizers are not shared across tracks or exports.
 - **Flat MPE Store (`PlaybackScore`)**: Owned by the export orchestration in `engine_audio.cpp`. Tracks borrow event slices only while lowering their MIDI sequences; once lowered, the flat store is released before synthesis begins, draining cold event owners and the retained playback context in polled strides during the `EVENT_RELEASE` phase before freeing the flat buffers.
 - **Encoders (`AudioEncoder`)**: Format encoders are owned exclusively through type-erased `dyn::Box` wrappers (`UniqueEncoder`), which enforce sole ownership via `std::unique_ptr`.
 
@@ -84,7 +84,7 @@ Hot records reference child ranges via `Span` (offset and count). Buffer allocat
 
 ### Cold Events
 
-Non-trivially copyable events stored separately in `std::vector<ColdEvent>`:
+Non-trivially copyable events stored separately in `loia::Vec<ColdEvent>`:
 
 - `ColdEvent`: Holds a `std::variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent>` along with group timestamp and sequence ordinal.
 - Separation ensures that string allocations for lyrics, staff text, and preset identifiers do not fragment or pollute the hot note playback buffers.
@@ -165,13 +165,13 @@ Cancellation is cooperative and non-preemptive via `AudioOptions::cancelled`:
 ```cpp
 struct AudioOptions {
     // ...
-    FnRef<bool()> cancelled;
+    loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
 };
 ```
 
 ### Calling Contract and Invariants
 
-- **Non-owning lifetime, one thread, no re-entrancy**: `AudioOptions::cancelled` is a non-owning `engrave::FnRef<bool()>` — bind it to a named callable that outlives the synchronous call (never a temporary that expires before `prepare_audio` / `render_audio` runs). It runs exclusively on the
+- **Non-owning lifetime, one thread, no re-entrancy**: `AudioOptions::cancelled` is a `loia::Optional<engrave::FnRef<bool()>>` holding a non-owning callable reference — bind it to a named callable that outlives the synchronous call (never a temporary that expires before `prepare_audio` / `render_audio` runs). It runs exclusively on the
   engine owner thread (`prepare_audio` polls it during setup only); the predicate
   passed to `PreparedAudio::run` runs only on the thread calling `run()`. Neither
   may call back into the engine or mutate open documents.

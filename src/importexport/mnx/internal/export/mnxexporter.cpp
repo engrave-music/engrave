@@ -19,10 +19,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
 #include "mnxexporter.h"
 
-#include <algorithm>
 #include <stdexcept>
 
 #include "engraving/dom/masterscore.h"
@@ -35,9 +33,6 @@
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
-//---------------------------------------------------------
-//   getOrAssignEID
-//---------------------------------------------------------
 
 EID MnxExporter::get_or_assign_eid(EngravingObject *item) {
     EID eid = item->eid();
@@ -47,9 +42,11 @@ EID MnxExporter::get_or_assign_eid(EngravingObject *item) {
     return eid;
 }
 
-//---------------------------------------------------------
-//   mnxEventFromCR
-//---------------------------------------------------------
+loia::String MnxExporter::eid_to_string(const EID &eid) {
+    char buf[EID::max_str_size];
+    const char *last = eid.to_chars(buf, buf + sizeof(buf));
+    return loia::String(buf, static_cast<loia::usize>(last - buf));
+}
 
 model::Event *MnxExporter::mnx_event_from_cr(const engraving::ChordRest *cr) {
     const auto it = cr_to_mnx_event_.find(cr);
@@ -60,30 +57,18 @@ model::Event *MnxExporter::mnx_event_from_cr(const engraving::ChordRest *cr) {
     return event == events_by_id_.end() ? nullptr : event->second;
 }
 
-//---------------------------------------------------------
-//   mnxMeasureIndexFromMeasure
-//---------------------------------------------------------
-
-size_t MnxExporter::mnx_measure_index_from_measure(const engraving::Measure *measure) const {
+loia::usize MnxExporter::mnx_measure_index_from_measure(const engraving::Measure *measure) const {
     IF_ASSERT_FAILED(measure) { throw std::logic_error("Measure is null while resolving MNX measure index."); }
-    const size_t result = muse::value(meas_to_mnx_meas_, measure, muse::nidx);
+    const loia::usize result = muse::value(meas_to_mnx_meas_, measure, muse::nidx);
     IF_ASSERT_FAILED(result != muse::nidx) { throw std::logic_error("Measure is not mapped to an MNX measure index."); }
     return result;
 }
 
-//---------------------------------------------------------
-//   mnxPartStaffFromStaffIdx
-//---------------------------------------------------------
-
-std::pair<size_t, int> MnxExporter::mnx_part_staff_from_staff_idx(engraving::staff_idx_t staff_idx) const {
+loia::Pair<loia::usize, int> MnxExporter::mnx_part_staff_from_staff_idx(engraving::staff_idx_t staff_idx) const {
     const auto it = staff_to_part_staff_.find(staff_idx);
     IF_ASSERT_FAILED(it != staff_to_part_staff_.end()) { throw std::logic_error("Staff index is not mapped to an MNX part/staff."); }
     return it->second;
 }
-
-//---------------------------------------------------------
-//   mnxFermataFromFermata
-//---------------------------------------------------------
 
 model::Fermata MnxExporter::mnx_fermata_from_fermata(const Fermata *fermata) {
     model::Fermata result;
@@ -93,17 +78,11 @@ model::Fermata MnxExporter::mnx_fermata_from_fermata(const Fermata *fermata) {
     return result;
 }
 
-//---------------------------------------------------------
-//   mnxChordTargetPosition
-//   calculate exact MNX position for an object targeting
-//   a chord, including grace-note targets
-//---------------------------------------------------------
-
-std::optional<MnxChordTargetPosition> MnxExporter::mnx_chord_target_position(const Chord *chord, const Measure *measure) {
-    IF_ASSERT_FAILED(chord && measure) { return std::nullopt; }
+loia::Optional<MnxChordTargetPosition> MnxExporter::mnx_chord_target_position(const Chord *chord, const Measure *measure) {
+    IF_ASSERT_FAILED(chord && measure) { return loia::nullopt; }
 
     auto position_from_tick = [measure](const Fraction &tick) {
-        return MnxChordTargetPosition{to_mnx_fraction((tick - measure->tick()).reduced()), std::nullopt};
+        return MnxChordTargetPosition{to_mnx_fraction((tick - measure->tick()).reduced()), loia::nullopt};
     };
 
     if (!chord->is_grace()) {
@@ -117,27 +96,28 @@ std::optional<MnxChordTargetPosition> MnxExporter::mnx_chord_target_position(con
     EngravingObject *parent = chord->ownership_parent();
     if (!parent || !parent->is_chord()) {
         LOGW() << "Skipping grace-note target with missing main chord.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     const Chord *main_chord = to_chord(parent);
     const auto grace_notes = chord->is_grace_after() ? main_chord->grace_notes_after() : main_chord->grace_notes_before();
-    const auto grace_it = std::find(grace_notes.begin(), grace_notes.end(), chord);
-    if (grace_it == grace_notes.end()) {
+    loia::Optional<loia::usize> grace_index;
+    for (loia::usize i = 0; i < grace_notes.size(); ++i) {
+        if (grace_notes[i] == chord) {
+            grace_index = i;
+            break;
+        }
+    }
+    if (!grace_index) {
         LOGW() << "Skipping grace-note target whose grace index could not be resolved.";
-        return std::nullopt;
+        return loia::nullopt;
     }
 
-    const size_t index = static_cast<size_t>(std::distance(grace_notes.begin(), grace_it));
     MnxChordTargetPosition position =
         position_from_tick(chord->is_grace_after() ? main_chord->tick() + main_chord->ticks() : main_chord->tick());
-    position.grace_index = static_cast<unsigned>(grace_notes.size() - index);
+    position.grace_index = static_cast<unsigned>(grace_notes.size() - *grace_index);
     return position;
 }
-
-//---------------------------------------------------------
-//   exportMnx
-//---------------------------------------------------------
 
 muse::Ret MnxExporter::export_mnx() {
     LOGI() << "MNX export started: schema version=" << root_.mnx.version;

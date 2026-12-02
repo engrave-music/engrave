@@ -262,9 +262,9 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
     if (!options.transaction_snapshot && format != "mscx" && format != "mscz" && format != "midi" && format != "metadata") {
         score->ensure_layout();
     }
-    if (format == "metadata") return loia::String(music::dump_json(score_metadata(score)));
+    if (format == "metadata") return music::dump_json(score_metadata(score));
     if (format == "measurePositions" || format == "segmentPositions")
-        return loia::String(music::dump_json(score_positions(score, format == "segmentPositions")));
+        return music::dump_json(score_positions(score, format == "segmentPositions"));
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
     ByteArray data;

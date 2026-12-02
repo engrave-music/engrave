@@ -1,9 +1,6 @@
 #include <algorithm>
 #include <cstddef>
-#include <filesystem>
-#include <fstream>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -29,11 +26,6 @@
 
 namespace {
 
-std::string utf8_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
-}
-
 using engrave::ElementId;
 using engrave::ElementInfo;
 using engrave::Enum;
@@ -47,11 +39,11 @@ auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
 loia::Optional<loia::Box<engrave::Document>> open(std::string_view name) {
-    const auto found = std::ranges::find(g_corpus, name, [](const std::filesystem::path &path) { return path.filename().string(); });
+    const loia::StrView wanted(name.data(), name.size());
+    const auto found = std::ranges::find(g_corpus, wanted, [](const loia::String &path) { return engrave::fs::filename(path); });
     EXPECT_NE(found, g_corpus.end()) << name << " is not in the corpus";
     if (found == g_corpus.end()) return loia::nullopt;
-    const std::string path = utf8_path(*found);
-    auto document = g_engine->open(loia::StrView(path.data(), path.size()));
+    auto document = g_engine->open(*found);
     EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
@@ -372,11 +364,9 @@ TEST(MismatchedTie, EditsThatLeaveNoMismatchedTieDoNotWarn) {
     EXPECT_TRUE(recolored->diagnostics.empty());
 }
 
-std::string read_file_text(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    std::ostringstream out;
-    out << in.rdbuf();
-    return out.str();
+std::string read_file_text(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path);
+    return text ? engrave::harness::to_std(*text) : std::string{};
 }
 
 loia::Span<const loia::u8> to_bytes(std::string_view text) { return loia::as_bytes(loia::Span<const char>(text.data(), text.size())); }
@@ -399,7 +389,7 @@ TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric
     // Staff 1's tie (I_I -> L_L) while keeping Staff 2's tie as a standalone tie on the
     // linked copy. Repitching untied I_I still changes Staff 2's linked note and must warn
     // about Staff 2's mismatched tie.
-    std::string xml = read_file_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/linked_parts.mscx");
+    std::string xml = read_file_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_FALSE(xml.empty());
     const auto first_score = xml.find("<Score>");
     ASSERT_NE(first_score, std::string::npos);
@@ -429,8 +419,8 @@ TEST(MismatchedTie, PitchEditWarnsForAsymmetricLinkedTieAndDeduplicatesSymmetric
 }
 
 TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
-    std::string xml = read_file_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                                     "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
+    std::string xml = read_file_text(
+        engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx"));
     ASSERT_FALSE(xml.empty());
     const auto style_pos = xml.find("<Style>");
     ASSERT_NE(style_pos, std::string::npos);
@@ -478,8 +468,8 @@ TEST(VoicePlacement, CenteredDynamicWithHiddenEmptyStaffResolvesAfterLayout) {
 }
 
 TEST(RestLayout, ZeroLineDistanceLaysOutWithoutUndefinedConversion) {
-    std::string xml = read_file_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) /
-                                     "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx");
+    std::string xml = read_file_text(
+        engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples/dynamicsKbdVoices_ref.mscx"));
     ASSERT_FALSE(xml.empty());
     const auto staff_type = xml.find("<name>stdNormal</name>");
     ASSERT_NE(staff_type, std::string::npos);

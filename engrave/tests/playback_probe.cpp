@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <algorithm>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <loia/box.h>
+#include <loia/fmt.h>
 #include <loia/string.h>
 #include <loia/time.h>
 #include <loia/utility.h>
@@ -26,6 +25,7 @@
 #include "playback_dump.h"
 #include "playback_projection_flat.h"
 #include <engrave/engine.h>
+#include <engrave/fs.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -38,11 +38,6 @@ void install_allocation_hooks();
 namespace {
 using Clock = loia::SteadyClock;
 
-loia::String utf8(const std::filesystem::path &p) {
-    auto s = p.generic_u8string();
-    return loia::String(reinterpret_cast<const char *>(s.data()), s.size());
-}
-
 double milliseconds(loia::TimePoint a, loia::TimePoint b) { return (b - a).as_s_f64() * 1000.0; }
 } // namespace
 
@@ -52,10 +47,10 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
             throw std::invalid_argument("playback_probe ASSETS FONT SCORE OUTDIR [--rate N] [--no-repeats] [--no-reverb] [--mute-part N] "
                                         "[--excerpt N] [--measure] [--cancel-phase 1..5] [--cancel-poll N]");
         using namespace muse::audio;
-        const auto dir = std::filesystem::u8path(argv[4]);
-        std::filesystem::create_directories(dir);
+        const loia::String dir(argv[4]);
+        if (!engrave::fs::create_directories(dir).is_ok()) throw std::runtime_error("cannot create output directory");
         music::AudioRenderRequest request;
-        request.output_path = utf8(dir / "audio.wav");
+        request.output_path = engrave::fs::join(dir, "audio.wav");
         int rate = 44100, cancel_phase = 0, cancel_poll = 1, mute_part = -1;
         bool measure = false;
         for (int i = 5; i < argc; ++i) {
@@ -110,25 +105,28 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         test::PlaybackCapture::ids.clear();
         std::ofstream a, b, c;
         if (!measure) {
-            a.open(dir / "A.txt", std::ios::binary);
-            b.open(dir / "B.txt", std::ios::binary);
-            c.open(dir / "C.txt", std::ios::binary);
+            a.open(engrave::fs::join(dir, "A.txt").c_str(), std::ios::binary);
+            b.open(engrave::fs::join(dir, "B.txt").c_str(), std::ios::binary);
+            c.open(engrave::fs::join(dir, "C.txt").c_str(), std::ios::binary);
             a << "legacy-mpe-v1\n";
             c << "synth-input-v2\n";
             music::FlatPlaybackCapture::dump_note = [](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
                                                        const muse::mpe::ArticulationMap &articulations) {
-                std::ostringstream text;
+                loia::StrBuf text;
                 music::test::LegacyDump{text}.note(track, note, articulations);
-                return text.str();
+                return std::string(text.view().data(), text.view().size());
             };
             test::PlaybackCapture::track = [&](auto id, const auto &instrument, const auto &events) {
-                music::test::FlatDump{a}.track(id, instrument, events);
+                loia::StrBuf text;
+                music::test::FlatDump{text}.track(id, instrument, events);
+                a.write(text.view().data(), static_cast<std::streamsize>(text.view().size()));
             };
             test::PlaybackCapture::synth = &c;
             music::FlatPlaybackCapture::projection = [&](const mu::engraving::PlaybackScore &flat) {
                 music::test::FlatProjection projection;
                 projection.score(flat);
-                b << projection.str();
+                const loia::StrView text = projection.view();
+                b.write(text.data(), static_cast<std::streamsize>(text.size()));
             };
         }
 
@@ -176,7 +174,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
             if (!a || !b || !c) throw std::runtime_error("dump write failed");
             if (b.tellp() == 0) throw std::runtime_error("dump B was not captured");
         }
-        std::ofstream stats(dir / "metrics.txt", std::ios::binary);
+        std::ofstream stats(engrave::fs::join(dir, "metrics.txt").c_str(), std::ios::binary);
         stats.precision(12);
         stats << "export_ms " << milliseconds(start, returned) << '\n';
         if (!release_batches.empty()) {
@@ -187,7 +185,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         }
         if (cancel_phase) {
             if (result.failure != music::AudioRenderResult::Failure::CANCELLED || observed == loia::TimePoint{} ||
-                std::filesystem::exists(dir / "audio.wav"))
+                engrave::fs::exists(engrave::fs::join(dir, "audio.wav")))
                 throw std::runtime_error("cancellation did not complete at requested phase");
             stats << "request_to_observed_ms " << milliseconds(requested, observed) << "\nobserved_to_return_ms "
                   << milliseconds(observed, returned) << "\nrequest_to_return_ms " << milliseconds(requested, returned) << '\n';
@@ -214,7 +212,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
             stats << ' ' << total;
         }
         stats << '\n';
-        std::ofstream meta(dir / "build.txt", std::ios::binary);
+        std::ofstream meta(engrave::fs::join(dir, "build.txt").c_str(), std::ios::binary);
         meta << "cxx " << __cplusplus << "\nmode " << ENGRAVE_PLAYBACK_BUILD_MODE << '\n';
 #ifdef NDEBUG
         meta << "NDEBUG 1\n";

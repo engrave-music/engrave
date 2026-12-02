@@ -9,8 +9,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <latch>
 #include <memory>
@@ -130,12 +128,12 @@ TEST(AudioInternal, RenderAudioRestoresCallerDenormalState) {
 #else
     const int process = getpid();
 #endif
-    const auto output = std::filesystem::temp_directory_path() / ("engrave-denormal-" + std::to_string(process) + ".wav");
+    const auto output =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-denormal-{}.wav", process));
     for (const auto entry_mode : {decltype(Fp::read()){0}, Fp::k_denormal_mask}) {
         SCOPED_TRACE(entry_mode);
         music::AudioRenderRequest request;
-        const auto utf8 = output.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = output;
         const auto entry = (restore.state & ~Fp::k_denormal_mask) | entry_mode;
         const auto callback_rounding = (entry ^ Fp::k_rounding_bit) & Fp::k_rounding_bit;
         Fp::write(entry);
@@ -162,7 +160,7 @@ TEST(AudioInternal, RenderAudioRestoresCallerDenormalState) {
         const auto current = Fp::read();
         Fp::write(restore.state);
         music::set_engine_audio_midi_event_hook(audio, {});
-        std::filesystem::remove(output);
+        loia::ignore = engrave::fs::remove(output);
         EXPECT_TRUE(rendered.ok) << rendered.error.c_str();
         EXPECT_GT(polls, 1);
         EXPECT_GT(observed_events, 0);
@@ -258,13 +256,13 @@ TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecov
 #else
     const int process = getpid();
 #endif
-    const auto output = std::filesystem::temp_directory_path() / ("engrave-cancel-internal-" + std::to_string(process) + ".wav");
+    const auto output =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-cancel-internal-{}.wav", process));
     for (int phase = 0; phase < 4; ++phase) {
         bool cancelled = false;
         int encoded = 0, writes = 0, polls = 0;
         music::AudioRenderRequest request;
-        const auto utf8 = output.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = output;
         request.cancelled = [&] {
             ++polls;
             if (phase == 3 && cancelled) throw std::runtime_error("cancel callback");
@@ -284,7 +282,7 @@ TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecov
             EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED);
         }
         music::set_engine_audio_midi_event_hook(audio, {});
-        EXPECT_FALSE(std::filesystem::exists(output));
+        EXPECT_FALSE(engrave::fs::exists(output));
         EXPECT_GT(polls, 0);
         if (phase == 0) {
             EXPECT_TRUE(cancelled); // event handled inside synthesis block
@@ -337,22 +335,19 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
 #else
     const int process = getpid();
 #endif
-    const auto output = std::filesystem::temp_directory_path() / ("engrave-finalization-test-" + std::to_string(process) + ".wav");
+    const auto output =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-finalization-test-{}.wav", process));
 
     struct Cleanup {
-        std::filesystem::path path;
+        loia::String path;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
     } cleanup{output};
 
     for (const bool fail_encode : {false, true}) {
         int ended = 0;
         music::AudioRenderRequest request;
-        const auto output_utf8 = output.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(output_utf8.data()), output_utf8.size());
+        request.output_path = output;
         request.encoder_factory = [fail_encode, &ended](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
             return std::make_unique<FailingFinalizer>(format, device, fail_encode, ended);
         };
@@ -360,7 +355,7 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
         EXPECT_FALSE(failed.ok);
         EXPECT_EQ(failed.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
         EXPECT_EQ(ended, 1);
-        EXPECT_GT(std::filesystem::file_size(output), 0u);
+        EXPECT_GT(engrave::fs::file_size(output).value_or(0), 0u);
         if (fail_encode) {
             EXPECT_FALSE(failed.error.contains("injected finalization failure"))
                 << "a later finalization failure replaced the encode failure";
@@ -376,8 +371,7 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
     static_assert(!std::is_convertible_v<std::shared_ptr<FailingFinalizer>, muse::audio::encode::UniqueEncoder>);
     // A null owner is an empty encoder: the export fails cleanly instead of dispatching through nullptr.
     music::AudioRenderRequest request;
-    const auto output_utf8 = output.generic_u8string();
-    request.output_path = loia::String(reinterpret_cast<const char *>(output_utf8.data()), output_utf8.size());
+    request.output_path = output;
     request.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
         return std::unique_ptr<FailingFinalizer>{};
     };
@@ -406,20 +400,17 @@ TEST(AudioInternal, BudgetFailureRemovesTheIntermediateAndAllowsRecovery) {
 #else
     const int process = getpid();
 #endif
-    const auto output = std::filesystem::temp_directory_path() / ("engrave-budget-test-" + std::to_string(process) + ".wav");
+    const auto output =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-budget-test-{}.wav", process));
 
     struct Cleanup {
-        std::filesystem::path path;
+        loia::String path;
 
-        ~Cleanup() {
-            std::error_code ec;
-            std::filesystem::remove(path, ec);
-        }
+        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
     } cleanup{output};
 
     music::AudioRenderRequest request;
-    const auto output_utf8 = output.generic_u8string();
-    request.output_path = loia::String(reinterpret_cast<const char *>(output_utf8.data()), output_utf8.size());
+    request.output_path = output;
     request.max_bytes = 64;
     for (const auto format :
          {music::EngineAudioFormat::WAV, music::EngineAudioFormat::FLAC, music::EngineAudioFormat::OGG, music::EngineAudioFormat::MP3}) {
@@ -427,7 +418,7 @@ TEST(AudioInternal, BudgetFailureRemovesTheIntermediateAndAllowsRecovery) {
         const auto failed = music::export_score_audio(audio, master, request);
         EXPECT_FALSE(failed.ok);
         EXPECT_EQ(failed.failure, music::AudioRenderResult::Failure::RESOURCE_LIMIT);
-        EXPECT_FALSE(std::filesystem::exists(output));
+        EXPECT_FALSE(engrave::fs::exists(output));
     }
     EXPECT_EQ(render(), original);
 }
@@ -514,7 +505,7 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
         }
     };
 
-    const auto path = std::filesystem::temp_directory_path() / "engrave-granularity.wav";
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-granularity.wav");
     for (int phase = 0; phase < 4; ++phase) {
         bool armed = false, cancelled = false, started_signal = false;
         int write_polls = 0;
@@ -522,8 +513,7 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
         std::latch signal_sent{1};
         std::atomic<bool> external{false};
         music::AudioRenderRequest request;
-        const auto utf8 = path.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = path;
         request.cancelled = [&] {
             if (armed && ++write_polls == 3) cancelled = true;
             if (phase == 3 && !started_signal &&
@@ -558,7 +548,7 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
         music::set_engine_audio_midi_event_hook(audio, {});
         if (phase == 3) ASSERT_TRUE(started_signal);
         ASSERT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED) << "phase=" << phase;
-        ASSERT_FALSE(std::filesystem::exists(path)) << "phase=" << phase;
+        ASSERT_FALSE(engrave::fs::exists(path)) << "phase=" << phase;
         EXPECT_EQ(render(), baseline) << "cancellation poisoned the SoundFont cache (phase=" << phase << ")";
     }
 }
@@ -599,7 +589,7 @@ TEST(AudioInternal, FlatPlanConstructionFailureDestroysTracksAndRecovers) {
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
     music::AudioRenderRequest request;
-    request.output_path = loia::String((std::filesystem::temp_directory_path() / "engrave-plan-fault.wav").generic_string());
+    request.output_path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-plan-fault.wav");
     for (int count : {0, 1}) {
         struct Reset {
             ~Reset() { OfflineRenderSession::fail_after_tracks = -1; }
@@ -664,36 +654,39 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
                                                              getpid()
 #endif
                                                          );
-    const auto xml = std::filesystem::temp_directory_path() / (prefix + ".musicxml");
+    const auto xml =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::String(prefix.data(), prefix.size()) + ".musicxml");
     {
-        std::ofstream out(xml);
-        out << "<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>";
+        loia::StrBuf out;
+        out.append("<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>");
         for (int p = 1; p <= 4; ++p)
-            out << "<score-part id=\"P" << p << "\"><part-name>Part " << p << "</part-name><midi-instrument id=\"I" << p
-                << "\"><midi-channel>" << p << "</midi-channel><midi-program>1</midi-program></midi-instrument></score-part>";
-        out << "</part-list>";
+            loia::format_to(out,
+                            "<score-part id=\"P{}\"><part-name>Part {}</part-name><midi-instrument id=\"I{}\"><midi-channel>{}"
+                            "</midi-channel><midi-program>1</midi-program></midi-instrument></score-part>",
+                            p, p, p, p);
+        out.append("</part-list>");
         for (int p = 1; p <= 4; ++p) {
-            out << "<part id=\"P" << p << "\">";
+            loia::format_to(out, "<part id=\"P{}\">", p);
             for (int m = 1; m <= 32; ++m) {
-                out << "<measure number=\"" << m << "\">";
+                loia::format_to(out, "<measure number=\"{}\">", m);
                 if (m == 1)
-                    out << "<attributes><divisions>480</divisions><time><beats>4</beats>"
-                           "<beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
-                           "<direction><direction-type><metronome><beat-unit>quarter</beat-unit>"
-                           "<per-minute>300</per-minute></metronome></direction-type><sound tempo=\"300\"/></direction>";
+                    out.append("<attributes><divisions>480</divisions><time><beats>4</beats>"
+                               "<beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
+                               "<direction><direction-type><metronome><beat-unit>quarter</beat-unit>"
+                               "<per-minute>300</per-minute></metronome></direction-type><sound tempo=\"300\"/></direction>");
                 for (char step : std::string("CDEFGABCCDEFGABC"))
-                    out << "<note><pitch><step>" << step
-                        << "</step><octave>4</octave></pitch>"
-                           "<duration>120</duration><type>16th</type></note>";
-                out << "</measure>";
+                    loia::format_to(
+                        out, "<note><pitch><step>{}</step><octave>4</octave></pitch><duration>120</duration><type>16th</type></note>",
+                        step);
+                out.append("</measure>");
             }
-            out << "</part>";
+            out.append("</part>");
         }
-        out << "</score-partwise>";
+        out.append("</score-partwise>");
+        ASSERT_TRUE(engrave::fs::write_file_string(xml, out.view()));
     }
-    const auto xml_u8 = xml.generic_u8string();
-    auto opened = music::test::g_engine->open(loia::StrView(reinterpret_cast<const char *>(xml_u8.data()), xml_u8.size()));
-    std::filesystem::remove(xml);
+    auto opened = music::test::g_engine->open(xml);
+    loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const auto render = [&] {
@@ -705,7 +698,8 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
     ASSERT_FALSE(baseline.empty());
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
-    const auto path = std::filesystem::temp_directory_path() / (prefix + ".wav");
+    const auto path =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::String(prefix.data(), prefix.size()) + ".wav");
     using Phase = muse::audio::OfflineCancellation::Phase;
     const char *names[] = {"before-synthesis", "playback-model", "synthesis", "encode", "event-release"};
     for (int phase = 0; phase < 5; ++phase) {
@@ -724,8 +718,7 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
                 external_set.count_down();
             });
         music::AudioRenderRequest request;
-        const auto utf8 = path.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = path;
         request.cancelled = [&] {
             EXPECT_EQ(loia::this_thread::id(), owner_thread);
             const auto current_phase = muse::audio::OfflineCancellation::phase;
@@ -771,7 +764,7 @@ TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
         ASSERT_TRUE(cancelled) << names[phase];
         ASSERT_TRUE(observed) << names[phase];
         ASSERT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED) << names[phase];
-        ASSERT_FALSE(std::filesystem::exists(path)) << names[phase];
+        ASSERT_FALSE(engrave::fs::exists(path)) << names[phase];
         EXPECT_EQ(render(), baseline) << names[phase];
     }
     // Exercise error translation and publication through the public API too.
@@ -1339,22 +1332,16 @@ static loia::Optional<loia::Vec<loia::u8>> fresh_process_wav(loia::StrView score
 #else
     const int process = getpid();
 #endif
-    const auto path = std::filesystem::temp_directory_path() / ("engrave-fresh-reference-" + std::to_string(process) + ".wav");
+    const auto path =
+        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-fresh-reference-{}.wav", process));
     auto arguments = loia::Vec<loia::String>::of("--assets=" + music::test::g_assets);
     for (const auto &font : music::test::g_soundfonts) arguments.push_back("--soundfont=" + font);
     arguments.push_back("--audio=" + music::test::corpus_file(score));
     arguments.push_back("--format=wav");
-    arguments.push_back("--out=" + loia::String(path.generic_string()));
+    arguments.push_back("--out=" + path);
     if (music::test::run_probe(arguments) != 0) return loia::nullopt;
-    loia::Vec<loia::u8> bytes;
-    {
-        std::ifstream in(path, std::ios::binary);
-        const std::vector<char> raw{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        bytes.resize(raw.size());
-        std::memcpy(bytes.data(), raw.data(), raw.size());
-    }
-    std::error_code ignored;
-    std::filesystem::remove(path, ignored);
+    auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
+    loia::ignore = engrave::fs::remove(path);
     return bytes;
 }
 
@@ -1715,16 +1702,31 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
 
     // A task in flight runs to its own cancellation check; run() returns only after it does.
     std::atomic<int> started{0}, finished{0};
+    loia::Mutex<bool> stop_gate{false};
+    loia::CondVar stop_cv;
+    const auto reset_stop_gate = [&] { *stop_gate.lock() = false; };
+    const auto release_stop_gate = [&] {
+        *stop_gate.lock() = true;
+        stop_cv.notify_all();
+    };
     const auto until_stopped = [&](std::size_t) {
         started.fetch_add(1);
-        while (!pool.stopping()) loia::this_thread::sleep_for(loia::Duration::ms(1));
+        {
+            auto guard = stop_gate.lock();
+            stop_cv.wait(guard, [&](bool released) { return released || pool.stopping(); });
+        }
+        while (!pool.stopping()) loia::this_thread::yield();
         finished.fetch_add(1);
     };
     loia::Vec<loia::TimePoint> polls;
     const auto stop_on_twentieth = [&] {
         EXPECT_EQ(loia::this_thread::id(), owner);
         polls.push_back(loia::SteadyClock::now());
-        return polls.size() == 20;
+        if (polls.size() == 20) {
+            release_stop_gate();
+            return true;
+        }
+        return false;
     };
     const auto begin = loia::SteadyClock::now();
     EXPECT_FALSE(pool.run(4, 100, until_stopped, stop_on_twentieth));
@@ -1746,7 +1748,11 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     };
     EXPECT_THROW(pool.run(3, 50, throw_fifth, never), std::runtime_error);
     EXPECT_TRUE(pool.stopping());
-    const auto throwing_poll = []() -> bool { throw std::logic_error("poll"); };
+    reset_stop_gate();
+    const auto throwing_poll = [&]() -> bool {
+        release_stop_gate();
+        throw std::logic_error("poll");
+    };
     EXPECT_THROW(pool.run(2, 10, until_stopped, throwing_poll), std::logic_error);
     EXPECT_EQ(started.load(), finished.load());
 
@@ -1786,7 +1792,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     std::latch abandon_entered{1};
     const auto until_stopped_notified = [&](std::size_t) {
         if (started.fetch_add(1) == 0) abandon_entered.count_down();
-        while (!pool.stopping()) loia::this_thread::sleep_for(loia::Duration::ms(1));
+        while (!pool.stopping()) loia::this_thread::yield();
         finished.fetch_add(1);
     };
     ASSERT_TRUE(pool.start(4, 100, until_stopped_notified));
@@ -1800,16 +1806,33 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
 
     // Cancellation and throwing poll callbacks take precedence over concurrent worker exceptions.
     // Wait until the worker error has set stopping() before calling finish() so the race is deterministic.
-    const auto throw_first = [](std::size_t index) {
-        if (index == 0) throw std::runtime_error("worker race");
-    };
     const auto always_stop = [] { return true; };
-    ASSERT_TRUE(pool.start(2, 10, throw_first));
-    while (!pool.stopping()) loia::this_thread::sleep_for(loia::Duration::ms(1));
-    EXPECT_FALSE(pool.finish(always_stop));
-    ASSERT_TRUE(pool.start(2, 10, throw_first));
-    while (!pool.stopping()) loia::this_thread::sleep_for(loia::Duration::ms(1));
-    EXPECT_THROW(pool.finish(throwing_poll), std::logic_error);
+    {
+        std::latch threw{1};
+        const auto throw_first = [&](std::size_t index) {
+            if (index == 0) {
+                threw.count_down();
+                throw std::runtime_error("worker race");
+            }
+        };
+        ASSERT_TRUE(pool.start(2, 10, throw_first));
+        threw.wait();
+        while (!pool.stopping()) loia::this_thread::yield();
+        EXPECT_FALSE(pool.finish(always_stop));
+    }
+    {
+        std::latch threw{1};
+        const auto throw_first = [&](std::size_t index) {
+            if (index == 0) {
+                threw.count_down();
+                throw std::runtime_error("worker race");
+            }
+        };
+        ASSERT_TRUE(pool.start(2, 10, throw_first));
+        threw.wait();
+        while (!pool.stopping()) loia::this_thread::yield();
+        EXPECT_THROW(pool.finish(throwing_poll), std::logic_error);
+    }
 
     EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
     check_counts();
@@ -1819,48 +1842,53 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
 namespace {
 // Six parts on distinct programs, `chord` notes on every 16th at 300 BPM and a
 // new dynamic each bar, so tracks differ in cost and timbre.
-std::string write_parallel_score(const std::string &stem, int chord, int measures) {
+loia::String write_parallel_score(const std::string &stem, int chord, int measures) {
 #ifdef _WIN32
     const int process = _getpid();
 #else
     const int process = getpid();
 #endif
-    const auto path = std::filesystem::temp_directory_path() / (stem + "-" + std::to_string(process) + ".musicxml");
-    std::ofstream out(path);
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
+                                        loia::format("{}-{}.musicxml", loia::StrView(stem.data(), stem.size()), process));
+    loia::StrBuf out;
     const int programs[] = {1, 41, 74, 57, 34, 49};
     const char *dynamics[][2] = {{"pp", "36"}, {"mf", "80"}, {"ff", "112"}, {"mp", "64"}};
     const std::string steps = "CDEFGAB";
-    out << "<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>";
+    out.append("<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>");
     for (int p = 1; p <= 6; ++p)
-        out << "<score-part id=\"P" << p << "\"><part-name>Part " << p << "</part-name><midi-instrument id=\"I" << p << "\"><midi-channel>"
-            << p << "</midi-channel><midi-program>" << programs[p - 1] << "</midi-program></midi-instrument></score-part>";
-    out << "</part-list>";
+        loia::format_to(out,
+                        "<score-part id=\"P{}\"><part-name>Part {}</part-name><midi-instrument id=\"I{}\"><midi-channel>{}"
+                        "</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
+                        p, p, p, p, programs[p - 1]);
+    out.append("</part-list>");
     for (int p = 1; p <= 6; ++p) {
-        out << "<part id=\"P" << p << "\">";
+        loia::format_to(out, "<part id=\"P{}\">", p);
         for (int m = 1; m <= measures; ++m) {
-            out << "<measure number=\"" << m << "\">";
+            loia::format_to(out, "<measure number=\"{}\">", m);
             if (m == 1)
-                out << "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
-                       "<clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><metronome>"
-                       "<beat-unit>quarter</beat-unit><per-minute>300</per-minute></metronome></direction-type>"
-                       "<sound tempo=\"300\"/></direction>";
+                out.append("<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
+                           "<clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><metronome>"
+                           "<beat-unit>quarter</beat-unit><per-minute>300</per-minute></metronome></direction-type>"
+                           "<sound tempo=\"300\"/></direction>");
             const auto &dynamic = dynamics[(m + p) % 4];
-            out << "<direction><direction-type><dynamics><" << dynamic[0] << "/></dynamics></direction-type><sound dynamics=\""
-                << dynamic[1] << "\"/></direction>";
+            loia::format_to(out,
+                            "<direction><direction-type><dynamics><{}/></dynamics></direction-type><sound dynamics=\"{}\"/></direction>",
+                            dynamic[0], dynamic[1]);
             for (int s = 0; s < 16; ++s) {
                 for (int c = 0; c < chord; ++c) {
                     const int degree = s + 2 * c;
-                    out << "<note>" << (c ? "<chord/>" : "") << "<pitch><step>" << steps[degree % 7] << "</step><octave>"
-                        << std::min(3 + p % 3 + degree / 7, 7) << "</octave></pitch><duration>120</duration><type>16th</type></note>";
+                    loia::format_to(
+                        out, "<note>{}<pitch><step>{}</step><octave>{}</octave></pitch><duration>120</duration><type>16th</type></note>",
+                        c ? "<chord/>" : "", steps[degree % 7], std::min(3 + p % 3 + degree / 7, 7));
                 }
             }
-            out << "</measure>";
+            out.append("</measure>");
         }
-        out << "</part>";
+        out.append("</part>");
     }
-    out << "</score-partwise>";
-    const auto u8 = path.generic_u8string();
-    return {reinterpret_cast<const char *>(u8.data()), u8.size()};
+    out.append("</score-partwise>");
+    EXPECT_TRUE(engrave::fs::write_file_string(path, out.view()));
+    return path;
 }
 
 loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioFormat format) {
@@ -1914,13 +1942,12 @@ TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
     auto *master = engrave::DocumentAccess::master_score(document);
     const auto workers = music::engine_audio_worker_threads(audio);
     ASSERT_GE(workers, 4u);
-    const auto path = std::filesystem::temp_directory_path() / "engrave-parallel-cancel.wav";
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-cancel.wav");
     for (const bool throws : {false, true}) {
         int synthesis_polls = 0;
         bool fired = false;
         music::AudioRenderRequest request;
-        const auto utf8 = path.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = path;
         request.cancelled = [&]() -> bool {
             EXPECT_EQ(loia::this_thread::id(), owner);
             if (muse::audio::OfflineCancellation::phase != Phase::SYNTHESIS || ++synthesis_polls < 3) return false;
@@ -1933,7 +1960,7 @@ TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
         else
             EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
         EXPECT_TRUE(fired) << "throws=" << throws;
-        EXPECT_FALSE(std::filesystem::exists(path)) << "throws=" << throws;
+        EXPECT_FALSE(engrave::fs::exists(path)) << "throws=" << throws;
         EXPECT_EQ(music::engine_audio_worker_threads(audio), workers) << "throws=" << throws;
         EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == baseline) << "throws=" << throws;
     }
@@ -1950,7 +1977,7 @@ TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
     const AutomaticAudioThreads restore{document};
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
-    const auto path = std::filesystem::temp_directory_path() / "engrave-parallel-hook.wav";
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-hook.wav");
     using Captured = std::tuple<loia::u32, loia::u32, loia::u64>;
     const auto capture = [&](int threads) {
         set_audio_threads(document, threads);
@@ -1961,15 +1988,12 @@ TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
             events.emplace_back(words[0], words[1], frame);
         });
         music::AudioRenderRequest request;
-        const auto utf8 = path.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = path;
         const auto result = music::export_score_audio(audio, master, request);
         music::set_engine_audio_midi_event_hook(audio, {});
         EXPECT_TRUE(result.ok) << result.error.c_str();
-        std::ifstream in(path, std::ios::binary);
-        std::vector<char> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        in.close();
-        std::filesystem::remove(path);
+        const auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
+        loia::ignore = engrave::fs::remove(path);
         return loia::Pair{events, bytes};
     };
     const auto serial = capture(1);
@@ -2018,14 +2042,13 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     // callback's rounding change on return.
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
-    const auto path = std::filesystem::temp_directory_path() / "engrave-parallel-mid-round.wav";
+    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-mid-round.wav");
     const auto render_with_mid_synthesis_flip = [&](int threads) {
         EXPECT_EQ(std::fesetround(FE_TONEAREST), 0);
         set_audio_threads(document, threads);
         bool flipped = false;
         music::AudioRenderRequest request;
-        const auto utf8 = path.generic_u8string();
-        request.output_path = loia::String(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+        request.output_path = path;
         request.cancelled = [&]() -> bool {
             if (!flipped && muse::audio::OfflineCancellation::phase == muse::audio::OfflineCancellation::Phase::SYNTHESIS) {
                 flipped = true;
@@ -2039,10 +2062,8 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
         EXPECT_TRUE(res.ok) << res.error.c_str();
         EXPECT_TRUE(flipped) << "threads=" << threads;
         EXPECT_EQ(std::fegetround(), FE_TOWARDZERO) << "threads=" << threads;
-        std::ifstream in(path, std::ios::binary);
-        std::vector<char> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        in.close();
-        std::filesystem::remove(path);
+        const auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
+        loia::ignore = engrave::fs::remove(path);
         return bytes;
     };
     const auto mid_serial = render_with_mid_synthesis_flip(1);
@@ -2478,15 +2499,23 @@ loia::Vec<char> render_chars(engrave::Document &document, const engrave::AudioOp
     return bytes;
 }
 
-// False after a minute, so a broken background render fails the test instead of hanging it.
-bool wait_for(const std::atomic<bool> &flag) {
-    const auto deadline = loia::SteadyClock::now() + loia::Duration::s(60);
-    while (!flag.load(std::memory_order_acquire)) {
-        if (loia::SteadyClock::now() > deadline) return false;
-        loia::this_thread::sleep_for(loia::Duration::ms(1));
+struct Signal {
+    mutable loia::Mutex<bool> ready{false};
+    loia::CondVar cv;
+
+    void set() {
+        *ready.lock() = true;
+        cv.notify_all();
     }
-    return true;
-}
+
+    bool is_set() const { return *ready.lock(); }
+
+    // False after a minute, so a broken background render fails the test instead of hanging it.
+    bool wait() {
+        auto guard = ready.lock();
+        return cv.wait_for(guard, loia::Duration::s(60), [](bool r) { return r; });
+    }
+};
 
 struct RemoveFile {
     loia::String path;
@@ -2557,7 +2586,8 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
     const loia::u64 revision = (*opened)->revision();
     EXPECT_EQ(prepared->source_revision(), revision);
 
-    std::atomic<bool> started{false}, paused{false}, resume{false}, done{false};
+    Signal started, paused, resume;
+    std::atomic<bool> done{false};
     std::atomic<int> foreign_polls{0};
     RunResult result;
     loia::u64 source_revision = 0;
@@ -2566,10 +2596,10 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
         int polls = 0;
         result = held.run(output.path, [&] {
             if (loia::this_thread::id() != self) ++foreign_polls;
-            if (++polls == 1) started.store(true, std::memory_order_release);
+            if (++polls == 1) started.set();
             if (polls == 40) {
-                paused.store(true, std::memory_order_release);
-                wait_for(resume);
+                paused.set();
+                resume.wait();
             }
             return false;
         });
@@ -2580,7 +2610,7 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
     });
 
     const auto owner_work = [&] {
-        ASSERT_TRUE(wait_for(started));
+        ASSERT_TRUE(started.wait());
         const auto notes = (*opened)->query(engrave::Query{.types = loia::Vec<loia::String>::of(loia::String("Note")), .limit = 1});
         ASSERT_TRUE(notes);
         ASSERT_FALSE(notes->elements.empty());
@@ -2589,7 +2619,7 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
         ASSERT_TRUE(edited) << edited.error().message.c_str();
         EXPECT_GT((*opened)->revision(), revision);
         EXPECT_FALSE(done.load()) << "the render finished before the owner's edits";
-        ASSERT_TRUE(wait_for(paused));
+        ASSERT_TRUE(paused.wait());
         engrave::RenderOptions png;
         png.format = engrave::RenderFormat::PNG;
         png.last_page = 0;
@@ -2599,7 +2629,7 @@ TEST(AudioInternal, PreparedAudioOutlivesEditsAndItsDocument) {
     };
     owner_work();
     opened.reset();
-    resume.store(true, std::memory_order_release);
+    resume.set();
     runner.join();
 
     ASSERT_TRUE(result && *result) << run_error(result).c_str();
@@ -2623,15 +2653,16 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
     {
         auto prepared = document.prepare_audio({});
         ASSERT_TRUE(prepared);
-        std::atomic<bool> started{false}, paused{false}, resume{false}, done{false};
+        Signal started, paused, resume;
+        std::atomic<bool> done{false};
         RunResult result;
         loia::Thread runner([held = loia::move(*prepared), &output, &started, &paused, &resume, &done, &result]() mutable {
             int polls = 0;
             result = held.run(output.path, [&] {
-                if (++polls == 1) started.store(true, std::memory_order_release);
+                if (++polls == 1) started.set();
                 if (polls == 40) {
-                    paused.store(true, std::memory_order_release);
-                    wait_for(resume);
+                    paused.set();
+                    resume.wait();
                 }
                 return false;
             });
@@ -2640,12 +2671,12 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
             done.store(true, std::memory_order_release);
         });
         const auto owner_work = [&] {
-            ASSERT_TRUE(wait_for(started));
+            ASSERT_TRUE(started.wait());
             // Each call freezes and fully parses its SoundFonts (fresh FluidSynth settings,
             // loader and font): first while the render synthesizes from the cached fonts,
             // then while it is held mid-render and during background teardown.
             int rounds = 0;
-            while ((!paused.load(std::memory_order_acquire) && !done.load(std::memory_order_acquire)) || rounds < 2) {
+            while ((!paused.is_set() && !done.load(std::memory_order_acquire)) || rounds < 2) {
                 EXPECT_TRUE(g_engine->set_soundfonts(replacement));
                 EXPECT_TRUE(g_engine->set_soundfonts(g_soundfonts));
                 ++rounds;
@@ -2655,7 +2686,7 @@ TEST(AudioInternal, SetSoundFontsDuringBackgroundRun) {
             const auto refused = document.prepare_audio({});
             ASSERT_FALSE(refused);
             EXPECT_EQ(refused.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
-            resume.store(true, std::memory_order_release);
+            resume.set();
             while (!done.load(std::memory_order_acquire)) EXPECT_TRUE(g_engine->set_soundfonts(replacement));
         };
         owner_work();

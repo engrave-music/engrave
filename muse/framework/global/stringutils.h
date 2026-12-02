@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_STRINGUTILS_H
-#define MUSE_GLOBAL_STRINGUTILS_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -51,5 +50,3 @@ bool less_than_case_insensitive(const String &lhs, const String &rhs);
 
 size_t levenshtein_distance(const std::string &s1, const std::string &s2);
 } // namespace muse::strings
-
-#endif // MUSE_GLOBAL_STRINGUTILS_H

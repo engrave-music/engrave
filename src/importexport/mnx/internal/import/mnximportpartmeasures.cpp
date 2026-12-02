@@ -19,13 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <algorithm>
-#include <optional>
-#include <stack>
-#include <string>
-#include <string_view>
 #include <variant>
-#include <vector>
+
+#include <loia/algo.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/arpeggio.h"
@@ -81,18 +84,18 @@ struct LyricLineInterval {
 };
 
 // The lines of an event's lyrics in line id order, which is how they used to be read.
-std::vector<const std::pair<std::string, model::EventLyricLine> *> sorted_lines(const model::Lyrics &lyrics) {
-    std::vector<const std::pair<std::string, model::EventLyricLine> *> lines;
+loia::Vec<const loia::Pair<loia::String, model::EventLyricLine> *> sorted_lines(const model::Lyrics &lyrics) {
+    loia::Vec<const loia::Pair<loia::String, model::EventLyricLine> *> lines;
     if (lyrics.lines) {
         for (const auto &line : *lyrics.lines) {
             lines.push_back(&line);
         }
     }
-    std::ranges::stable_sort(lines, {}, [](const auto *line) -> const std::string & { return line->first; });
+    loia::stable_sort(lines.begin(), lines.end(), [](const auto *a, const auto *b) { return a->first < b->first; });
     return lines;
 }
 
-const model::EventLyricLine *find_line(const model::Lyrics &lyrics, std::string_view line_id) {
+const model::EventLyricLine *find_line(const model::Lyrics &lyrics, loia::StrView line_id) {
     if (lyrics.lines) {
         for (const auto &[id, line] : *lyrics.lines) {
             if (id == line_id) {
@@ -106,17 +109,7 @@ const model::EventLyricLine *find_line(const model::Lyrics &lyrics, std::string_
 model::Rational to_rational(const Fraction &fraction) { return model::Rational(fraction.numerator(), fraction.denominator()); }
 } // namespace
 
-//---------------------------------------------------------
-//   intervalsOverlap
-//   Return true if lyric intervals overlap.
-//---------------------------------------------------------
-
 static bool intervals_overlap(const LyricLineInterval &a, const LyricLineInterval &b) { return !(a.end < b.start || b.end < a.start); }
-
-//---------------------------------------------------------
-//   tupletHasOnlySpacesAndGraces
-//   Detect tuplets that contain only spaces and grace containers.
-//---------------------------------------------------------
 
 static bool tuplet_has_only_spaces_and_graces(const model::Tuplet &tuplet) {
     for (const auto &item : tuplet.content) {
@@ -134,15 +127,10 @@ static bool tuplet_has_only_spaces_and_graces(const model::Tuplet &tuplet) {
     return true;
 }
 
-//---------------------------------------------------------
-//   createSlur
-//   Create a MuseScore slur from an MNX slur attached to start chord/rest.
-//---------------------------------------------------------
-
 void MnxImporter::create_slur(const model::Slur &mnx_slur, engraving::ChordRest *start_cr) {
     ChordRest *target_cr = mnx_event_id_to_cr(mnx_slur.target);
     if (!target_cr) {
-        LOGW() << "slur target was event with eventId " << std::string(mnx_slur.target) << " that was not mapped.";
+        LOGW() << "slur target was event with eventId " << mnx_slur.target << " that was not mapped.";
         return;
     }
     Slur *slur = Factory::create_slur(score_->dummy());
@@ -168,35 +156,30 @@ void MnxImporter::create_slur(const model::Slur &mnx_slur, engraving::ChordRest 
     /// @todo endNote and startNote are not supported by MuseScore (yet?)
 }
 
-//---------------------------------------------------------
-//   buildLyricLineVerseMap
-//   Map MNX lyric line ids to MuseScore verse numbers per staff.
-//---------------------------------------------------------
-
 void MnxImporter::build_lyric_line_verse_map() {
     lyric_line_to_verse_.clear();
 
     const auto &line_order = index().lyric_line_order;
-    muse::HashMap<std::string, size_t> line_order_index;
+    muse::HashMap<loia::String, loia::usize> line_order_index;
     line_order_index.reserve(line_order.size());
-    for (size_t i = 0; i < line_order.size(); ++i) {
+    for (loia::usize i = 0; i < line_order.size(); ++i) {
         line_order_index.emplace(line_order[i], i);
     }
 
     const bool has_line_order = !line_order_index.empty();
     for (auto &[staff_idx, line_usage] : lyric_line_usage_) {
         struct LineEntry {
-            std::string id;
+            loia::String id;
             LyricLineInterval interval;
         };
 
-        std::vector<LineEntry> entries;
+        loia::Vec<LineEntry> entries;
         entries.reserve(line_usage.size());
         for (const auto &[line_id, usage] : line_usage) {
             entries.push_back(LineEntry{line_id, {usage.first, usage.second}});
         }
 
-        std::sort(entries.begin(), entries.end(), [&](const LineEntry &a, const LineEntry &b) {
+        loia::sort(entries.begin(), entries.end(), [&](const LineEntry &a, const LineEntry &b) {
             if (has_line_order) {
                 const auto a_it = line_order_index.find(a.id);
                 const auto b_it = line_order_index.find(b.id);
@@ -218,10 +201,10 @@ void MnxImporter::build_lyric_line_verse_map() {
             return a.id < b.id;
         });
 
-        std::vector<std::vector<LyricLineInterval>> verse_intervals;
+        loia::Vec<loia::Vec<LyricLineInterval>> verse_intervals;
         auto &line_to_verse = lyric_line_to_verse_[staff_idx];
         for (const auto &entry : entries) {
-            size_t verse_index = 0;
+            loia::usize verse_index = 0;
             for (; verse_index < verse_intervals.size(); ++verse_index) {
                 bool overlaps = false;
                 for (const auto &interval : verse_intervals[verse_index]) {
@@ -243,11 +226,6 @@ void MnxImporter::build_lyric_line_verse_map() {
     }
 }
 
-//---------------------------------------------------------
-//   createLyrics
-//   Create MuseScore lyrics for a chord/rest from an MNX event.
-//---------------------------------------------------------
-
 void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordRest *cr) {
     /// @todo import lyric line metadata (i.e., language code) somehow?
     if (!mnx_event.lyrics || !mnx_event.lyrics->lines) {
@@ -257,7 +235,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
     const auto &mnx_line_order = index().lyric_line_order;
     const auto staff_it = lyric_line_to_verse_.find(cr->staff_idx());
     if (!mnx_line_order.empty()) {
-        for (size_t line_index = 0; line_index < mnx_line_order.size(); line_index++) {
+        for (loia::usize line_index = 0; line_index < mnx_line_order.size(); line_index++) {
             const model::EventLyricLine *line = find_line(lyrics, mnx_line_order[line_index]);
             if (!line || line->text.empty()) {
                 continue;
@@ -272,7 +250,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             Lyrics *lyric = Factory::create_lyrics(cr);
             lyric->set_track(cr->track());
             lyric->set_verse(verse);
-            lyric->set_xml_text(String::from_std_string(line->text));
+            lyric->set_xml_text(String::from_utf8(line->text));
             lyric->set_syllabic(to_muse_score_lyrics_syllabic(line->type_or_default()));
             /// @todo styled text when supported by MNX.
             /// @todo word extension span, if mnx ever provides it
@@ -295,17 +273,12 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             }
         }
         lyric->set_verse(verse);
-        lyric->set_xml_text(String::from_std_string(line.text));
+        lyric->set_xml_text(String::from_utf8(line.text));
         lyric->set_syllabic(to_muse_score_lyrics_syllabic(line.type_or_default()));
         /// @todo import word extension span, if mnx ever provides it
         cr->add(lyric);
     }
 }
-
-//---------------------------------------------------------
-//   updateLyricLineUsageForEvent
-//   Track lyric line intervals per staff for verse assignment.
-//---------------------------------------------------------
 
 void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, const model::Sequence &sequence, engraving::Measure *measure,
                                                     engraving::track_idx_t cur_track_idx, const model::Rational &start_tick) {
@@ -329,7 +302,7 @@ void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, c
         }
         auto it = line_usage.find(line_id);
         if (it == line_usage.end()) {
-            line_usage.emplace(line_id, std::make_pair(tick, tick));
+            line_usage.emplace(line_id, loia::Pair{tick, tick});
         } else {
             if (tick < it->second.first) {
                 it->second.first = tick;
@@ -341,12 +314,7 @@ void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, c
     }
 }
 
-//---------------------------------------------------------
-//   createTies
-//   Create MuseScore ties (including laissez vibrer and jump ties) from MNX tie data.
-//---------------------------------------------------------
-
-void MnxImporter::create_ties(const std::vector<model::Tie> &ties, engraving::Note *start_note) {
+void MnxImporter::create_ties(const loia::Vec<model::Tie> &ties, engraving::Note *start_note) {
     bool created_non_jump_tie = false;
     for (const model::Tie &mnx_tie : ties) {
         if (mnx_tie.target_type == model::TieTargetType::CROSS_JUMP) {
@@ -358,7 +326,7 @@ void MnxImporter::create_ties(const std::vector<model::Tie> &ties, engraving::No
         if (!is_lv) {
             target_note = mnx_note_id_to_note(*mnx_tie.target);
             if (!target_note) {
-                LOGW() << "Skipping tie to note with noteId " << std::string(*mnx_tie.target) << " that was not mapped.";
+                LOGW() << "Skipping tie to note with noteId " << *mnx_tie.target << " that was not mapped.";
                 continue;
             }
         }
@@ -393,7 +361,7 @@ void MnxImporter::create_ties(const std::vector<model::Tie> &ties, engraving::No
         Note *target_note = nullptr;
     };
 
-    std::vector<JumpTieTarget> jump_targets;
+    loia::Vec<JumpTieTarget> jump_targets;
     for (const model::Tie &mnx_tie : ties) {
         if (mnx_tie.target_type != model::TieTargetType::CROSS_JUMP || !mnx_tie.target) {
             continue;
@@ -401,14 +369,14 @@ void MnxImporter::create_ties(const std::vector<model::Tie> &ties, engraving::No
 
         Note *target_note = mnx_note_id_to_note(*mnx_tie.target);
         if (!target_note) {
-            LOGW() << "tie target was note with noteId " << std::string(*mnx_tie.target) << " that was not mapped.";
+            LOGW() << "tie target was note with noteId " << *mnx_tie.target << " that was not mapped.";
             continue;
         }
         jump_targets.push_back(JumpTieTarget{&mnx_tie, target_note});
     }
 
     // sort may not be strictly necessary
-    std::sort(jump_targets.begin(), jump_targets.end(), [](const JumpTieTarget &a, const JumpTieTarget &b) {
+    loia::sort(jump_targets.begin(), jump_targets.end(), [](const JumpTieTarget &a, const JumpTieTarget &b) {
         if (a.target_note->tick() != b.target_note->tick()) {
             return a.target_note->tick() < b.target_note->tick();
         }
@@ -444,11 +412,6 @@ void MnxImporter::create_ties(const std::vector<model::Tie> &ties, engraving::No
         }
     }
 }
-
-//---------------------------------------------------------
-//   createAccidentals
-//   Apply MNX accidental display to a MuseScore note.
-//---------------------------------------------------------
 
 void MnxImporter::create_accidentals(const model::Note &mnx_note, Note *note, Measure *measure) {
     const auto &accidental_display = mnx_note.accidental_display;
@@ -488,20 +451,10 @@ void MnxImporter::create_accidentals(const model::Note &mnx_note, Note *note, Me
     note->add(accidental);
 }
 
-//---------------------------------------------------------
-//   importRestProperties
-//   Import rest properties.
-//---------------------------------------------------------
-
 void MnxImporter::import_rest_properties([[maybe_unused]] const model::Rest &mnx_rest, [[maybe_unused]] Rest *rest) {
     // nothing to do in this function yet.
     /// @todo Override rest positioning if MuseScore exposes a straightforward staff-line override for rests.
 }
-
-//---------------------------------------------------------
-//   emitGapRest
-//   Emit a spacer (gap) rest for MNX space content.
-//---------------------------------------------------------
 
 Rest *MnxImporter::emit_gap_rest(Measure *measure, track_idx_t cur_track_idx, const model::Rational &start_tick,
                                  const model::Rational &duration, Tuplet *tuplet_to_add) {
@@ -528,11 +481,6 @@ Rest *MnxImporter::emit_gap_rest(Measure *measure, track_idx_t cur_track_idx, co
     return first;
 }
 
-//---------------------------------------------------------
-//   createNote
-//   Create a MuseScore note from an MNX note, applying transposition.
-//---------------------------------------------------------
-
 Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEntry &entry, Chord *chord, Staff *base_staff,
                                const Fraction &tick, track_idx_t cur_track_idx) {
     Note *note = Factory::create_note(chord);
@@ -541,7 +489,7 @@ Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEn
     // The written pitch accounts for the part transposition and MNX "written".
     const model::Key *concert_key = model::current_key(root(), index(), entry.measure);
     const model::SpelledPitch written =
-        model::written_pitch(mnx_note, part_transpositions_.at(entry.part), concert_key ? concert_key->fifths : 0);
+        model::written_pitch(mnx_note, part_transpositions_[entry.part], concert_key ? concert_key->fifths : 0);
     NoteVal nval_transposed = to_muse_score_note_val(written, base_staff->key(tick), entry.ottava_shift);
     nval.tpc2 = nval_transposed.tpc2;
     note->set_nval(nval);
@@ -549,11 +497,6 @@ Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEn
     mnx_note_to_note_.emplace(&mnx_note, note);
     return note;
 }
-
-//---------------------------------------------------------
-//   createTuplet
-//   Create a MuseScore tuplet from an MNX tuplet container.
-//---------------------------------------------------------
 
 Tuplet *MnxImporter::create_tuplet(const model::Tuplet &mnx_tuplet, Measure *measure, track_idx_t cur_track_idx,
                                    const model::Rational &start_tick) {
@@ -579,11 +522,6 @@ Tuplet *MnxImporter::create_tuplet(const model::Tuplet &mnx_tuplet, Measure *mea
     return t;
 }
 
-//---------------------------------------------------------
-//   createTremolo
-//   Create a two-note tremolo from an MNX MultiNoteTremolo.
-//---------------------------------------------------------
-
 void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Measure *measure, track_idx_t cur_track_idx,
                                  const model::Rational &start_tick, const model::Rational &end_tick) {
     const model::Rational start_tick2 = start_tick + (end_tick - start_tick) / model::Rational(2);
@@ -596,7 +534,7 @@ void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Mea
         return;
     }
     int tremolo_beams_num = int(TremoloType::C8) - 1 + mnx_tremolo.marks;
-    tremolo_beams_num = std::clamp(tremolo_beams_num, int(TremoloType::C8), int(TremoloType::C256));
+    tremolo_beams_num = loia::clamp(tremolo_beams_num, int(TremoloType::C8), int(TremoloType::C256));
     if (tremolo_beams_num <= c1->duration_type().hooks()) {
         return; // no tremolo is possible
     }
@@ -625,14 +563,9 @@ void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Mea
     c1->set_tremolo_two_chord(tremolo);
 }
 
-//---------------------------------------------------------
-//   importEvent
-//   Return the created ChordRest when importing an MNX event (nullptr if skipped).
-//---------------------------------------------------------
-
 ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_track_idx, Measure *measure,
                                      const model::Rational &start_tick, const model::Rational &actual_duration,
-                                     const std::stack<Tuplet *> &active_tuplets, TremoloTwoChord *active_tremolo) {
+                                     const loia::Vec<Tuplet *> &active_tuplets, TremoloTwoChord *active_tremolo) {
     const TDuration d = to_muse_score_duration(event.duration);
     if (!d.is_valid()) {
         LOGW() << "Given ChordRest duration not supported in MuseScore";
@@ -690,14 +623,13 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                 for (const auto &kit_note : *kit_notes) {
                     int midi_pitch = -1;
                     if (part_it != staff_to_mnx_part_.end()) {
-                        auto kit_it = mnx_kit_component_to_midi_.find({part_it->second, std::string(kit_note.kit_component)});
+                        auto kit_it = mnx_kit_component_to_midi_.find({part_it->second, kit_note.kit_component.str()});
                         if (kit_it != mnx_kit_component_to_midi_.end()) {
                             midi_pitch = kit_it->second;
                         }
                     }
                     if (!pitch_is_valid(midi_pitch)) {
-                        LOGW() << "Kit note has unknown kit component \"" << std::string(kit_note.kit_component) << "\" at "
-                               << entry.pointer;
+                        LOGW() << "Kit note has unknown kit component \"" << kit_note.kit_component << "\" at " << entry.pointer;
                         continue;
                     }
                     NoteVal nval;
@@ -740,8 +672,8 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
     import_markings(event, cr, to_muse_score_fraction(start_tick + actual_duration), measure);
     if (entry.container != model::EventContainer::GRACE) {
         segment->add(cr);
-        if (!active_tuplets.empty() && active_tuplets.top()) {
-            active_tuplets.top()->add(cr);
+        if (!active_tuplets.empty() && active_tuplets.back()) {
+            active_tuplets.back()->add(cr);
         }
         if (active_tremolo) {
             active_tremolo->add(cr);
@@ -751,19 +683,14 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
     return cr;
 }
 
-//---------------------------------------------------------
-//   importNonGraceEvents
-//   Import non-grace events and return true if any ChordRest was created.
-//---------------------------------------------------------
-
 bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const model::Rational &bar_length, Measure *measure,
                                           track_idx_t cur_track_idx, GraceNeighborsMap &grace_neighbors) {
     bool inserted_cr = false;
-    std::stack<Tuplet *> active_tuplets;
+    loia::Vec<Tuplet *> active_tuplets;
     TremoloTwoChord *active_tremolo = nullptr;
 
     ChordRest *last_cr = nullptr;
-    std::vector<const model::Grace *> pending_next;
+    loia::Vec<const model::Grace *> pending_next;
 
     const auto on_full_measure = [&](const model::FullMeasureRest &mnx_full_measure_rest, const model::Rational &start_tick,
                                      const model::Rational &, model::WalkContext &) {
@@ -797,18 +724,18 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
                 // MuseScore does not like Tuplets that contain only gap Rests, so replace the
                 // entire thing with gap rests of its outer length, in the enclosing tuplet if any.
                 emit_gap_rest(measure, cur_track_idx, ctx.elapsed, model::duration_of(mnx_tuplet->outer),
-                              active_tuplets.empty() ? nullptr : active_tuplets.top());
-                active_tuplets.push(nullptr);
+                              active_tuplets.empty() ? nullptr : active_tuplets.back());
+                active_tuplets.push_back(nullptr);
                 return model::WalkControl::SKIP_CHILDREN;
             }
             // A tuplet MuseScore cannot represent stays on the stack as null, so on_after_item
             // pops its own entry; its events, and any tuplet inside it, are imported without one.
-            const bool inside_unrepresentable = !active_tuplets.empty() && !active_tuplets.top();
+            const bool inside_unrepresentable = !active_tuplets.empty() && !active_tuplets.back();
             Tuplet *t = inside_unrepresentable ? nullptr : create_tuplet(*mnx_tuplet, measure, cur_track_idx, ctx.elapsed);
-            if (t && !active_tuplets.empty() && active_tuplets.top()) {
-                active_tuplets.top()->add(t); // reparent tuplet
+            if (t && !active_tuplets.empty() && active_tuplets.back()) {
+                active_tuplets.back()->add(t); // reparent tuplet
             }
-            active_tuplets.push(t);
+            active_tuplets.push_back(t);
         } else if (const auto *mnx_tremolo = std::get_if<model::MultiNoteTremolo>(&item)) {
             if (mnx_tremolo->content.size() != 2) {
                 LOGE() << "Tremolo in measure " << measure->measure_index() << " has " << mnx_tremolo->content.size()
@@ -819,7 +746,7 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
             // Note that if we are inside a tuplet (ctx.ratio != 1), we must emit a gap rest here.
             // For now, though, we emit a gap rest for *any* spacer, since that seems to be the intent of them.
             emit_gap_rest(measure, cur_track_idx, ctx.elapsed, model::Rational(mnx_space->duration),
-                          active_tuplets.empty() ? nullptr : active_tuplets.top());
+                          active_tuplets.empty() ? nullptr : active_tuplets.back());
         }
         return model::WalkControl::CONTINUE;
     };
@@ -848,8 +775,8 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
     };
     const auto on_after_item = [&](const model::SequenceItem &item, model::WalkContext &ctx) {
         if (std::holds_alternative<model::Tuplet>(item)) {
-            Tuplet *tuplet = active_tuplets.top();
-            active_tuplets.pop();
+            Tuplet *tuplet = active_tuplets.back();
+            active_tuplets.pop_back();
             // A tuplet whose events could all not be imported would leave an empty tuplet behind.
             if (tuplet && tuplet->elements().empty()) {
                 if (Tuplet *parent = tuplet->tuplet()) {
@@ -868,11 +795,6 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
 
     return inserted_cr;
 }
-
-//---------------------------------------------------------
-//   importGraceEvents
-//   Import grace-note events using neighbor context.
-//---------------------------------------------------------
 
 void MnxImporter::import_grace_events(const model::Sequence &sequence, const model::Rational &bar_length, Measure *measure,
                                       track_idx_t cur_track_idx, const GraceNeighborsMap &grace_neighbors) {
@@ -930,26 +852,21 @@ void MnxImporter::import_grace_events(const model::Sequence &sequence, const mod
     model::walk_sequence(sequence, bar_length, {.on_item = on_item, .on_event = on_event});
 }
 
-//---------------------------------------------------------
-//   importSequences
-//   Import all sequences for a part measure into a MuseScore measure.
-//---------------------------------------------------------
-
-void MnxImporter::import_sequences(size_t part_index, size_t measure_index, Measure *measure) {
+void MnxImporter::import_sequences(loia::usize part_index, loia::usize measure_index, Measure *measure) {
     const model::Part &mnx_part = root().parts[part_index];
     const model::PartMeasure &part_measure = mnx_part.measures[measure_index];
-    const model::Rational bar_length = model::measure_length(root(), index(), static_cast<std::uint32_t>(measure_index));
+    const model::Rational bar_length = model::measure_length(root(), index(), static_cast<loia::u32>(measure_index));
     auto &sequence_tracks = part_measure_sequence_tracks_[{part_index, measure_index}];
     sequence_tracks.clear();
     const int staves = mnx_part.staves_or_default();
-    std::vector<std::vector<track_idx_t>> staff_voice_maps(static_cast<size_t>(staves));
+    loia::Vec<loia::Vec<track_idx_t>> staff_voice_maps(static_cast<loia::usize>(staves));
 
     // pass1: import non-grace-note events to ChordRest
-    for (size_t sequence_index = 0; sequence_index < part_measure.sequences.size(); ++sequence_index) {
+    for (loia::usize sequence_index = 0; sequence_index < part_measure.sequences.size(); ++sequence_index) {
         const model::Sequence &sequence = part_measure.sequences[sequence_index];
         const int sequence_staff = sequence.staff_or_default();
         const staff_idx_t cur_staff_idx = mnx_part_staff_to_staff_idx(part_index, sequence_staff);
-        auto &staff_voice_map = staff_voice_maps[static_cast<size_t>(sequence_staff - 1)];
+        auto &staff_voice_map = staff_voice_maps[static_cast<loia::usize>(sequence_staff - 1)];
         const track_idx_t voice_id = staff_voice_map.size();
         if (voice_id >= ::mu::engraving::voices) {
             LOGW() << "Part " << part_index << " measure " << measure_index << " contains too many voices for staff " << sequence_staff
@@ -976,8 +893,8 @@ void MnxImporter::import_sequences(size_t part_index, size_t measure_index, Meas
 // Whether a dynamic renders any text of its own, as opposed to being a bare hairpin. An accent
 // also spells out its prefix, suffix and residual value.
 static bool calc_has_immediate_text(const model::DynamicGroup &mnx_dynamic) {
-    const bool text = mnx_dynamic.value || !mnx_dynamic.prefix.value_or("").empty() || !mnx_dynamic.suffix.value_or("").empty() ||
-                      (mnx_dynamic.glyphs && !mnx_dynamic.glyphs->empty());
+    const bool text = mnx_dynamic.value || (mnx_dynamic.prefix && !mnx_dynamic.prefix->empty()) ||
+                      (mnx_dynamic.suffix && !mnx_dynamic.suffix->empty()) || (mnx_dynamic.glyphs && !mnx_dynamic.glyphs->empty());
     if (mnx_dynamic.type == model::DynamicGroupType::ACCENT) {
         return text || mnx_dynamic.accent_prefix_or_default() != model::DynamicPrefix::NONE ||
                mnx_dynamic.accent_suffix_or_default() != model::DynamicSuffix::NONE || mnx_dynamic.residual_value;
@@ -1000,9 +917,9 @@ static MnxDynamicMapping mnx_dynamic_mapping(const model::DynamicGroup &mnx_dyna
     return mapping;
 }
 
-staff_idx_t MnxImporter::resolve_dynamic_staff(size_t part_index, const model::DynamicGroup &mnx_dynamic) {
+staff_idx_t MnxImporter::resolve_dynamic_staff(loia::usize part_index, const model::DynamicGroup &mnx_dynamic) {
     if (const auto explicit_staff = mnx_dynamic.staff) {
-        return muse::value(mnx_part_staff_to_staff_, std::make_pair(part_index, *explicit_staff), muse::nidx);
+        return muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, *explicit_staff}, muse::nidx);
     }
 
     // Orient only decides which staff to anchor to when MNX does not provide an
@@ -1017,10 +934,10 @@ staff_idx_t MnxImporter::resolve_dynamic_staff(size_t part_index, const model::D
         return 1;
     }();
 
-    return muse::value(mnx_part_staff_to_staff_, std::make_pair(part_index, staff_num), muse::nidx);
+    return muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, staff_num}, muse::nidx);
 }
 
-void MnxImporter::apply_dynamic_orient(EngravingItem *item, size_t part_index, model::MultiStaffOrientation orient) {
+void MnxImporter::apply_dynamic_orient(EngravingItem *item, loia::usize part_index, model::MultiStaffOrientation orient) {
     IF_ASSERT_FAILED(item) { return; }
 
     switch (orient) {
@@ -1052,8 +969,8 @@ static VoiceAssignment resolve_dynamic_voice_assignment(const model::DynamicGrou
     return VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
 }
 
-void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment *segment, size_t part_index, track_idx_t cur_track_idx,
-                                 bool use_voice_assignment) {
+void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment *segment, loia::usize part_index,
+                                 track_idx_t cur_track_idx, bool use_voice_assignment) {
     IF_ASSERT_FAILED(segment) { return; }
 
     Dynamic *dyn = Factory::create_dynamic(segment);
@@ -1061,12 +978,12 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
 
     // An accent spells itself out as accentPrefix + value + accentSuffix + residualValue.
     const bool is_accent = mnx_dynamic.type == model::DynamicGroupType::ACCENT;
-    const std::optional<model::DynamicValue> residual_value = is_accent ? mnx_dynamic.residual_value : std::nullopt;
+    const loia::Optional<model::DynamicValue> residual_value = is_accent ? mnx_dynamic.residual_value : loia::nullopt;
 
-    String dynamic_text = String::from_std_string(mnx_dynamic.prefix.value_or(""));
-    auto append_glyph = [&](const std::string &glyph_name) {
+    String dynamic_text = mnx_dynamic.prefix ? String::from_utf8(*mnx_dynamic.prefix) : String();
+    auto append_glyph = [&](loia::StrView glyph_name) {
         if (!glyph_name.empty()) {
-            dynamic_text += u"<sym>" + String::from_std_string(glyph_name) + u"</sym>";
+            dynamic_text += u"<sym>" + String::from_utf8(glyph_name) + u"</sym>";
         }
     };
     // Prefer glyphs over value. MNX can now spell out every dynamic MuseScore has a type for,
@@ -1084,7 +1001,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         if (!dynamic_text.empty()) {
             dynamic_text += u" ";
         }
-        auto append_value_glyphs = [&](std::optional<model::DynamicValue> val) {
+        auto append_value_glyphs = [&](loia::Optional<model::DynamicValue> val) {
             if (val) {
                 for (const auto &glyph_name : to_muse_score_dynamic_glyph_names(val.value())) {
                     append_glyph(glyph_name);
@@ -1108,7 +1025,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         if (!dynamic_text.empty()) {
             dynamic_text += u" ";
         }
-        dynamic_text += String::from_std_string(*mnx_dynamic.suffix);
+        dynamic_text += String::from_utf8(*mnx_dynamic.suffix);
     }
 
     dyn->set_dynamic_type(dynamic_text);
@@ -1129,14 +1046,14 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     segment->add(dyn);
 }
 
-void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment *segment, size_t part_index, track_idx_t cur_track_idx,
-                                 bool use_voice_assignment) {
+void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment *segment, loia::usize part_index,
+                                 track_idx_t cur_track_idx, bool use_voice_assignment) {
     // build_index requires a gradual dynamic to have an end and a wedge type.
     if (!segment || !mnx_hairpin.end || !mnx_hairpin.wedge_type) {
         return;
     }
 
-    const size_t end_measure_index = index().measure_ids.at(mnx_hairpin.end->measure);
+    const loia::usize end_measure_index = index().measure_ids.at(mnx_hairpin.end->measure.str());
     Measure *target_measure = try_mnx_measure_to_measure(end_measure_index);
     if (!target_measure) {
         LOGW() << "hairpin end measure " << end_measure_index << " could not be resolved to a MuseScore measure.";
@@ -1169,11 +1086,11 @@ void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment
     score_->add_element(hairpin);
 }
 
-std::optional<track_idx_t> MnxImporter::resolve_voice_track(size_t part_index, size_t measure_index, staff_idx_t staff_idx,
-                                                            const std::string &mnx_voice_id) {
+loia::Optional<track_idx_t> MnxImporter::resolve_voice_track(loia::usize part_index, loia::usize measure_index, staff_idx_t staff_idx,
+                                                             loia::StrView mnx_voice_id) {
     const auto measure_it = part_measure_sequence_tracks_.find({part_index, measure_index});
     if (measure_it == part_measure_sequence_tracks_.end()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     for (const auto &sequence : root().parts[part_index].measures[measure_index].sequences) {
@@ -1190,15 +1107,10 @@ std::optional<track_idx_t> MnxImporter::resolve_voice_track(size_t part_index, s
         break;
     }
 
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-//---------------------------------------------------------
-//   createDynamics
-//   Create MuseScore dynamics from MNX part-measure dynamics.
-//---------------------------------------------------------
-
-void MnxImporter::create_dynamics(size_t part_index, size_t measure_index, Measure *measure) {
+void MnxImporter::create_dynamics(loia::usize part_index, loia::usize measure_index, Measure *measure) {
     const auto &mnx_dynamics = root().parts[part_index].measures[measure_index].dynamics;
     if (!mnx_dynamics) {
         return;
@@ -1232,23 +1144,17 @@ void MnxImporter::create_dynamics(size_t part_index, size_t measure_index, Measu
     }
 }
 
-//---------------------------------------------------------
-//   createOttavas
-//   Create MuseScore ottava spanners from MNX ottavas.
-//---------------------------------------------------------
-
-void MnxImporter::create_ottavas(size_t part_index, const model::PartMeasure &mnx_measure, Measure *measure) {
+void MnxImporter::create_ottavas(loia::usize part_index, const model::PartMeasure &mnx_measure, Measure *measure) {
     if (!mnx_measure.ottavas) {
         return;
     }
     for (const auto &mnx_ottava : *mnx_measure.ottavas) {
-        staff_idx_t staff_idx =
-            muse::value(mnx_part_staff_to_staff_, std::make_pair(part_index, mnx_ottava.staff_or_default()), muse::nidx);
+        staff_idx_t staff_idx = muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, mnx_ottava.staff_or_default()}, muse::nidx);
         IF_ASSERT_FAILED(staff_idx != muse::nidx) {
             LOGE() << "staff idx not found for part " << part_index;
             continue;
         }
-        Measure *end_measure = mnx_measure_to_measure(index().measure_ids.at(mnx_ottava.end.measure));
+        Measure *end_measure = mnx_measure_to_measure(index().measure_ids.at(mnx_ottava.end.measure.str()));
         const Fraction end_pos = to_muse_score_r_tick(mnx_ottava.end.position);
         const Fraction end_tick = end_measure->tick() + end_pos;
         bool ends_on_barline = false;
@@ -1288,20 +1194,15 @@ void MnxImporter::create_ottavas(size_t part_index, const model::PartMeasure &mn
     }
 }
 
-//---------------------------------------------------------
-//   createBeams
-//   Apply MuseScore beam modes based on MNX beam definitions.
-//---------------------------------------------------------
-
 void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
     if (!mnx_measure.beams) {
         return;
     }
     for (const auto &beam : *mnx_measure.beams) {
         const auto &events = beam.events;
-        std::vector<ChordRest *> beam_elements;
+        loia::Vec<ChordRest *> beam_elements;
         DirectionV beam_direction = DirectionV::AUTO;
-        for (size_t x = 0; x < events.size(); x++) {
+        for (loia::usize x = 0; x < events.size(); x++) {
             const auto &event_id = events[x];
             const model::EventEntry *mnx_event = index().find_event(event_id);
             if (beam_direction == DirectionV::AUTO && mnx_event) {
@@ -1311,7 +1212,7 @@ void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
             }
             ChordRest *cr = mnx_event_id_to_cr(event_id);
             if (!cr) { // the event was skipped, e.g. a voice MuseScore has no room for
-                LOGW() << "skipping unmapped event " << std::string(event_id) << " in a beam";
+                LOGW() << "skipping unmapped event " << event_id << " in a beam";
                 continue;
             }
             beam_elements.push_back(cr);
@@ -1340,34 +1241,29 @@ void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
     }
 }
 
-//---------------------------------------------------------
-//   createArpeggios
-//   Create MuseScore arepeggio markings from MNX arpeggios and nonArpeggios.
-//---------------------------------------------------------
-
-void MnxImporter::create_arpeggios(size_t part_index, const model::PartMeasure &mnx_measure) {
+void MnxImporter::create_arpeggios(loia::usize part_index, const model::PartMeasure &mnx_measure) {
     auto process_arpeggio = [&](const auto &mnx_arpeggio) -> void {
-        using MnxArpeggioType = std::decay_t<decltype(mnx_arpeggio)>;
-        static_assert(std::is_same_v<MnxArpeggioType, model::Arpeggio> || std::is_same_v<MnxArpeggioType, model::NonArpeggio>);
+        using MnxArpeggioType = loia::decay_t<decltype(mnx_arpeggio)>;
+        static_assert(loia::is_same_v<MnxArpeggioType, model::Arpeggio> || loia::is_same_v<MnxArpeggioType, model::NonArpeggio>);
 
         const model::IdPair &span = mnx_arpeggio.span;
-        const std::string span_start(span.start);
-        const std::string span_end(span.end);
-        Note *note_start = mnx_note_id_to_note(span.start);
-        Note *note_end = mnx_note_id_to_note(span.end);
+        const loia::StrView span_start = span.start.view();
+        const loia::StrView span_end = span.end.view();
+        Note *note_start = mnx_note_id_to_note(span_start);
+        Note *note_end = mnx_note_id_to_note(span_end);
         if (!note_start || !note_end) { // an endpoint was skipped
             LOGW() << "Start note " << span_start << " or end note " << span_end << " not mapped.";
             return;
         }
-        const auto mnx_part_index_for_note = [this](const Note *note) -> std::optional<size_t> {
+        const auto mnx_part_index_for_note = [this](const Note *note) -> loia::Optional<loia::usize> {
             const auto part_it = staff_to_mnx_part_.find(track2staff(note->track()));
             if (part_it == staff_to_mnx_part_.end()) {
-                return std::nullopt;
+                return loia::nullopt;
             }
             return part_it->second;
         };
-        const std::optional<size_t> start_part_index = mnx_part_index_for_note(note_start);
-        const std::optional<size_t> end_part_index = mnx_part_index_for_note(note_end);
+        const loia::Optional<loia::usize> start_part_index = mnx_part_index_for_note(note_start);
+        const loia::Optional<loia::usize> end_part_index = mnx_part_index_for_note(note_end);
         IF_ASSERT_FAILED(start_part_index && end_part_index) {
             LOGE() << "Start note " << span_start << " or end note " << span_end << " belongs to an unmapped staff.";
             return;
@@ -1420,7 +1316,7 @@ void MnxImporter::create_arpeggios(size_t part_index, const model::PartMeasure &
 
         Arpeggio *arpeggio = Factory::create_arpeggio(chord_top);
         arpeggio->set_track(chord_top->track());
-        if constexpr (std::is_same_v<MnxArpeggioType, model::NonArpeggio>) {
+        if constexpr (loia::is_same_v<MnxArpeggioType, model::NonArpeggio>) {
             arpeggio->set_arpeggio_type(ArpeggioType::BRACKET);
         } else {
             arpeggio->set_arpeggio_type(ArpeggioType::NORMAL);
@@ -1454,11 +1350,6 @@ void MnxImporter::create_arpeggios(size_t part_index, const model::PartMeasure &
         }
     }
 }
-
-//---------------------------------------------------------
-//   processSequencePass2
-//   Second pass over a sequence for lyrics, accidentals, slurs, ties, and rest positions.
-//---------------------------------------------------------
 
 void MnxImporter::process_sequence_pass2(const model::Sequence &sequence, const model::Rational &bar_length, Measure *measure) {
     const auto on_event = [&](const model::Event &event, const model::Rational &, const model::Rational &, model::WalkContext &ctx) {
@@ -1510,27 +1401,22 @@ void MnxImporter::process_sequence_pass2(const model::Sequence &sequence, const 
 }
 
 // The measures of a part that measure repeats MuseScore can show (1, 2 or 4 measures) cover.
-static std::vector<bool> measures_under_repeats(const model::Part &part) {
-    std::vector<bool> covered(part.measures.size(), false);
-    for (size_t measure_index = 0; measure_index < part.measures.size(); ++measure_index) {
+static loia::Vec<bool> measures_under_repeats(const model::Part &part) {
+    auto covered = loia::Vec<bool>::filled(part.measures.size(), false);
+    for (loia::usize measure_index = 0; measure_index < part.measures.size(); ++measure_index) {
         const auto &repeat = part.measures[measure_index].measure_repeat;
         if (!repeat || (repeat->number != 1 && repeat->number != 2 && repeat->number != 4)) {
             continue;
         }
-        for (size_t covered_index = measure_index;
-             covered_index < std::min(part.measures.size(), measure_index + static_cast<size_t>(repeat->number)); ++covered_index) {
+        for (loia::usize covered_index = measure_index;
+             covered_index < loia::min(part.measures.size(), measure_index + static_cast<loia::usize>(repeat->number)); ++covered_index) {
             covered[covered_index] = true;
         }
     }
     return covered;
 }
 
-//---------------------------------------------------------
-//   createMeasureRepeats
-//   Create MuseScore measure repeats from MNX measure repeats.
-//---------------------------------------------------------
-
-void MnxImporter::create_measure_repeats(size_t part_index) {
+void MnxImporter::create_measure_repeats(loia::usize part_index) {
     /// @todo Import MeasureRepeat counter, displayNumber, and staffPosition, none of which
     /// has a per-element home in MuseScore. counter is the iteration the player is on, which
     /// MuseScore derives from the repeat's place in the run under score-wide styles.
@@ -1538,7 +1424,7 @@ void MnxImporter::create_measure_repeats(size_t part_index) {
     /// draws it for 2- and 4-bar repeats and gates 1-bar repeats on the score-wide
     /// Sid::oneMeasureRepeatShow1. staffPosition is computed from the staff's middle line.
     const model::Part &mnx_part = root().parts[part_index];
-    for (size_t measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
+    for (loia::usize measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
         const auto &mnx_measure_repeat = mnx_part.measures[measure_index].measure_repeat;
         if (!mnx_measure_repeat) {
             continue;
@@ -1557,7 +1443,7 @@ void MnxImporter::create_measure_repeats(size_t part_index) {
         const int anchor_offset = (num_measures % 2) ? num_measures / 2 : num_measures / 2 - 1;
 
         for (int offset = 0; offset < num_measures; offset++) {
-            Measure *measure = try_mnx_measure_to_measure(measure_index + static_cast<size_t>(offset));
+            Measure *measure = try_mnx_measure_to_measure(measure_index + static_cast<loia::usize>(offset));
             if (!measure) {
                 LOGW() << "Measure repeat in part " << part_index << " at measure " << measure_index
                        << " extends past the end of the score.";
@@ -1584,25 +1470,20 @@ void MnxImporter::create_measure_repeats(size_t part_index) {
     }
 }
 
-//---------------------------------------------------------
-//   importPartMeasures
-//   Import all part measures with two-pass processing.
-//---------------------------------------------------------
-
 void MnxImporter::import_part_measures() {
     lyric_line_usage_.clear();
     part_measure_sequence_tracks_.clear();
     // build_index guarantees each part has one measure per global measure. A measure repeat
     // replaces the content of the measures it covers, so that content is not imported: the
     // repeat would remove chords pass2 still refers to.
-    std::vector<std::vector<bool>> repeated(root().parts.size());
-    for (size_t part_index = 0; part_index < root().parts.size(); ++part_index) {
+    loia::Vec<loia::Vec<bool>> repeated(root().parts.size());
+    for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         repeated[part_index] = measures_under_repeats(root().parts[part_index]);
     }
     // pass1: create ChordRests and clefs
-    for (size_t part_index = 0; part_index < root().parts.size(); ++part_index) {
+    for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
-        for (size_t measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
+        for (loia::usize measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
             Measure *measure = mnx_measure_to_measure(measure_index);
             if (repeated[part_index][measure_index]) {
                 for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
@@ -1618,16 +1499,16 @@ void MnxImporter::import_part_measures() {
     }
     build_lyric_line_verse_map();
     // Measure repeats replace the content pass1 created, so they must follow it.
-    for (size_t part_index = 0; part_index < root().parts.size(); ++part_index) {
+    for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         create_measure_repeats(part_index);
     }
     // pass2: add accidentals, beams, dynamics, ottavas, slurs, and ties
-    for (size_t part_index = 0; part_index < root().parts.size(); ++part_index) {
+    for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
-        for (size_t measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
+        for (loia::usize measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
             const model::PartMeasure &part_measure = mnx_part.measures[measure_index];
             Measure *measure = mnx_measure_to_measure(measure_index);
-            const model::Rational bar_length = model::measure_length(root(), index(), static_cast<std::uint32_t>(measure_index));
+            const model::Rational bar_length = model::measure_length(root(), index(), static_cast<loia::u32>(measure_index));
             create_dynamics(part_index, measure_index, measure);
             create_ottavas(part_index, part_measure, measure);
             if (repeated[part_index][measure_index]) {

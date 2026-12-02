@@ -4,10 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -85,7 +82,7 @@ struct NoteSpan {
 
 std::vector<NoteSpan> collect_note_spans(const MidiTrack &track) {
     std::vector<NoteSpan> spans;
-    std::map<std::pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
+    muse::BTreeMap<std::pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
     for (const auto &[tick, ev] : track.events()) {
         if (ev.type() == ME_NOTEON && ev.velo() > 0) {
             const auto key = std::pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
@@ -457,8 +454,8 @@ TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
-    std::set<uint8_t> note_channels;
-    std::map<uint8_t, std::vector<int>> cc11_values;
+    muse::BTreeSet<uint8_t> note_channels;
+    muse::BTreeMap<uint8_t, std::vector<int>> cc11_values;
     for (const auto &[tick, ev] : mf.tracks()[0].events()) {
         if (ev.type() == ME_NOTEON && ev.velo() > 0) {
             note_channels.insert(ev.channel());

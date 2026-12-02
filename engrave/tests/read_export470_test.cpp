@@ -14,10 +14,28 @@
 
 using namespace read_test;
 
+namespace {
+
+loia::String write470_sibling(loia::StrView name) { return engrave::fs::join(engrave::fs::parent_path(write470_fixture()), name); }
+
+struct StringXmlWriter : pugi::xml_writer {
+    loia::StrBuf out;
+
+    void write(const void *data, std::size_t size) override { out.append(static_cast<const char *>(data), size); }
+};
+
+loia::String save_xml(const pugi::xml_document &doc) {
+    StringXmlWriter writer;
+    doc.save(writer);
+    return writer.out.take();
+}
+
+} // namespace
+
 struct WarningIdentity : testing::TestWithParam<loia::Optional<engrave::ExportWarningObject>> {};
 
 TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
+    auto document = open_path(write470_sibling("excerpts.mscx"));
     ASSERT_TRUE(document);
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
@@ -290,7 +308,7 @@ TEST(Export470, ConvertsPageLocksWithStableObjectWarnings) {
 }
 
 TEST(Export470, RefusesANonNeutralFiveOnlyStyle) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
+    auto document = open_path(write470_sibling("ties.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     const auto score_id = engrave::from_engine(master.eid());
@@ -380,7 +398,7 @@ TEST(Export470, PreservesBlankGrandStaffPiano) {
 }
 
 TEST(Export470, PreservesPairedSharpPitchEditInBothFormats) {
-    auto source = read_text(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
+    auto source = read_text(write470_sibling("ties.mscx"));
     for (std::size_t pos = 0; (pos = source.find("<pitch>60</pitch>", pos)) != std::string::npos; ++pos)
         source.replace(pos, std::string_view("<pitch>60</pitch>").size(), "<pitch>71</pitch>");
     for (std::size_t pos = 0; (pos = source.find("<tpc>14</tpc>", pos)) != std::string::npos; ++pos)
@@ -463,7 +481,7 @@ TEST(Export470, PreservesCommonNotationAndHarmonyCases) {
 }
 
 TEST(Export470, NamesAnEmbeddedExcerptInStyleRefusal) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
+    auto document = open_path(write470_sibling("excerpts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *excerpt = master.excerpts().front()->excerpt_score();
@@ -480,7 +498,7 @@ TEST(Export470, NamesAnEmbeddedExcerptInStyleRefusal) {
 TEST(Export470, RefusesFiveOnlyTremolos) {
     for (const auto *subtype : {"r128", "r256", "c128", "c256", "c16"}) {
         SCOPED_TRACE(subtype);
-        auto source = read_text(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
+        auto source = read_text(write470_sibling("ties.mscx"));
         const std::string tag = subtype[0] == 'r' ? "TremoloSingleChord" : "TremoloTwoChord";
         const bool authored_direction = std::string_view(subtype) == "c16";
         source.replace(source.find("version=\"4.70\""), std::string_view("version=\"4.70\"").size(), "version=\"5.00\"");
@@ -503,7 +521,7 @@ TEST(Export470, RefusesFiveOnlyTremolos) {
 }
 
 TEST(Export470, StaveLabelsSurviveDefaultExportAndReopen) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "stave_labels.source.mscx");
+    auto document = open_path(write470_sibling("stave_labels.source.mscx"));
     ASSERT_TRUE(document);
     for (int pass = 0; pass < 2; ++pass) {
         auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
@@ -528,7 +546,7 @@ TEST(Export470, StaveLabelsSurviveDefaultExportAndReopen) {
 }
 
 TEST(Export470, PitchEditsKeepPairedTiesAndRefuseOneEnd) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
+    auto document = open_path(write470_sibling("ties.mscx"));
     ASSERT_TRUE(document);
     const auto first = engrave::element_id_from_string("G_G");
     const auto last = engrave::element_id_from_string("J_J");
@@ -547,7 +565,7 @@ TEST(Export470, PitchEditsKeepPairedTiesAndRefuseOneEnd) {
 
 TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
     for (auto name : {"ties", "ties_paired_edit", "spanners", "brackets"}) {
-        auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / (std::string(name) + ".mscx"));
+        auto document = open_path(write470_sibling(loia::format("{}.mscx", name)));
         ASSERT_TRUE(document);
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (!result)
@@ -555,7 +573,7 @@ TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
         ASSERT_TRUE(result) << result.error().message.c_str();
         EXPECT_TRUE(result->warnings.empty());
     }
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties_mismatched.mscx");
+    auto document = open_path(write470_sibling("ties_mismatched.mscx"));
     ASSERT_TRUE(document);
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
@@ -565,7 +583,7 @@ TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
 }
 
 TEST(Export470, HiddenPartTiesAreRefusedInBothFormats) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "ties_hidden.mscx");
+    auto document = open_path(write470_sibling("ties_hidden.mscx"));
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
@@ -606,7 +624,7 @@ INSTANTIATE_TEST_SUITE_P(
                     engrave::ExportWarningObject{"tie", "locator:score:0/measure:0/tick:0/track:0/note:0/tieFor/extra"}));
 
 TEST(Export470, MissingTieIdNamesTheStartNote) {
-    auto source = read_text(std::filesystem::path(write470_fixture()).parent_path() / "ties_mismatched.mscx");
+    auto source = read_text(write470_sibling("ties_mismatched.mscx"));
     source.erase(source.find("<eid>H_H</eid>"), std::string("<eid>H_H</eid>").size());
     auto document = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
     ASSERT_TRUE(document);
@@ -632,7 +650,7 @@ TEST(Export470, MissingTieIdNamesTheStartNote) {
 }
 
 TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
+    auto document = open_path(write470_sibling("excerpts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     std::vector<mu::engraving::Tie *> ties;
@@ -664,7 +682,7 @@ TEST(Export470, HiddenExcerptAndMasterStavesAreBothChecked) {
 }
 
 TEST(Export470, EnabledFluteGroupingIsWarnedAndReopensDisabled) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "four_flutes.mscx");
+    auto document = open_path(write470_sibling("four_flutes.mscx"));
     ASSERT_TRUE(document);
     ASSERT_TRUE(master_of(**document).style().style_b(mu::engraving::Sid::WINDS_NAME_BY_GROUP));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
@@ -845,7 +863,7 @@ TEST(Export470, DropsAnInactiveJianpuTonic) {
 // An excerpt keeps its own style. Its Jianpu keys are inactive without a Jianpu
 // staff in that excerpt, and active, so refused, with one.
 TEST(Export470, ExcerptJianpuStyleFollowsTheExcerptStaves) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
+    auto document = open_path(write470_sibling("excerpts.mscx"));
     ASSERT_TRUE(document);
     const engrave::ExportOptions options{.format = engrave::Format::MSCX, .native_version = "4.70"};
     const auto before = (*document)->export_score_with_warnings(options);
@@ -881,14 +899,14 @@ TEST(Export470, RefusesJianpuNumberTextStyleReferences) {
         if (at == std::string::npos) throw std::runtime_error("fixture lacks " + std::string(from));
         return text.replace(at, from.size(), to);
     };
-    const auto five_00 = [&](const std::filesystem::path &path) {
+    const auto five_00 = [&](loia::StrView path) {
         return replace(read_text(path), "<museScore version=\"4.70\">", "<museScore version=\"5.00\">");
     };
     const auto staff_text = [](std::string_view style) {
         return to_std_string(loia::format("<StaffText><eid>ST_ST</eid><style>{}</style><text>1=C</text></StaffText>", style));
     };
     const auto minimal = five_00(write470_fixture());
-    const auto excerpts = five_00(std::filesystem::path(write470_fixture()).parent_path() / "excerpts.mscx");
+    const auto excerpts = five_00(write470_sibling("excerpts.mscx"));
     const auto excerpt_text = [&](std::string_view style) {
         std::string text = excerpts;
         return text.insert(text.find("<Chord>", text.find("<eid>v_v</eid>")), staff_text(style));
@@ -956,7 +974,7 @@ TEST(Export470, RefusesJianpuNumberTextStyleReferences) {
 }
 
 TEST(Export470, DropsAuthoredStaveSharingMapsAndGeneratedIndicators) {
-    auto source = read_text(std::filesystem::path(write470_fixture()).parent_path() / "shared_parts.source.mscx");
+    auto source = read_text(write470_sibling("shared_parts.source.mscx"));
     const auto shared = source.find("</SharedPart>");
     ASSERT_NE(shared, std::string::npos);
     source.insert(shared, R"(<StaveSharingState tick="0/1"><trackMap origin="4" shared="0"/></StaveSharingState>)"
@@ -987,7 +1005,7 @@ TEST(Export470, DropsAuthoredStaveSharingMapsAndGeneratedIndicators) {
 }
 
 TEST(Export470, PartNumericIdsSurviveButPartEidsHaveNoLegacyField) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "shared_parts.source.mscx");
+    auto document = open_path(write470_sibling("shared_parts.source.mscx"));
     ASSERT_TRUE(document);
     auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(result);
@@ -1017,8 +1035,8 @@ bool parse_export(pugi::xml_document &xml, const engrave::ExportOutput &result) 
 } // namespace
 
 TEST(Export470, CombinesDuplicateGhostNoteGroupsAndRebasesBothLinks) {
-    const auto corpus = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden";
-    auto document = open_path(corpus / "ghost_note.mscx");
+    const auto corpus = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden");
+    auto document = open_path(engrave::fs::join(corpus, "ghost_note.mscx"));
     ASSERT_TRUE(document);
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(result) << result.error().message.c_str();
@@ -1154,8 +1172,7 @@ TEST(Export470, ResolvesPercussionParenthesesAndFullTieEndpoints) {
     using namespace mu::engraving;
     for (const bool incoming : {false, true}) {
         SCOPED_TRACE(incoming);
-        auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() /
-                                  (incoming ? "percussion_paren_incoming_tie.mscx" : "percussion_paren_outgoing_tie.mscx"));
+        auto document = open_path(write470_sibling(incoming ? "percussion_paren_incoming_tie.mscx" : "percussion_paren_outgoing_tie.mscx"));
         ASSERT_TRUE(document);
         const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();
@@ -1389,7 +1406,7 @@ TEST(Export470, HiddenDifferentCustomNameSeparatesSameInstrumentGroups) {
 }
 
 TEST(Export470, PreservesUserAndCourtesyAccidentalsAcrossATie) {
-    auto source = read_text(std::filesystem::path(write470_fixture()).parent_path() / "ties.mscx");
+    auto source = read_text(write470_sibling("ties.mscx"));
     for (const auto &[id, accidental] :
          std::array{std::pair{"G_G", "<Accidental><role>1</role><subtype>sharp</subtype></Accidental>"},
                     std::pair{"J_J", "<Accidental><role>1</role><subtype>sharp</subtype><bracket>1</bracket></Accidental>"}}) {
@@ -1439,12 +1456,11 @@ void use_full_staff_in_lower_excerpt(pugi::xml_node master) {
 
 TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
     pugi::xml_document xml;
-    ASSERT_TRUE(xml.load_string(read_text(std::filesystem::path(write470_fixture()).parent_path() / "attached_tracklists.mscx").c_str()));
+    ASSERT_TRUE(xml.load_string(read_text(write470_sibling("attached_tracklists.mscx")).c_str()));
     // The upper excerpt's positional staff ID permits the subset mapping.
     use_full_staff_in_lower_excerpt(xml.child("museScore").child("Score"));
-    std::ostringstream source;
-    xml.save(source);
-    auto document = g_engine->open(as_bytes(source.str()));
+    const loia::String source = save_xml(xml);
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
@@ -1471,7 +1487,7 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
 }
 
 TEST(Export470, RefusesEmbeddedTracklistThatLegacyReaderRebuildsWithWrongStaff) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "attached_tracklists.mscx");
+    auto document = open_path(write470_sibling("attached_tracklists.mscx"));
     ASSERT_TRUE(document);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
@@ -1486,7 +1502,7 @@ TEST(Export470, RefusesEmbeddedTracklistThatLegacyReaderRebuildsWithWrongStaff) 
 }
 
 TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
+    auto document = open_path(write470_sibling("custom_chordlist.mscx"));
     ASSERT_TRUE(document);
     const auto current = (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "5.00"});
     ASSERT_TRUE(current) << current.error().message.c_str();
@@ -1555,7 +1571,7 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
 }
 
 TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
+    auto document = open_path(write470_sibling("custom_chordlist.mscx"));
     ASSERT_TRUE(document);
     using namespace mu::engraving;
     auto &list = *master_of(**document).chord_list();
@@ -1581,7 +1597,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
 }
 
 TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
+    auto document = open_path(write470_sibling("custom_chordlist.mscx"));
     ASSERT_TRUE(document);
     const auto export_archive = [&] {
         return (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
@@ -1601,9 +1617,7 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
         ASSERT_TRUE(xml.load_buffer(original.const_data(), original.size()));
         const auto omission = xml.select_node(xpath).node();
         ASSERT_TRUE(omission.parent().remove_child(omission));
-        std::ostringstream stream;
-        xml.save(stream);
-        const auto source = stream.str();
+        const loia::String source = save_xml(xml);
         muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(source.data()), source.size());
         auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
         auto &list = *master_of(**document).chord_list();
@@ -1628,16 +1642,15 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
 
 TEST(Export470, RetainsCustomChordFontsAndSymbolsWithoutDescriptions) {
     pugi::xml_document xml;
-    ASSERT_TRUE(xml.load_string(read_text(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx").c_str()));
+    ASSERT_TRUE(xml.load_string(read_text(write470_sibling("custom_chordlist.mscx")).c_str()));
     const auto score = xml.child("museScore").child("Score");
     auto chords = score.child("Style").child("ChordList");
     chords.remove_children();
     constexpr std::string_view font = R"(<font family="Edwin"><sym name="diamond" value="◇"/></font>)";
     ASSERT_TRUE(chords.append_buffer(font.data(), font.size()));
     score.child("Staff").child("Measure").child("voice").remove_child("Harmony");
-    std::ostringstream source;
-    xml.save(source);
-    auto document = g_engine->open(as_bytes(source.str()));
+    const loia::String source = save_xml(xml);
+    auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
     ASSERT_TRUE(master_of(**document).chord_list()->empty());
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
@@ -1655,7 +1668,7 @@ TEST(Export470, RetainsCustomChordFontsAndSymbolsWithoutDescriptions) {
 }
 
 TEST(Export470, RefusesCustomChordActionsThatCannotBeSerialized) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "custom_chordlist.mscx");
+    auto document = open_path(write470_sibling("custom_chordlist.mscx"));
     ASSERT_TRUE(document);
     using namespace mu::engraving;
     auto &description = *master_of(**document).chord_list()->at(801);
@@ -1722,12 +1735,12 @@ TEST(Export470, StripsDormantChordLineControlsAndRefusesActiveOffsets) {
 }
 
 TEST(Export470, RefusesActiveHarmonyAndMeasureRepeatFields) {
-    const auto corpus = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden";
+    const auto corpus = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden");
     for (const auto &[parent, field] :
          std::array{std::pair{"Harmony", "excludeVerticalAlign"}, std::pair{"MeasureRepeat", "measureRepeatNumberOffset"}}) {
         SCOPED_TRACE(field);
         const bool harmony = std::string_view(parent) == "Harmony";
-        auto source = harmony ? read_text(write470_fixture()) : read_text(corpus / "layout_elements.mscx");
+        auto source = harmony ? read_text(write470_fixture()) : read_text(engrave::fs::join(corpus, "layout_elements.mscx"));
         const auto version = source.find("version=\"4.70\"");
         if (version != std::string::npos) source.replace(version, std::string_view("version=\"4.70\"").size(), "version=\"5.00\"");
         if (harmony) source.insert(source.find("<Chord>"), "<Harmony><harmonyInfo><root>14</root></harmonyInfo></Harmony>");
@@ -1890,7 +1903,7 @@ TEST(Export470, ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints) {
 
 TEST(Export470, UsesInitialStaffTypeForLegacyNoteOrdinals) {
     using namespace mu::engraving;
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "staff_type_change_tie.mscx");
+    auto document = open_path(write470_sibling("staff_type_change_tie.mscx"));
     ASSERT_TRUE(document);
     const auto &source = master_of(**document);
     const auto *staff = source.staff(0);
@@ -1958,7 +1971,7 @@ TEST(Export470, PreservesSpatiumDependentPedalTextOverride) {
 }
 
 TEST(Export470, RejectsMismatchedNoteConnectorEndpoints) {
-    auto document = open_path(std::filesystem::path(write470_fixture()).parent_path() / "staff_type_change_tie.mscx");
+    auto document = open_path(write470_sibling("staff_type_change_tie.mscx"));
     ASSERT_TRUE(document);
     const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(native) << native.error().message.c_str();
@@ -2044,7 +2057,7 @@ TEST(Export470, PreservesCursorForInteriorMovesAndCreatesAnEmptyVoiceAnchor) {
 }
 
 TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {
-    const auto path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden/bend.gp";
+    const auto path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/bend.gp");
     auto document = open_path(path);
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
@@ -2074,7 +2087,7 @@ TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {
 TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     using namespace mu::engraving;
     pugi::xml_document source;
-    const auto fixture = read_text(std::filesystem::path(write470_fixture()).parent_path() / "attached_tracklists.mscx");
+    const auto fixture = read_text(write470_sibling("attached_tracklists.mscx"));
     ASSERT_TRUE(source.load_buffer(fixture.data(), fixture.size()));
     auto master = source.child("museScore").child("Score");
     use_full_staff_in_lower_excerpt(master);
@@ -2093,9 +2106,8 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
            <Pedal><eid>O_O</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
     ASSERT_TRUE(excerpt.append_child("SpannerMap")
                     .append_buffer(excerpt_spanners.data(), excerpt_spanners.size(), pugi::parse_default | pugi::parse_fragment));
-    std::ostringstream serialized;
-    source.save(serialized);
-    auto document = g_engine->open(as_bytes(serialized.str()));
+    const loia::String serialized = save_xml(source);
+    auto document = g_engine->open(as_bytes(serialized));
     ASSERT_TRUE(document) << document.error().message.c_str();
     const auto find = [](const MasterScore &score, std::string_view id) {
         return score.eid_register()->item_from_eid(EID::from_std_string(id));
@@ -2210,11 +2222,11 @@ TEST(Export470, PadsSparseLineSegmentsWithTheirDomSubtypes) {
 
 TEST(Export470, RetainsGoldenLineFamiliesAndInlineLaissezVib) {
     using namespace mu::engraving;
-    const auto corpus = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "tests/data/inputs/golden";
+    const auto corpus = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden");
     for (const auto &[file, tag] : std::array{std::pair{"layout_elements.mscx", "Glissando"}, std::pair{"coverage.musicxml", "LaissezVib"},
                                               std::pair{"repeat_with_2_voltas.mscx", "Volta"}}) {
         SCOPED_TRACE(file);
-        auto document = open_path(corpus / file);
+        auto document = open_path(engrave::fs::join(corpus, file));
         ASSERT_TRUE(document);
         const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(legacy) << legacy.error().message.c_str();

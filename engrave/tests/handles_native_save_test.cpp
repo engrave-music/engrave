@@ -52,20 +52,21 @@ TEST(NativeSave, S14StemOverridesSurviveSuppressionSaveAndCheckpoint) {
 }
 
 TEST(NativeSave, ColdEqualsWarm) {
-    std::vector<std::filesystem::path> inputs;
-    for (const auto &entry : std::filesystem::directory_iterator(g_source_root / "tests/data/inputs/golden")) {
-        if (written_by_engine(entry.path()) || entry.path().filename() == "created.json") inputs.push_back(entry.path());
+    std::vector<loia::String> inputs;
+    const auto entries = engrave::fs::list_directory(engrave::fs::join(g_source_root, "tests/data/inputs/golden"));
+    ASSERT_TRUE(entries);
+    for (const auto &entry : *entries) {
+        if (written_by_engine(entry.path) || entry.name == "created.json") inputs.push_back(entry.path);
     }
     for (const auto name :
          {"evening.musicxml", "mmr-boundary.mscx", "segment-purity.mscx", "segment-range.mscx", "stave-sharing.mscx",
           "stave-sharing-voices.mscx", "stave-sharing-mmr.mscx", "native-save-overrides.mscx", "native-save-overrides-460.mscx"})
-        inputs.push_back(g_source_root / "tests/data/inputs" / name);
-    std::ranges::sort(inputs);
+        inputs.push_back(engrave::fs::join(g_source_root, "tests/data/inputs", name));
+    std::sort(inputs.begin(), inputs.end());
     for (const auto &path : inputs) {
-        SCOPED_TRACE(path.filename().string());
-        const auto u8 = path.generic_u8string();
-        auto opened = path.extension() == ".json" ? g_engine->open(as_bytes(composition_input())) :
-                                                    g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        const loia::StrView fname = engrave::fs::filename(path);
+        SCOPED_TRACE(std::string(fname.data(), fname.size()));
+        auto opened = engrave::fs::extension(path) == ".json" ? g_engine->open(as_bytes(composition_input())) : g_engine->open(path);
         ASSERT_TRUE(opened) << opened.error().message.c_str();
         auto &document = **opened;
         auto &master = master_of(document);
@@ -95,7 +96,7 @@ TEST(NativeSave, ColdEqualsWarm) {
 
 TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/fbox.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
     xml.insert(xml.find("<Division>"), "<Style><displayCapoChords>2</displayCapoChords><capoPosition>0</capoPosition></Style>");
     xml.replace(xml.find("<frets>4</frets>"), 16, "<frets>7</frets><visible>0</visible>");
     auto document = open_text(xml);
@@ -129,7 +130,7 @@ TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
 
 TEST(NativeSave, S13HiddenFBoxHarmonyDoesNotPaintItsOldLabel) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *box = to_f_box(master.first());
@@ -158,7 +159,7 @@ TEST(NativeSave, S13HiddenFBoxHarmonyDoesNotPaintItsOldLabel) {
 TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
     using namespace mu::engraving;
     for (bool type_first : {false, true}) {
-        auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
+        auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
         ASSERT_TRUE(document);
         auto &master = master_of(**document);
         const engrave::Address at =
@@ -204,7 +205,7 @@ TEST(NativeSave, S13EmptyHarmonyCreationIsRejectedBeforePublication) {
     cases.push_back(Props::of(Prop{"text", loia::String("()")}));
     cases.push_back(Props::of(Prop{"text", loia::String("|")}));
     for (const Props &props : cases) {
-        auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
+        auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
         ASSERT_TRUE(document);
         auto &master = master_of(**document);
         const auto before = native_captures(**document);
@@ -224,7 +225,7 @@ TEST(NativeSave, S13EmptyHarmonyCreationIsRejectedBeforePublication) {
 
 TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/fbox.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     ASSERT_TRUE(master.first()->is_f_box());
@@ -268,7 +269,7 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
 
 TEST(NativeSave, S13KeepsAuthoredOffsetAndGraceOrderCold) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/layout-scratch.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/layout-scratch.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     Chord *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
@@ -308,7 +309,7 @@ TEST(NativeSave, S13TwoRendersPreserveSourceBytes) {
     for (const auto name :
          {"harmony-display.mscx", "fbox.mscx", "golden/layout_elements.mscx", "golden/tab_grace_prebend.mscx", "layout-scratch.mscx"}) {
         SCOPED_TRACE(name);
-        auto document = open_path(g_source_root / "tests/data/inputs" / name);
+        auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs", name));
         ASSERT_TRUE(document);
         const auto before = native_captures(**document);
         expect_no_layout(master_of(**document));
@@ -384,7 +385,7 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
     for (const auto version : {"4.60", "5.00"}) {
         SCOPED_TRACE(version);
         const auto fixture = std::string_view(version) == "4.60" ? "native-save-overrides-460.mscx" : "native-save-overrides.mscx";
-        auto input = read_text(g_source_root / "tests/data/inputs" / fixture);
+        auto input = read_text(engrave::fs::join(g_source_root, "tests/data/inputs", fixture));
         auto document = open_text(input);
         ASSERT_TRUE(document);
         const auto check = [](MasterScore &master) {
@@ -477,7 +478,7 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
 TEST(NativeSave, AuthoredHoldWidthReachesDrawingAfterRecreation) {
     using namespace mu::engraving;
     for (const auto &[width, stroke] : {std::pair{"0.35", "28.937008"}, std::pair{"2.0", "165.354331"}}) {
-        auto input = read_text(g_source_root / "tests/data/inputs/native-save-overrides.mscx");
+        auto input = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/native-save-overrides.mscx"));
         input.replace(input.find("<lineWidth>0.35</lineWidth>"), 27, std::string("<lineWidth>") + width + "</lineWidth>");
         size_t pos = 0;
         while ((pos = input.find("<play>0</play>", pos)) != std::string::npos) input.replace(pos, 14, "<play>1</play>");
@@ -548,7 +549,7 @@ TEST(NativeSave, EmptyTupletChordWritesRestWithoutCreatingSourceObjects) {
 
 TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
 
     struct Probe : EngravingItem {
@@ -573,7 +574,7 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
 
 TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/segment-purity.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
 
@@ -614,7 +615,7 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
 }
 
 TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
-    auto document = open_path(g_source_root / "engrave/tests/data/write470/excerpts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "engrave/tests/data/write470/excerpts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     const auto check = [](MasterScore &score, bool standalone) {
@@ -658,7 +659,7 @@ TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
 
 TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto note = engrave::resolve(master, *engrave::element_id_from_string("NB_NB"));
@@ -724,7 +725,7 @@ TEST(NativeSave, EditsAndMmrTogglesSaveBeforeRendering) {
     ASSERT_TRUE(original && original->object->is_note());
     EXPECT_EQ(to_note(original->object)->pitch(), 71);
     check();
-    auto mmr_document = open_path(g_source_root / "tests/data/inputs/mmr-boundary.mscx");
+    auto mmr_document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
     ASSERT_TRUE(mmr_document);
     for (bool enabled : {false, true, false, true}) {
         auto &mmr = master_of(**mmr_document);

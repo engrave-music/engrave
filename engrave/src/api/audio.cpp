@@ -51,8 +51,6 @@ using mu::engraving::MasterScore;
 
 constexpr loia::usize audio_chunk_bytes = 1 << 20;
 
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
-
 loia::Optional<music::EngineAudioFormat> engine_format(AudioFormat format) {
     switch (format) {
         case AudioFormat::WAV: return music::EngineAudioFormat::WAV;

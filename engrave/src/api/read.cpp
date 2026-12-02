@@ -6,7 +6,6 @@
 
 #include <cmath>
 #include <limits>
-#include <string>
 #include <variant>
 
 #include <loia/algo.h>
@@ -71,8 +70,6 @@ using mu::engraving::Staff;
 using mu::engraving::StaffGroup;
 using mu::engraving::StaffType;
 
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
-
 // Ticks per whole note: the engine divides a quarter note into Constants::DIVISION.
 constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
 
@@ -91,8 +88,6 @@ Fraction musical_time(mu::engraving::Fraction value) {
 }
 
 loia::String plain_text(const muse::String &text) { return text.to_loia_string(); }
-
-// --- properties -----------------------------------------------------------
 
 PropertyRead read_property(const EngravingObject &object, Pid pid) {
     const mu::engraving::PType type = mu::engraving::property_type(pid);
@@ -136,8 +131,6 @@ Result<loia::Vec<Pid>> named_pids(const loia::Vec<loia::String> &names) {
 }
 
 bool has_property(const loia::Vec<Pid> &pids, Pid pid) { return loia::find(pids.begin(), pids.end(), pid) != pids.end(); }
-
-// --- where an element is --------------------------------------------------
 
 int score_index(MasterScore &master, const Score *score) {
     int index = 0;
@@ -266,8 +259,6 @@ loia::Optional<LayoutBox> box_of(const EngravingItem &source, const Score &score
     return LayoutBox{static_cast<loia::i32>(index), box.x(), box.y(), box.width(), box.height()};
 }
 
-// --- the outline ----------------------------------------------------------
-
 loia::StrView staff_group(StaffGroup group) {
     switch (group) {
         case StaffGroup::STANDARD: return "pitched";
@@ -385,8 +376,6 @@ void fill_excerpts(Outline &outline, MasterScore &master, loia::u64 revision, lo
         outline.excerpts.push_back(loia::move(info));
     }
 }
-
-// --- the query ------------------------------------------------------------
 
 // The measure window a query asks for, as a half-open index range.
 struct MeasureWindow {

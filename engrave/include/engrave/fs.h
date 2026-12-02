@@ -8,7 +8,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace engrave::fs {
@@ -21,7 +21,7 @@ struct Error {
 template <typename T>
 using Result = loia::Expected<T, Error>;
 
-enum class FileType : loia::u8 {
+enum struct FileType : loia::u8 {
     NONE,
     NOT_FOUND,
     REGULAR,
@@ -52,7 +52,7 @@ struct DirEntry {
     FileType symlink_type = FileType::NONE;
 };
 
-enum class OpenMode : loia::u8 {
+enum struct OpenMode : loia::u8 {
     READ,
     WRITE_TRUNCATE,
     WRITE_APPEND,

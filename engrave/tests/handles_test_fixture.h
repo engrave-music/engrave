@@ -15,8 +15,6 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -111,6 +109,7 @@
 #include "global/io/buffer.h"
 #include "global/serialization/zipreader.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace handles_test {
 
@@ -143,10 +142,10 @@ using mu::engraving::Segment;
 using mu::engraving::SegmentType;
 
 using mu::engraving::Staff;
-extern std::filesystem::path g_assets;
-extern std::filesystem::path g_inventory;
-extern std::filesystem::path g_source_root;
-extern std::vector<std::filesystem::path> g_corpus;
+extern loia::String g_assets;
+extern loia::String g_inventory;
+extern loia::String g_source_root;
+extern std::vector<loia::String> g_corpus;
 extern std::vector<std::string> g_engine_args;
 extern std::string g_program;
 extern bool g_deterministic;
@@ -157,7 +156,7 @@ inline std::string to_std(loia::StrView text) { return std::string(text.data(), 
 
 inline std::string to_std(const loia::String &text) { return std::string(text.data(), text.size()); }
 
-std::string read_text(const std::filesystem::path &path);
+std::string read_text(loia::StrView path);
 loia::Span<const loia::u8> as_bytes(std::string_view text);
 std::string text_of(const loia::Vec<loia::u8> &bytes);
 
@@ -210,7 +209,7 @@ void commit(MasterScore &master, const Function &function) {
     command.commit();
 }
 
-loia::Optional<loia::Box<engrave::Document>> open_path(const std::filesystem::path &path);
+loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 loia::Optional<loia::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options = {});
 std::string export_mscz(engrave::Document &document);
 muse::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes);
@@ -221,10 +220,10 @@ std::string export_mscx(engrave::Document &document, int excerpt_id = -1);
 loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document);
 
 /// A corpus file with one of these extensions (any, when none is given).
-std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions);
+loia::String corpus_file(std::initializer_list<loia::StrView> extensions);
 /// Whether the corpus file is one the engine writes itself, rather than an import that
 /// brings its own layout quirks.
-bool written_by_engine(const std::filesystem::path &path);
+bool written_by_engine(loia::StrView path);
 // Translate the historical composition input, including its part/instrument metadata.
 std::string composition_input();
 std::vector<Score *> native_scores(MasterScore &master);
@@ -285,7 +284,7 @@ std::string with_eid(std::string text, std::size_t index, std::string_view value
 /// The text with every id `from` renamed to `to`, which gives two elements one id.
 std::string with_copied_id(std::string text, std::string_view from, std::string_view to);
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.
-std::filesystem::path corpus_mscx(std::string_view tag);
+loia::String corpus_mscx(std::string_view tag);
 /// The id texts of a corpus file, with the type of the element each names.
 muse::BTreeMap<std::string, std::string> id_types(const std::string &text);
 bool warned_about(engrave::Document &document, std::string_view text);
@@ -293,8 +292,5 @@ bool warned_about(engrave::Document &document, std::string_view text);
 /// Whether the crafted text gives the reader a duplicate to repair.
 bool reader_sees_duplicate(const std::string &text);
 void expect_repaired(const std::string &text);
-
-bool looks_like_score(const std::filesystem::path &path);
-void collect(const std::filesystem::path &path);
 
 } // namespace handles_test

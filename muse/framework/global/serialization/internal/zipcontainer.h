@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_ZIPCONTAINER_H
-#define MUSE_GLOBAL_ZIPCONTAINER_H
+#pragma once
 
 #include <ctime>
 #include <string>
@@ -81,5 +80,3 @@ private:
     loia::Box<Impl> p;
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_ZIPCONTAINER_H

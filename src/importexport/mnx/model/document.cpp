@@ -7,34 +7,29 @@
 
 namespace mu::iex::mnxio::model {
 
-std::expected<Root, ReadError> read_document(std::string_view text) {
-    std::size_t skipped = 0;
+loia::Expected<Root, ReadError> read_document(loia::StrView text) {
+    loia::usize skipped = 0;
     if (text.starts_with("\xEF\xBB\xBF")) {
         text.remove_prefix(3);
         skipped = 3;
     }
-    const loia::StrView view(text.data(), text.size());
-    auto parsed = loia::from_json<Root>(view, {.allow_bom = false, .max_depth = 256, .validate_utf8 = true});
+    auto parsed = loia::from_json<Root>(text, {.allow_bom = false, .max_depth = 256, .validate_utf8 = true});
     if (!parsed) {
-        const loia::String msg = loia::format_json_error(parsed.error(), view);
-        return std::unexpected(ReadError{std::string(msg.data(), msg.size()), skipped + parsed.error().offset});
+        return loia::Unexpected(ReadError{loia::format_json_error(parsed.error(), text), skipped + parsed.error().offset});
     }
-    return std::move(*parsed);
+    return loia::move(*parsed);
 }
 
-std::string write_document(const Root &root) {
-    const loia::String json = loia::to_json(root);
-    return std::string(json.data(), json.size());
-}
+loia::String write_document(const Root &root) { return loia::to_json(root); }
 
-std::expected<Document, LoadError> load_document(std::string_view text, const IndexOptions &options) {
+loia::Expected<Document, LoadError> load_document(loia::StrView text, const IndexOptions &options) {
     auto root = read_document(text);
-    if (!root) return std::unexpected(LoadError{std::move(root.error().message)});
+    if (!root) return loia::Unexpected(LoadError{loia::move(root.error().message)});
     auto indexed = build_index(*root, options);
     if (!indexed) {
-        constexpr std::size_t shown = 20;
+        constexpr loia::usize shown = 20;
         loia::StrBuf message;
-        std::size_t errors = 0;
+        loia::usize errors = 0;
         for (const auto &diagnostic : indexed.error()) {
             if (diagnostic.severity != Severity::ERROR) continue;
             if (errors++ < shown) {
@@ -42,11 +37,10 @@ std::expected<Document, LoadError> load_document(std::string_view text, const In
             }
         }
         if (errors > shown) loia::format_to(message, "\n(and {} more errors)", errors - shown);
-        const loia::StrView view = message.view();
-        return std::unexpected(LoadError{std::string(view.data(), view.size())});
+        return loia::Unexpected(LoadError{message.take()});
     }
     // The index points into the vectors of `root`, whose buffers survive these moves.
-    return Document{std::move(*root), std::move(indexed->index), std::move(indexed->warnings)};
+    return Document{loia::move(*root), loia::move(indexed->index), loia::move(indexed->warnings)};
 }
 
 } // namespace mu::iex::mnxio::model

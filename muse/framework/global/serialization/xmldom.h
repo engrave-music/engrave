@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_XMLDOM_H
-#define MUSE_GLOBAL_XMLDOM_H
+#pragma once
 
 #include <memory>
 
@@ -122,5 +121,3 @@ private:
     std::shared_ptr<XmlDomImplData> xml_ = nullptr;
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_XMLDOM_H

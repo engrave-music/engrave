@@ -18,9 +18,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -147,13 +144,12 @@ loia::Vec<loia::u8> with_lf_newlines(const loia::Vec<loia::u8> &data) {
 }
 
 music::Json load_goldens() {
-    std::filesystem::path path = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests" / golden_file_name;
+    loia::String path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests", golden_file_name);
     const char *env = std::getenv("ENGRAVE_RENDER_GOLDENS");
-    if (env) path = std::filesystem::u8path(env);
-    std::ifstream file(path, std::ios::binary);
-    if (!file) throw std::runtime_error("cannot read the render goldens in '" + path.string() + "'");
-    const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-    auto goldens = music::parse_sorted_json(text);
+    if (env) path = env;
+    const auto text = engrave::fs::read_file_string(path);
+    if (!text) throw std::runtime_error("cannot read the render goldens in '" + std::string(path.data(), path.size()) + "'");
+    auto goldens = music::parse_sorted_json(*text);
     if (!goldens) throw std::runtime_error("the render goldens are not JSON");
     return loia::move(*goldens);
 }

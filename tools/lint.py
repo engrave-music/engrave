@@ -37,17 +37,6 @@ def parse_args() -> argparse.Namespace:
         default=[Path(".")],
         help="files or directories to check (defaults to the whole engine)",
     )
-    parser.add_argument(
-        "--fix",
-        action="store_true",
-        help="automatically apply lint fixes where available",
-    )
-    parser.add_argument(
-        "--backend",
-        choices=("auto", "clice", "clang-tidy"),
-        default="auto",
-        help="accepted for compatibility; engine checking always uses clang-tidy",
-    )
     parser.add_argument("--engine-root", type=Path, default=ENGINE_ROOT, help="engine checkout")
     parser.add_argument("--engine", action="store_true", help="accepted for compatibility; always the engine")
     parser.add_argument(
@@ -138,14 +127,6 @@ def worker_count(jobs: int) -> int:
 
 
 def lint_engine(args: argparse.Namespace, repo_root: Path) -> int:
-    if args.fix:
-        raise ValueError("--fix is unsupported with --engine; shared headers require coordinated fixes")
-    if args.backend == "clice":
-        print(
-            "lint: clice lint checks a whole compilation database and cannot be restricted to the "
-            "engine's translation units; using clang-tidy",
-            file=sys.stderr,
-        )
     engine_root = args.engine_root.resolve()
     files = {path.resolve() for path in engine_files(args.paths, engine_root)}
     database_path, database = compile_database(repo_root)
@@ -230,7 +211,6 @@ def lint_engine(args: argparse.Namespace, repo_root: Path) -> int:
 
 def main() -> int:
     args = parse_args()
-    args.engine = True
     repo_root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 
     try:

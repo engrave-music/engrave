@@ -43,7 +43,7 @@ using namespace mu::engraving;
 
 namespace {
 
-std::filesystem::path jianpu_fixture() { return g_source_root / "tests/data/inputs/jianpu-beam.mscx"; }
+loia::String jianpu_fixture() { return engrave::fs::join(g_source_root, "tests/data/inputs/jianpu-beam.mscx"); }
 
 // The fixture with extra markup before its first chord of the first measure.
 std::string jianpu_source_with(std::string_view before_first_chord) {

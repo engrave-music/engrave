@@ -5,8 +5,6 @@
 //! loia::Vec<FlatMapEntry<K, V>>. Compatible with the sorted-range helpers in global/sortedrange.h
 //! via two-member aggregate destructuring.
 
-#include <cstddef>
-#include <cstdint>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
@@ -14,6 +12,7 @@
 
 #include <loia/algo.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -30,22 +29,29 @@ template <class T>
     requires loia::is_trivially_copyable_v<T>
 using Buf = loia::Vec<T>;
 
-template <class T = std::byte>
-constexpr std::uint32_t checked_grow(std::uint64_t size, std::uint64_t count) {
-    static_assert(loia::is_trivially_copyable_v<T>);
-    constexpr std::uint64_t limit = std::numeric_limits<std::uint32_t>::max();
+namespace detail {
+template <loia::usize ElementSize>
+constexpr loia::u32 checked_total(loia::u64 size, loia::u64 count) {
+    constexpr loia::u64 limit = std::numeric_limits<loia::u32>::max();
     if (size > limit || count > limit - size) {
         throw StoreLimit{};
     }
-    const std::uint64_t total = size + count;
-    if (total > std::numeric_limits<std::size_t>::max() / sizeof(T)) {
+    const loia::u64 total = size + count;
+    if (total > std::numeric_limits<loia::usize>::max() / ElementSize) {
         throw StoreLimit{};
     }
-    return static_cast<std::uint32_t>(total);
+    return static_cast<loia::u32>(total);
+}
+} // namespace detail
+
+template <class T = loia::u8>
+constexpr loia::u32 checked_grow(loia::u64 size, loia::u64 count) {
+    static_assert(loia::is_trivially_copyable_v<T>);
+    return detail::checked_total<sizeof(T)>(size, count);
 }
 
 template <class T>
-void reserve_checked(Buf<T> &buf, std::uint64_t count) {
+void reserve_checked(Buf<T> &buf, loia::u64 count) {
     buf.reserve(checked_grow<T>(0, count));
 }
 
@@ -82,8 +88,8 @@ struct FlatMap {
     using value_type = FlatMapEntry<K, V>;
     using key_compare = Compare;
     using Storage = loia::Vec<value_type>;
-    using size_type = std::size_t;
-    using difference_type = std::ptrdiff_t;
+    using size_type = loia::usize;
+    using difference_type = loia::isize;
     using reference = value_type &;
     using const_reference = const value_type &;
     using pointer = value_type *;
@@ -141,7 +147,7 @@ struct FlatMap {
 
     key_compare key_comp() const { return comp_; }
 
-    void reserve(size_type count) { data_.reserve(check_grow_total(0, count)); }
+    void reserve(size_type count) { data_.reserve(detail::checked_total<sizeof(value_type)>(0, count)); }
 
     iterator lower_bound(const K &key) {
         return loia::lower_bound(data_.begin(), data_.end(), key,
@@ -301,19 +307,7 @@ struct FlatMap {
     bool operator>=(const FlatMap &other) const { return !(*this < other); }
 
 private:
-    static std::uint32_t check_grow_total(std::uint64_t size, std::uint64_t count) {
-        constexpr std::uint64_t limit = std::numeric_limits<std::uint32_t>::max();
-        if (size > limit || count > limit - size) {
-            throw StoreLimit{};
-        }
-        const std::uint64_t total = size + count;
-        if (total > std::numeric_limits<std::size_t>::max() / sizeof(value_type)) {
-            throw StoreLimit{};
-        }
-        return static_cast<std::uint32_t>(total);
-    }
-
-    void check_grow(std::uint64_t count = 1) const { loia::ignore = check_grow_total(data_.size(), count); }
+    void check_grow(loia::u64 count = 1) const { loia::ignore = detail::checked_total<sizeof(value_type)>(data_.size(), count); }
 
     Storage data_;
 #if defined(_MSC_VER)

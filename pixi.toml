@@ -1,6 +1,6 @@
 # Runtime font fixture for standalone engine tests.
 #
-# Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, and base are
+# Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, and loia are
 # statically linked Bzlmod modules from engrave-music/bazel-registry.  Pixi only
 # pins the Ubuntu TTF family used by engrave_output_test's runtime-font tests.
 [workspace]

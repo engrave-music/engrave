@@ -6,15 +6,15 @@
 
 namespace read_test {
 
-std::filesystem::path g_assets;
+loia::String g_assets;
 
-std::vector<std::filesystem::path> g_corpus;
+std::vector<loia::String> g_corpus;
 
 engrave::Engine *g_engine = nullptr;
 
-std::string read_text(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+std::string read_text(loia::StrView path) {
+    const auto text = engrave::fs::read_file_string(path);
+    return text ? to_std_string(*text) : std::string{};
 }
 
 loia::Vec<loia::u8> as_bytes(loia::StrView text) {
@@ -36,17 +36,9 @@ std::string normalize_lf(std::string_view text) {
     return normalized;
 }
 
-loia::Optional<loia::Box<engrave::Document>> open_path(const std::filesystem::path &path) {
-    const auto u8 = path.generic_u8string();
-    auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
-    EXPECT_TRUE(document) << path.string() << ": " << document.error().message.c_str();
-    if (document) EXPECT_TRUE((*document)->page_count());
-    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
-}
-
-loia::Optional<loia::Box<engrave::Document>> open_path(const loia::String &path) {
+loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
-    EXPECT_TRUE(document) << path.c_str() << ": " << document.error().message.c_str();
+    EXPECT_TRUE(document) << to_std_view(path) << ": " << document.error().message.c_str();
     if (document) EXPECT_TRUE((*document)->page_count());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
@@ -59,7 +51,7 @@ MasterScore &master_of(engrave::Document &document) {
 
 std::int64_t ticks_of(const engrave::Fraction &value) { return value.num * whole_note_ticks / value.den; }
 
-std::string write470_fixture() { return std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/engrave/tests/data/write470/minimal.mscx"; }
+loia::String write470_fixture() { return engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470/minimal.mscx"); }
 
 std::string formatted_text_fixture() {
     auto source = read_text(write470_fixture());
@@ -132,7 +124,7 @@ Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch) {
 }
 
 std::string value_text(const music::Json &value) {
-    return value.is_string() ? music::json_as<std::string>(value) : music::dump_json(value);
+    return value.is_string() ? music::json_as<std::string>(value) : to_std_string(music::dump_json(value));
 }
 
 // The rows the semantic dump reports for one score body.
@@ -263,11 +255,12 @@ loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engr
     return elements;
 }
 
-std::filesystem::path corpus_file(std::initializer_list<std::string_view> extensions) {
+loia::String corpus_file(std::initializer_list<loia::StrView> extensions) {
     for (const auto &path : g_corpus) {
         if (extensions.size() == 0) return path;
-        for (std::string_view extension : extensions) {
-            if (path.extension() == extension) return path;
+        const loia::StrView ext = engrave::fs::extension(path);
+        for (loia::StrView extension : extensions) {
+            if (ext == extension) return path;
         }
     }
     return {};
@@ -276,8 +269,7 @@ std::filesystem::path corpus_file(std::initializer_list<std::string_view> extens
 /// The first corpus score that has an element of a type.
 loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type) {
     for (const auto &path : g_corpus) {
-        const auto u8 = path.generic_u8string();
-        auto document = g_engine->open(loia::StrView(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        auto document = g_engine->open(path);
         if (!document) continue;
         engrave::Query request;
         request.types = loia::Vec<loia::String>::of(loia::String(type));
@@ -337,7 +329,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
 }
 
 std::string chordline_offset_fixture() {
-    return read_text(std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "engrave/tests/data/chordline-offsets/offsets-500.mscx");
+    return read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
 }
 
 std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score) {

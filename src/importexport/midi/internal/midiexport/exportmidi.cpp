@@ -34,6 +34,7 @@
 #include <vector>
 
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/instrument.h"
@@ -49,7 +50,6 @@
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackwalk.h"
 #include "global/btree.h"
-#include "global/defer.h"
 #include "global/flatmap.h"
 #include "global/flatset.h"
 #include "global/interpolation.h"
@@ -418,7 +418,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     // Build the flat repeat-expanded MPE store on the master score (excerpt staves
     // are linked to master staves, so building on master preserves primary staves).
     PlaybackScore playback;
-    DEFER { playback.release(); };
+    const auto release_playback = loia::make_defer([&] { playback.release(); });
     try {
         muse::mpe::ArticulationProfileBundle profiles;
         profiles.repository = profiles_;

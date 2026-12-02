@@ -22,8 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-#ifndef KORS_LOG_BASE_H
-#define KORS_LOG_BASE_H
+#pragma once
 
 #include <cassert> // IWYU pragma: export
 
@@ -79,5 +78,3 @@ SOFTWARE.
     do {            \
     } while (0)
 #endif
-
-#endif // KORS_LOG_BASE_H

@@ -5,6 +5,7 @@
 #include <string>
 
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -20,6 +21,7 @@
 #include "global/unique_fn.h"
 #include <engrave/document.h>
 #include <engrave/engine.h>
+#include <engrave/error.h>
 
 namespace mu::engraving {
 struct MasterScore;
@@ -34,6 +36,12 @@ namespace engrave {
 // Contract checks stay on in release builds: they guard process-global engine
 // state that a violation would corrupt.
 void check(bool condition, loia::StrView message) noexcept;
+
+inline loia::Unexpected<Error> fail(ErrorCode code, loia::String message, loia::Optional<loia::usize> op_index = loia::nullopt) {
+    Error error{code, loia::move(message), op_index};
+    error.poisoned = code == ErrorCode::POISONED;
+    return loia::Unexpected(loia::move(error));
+}
 
 struct EngineState {
     loia::ThreadId owner = loia::this_thread::id();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "music.h"
 
+#include <loia/types.h>
 #include <music_theory/music_theory.hpp>
 
 namespace mu::iex::mnxio::model {
@@ -38,8 +39,8 @@ music_theory::Pitch to_theory(const Pitch &pitch) { return {to_theory(pitch.step
 } // namespace
 
 Rational duration_of(const NoteValue &value) {
-    std::int64_t num = 1;
-    std::int64_t den = 1;
+    loia::i64 num = 1;
+    loia::i64 den = 1;
     switch (value.base) {
         case NoteValueBase::N4096TH: den = 4096; break;
         case NoteValueBase::N2048TH: den = 2048; break;
@@ -62,8 +63,8 @@ Rational duration_of(const NoteValue &value) {
     // Dots multiply by 1 + 1/2 + ... + 1/2^dots = (2^(dots+1) - 1) / 2^dots. build_index caps
     // dots, so the shift cannot overflow.
     if (const int dots = value.dots_or_default(); dots > 0) {
-        num *= (std::int64_t{1} << (dots + 1)) - 1;
-        den *= std::int64_t{1} << dots;
+        num *= (loia::i64{1} << (dots + 1)) - 1;
+        den *= loia::i64{1} << dots;
     }
     return {num, den};
 }
@@ -121,7 +122,7 @@ int transposed_key(const PartTransposition &transposition, int concert_fifths) {
     return result;
 }
 
-SpelledPitch written_pitch(const Note &note, const std::optional<PartTransposition> &transposition, int concert_fifths) {
+SpelledPitch written_pitch(const Note &note, const loia::Optional<PartTransposition> &transposition, int concert_fifths) {
     if (!transposition) return spelled(note.pitch);
     music_theory::Transposer transposer(to_theory(note.pitch));
     const auto &interval = transposition->interval;

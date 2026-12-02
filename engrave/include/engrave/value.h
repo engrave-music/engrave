@@ -4,7 +4,7 @@
 #include <variant>
 
 #include <loia/string.h>
-#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace engrave {
@@ -60,8 +60,8 @@ constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::
 } // namespace detail
 
 struct Transposition {
-    int diatonic = 0;
-    int chromatic = 0;
+    loia::i32 diatonic = 0;
+    loia::i32 chromatic = 0;
 };
 
 // A fraction of a whole note, also used for written time signatures. The

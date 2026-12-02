@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_REALFN_H
-#define MUSE_GLOBAL_REALFN_H
+#pragma once
 
 #include <cmath>
 #include <vector>
@@ -141,5 +140,3 @@ inline double real_floor(double value, int prec) {
 
 inline double real_floor(float value, int prec) { return real_round(static_cast<double>(value), prec); }
 } // namespace muse
-
-#endif // MUSE_GLOBAL_REALFN_H

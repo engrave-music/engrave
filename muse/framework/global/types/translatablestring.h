@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_TRANSLATABLESTRING_H
-#define MUSE_GLOBAL_TRANSLATABLESTRING_H
+#pragma once
 
 #include <cstring>
 
@@ -97,5 +96,3 @@ private:
     bool formatted_ = false;
 };
 } // namespace muse
-
-#endif // MUSE_GLOBAL_TRANSLATABLESTRING_H

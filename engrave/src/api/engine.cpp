@@ -1,11 +1,8 @@
 #include <engrave/engine.h>
 
-#include <cstdio>
 #include <exception>
 #include <memory>
 #include <stdexcept>
-#include <string>
-#include <string_view>
 
 #include <loia/algo.h>
 #include <loia/box.h>
@@ -40,8 +37,6 @@
 namespace engrave {
 namespace {
 loia::Mutex<std::weak_ptr<EngineState>> s_active_engine;
-
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
 
 const char *backend_name(Format format) {
     switch (format) {

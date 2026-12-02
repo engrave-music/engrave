@@ -13,7 +13,7 @@ From an enclosing `engrave-mcp` checkout:
 pixi run --locked python scripts/bbuild.py --build-directory build/playback --playback-harness build -j 12 playback_probe playback_counting_probe playback_container_probe playback_dump_test
 ```
 
-From a standalone `engrave` checkout:
+From a standalone `engrave` checkout (`playback_counting_probe` is Windows-only; omit it on Linux):
 
 ```bash
 bazelisk build --config=release --//bazel:playback_harness=true //:playback_probe //:playback_counting_probe //:playback_container_probe //:playback_dump_test
@@ -94,15 +94,17 @@ Columns are `new delete malloc realloc free calloc aligned_new`:
 - New allocation attempts equal `malloc + calloc + aligned_new`; report
   `realloc` attempts separately.
 - The Windows hook patches the executable's UCRT import slots (covering static
-  engine and codec objects, including `amc`) and runs a self-check before each
+  engine, `@loia`, and codec objects) and runs a self-check before each
   counted export with all replacement `new`/`delete` forms provided. It does not
   intercept allocations inside external DLLs or CRT-internal `malloc` calls.
   Linux counting is deferred.
 
 ## Scheduled-Poll Cancellation Sampling
 
-Cancellation phase numbers are `1=model`, `2=sequencer`, `3=synthesis`,
-`4=encoding`, `5=event_release` (`--phases 1` selects model-only measurements):
+Phase numbers are `0=uncancelled` (baseline), `1=model`, `2=sequencer`,
+`3=synthesis`, `4=encoding`, `5=event_release`. The default `--phases` is
+`0,1,2,3,4` (`5=event_release` is opt-in; `--phases 1` selects model-only
+measurements):
 
 - Model samples arm at poll `2000 + trial * 3000` (matching the dense regression
   test offsets); other phases arm at `1 + trial * 3`.

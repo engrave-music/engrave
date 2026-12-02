@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <cstddef>
-#include <cstdint>
 #include <limits>
-#include <optional>
-#include <string>
 
 #include <loia/algo.h>
+#include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
@@ -18,9 +16,9 @@
 
 namespace muse::io {
 struct StreamingFileDevice final : IODevice {
-    explicit StreamingFileDevice(std::string path, std::optional<std::uint64_t> max_bytes = {},
-                                 std::optional<std::uint64_t> max_write_bytes = {}, muse::UniqueFn<bool() const> cancelled = {})
-        : path_(loia::move(path)), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
+    explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
+                                 loia::Optional<loia::u64> max_write_bytes = {}, muse::UniqueFn<bool() const> cancelled = {})
+        : path_(path), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
 
     ~StreamingFileDevice() override { close(); }
 
@@ -64,7 +62,7 @@ protected:
             limit_exceeded_ = true;
             return false;
         }
-        if (size > static_cast<size_t>(std::numeric_limits<std::int64_t>::max())) return false;
+        if (size > static_cast<size_t>(std::numeric_limits<loia::i64>::max())) return false;
         size_ = loia::max(size_, size);
         return true;
     }
@@ -87,7 +85,7 @@ protected:
         // Only seek for non-sequential writes (such as WAV/FLAC header patches)
         // so sequential writes stay buffered in stdio.
         if (stream_pos_ != pos()) {
-            if (auto sought = file_.seek(static_cast<std::uint64_t>(pos())); !sought) {
+            if (auto sought = file_.seek(static_cast<loia::u64>(pos())); !sought) {
                 set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot seek output");
                 return 0;
             }
@@ -106,18 +104,18 @@ protected:
         }
 
         stream_pos_ = pos() + len;
-        written_ = len > std::numeric_limits<std::uint64_t>::max() - written_ ? std::numeric_limits<std::uint64_t>::max() : written_ + len;
+        written_ = len > std::numeric_limits<loia::u64>::max() - written_ ? std::numeric_limits<loia::u64>::max() : written_ + len;
         return len;
     }
 
 private:
-    std::string path_;
+    loia::String path_;
     engrave::fs::File file_;
     size_t size_ = 0;
     size_t stream_pos_ = 0;
-    std::optional<std::uint64_t> max_bytes_;
-    std::optional<std::uint64_t> max_write_bytes_;
-    std::uint64_t written_ = 0;
+    loia::Optional<loia::u64> max_bytes_;
+    loia::Optional<loia::u64> max_write_bytes_;
+    loia::u64 written_ = 0;
     bool limit_exceeded_ = false;
     muse::UniqueFn<bool() const> cancelled_;
 };

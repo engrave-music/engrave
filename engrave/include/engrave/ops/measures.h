@@ -4,6 +4,7 @@
 
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include <engrave/handle.h>
 #include <engrave/value.h>
@@ -19,7 +20,7 @@ namespace engrave {
 // inserted element is created in order, so OpRef{op, 0} is the first one.
 struct InsertMeasures {
     loia::Optional<Ref> before;    // unset: after the last measure or frame
-    int count;                     // at least one
+    loia::i32 count = 0;           // at least one
     loia::String kind = "Measure"; // "Measure", "VBox", "HBox", "TBox" or "FBox"
 };
 
@@ -41,7 +42,7 @@ struct SetTimeSig {
 // when `staff` is unset.  Linked staves follow.
 struct SetKeySig {
     Ref measure;
-    int key;                   // accidentals, -7 (flats) to 7 (sharps)
+    loia::i32 key = 0;         // accidentals, -7 (flats) to 7 (sharps)
     loia::Optional<Ref> staff; // unset: every staff
 };
 
@@ -61,7 +62,7 @@ struct InsertClef {
 struct SetLayoutBreak {
     Ref measure;
     loia::String kind;
-    bool on;
+    bool on = false;
 };
 
 // Unset fields retain their values. A count of two restores the default pass count.
@@ -69,7 +70,7 @@ struct SetRepeatBarlines {
     Ref measure;
     loia::Optional<bool> start;
     loia::Optional<bool> end;
-    loia::Optional<int> count;
+    loia::Optional<loia::i32> count;
 };
 
 using MeasureOps = std::tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;

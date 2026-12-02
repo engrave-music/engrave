@@ -16,6 +16,7 @@
 #include <malloc.h>
 
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 struct Metrics {
     enum { OP_NEW, OP_DELETE, OP_MALLOC, OP_REALLOC, OP_FREE, OP_CALLOC, OP_ALIGNED_NEW };
@@ -249,13 +250,13 @@ int main(int argc, char **argv) {
             std::array<std::uint64_t, 5> counts{}, bytes{};
             std::array<double, 5> times{};
             for (int run = 0; run < 5; ++run) {
-                const auto path = std::filesystem::path(argv[2]) / file;
+                const auto path = engrave::fs::join(argv[2], file);
                 for (auto &n : Metrics::counts[0]) n = 0;
                 Metrics::bytes = 0;
                 const auto start = loia::SteadyClock::now();
                 Metrics::enabled = true;
                 {
-                    auto doc = (*engine)->open(path.string());
+                    auto doc = (*engine)->open(path);
                     if (!doc) throw std::runtime_error(doc.error().message.c_str());
                     auto rendered = (*doc)->render({.format = engrave::RenderFormat::SVG});
                     if (!rendered) throw std::runtime_error(rendered.error().message.c_str());

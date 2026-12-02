@@ -22,10 +22,11 @@
 
 #include "scorerw.h"
 
-#include <filesystem>
 #include <random>
-#include <string>
-#include <system_error>
+#include <stdexcept>
+
+#include <loia/fmt.h>
+#include <loia/string.h>
 
 #include "engrave/src/api/handles.h"
 #include "engraving/compat/mscxcompat.h"
@@ -38,6 +39,7 @@
 #include "global/io/buffer.h"
 #include "global/io/file.h"
 #include "log.h"
+#include <engrave/fs.h>
 
 using namespace mu;
 using namespace muse::io;
@@ -87,43 +89,48 @@ MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, Impo
 }
 
 namespace {
-std::filesystem::path &scratch_dir() {
-    static std::filesystem::path dir;
+loia::String &scratch_dir() {
+    static loia::String dir;
     return dir;
 }
 } // namespace
 
 String ScoreRW::scratch_path(const String &name) {
-    const std::string utf8_name = name.to_std_string();
-    const std::filesystem::path file(std::u8string(utf8_name.begin(), utf8_name.end()));
-    if (file.is_absolute()) {
+    const loia::String utf8_name = name.to_loia_string();
+    if (engrave::fs::is_absolute(utf8_name)) {
         return name;
     }
 
-    std::filesystem::path &dir = scratch_dir();
+    loia::String &dir = scratch_dir();
     if (dir.empty()) {
         // Throws if no temp directory is available rather than falling back to the cwd. create_directory returns
         // false when the name already exists, so each process reserves a directory of its own.
-        const std::filesystem::path temp = std::filesystem::temp_directory_path();
+        const auto temp = engrave::fs::temp_directory_path();
+        if (!temp) throw std::runtime_error("ScoreRW: cannot resolve temp directory");
         std::random_device entropy;
-        std::filesystem::path candidate;
-        do {
-            candidate = temp / ("engrave-score-rw-" + std::to_string(entropy()) + std::to_string(entropy()));
-        } while (!std::filesystem::create_directory(candidate));
-        dir = candidate;
+        loia::String candidate;
+        for (;;) {
+            candidate = engrave::fs::join(*temp, loia::format("engrave-score-rw-{}{}", entropy(), entropy()));
+            const auto created = engrave::fs::create_directory(candidate);
+            if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch directory");
+            if (*created) break;
+        }
+        dir = loia::move(candidate);
     }
 
-    const std::filesystem::path full = dir / file;
-    std::filesystem::create_directories(full.parent_path());
-    const auto utf8 = full.generic_u8string();
-    return String::from_std_string(std::string(utf8.begin(), utf8.end()));
+    const loia::String full = engrave::fs::join(dir, utf8_name);
+    const loia::StrView parent = engrave::fs::parent_path(full);
+    if (!parent.empty()) {
+        const auto created = engrave::fs::create_directories(parent);
+        if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch parent directory");
+    }
+    return String::from_utf8(engrave::fs::to_generic(full));
 }
 
 void ScoreRW::clear_scratch() {
-    std::filesystem::path &dir = scratch_dir();
+    loia::String &dir = scratch_dir();
     if (!dir.empty()) {
-        std::error_code ec;
-        std::filesystem::remove_all(dir, ec);
+        loia::ignore = engrave::fs::remove_all(dir);
         dir.clear();
     }
 }

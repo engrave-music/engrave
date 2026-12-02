@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include <algorithm>
+#include <loia/algo.h>
 
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/breath.h"
@@ -40,10 +39,6 @@
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
-//---------------------------------------------------------
-//   addArticulation
-//   Helper to add a specific articulation to a chord.
-//---------------------------------------------------------
 
 Articulation *MnxImporter::add_articulation(ChordRest *cr, model::Orientation orient, SymId sym_id, const char *name) {
     if (!cr->is_chord()) {
@@ -57,14 +52,9 @@ Articulation *MnxImporter::add_articulation(ChordRest *cr, model::Orientation or
     return articulation;
 }
 
-//---------------------------------------------------------
-//   addFermata
-//   Helper to create and add a fermata to a segment.
-//---------------------------------------------------------
-
 void MnxImporter::add_fermata(Segment *seg, const model::Fermata &mnx_fermata, track_idx_t track) {
     IF_ASSERT_FAILED(seg) {
-        LOGE() << "Null segment passed to addFermata";
+        LOGE() << "Null segment passed to add_fermata";
         return;
     }
     Fermata *fermata = Factory::create_fermata(seg);
@@ -77,11 +67,6 @@ void MnxImporter::add_fermata(Segment *seg, const model::Fermata &mnx_fermata, t
     set_and_style_property(fermata, Pid::PLACEMENT, to_muse_score_placement_v(mnx_fermata.orient_or_default(), fermata));
     seg->add(fermata);
 }
-
-//---------------------------------------------------------
-//   importMarkings
-//   Import all articulations/markings for an MNX event.
-//---------------------------------------------------------
 
 void MnxImporter::import_markings(const model::Event &mnx_event, ChordRest *cr, const Fraction &event_end_tick, Measure *measure) {
     if (!mnx_event.markings) {
@@ -126,22 +111,12 @@ void MnxImporter::import_markings(const model::Event &mnx_event, ChordRest *cr, 
     }
 }
 
-//---------------------------------------------------------
-//   importBowDirection
-//   Import MNX bow direction marking.
-//---------------------------------------------------------
-
 void MnxImporter::import_bow_direction(const model::BowDirection &bow_direction, ChordRest *cr) {
     switch (bow_direction.direction) {
         case model::UpDown::DOWN: add_articulation(cr, bow_direction.orient_or_default(), SymId::STRINGS_DOWN_BOW, "downBow"); break;
         case model::UpDown::UP: add_articulation(cr, bow_direction.orient_or_default(), SymId::STRINGS_UP_BOW, "upBow"); break;
     }
 }
-
-//---------------------------------------------------------
-//   importBreath
-//   Import MNX breath mark.
-//---------------------------------------------------------
 
 void MnxImporter::import_breath(const model::BreathMark &breath, ChordRest *cr, const Fraction &event_end_tick, Measure *measure) {
     // cr->track() is read unconditionally below, so a null cr is not survivable here.
@@ -164,11 +139,6 @@ void MnxImporter::import_breath(const model::BreathMark &breath, ChordRest *cr, 
     segment->add(breath_mark);
 }
 
-//---------------------------------------------------------
-//   importStrongAccent
-//   Import MNX strong accent marking.
-//---------------------------------------------------------
-
 void MnxImporter::import_strong_accent(const model::StrongAccent &strong_accent, ChordRest *cr) {
     SymId sym_id = SymId::ARTIC_MARCATO_ABOVE;
     if (strong_accent.pointing_or_default() == model::UpDownAuto::DOWN) {
@@ -176,11 +146,6 @@ void MnxImporter::import_strong_accent(const model::StrongAccent &strong_accent,
     }
     add_articulation(cr, strong_accent.orient_or_default(), sym_id, "strongAccent");
 }
-
-//---------------------------------------------------------
-//   importTremolo
-//   Import MNX single-note tremolo marking.
-//---------------------------------------------------------
 
 void MnxImporter::import_tremolo(const model::TremoloSingle &tremolo, ChordRest *cr) {
     if (!cr->is_chord()) {
@@ -192,7 +157,7 @@ void MnxImporter::import_tremolo(const model::TremoloSingle &tremolo, ChordRest 
         return;
     }
     int tremolo_type_value = int(TremoloType::R8) - 1 + marks;
-    tremolo_type_value = std::clamp(tremolo_type_value, int(TremoloType::R8), int(TremoloType::R256));
+    tremolo_type_value = loia::clamp(tremolo_type_value, int(TremoloType::R8), int(TremoloType::R256));
     TremoloType type = TremoloType(tremolo_type_value);
     if (type == TremoloType::INVALID_TREMOLO) {
         return;
@@ -201,11 +166,6 @@ void MnxImporter::import_tremolo(const model::TremoloSingle &tremolo, ChordRest 
     tremolo_mark->set_tremolo_type(type);
     cr->add(tremolo_mark);
 }
-
-//---------------------------------------------------------
-//   importFermata
-//   Import MNX fermata
-//---------------------------------------------------------
 
 void MnxImporter::import_fermata(const model::Fermata &mnx_fermata, engraving::ChordRest *cr) {
     Segment *seg = cr->segment();

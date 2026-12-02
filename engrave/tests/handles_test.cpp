@@ -7,7 +7,7 @@
 using namespace handles_test;
 
 TEST(Handles, PageQueriesFollowRangeLayoutAndOutputDiscard) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -38,8 +38,9 @@ TEST(Handles, H1Inventory) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
-        inventory_evidence(**document, path.filename().string(), evidence);
+        SCOPED_TRACE(path.c_str());
+        const loia::StrView fname = engrave::fs::filename(path);
+        inventory_evidence(**document, std::string(fname.data(), fname.size()), evidence);
     }
 
     // Not only what the corpus shows: a type an operation can create is measured too,
@@ -82,7 +83,7 @@ TEST(Handles, H1Inventory) {
         loia::JsonObject types = loia::JsonObject::sorted();
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
-        if (std::filesystem::is_regular_file(g_inventory)) {
+        if (engrave::fs::is_regular_file(g_inventory)) {
             const std::string old_text = read_text(g_inventory);
             const auto old = music::parse_sorted_json(loia::StrView(old_text.data(), old_text.size()));
             if (old && old->contains("types")) {
@@ -102,19 +103,19 @@ TEST(Handles, H1Inventory) {
                      "written. This test fails when a type is missing here or its class changed."},
             {"types", music::Json(loia::move(types))},
         });
-        std::ofstream out(g_inventory, std::ios::binary);
-        out << music::dump_json(document, 2) << '\n';
-        std::printf("wrote %zu types to %s\n", observed.size(), g_inventory.string().c_str());
+        const loia::String dumped = music::dump_json(document, 2) + '\n';
+        ASSERT_TRUE(engrave::fs::write_file_string(g_inventory, dumped));
+        std::printf("wrote %zu types to %s\n", observed.size(), g_inventory.c_str());
         return;
     }
 
-    ASSERT_TRUE(std::filesystem::is_regular_file(g_inventory)) << "no " << g_inventory.string() << "; run --update-inventory";
+    ASSERT_TRUE(engrave::fs::is_regular_file(g_inventory)) << "no " << g_inventory.c_str() << "; run --update-inventory";
     const std::string inventory_text = read_text(g_inventory);
     const auto inventory = music::parse_sorted_json(loia::StrView(inventory_text.data(), inventory_text.size()));
-    ASSERT_TRUE(inventory) << g_inventory.string() << " is not JSON";
+    ASSERT_TRUE(inventory) << g_inventory.c_str() << " is not JSON";
     const auto &declared = music::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
-        ASSERT_TRUE(declared.contains(type)) << type << " is unclassified (" << value << "); add it to " << g_inventory.string();
+        ASSERT_TRUE(declared.contains(type)) << type << " is unclassified (" << value << "); add it to " << g_inventory.c_str();
         EXPECT_EQ(music::json_as<std::string>(music::json_at(declared, type)), value) << "the class of " << type << " changed";
     }
     for (const auto &[type, value] : declared.members()) {
@@ -128,7 +129,7 @@ TEST(Handles, H2IdsBeforeTheFirstSave) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         expect_first_ids(**document);
     }
 
@@ -149,7 +150,7 @@ TEST(Handles, H3IdsSurviveSaveAndRestore) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         const auto before = element_map(**document);
         EXPECT_FALSE(before.empty());
 
@@ -173,7 +174,7 @@ TEST(Handles, H4ExportLeavesIdsAndRevisionAlone) {
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         const auto before = element_map(**document);
         const std::string first = export_mscz(**document);
         const std::string second = export_mscz(**document);
@@ -192,10 +193,10 @@ TEST(Handles, H5aLinksAcrossExcerpts) {
     // notes to link, which a template-built score has none of, so the corpus is the source.
     int checked = 0;
     for (const auto &path : g_corpus) {
-        if (path.extension() != ".mscx") continue;
+        if (engrave::fs::extension(path) != ".mscx") continue;
         auto document = open_path(path);
         if (!document) continue;
-        SCOPED_TRACE(path.string());
+        SCOPED_TRACE(path.c_str());
         MasterScore &master = master_of(**document);
         if (master.excerpts().empty()) music::generate_score_excerpts(&master);
         if (master.excerpts().empty()) continue;
@@ -680,7 +681,8 @@ TEST(Handles, H12Addresses) {
 }
 
 TEST(Handles, SegmentTicksValidateBeforeResolvingOrEditing) {
-    const auto fixture = std::ranges::find_if(g_corpus, [](const auto &path) { return path.filename() == "linked_parts.mscx"; });
+    const auto fixture =
+        std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     ASSERT_NE(fixture, g_corpus.end());
     auto document = open_path(*fixture);
     ASSERT_TRUE(document);
@@ -801,8 +803,8 @@ TEST(Handles, H13DeterministicIds) {
     command = "call " + command; // cmd strips the first quote of a command that starts with one
 #endif
     for (const auto &argument : g_engine_args) command += " \"" + argument + "\"";
-    const std::filesystem::path log = std::filesystem::temp_directory_path() / "engrave-handles-h13.log";
-    command += " > \"" + log.string() + "\" 2>&1";
+    const loia::String log = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-handles-h13.log");
+    command += " > \"" + to_std(log) + "\" 2>&1";
     const int status = std::system(command.c_str());
     if (status != 0) {
         std::fprintf(stderr, "the deterministic child failed: %s\n%s\n", command.c_str(), read_text(log).c_str());
@@ -861,7 +863,7 @@ TEST(Handles, RegistryIdentityUpdatesKeepTheRuntimeHandle) {
 
 TEST(Handles, LoadedMeasureSpacersKeepMembershipThroughRowMembership) {
     using namespace mu::engraving;
-    auto xml = read_text(g_source_root / "tests/data/inputs/golden/chordline_path.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
     constexpr std::string_view tag = "<Measure>";
     const auto at = xml.find(tag);
     ASSERT_NE(at, std::string::npos);
@@ -1069,7 +1071,7 @@ TEST(Handles, ExcerptTeardownRetiresDummyOwnedSpanners) {
 }
 
 TEST(Handles, ImportedTieIsAddressableBeforeSaving) {
-    auto xml = read_text(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     const auto at = xml.find("<eid>J_J</eid>");
     ASSERT_NE(at, std::string::npos);
     xml.erase(at, std::string_view("<eid>J_J</eid>").size());
@@ -1104,7 +1106,7 @@ TEST(Handles, ImportedTieIsAddressableBeforeSaving) {
 }
 
 TEST(Handles, ExcludingTieEndFromPartDoesNotPublishAnOrphan) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     const auto excerpts = master.excerpts();
@@ -1130,7 +1132,7 @@ TEST(Handles, ExcludingTieEndFromPartDoesNotPublishAnOrphan) {
 
 TEST(Handles, RewrittenPartKeepsSlightBendIdentity) {
     using namespace mu::engraving;
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -1220,7 +1222,7 @@ TEST(Handles, RemovedBeamStaysAliveUntilBatchEnd) {
 }
 
 TEST(Handles, MovingTremoloRebindsMembership) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure();
@@ -1252,7 +1254,7 @@ TEST(Handles, MovingTremoloRebindsMembership) {
 }
 
 TEST(Handles, StaffSortingAndReparentingPreserveIds) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/chordline_path.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -1291,7 +1293,7 @@ TEST(Handles, StaffSortingAndReparentingPreserveIds) {
 }
 
 TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -1319,7 +1321,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
 }
 
 TEST(Handles, InsertBeforeRemovalUsesTheOriginalReplacementPosition) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -1340,7 +1342,7 @@ TEST(Handles, InsertBeforeRemovalUsesTheOriginalReplacementPosition) {
 }
 
 TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     if (master.excerpts().empty()) music::generate_score_excerpts(&master);
@@ -1377,7 +1379,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
 }
 
 TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/hairpins_and_repeats.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     if (master.excerpts().empty()) music::generate_score_excerpts(&master);
@@ -1408,7 +1410,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
 }
 
 TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/chordline_path.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *text = first_live(master, ElementType::TEXT);
@@ -1426,7 +1428,7 @@ TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
 }
 
 TEST(Handles, HiddenStaffSpacersLeaveTheDiffWhileTheirHandlesStillResolve) {
-    auto xml = read_text(g_source_root / "tests/data/inputs/golden/chordline_path.mscx");
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
     const auto at = xml.find("<Measure>");
     ASSERT_NE(at, std::string::npos);
     xml.insert(at + std::string_view("<Measure>").size(), "<vspacerUp>2.5</vspacerUp><vspacerDown>3.5</vspacerDown>");
@@ -1474,7 +1476,7 @@ TEST(Handles, RejectedAnnotationDoesNotBecomeSourceMember) {
 }
 
 TEST(Handles, TextFrameReplacementMaintainsSourceMembership) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/repeat70.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/repeat70.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *object = first_live(master, ElementType::TBOX);
@@ -1494,7 +1496,7 @@ TEST(Handles, TextFrameReplacementMaintainsSourceMembership) {
 }
 
 TEST(Handles, NativeArchiveAndCheckpointPreserveExcerptFileName) {
-    auto document = open_path(g_source_root / "tests/data/inputs/golden/linked_parts.mscx");
+    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     ASSERT_FALSE(master.excerpts().empty());

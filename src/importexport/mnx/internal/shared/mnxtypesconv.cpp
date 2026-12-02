@@ -21,9 +21,10 @@
  */
 #include "mnxtypesconv.h"
 
-#include <algorithm>
-#include <array>
-#include <string_view>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
+#include <loia/types.h>
 
 #include "engraving/dom/clef.h"
 #include "engraving/dom/instrument.h"
@@ -89,9 +90,9 @@ model::BarlineType to_mnx_bar_line_type(BarLineType blt) {
     return muse::key(::mu::iex::mnxio::bar_line_type_table, blt, model::BarlineType::REGULAR);
 }
 
-std::optional<model::TimeSignatureDisplay> to_mnx_time_signature_display(TimeSigType type) {
+loia::Optional<model::TimeSignatureDisplay> to_mnx_time_signature_display(TimeSigType type) {
     switch (type) {
-        case TimeSigType::NORMAL: return std::nullopt;
+        case TimeSigType::NORMAL: return loia::nullopt;
         case TimeSigType::FOUR_FOUR: return model::TimeSignatureDisplay::COMMON;
         case TimeSigType::ALLA_BREVE: return model::TimeSignatureDisplay::CUT;
         case TimeSigType::CUT_BACH:
@@ -100,12 +101,12 @@ std::optional<model::TimeSignatureDisplay> to_mnx_time_signature_display(TimeSig
             // substitute timeSigCutCommon for timeSigCut2/timeSigCut3 on the way back in,
             // so omit the display and keep the numeric time signature instead.
             LOGW() << "MNX has no time signature glyph for " << int(type) << "; exporting numbers only.";
-            return std::nullopt;
+            return loia::nullopt;
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-TimeSigType to_muse_score_time_sig_type(std::optional<model::TimeSignatureDisplay> display) {
+TimeSigType to_muse_score_time_sig_type(loia::Optional<model::TimeSignatureDisplay> display) {
     if (!display) {
         return TimeSigType::NORMAL;
     }
@@ -116,16 +117,16 @@ TimeSigType to_muse_score_time_sig_type(std::optional<model::TimeSignatureDispla
     return TimeSigType::NORMAL;
 }
 
-std::optional<model::TimeSignatureUnit> to_mnx_time_signature_unit(int denominator) {
-    static const muse::HashMap<int, std::optional<model::TimeSignatureUnit>> units = {
+loia::Optional<model::TimeSignatureUnit> to_mnx_time_signature_unit(int denominator) {
+    static const muse::HashMap<int, loia::Optional<model::TimeSignatureUnit>> units = {
         {1, model::TimeSignatureUnit::WHOLE},  {2, model::TimeSignatureUnit::HALF},     {4, model::TimeSignatureUnit::QUARTER},
         {8, model::TimeSignatureUnit::EIGHTH}, {16, model::TimeSignatureUnit::N16TH},   {32, model::TimeSignatureUnit::N32ND},
         {64, model::TimeSignatureUnit::N64TH}, {128, model::TimeSignatureUnit::N128TH},
     };
-    return muse::value(units, denominator, std::nullopt);
+    return muse::value(units, denominator, loia::nullopt);
 }
 
-std::optional<model::Clef> to_mnx_clef(ClefType clef_type) {
+loia::Optional<model::Clef> to_mnx_clef(ClefType clef_type) {
     using ClefSign = model::ClefSign;
     using OttavaAmountOrZero = model::OttavaAmountOrZero;
 
@@ -198,7 +199,7 @@ std::optional<model::Clef> to_mnx_clef(ClefType clef_type) {
         case ClefType::TAB4:
         case ClefType::TAB_SERIF:
         case ClefType::TAB4_SERIF:
-        case ClefType::MAX: return std::nullopt;
+        case ClefType::MAX: return loia::nullopt;
     }
 
     model::Clef clef;
@@ -208,8 +209,8 @@ std::optional<model::Clef> to_mnx_clef(ClefType clef_type) {
     return clef;
 }
 
-std::optional<model::Pitch> to_mnx_pitch(const Note *note) {
-    IF_ASSERT_FAILED(note) { return std::nullopt; }
+loia::Optional<model::Pitch> to_mnx_pitch(const Note *note) {
+    IF_ASSERT_FAILED(note) { return loia::nullopt; }
 
     const Staff *staff = note->staff();
     const Fraction tick = note->tick();
@@ -218,7 +219,7 @@ std::optional<model::Pitch> to_mnx_pitch(const Note *note) {
     if (clef_type == ClefType::PERC || clef_type == ClefType::PERC2 || staff->is_tab_staff(tick)) {
         /// @todo handle tab when MNX supports it
         /// @todo percussion notes will convert to kitNotes (probably elsewhere)
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     // MNX: export CONCERT pitch.
@@ -237,7 +238,7 @@ std::optional<model::Pitch> to_mnx_pitch(const Note *note) {
     const int pitch_delta = note->ppitch() - note->pitch();
     if ((pitch_delta % ::mu::engraving::pitch_delta_octave) == 0) {
         int octave_shift = pitch_delta / ::mu::engraving::pitch_delta_octave;
-        octave_shift = std::clamp(octave_shift, -3, 3);
+        octave_shift = loia::clamp(octave_shift, -3, 3);
         octave += octave_shift;
     } else {
         LOGW() << "Ignored non-octave playback displacement when computing MNX pitch: "
@@ -281,7 +282,7 @@ model::StaffSymbol to_mnx_layout_symbol(BracketType bracket_type) {
 
 namespace {
 // MNX names breath marks with free strings; these are the ones MuseScore has glyphs for.
-const muse::HashMap<std::string, SymId> breath_mark_table = {
+const muse::HashMap<loia::String, SymId> breath_mark_table = {
     {"comma", SymId::BREATH_MARK_COMMA},
     {"tick", SymId::BREATH_MARK_TICK},
     {"upbow", SymId::BREATH_MARK_UPBOW},
@@ -289,12 +290,12 @@ const muse::HashMap<std::string, SymId> breath_mark_table = {
 };
 } // namespace
 
-SymId to_muse_score_breath_mark_sym(const std::optional<std::string> &br_sym) {
-    return muse::value(::mu::iex::mnxio::breath_mark_table, br_sym.value_or("comma"), SymId::BREATH_MARK_COMMA);
+SymId to_muse_score_breath_mark_sym(const loia::Optional<loia::String> &br_sym) {
+    return muse::value(::mu::iex::mnxio::breath_mark_table, br_sym ? br_sym->view() : loia::StrView("comma"), SymId::BREATH_MARK_COMMA);
 }
 
-std::optional<std::string> to_mnx_breath_mark_sym(SymId sym) {
-    return muse::key(::mu::iex::mnxio::breath_mark_table, sym, std::optional<std::string>{});
+loia::Optional<loia::String> to_mnx_breath_mark_sym(SymId sym) {
+    return muse::key(::mu::iex::mnxio::breath_mark_table, sym, loia::Optional<loia::String>{});
 }
 
 MnxDynamicMapping to_mnx_dynamic_type(DynamicType type) {
@@ -306,7 +307,7 @@ MnxDynamicMapping to_mnx_dynamic_type(DynamicType type) {
 
     // Accents spell themselves out as accentPrefix + value + accentSuffix + residualValue,
     // so `value` is the initial attack and `residualValue` is what remains after it.
-    auto accent = [&](Prefix prefix, Value value, Suffix suffix, std::optional<Value> residual = std::nullopt) {
+    auto accent = [&](Prefix prefix, Value value, Suffix suffix, loia::Optional<Value> residual = loia::nullopt) {
         result.is_accent = true;
         result.accent_prefix = prefix;
         result.accent_suffix = suffix;
@@ -364,16 +365,16 @@ namespace {
 /// to both S ("s") and SF ("sf") -- and the glyph on its own renders the shortest of them,
 /// so the shortest spelling wins. This is also why TConv::dynamicType(SymId) cannot be used
 /// here: it returns whichever type the table lists first.
-const muse::HashMap<SymId, std::string> &dynamic_glyph_letters() {
-    static const muse::HashMap<SymId, std::string> letters = []() {
-        muse::HashMap<SymId, std::string> result;
+const muse::HashMap<SymId, loia::String> &dynamic_glyph_letters() {
+    static const muse::HashMap<SymId, loia::String> letters = []() {
+        muse::HashMap<SymId, loia::String> result;
         for (int index = 0; index < int(DynamicType::LAST); index++) {
             const DynamicType type = DynamicType(index);
             const SymId sym_id = TConv::sym_id(type);
             if (sym_id == SymId::NO_SYM) {
                 continue;
             }
-            const std::string spelling = TConv::to_xml(type).ascii();
+            const loia::String spelling(TConv::to_xml(type).ascii());
             const auto existing = result.find(sym_id);
             if (existing == result.end() || spelling.size() < existing->second.size()) {
                 result[sym_id] = spelling;
@@ -384,7 +385,7 @@ const muse::HashMap<SymId, std::string> &dynamic_glyph_letters() {
     return letters;
 }
 
-constexpr std::array all_dynamic_values{
+constexpr loia::Array all_dynamic_values{
     model::DynamicValue::PPP,   model::DynamicValue::PP,     model::DynamicValue::P,      model::DynamicValue::MP,
     model::DynamicValue::MF,    model::DynamicValue::F,      model::DynamicValue::FF,     model::DynamicValue::FFF,
     model::DynamicValue::N,     model::DynamicValue::PPPP,   model::DynamicValue::PPPPP,  model::DynamicValue::FFFF,
@@ -392,13 +393,13 @@ constexpr std::array all_dynamic_values{
 };
 
 /// Consumes the longest dynamic value spelled at @p pos, e.g. "ffff" rather than "f".
-std::optional<model::DynamicValue> take_dynamic_value(const std::string &letters, size_t &pos) {
-    std::optional<model::DynamicValue> result;
-    size_t best_end = pos;
+loia::Optional<model::DynamicValue> take_dynamic_value(loia::StrView letters, loia::usize &pos) {
+    loia::Optional<model::DynamicValue> result;
+    loia::usize best_end = pos;
     for (const auto value : all_dynamic_values) {
-        const std::string_view spelling = model::enum_name(value);
-        const size_t end = pos + spelling.size();
-        if (end > best_end && letters.compare(pos, spelling.size(), spelling) == 0) {
+        const loia::StrView spelling = model::enum_name(value);
+        const loia::usize end = pos + spelling.size();
+        if (end > best_end && letters.substr(pos).starts_with(spelling)) {
             best_end = end;
             result = value;
         }
@@ -408,20 +409,20 @@ std::optional<model::DynamicValue> take_dynamic_value(const std::string &letters
 }
 } // namespace
 
-std::optional<MnxDynamicMapping> to_mnx_dynamic_from_letters(const std::string &dynamic_letters) {
+loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_letters(loia::StrView dynamic_letters) {
     // MNX spells a dynamic as accentPrefix + value + accentSuffix + residualValue. Reading the
     // affixes a character at a time is only unambiguous because no DynamicValue spells itself
     // with s, r, or z -- every one of them is a run of p, m, f, or n -- so a peek here can never
     // consume a letter that belongs to the value that follows.
     MnxDynamicMapping mapping;
-    size_t pos = 0;
+    loia::usize pos = 0;
     if (pos < dynamic_letters.size() && (dynamic_letters[pos] == 's' || dynamic_letters[pos] == 'r')) {
         mapping.accent_prefix = dynamic_letters[pos] == 's' ? model::DynamicPrefix::S : model::DynamicPrefix::R;
         pos++;
     }
     mapping.value = take_dynamic_value(dynamic_letters, pos);
     if (!mapping.value) {
-        return std::nullopt; // no sounding level, so MNX has nothing to anchor the dynamic to
+        return loia::nullopt; // no sounding level, so MNX has nothing to anchor the dynamic to
     }
     if (pos < dynamic_letters.size() && dynamic_letters[pos] == 'z') {
         mapping.accent_suffix = model::DynamicSuffix::Z;
@@ -430,11 +431,11 @@ std::optional<MnxDynamicMapping> to_mnx_dynamic_from_letters(const std::string &
     if (pos < dynamic_letters.size()) {
         mapping.residual_value = take_dynamic_value(dynamic_letters, pos);
         if (!mapping.residual_value) {
-            return std::nullopt;
+            return loia::nullopt;
         }
     }
     if (pos != dynamic_letters.size()) {
-        return std::nullopt; // trailing letters we cannot account for
+        return loia::nullopt; // trailing letters we cannot account for
     }
 
     mapping.is_accent = mapping.accent_prefix != model::DynamicPrefix::NONE || mapping.accent_suffix != model::DynamicSuffix::NONE ||
@@ -442,16 +443,16 @@ std::optional<MnxDynamicMapping> to_mnx_dynamic_from_letters(const std::string &
     return mapping;
 }
 
-std::optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(const std::vector<engraving::SymId> &sym_ids) {
+loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(loia::Span<const engraving::SymId> sym_ids) {
     if (sym_ids.empty()) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
-    std::string letters;
+    loia::String letters;
     for (const SymId sym_id : sym_ids) {
         const auto it = dynamic_glyph_letters().find(sym_id);
         if (it == dynamic_glyph_letters().end()) {
-            return std::nullopt; // not a dynamic spelling
+            return loia::nullopt; // not a dynamic spelling
         }
         letters += it->second;
     }
@@ -459,9 +460,9 @@ std::optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(const std::vector<e
     return to_mnx_dynamic_from_letters(letters);
 }
 
-std::optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &mapping) {
+loia::Optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &mapping) {
     if (!mapping.value) {
-        return std::nullopt;
+        return loia::nullopt;
     }
     // Search the forward table rather than keeping a second one that could drift from it.
     // Every DynamicType maps to a distinct combination, so the first match is the only one.
@@ -478,29 +479,29 @@ std::optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &m
             return type;
         }
     }
-    return std::nullopt;
+    return loia::nullopt;
 }
 
-std::vector<std::string> to_muse_score_dynamic_glyph_names(model::DynamicValue value) {
+loia::Vec<loia::String> to_muse_score_dynamic_glyph_names(model::DynamicValue value) {
     // Every MNX dynamic value is a run of p/m/f/n, so the SMuFL glyphs follow from the
     // characters of its JSON representation.
-    static const muse::HashMap<char, std::string> glyph_names = {
+    static const muse::HashMap<char, loia::String> glyph_names = {
         {'p', "dynamicPiano"},
         {'m', "dynamicMezzo"},
         {'f', "dynamicForte"},
         {'n', "dynamicNiente"},
     };
 
-    std::vector<std::string> result;
+    loia::Vec<loia::String> result;
     for (const char ch : model::enum_name(value)) {
-        const std::string glyph_name = muse::value(glyph_names, ch, std::string{});
+        const loia::String glyph_name = muse::value(glyph_names, ch, loia::String{});
         IF_ASSERT_FAILED(!glyph_name.empty()) { continue; }
         result.push_back(glyph_name);
     }
     return result;
 }
 
-std::string to_muse_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
+loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
     switch (prefix) {
         case model::DynamicPrefix::NONE: return {};
         case model::DynamicPrefix::R: return "dynamicRinforzando";
@@ -509,7 +510,7 @@ std::string to_muse_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
     return {};
 }
 
-std::string to_muse_score_dynamic_glyph_name(model::DynamicSuffix suffix) {
+loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicSuffix suffix) {
     switch (suffix) {
         case model::DynamicSuffix::NONE: return {};
         case model::DynamicSuffix::Z: return "dynamicZ";
@@ -540,10 +541,10 @@ TDuration to_muse_score_duration(const model::NoteValue &nv) {
     return TDuration(DurationTypeWithDots(to_muse_score_duration_type(nv.base), nv.dots_or_default()));
 }
 
-std::optional<model::NoteValue> to_mnx_note_value(const TDuration &duration) {
-    const auto base = muse::key(::mu::iex::mnxio::dura_type_table, duration.type(), std::optional<model::NoteValueBase>{});
+loia::Optional<model::NoteValue> to_mnx_note_value(const TDuration &duration) {
+    const auto base = muse::key(::mu::iex::mnxio::dura_type_table, duration.type(), loia::Optional<model::NoteValueBase>{});
     if (!base) {
-        return std::nullopt;
+        return loia::nullopt;
     }
 
     model::NoteValue value;
@@ -622,8 +623,8 @@ const muse::HashMap<model::JumpType, JumpType> jump_table = {
 
 JumpType to_muse_score_jump_type(model::JumpType jt) { return muse::value(::mu::iex::mnxio::jump_table, jt, JumpType::USER); }
 
-std::optional<model::JumpType> to_mnx_jump_type(JumpType jt) {
-    return muse::key(::mu::iex::mnxio::jump_table, jt, std::optional<model::JumpType>{});
+loia::Optional<model::JumpType> to_mnx_jump_type(JumpType jt) {
+    return muse::key(::mu::iex::mnxio::jump_table, jt, loia::Optional<model::JumpType>{});
 }
 
 namespace {
@@ -655,8 +656,8 @@ OttavaType to_muse_score_ottava_type(model::OttavaAmount ottava_amount) {
     return muse::value(::mu::iex::mnxio::ottava_type_table, ottava_amount, OttavaType::OTTAVA_8VA);
 }
 
-std::optional<model::OttavaAmount> to_mnx_ottava_amount(OttavaType ottava_type) {
-    return muse::key(::mu::iex::mnxio::ottava_type_table, ottava_type, std::optional<model::OttavaAmount>{});
+loia::Optional<model::OttavaAmount> to_mnx_ottava_amount(OttavaType ottava_type) {
+    return muse::key(::mu::iex::mnxio::ottava_type_table, ottava_type, loia::Optional<model::OttavaAmount>{});
 }
 
 // As written, unreduced (mnxdom kept 2/8 as 2/8).
@@ -677,8 +678,8 @@ TremoloType to_muse_score_tremolo_type(int number_of_beams) {
     return muse::value(::mu::iex::mnxio::tremolo_type_table, number_of_beams, TremoloType::INVALID_TREMOLO);
 }
 
-std::optional<int> to_mnx_tremolo_marks(TremoloType tt) {
-    return muse::key(::mu::iex::mnxio::tremolo_type_table, tt, std::optional<int>{});
+loia::Optional<int> to_mnx_tremolo_marks(TremoloType tt) {
+    return muse::key(::mu::iex::mnxio::tremolo_type_table, tt, loia::Optional<int>{});
 }
 
 namespace {
@@ -882,7 +883,7 @@ NoteType dura_type_to_grace_note_type(DurationType type, bool use_left) {
 // Generates a stable MNX voice identifier string from a MuseScore track index.
 // This is a convention used by the MNX import/export layer and is not defined
 // by the MNX specification itself.
-std::string make_mnx_voice_id_from_track(int mnx_part_staff_num, track_idx_t cur_track_idx) {
-    return "s" + std::to_string(mnx_part_staff_num) + "v" + std::to_string(cur_track_idx % ::mu::engraving::voices + 1);
+loia::String make_mnx_voice_id_from_track(int mnx_part_staff_num, track_idx_t cur_track_idx) {
+    return loia::format("s{}v{}", mnx_part_staff_num, cur_track_idx % ::mu::engraving::voices + 1);
 }
 } // namespace mu::iex::mnxio

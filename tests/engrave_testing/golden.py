@@ -61,7 +61,6 @@ import difflib
 import hashlib
 import io
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -558,8 +557,7 @@ def fixture_files() -> list[Path]:
 
 def mnx_fixture_files() -> list[Path]:
     """Engine-owned MNX inputs covered by the platform baseline."""
-    engine = Path(os.environ.get("MUSESCORE_ENGINE_SOURCE", REPO_ROOT))
-    data = engine / "src/importexport/mnx/tests/data"
+    data = REPO_ROOT / "src/importexport/mnx/tests/data"
     files = [data / name for name in MNX_FIXTURES]
     missing = [str(path) for path in files if not path.is_file()]
     if missing:

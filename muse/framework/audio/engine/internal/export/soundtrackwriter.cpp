@@ -39,7 +39,6 @@
 #include "../offlinetiming.h"
 #include "audio/common/audioerrors.h"
 #include "flacencoder.h"
-#include "global/defer.h"
 #include "global/pollwait.h"
 #include "log.h"
 #include "mp3encoder.h"
@@ -401,7 +400,7 @@ Ret SoundTrackWriter::write() {
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
 
     bool finalized = false;
-    DEFER {
+    const auto finish_offline = loia::make_defer([&] {
         source_->cancel_prefetch();
         // Keep cleanup on an exception without terminating if finalization throws.
         if (!is_aborted_ && !finalized) {
@@ -412,7 +411,7 @@ Ret SoundTrackWriter::write() {
         }
 
         is_aborted_ = false;
-    };
+    });
 
     SerialSink sink{*this};
     Ret ret = write_streaming(sink);
@@ -444,10 +443,10 @@ loia::Optional<Ret> SoundTrackWriter::write_async() {
 
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
     // Declared after the encoder, so unwinding drains prefetched synthesis before the encoder joins.
-    DEFER {
+    const auto finish_offline = loia::make_defer([&] {
         source_->cancel_prefetch();
         is_aborted_ = false;
-    };
+    });
 
     const Ret ret = write_streaming(encoder);
     encoder.finish(static_cast<bool>(ret));

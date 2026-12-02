@@ -1,14 +1,14 @@
 #include "test_environment.h"
 
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
-#include "global/runtime.h"
 #include "global/stringutils.h"
+#include <engrave/fs.h>
 
 #if defined(TEST_HAS_ENGRAVING)
 #include "engrave/src/runtime/engine_context.h"
@@ -25,33 +25,24 @@ namespace {
 std::unique_ptr<music::EngineContext> s_context;
 #endif
 
-bool is_valid_assets_dir(const std::filesystem::path &p) {
-    std::error_code ec;
-    return std::filesystem::is_regular_file(p / "engraving" / "instruments" / "instruments.xml", ec);
+bool is_valid_assets_dir(loia::StrView p) {
+    return engrave::fs::is_regular_file(engrave::fs::join(p, "engraving", "instruments/instruments.xml"));
 }
 
-bool is_valid_engraving_data_dir(const std::filesystem::path &p) {
-    std::error_code ec;
-    return std::filesystem::is_directory(p / "playback" / "playbackeventsrenderer_data", ec) ||
-           std::filesystem::is_directory(p / "playback" / "playbackmodel_data", ec);
+bool is_valid_engraving_data_dir(loia::StrView p) {
+    return engrave::fs::is_directory(engrave::fs::join(p, "playback", "playbackeventsrenderer_data")) ||
+           engrave::fs::is_directory(engrave::fs::join(p, "playback", "playbackmodel_data"));
 }
 
-std::string utf8(const std::filesystem::path &p) {
-    const auto value = p.generic_u8string();
-    return std::string(value.begin(), value.end());
-}
-
-std::string normalize_path(const std::filesystem::path &p) {
-    std::error_code ec;
-    auto canonical = std::filesystem::canonical(p, ec);
-    if (!ec) {
-        return utf8(canonical);
+std::string normalize_path(loia::StrView p) {
+    if (auto canonical = engrave::fs::canonical(p)) {
+        return std::string(canonical->data(), canonical->size());
     }
-    auto absolute = std::filesystem::absolute(p, ec);
-    if (!ec) {
-        return utf8(absolute);
+    if (auto absolute = engrave::fs::absolute(p)) {
+        return std::string(absolute->data(), absolute->size());
     }
-    return utf8(p);
+    const auto generic = engrave::fs::to_generic(p);
+    return std::string(generic.data(), generic.size());
 }
 
 #if defined(TEST_HAS_ENGRAVING)
@@ -61,47 +52,25 @@ static const mu::engraving::EngravingConfiguration::DebuggingOptions s_debug_opt
 } // namespace
 
 std::string find_assets_dir(const std::string &hint) {
-    namespace fs = std::filesystem;
-
     // 1. Explicit hint from command line (--assets=...)
     if (!hint.empty()) {
-        fs::path p = fs::u8path(hint);
+        const loia::StrView p(hint.data(), hint.size());
         if (is_valid_assets_dir(p)) {
             return normalize_path(p);
         }
     }
 
-    // 2. Standard project environment variables
+    // 2. Standard project environment variable
     if (const char *env = std::getenv("MUSIC_MCP_RESOURCES")) {
-        fs::path p = fs::u8path(env);
-        if (is_valid_assets_dir(p)) {
-            return normalize_path(p);
-        }
-    }
-    if (const char *env = std::getenv("MUSESCORE_ASSETS")) {
-        fs::path p = fs::u8path(env);
+        const loia::StrView p(env);
         if (is_valid_assets_dir(p)) {
             return normalize_path(p);
         }
     }
 
-    // 3. Compile-time definition if specified by the build system
-#ifdef MUSESCORE_RUNTIME_ASSETS
-    {
-        fs::path p = fs::u8path(MUSESCORE_RUNTIME_ASSETS);
-        if (is_valid_assets_dir(p)) {
-            return normalize_path(p);
-        }
-    }
-#endif
-
-    // 4. Relative paths from current working directory
-    const std::vector<fs::path> candidates = {
-        fs::u8path(".runtime/assets"),
-        fs::u8path("../.runtime/assets"),
-        fs::u8path("../../.runtime/assets"),
-    };
-    for (const auto &candidate : candidates) {
+    // 3. Relative paths from current working directory
+    for (const loia::StrView candidate :
+         {loia::StrView(".runtime/assets"), loia::StrView("../.runtime/assets"), loia::StrView("../../.runtime/assets")}) {
         if (is_valid_assets_dir(candidate)) {
             return normalize_path(candidate);
         }
@@ -111,11 +80,9 @@ std::string find_assets_dir(const std::string &hint) {
 }
 
 std::string find_engraving_data_dir(const std::string &hint) {
-    namespace fs = std::filesystem;
-
     // 1. Explicit hint from command line (--engraving-data=... or --data-root=...)
     if (!hint.empty()) {
-        fs::path p = fs::u8path(hint);
+        const loia::StrView p(hint.data(), hint.size());
         if (is_valid_engraving_data_dir(p)) {
             return normalize_path(p);
         }
@@ -123,13 +90,13 @@ std::string find_engraving_data_dir(const std::string &hint) {
 
     // 2. Environment variables
     if (const char *env = std::getenv("ENGRAVING_TESTS_DATA_ROOT")) {
-        fs::path p = fs::u8path(env);
+        const loia::StrView p(env);
         if (is_valid_engraving_data_dir(p)) {
             return normalize_path(p);
         }
     }
     if (const char *env = std::getenv("MUSE_TEST_DATA_ROOT")) {
-        fs::path p = fs::u8path(env);
+        const loia::StrView p(env);
         if (is_valid_engraving_data_dir(p)) {
             return normalize_path(p);
         }
@@ -138,7 +105,7 @@ std::string find_engraving_data_dir(const std::string &hint) {
     // 3. Compile-time definition if specified by the build system
 #ifdef ENGRAVING_TESTS_DATA_ROOT
     {
-        fs::path p = fs::u8path(ENGRAVING_TESTS_DATA_ROOT);
+        const loia::StrView p(ENGRAVING_TESTS_DATA_ROOT);
         if (is_valid_engraving_data_dir(p)) {
             return normalize_path(p);
         }
@@ -146,12 +113,10 @@ std::string find_engraving_data_dir(const std::string &hint) {
 #endif
 
     // 4. Relative paths from current working directory
-    const std::vector<fs::path> candidates = {
-        fs::u8path("vendor/musescore/src/engraving/tests"),
-        fs::u8path("../vendor/musescore/src/engraving/tests"),
-        fs::u8path("../../vendor/musescore/src/engraving/tests"),
-    };
-    for (const auto &candidate : candidates) {
+    for (const loia::StrView candidate :
+         {loia::StrView("src/engraving/tests"), loia::StrView("../src/engraving/tests"),
+          loia::StrView("vendor/engrave/src/engraving/tests"), loia::StrView("../vendor/engrave/src/engraving/tests"),
+          loia::StrView("../../vendor/engrave/src/engraving/tests")}) {
         if (is_valid_engraving_data_dir(candidate)) {
             return normalize_path(candidate);
         }
@@ -212,16 +177,13 @@ void setup_test_environment(int *argc, char **argv) {
 }
 
 void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config) {
-    muse::runtime::main_thread_id();
-    muse::runtime::set_thread_name("main");
-
 #if defined(TEST_HAS_ENGRAVING)
     if (config.assets_dir.empty()) {
         throw std::runtime_error("Engraving test environment requires assets (.runtime/assets not found). "
                                  "Pass --assets=<path> or set MUSIC_MCP_RESOURCES.");
     }
     if (config.engraving_data_dir.empty()) {
-        throw std::runtime_error("Engraving test environment requires data root (vendor/musescore/src/engraving/tests not found). "
+        throw std::runtime_error("Engraving test environment requires data root (src/engraving/tests not found). "
                                  "Pass --engraving-data=<path> or set ENGRAVING_TESTS_DATA_ROOT.");
     }
 

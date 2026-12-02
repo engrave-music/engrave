@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -44,13 +43,14 @@
 #include "global/flatset.h"
 #include "importexport/guitarpro/internal/importgtp.h"
 #include <engrave/engrave.h>
+#include <engrave/fs.h>
 
 namespace {
 
 auto &g_resources = engrave::test::core_env().assets;
 auto &g_engine = engrave::test::core_env().engine;
 
-constexpr std::string_view score_extensions[] = {".gp", ".gp3", ".gp4", ".gp5", ".gpx", ".ptb"};
+constexpr loia::StrView score_extensions[] = {".gp", ".gp3", ".gp4", ".gp5", ".gpx", ".ptb"};
 
 /// The fixtures that are malformed on purpose. Every other score file of the data
 /// directory opens: the 17 .gpx files with reference scores used to be rejected by the
@@ -63,21 +63,23 @@ const muse::FlatSet<std::string> malformed_fixtures = {
     "unsupported-version.gp4",
 };
 
-std::filesystem::path test_data() {
-    static const std::filesystem::path dir = std::filesystem::path(ENGRAVE_TEST_SOURCE_ROOT) / "src/importexport/guitarpro/tests/data";
+loia::String test_data() {
+    static const loia::String dir = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/guitarpro/tests/data");
     return dir;
 }
 
 /// The score files of the test data, sorted, in one run.
-std::vector<std::filesystem::path> score_files() {
-    std::vector<std::filesystem::path> files;
-    for (const auto &entry : std::filesystem::directory_iterator(test_data())) {
-        if (!entry.is_regular_file()) {
+std::vector<loia::String> score_files() {
+    std::vector<loia::String> files;
+    const auto entries = engrave::fs::list_directory(test_data());
+    if (!entries) return files;
+    for (const auto &entry : *entries) {
+        if (!engrave::fs::is_regular_file(entry.path)) {
             continue;
         }
-        const std::string extension = entry.path().extension().string();
+        const loia::StrView extension = engrave::fs::extension(entry.path);
         if (std::find(std::begin(score_extensions), std::end(score_extensions), extension) != std::end(score_extensions)) {
-            files.push_back(entry.path());
+            files.push_back(entry.path);
         }
     }
     std::sort(files.begin(), files.end());
@@ -102,21 +104,22 @@ std::size_t chords_without_notes(mu::engraving::Score *score) {
 }
 
 TEST(GuitarProImport, EveryTestDataFileOpensOrReturnsAnError) {
-    const std::vector<std::filesystem::path> files = score_files();
-    ASSERT_GE(files.size(), 240u) << "the Guitar Pro test data is missing under " << test_data();
+    const std::vector<loia::String> files = score_files();
+    ASSERT_GE(files.size(), 240u) << "the Guitar Pro test data is missing under " << test_data().c_str();
 
     std::vector<std::string> errors;
     muse::FlatMap<std::string, std::string> rejected;
     std::size_t opened = 0;
-    for (const std::filesystem::path &path : files) {
-        SCOPED_TRACE(path.filename().string());
+    for (const loia::String &path : files) {
+        const loia::StrView fname = engrave::fs::filename(path);
+        const std::string name(fname.data(), fname.size());
+        SCOPED_TRACE(name);
         // A crash in here aborts the binary, which is what the contract forbids; a returned
         // error is the expected answer for the malformed fixtures.
-        const auto u8 = path.generic_u8string();
-        auto document = g_engine->open(std::string(reinterpret_cast<const char *>(u8.data()), u8.size()));
+        auto document = g_engine->open(path);
         if (!document) {
-            errors.push_back(path.filename().string() + ": " + document.error().message.c_str());
-            rejected.emplace(path.filename().string(), std::string(document.error().message.data(), document.error().message.size()));
+            errors.push_back(name + ": " + document.error().message.c_str());
+            rejected.emplace(name, std::string(document.error().message.data(), document.error().message.size()));
             continue;
         }
         ++opened;

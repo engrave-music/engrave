@@ -7,60 +7,54 @@
 #include <algorithm>
 #include <bit>
 #include <cstdint>
-#include <iomanip>
-#include <ostream>
-#include <sstream>
 #include <string>
 #include <tuple>
 #include <variant>
 #include <vector>
 
+#include <loia/fmt.h>
+
 #include "engraving/playback/flatplaybackscore.h"
 
 namespace music::test {
 struct FlatProjection {
-    std::ostringstream out;
-
-    template <class Unsigned>
-    void hex(Unsigned value, int width) {
-        out << std::hex << std::setw(width) << std::setfill('0') << value << std::dec << std::setfill(' ');
-    }
+    loia::StrBuf out;
 
     void units(const muse::String &text) {
-        out << ' ' << text.size() << ':';
-        for (std::size_t i = 0; i < text.size(); ++i) hex(static_cast<unsigned>(text.at(i).unicode()), 4);
+        loia::format_to(out, " {}:", text.size());
+        for (std::size_t i = 0; i < text.size(); ++i) loia::format_to(out, "{:04x}", static_cast<unsigned>(text.at(i).unicode()));
     }
 
     void bytes(const std::optional<std::string> &text) {
         if (!text.has_value()) {
-            out << " -";
+            out.append(" -");
             return;
         }
-        out << ' ' << text->size() << ':';
-        for (const unsigned char c : *text) hex(static_cast<unsigned>(c), 2);
+        loia::format_to(out, " {}:", text->size());
+        for (const unsigned char c : *text) loia::format_to(out, "{:02x}", static_cast<unsigned>(c));
     }
 
     void points(const char *label, std::span<const muse::mpe::CurvePoint> curve) {
-        out << label << ' ' << curve.size();
+        loia::format_to(out, "{} {}", label, curve.size());
         for (const muse::mpe::CurvePoint &point : curve)
-            out << ' ' << static_cast<long long>(point.at) << ':' << static_cast<long long>(point.value);
-        out << '\n';
+            loia::format_to(out, " {}:{}", static_cast<long long>(point.at), static_cast<long long>(point.value));
+        out.push_back('\n');
     }
 
     void note(const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &n) {
-        out << "note " << n.nominal_timestamp << ' ' << n.actual_timestamp << ' ' << n.nominal_duration << ' ' << n.actual_duration << ' ';
-        hex(std::bit_cast<std::uint64_t>(n.bps), 16);
-        out << ' ' << static_cast<long long>(n.nominal_pitch_level) << ' ' << static_cast<long long>(n.nominal_dynamic_level) << ' ';
+        loia::format_to(out, "note {} {} {} {} {:016x} {} {} ", n.nominal_timestamp, n.actual_timestamp, n.nominal_duration,
+                        n.actual_duration, std::bit_cast<std::uint64_t>(n.bps), static_cast<long long>(n.nominal_pitch_level),
+                        static_cast<long long>(n.nominal_dynamic_level));
         if (n.velocity_override.has_value())
-            hex(std::bit_cast<std::uint32_t>(n.velocity_override.value()), 8);
+            loia::format_to(out, "{:08x}", std::bit_cast<std::uint32_t>(n.velocity_override.value()));
         else
-            out << '-';
-        out << ' ' << static_cast<unsigned long long>(n.staff_layer) << ' ' << static_cast<unsigned long long>(n.voice_layer) << '\n';
+            out.push_back('-');
+        loia::format_to(out, " {} {}\n", static_cast<unsigned long long>(n.staff_layer), static_cast<unsigned long long>(n.voice_layer));
         const auto articulations = track.note_articulations(n);
-        out << "arts " << articulations.size();
+        loia::format_to(out, "arts {}", articulations.size());
         for (const muse::mpe::ArticulationRecord &a : articulations)
-            out << ' ' << static_cast<int>(a.type) << ':' << a.timestamp << ':' << a.overall_duration;
-        out << '\n';
+            loia::format_to(out, " {}:{}:{}", static_cast<int>(a.type), a.timestamp, a.overall_duration);
+        out.push_back('\n');
         points("pitch", track.pitch_curve(n));
         points("expression", track.expression_curve(n));
     }
@@ -70,54 +64,53 @@ struct FlatProjection {
         switch (c.event.index()) {
             case 0: {
                 const auto &t = std::get<TextArticulationEvent>(c.event);
-                out << "text " << static_cast<unsigned long long>(t.layer_idx) << ' ' << static_cast<unsigned>(t.flags);
+                loia::format_to(out, "text {} {}", static_cast<unsigned long long>(t.layer_idx), static_cast<unsigned>(t.flags));
                 units(t.text);
                 break;
             }
             case 1: {
                 const auto &p = std::get<SoundPresetChangeEvent>(c.event);
-                out << "preset " << static_cast<unsigned long long>(p.layer_idx);
+                loia::format_to(out, "preset {}", static_cast<unsigned long long>(p.layer_idx));
                 units(p.code);
                 break;
             }
             default: {
                 const auto &s = std::get<SyllableEvent>(c.event);
-                out << "syllable " << static_cast<unsigned long long>(s.layer_idx) << ' ' << static_cast<unsigned>(s.flags);
+                loia::format_to(out, "syllable {} {}", static_cast<unsigned long long>(s.layer_idx), static_cast<unsigned>(s.flags));
                 units(s.text);
                 break;
             }
         }
-        out << '\n';
+        out.push_back('\n');
     }
 
     void track(const mu::engraving::InstrumentTrackId &id, const muse::mpe::TrackEvents &track) {
-        out << "track " << id.part_id.to_uint64();
+        loia::format_to(out, "track {}", id.part_id.to_uint64());
         units(id.instrument_id);
-        out << '\n';
+        out.push_back('\n');
         const muse::mpe::PlaybackSetupData &setup = track.setup;
-        out << "setup " << static_cast<int>(setup.category) << ' ' << (setup.supports_single_note_dynamics ? 1 : 0);
+        loia::format_to(out, "setup {} {}", static_cast<int>(setup.category), setup.supports_single_note_dynamics ? 1 : 0);
         units(setup.id);
-        out << ' ' << setup.sub_categories.size();
+        loia::format_to(out, " {}", setup.sub_categories.size());
         for (const muse::String &sub : setup.sub_categories) units(sub);
         bytes(setup.score_id);
         bytes(setup.music_xml_sound_id);
-        out << '\n';
+        out.push_back('\n');
 
-        out << "dynamics " << track.dynamic_layers.size() << '\n';
+        loia::format_to(out, "dynamics {}\n", track.dynamic_layers.size());
         for (const muse::mpe::DynamicLayer &layer : track.dynamic_layers) {
             const auto layer_points = track.layer_points(layer);
-            out << "layer " << static_cast<unsigned long long>(layer.layer) << ' ' << layer_points.size() << '\n';
+            loia::format_to(out, "layer {} {}\n", static_cast<unsigned long long>(layer.layer), layer_points.size());
             for (const muse::mpe::DynamicPoint &p : layer_points) {
-                out << "point " << p.at << ' ' << p.point.in_value.index() << ' ';
-                hex(std::bit_cast<std::uint64_t>(p.point.out_value.raw()), 16);
+                loia::format_to(out, "point {} {} {:016x}", p.at, p.point.in_value.index(),
+                                std::bit_cast<std::uint64_t>(p.point.out_value.raw()));
                 if (p.point.in_value.index() == 1) {
                     const auto &arrival = std::get<1>(p.point.in_value);
                     for (const double v : {arrival.value.raw(), arrival.ease.t.raw(), arrival.ease.value.raw()}) {
-                        out << ' ';
-                        hex(std::bit_cast<std::uint64_t>(v), 16);
+                        loia::format_to(out, " {:016x}", std::bit_cast<std::uint64_t>(v));
                     }
                 }
-                out << '\n';
+                out.push_back('\n');
             }
         }
 
@@ -132,7 +125,7 @@ struct FlatProjection {
         std::size_t groups = 0;
         for (std::size_t i = 0; i < order.size(); ++i)
             if (i == 0 || std::get<0>(order[i]) != std::get<0>(order[i - 1])) ++groups;
-        out << "groups " << groups << '\n';
+        loia::format_to(out, "groups {}\n", groups);
         for (std::size_t begin = 0; begin < order.size();) {
             std::size_t end = begin;
             std::size_t events = 0;
@@ -140,7 +133,7 @@ struct FlatProjection {
                 if (std::get<2>(order[end]) != 2) ++events;
                 ++end;
             }
-            out << "group " << std::get<0>(order[begin]) << ' ' << events << '\n';
+            loia::format_to(out, "group {} {}\n", std::get<0>(order[begin]), events);
             for (std::size_t i = begin; i < end; ++i) {
                 const std::size_t index = std::get<3>(order[i]);
                 if (std::get<2>(order[i]) == 0)
@@ -153,12 +146,14 @@ struct FlatProjection {
     }
 
     void score(const mu::engraving::PlaybackScore &score) {
-        out << "projection-v2\n";
+        out.append("projection-v2\n");
         for (const auto &[id, events] : score.tracks) track(id, events);
         // The terminator lets a reader reject a truncated projection
-        out << "end-projection " << score.tracks.size() << '\n';
+        loia::format_to(out, "end-projection {}\n", score.tracks.size());
     }
 
-    std::string str() const { return out.str(); }
+    loia::StrView view() const noexcept { return out.view(); }
+
+    std::string str() const { return std::string(out.view().data(), out.view().size()); }
 };
 } // namespace music::test

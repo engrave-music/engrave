@@ -14,6 +14,7 @@
 #include <loia/utility.h>
 #include <loia/vec.h>
 
+#include "engrave/src/api/state.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingitem.h"
@@ -55,8 +56,6 @@ using mu::engraving::System;
 
 // No position: an object that is not in a measure at a track.
 constexpr int no_position = -1;
-
-loia::Unexpected<Error> fail(ErrorCode code, loia::String message) { return loia::Unexpected(Error{code, loia::move(message)}); }
 
 loia::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
     const loia::i64 num = value.numerator64();

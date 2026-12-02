@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_RETVAL_H
-#define MUSE_GLOBAL_RETVAL_H
+#pragma once
 
 #include "ret.h"
 
@@ -86,5 +85,3 @@ struct RetVal2 {
 };
 
 } // namespace muse
-
-#endif // MUSE_GLOBAL_RETVAL_H

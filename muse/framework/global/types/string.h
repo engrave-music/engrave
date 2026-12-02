@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_GLOBAL_STRING_H
-#define MUSE_GLOBAL_STRING_H
+#pragma once
 
 #include <cstring>
 #include <string>
@@ -43,9 +42,6 @@ enum SplitBehavior {
     SKIP_EMPTY_PARTS = 1,
 };
 
-// ============================
-// AsciiChar (ASCII)
-// ============================
 struct AsciiChar {
 public:
     constexpr AsciiChar() noexcept = default;
@@ -67,9 +63,6 @@ private:
     char ch_ = 0;
 };
 
-// ============================
-// Char (UTF-16)
-// ============================
 struct Char {
     enum SpecialCharacter {
         NUL = 0x0000,
@@ -192,9 +185,6 @@ private:
     char16_t ch_ = 0;
 };
 
-// ============================
-// UtfCodec
-// ============================
 struct UtfCodec {
     enum class Encoding {
         UNKNOWN,
@@ -215,9 +205,6 @@ struct UtfCodec {
     static bool is_valid_utf8(const std::string_view &src);
 };
 
-// ============================
-// String (UTF-16)
-// ============================
 struct StringList;
 struct AsciiStringView;
 
@@ -449,10 +436,7 @@ struct StringList : std::vector<String> {
     std::vector<std::string> to_std_string_list() const;
 };
 
-// ============================
-// AsciiStringView (ASCII)
-// Be carefully!!, this class just hold pointer to string (no copy), so source string should be present, while use view
-// ============================
+// Non-owning: the viewed string must outlive the view.
 struct AsciiStringView {
 
     constexpr AsciiStringView() noexcept = default;
@@ -524,16 +508,10 @@ inline String operator+(const char16_t *s1, const String &s2) {
 }
 } // namespace muse
 
-// ============================
-// Char (UTF-16)
-// ============================
 inline bool operator==(const char16_t c1, const muse::Char c2) noexcept { return c2 == c1; }
 
 inline bool operator!=(const char16_t c1, const muse::Char c2) noexcept { return c2 != c1; }
 
-// ============================
-// String (UTF-16)
-// ============================
 inline bool operator==(const char16_t *s1, const muse::String &s2) { return s2 == s1; }
 
 inline bool operator!=(const char16_t *s1, const muse::String &s2) { return s2 != s1; }
@@ -548,9 +526,6 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Str
     return s;
 }
 
-// ============================
-// AsciiStringView (ASCII)
-// ============================
 inline bool operator==(const char *s1, const muse::AsciiStringView &s2) noexcept { return s2 == s1; }
 
 inline bool operator!=(const char *s1, const muse::AsciiStringView &s2) noexcept { return s2 != s1; }
@@ -563,5 +538,3 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Asc
 #ifndef muPrintable
 #define muPrintable(string) string.to_utf8().const_char()
 #endif
-
-#endif // MUSE_GLOBAL_STRING_H

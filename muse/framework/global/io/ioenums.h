@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_IO_IOENUMS_H
-#define MUSE_IO_IOENUMS_H
+#pragma once
 
 #include <cstdint>
 
@@ -35,5 +34,3 @@ enum class ScanMode { FILES_IN_CURRENT_DIR, FOLDERS_IN_CURRENT_DIR, FILES_AND_FO
 
 enum class EntryType { UNDEFINED = 0, FILE, DIR };
 } // namespace muse::io
-
-#endif // MUSE_IO_IOENUMS_H

@@ -2,14 +2,14 @@
 // Hand-written types and JSON codecs used by the generated MNX model (mnx_model.h).
 #pragma once
 
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <vector>
-
 #include <loia/json.h>
 #include <loia/json_reflect.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "global/hashmap.h"
 
@@ -23,8 +23,8 @@ struct Fraction {
 };
 
 // String types the schema constrains with a pattern; reading rejects other values.
-struct Id : std::string {
-    using std::string::string;
+struct Id {
+    using trivially_relocatable_self = Id;
 
     constexpr Id() = default;
     constexpr Id(const Id &) = default;
@@ -33,11 +33,46 @@ struct Id : std::string {
     constexpr Id &operator=(Id &&) = default;
     constexpr ~Id() = default;
 
-    constexpr explicit Id(std::string value) : std::string(std::move(value)) {}
+    constexpr explicit Id(loia::String value) noexcept : value_(loia::move(value)) {}
+
+    constexpr explicit Id(loia::StrView value) : value_(value) {}
+
+    constexpr explicit Id(const char *value) : value_(value) {}
+
+    constexpr Id(const char *value, loia::usize count) : value_(value, count) {}
+
+    [[nodiscard]] constexpr const loia::String &str() const noexcept { return value_; }
+
+    [[nodiscard]] constexpr loia::StrView view() const noexcept { return value_.view(); }
+
+    [[nodiscard]] constexpr const char *data() const noexcept { return value_.data(); }
+
+    [[nodiscard]] constexpr const char *c_str() const noexcept { return value_.c_str(); }
+
+    [[nodiscard]] constexpr loia::usize size() const noexcept { return value_.size(); }
+
+    [[nodiscard]] constexpr bool empty() const noexcept { return value_.empty(); }
+
+    void clear() noexcept { value_.clear(); }
+
+    void assign(loia::StrView value) { value_.assign(value); }
+
+    friend constexpr bool operator==(const Id &a, const Id &b) noexcept = default;
+
+    friend constexpr bool operator==(const Id &a, const loia::String &b) noexcept { return a.value_ == b; }
+
+    friend constexpr bool operator==(const Id &a, loia::StrView b) noexcept { return a.view() == b; }
+
+    friend constexpr bool operator==(const Id &a, const char *b) noexcept { return a.view() == loia::StrView(b); }
+
+    friend constexpr bool operator<(const Id &a, const Id &b) noexcept { return a.value_ < b.value_; }
+
+private:
+    loia::String value_;
 };
 
-struct SimpleColor : std::string {
-    using std::string::string;
+struct SimpleColor {
+    using trivially_relocatable_self = SimpleColor;
 
     constexpr SimpleColor() = default;
     constexpr SimpleColor(const SimpleColor &) = default;
@@ -46,25 +81,110 @@ struct SimpleColor : std::string {
     constexpr SimpleColor &operator=(SimpleColor &&) = default;
     constexpr ~SimpleColor() = default;
 
-    constexpr explicit SimpleColor(std::string value) : std::string(std::move(value)) {}
+    constexpr explicit SimpleColor(loia::String value) noexcept : value_(loia::move(value)) {}
+
+    constexpr explicit SimpleColor(loia::StrView value) : value_(value) {}
+
+    constexpr explicit SimpleColor(const char *value) : value_(value) {}
+
+    constexpr SimpleColor(const char *value, loia::usize count) : value_(value, count) {}
+
+    [[nodiscard]] constexpr const loia::String &str() const noexcept { return value_; }
+
+    [[nodiscard]] constexpr loia::StrView view() const noexcept { return value_.view(); }
+
+    [[nodiscard]] constexpr const char *data() const noexcept { return value_.data(); }
+
+    [[nodiscard]] constexpr const char *c_str() const noexcept { return value_.c_str(); }
+
+    [[nodiscard]] constexpr loia::usize size() const noexcept { return value_.size(); }
+
+    [[nodiscard]] constexpr bool empty() const noexcept { return value_.empty(); }
+
+    void clear() noexcept { value_.clear(); }
+
+    void assign(loia::StrView value) { value_.assign(value); }
+
+    friend constexpr bool operator==(const SimpleColor &a, const SimpleColor &b) noexcept = default;
+
+    friend constexpr bool operator==(const SimpleColor &a, const loia::String &b) noexcept { return a.value_ == b; }
+
+    friend constexpr bool operator==(const SimpleColor &a, loia::StrView b) noexcept { return a.view() == b; }
+
+    friend constexpr bool operator==(const SimpleColor &a, const char *b) noexcept { return a.view() == loia::StrView(b); }
+
+    friend constexpr bool operator<(const SimpleColor &a, const SimpleColor &b) noexcept { return a.value_ < b.value_; }
+
+private:
+    loia::String value_;
 };
 
 // Ordered key/value map for MNX patternProperties objects; decoded in O(N) time with hash-indexed duplicate rejection.
 template <class V>
-struct OrderedMap : std::vector<std::pair<std::string, V>> {
-    using Base = std::vector<std::pair<std::string, V>>;
-    using Base::Base;
+struct OrderedMap {
+    using trivially_relocatable_self = OrderedMap;
+    using entry_type = loia::Pair<loia::String, V>;
+    using value_type = entry_type;
+    using size_type = loia::usize;
+    using iterator = entry_type *;
+    using const_iterator = const entry_type *;
 
-    constexpr OrderedMap() = default;
-    constexpr OrderedMap(const OrderedMap &) = default;
-    constexpr OrderedMap(OrderedMap &&) = default;
-    constexpr OrderedMap &operator=(const OrderedMap &) = default;
-    constexpr OrderedMap &operator=(OrderedMap &&) = default;
-    constexpr ~OrderedMap() = default;
+    constexpr OrderedMap() noexcept = default;
+    OrderedMap(const OrderedMap &) = default;
+    OrderedMap(OrderedMap &&) noexcept = default;
+    OrderedMap &operator=(const OrderedMap &) = default;
+    OrderedMap &operator=(OrderedMap &&) noexcept = default;
+    ~OrderedMap() = default;
+
+    [[nodiscard]] constexpr loia::usize size() const noexcept { return entries_.size(); }
+
+    [[nodiscard]] constexpr bool empty() const noexcept { return entries_.empty(); }
+
+    void clear() noexcept { entries_.clear(); }
+
+    void reserve(loia::usize min_cap) { entries_.reserve(min_cap); }
+
+    [[nodiscard]] constexpr entry_type *begin() noexcept { return entries_.begin(); }
+
+    [[nodiscard]] constexpr entry_type *end() noexcept { return entries_.end(); }
+
+    [[nodiscard]] constexpr const entry_type *begin() const noexcept { return entries_.begin(); }
+
+    [[nodiscard]] constexpr const entry_type *end() const noexcept { return entries_.end(); }
+
+    [[nodiscard]] constexpr const entry_type *cbegin() const noexcept { return entries_.cbegin(); }
+
+    [[nodiscard]] constexpr const entry_type *cend() const noexcept { return entries_.cend(); }
+
+    [[nodiscard]] entry_type &operator[](loia::usize i) noexcept { return entries_[i]; }
+
+    [[nodiscard]] const entry_type &operator[](loia::usize i) const noexcept { return entries_[i]; }
+
+    [[nodiscard]] entry_type &front() noexcept { return entries_.front(); }
+
+    [[nodiscard]] const entry_type &front() const noexcept { return entries_.front(); }
+
+    [[nodiscard]] entry_type &back() noexcept { return entries_.back(); }
+
+    [[nodiscard]] const entry_type &back() const noexcept { return entries_.back(); }
+
+    void push_back(const entry_type &entry) { entries_.push_back(entry); }
+
+    void push_back(entry_type &&entry) { entries_.push_back(loia::move(entry)); }
+
+    template <class K, class... Args>
+    entry_type &emplace_back(K &&key, Args &&...args) {
+        return entries_.emplace_back(entry_type{loia::String(loia::forward<K>(key)), V(loia::forward<Args>(args)...)});
+    }
+
+    friend bool operator==(const OrderedMap &lhs, const OrderedMap &rhs) = default;
+
+private:
+    loia::Vec<entry_type> entries_;
 };
 
 // ^[\x21-\x7E]{1,256}$
-constexpr bool is_valid_id(std::string_view text) {
+constexpr bool is_valid_id(loia::StrView text) {
     if (text.empty() || text.size() > 256) return false;
     for (const char c : text)
         if (c < 0x21 || c > 0x7E) return false;
@@ -72,7 +192,7 @@ constexpr bool is_valid_id(std::string_view text) {
 }
 
 // ^#[0-9a-f]{6}$
-constexpr bool is_valid_simple_color(std::string_view text) {
+constexpr bool is_valid_simple_color(loia::StrView text) {
     if (text.size() != 7 || text[0] != '#') return false;
     for (const char c : text.substr(1))
         if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
@@ -80,17 +200,13 @@ constexpr bool is_valid_simple_color(std::string_view text) {
 }
 
 template <class Enum>
-    requires std::is_enum_v<Enum> && requires { loia::JsonEnum<Enum>::table; } &&
+    requires loia::is_enum_v<Enum> && requires { loia::JsonEnum<Enum>::table; } &&
              loia::ConvertibleTo<loia::remove_cvref_t<decltype(loia::JsonEnum<Enum>::table[0].first)>, loia::StrView>
-constexpr std::string_view enum_name(Enum value) noexcept {
+constexpr loia::StrView enum_name(Enum value) noexcept {
     for (const auto &[name, e] : loia::JsonEnum<Enum>::table) {
-        if (e == value) {
-            const loia::StrView sv(name);
-            return std::string_view(sv.data(), sv.size());
-        }
+        if (e == value) return loia::StrView(name);
     }
-    const loia::StrView fallback(loia::JsonEnum<Enum>::table[0].first);
-    return std::string_view(fallback.data(), fallback.size());
+    return loia::StrView(loia::JsonEnum<Enum>::table[0].first);
 }
 
 } // namespace mu::iex::mnxio::model
@@ -158,18 +274,17 @@ struct JsonCodec<mu::iex::mnxio::model::Id> {
         StrView raw{};
         String scratch;
         if (!r.read_string_view(raw, scratch)) return false;
-        const std::string_view sv(raw.data(), raw.size());
-        if (!mu::iex::mnxio::model::is_valid_id(sv)) {
+        if (!mu::iex::mnxio::model::is_valid_id(raw)) {
             err.code = JsonErrorCode::ConstraintViolated;
             err.offset = start;
             err.detail.assign("an id must be 1 to 256 printable ASCII characters without spaces");
             return false;
         }
-        out.assign(sv);
+        out.assign(raw);
         return true;
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::Id &value) { w.write_string(StrView(value.data(), value.size())); }
+    static void write(JsonWriter &w, const mu::iex::mnxio::model::Id &value) { w.write_string(value.view()); }
 };
 
 template <>
@@ -183,20 +298,17 @@ struct JsonCodec<mu::iex::mnxio::model::SimpleColor> {
         StrView raw{};
         String scratch;
         if (!r.read_string_view(raw, scratch)) return false;
-        const std::string_view sv(raw.data(), raw.size());
-        if (!mu::iex::mnxio::model::is_valid_simple_color(sv)) {
+        if (!mu::iex::mnxio::model::is_valid_simple_color(raw)) {
             err.code = JsonErrorCode::ConstraintViolated;
             err.offset = start;
             err.detail.assign("a color must be #rrggbb in lowercase hex");
             return false;
         }
-        out.assign(sv);
+        out.assign(raw);
         return true;
     }
 
-    static void write(JsonWriter &w, const mu::iex::mnxio::model::SimpleColor &value) {
-        w.write_string(StrView(value.data(), value.size()));
-    }
+    static void write(JsonWriter &w, const mu::iex::mnxio::model::SimpleColor &value) { w.write_string(value.view()); }
 };
 
 template <class V>
@@ -207,13 +319,13 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
         if (r.has_error()) return false;
         if (!r.begin_object()) return false;
         out.clear();
-        muse::HashSet<std::string> seen;
+        muse::HashSet<String> seen;
         StrView key{};
         String scratch;
         usize key_start = 0;
         bool first = true;
         while (r.next_object_key_view_with_offset(first, key, key_start, scratch)) {
-            std::string owned_key(key.data(), key.size());
+            String owned_key(key);
             if (!seen.insert(owned_key).second) {
                 err.code = JsonErrorCode::DuplicateKey;
                 err.offset = key_start;
@@ -232,7 +344,7 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
                 err.prepend_field(key);
                 return false;
             }
-            out.emplace_back(std::move(owned_key), std::move(*parsed));
+            out.emplace_back(move(owned_key), move(*parsed));
         }
         return !r.has_error();
     }
@@ -240,7 +352,7 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
     static void write(JsonWriter &w, const mu::iex::mnxio::model::OrderedMap<V> &value) {
         w.begin_object();
         for (const auto &[k, v] : value) {
-            w.key(StrView(k.data(), k.size()));
+            w.key(k.view());
             to_json(w, v);
         }
         w.end_object();
