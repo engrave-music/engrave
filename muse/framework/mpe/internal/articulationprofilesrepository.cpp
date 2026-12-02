@@ -22,18 +22,16 @@
 
 #include "articulationprofilesrepository.h"
 
-#include <cmath>
-#include <limits>
 #include <string>
 
 #include <base/algo.h>
 #include <base/json.h>
-#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/utility.h>
 #include <base/vec.h>
 
+#include "global/serialization/json_archive.h"
 #include "internal/articulationstringutils.h"
 #include "log.h"
 
@@ -49,24 +47,7 @@ static const FlatMap<ArticulationFamily, io::PathT> default_articulation_profile
 
 namespace {
 
-constexpr base::JsonWriteOptions k_pretty_archive_opts{
-    .indent = 2,
-    .escape_slash = true,
-    .escape_del = true,
-    .repair_invalid_utf8 = true,
-};
-
-base::Optional<int> rounded_int(base::JsonRef value) {
-    const auto number = value.try_f64();
-    if (!number) return base::nullopt;
-    const double rounded = std::round(*number);
-    if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
-        return static_cast<int>(rounded);
-    }
-    return base::nullopt;
-}
-
-int integer(base::JsonRef object, base::StrView key) { return rounded_int(object[key]).value_or(0); }
+int integer(base::JsonRef object, base::StrView key) { return muse::json::rounded_int(object[key]).value_or(0); }
 
 template <class Map>
 void read_offsets(Map &dest, base::JsonRef source) {
@@ -197,7 +178,7 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
     }
     base::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
 
-    base::JsonWriter writer(k_pretty_archive_opts);
+    base::JsonWriter writer(muse::json::k_pretty_archive_opts);
     writer.begin_object();
     writer.key("patterns");
     writer.begin_object();

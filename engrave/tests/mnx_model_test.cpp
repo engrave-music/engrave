@@ -126,8 +126,14 @@ TEST(MnxModel, RejectsSchemaViolations) {
     EXPECT_NE(rejection(R"({"mnx": {"version": 1}, "global": {"measures": [{}], "sounds": {"a": {}, "a": {}}}, "parts": []})")
                   .find("DuplicateKey"),
               std::string::npos);
-    // Integers must be integers in range.
-    rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})"));
+    // Integers must be integers in range (no fractional or exponent parts; see docs/mnx.md).
+    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 1.0}, "rest": {}})")).find("ExpectedInt"),
+              std::string::npos);
+    const std::string sci_int = rejection(with_content(R"({"duration": {"base": "whole", "dots": 1e2}, "rest": {}})"));
+    EXPECT_NE(sci_int.find("ExpectedInt"), std::string::npos) << sci_int;
+    EXPECT_NE(sci_int.find("duration.dots"), std::string::npos) << sci_int;
+    EXPECT_NE(rejection(with_content(R"({"duration": {"base": "whole", "dots": 5e-1}, "rest": {}})")).find("ExpectedInt"),
+              std::string::npos);
     rejection(with_content(R"({"duration": {"base": "whole", "dots": 18446744073709551615}, "rest": {}})"));
     // Fractions have exactly two elements.
     rejection(with_content(R"({"type": "space", "duration": []})"));

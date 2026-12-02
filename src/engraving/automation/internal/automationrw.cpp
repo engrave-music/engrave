@@ -25,7 +25,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -34,7 +33,6 @@
 
 #include <base/charconv.h>
 #include <base/json.h>
-#include <base/optional.h>
 #include <base/str_view.h>
 #include <base/string.h>
 #include <base/traits.h>
@@ -44,27 +42,11 @@
 #include "engraving/dom/mscore.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
+#include "global/serialization/json_archive.h"
 
 using namespace mu::engraving;
 
 namespace {
-
-constexpr base::JsonWriteOptions k_pretty_archive_opts{
-    .indent = 2,
-    .escape_slash = true,
-    .escape_del = true,
-    .repair_invalid_utf8 = true,
-};
-
-base::Optional<int> rounded_int(base::JsonRef value) {
-    const auto number = value.try_f64();
-    if (!number) return base::nullopt;
-    const double rounded = std::round(*number);
-    if (rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()) {
-        return static_cast<int>(rounded);
-    }
-    return base::nullopt;
-}
 
 constexpr base::Pair<AutomationType, base::StrView> automation_types[]{
     {AutomationType::DYNAMICS, "Dynamics"},
@@ -233,7 +215,7 @@ void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
             const base::JsonRef tick_field = point["tick"];
             const auto tick_num = tick_field.try_f64();
             if (!tick_num || *tick_num < 0.0) continue;
-            const auto tick = rounded_int(tick_field);
+            const auto tick = muse::json::rounded_int(tick_field);
             if (!tick) continue;
 
             AutomationCurve &curve = curves[key];
@@ -252,7 +234,7 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
     constexpr std::uint64_t curve_workspace = 512;
     constexpr std::uint64_t point_workspace = 8 * 320 + 256;
 
-    base::JsonWriter writer(k_pretty_archive_opts);
+    base::JsonWriter writer(muse::json::k_pretty_archive_opts);
     writer.begin_array();
     for (const auto &[key, curve] : data.curves()) {
         IF_ASSERT_FAILED(key.is_valid()) { continue; }

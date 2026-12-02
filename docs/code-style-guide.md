@@ -15,28 +15,23 @@ Enforced by [.clang-tidy](../.clang-tidy):
 
 ## Basic Types
 
-Prefer concise fixed-width and pointer-sized aliases in project code:
+Prefer the concise fixed-width and pointer-sized aliases from `<base/traits.h>` (compiler built-in aliases with zero `<cstdint>` or `<cstddef>` include):
 
 ```cpp
-using i8 = std::int8_t;
-using i16 = std::int16_t;
-using i32 = std::int32_t;
-using i64 = std::int64_t;
-using u8 = std::uint8_t;
-using u16 = std::uint16_t;
-using u32 = std::uint32_t;
-using u64 = std::uint64_t;
-using isize = std::ptrdiff_t;
-using usize = std::size_t;
-using f32 = float;
-using f64 = double;
+#include <base/traits.h>
+
+// Fixed-width, pointer-sized, and floating-point aliases in namespace base:
+// base::i8, base::i16, base::i32, base::i64
+// base::u8, base::u16, base::u32, base::u64
+// base::isize, base::usize, base::iptr, base::uptr
+// base::f32, base::f64
 ```
 
-Use `engrave-music/base` (`@base`, `<base/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<vector>`, `<string>`, `<memory>`, `<format>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
+Use `engrave-music/base` (`@base`, `<base/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<vector>`, `<string>`, `<memory>`, `<format>`, `<charconv>`, `<cstdint>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
 
 - Views & sum types: `base::StrView`, `base::Span`, `base::Array`, `base::Optional`, `base::Expected`, `base::FnRef`, `base::Pair`, `base::Defer`.
 - Owned containers & pointers: `base::Vec<T>` (1.5× growth, `realloc`/`memmove` fast paths via `base::TriviallyRelocatable<T>`), `base::SmallVec<T, N>` (non-self-referential inline storage), `base::String` (24-byte non-self-referential SSO), `base::Box<T>`, backed by the centralized link-time allocator seam (`<base/alloc.h>`).
-- Formatting & concurrency: `base::format` / `base::format_to` / `base::StrBuf` (`consteval`-checked `<base/fmt.h>`), `base::Mutex`, `base::LockGuard`, `base::UniqueLock`, `base::CondVar`, `base::OnceFlag`/`base::call_once`, auto-joining `base::Thread` with built-in `base::StopToken`, and `base::Duration`/`base::SteadyClock`/`base::SystemClock`.
+- Formatting, charconv & concurrency: `base::format` / `base::format_to` / `base::StrBuf` (`consteval`-checked `<base/fmt.h>`), locale-independent `<base/charconv.h>` (`base::from_chars` / `base::from_chars_prefix` / `base::to_chars` / `base::append_chars` for radix `[2, 36]` integers and shortest round-trip IEEE-754 floats; keep `<charconv>` only when fixed-precision `std::chars_format::fixed` is required), `base::Mutex`, `base::LockGuard`, `base::UniqueLock`, `base::CondVar`, `base::OnceFlag`/`base::call_once`, auto-joining `base::Thread` with built-in `base::StopToken`, and `base::Duration`/`base::SteadyClock`/`base::SystemClock`.
 - Public `engrave/include/engrave/` headers use `@base` (`base::String`, `base::StrView`, `base::Vec`, `base::Span`, `base::u8`, `base::Optional`, `base::Expected`, `base::Box`, `<engrave/fn.h>`, `<engrave/fs.h>`) with no JSON, third-party container, or engine-internal leaks.
 
 ## Structs and Data Layout
@@ -66,7 +61,7 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
   - `muse::BTreeMap`, `muse::BTreeSet`, `muse::BTreeMultiMap`, `muse::BTreeMultiSet` (`"global/btree.h"`, backed by `gtl::btree_*` with `gtl::Less<Key>` default comparator for transparent lookup and three-way comparisons) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign`).
   - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `base::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `amc::FlatSet`) for small or monotonically built ordered data.
   - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `base::Vec<base::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
-- **JSON via `<base/json.h>` and `<base/json_reflect.h>`**: Prefer reflected structs (`base::from_json` / `base::to_json`, `JsonMeta`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `base::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `base::JsonReader` / `base::JsonWriter` for selective partial reads or archive serialization. Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
+- **JSON via `<base/json.h>` and `<base/json_reflect.h>`**: Prefer reflected structs (`base::from_json` / `base::to_json`, `JsonMeta`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `base::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `base::JsonReader` / `base::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `base::String` when strings or keys are inspected transiently rather than owned). Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
 - **No Boost**: Do not introduce Boost dependencies.
 
 ## Headers

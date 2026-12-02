@@ -25,22 +25,13 @@ using JsonRef = base::JsonRef;
 using JsonArray = base::JsonArray;
 using JsonObject = base::JsonObject;
 
-template <class J = Json>
-[[nodiscard]] inline J make_array() noexcept {
-    return J::array();
-}
+[[nodiscard]] inline Json make_array() noexcept { return Json::array(); }
 
 // Insertion-ordered object (semantic dump and harness evidence).
-template <class J = Json>
-[[nodiscard]] inline J make_object() noexcept {
-    return J::object();
-}
+[[nodiscard]] inline Json make_object() noexcept { return Json::object(); }
 
 // Lexicographically sorted object (metadata and positions).
-template <class J = Json>
-[[nodiscard]] inline J make_sorted_object() noexcept {
-    return J::sorted_object();
-}
+[[nodiscard]] inline Json make_sorted_object() noexcept { return Json::sorted_object(); }
 
 [[nodiscard]] inline Json json_obj(std::initializer_list<base::Pair<base::StrView, Json>> entries) {
     if (entries.size() == 0) return Json::object();
@@ -63,15 +54,15 @@ template <class J = Json>
     return Json(base::move(obj));
 }
 
-template <class J = Json, class... V>
-[[nodiscard]] inline J json_array_of(V &&...values) {
+template <class... V>
+[[nodiscard]] inline Json json_array_of(V &&...values) {
     if constexpr (sizeof...(V) == 0) {
-        return J::array();
+        return Json::array();
     } else {
         base::JsonArray arr;
         arr.reserve(sizeof...(V));
-        (arr.push_back(J(base::forward<V>(values))), ...);
-        return J(base::move(arr));
+        (arr.push_back(Json(base::forward<V>(values))), ...);
+        return Json(base::move(arr));
     }
 }
 
