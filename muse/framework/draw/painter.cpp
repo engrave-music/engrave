@@ -41,8 +41,10 @@
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -71,7 +73,7 @@ bool finite_transform(const Transform &t) {
            is_finite(t.m23()) && is_finite(t.m31()) && is_finite(t.m32()) && is_finite(t.m33());
 }
 
-bool is_space_char(char16_t c) { return muse::Char::is_space(c); }
+bool is_space_char(char32_t c) { return muse::Char::is_space(c); }
 
 void unique_coordinates(loia::Vec<double> &values) {
     loia::sort(values.begin(), values.end());
@@ -198,18 +200,18 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
     return result;
 }
 
-std::u16string normalize_text(const std::u16string &in, bool expand_tabs) {
-    std::u16string out;
+loia::String normalize_text(loia::StrView in, bool expand_tabs) {
+    loia::String out;
     out.reserve(in.size());
-    for (size_t i = 0; i < in.size(); ++i) {
-        const char16_t c = in[i];
-        if (c == u'\r') {
-            if (i + 1 < in.size() && in[i + 1] == u'\n') {
+    for (loia::usize i = 0; i < in.size(); ++i) {
+        const char c = in[i];
+        if (c == '\r') {
+            if (i + 1 < in.size() && in[i + 1] == '\n') {
                 ++i;
             }
-            out.push_back(u'\n');
-        } else if (c == u'\t' && expand_tabs) {
-            out.append(8, u' ');
+            out.push_back('\n');
+        } else if (c == '\t' && expand_tabs) {
+            out.append_repeated(' ', 8);
         } else {
             out.push_back(c);
         }
@@ -217,24 +219,24 @@ std::u16string normalize_text(const std::u16string &in, bool expand_tabs) {
     return out;
 }
 
-loia::Vec<std::u16string> split_paragraphs(const std::u16string &text) {
-    loia::Vec<std::u16string> out;
-    size_t start = 0;
-    for (size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == u'\n') {
-            out.push_back(text.substr(start, i - start));
+loia::Vec<loia::String> split_paragraphs(loia::StrView text) {
+    loia::Vec<loia::String> out;
+    loia::usize start = 0;
+    for (loia::usize i = 0; i < text.size(); ++i) {
+        if (text[i] == '\n') {
+            out.push_back(loia::String(text.substr(start, i - start)));
             start = i + 1;
         }
     }
-    out.push_back(text.substr(start));
+    out.push_back(loia::String(text.substr(start)));
     return out;
 }
 
-std::u16string join_with_spaces(loia::Span<const std::u16string> paragraphs) {
-    std::u16string out;
-    for (size_t i = 0; i < paragraphs.size(); ++i) {
+loia::String join_with_spaces(loia::Span<const loia::String> paragraphs) {
+    loia::String out;
+    for (loia::usize i = 0; i < paragraphs.size(); ++i) {
         if (i > 0) {
-            out.push_back(u' ');
+            out.push_back(' ');
         }
         out += paragraphs[i];
     }
@@ -519,7 +521,7 @@ CairoFontCache::~CairoFontCache() = default;
 namespace {
 
 struct ShapedLine {
-    std::u16string text;
+    loia::String text;
     loia::Vec<cairo_glyph_t> glyphs;
     loia::Vec<unsigned int> clusters;
     double width = 0.0;
@@ -637,11 +639,11 @@ private:
     void apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects);
     void clear_user_clip();
 
-    ShapedLine shape_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text);
-    double measure_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text);
-    loia::Vec<std::u16string> wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph, double max_width,
-                                             bool anywhere);
-    loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text, const RectF &rect,
+    ShapedLine shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
+    double measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
+    loia::Vec<loia::String> wrap_paragraph(const FtFaceEntry &entry, const Font &font, loia::StrView paragraph, double max_width,
+                                           bool anywhere);
+    loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, loia::StrView text, const RectF &rect,
                                        TextFlags text_flags);
     void apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
@@ -1390,7 +1392,7 @@ void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, Polyg
     ensure_ok("drawPolygon");
 }
 
-ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text) {
+ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
     ShapedLine line;
     line.text = text;
     if (text.empty()) {
@@ -1415,8 +1417,7 @@ ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font,
         throw std::runtime_error("Painter: hb_buffer_create failed");
     }
 
-    hb_buffer_add_utf16(buffer, reinterpret_cast<const uint16_t *>(text.data()), static_cast<int>(text.size()), 0,
-                        static_cast<int>(text.size()));
+    hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
     hb_buffer_guess_segment_properties(buffer);
     hb_shape(hb_font, buffer, nullptr, 0);
 
@@ -1466,87 +1467,101 @@ ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font,
     return line;
 }
 
-double Painter::Impl::measure_text(const FtFaceEntry &entry, const Font &font, const std::u16string &text) {
+double Painter::Impl::measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
     return shape_text(entry, font, text).width;
 }
 
-loia::Vec<std::u16string> Painter::Impl::wrap_paragraph(const FtFaceEntry &entry, const Font &font, const std::u16string &paragraph,
-                                                        double max_width, bool anywhere) {
-    loia::Vec<std::u16string> lines;
+loia::Vec<loia::String> Painter::Impl::wrap_paragraph(const FtFaceEntry &entry, const Font &font, loia::StrView paragraph, double max_width,
+                                                      bool anywhere) {
+    loia::Vec<loia::String> lines;
     if (paragraph.empty()) {
-        lines.push_back(paragraph);
+        lines.push_back(loia::String());
         return lines;
     }
 
-    size_t start = 0;
+    loia::usize start = 0;
     while (start < paragraph.size()) {
-        while (start < paragraph.size() && is_space_char(paragraph[start])) {
-            ++start;
+        while (start < paragraph.size()) {
+            const loia::utf8::Decoded d = loia::utf8::decode_next(paragraph, start);
+            if (d.len == 0 || !is_space_char(d.cp)) {
+                break;
+            }
+            start += d.len;
         }
         if (start >= paragraph.size()) {
             break;
         }
 
-        size_t end = start;
-        size_t last_space = std::u16string::npos;
+        loia::usize end = start;
+        loia::Optional<loia::usize> last_space;
         while (end < paragraph.size()) {
-            if (is_space_char(paragraph[end])) {
+            const loia::utf8::Decoded d = loia::utf8::decode_next(paragraph, end);
+            if (d.len == 0) {
+                break;
+            }
+            if (is_space_char(d.cp)) {
                 last_space = end;
             }
-            ++end;
+            const loia::usize prev_end = end;
+            end += d.len;
 
             const double width = measure_text(entry, font, paragraph.substr(start, end - start));
             if (width > max_width) {
-                if (end > start + 1) {
-                    --end;
+                if (prev_end > start) {
+                    end = prev_end;
                 }
                 break;
             }
         }
 
         if (end >= paragraph.size()) {
-            lines.push_back(paragraph.substr(start));
+            lines.push_back(loia::String(paragraph.substr(start)));
             break;
         }
 
-        size_t break_at = end;
-        if (!anywhere && last_space != std::u16string::npos && last_space > start) {
-            break_at = last_space;
+        loia::usize break_at = end;
+        if (!anywhere && last_space.has_value() && *last_space > start) {
+            break_at = *last_space;
         }
         if (break_at <= start) {
-            break_at = start + 1;
+            const loia::utf8::Decoded first = loia::utf8::decode_next(paragraph, start);
+            break_at = start + (first.len > 0 ? first.len : 1);
         }
 
-        lines.push_back(paragraph.substr(start, break_at - start));
+        lines.push_back(loia::String(paragraph.substr(start, break_at - start)));
         start = break_at;
-        while (start < paragraph.size() && is_space_char(paragraph[start])) {
-            ++start;
+        while (start < paragraph.size()) {
+            const loia::utf8::Decoded d = loia::utf8::decode_next(paragraph, start);
+            if (d.len == 0 || !is_space_char(d.cp)) {
+                break;
+            }
+            start += d.len;
         }
     }
 
     if (lines.empty()) {
-        lines.push_back(std::u16string());
+        lines.push_back(loia::String());
     }
     return lines;
 }
 
-loia::Vec<ShapedLine> Painter::Impl::layout_lines(const FtFaceEntry &entry, const Font &font, const std::u16string &text, const RectF &rect,
+loia::Vec<ShapedLine> Painter::Impl::layout_lines(const FtFaceEntry &entry, const Font &font, loia::StrView text, const RectF &rect,
                                                   TextFlags text_flags) {
     bool wrap = text_flags.test_flag(TEXT_WORD_WRAP) || text_flags.test_flag(TEXT_WRAP_ANYWHERE);
     const bool anywhere = text_flags.test_flag(TEXT_WRAP_ANYWHERE);
     const double max_width = rect.width();
 
-    loia::Vec<std::u16string> paragraphs = split_paragraphs(text);
+    loia::Vec<loia::String> paragraphs = split_paragraphs(text);
     if (text_flags.test_flag(TEXT_SINGLE_LINE)) {
-        paragraphs = loia::Vec<std::u16string>::of(join_with_spaces(paragraphs));
+        paragraphs = loia::Vec<loia::String>::of(join_with_spaces(paragraphs));
         wrap = false;
     }
 
     loia::Vec<ShapedLine> lines;
-    for (const std::u16string &paragraph : paragraphs) {
+    for (const loia::String &paragraph : paragraphs) {
         if (wrap && max_width > 0.0) {
-            const loia::Vec<std::u16string> wrapped = wrap_paragraph(entry, font, paragraph, max_width, anywhere);
-            for (const std::u16string &line : wrapped) {
+            const loia::Vec<loia::String> wrapped = wrap_paragraph(entry, font, paragraph, max_width, anywhere);
+            for (const loia::String &line : wrapped) {
                 lines.push_back(shape_text(entry, font, line));
             }
         } else {
@@ -1632,9 +1647,12 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
     size_t space_count = 0;
     for (size_t i = 0; i < line.glyphs.size(); ++i) {
         const size_t cluster = line.clusters[i];
-        if (cluster < line.text.size() && is_space_char(line.text[cluster])) {
-            is_space[i] = 1;
-            ++space_count;
+        if (cluster < line.text.size()) {
+            const loia::utf8::Decoded d = loia::utf8::decode_next(line.text, cluster);
+            if (d.len > 0 && is_space_char(d.cp)) {
+                is_space[i] = 1;
+                ++space_count;
+            }
         }
     }
 
@@ -1666,10 +1684,11 @@ void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, co
     const double pixel_size = font_size_pixels(font);
     const double line_height = line_height_for(*entry, pixel_size);
 
-    const loia::Vec<std::u16string> paragraphs = split_paragraphs(normalize_text(text.to_std_u16_string(), true));
+    const loia::String prepared = normalize_text(text.to_loia_string(), true);
+    const loia::Vec<loia::String> paragraphs = split_paragraphs(prepared);
 
     double baseline = point.y();
-    for (const std::u16string &paragraph : paragraphs) {
+    for (const loia::String &paragraph : paragraphs) {
         const ShapedLine line = shape_text(*entry, font, paragraph);
         draw_shaped_line(*cached, font, line, point.x(), baseline, false, 0.0);
         baseline += line_height;
@@ -1680,7 +1699,7 @@ void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Align
     const auto cached = face_for(font);
     const auto &entry = cached->entry;
     const double pixel_size = font_size_pixels(font);
-    const std::u16string prepared = normalize_text(text.to_std_u16_string(), true);
+    const loia::String prepared = normalize_text(text.to_loia_string(), true);
     loia::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
     if (lines.empty()) {
         return;
