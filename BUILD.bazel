@@ -298,7 +298,6 @@ cc_library(
         ":muse_global",
         ":muse_mpe",
         "@loia",
-        "@dyn",
         "@fluidsynth",
     ],
 )
@@ -773,7 +772,6 @@ cc_binary(
     }),
     deps = [
         "@loia",
-        "@dyn",
     ],
 )
 

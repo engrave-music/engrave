@@ -23,37 +23,48 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 
-#include <dyn/dyn.h>
-#include <loia/utility.h>
+#include <loia/dyn.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/types/ret.h"
 
 namespace muse::audio::encode {
-DYN_METHOD(EncoderBegin, begin);
-DYN_METHOD(EncoderEncode, encode);
-DYN_METHOD(EncoderEnd, end);
+struct EncoderTrait {
+    struct VTable {
+        bool (*begin)(void *, samples_t);
+        size_t (*encode)(void *, samples_t, const float *);
+        Ret (*end)(void *);
 
-using EncoderTrait = dyn::Trait<EncoderBegin<bool(samples_t)>, EncoderEncode<size_t(samples_t, const float *)>, EncoderEnd<Ret()>>;
-using AudioEncoder = dyn::Box<EncoderTrait>;
+        template <class T>
+            requires requires(T &m, samples_t total_samples, samples_t samples_per_channel, const float *input) {
+                { m.begin(total_samples) } -> loia::ConvertibleTo<bool>;
+                { m.encode(samples_per_channel, input) } -> loia::ConvertibleTo<size_t>;
+                { m.end() } -> loia::ConvertibleTo<Ret>;
+            }
+        static consteval VTable make() noexcept {
+            return {
+                [](void *p, samples_t total_samples) -> bool { return static_cast<T *>(p)->begin(total_samples); },
+                [](void *p, samples_t samples_per_channel, const float *input) -> size_t {
+                    return static_cast<T *>(p)->encode(samples_per_channel, input);
+                },
+                [](void *p) -> Ret { return static_cast<T *>(p)->end(); },
+            };
+        }
+    };
 
-// What encoder factories return: sole ownership of one encoder. Only a
-// std::unique_ptr converts, so raw and shared pointers are rejected at compile
-// time, and a null owner yields an empty encoder rather than an engaged box
-// around nullptr.
-struct UniqueEncoder {
-    UniqueEncoder() = default;
+    struct Interface {
+        bool begin(this loia::DynMutable auto &&self, samples_t total_samples) { return self.vtable()->begin(self.data(), total_samples); }
 
-    template <class T>
-        requires dyn::Impl<T, EncoderTrait>
-    UniqueEncoder(std::unique_ptr<T> owner) noexcept // NOLINT(google-explicit-constructor): factories return unique_ptr
-        : encoder_(loia::move(owner)) {}
+        size_t encode(this loia::DynMutable auto &&self, samples_t samples_per_channel, const float *input) {
+            return self.vtable()->encode(self.data(), samples_per_channel, input);
+        }
 
-    AudioEncoder take() && noexcept { return loia::move(encoder_); }
-
-private:
-    AudioEncoder encoder_;
+        Ret end(this loia::DynMutable auto &&self) { return self.vtable()->end(self.data()); }
+    };
 };
+
+// Sole ownership of an optional encoder (16-byte niche Optional<Box<Dyn<>>>).
+// Accepts loia::Box<T>, loia::Optional<loia::Box<T>>, and loia::nullopt; rejects raw and shared pointers.
+using AudioEncoder = loia::Optional<loia::Box<loia::Dyn<EncoderTrait>>>;
 } // namespace muse::audio::encode

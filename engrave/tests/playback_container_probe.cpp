@@ -3,7 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 
-#include <dyn/dyn.h>
+#include <loia/dyn.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/traits.h>
@@ -30,9 +30,23 @@ struct MoveWitness {
     }
 };
 
-DYN_METHOD(MemValue, value);
+struct ValueTrait {
+    struct VTable {
+        int (*value)(const void *);
 
-using ValueTrait = dyn::Trait<MemValue<int() const>>;
+        template <class T>
+            requires requires(const T &c) {
+                { c.value() } -> loia::ConvertibleTo<int>;
+            }
+        static consteval VTable make() noexcept {
+            return {[](const void *p) -> int { return static_cast<const T *>(p)->value(); }};
+        }
+    };
+
+    struct Interface {
+        int value(this const auto &self) { return self.vtable()->value(self.data()); }
+    };
+};
 
 struct Value {
     int value() const { return 42; }
@@ -67,7 +81,7 @@ int main() {
     seen.insert(3);
     check(seen.contains(3));
 
-    dyn::Box<ValueTrait> boxed = dyn::make_box<ValueTrait, Value>();
+    loia::Box<loia::Dyn<ValueTrait>> boxed = loia::make_box<loia::Dyn<ValueTrait>, Value>();
     check(boxed->value() == 42);
     std::cout << "cxx=" << __cplusplus << " move_calls=" << MoveWitness::moves << " loia_containers=ok dyn=42\n";
 }

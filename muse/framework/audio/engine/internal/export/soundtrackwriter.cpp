@@ -49,17 +49,17 @@ using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::soundtrack;
 
-static encode::UniqueEncoder create_default_encoder(const SoundTrackFormat &format, io::IODevice &dst_device) {
+static encode::AudioEncoder create_default_encoder(const SoundTrackFormat &format, io::IODevice &dst_device) {
     switch (format.type) {
-        case SoundTrackType::MP3: return std::make_unique<encode::Mp3Encoder>(format, dst_device);
-        case SoundTrackType::OGG: return std::make_unique<encode::OggEncoder>(format, dst_device);
-        case SoundTrackType::FLAC: return std::make_unique<encode::FlacEncoder>(format, dst_device);
-        case SoundTrackType::WAV: return std::make_unique<encode::WavEncoder>(format, dst_device);
+        case SoundTrackType::MP3: return loia::make_box<encode::Mp3Encoder>(format, dst_device);
+        case SoundTrackType::OGG: return loia::make_box<encode::OggEncoder>(format, dst_device);
+        case SoundTrackType::FLAC: return loia::make_box<encode::FlacEncoder>(format, dst_device);
+        case SoundTrackType::WAV: return loia::make_box<encode::WavEncoder>(format, dst_device);
         case SoundTrackType::UNDEFINED: break;
     }
 
     UNREACHABLE;
-    return {};
+    return loia::nullopt;
 }
 
 // Encodes each block on the calling thread as soon as it is rendered.
@@ -72,7 +72,7 @@ struct SoundTrackWriter::SerialSink {
         const size_t encoded = [&] {
             OfflineTimer timer(OfflineTiming::current().encode);
             OfflineCancellation::EncodingScope phase;
-            return writer.encoder_ptr_->encode(chunk, writer.interm_buffer_.data());
+            return (*writer.encoder_ptr_)->encode(chunk, writer.interm_buffer_.data());
         }();
         if (encoded == 0) return false;
         if (writer.block_completed_) writer.block_completed_(frames_written);
@@ -259,7 +259,7 @@ private:
             OfflineTimer timer(timing.encode);
             if (!writer_.make_encoder(encoder)) return Outcome::NO_ENCODER;
             if (stop_.load(loia::MemoryOrder::Relaxed)) return Outcome::ABORTED;
-            if (!encoder->begin(writer_.total_samples_)) return Outcome::NO_ENCODER;
+            if (!(*encoder)->begin(writer_.total_samples_)) return Outcome::NO_ENCODER;
         }
         for (;;) {
             const Slot *slot = nullptr;
@@ -279,7 +279,7 @@ private:
                 if (stop_.load(loia::MemoryOrder::Relaxed)) return;
                 try {
                     OfflineTimer timer(timing.encode);
-                    encoder->end();
+                    (*encoder)->end();
                 } catch (...) {}
             };
 
@@ -295,7 +295,7 @@ private:
             size_t encoded = 0;
             {
                 OfflineTimer timer(timing.encode);
-                encoded = encoder->encode(slot->frames, input);
+                encoded = (*encoder)->encode(slot->frames, input);
             }
             if (encoded == 0) {
                 return Outcome::ENCODE_FAILED;
@@ -309,7 +309,7 @@ private:
         }
         OfflineTimer timer(timing.encode);
         OfflineTimer flush_timer(timing.flush);
-        end_ret = encoder->end();
+        end_ret = (*encoder)->end();
         return end_ret ? Outcome::OK : Outcome::END_FAILED;
     }
 
@@ -333,7 +333,7 @@ private:
 SoundTrackWriter::SoundTrackWriter(
     io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
     muse::UniqueFn<void(uint64_t) const> block_completed,
-    loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
+    loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
     muse::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
     : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {
@@ -369,14 +369,14 @@ SoundTrackWriter::SoundTrackWriter(
 SoundTrackWriter::~SoundTrackWriter() = default;
 
 bool SoundTrackWriter::make_encoder(encode::AudioEncoder &encoder) const {
-    encoder = (encoder_factory_ ? (*encoder_factory_)(format_, *dst_device_) : create_default_encoder(format_, *dst_device_)).take();
-    return static_cast<bool>(encoder);
+    encoder = encoder_factory_ ? (*encoder_factory_)(format_, *dst_device_) : create_default_encoder(format_, *dst_device_);
+    return encoder.has_value();
 }
 
 void SoundTrackWriter::create_encoder() {
     OfflineTimer timer(OfflineTiming::current().encode);
     if (!make_encoder(encoder_ptr_)) return;
-    if (poll_cancellation() || !encoder_ptr_->begin(total_samples_)) {
+    if (poll_cancellation() || !(*encoder_ptr_)->begin(total_samples_)) {
         encoder_ptr_.reset();
     }
 }
@@ -406,7 +406,7 @@ Ret SoundTrackWriter::write() {
         if (!is_aborted_ && !finalized) {
             try {
                 OfflineTimer timer(OfflineTiming::current().encode);
-                encoder_ptr_->end();
+                (*encoder_ptr_)->end();
             } catch (...) {}
         }
 
@@ -423,12 +423,12 @@ Ret SoundTrackWriter::write() {
         Ret final_ret;
         if (!ret) {
             try {
-                final_ret = encoder_ptr_->end();
+                final_ret = (*encoder_ptr_)->end();
             } catch (...) {
                 // Encoding already failed; preserve that first error.
             }
         } else {
-            final_ret = encoder_ptr_->end();
+            final_ret = (*encoder_ptr_)->end();
         }
         if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
         // Encoding may already have failed; preserve that first error.

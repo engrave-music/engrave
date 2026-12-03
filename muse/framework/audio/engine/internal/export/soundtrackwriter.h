@@ -50,7 +50,7 @@ struct SoundTrackWriter {
     SoundTrackWriter(
         io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
         muse::UniqueFn<void(uint64_t) const> block_completed = {},
-        loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
+        loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
         muse::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
@@ -77,7 +77,7 @@ private:
 
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
-    loia::Optional<muse::FnRef<encode::UniqueEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
+    loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
     loia::Atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.

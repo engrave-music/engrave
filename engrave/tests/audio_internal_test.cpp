@@ -272,7 +272,7 @@ TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecov
             return cancelled;
         };
         request.encoder_factory = [&](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return std::make_unique<CancellingEncoder>(format, device, cancelled, phase == 2, encoded, writes);
+            return loia::make_box<CancellingEncoder>(format, device, cancelled, phase == 2, encoded, writes);
         };
         if (phase == 0) {
             music::set_engine_audio_midi_event_hook(audio, [&](const auto &, loia::u64) { cancelled = true; });
@@ -352,7 +352,7 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
         music::AudioRenderRequest request;
         request.output_path = output;
         request.encoder_factory = [fail_encode, &ended](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return std::make_unique<FailingFinalizer>(format, device, fail_encode, ended);
+            return loia::make_box<FailingFinalizer>(format, device, fail_encode, ended);
         };
         const auto failed = music::export_score_audio(audio, master, request);
         EXPECT_FALSE(failed.ok);
@@ -369,14 +369,15 @@ TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
     }
 
     // Factories must hand over sole ownership: raw and shared pointers do not convert.
-    static_assert(std::is_convertible_v<std::unique_ptr<FailingFinalizer>, muse::audio::encode::UniqueEncoder>);
-    static_assert(!std::is_convertible_v<FailingFinalizer *, muse::audio::encode::UniqueEncoder>);
-    static_assert(!std::is_convertible_v<std::shared_ptr<FailingFinalizer>, muse::audio::encode::UniqueEncoder>);
-    // A null owner is an empty encoder: the export fails cleanly instead of dispatching through nullptr.
+    static_assert(loia::is_convertible_v<loia::Box<FailingFinalizer>, muse::audio::encode::AudioEncoder>);
+    static_assert(loia::is_convertible_v<loia::Optional<loia::Box<FailingFinalizer>>, muse::audio::encode::AudioEncoder>);
+    static_assert(!loia::is_convertible_v<FailingFinalizer *, muse::audio::encode::AudioEncoder>);
+    static_assert(!loia::is_convertible_v<std::shared_ptr<FailingFinalizer>, muse::audio::encode::AudioEncoder>);
+    // An empty optional box yields an empty encoder: the export fails cleanly instead of dispatching through nullptr.
     music::AudioRenderRequest request;
     request.output_path = output;
     request.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
-        return std::unique_ptr<FailingFinalizer>{};
+        return loia::Optional<loia::Box<FailingFinalizer>>{};
     };
     EXPECT_FALSE(music::export_score_audio(audio, master, request).ok);
     EXPECT_EQ(render(), expected);
@@ -535,7 +536,7 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
                 }
             });
         if (phase == 1 || phase == 2)
-            request.encoder_factory = [&](const auto &f, auto &d) { return std::make_unique<LargeWriter>(f, d, phase == 2, armed); };
+            request.encoder_factory = [&](const auto &f, auto &d) { return loia::make_box<LargeWriter>(f, d, phase == 2, armed); };
         loia::Thread transport;
         if (phase == 3)
             transport = loia::Thread([&] {
@@ -2307,7 +2308,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
             record.mode = mode;
             auto request = request_for(path);
             request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-                return std::make_unique<RecordingEncoder>(format, device, record);
+                return loia::make_box<RecordingEncoder>(format, device, record);
             };
             int polls = 0;
             request.cancelled = [&] {
@@ -2340,7 +2341,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
             record.end_throws = true;
             auto request = request_for(path);
             request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-                return std::make_unique<RecordingEncoder>(format, device, record);
+                return loia::make_box<RecordingEncoder>(format, device, record);
             };
             if (mode == Mode::ENCODE_THROWS) {
                 EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
@@ -2359,7 +2360,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
             auto request = request_for(path);
             request.max_bytes = 1024;
             request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-                return std::make_unique<RecordingEncoder>(format, device, record);
+                return loia::make_box<RecordingEncoder>(format, device, record);
             };
             const auto result = music::export_score_audio(audio, master, request);
             EXPECT_FALSE(result.ok);
@@ -2369,7 +2370,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
         // A factory that returns no encoder fails cleanly.
         auto request = request_for(path);
         request.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
-            return std::unique_ptr<RecordingEncoder>{};
+            return loia::Optional<loia::Box<RecordingEncoder>>{};
         };
         const auto result = music::export_score_audio(audio, master, request);
         EXPECT_FALSE(result.ok);
@@ -2413,7 +2414,7 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
 
         auto request = request_for(path);
         request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return std::make_unique<RecordingEncoder>(format, device, record);
+            return loia::make_box<RecordingEncoder>(format, device, record);
         };
         int phase_polls = 0;
         bool fired = false;

@@ -152,7 +152,7 @@ struct EngineAudioTrackParams {
     int soundfont = -1;
 };
 
-using EncoderFactory = muse::audio::encode::UniqueEncoder(const muse::audio::SoundTrackFormat &, muse::io::IODevice &) const;
+using EncoderFactory = muse::audio::encode::AudioEncoder(const muse::audio::SoundTrackFormat &, muse::io::IODevice &) const;
 
 struct AudioRenderRequest {
     EngineAudioFormat format = EngineAudioFormat::WAV;
