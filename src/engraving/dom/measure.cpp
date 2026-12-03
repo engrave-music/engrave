@@ -1362,7 +1362,7 @@ bool Measure::is_first_in_section() const {
     return true;
 }
 
-void Measure::scan_elements(muse::FnRef<void(EngravingItem *)> func) {
+void Measure::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     size_t nstaves = score()->nstaves();
     if (nstaves == 0) {
         return;

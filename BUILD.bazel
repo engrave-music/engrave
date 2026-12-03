@@ -49,7 +49,6 @@ cc_library(
             "muse/framework/global/serialization/**/*.cpp",
             "muse/framework/global/types/*.cpp",
             "muse/framework/global/internal/logger/*.cpp",
-            "engrave/src/global/*.cpp",
         ],
         exclude = ["muse/framework/global/appinfo.cpp"],
     ) + ["engrave/src/runtime/resource_filesystem.cpp"],
@@ -57,7 +56,6 @@ cc_library(
         [
             "muse/framework/global/**/*.h",
             "muse/framework/global/**/*.hpp",
-            "engrave/src/global/*.h",
         ],
         allow_empty = True,
     ) + ["engrave/src/runtime/resource_filesystem.h"],
@@ -206,14 +204,6 @@ cc_library(
 )
 
 cc_library(
-    name = "fn_ref",
-    hdrs = ["muse/framework/global/fn.h"],
-    strip_include_prefix = "muse/framework",
-    visibility = ["//visibility:private"],
-    deps = ["@loia"],
-)
-
-cc_library(
     name = "hashmap",
     hdrs = ["muse/framework/global/hashmap.h"],
     strip_include_prefix = "muse/framework",
@@ -240,7 +230,6 @@ cc_library(
         "src/importexport/mnx/thirdparty",
     ],
     deps = [
-        ":fn_ref",
         ":hashmap",
         "@loia",
     ],

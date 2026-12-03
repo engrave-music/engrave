@@ -21,7 +21,6 @@
 #include "engraving/internal/engravingfontsprovider.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/defaultstyle.h"
-#include "global/settings.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "resource_filesystem.h"
@@ -207,7 +206,6 @@ EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : i
 
     register_builtin_fonts((*d.assets)->fonts_database(), **d.engraving_fonts);
 
-    muse::settings()->reset();
     (*d.configuration)->init();
     DefaultStyle::instance()->init((*d.configuration)->default_style_file_path(), (*d.configuration)->part_style_file_path(),
                                    (*d.configuration)->default_page_size());

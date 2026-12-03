@@ -21,10 +21,14 @@
  */
 #pragma once
 
+#include <stdexcept>
+#include <vector>
+
+#include <loia/utility.h>
+
 #include "global/btree.h"
 #include "global/hashmap.h"
 #include "shape.h"
-#include "vectorview.h"
 
 namespace mu::engraving {
 struct Accidental;
@@ -119,7 +123,71 @@ private:
         static constexpr size_t large_group_limit_ = 6;
     };
 
-    using AccidentalsVectorView = muse::VectorView<Accidental *>;
+    struct AccidentalsVectorView {
+        explicit AccidentalsVectorView(std::vector<Accidental *> &vec) : begin_(vec.begin()), end_(vec.end()) {}
+
+        using iterator = std::vector<Accidental *>::iterator;
+        using reverse_iterator = std::vector<Accidental *>::reverse_iterator;
+
+        iterator begin() { return begin_; }
+
+        iterator end() { return end_; }
+
+        reverse_iterator rbegin() { return reverse_iterator{end_}; }
+
+        reverse_iterator rend() { return reverse_iterator{begin_}; }
+
+        bool empty() const { return begin_ == end_; }
+
+        Accidental *&pop_front() {
+            if (empty()) throw std::out_of_range("AccidentalsVectorView::pop_front(): empty view");
+            Accidental *&v = *begin_;
+            ++begin_;
+            return v;
+        }
+
+        Accidental *&pop_back() {
+            if (empty()) throw std::out_of_range("AccidentalsVectorView::pop_back(): empty view");
+            --end_;
+            return *end_;
+        }
+
+        bool remove(Accidental *v) {
+            return remove_if([v](Accidental *item) { return item == v; });
+        }
+
+        template <typename Predicate>
+        bool remove_if(Predicate &&pred) {
+            auto original_end = end_;
+            auto dst = begin_;
+            for (auto it = begin_; it != end_; ++it) {
+                if (!pred(*it)) {
+                    if (dst != it) *dst = loia::move(*it);
+                    ++dst;
+                }
+            }
+            end_ = dst;
+            return end_ != original_end;
+        }
+
+        template <typename Predicate>
+        bool reverse_remove_if(Predicate &&pred) {
+            auto original_begin = begin_;
+            auto dst = rbegin();
+            for (auto it = rbegin(); it != rend(); ++it) {
+                if (!pred(*it)) {
+                    if (dst != it) *dst = loia::move(*it);
+                    ++dst;
+                }
+            }
+            begin_ = dst.base();
+            return begin_ != original_begin;
+        }
+
+    private:
+        iterator begin_;
+        iterator end_;
+    };
 
     static void collect_accidentals(const std::vector<Chord *> chords, std::vector<Accidental *> &all_accidentals,
                                     std::vector<Accidental *> &redundant_accidentals, std::vector<Accidental *> &invisible_accidentals);

@@ -16,17 +16,17 @@
 
 #include <loia/box.h>
 #include <loia/expected.h>
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "audio/engine/internal/export/audioencoder.h"
 #include "engraving/types/types.h"
-#include "global/fn.h"
-#include "global/unique_fn.h"
 #include "midi/miditypes.h"
 
 namespace muse::mpe {
@@ -78,7 +78,7 @@ private:
 // the engine and must not change while a render is active. While a hook is
 // installed, tracks are synthesized serially so events keep track order.
 using MidiEventCallback = void(const muse::midi::Event &, loia::u64);
-using EngineAudioMidiEventHook = muse::UniqueFn<MidiEventCallback>;
+using EngineAudioMidiEventHook = loia::UniqueFn<MidiEventCallback>;
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook);
 
 // Initialises the engine's audio services and loads its SoundFonts:
@@ -160,7 +160,7 @@ struct AudioRenderRequest {
     loia::String output_path;
     // Internal test seam; an empty factory uses the format's built-in encoder.
     // Read only by export_score_audio().
-    muse::UniqueFn<EncoderFactory> encoder_factory;
+    loia::UniqueFn<EncoderFactory> encoder_factory;
     // -1 renders the master score. A non-negative value renders the master
     // score with every part that is absent from, or invisible in, that excerpt
     // muted, like MasterNotation::initNotationSoloMuteState
@@ -182,7 +182,7 @@ struct AudioRenderRequest {
     // sends nothing to the reverb return and renders the dry mix.
     bool reverb = true;
     double reverb_send = 0.30;
-    muse::UniqueFn<bool() const> cancelled;
+    loia::UniqueFn<bool() const> cancelled;
 };
 
 struct AudioRenderResult {
@@ -282,8 +282,8 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 // before returning, so a render runs once. Error precedence and output removal
 // follow export_score_audio(); a callback exception is rethrown after cleanup.
 // encoder_factory is the export_score_audio() test seam.
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, muse::UniqueFn<bool() const> cancelled,
-                                     loia::Optional<muse::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
+AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, loia::UniqueFn<bool() const> cancelled,
+                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
                                      bool remove_on_encoder_failure = true);
 
 // One playable track for score_audio_tracks. `id` is the raw score identity

@@ -48,7 +48,6 @@
 #include "global/io/streamfile.h"
 #include "global/types/ret.h"
 #include "global/types/string.h"
-#include "global/types/uri.h"
 #include "log.h"
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "score_audio.h"
@@ -389,8 +388,9 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     }
     auto *repository = &state.resources.repository;
     const auto uris = [](const std::vector<std::string> &paths) {
-        std::vector<Uri> result;
-        for (const auto &path : paths) result.push_back(Uri::from_local_file(io::PathT(path)));
+        loia::Vec<synth::SoundFontUri> result;
+        result.reserve(paths.size());
+        for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(io::PathT(path)));
         return result;
     };
     // load_sound_fonts replaces the repository and notifies AudioResources, which
@@ -411,7 +411,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     std::string default_id, default_uri;
     for (loia::usize index = 0; index < soundfont_paths_std.size(); ++index) {
         const std::string &path = soundfont_paths_std[index];
-        const Uri uri = Uri::from_local_file(io::PathT(path));
+        const synth::SoundFontUri uri = synth::soundfont_uri_from_local_file(io::PathT(path));
         const synth::SoundFontsMap &soundfonts = repository->sound_fonts();
         auto it = soundfonts.find(uri);
         if (it == soundfonts.end()) {
@@ -435,7 +435,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         input.resource_meta = *found;
         inputs.push_back(input);
         if (index == 0) {
-            default_uri = uri.to_string();
+            default_uri.assign(uri.data(), uri.size());
             default_id = it->second.name;
         }
     }
@@ -815,8 +815,8 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     return prepared;
 }
 
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, muse::UniqueFn<bool() const> cancel,
-                                     loia::Optional<muse::FnRef<EncoderFactory>> encoder_factory, bool remove_on_encoder_failure) {
+AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, loia::UniqueFn<bool() const> cancel,
+                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory, bool remove_on_encoder_failure) {
     ScopedDenormalGuard denormal_guard;
     OfflineTimingReport timing_report;
     AudioRenderResult result;
@@ -1004,9 +1004,9 @@ AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, co
     }
     auto prepared = prepare_score_audio(audio, master, request);
     if (!prepared) return loia::move(prepared.error());
-    muse::UniqueFn<bool() const> cancelled;
+    loia::UniqueFn<bool() const> cancelled;
     if (request.cancelled) cancelled = [&request] { return request.cancelled(); };
-    loia::Optional<muse::FnRef<EncoderFactory>> factory;
+    loia::Optional<loia::FnRef<EncoderFactory>> factory;
     if (request.encoder_factory) factory.emplace(request.encoder_factory);
     return run_prepared_audio(*prepared, request.output_path, loia::move(cancelled), factory,
                               /*remove_on_encoder_failure=*/false);

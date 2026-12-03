@@ -31,6 +31,7 @@
 #include <loia/time.h>
 #include <loia/vec.h>
 
+#include "audio/common/soundfonttypes.h"
 #include "engrave/src/audio/engine_audio.h"
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
@@ -38,7 +39,6 @@
 #include "engrave/src/score/score_excerpts.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/engravingproject.h"
-#include "global/types/uri.h"
 #include <engrave/fs.h>
 
 #ifdef _WIN32
@@ -279,10 +279,9 @@ int main(int argc, char **argv) {
 
         {
             // Windows drive letters and non-ASCII names must survive
-            // Uri::fromLocalFile()/toLocalFile() (fromLocalFile percent-encodes
-            // ':' and non-safe bytes, uri.cpp:117-154).
-            const muse::Uri uri(to_std(music::engine_soundfont_uri(context.audio())));
-            const std::string round_tripped = uri.to_local_file().to_std_string();
+            // soundfont_uri_from_local_file()/soundfont_uri_to_local_file().
+            const std::string round_tripped =
+                muse::audio::synth::soundfont_uri_to_local_file(music::engine_soundfont_uri(context.audio())).to_std_string();
             const auto expected = engrave::fs::absolute(loia::StrView(soundfont.data(), soundfont.size()));
             soundfont_json.set("uriRoundTrip", expected.has_value() &&
                                                    engrave::fs::path_equal(engrave::fs::lexically_normal(

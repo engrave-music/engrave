@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include "global/unique_fn.h"
+#include <loia/unique_fn.h>
+
 #include "types/color.h"
 
 namespace mu::engraving {
@@ -37,6 +38,6 @@ struct PaintOptions {
     // Paint items with their literal color, without substituting the user's displayed default color
     bool ignore_displayed_default_color = false;
 
-    muse::UniqueFn<muse::Color(const EngravingItem *item, muse::Color default_color) const> override_item_color;
+    loia::UniqueFn<muse::Color(const EngravingItem *item, muse::Color default_color) const> override_item_color;
 };
 } // namespace mu::engraving::rendering

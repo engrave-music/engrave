@@ -50,7 +50,7 @@ Color HammerOnPullOffSegment::cur_color(const rendering::PaintOptions &opt) cons
     return SlurSegment::cur_color(opt);
 }
 
-void HammerOnPullOffSegment::scan_elements(muse::FnRef<void(EngravingItem *)> func) {
+void HammerOnPullOffSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->scan_elements(func);
     }

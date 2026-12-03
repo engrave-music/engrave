@@ -2,8 +2,7 @@
 
 #include <loia/optional.h>
 #include <loia/traits.h>
-
-#include "global/unique_fn.h"
+#include <loia/unique_fn.h>
 
 namespace music {
 
@@ -24,7 +23,7 @@ struct ExportOptions {
     int png_dpi = 144;
     bool draw_page_background = false;
     bool transparent = true;
-    muse::UniqueFn<bool() const> cancelled;
+    loia::UniqueFn<bool() const> cancelled;
     loia::Optional<loia::u64> max_bytes;
     bool midi_expand_repeats = true;
     bool midi_export_rpns = true;

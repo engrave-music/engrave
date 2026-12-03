@@ -146,11 +146,11 @@ Document::~Document() {
     EngineState::release(loia::move(engine));
 }
 
-Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional<FnRef<bool()>> cancelled, loia::usize byte_limit,
+Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled, loia::usize byte_limit,
                                                                   loia::Optional<loia::usize> checkpoint_name_size) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return (*cancelled)(); };
-    if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
+    if (cancelled) budget.cancelled = loia::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
     const auto stopped = [&]() -> loia::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
@@ -221,11 +221,11 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional
     }
 }
 
-Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(loia::Optional<FnRef<bool()>> cancelled,
+Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled,
                                                                                    loia::usize byte_limit) const {
     muse::io::WriteBudget budget;
     const auto poll = [&]() -> bool { return (*cancelled)(); };
-    if (cancelled) budget.cancelled = muse::FnRef<bool() const>(poll);
+    if (cancelled) budget.cancelled = loia::FnRef<bool() const>(poll);
     muse::io::WriteBudgetScope scope(budget);
     const auto stopped = [&]() -> loia::Unexpected<Error> {
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
@@ -282,7 +282,7 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
     }
 }
 
-Result<void> Document::checkpoint(loia::StrView name, loia::Optional<FnRef<bool()>> cancelled) {
+Result<void> Document::checkpoint(loia::StrView name, loia::Optional<loia::FnRef<bool()>> cancelled) {
     impl_->engine->check_thread();
     if (impl_->poisoned)
         return loia::Unexpected(Error{.code = ErrorCode::POISONED,
@@ -454,7 +454,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     if (options.capture.max_bytes) budget.output = *options.capture.max_bytes;
     if (options.capture.max_working_bytes) budget.working = *options.capture.max_working_bytes;
     if (options.capture.cancelled) {
-        budget.cancelled = muse::FnRef<bool() const>(cancelled_poll);
+        budget.cancelled = loia::FnRef<bool() const>(cancelled_poll);
     }
     if (!budget.working && budget.output) {
         budget.working = default_score_capture_working_bytes(*budget.output);

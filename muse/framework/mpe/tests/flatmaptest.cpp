@@ -13,17 +13,17 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/fn.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
+#include <loia/unique_fn.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
 #include "global/btree.h"
 #include "global/containers.h"
 #include "global/flatmap.h"
 #include "global/flatset.h"
-#include "global/fn.h"
 #include "global/hashmap.h"
-#include "global/unique_fn.h"
 #include "soundmapping_oracle_fixture.h"
 #include "types/enumset.h"
 
@@ -453,7 +453,7 @@ struct MemberHolder {
 };
 
 void check_unique_fn_storage() {
-    using AddressFn = UniqueFn<std::uintptr_t() const noexcept>;
+    using AddressFn = loia::UniqueFn<std::uintptr_t() const noexcept>;
     static_assert(sizeof(AddressFn) == 4 * sizeof(void *));
     static_assert(alignof(AddressFn) == alignof(void *));
     static_assert(std::is_nothrow_move_constructible_v<AddressFn>);
@@ -465,7 +465,7 @@ void check_unique_fn_storage() {
     EXPECT_FALSE(small);
     EXPECT_NE(moved_small(), small_address);
 
-    UniqueFn<int()> move_only = [value = std::make_unique<int>(19)] { return *value; };
+    loia::UniqueFn<int()> move_only = [value = std::make_unique<int>(19)] { return *value; };
     auto moved_only = std::move(move_only);
     EXPECT_FALSE(move_only);
     auto &same = moved_only;
@@ -493,7 +493,7 @@ void check_unique_fn_storage() {
 
     int destructions = 0;
     {
-        UniqueFn<int(std::uintptr_t &) const> large = LargeTarget{{23}, std::make_unique<Lifetime>(destructions)};
+        loia::UniqueFn<int(std::uintptr_t &) const> large = LargeTarget{{23}, std::make_unique<Lifetime>(destructions)};
         std::uintptr_t address = 0;
         EXPECT_EQ(large(address), 23);
         auto moved_large = std::move(large);
@@ -552,10 +552,10 @@ void check_unique_fn_storage() {
         int operator()() const { return 79; }
     };
 
-    UniqueFn<int()> from_null_new = NullClassNewTarget{};
+    loia::UniqueFn<int()> from_null_new = NullClassNewTarget{};
     ASSERT_TRUE(static_cast<bool>(from_null_new));
     EXPECT_EQ(from_null_new(), 73);
-    UniqueFn<int()> from_deleted_new = DeletedClassNewTarget{};
+    loia::UniqueFn<int()> from_deleted_new = DeletedClassNewTarget{};
     ASSERT_TRUE(static_cast<bool>(from_deleted_new));
     EXPECT_EQ(from_deleted_new(), 79);
 }
@@ -577,7 +577,7 @@ void check_unique_fn_failed_replacement() {
         int operator()() const noexcept { return 31; }
     };
 
-    using Fn = UniqueFn<int() noexcept>;
+    using Fn = loia::UniqueFn<int() noexcept>;
     static_assert(std::is_nothrow_move_constructible_v<Fn>);
     static_assert(std::is_nothrow_move_assignable_v<Fn>);
 
@@ -597,7 +597,7 @@ void check_unique_fn_failed_replacement() {
 }
 
 void check_unique_fn_reentrant_replacement() {
-    using Fn = UniqueFn<int()>;
+    using Fn = loia::UniqueFn<int()>;
 
     struct OnDestroy {
         Fn *owner;
@@ -736,21 +736,21 @@ void check_unique_fn_reentrant_replacement() {
 } // namespace
 
 TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
-    static_assert(std::is_trivially_copyable_v<FnRef<int(int)>>);
-    static_assert(sizeof(FnRef<int(int)>) == 2 * sizeof(void *));
-    static_assert(!std::is_default_constructible_v<FnRef<int(int)>>);
-    static_assert(!std::is_constructible_v<FnRef<int(int)>, std::nullptr_t>);
-    static_assert(std::is_trivially_copyable_v<loia::Optional<FnRef<int(int)>>>);
-    static_assert(sizeof(loia::Optional<FnRef<int(int)>>) == 2 * sizeof(void *));
+    static_assert(std::is_trivially_copyable_v<loia::FnRef<int(int)>>);
+    static_assert(sizeof(loia::FnRef<int(int)>) == 2 * sizeof(void *));
+    static_assert(!std::is_default_constructible_v<loia::FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<loia::FnRef<int(int)>, std::nullptr_t>);
+    static_assert(std::is_trivially_copyable_v<loia::Optional<loia::FnRef<int(int)>>>);
+    static_assert(sizeof(loia::Optional<loia::FnRef<int(int)>>) == 2 * sizeof(void *));
 
     // Qualification widening is allowed; narrowing const/noexcept is rejected.
-    static_assert(std::is_constructible_v<FnRef<int(int)>, FnRef<int(int) const>>);
-    static_assert(std::is_constructible_v<FnRef<int(int)>, FnRef<int(int) noexcept>>);
-    static_assert(std::is_constructible_v<FnRef<int(int)>, FnRef<int(int) const noexcept>>);
-    static_assert(std::is_constructible_v<FnRef<int(int) const>, FnRef<int(int) const noexcept>>);
-    static_assert(std::is_constructible_v<FnRef<int(int) noexcept>, FnRef<int(int) const noexcept>>);
-    static_assert(!std::is_constructible_v<FnRef<int(int) const>, FnRef<int(int)>>);
-    static_assert(!std::is_constructible_v<FnRef<int(int) noexcept>, FnRef<int(int)>>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(int)>, loia::FnRef<int(int) const>>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(int)>, loia::FnRef<int(int) noexcept>>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(int)>, loia::FnRef<int(int) const noexcept>>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(int) const>, loia::FnRef<int(int) const noexcept>>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(int) noexcept>, loia::FnRef<int(int) const noexcept>>);
+    static_assert(!std::is_constructible_v<loia::FnRef<int(int) const>, loia::FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<loia::FnRef<int(int) noexcept>, loia::FnRef<int(int)>>);
 
     // Dangling reference-to-temporary returns, raw member pointers, and direct callable re-assignment are rejected.
     struct MemberProbe {
@@ -760,24 +760,24 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     };
 
     auto returns_value = []() -> int { return 5; };
-    static_assert(!std::is_constructible_v<FnRef<const int &()>, decltype(returns_value)>);
-    static_assert(!std::is_constructible_v<UniqueFn<const int &()>, decltype(returns_value)>);
-    static_assert(!std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, decltype(&MemberProbe::bump)>);
-    static_assert(!std::is_constructible_v<FnRef<int(const MemberProbe &)>, decltype(&MemberProbe::value)>);
-    static_assert(std::is_constructible_v<FnRef<int(const MemberProbe &, int)>, NontypeT<&MemberProbe::bump>>);
-    static_assert(!std::is_assignable_v<FnRef<int(int)>, decltype(free_add_one)>);
+    static_assert(!std::is_constructible_v<loia::FnRef<const int &()>, decltype(returns_value)>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<const int &()>, decltype(returns_value)>);
+    static_assert(!std::is_constructible_v<loia::FnRef<int(const MemberProbe &, int)>, decltype(&MemberProbe::bump)>);
+    static_assert(!std::is_constructible_v<loia::FnRef<int(const MemberProbe &)>, decltype(&MemberProbe::value)>);
+    static_assert(std::is_constructible_v<loia::FnRef<int(const MemberProbe &, int)>, loia::NontypeT<&MemberProbe::bump>>);
+    static_assert(!std::is_assignable_v<loia::FnRef<int(int)>, decltype(free_add_one)>);
 
-    loia::Optional<FnRef<int(int)>> empty_ref;
+    loia::Optional<loia::FnRef<int(int)>> empty_ref;
     EXPECT_FALSE(empty_ref.has_value());
-    loia::Optional<FnRef<int(int)>> nullopt_ref = loia::nullopt;
+    loia::Optional<loia::FnRef<int(int)>> nullopt_ref = loia::nullopt;
     EXPECT_FALSE(nullopt_ref.has_value());
 
     // Cross-specialization conversion copies the erased binding directly (preserves emptiness and avoids dangling).
-    loia::Optional<FnRef<int(int) const>> empty_const_ref;
-    loia::Optional<FnRef<int(int)>> widened_empty = empty_const_ref;
+    loia::Optional<loia::FnRef<int(int) const>> empty_const_ref;
+    loia::Optional<loia::FnRef<int(int)>> widened_empty = empty_const_ref;
     EXPECT_FALSE(widened_empty.has_value());
 
-    FnRef<int(int)> widened_from_temp = FnRef<int(int) const noexcept>(free_add_one);
+    loia::FnRef<int(int)> widened_from_temp = loia::FnRef<int(int) const noexcept>(free_add_one);
     EXPECT_EQ(widened_from_temp(41), 42);
 
     int (*null_fp)(int) = nullptr;
@@ -785,10 +785,10 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
     // Prvalue non-movable arguments pass through the erased thunk with zero extra moves.
     int seen_non_movable = 0;
     auto take_non_movable = [&](NonMovableArg &&arg) noexcept { seen_non_movable = arg.value; };
-    FnRef<void(NonMovableArg) noexcept> nm_ref = take_non_movable;
+    loia::FnRef<void(NonMovableArg) noexcept> nm_ref = take_non_movable;
     nm_ref(NonMovableArg(19));
     EXPECT_EQ(seen_non_movable, 19);
-    UniqueFn<void(NonMovableArg) noexcept> nm_owned = take_non_movable;
+    loia::UniqueFn<void(NonMovableArg) noexcept> nm_owned = take_non_movable;
     nm_owned(NonMovableArg(23));
     EXPECT_EQ(seen_non_movable, 23);
 
@@ -798,7 +798,7 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
         counter = n;
         return n;
     };
-    FnRef<int(int)> mut_ref = mutable_lambda;
+    loia::FnRef<int(int)> mut_ref = mutable_lambda;
     EXPECT_EQ(mut_ref(3), 3);
     EXPECT_EQ(mut_ref(4), 7);
     EXPECT_EQ(counter, 7);
@@ -809,35 +809,35 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
         void_side_effect += step;
         return void_side_effect;
     };
-    FnRef<void(int)> discard_ref = bump_and_return;
+    loia::FnRef<void(int)> discard_ref = bump_and_return;
     discard_ref(5);
     EXPECT_EQ(void_side_effect, 5);
 
-    UniqueFn<void(int)> void_owned = bump_and_return;
+    loia::UniqueFn<void(int)> void_owned = bump_and_return;
     ASSERT_TRUE(static_cast<bool>(void_owned));
     void_owned(7);
     EXPECT_EQ(void_side_effect, 12);
 
     // Null member pointer yields empty UniqueFn; engaged member pointers invoke cleanly.
     int MemberHolder::*null_mp = nullptr;
-    UniqueFn<int(MemberHolder &)> mp_empty = null_mp;
+    loia::UniqueFn<int(MemberHolder &)> mp_empty = null_mp;
     EXPECT_FALSE(static_cast<bool>(mp_empty));
-    UniqueFn<int(MemberHolder &)> mp_engaged = &MemberHolder::field;
+    loia::UniqueFn<int(MemberHolder &)> mp_engaged = &MemberHolder::field;
     ASSERT_TRUE(static_cast<bool>(mp_engaged));
     MemberHolder holder{11};
     EXPECT_EQ(mp_engaged(holder), 11);
 
     int (MemberHolder::*null_mfp)() const = nullptr;
-    UniqueFn<int(const MemberHolder &) const> mfp_empty = null_mfp;
+    loia::UniqueFn<int(const MemberHolder &) const> mfp_empty = null_mfp;
     EXPECT_FALSE(static_cast<bool>(mfp_empty));
-    UniqueFn<int(const MemberHolder &) const> mfp_const = &MemberHolder::doubled;
+    loia::UniqueFn<int(const MemberHolder &) const> mfp_const = &MemberHolder::doubled;
     EXPECT_EQ(mfp_const(holder), 22);
-    UniqueFn<int(MemberHolder &, int)> mfp_mut = &MemberHolder::bump;
+    loia::UniqueFn<int(MemberHolder &, int)> mfp_mut = &MemberHolder::bump;
     EXPECT_EQ(mfp_mut(holder, 4), 15);
     EXPECT_EQ(holder.field, 15);
 
-    UniqueFn<int(int) const> strict_unique = [](int x) { return x * 5; };
-    UniqueFn<int(int)> widened_unique = std::move(strict_unique);
+    loia::UniqueFn<int(int) const> strict_unique = [](int x) { return x * 5; };
+    loia::UniqueFn<int(int)> widened_unique = std::move(strict_unique);
     EXPECT_FALSE(static_cast<bool>(strict_unique));
     ASSERT_TRUE(static_cast<bool>(widened_unique));
     EXPECT_EQ(widened_unique(4), 20);
@@ -848,28 +848,28 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
         int operator()() const { return 2; }
     };
 
-    UniqueFn<int()> call_non_const = ConstOverload{};
-    const UniqueFn<int() const> call_const = ConstOverload{};
+    loia::UniqueFn<int()> call_non_const = ConstOverload{};
+    const loia::UniqueFn<int() const> call_const = ConstOverload{};
     EXPECT_EQ(call_non_const(), 1);
     EXPECT_EQ(call_const(), 2);
 
     auto mutable_only = [n = 0]() mutable { return ++n; };
     auto throwing_fn = []() { return 1; };
-    static_assert(!std::is_constructible_v<UniqueFn<int() const>, decltype(mutable_only)>);
-    static_assert(!std::is_constructible_v<UniqueFn<int() noexcept>, decltype(throwing_fn)>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<int() const>, decltype(mutable_only)>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<int() noexcept>, decltype(throwing_fn)>);
 
     // UniqueFn supports implicit lambda conversion, move-only captures, null reset, and const callables.
-    UniqueFn<int(int)> empty_owned;
+    loia::UniqueFn<int(int)> empty_owned;
     EXPECT_FALSE(static_cast<bool>(empty_owned));
 
     auto ptr = std::make_unique<int>(10);
-    UniqueFn<int(int)> owned = [p = std::move(ptr)](int x) mutable {
+    loia::UniqueFn<int(int)> owned = [p = std::move(ptr)](int x) mutable {
         *p += x;
         return *p;
     };
     ASSERT_TRUE(static_cast<bool>(owned));
     EXPECT_EQ(owned(5), 15);
-    FnRef<int(int)> ref_to_owned = owned;
+    loia::FnRef<int(int)> ref_to_owned = owned;
     EXPECT_EQ(ref_to_owned(7), 22);
 
     // std::ref unwraps to the underlying target rather than binding the temporary wrapper.
@@ -878,28 +878,28 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
         ref_acc += x;
         return ref_acc;
     };
-    FnRef<int(int)> unwrapped_ref = std::ref(ref_lambda);
+    loia::FnRef<int(int)> unwrapped_ref = std::ref(ref_lambda);
     EXPECT_EQ(unwrapped_ref(5), 15);
     EXPECT_EQ(ref_acc, 15);
 
     owned = nullptr;
     EXPECT_FALSE(static_cast<bool>(owned));
 
-    const UniqueFn<int(int) const> const_owned = [base = 100](int x) { return base + x; };
+    const loia::UniqueFn<int(int) const> const_owned = [base = 100](int x) { return base + x; };
     ASSERT_TRUE(static_cast<bool>(const_owned));
     EXPECT_EQ(const_owned(23), 123);
-    FnRef<int(int) const> const_ref = const_owned;
+    loia::FnRef<int(int) const> const_ref = const_owned;
     EXPECT_EQ(const_ref(7), 107);
 
-    static_assert(!std::is_constructible_v<UniqueFn<int(int)>, FnRef<int(int)>>);
-    static_assert(!std::is_constructible_v<UniqueFn<int(int) const>, FnRef<int(int)>>);
-    static_assert(!std::is_constructible_v<UniqueFn<int(int) const>, FnRef<int(int) const>>);
-    static_assert(!std::is_assignable_v<UniqueFn<int(int)> &, FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<int(int)>, loia::FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<int(int) const>, loia::FnRef<int(int)>>);
+    static_assert(!std::is_constructible_v<loia::UniqueFn<int(int) const>, loia::FnRef<int(int) const>>);
+    static_assert(!std::is_assignable_v<loia::UniqueFn<int(int)> &, loia::FnRef<int(int)>>);
 
-    UniqueFn<int(int)> null_fp_owned = null_fp;
+    loia::UniqueFn<int(int)> null_fp_owned = null_fp;
     EXPECT_FALSE(static_cast<bool>(null_fp_owned));
 
-    UniqueFn<int(int)> from_empty_unique = UniqueFn<int(int) const>{};
+    loia::UniqueFn<int(int)> from_empty_unique = loia::UniqueFn<int(int) const>{};
     EXPECT_FALSE(from_empty_unique);
     check_unique_fn_storage();
     check_unique_fn_failed_replacement();

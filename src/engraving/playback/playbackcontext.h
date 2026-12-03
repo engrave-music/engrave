@@ -22,13 +22,13 @@
 
 #pragma once
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "../types/types.h"
 #include "engraving/automation/automationtypes.h"
 #include "global/flatmap.h"
 #include "global/flatset.h"
-#include "global/fn.h"
 #include "global/hashmap.h"
 #include "mpe/events.h"
 #include "mpe/mpetypes.h"
@@ -46,7 +46,7 @@ struct RepeatSegment;
 
 struct PlaybackContext {
     explicit PlaybackContext(const Score *score);
-    void release(muse::FnRef<void()> step);
+    void release(loia::FnRef<void()> step);
 
     muse::mpe::dynamic_level_t appliable_dynamic_level(const track_idx_t track_idx, const int nominal_position_tick) const;
 
@@ -57,26 +57,26 @@ struct PlaybackContext {
 
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList>
     sound_presets(const track_idx_t track_from, const track_idx_t track_to,
-                  loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) const;
+                  loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::SoundPresetChangeEventList sound_presets(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList>
     text_articulations(const track_idx_t track_from, const track_idx_t track_to,
-                       loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) const;
+                       loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::TextArticulationEvent text_articulation(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList>
     syllables(const track_idx_t track_from, const track_idx_t track_to,
-              loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) const;
+              loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::SyllableEvent syllable(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::mpe::DynamicAutomationLayers dynamic_level_layers(const track_idx_t track_from, const track_idx_t track_to,
-                                                            loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) const;
+                                                            loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
 
     bool has_sound_flags(const track_idx_t track_from, const track_idx_t track_to) const;
 
     void update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to,
-                bool expand_repeats = true, loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt);
+                bool expand_repeats = true, loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt);
     void clear(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to);
 
 private:

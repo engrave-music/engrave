@@ -332,9 +332,9 @@ private:
 
 SoundTrackWriter::SoundTrackWriter(
     io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-    muse::UniqueFn<void(uint64_t) const> block_completed,
-    loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
-    muse::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
+    loia::UniqueFn<void(uint64_t) const> block_completed,
+    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
+    loia::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
     : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
       format_(format), encoder_factory_(encoder_factory) {
     if (!source_) {

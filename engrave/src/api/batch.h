@@ -3,6 +3,7 @@
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -12,7 +13,6 @@
 #include "engraving/style/styledef.h"
 #include "engraving/types/propertyvalue.h"
 #include "engraving/types/types.h"
-#include "global/unique_fn.h"
 #include <engrave/document.h>
 #include <engrave/edit.h>
 #include <engrave/error.h>
@@ -151,7 +151,7 @@ struct Step {
     Result<void> operator()(EditContext &context) { return apply_(context); }
 
 private:
-    muse::UniqueFn<Result<void>(EditContext &)> apply_;
+    loia::UniqueFn<Result<void>(EditContext &)> apply_;
 };
 
 Result<Step> prepare(EditContext &context, const SetProperty &op);

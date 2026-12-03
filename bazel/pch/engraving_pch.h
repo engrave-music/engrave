@@ -35,7 +35,7 @@
 
 #include "global/btree.h"
 #include "global/flatset.h"
-#include "global/fn.h"
+#include <loia/fn.h>
 #include "global/hashmap.h"
 #include "global/log.h"
 #include "global/types/bytearray.h"

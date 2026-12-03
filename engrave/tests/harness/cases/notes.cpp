@@ -30,10 +30,10 @@ using mu::engraving::Note;
 using mu::engraving::Score;
 using mu::engraving::Segment;
 
-using Matcher = muse::UniqueFn<bool(const EngravingObject &) const>;
+using Matcher = loia::UniqueFn<bool(const EngravingObject &) const>;
 
-loia::Optional<muse::FnRef<bool(const EngravingObject &)>> matcher_ref(const Matcher &match) {
-    return match ? loia::Optional<muse::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt;
+loia::Optional<loia::FnRef<bool(const EngravingObject &)>> matcher_ref(const Matcher &match) {
+    return match ? loia::Optional<loia::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt;
 }
 
 // What a removal needs to know about the element it took out.
@@ -151,7 +151,7 @@ std::string expect_pitch(Document &document, const ElementId &id, int pitch, loi
 
 OpCase enter_case(std::string name, std::string fixture, std::size_t measure, std::int32_t staff, std::int32_t voice, Fraction offset,
                   Fraction duration, loia::Vec<Pitch> pitches,
-                  muse::UniqueFn<std::string(Document &, const SegmentAddress &) const> expect) {
+                  loia::UniqueFn<std::string(Document &, const SegmentAddress &) const> expect) {
     struct Shared {
         SegmentAddress at;
     };
@@ -223,7 +223,7 @@ OpCase duration_case(std::string name, std::string fixture, std::string type, Fr
 
 // A removal of the first element of a type that matches.
 OpCase remove_case(std::string name, std::string fixture, std::string type, Matcher match,
-                   muse::UniqueFn<std::string(Document &, const Removal &) const> expect) {
+                   loia::UniqueFn<std::string(Document &, const Removal &) const> expect) {
     struct Shared {
         Removal removal;
     };

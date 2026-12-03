@@ -3,12 +3,12 @@
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/time.h>
+#include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
 #include "fx/reverb/reverbprocessor.h"
-#include "global/unique_fn.h"
 #include "nodes/fluidtracksource.h"
 #include "nodes/offlinecontrol.h"
 #include "nodes/offlinesignal.h"
@@ -28,7 +28,7 @@ struct WorkerPool;
 // only the reverb and master stages.
 struct OfflineRenderSession {
     OfflineRenderSession(const OutputSpec &, AudioResources &, const OfflineRenderSettings &,
-                         muse::UniqueFn<void(const midi::Event &) const>);
+                         loia::UniqueFn<void(const midi::Event &) const>);
     ~OfflineRenderSession();
     OfflineRenderSession(const OfflineRenderSession &) = delete;
     OfflineRenderSession &operator=(const OfflineRenderSession &) = delete;
@@ -86,7 +86,7 @@ private:
     static void process_track(Track &, float *buffer, samples_t);
     AudioResources &resources_;
     OfflineRenderSettings config_;
-    muse::UniqueFn<void(const midi::Event &) const> sink_;
+    loia::UniqueFn<void(const midi::Event &) const> sink_;
     OutputSpec spec_;
     loia::Vec<Track> tracks_;
     Track reverb_;

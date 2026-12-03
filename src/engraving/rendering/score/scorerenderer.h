@@ -24,10 +24,10 @@
 #include <memory>
 
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 
 #include "engraving/rendering/paintoptions.h"
 #include "engraving/types/types.h"
-#include "global/unique_fn.h"
 
 namespace muse::draw {
 struct Painter;
@@ -115,8 +115,8 @@ struct ScoreRenderer {
         int trim_margin_pixel_size = -1;
         int device_dpi = -1;
 
-        muse::UniqueFn<void(muse::draw::Painter *painter, const Page *page, const RectF &page_rect) const> on_paint_page_sheet;
-        muse::UniqueFn<void() const> on_new_page;
+        loia::UniqueFn<void(muse::draw::Painter *painter, const Page *page, const RectF &page_rect) const> on_paint_page_sheet;
+        loia::UniqueFn<void() const> on_new_page;
     };
 
     template <typename T>

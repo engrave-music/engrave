@@ -6,11 +6,11 @@
 #include <utility>
 #include <vector>
 
+#include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/unique_fn.h>
 
 #include "../types/types.h"
-#include "global/fn.h"
-#include "global/unique_fn.h"
 #include "mpe/articulationprofilebundle.h"
 #include "mpe/events.h"
 #include "mpe/flatevents.h"
@@ -29,7 +29,7 @@ struct PlaybackScore {
     muse::mpe::TrackEvents &track(const InstrumentTrackId &id);
     const muse::mpe::TrackEvents *find(const InstrumentTrackId &id) const;
     // Drains nontrivial owners before freeing buffers. If a poll throws, finish cleanup and rethrow.
-    void release(loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt);
+    void release(loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt);
 };
 
 //! Builds an export snapshot on the score's owner thread.
@@ -40,7 +40,7 @@ struct PlaybackScoreBuilder {
     bool metronome_enabled = false;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Test only: installed as FreezeProgress::dump_note for the whole build (new-path dump A)
-    muse::UniqueFn<std::string(const muse::mpe::TrackEvents &, const muse::mpe::NoteRecord &, const muse::mpe::ArticulationMap &) const>
+    loia::UniqueFn<std::string(const muse::mpe::TrackEvents &, const muse::mpe::NoteRecord &, const muse::mpe::ArticulationMap &) const>
         dump_note;
 #endif
 
@@ -48,7 +48,7 @@ struct PlaybackScoreBuilder {
     // is then discarded. charge_bytes, when set, receives incremental flat-store buffer growth in bytes as
     // tracks and buffers expand and may throw to enforce working-memory budgets. Throws muse::mpe::StoreLimit
     // when a buffer would leave the uint32 format. An empty score gives an empty store
-    PlaybackScore build(Score *score, loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt,
-                        loia::Optional<muse::FnRef<void(std::uint64_t)>> charge_bytes = loia::nullopt) const;
+    PlaybackScore build(Score *score, loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt,
+                        loia::Optional<loia::FnRef<void(std::uint64_t)>> charge_bytes = loia::nullopt) const;
 };
 } // namespace mu::engraving

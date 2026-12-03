@@ -43,7 +43,7 @@ bool SoundFontRepository::is_loading_sound_fonts() const { return loading_sound_
 
 const SoundFontsMap &SoundFontRepository::sound_fonts() const { return sound_fonts_; }
 
-void SoundFontRepository::set_on_sound_fonts_changed(muse::UniqueFn<void() const> on_sound_fonts_changed) {
+void SoundFontRepository::set_on_sound_fonts_changed(loia::UniqueFn<void() const> on_sound_fonts_changed) {
     on_sound_fonts_changed_ = loia::move(on_sound_fonts_changed);
 }
 
@@ -63,13 +63,13 @@ void SoundFontRepository::add_sound_font(const SoundFontUri &uri) {
 }
 
 static io::PathT file_name_from_uri(const SoundFontUri &uri) {
-    io::PathT path = uri.to_local_file();
+    io::PathT path = soundfont_uri_to_local_file(uri);
     return io::filename(path);
 }
 
 void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const ByteArray &data) {
 
-    LOGI() << "try add sound font uri: " << uri << ", size: " << data.size();
+    LOGI() << "try add sound font uri: " << uri.c_str() << ", size: " << data.size();
 
     const io::PathT file_name = file_name_from_uri(uri);
 
@@ -85,7 +85,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const Byt
 
     if (meta.ret) {
         sound_fonts_.insert_or_assign(uri, loia::move(meta.val));
-        LOGI() << "added sound font, uri: " << uri;
+        LOGI() << "added sound font, uri: " << uri.c_str();
     } else {
         LOGE() << "Failed parse SoundFont presets for " << file_name << ": " << meta.ret.to_string();
     }
@@ -94,7 +94,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const Byt
 }
 
 void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache,
-                                            loia::Optional<muse::FnRef<void()>> on_finished) {
+                                            loia::Optional<loia::FnRef<void()>> on_finished) {
     if (cache) {
         auto it = cache->find(uri);
         if (it != cache->cend()) {
@@ -111,7 +111,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
 
         if (meta.ret) {
             sound_fonts_.insert_or_assign(uri, loia::move(meta.val));
-            LOGI() << "added sound font, uri: " << uri;
+            LOGI() << "added sound font, uri: " << uri.c_str();
         } else {
             LOGE() << "Failed parse SoundFont presets for " << path << ": " << meta.ret.to_string();
         }
@@ -121,8 +121,8 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         }
     };
 
-    if (uri.scheme() == "file") {
-        SoundFontPath path = uri.to_local_file();
+    if (loia::StrView(uri).starts_with("file://")) {
+        SoundFontPath path = soundfont_uri_to_local_file(uri);
         parse_and_add(uri, path);
     } else {
         MUSE_NOT_SUPPORTED;

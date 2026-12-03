@@ -21,7 +21,7 @@ thread_local int OfflineRenderSession::fail_after_tracks = -1;
 #endif
 
 OfflineRenderSession::OfflineRenderSession(const OutputSpec &spec, AudioResources &resources, const OfflineRenderSettings &config,
-                                           muse::UniqueFn<void(const midi::Event &) const> sink)
+                                           loia::UniqueFn<void(const midi::Event &) const> sink)
     : resources_(resources), config_(config), sink_(loia::move(sink)), spec_(spec) {
     session_master_.set_playhead_position(nullptr);
     session_master_.set_output_spec(spec);

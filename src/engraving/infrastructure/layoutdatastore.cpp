@@ -88,9 +88,9 @@ struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>..
         return static_cast<muse::SlabPool<Data, EngravingItem, chunk_size> &>(*this);
     }
 
-    void for_each_live(muse::FnRef<void(EngravingItem &, ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live(visit), ...); }
+    void for_each_live(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live(visit), ...); }
 
-    void for_each_live_data(muse::FnRef<void(ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live_data(visit), ...); }
+    void for_each_live_data(loia::FnRef<void(ItemLayoutData &)> visit) { (LayoutPool<Bindings>::for_each_live_data(visit), ...); }
 
     template <typename Fn>
     void drain_owners(Fn &&visit) {
@@ -323,7 +323,7 @@ LayoutDataStore::RetireScope LayoutDataStore::retire_payload_children(const Engr
     return begin_retire_scope(std::move(targets));
 }
 
-void LayoutDataStore::for_each_output(muse::FnRef<void(EngravingItem &, ItemLayoutData &)> complete) { records_->for_each_live(complete); }
+void LayoutDataStore::for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete) { records_->for_each_live(complete); }
 
 void LayoutDataStore::drain_records() {
     BoolGuard guard(clearing_, true);

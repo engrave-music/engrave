@@ -22,10 +22,10 @@
 
 #pragma once
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "engravingitem.h"
-#include "global/fn.h"
 
 namespace mu::engraving {
 struct Factory;
@@ -68,7 +68,7 @@ public:
     PointF canvas_pos() const override; ///< position in canvas coordinates
     PointF page_pos() const override;   ///< position in page coordinates
 
-    void scan_elements(muse::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
     void set_track(track_idx_t t) override;
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;

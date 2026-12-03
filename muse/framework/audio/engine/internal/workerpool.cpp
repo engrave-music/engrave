@@ -67,7 +67,7 @@ void WorkerPool::loop(const std::size_t index) {
     }
 }
 
-bool WorkerPool::start(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task) {
+bool WorkerPool::start(std::size_t workers, const std::size_t count, const loia::FnRef<void(std::size_t) const> task) {
     auto state = state_.lock();
     if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
     stop_.store(false, loia::MemoryOrder::Relaxed);
@@ -96,7 +96,7 @@ std::exception_ptr WorkerPool::end_block_locked(State &state) {
     return loia::exchange(state.error, nullptr);
 }
 
-bool WorkerPool::finish(const muse::FnRef<bool() const> poll) {
+bool WorkerPool::finish(const loia::FnRef<bool() const> poll) {
     bool stopped = false;
     std::exception_ptr poll_error;
     auto state = state_.lock();
@@ -141,8 +141,8 @@ void WorkerPool::abandon() noexcept {
     end_block_locked(*state);
 }
 
-bool WorkerPool::run(std::size_t workers, const std::size_t count, const muse::FnRef<void(std::size_t) const> task,
-                     const muse::FnRef<bool() const> poll) {
+bool WorkerPool::run(std::size_t workers, const std::size_t count, const loia::FnRef<void(std::size_t) const> task,
+                     const loia::FnRef<bool() const> poll) {
     if (start(workers, count, task)) return finish(poll);
     for (std::size_t i = 0; i < count; ++i) {
         if (poll()) {

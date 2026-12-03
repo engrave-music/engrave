@@ -30,11 +30,11 @@
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/utility.h>
 
 #include "global/flatmap.h"
 #include "global/flatset.h"
-#include "global/unique_fn.h"
 #include "log.h"
 #include "midi/miditypes.h"
 #include "mpe/events.h"
@@ -1059,7 +1059,7 @@ struct ChannelMap {
 
     // Called when a new channel is mapped, before its first event; the
     // synthesizer that owns the mapping programs the channel.
-    muse::UniqueFn<void(midi::channel_t, const midi::Program &) const> on_channel_added;
+    loia::UniqueFn<void(midi::channel_t, const midi::Program &) const> on_channel_added;
 
 private:
     static bool has_standard_articulation(loia::Span<const mpe::ArticulationRecord> articulations) {

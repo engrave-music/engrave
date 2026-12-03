@@ -990,7 +990,7 @@ void Score::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) 
     master_score()->set_tempo_timeline_override(std::move(timeline));
 }
 
-void Score::scan_elements_in_range(muse::FnRef<void(EngravingItem *)> func) {
+void Score::scan_elements_in_range(loia::FnRef<void(EngravingItem *)> func) {
     const Fraction selection_start_tick = selection_.start_segment() ? selection_.start_segment()->tick() : Fraction(0, 1);
     const Fraction selection_end_tick = selection_.end_segment() ? selection_.end_segment()->tick() : end_tick();
     auto do_scan_element = [&](EngravingItem *e) {
@@ -3284,7 +3284,7 @@ bool Score::all_staves_invisible() const {
 
 //    scan all elements
 
-void Score::scan_elements(muse::FnRef<void(EngravingItem *)> func) {
+void Score::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     for (MeasureBase *mb = first(); mb; mb = mb->next()) {
         mb->scan_elements(func);
         if (mb->is_measure()) {

@@ -48,7 +48,7 @@ std::string expect_default(Document &document, const ElementId &id, std::string_
 
 // A case that sets or resets one property of the first element that matches.
 OpCase property_case(std::string name, std::string fixture, std::string type, std::string property, loia::Optional<Value> value,
-                     muse::UniqueFn<bool(const EngravingObject &) const> match = {}) {
+                     loia::UniqueFn<bool(const EngravingObject &) const> match = {}) {
     struct Shared {
         ElementId target;
     };
@@ -60,7 +60,7 @@ OpCase property_case(std::string name, std::string fixture, std::string type, st
         .make =
             [shared, type, property, value, match = std::move(match)](Document &document) {
                 shared->target =
-                    find_id(document, type, match ? loia::Optional<muse::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt);
+                    find_id(document, type, match ? loia::Optional<loia::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt);
                 const loia::String prop_name(property.data(), property.size());
                 if (value) return Batch{loia::Vec<Op>::of(Op{SetProperty{shared->target, prop_name, *value}})};
                 return Batch{loia::Vec<Op>::of(Op{ResetProperty{shared->target, prop_name}})};

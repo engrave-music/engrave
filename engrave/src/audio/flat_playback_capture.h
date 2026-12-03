@@ -6,15 +6,16 @@
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 #include <string>
 
+#include <loia/unique_fn.h>
+
 #include "engraving/playback/flatplaybackscore.h"
-#include "global/unique_fn.h"
 
 namespace music {
 struct FlatPlaybackCapture {
     using DumpNote = std::string(const muse::mpe::TrackEvents &, const muse::mpe::NoteRecord &, const muse::mpe::ArticulationMap &);
-    inline static muse::UniqueFn<DumpNote> dump_note;
+    inline static loia::UniqueFn<DumpNote> dump_note;
     using Projection = void(const mu::engraving::PlaybackScore &);
-    inline static muse::UniqueFn<Projection> projection;
+    inline static loia::UniqueFn<Projection> projection;
 };
 } // namespace music
 #endif

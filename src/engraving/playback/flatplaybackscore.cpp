@@ -15,7 +15,7 @@ bool track_less(const std::pair<InstrumentTrackId, muse::mpe::TrackEvents> &entr
 struct FlatStore {
     PlaybackScore &score;
     muse::mpe::FreezeProgress progress;
-    loia::Optional<muse::FnRef<void()>> on_grow = loia::nullopt;
+    loia::Optional<loia::FnRef<void()>> on_grow = loia::nullopt;
 
     bool contains(const InstrumentTrackId &track_id) const { return score.find(track_id) != nullptr; }
 
@@ -94,7 +94,7 @@ const muse::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) c
     return it == tracks.end() || it->first != id ? nullptr : &it->second;
 }
 
-void PlaybackScore::release(loia::Optional<muse::FnRef<void()>> checkpoint) {
+void PlaybackScore::release(loia::Optional<loia::FnRef<void()>> checkpoint) {
     std::exception_ptr error;
     std::size_t remaining = 4096;
     const auto poll = [&] {
@@ -126,8 +126,8 @@ void PlaybackScore::release(loia::Optional<muse::FnRef<void()>> checkpoint) {
     if (error) std::rethrow_exception(error);
 }
 
-PlaybackScore PlaybackScoreBuilder::build(Score *score, loia::Optional<muse::FnRef<void()>> checkpoint,
-                                          loia::Optional<muse::FnRef<void(std::uint64_t)>> charge_bytes) const {
+PlaybackScore PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnRef<void()>> checkpoint,
+                                          loia::Optional<loia::FnRef<void(std::uint64_t)>> charge_bytes) const {
     PlaybackScore result;
     if (!score) return result;
 
@@ -153,9 +153,9 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, loia::Optional<muse::FnR
         charge_growth();
         if (checkpoint) (*checkpoint)();
     };
-    const loia::Optional<muse::FnRef<void()>> active_checkpoint =
-        (checkpoint || charge_bytes) ? loia::Optional<muse::FnRef<void()>>(polled_checkpoint) : checkpoint;
-    const loia::Optional<muse::FnRef<void()>> on_grow = charge_bytes ? loia::Optional<muse::FnRef<void()>>(charge_growth) : loia::nullopt;
+    const loia::Optional<loia::FnRef<void()>> active_checkpoint =
+        (checkpoint || charge_bytes) ? loia::Optional<loia::FnRef<void()>>(polled_checkpoint) : checkpoint;
+    const loia::Optional<loia::FnRef<void()>> on_grow = charge_bytes ? loia::Optional<loia::FnRef<void()>>(charge_growth) : loia::nullopt;
 
     FlatStore store{result, {}, on_grow};
     store.progress.checkpoint = active_checkpoint;

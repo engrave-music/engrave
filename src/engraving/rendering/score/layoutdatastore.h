@@ -6,11 +6,12 @@
 #include <span>
 #include <vector>
 
+#include <loia/fn.h>
+#include <loia/unique_fn.h>
+
 #include "engraving/types/stavesharing.h"
 #include "global/flatmap.h"
-#include "global/fn.h"
 #include "global/hashmap.h"
-#include "global/unique_fn.h"
 
 namespace mu::engraving {
 struct Beam;
@@ -100,7 +101,7 @@ struct LayoutDataStore {
     void clear();
     void detach_score();
     // Explicit producer pass. The callback may mutate payloads, not membership.
-    void for_each_output(muse::FnRef<void(EngravingItem &, ItemLayoutData &)> complete);
+    void for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete);
 
 private:
     friend struct HeaderFooterLayout;
@@ -131,7 +132,7 @@ private:
 
 namespace mu::engraving {
 struct LayoutBoundaries {
-    muse::UniqueFn<void(Score &)> layout;
-    muse::UniqueFn<rendering::score::LayoutDataStore &(Score &)> store;
+    loia::UniqueFn<void(Score &)> layout;
+    loia::UniqueFn<rendering::score::LayoutDataStore &(Score &)> store;
 };
 } // namespace mu::engraving

@@ -236,7 +236,7 @@ PropertyValue TremoloSingleChord::property_default(Pid property_id) const {
 //   scanElements
 //---------------------------------------------------------
 
-void TremoloSingleChord::scan_elements(muse::FnRef<void(EngravingItem *)> func) {
+void TremoloSingleChord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     if (chord() && chord()->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
         return;
     }

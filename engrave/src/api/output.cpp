@@ -225,8 +225,8 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
 } // namespace
 
 namespace api {
-muse::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
-    thread_local muse::UniqueFn<void() const> hook;
+loia::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
+    thread_local loia::UniqueFn<void() const> hook;
     return hook;
 }
 } // namespace api

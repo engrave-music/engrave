@@ -26,9 +26,10 @@
 #include <cfloat>
 #include <vector>
 
+#include <loia/fn.h>
+
 #include "draw/types/geometry.h"
 #include "global/btree.h"
-#include "global/fn.h"
 #include "shape.h"
 
 namespace muse::draw {
@@ -56,7 +57,7 @@ struct SkylineLine {
         return shape_.remove_if(p);
     }
 
-    SkylineLine get_filtered_copy(muse::FnRef<bool(const ShapeElement &)> filter_out) const;
+    SkylineLine get_filtered_copy(loia::FnRef<bool(const ShapeElement &)> filter_out) const;
 
     void clear();
     // TODO: avoid passing down minHorizontalClearance (in future it must be done

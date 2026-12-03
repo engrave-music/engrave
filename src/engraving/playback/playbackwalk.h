@@ -3,9 +3,8 @@
 
 #include <iterator>
 
+#include <loia/fn.h>
 #include <loia/optional.h>
-
-#include "global/fn.h"
 
 //! The score walk sends rendered events and playback context to a Store:
 //!
@@ -51,11 +50,11 @@ inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
 
 //! One part's context, applied to each of the part's tracks
 struct PlaybackPartData {
-    explicit PlaybackPartData(loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
+    explicit PlaybackPartData(loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
-        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, loia::Optional<muse::FnRef<void()>>> &&
-                 !std::same_as<std::remove_cvref_t<F>, muse::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, loia::NullOptT>)
+        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, loia::Optional<loia::FnRef<void()>>> &&
+                 !std::same_as<std::remove_cvref_t<F>, loia::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, loia::NullOptT>)
     explicit PlaybackPartData(F &&) = delete;
 
     PlaybackPartData(const PlaybackPartData &) = delete;
@@ -77,7 +76,7 @@ struct PlaybackPartData {
         });
     }
 
-    loia::Optional<muse::FnRef<void()>> checkpoint_ = loia::nullopt;
+    loia::Optional<loia::FnRef<void()>> checkpoint_ = loia::nullopt;
     muse::mpe::DynamicAutomationLayers dynamics;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
     muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
@@ -93,7 +92,7 @@ struct PlaybackWalk {
     const PlaybackEventsRenderer &renderer;
     const PlaybackSetupDataResolver &setup_resolver;
     const Profiles *profiles_repository = nullptr;
-    loia::Optional<muse::FnRef<void()>> checkpoint_callback = loia::nullopt;
+    loia::Optional<loia::FnRef<void()>> checkpoint_callback = loia::nullopt;
     bool expand_repeats = true;
     bool metronome_enabled = true;
     Store &store;

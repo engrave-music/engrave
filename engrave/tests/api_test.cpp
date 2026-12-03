@@ -54,7 +54,6 @@
 #include "engraving/dom/tie.h"
 #include "engraving/dom/volta.h"
 #include "global/hashmap.h"
-#include "global/settings.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
@@ -777,7 +776,6 @@ TEST_F(EngineLifecycleDeathTest, GlobalEngineAndDocumentCanBeDestroyedAtProcessE
             if (!document) std::exit(EXIT_FAILURE);
             document_until_exit = loia::move(*document);
             engine_until_exit = loia::move(*engine);
-            muse::settings()->begin_transaction();
             std::exit(EXIT_SUCCESS);
         },
         ::testing::ExitedWithCode(EXIT_SUCCESS), "");
@@ -912,9 +910,6 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
     ASSERT_FALSE(active);
     EXPECT_EQ(active.error().code, ErrorCode::UNSUPPORTED);
 
-    const muse::Settings::Key key{"test", "engine_lifetime"};
-    muse::settings()->set_local_value(key, muse::Val(true));
-    muse::settings()->begin_transaction();
     sm_drumset->set_percussion_panel_columns(42);
     MScore::test_mode = true;
     other.reset();
@@ -922,9 +917,6 @@ TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
 
     auto second = engrave::Engine::create({.resources = g_resources});
     ASSERT_TRUE(second) << second.error().message.c_str();
-    EXPECT_FALSE(muse::settings()->items().contains(key));
-    EXPECT_NO_THROW(muse::settings()->begin_transaction());
-    muse::settings()->rollback_transaction();
     EXPECT_EQ(sm_drumset->percussion_panel_columns(), 8u);
     auto reopened = (*second)->open(*saved);
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();

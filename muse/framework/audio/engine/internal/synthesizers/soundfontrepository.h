@@ -22,12 +22,12 @@
 
 #pragma once
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/unique_fn.h>
 
 #include "audio/common/soundfonttypes.h"
-#include "global/fn.h"
-#include "global/unique_fn.h"
 
 namespace muse::audio::synth {
 struct SoundFontRepository {
@@ -42,17 +42,17 @@ struct SoundFontRepository {
 
     // Called synchronously after the SoundFonts changed, where upstream sent
     // soundFontsChanged; the audio services refresh the synth resolvers here.
-    void set_on_sound_fonts_changed(muse::UniqueFn<void() const> on_sound_fonts_changed);
+    void set_on_sound_fonts_changed(loia::UniqueFn<void() const> on_sound_fonts_changed);
 
 private:
     void notify_sound_fonts_changed();
 
     void do_add_sound_font(const SoundFontUri &uri, const SoundFontsMap *cache = nullptr,
-                           loia::Optional<muse::FnRef<void()>> on_finished = loia::nullopt);
+                           loia::Optional<loia::FnRef<void()>> on_finished = loia::nullopt);
 
     SoundFontsMap sound_fonts_;
 
     size_t loading_sound_font_count_ = 0;
-    muse::UniqueFn<void() const> on_sound_fonts_changed_;
+    loia::UniqueFn<void() const> on_sound_fonts_changed_;
 };
 } // namespace muse::audio::synth

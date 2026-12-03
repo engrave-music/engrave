@@ -23,15 +23,15 @@
 #pragma once
 
 #include <loia/atomic.h>
+#include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "../offlinerendersession.h"
 #include "audio/common/audiotypes.h"
 #include "audioencoder.h"
-#include "global/fn.h"
 #include "global/types/ret.h"
-#include "global/unique_fn.h"
 
 namespace muse::io {
 struct IODevice;
@@ -49,9 +49,9 @@ struct SoundTrackWriter {
 
     SoundTrackWriter(
         io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-        muse::UniqueFn<void(uint64_t) const> block_completed = {},
-        loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
-        muse::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
+        loia::UniqueFn<void(uint64_t) const> block_completed = {},
+        loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
+        loia::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
     Ret write();
@@ -70,14 +70,14 @@ private:
     // Creates and begins the calling thread's encoder; leaves it empty on failure or cancellation.
     void create_encoder();
     bool poll_cancellation();
-    muse::UniqueFn<bool() const> cancelled_;
+    loia::UniqueFn<bool() const> cancelled_;
 
     engine::OfflineRenderSession *source_;
-    muse::UniqueFn<void(uint64_t) const> block_completed_;
+    loia::UniqueFn<void(uint64_t) const> block_completed_;
 
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;
-    loia::Optional<muse::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
+    loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory_;
     loia::Atomic<bool> *encoder_stop_ = nullptr;
 
     // Zero-filled while encoding asynchronously, where it serves every silent block.

@@ -23,7 +23,8 @@
 #ifndef MU_ENGRAVING_TRILL_H
 #define MU_ENGRAVING_TRILL_H
 
-#include "global/fn.h"
+#include <loia/fn.h>
+
 #include "line.h"
 
 namespace mu::engraving {
@@ -45,7 +46,7 @@ public:
 
     TrillSegment *clone() const override { return new TrillSegment(*this); }
 
-    void scan_elements(muse::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
     EngravingObject *property_delegate(Pid) const override;
 

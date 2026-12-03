@@ -5,19 +5,19 @@
 #include <exception>
 
 #include <loia/atomic.h>
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/thread.h>
 #include <loia/vec.h>
 
-#include "global/fn.h"
 #include "global/pollwait.h"
 
 namespace muse::audio::engine {
 namespace detail {
 struct WorkerPoolState {
     loia::Vec<loia::Thread> threads;
-    loia::Optional<muse::FnRef<void(std::size_t) const>> task;
+    loia::Optional<loia::FnRef<void(std::size_t) const>> task;
     std::uint64_t generation = 0;
     std::size_t participants = 0;
     std::size_t count = 0;
@@ -48,15 +48,15 @@ struct WorkerPool {
     // throws, stopping() turns true and unstarted tasks are skipped. The first
     // exception from poll() or a task is rethrown after the block has drained.
     // Returns false when poll() stopped the block.
-    bool run(std::size_t workers, std::size_t count, muse::FnRef<void(std::size_t) const> task, muse::FnRef<bool() const> poll);
+    bool run(std::size_t workers, std::size_t count, loia::FnRef<void(std::size_t) const> task, loia::FnRef<bool() const> poll);
 
     // Starts the same block without waiting and returns true, or returns false
     // with nothing started when no pool thread is available. Throws
     // std::logic_error if a block is already in flight. The target of `task`
     // must outlive the block.
-    bool start(std::size_t workers, std::size_t count, muse::FnRef<void(std::size_t) const> task);
+    bool start(std::size_t workers, std::size_t count, loia::FnRef<void(std::size_t) const> task);
     // Completes a started block exactly as run() does.
-    bool finish(muse::FnRef<bool() const> poll);
+    bool finish(loia::FnRef<bool() const> poll);
     // Stops a started block, waits for its running tasks and drops any error.
     void abandon() noexcept;
 

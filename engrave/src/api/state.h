@@ -12,6 +12,7 @@
 #include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
@@ -19,7 +20,6 @@
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
 #include "engraving/dom/tempotimeline.h"
-#include "global/unique_fn.h"
 #include <engrave/document.h>
 #include <engrave/engine.h>
 #include <engrave/error.h>
@@ -105,10 +105,11 @@ struct Document::Impl {
         loia::usize byte_count = 0;
     };
 
-    Result<Snapshot> capture_snapshot(loia::Optional<FnRef<bool()>> cancelled = loia::nullopt, loia::usize byte_limit = 128 * 1024 * 1024,
+    Result<Snapshot> capture_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
+                                      loia::usize byte_limit = 128 * 1024 * 1024,
                                       loia::Optional<loia::usize> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    Result<RollbackSnapshot> capture_rollback_snapshot(loia::Optional<FnRef<bool()>> cancelled = loia::nullopt,
+    Result<RollbackSnapshot> capture_rollback_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
                                                        loia::usize byte_limit = 128 * 1024 * 1024) const;
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
@@ -146,7 +147,7 @@ struct Document::Impl {
 
 // Internal access for engine integration and tests.
 namespace api {
-muse::UniqueFn<void() const> &on_png_encoders_joined_for_test();
+loia::UniqueFn<void() const> &on_png_encoders_joined_for_test();
 } // namespace api
 
 struct DocumentAccess {

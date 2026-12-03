@@ -8,11 +8,6 @@
 namespace muse::appinfo {
 const char *version_string() { return MUSE_APP_VERSION; }
 
-Version version() {
-    static const Version v(MUSE_APP_VERSION);
-    return v;
-}
-
 String revision() {
 #ifdef MUSE_APP_REVISION
     return String::from_ascii(MUSE_APP_REVISION);

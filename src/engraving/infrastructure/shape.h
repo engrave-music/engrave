@@ -23,13 +23,13 @@
 #ifndef MU_ENGRAVING_SHAPE_H
 #define MU_ENGRAVING_SHAPE_H
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "draw/types/geometry.h"
 #include "draw/types/transform.h"
 #include "engraving/types/types.h"
 #include "global/flatset.h"
-#include "global/fn.h"
 
 namespace muse::draw {
 struct Painter;
@@ -144,7 +144,7 @@ struct Shape {
 
     std::vector<RectF> to_rects() const;
 
-    loia::Optional<ShapeElement> find_if(muse::FnRef<bool(const ShapeElement &)> func) const;
+    loia::Optional<ShapeElement> find_if(loia::FnRef<bool(const ShapeElement &)> func) const;
     loia::Optional<ShapeElement> find_first(ElementType type) const;
     loia::Optional<ShapeElement> get_first() const;
 

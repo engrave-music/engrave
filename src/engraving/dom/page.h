@@ -27,9 +27,9 @@
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/fn.h>
 
 #include "engravingitem.h"
-#include "global/fn.h"
 #include "mscore.h"
 #include "text.h"
 
@@ -87,7 +87,7 @@ public:
     double lm() const;
     double rm() const;
 
-    void scan_elements(muse::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
     std::vector<EngravingItem *> items(const RectF &r);
 

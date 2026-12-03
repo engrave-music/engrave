@@ -7,19 +7,19 @@
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/score/json.h"
 #include "global/flatmap.h"
-#include "global/fn.h"
-#include "global/unique_fn.h"
 #include <engrave/engrave.h>
 
 namespace mu::engraving {
@@ -65,9 +65,9 @@ struct OpCase {
     std::string name;    // unique across all groups
     std::string fixture; // a corpus file name
     // The batch, built against the freshly opened fixture.
-    muse::UniqueFn<Batch(Document &) const> make;
+    loia::UniqueFn<Batch(Document &) const> make;
     // After the commit: what is wrong with the result, or "" when it is right.
-    muse::UniqueFn<std::string(Document &after, const Fingerprint &before, const Fingerprint &committed) const> expect;
+    loia::UniqueFn<std::string(Document &after, const Fingerprint &before, const Fingerprint &committed) const> expect;
 };
 
 // Registers a group's cases; call it from a namespace-scope initializer.
@@ -88,7 +88,7 @@ mu::engraving::MasterScore &master_of(Document &document);
 // The id of the first element of an MSCX type (in document order) that has one
 // and matches; throws when there is none, so a case fails on a fixture that lacks it.
 ElementId find_id(Document &document, std::string_view type,
-                  loia::Optional<muse::FnRef<bool(const mu::engraving::EngravingObject &)>> match = loia::nullopt);
+                  loia::Optional<loia::FnRef<bool(const mu::engraving::EngravingObject &)>> match = loia::nullopt);
 // The element an id names; throws when it names nothing live.
 mu::engraving::EngravingObject &element(Document &document, const ElementId &id);
 // A property of an element, by its catalogue name.

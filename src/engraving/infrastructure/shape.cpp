@@ -171,7 +171,7 @@ RectF Shape::bbox() const {
     return result;
 }
 
-loia::Optional<ShapeElement> Shape::find_if(muse::FnRef<bool(const ShapeElement &)> func) const {
+loia::Optional<ShapeElement> Shape::find_if(loia::FnRef<bool(const ShapeElement &)> func) const {
     auto it = std::find_if(elements_.begin(), elements_.end(), func);
     if (it == elements_.end()) {
         return loia::nullopt;

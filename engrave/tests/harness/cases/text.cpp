@@ -45,7 +45,7 @@ using mu::engraving::Segment;
 using mu::engraving::SymId;
 using mu::engraving::TextBase;
 
-using Expect = muse::UniqueFn<std::string(Document &, const SegmentAddress &) const>;
+using Expect = loia::UniqueFn<std::string(Document &, const SegmentAddress &) const>;
 
 // --- the document as the checks find it ----------------------------------------
 
@@ -214,7 +214,7 @@ OpCase add_to_segment_case(std::string name, std::string fixture, std::size_t me
 
 // Add on the first chord of the fixture.
 OpCase add_to_chord_case(std::string name, std::string fixture, std::string type, loia::Vec<loia::Pair<loia::String, Value>> props,
-                         muse::UniqueFn<std::string(Document &, const ElementId &) const> expect) {
+                         loia::UniqueFn<std::string(Document &, const ElementId &) const> expect) {
     struct Shared {
         ElementId chord;
     };

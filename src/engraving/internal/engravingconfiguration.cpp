@@ -22,112 +22,52 @@
 #include "engravingconfiguration.h"
 
 #include <cstdlib>
+#include <cstring>
 
 #include "dom/mscore.h"
 #include "draw/types/color.h"
-#include "global/settings.h"
-#include "log.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
 
-static Val color_value(const Color &color) { return Val(color.to_string()); }
+namespace {
+const Color k_default_displayed_inverted_color = "#CBCBCD";
+const Color k_default_formatting_color = "#C31989";
+const Color k_default_frame_color = "#A0A0A4";
+const Color k_default_score_grey_color = "#A0A0A4";
+const Color k_default_invisible_color = "#808080";
+const Color k_default_unlinked_color = "#FF9300";
 
-static Color color_from_value(const Val &value) { return Color(value.to_string().c_str()); }
-
-static const Settings::Key default_style_file_path("engraving", "engraving/style/defaultStyleFile");
-static const Settings::Key part_style_file_path("engraving", "engraving/style/partStyleFile");
-
-static const Settings::Key displayed_default_color("engraving", "engraving/colors/displayedDefaultColor");
-static const Settings::Key inverted_displayed_default_color("engraving", "engraving/colors/invertedDisplayedDefaultColor");
-static const Settings::Key all_voices_color("engraving", "engraving/colors/allVoicesColor");
-static const Settings::Key formatting_color("engraving", "engraving/colors/formattingColor");
-static const Settings::Key frame_color("engraving", "engraving/colors/frameColor");
-static const Settings::Key score_grey_color("engraving", "engraving/color/scoreGreyColor");
-static const Settings::Key invisible_color("engraving", "engraving/colors/invisibleColor");
-static const Settings::Key unlinked_color("engraving", "engraving/colors/unlinkedColor");
-
-static const Settings::Key dynamics_apply_to_all_voices("engraving", "score/dynamicsApplyToAllVoices");
-static const Settings::Key fretboard_diagrams_auto_update("engraving", "score/fretboardDiagramsAutoUpdate");
-
-struct VoiceColor {
-    Settings::Key key;
-    Color color;
-};
-
-static VoiceColor voice_colors[::mu::engraving::voices + 1];
-
-static const Color unlinked_item_color = "#FF9300";
-static const Color default_displayed_inverted_color = "#CBCBCD";
+loia::Array<Color, ::mu::engraving::voices + 1> default_voice_colors() {
+    static_assert(::mu::engraving::voices + 1 == 5);
+    return {
+        Color("#0065BF"), Color("#007F00"), Color("#C53F00"), Color("#C31989"),
+        Color("#6038FC"), // "all voices"
+    };
+}
+} // namespace
 
 EngravingConfiguration::EngravingConfiguration()
-    : cached_displayed_default_color_(Color::black), cached_inverted_displayed_default_color_(::default_displayed_inverted_color) {}
+    : cached_displayed_default_color_(Color::black), cached_inverted_displayed_default_color_(k_default_displayed_inverted_color),
+      voice_colors_(default_voice_colors()), formatting_color_(k_default_formatting_color), frame_color_(k_default_frame_color),
+      score_grey_color_(k_default_score_grey_color), invisible_color_(k_default_invisible_color),
+      unlinked_color_(k_default_unlinked_color) {}
 
 void EngravingConfiguration::init() {
-    static const Color default_voice_colors[::mu::engraving::voices + 1]{
-        "#0065BF", "#007F00", "#C53F00", "#C31989",
-        "#6038FC", // "all voices"
-    };
-
-    settings()->set_default_value(::default_style_file_path, Val(muse::io::PathT()));
-
-    settings()->set_default_value(::part_style_file_path, Val(muse::io::PathT()));
-
-    settings()->set_default_value(::displayed_default_color, color_value(default_color()));
-    settings()->set_description(::displayed_default_color, muse::trc("engraving", "Displayed default color"));
-    settings()->set_can_be_manually_edited(::displayed_default_color, true);
-    cached_displayed_default_color_ = color_from_value(settings()->value(::displayed_default_color));
-
-    settings()->set_default_value(::inverted_displayed_default_color, color_value(Color(::default_displayed_inverted_color)));
-    settings()->set_description(::inverted_displayed_default_color,
-                                muse::trc("engraving", "Displayed default color when score colors are inverted"));
-    settings()->set_can_be_manually_edited(::inverted_displayed_default_color, true);
-    cached_inverted_displayed_default_color_ = color_from_value(settings()->value(::inverted_displayed_default_color));
-
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        Settings::Key key("engraving", "engraving/colors/voice" + std::to_string(voice + 1));
-
-        settings()->set_default_value(key, color_value(default_voice_colors[voice]));
-        settings()->set_description(key, "Voice " + std::to_string(voice + 1) + " color");
-        settings()->set_can_be_manually_edited(key, true);
-
-        Color current_color = color_from_value(settings()->value(key));
-        voice_colors[voice] = VoiceColor{std::move(key), current_color};
-    }
-
-    static constexpr int all_voices_idx = ::mu::engraving::voices;
-    settings()->set_default_value(::all_voices_color, color_value(default_voice_colors[all_voices_idx]));
-    settings()->set_description(::all_voices_color, muse::trc("engraving", "All voices color"));
-    settings()->set_can_be_manually_edited(::all_voices_color, true);
-    Color current_color = color_from_value(settings()->value(::all_voices_color));
-    voice_colors[all_voices_idx] = VoiceColor{std::move(::all_voices_color), current_color};
-
-    settings()->set_default_value(::dynamics_apply_to_all_voices, Val(true));
-
-    settings()->set_default_value(::fretboard_diagrams_auto_update, Val(true));
-
-    settings()->set_default_value(::frame_color, color_value(Color("#A0A0A4")));
-    settings()->set_description(::frame_color, muse::trc("engraving", "Frame color"));
-    settings()->set_can_be_manually_edited(::frame_color, true);
-
-    settings()->set_default_value(::score_grey_color, color_value(Color("#A0A0A4")));
-    settings()->set_description(::score_grey_color, muse::trc("engraving", "Score grey color"));
-    settings()->set_can_be_manually_edited(::score_grey_color, false);
-
-    settings()->set_default_value(::formatting_color, color_value(Color("#C31989")));
-    settings()->set_description(::formatting_color, muse::trc("engraving", "Formatting color"));
-    settings()->set_can_be_manually_edited(::formatting_color, true);
-
-    settings()->set_default_value(::invisible_color, color_value(Color("#808080")));
-    settings()->set_description(::invisible_color, muse::trc("engraving", "Invisible color"));
-    settings()->set_can_be_manually_edited(::invisible_color, true);
-
-    settings()->set_default_value(::unlinked_color, color_value(Color(::unlinked_item_color)));
-    settings()->set_description(::unlinked_color, muse::trc("engraving", "Desynchronized color"));
-    settings()->set_can_be_manually_edited(::unlinked_color, true);
+    default_style_file_path_ = muse::io::PathT();
+    part_style_file_path_ = muse::io::PathT();
+    cached_displayed_default_color_ = default_color();
+    cached_inverted_displayed_default_color_ = k_default_displayed_inverted_color;
+    voice_colors_ = default_voice_colors();
+    dynamics_apply_to_all_voices_ = true;
+    auto_update_fretboard_diagrams_ = true;
+    formatting_color_ = k_default_formatting_color;
+    frame_color_ = k_default_frame_color;
+    score_grey_color_ = k_default_score_grey_color;
+    invisible_color_ = k_default_invisible_color;
+    unlinked_color_ = k_default_unlinked_color;
 }
 
 muse::io::PathT EngravingConfiguration::app_data_path() const {
@@ -135,17 +75,13 @@ muse::io::PathT EngravingConfiguration::app_data_path() const {
     return muse::io::PathT();
 }
 
-muse::io::PathT EngravingConfiguration::default_style_file_path() const { return settings()->value(::default_style_file_path).to_path(); }
+muse::io::PathT EngravingConfiguration::default_style_file_path() const { return default_style_file_path_; }
 
-void EngravingConfiguration::set_default_style_file_path(const muse::io::PathT &path) {
-    settings()->set_shared_value(::default_style_file_path, Val(path.to_std_string()));
-}
+void EngravingConfiguration::set_default_style_file_path(const muse::io::PathT &path) { default_style_file_path_ = path; }
 
-muse::io::PathT EngravingConfiguration::part_style_file_path() const { return settings()->value(::part_style_file_path).to_path(); }
+muse::io::PathT EngravingConfiguration::part_style_file_path() const { return part_style_file_path_; }
 
-void EngravingConfiguration::set_part_style_file_path(const muse::io::PathT &path) {
-    settings()->set_shared_value(::part_style_file_path, Val(path.to_std_string()));
-}
+void EngravingConfiguration::set_part_style_file_path(const muse::io::PathT &path) { part_style_file_path_ = path; }
 
 static bool default_page_size_is_letter() {
     // try PAPERSIZE environment variable
@@ -178,19 +114,15 @@ Color EngravingConfiguration::displayed_default_color(bool inverted) const {
 
 void EngravingConfiguration::set_displayed_default_color(Color color, bool inverted) {
     if (inverted) {
-        settings()->set_shared_value(::inverted_displayed_default_color, color_value(color));
         cached_inverted_displayed_default_color_ = color;
     } else {
-        settings()->set_shared_value(::displayed_default_color, color_value(color));
         cached_displayed_default_color_ = color;
     }
 }
 
 void EngravingConfiguration::reset_displayed_default_colors() {
-    settings()->set_shared_value(::displayed_default_color, settings()->default_value(::displayed_default_color));
-    settings()->set_shared_value(::inverted_displayed_default_color, settings()->default_value(::inverted_displayed_default_color));
-    cached_displayed_default_color_ = color_from_value(settings()->value(::displayed_default_color));
-    cached_inverted_displayed_default_color_ = color_from_value(settings()->value(::inverted_displayed_default_color));
+    cached_displayed_default_color_ = default_color();
+    cached_inverted_displayed_default_color_ = k_default_displayed_inverted_color;
 }
 
 Color EngravingConfiguration::indicator_icon_inverted_selection_color() const {
@@ -215,10 +147,10 @@ Color EngravingConfiguration::note_background_color() const { return Color::whit
 
 Color EngravingConfiguration::font_primary_color() const { return Color::black; }
 
-Color EngravingConfiguration::voice_color(voice_idx_t voice_idx) const { return voice_colors[voice_idx].color; }
+Color EngravingConfiguration::voice_color(voice_idx_t voice_idx) const { return voice_colors_[voice_idx]; }
 
 Color EngravingConfiguration::selection_color(voice_idx_t voice, bool item_visible, bool item_is_unlinked_from_score) const {
-    Color color = item_is_unlinked_from_score ? unlinked_color() : voice_colors[voice].color;
+    Color color = item_is_unlinked_from_score ? unlinked_color() : voice_colors_[voice];
 
     if (item_visible) {
         return color;
@@ -231,10 +163,7 @@ Color EngravingConfiguration::selection_color(voice_idx_t voice, bool item_visib
     return color;
 }
 
-void EngravingConfiguration::set_selection_color(voice_idx_t voice_index, Color color) {
-    settings()->set_shared_value(voice_colors[voice_index].key, color_value(color));
-    voice_colors[voice_index].color = color;
-}
+void EngravingConfiguration::set_selection_color(voice_idx_t voice_index, Color color) { voice_colors_[voice_index] = color; }
 
 Color EngravingConfiguration::highlight_selection_color(voice_idx_t voice) const {
     Color color = selection_color(voice);
@@ -242,29 +171,23 @@ Color EngravingConfiguration::highlight_selection_color(voice_idx_t voice) const
     return color;
 }
 
-bool EngravingConfiguration::dynamics_apply_to_all_voices() const { return settings()->value(::dynamics_apply_to_all_voices).to_bool(); }
+bool EngravingConfiguration::dynamics_apply_to_all_voices() const { return dynamics_apply_to_all_voices_; }
 
-void EngravingConfiguration::set_dynamics_apply_to_all_voices(bool v) {
-    settings()->set_shared_value(::dynamics_apply_to_all_voices, Val(v));
-}
+void EngravingConfiguration::set_dynamics_apply_to_all_voices(bool v) { dynamics_apply_to_all_voices_ = v; }
 
-bool EngravingConfiguration::auto_update_fretboard_diagrams() const {
-    return settings()->value(::fretboard_diagrams_auto_update).to_bool();
-}
+bool EngravingConfiguration::auto_update_fretboard_diagrams() const { return auto_update_fretboard_diagrams_; }
 
-void EngravingConfiguration::set_auto_update_fretboard_diagrams(bool v) {
-    settings()->set_shared_value(::fretboard_diagrams_auto_update, Val(v));
-}
+void EngravingConfiguration::set_auto_update_fretboard_diagrams(bool v) { auto_update_fretboard_diagrams_ = v; }
 
-Color EngravingConfiguration::formatting_color() const { return color_from_value(settings()->value(::formatting_color)); }
+Color EngravingConfiguration::formatting_color() const { return formatting_color_; }
 
-Color EngravingConfiguration::frame_color() const { return color_from_value(settings()->value(::frame_color)); }
+Color EngravingConfiguration::frame_color() const { return frame_color_; }
 
-Color EngravingConfiguration::score_grey_color() const { return color_from_value(settings()->value(::score_grey_color)); }
+Color EngravingConfiguration::score_grey_color() const { return score_grey_color_; }
 
-Color EngravingConfiguration::invisible_color() const { return color_from_value(settings()->value(::invisible_color)); }
+Color EngravingConfiguration::invisible_color() const { return invisible_color_; }
 
-Color EngravingConfiguration::unlinked_color() const { return color_from_value(settings()->value(::unlinked_color)); }
+Color EngravingConfiguration::unlinked_color() const { return unlinked_color_; }
 
 const EngravingConfiguration::DebuggingOptions &EngravingConfiguration::debugging_options() const { return debugging_options_; }
 

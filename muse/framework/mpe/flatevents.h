@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/traits.h>
@@ -19,7 +20,6 @@
 
 #include "events.h"
 #include "flatmap.h"
-#include "global/fn.h"
 #include "playbacksetupdata.h"
 
 namespace muse::mpe {
@@ -156,11 +156,11 @@ struct TrackEvents;
 struct FreezeProgress {
     static constexpr std::uint32_t k_stride = 4096;
 
-    loia::Optional<muse::FnRef<void()>> checkpoint = loia::nullopt;
+    loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt;
     std::uint32_t pending = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Dump A reads the original articulation data before it leaves the renderer.
-    loia::Optional<muse::FnRef<std::string(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
+    loia::Optional<loia::FnRef<std::string(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
 #endif
 
     void advance() {

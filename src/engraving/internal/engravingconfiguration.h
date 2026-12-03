@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/array.h>
+
 #include "engraving/types/types.h"
 #include "io/path.h"
 #include "types/string.h"
@@ -122,12 +124,25 @@ struct EngravingConfiguration {
     bool keep_dead_notes_unchanged_on_transpose() const;
 
 private:
-
     DebuggingOptions debugging_options_;
+
+    muse::io::PathT default_style_file_path_;
+    muse::io::PathT part_style_file_path_;
+
+    static constexpr loia::usize k_voice_color_count = 5;
 
     Color cached_displayed_default_color_;
     Color cached_inverted_displayed_default_color_;
+    loia::Array<Color, k_voice_color_count> voice_colors_;
 
+    Color formatting_color_;
+    Color frame_color_;
+    Color score_grey_color_;
+    Color invisible_color_;
+    Color unlinked_color_;
+
+    bool dynamics_apply_to_all_voices_ = true;
+    bool auto_update_fretboard_diagrams_ = true;
     bool multi_voice_ = false;
 };
 } // namespace mu::engraving

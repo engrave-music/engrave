@@ -4,9 +4,8 @@
 #include <exception>
 #include <iterator>
 
+#include <loia/fn.h>
 #include <loia/optional.h>
-
-#include "global/fn.h"
 
 namespace mu::engraving {
 // Remove from the back: no vector shifts, and unordered_dense erases without a bulk bucket clear.
@@ -32,7 +31,7 @@ void drain_playback_back(Container &items, const Step &step) {
 
 // As with PlaybackScore release, finish cleanup before rethrowing a latched cancellation.
 template <class Release>
-void release_playback_polled(loia::Optional<muse::FnRef<void()>> checkpoint, Release release) {
+void release_playback_polled(loia::Optional<loia::FnRef<void()>> checkpoint, Release release) {
     std::exception_ptr error;
     const auto poll = [&] {
         if (checkpoint && !error) {

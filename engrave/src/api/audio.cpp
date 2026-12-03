@@ -231,12 +231,12 @@ PreparedAudio::~PreparedAudio() = default;
 
 loia::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
 
-Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled) {
+Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<loia::FnRef<bool()>> cancelled) {
     if (!impl_ || !(*impl_)->render.ready())
         return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
     if (output_path.empty()) return fail(ErrorCode::INVALID_ARGUMENT, "the audio output path is empty");
     const loia::String path = fs::to_generic(output_path);
-    muse::UniqueFn<bool() const> poll;
+    loia::UniqueFn<bool() const> poll;
     // run_prepared_audio runs synchronously and destroys its file device before returning.
     if (cancelled) poll = [fn = *cancelled] { return fn(); };
     const music::AudioRenderResult rendered = music::run_prepared_audio((*impl_)->render, path, loia::move(poll));

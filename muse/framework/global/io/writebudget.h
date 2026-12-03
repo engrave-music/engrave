@@ -4,9 +4,8 @@
 #include <cstdint>
 #include <exception>
 
+#include <loia/fn.h>
 #include <loia/optional.h>
-
-#include "global/fn.h"
 
 namespace muse::io {
 
@@ -18,7 +17,7 @@ struct WriteBudget {
     loia::Optional<std::uint64_t> working;
     loia::Optional<std::uint64_t> archive_entry;
     std::uint64_t archive_written = 0;
-    loia::Optional<muse::FnRef<bool() const>> cancelled = loia::nullopt;
+    loia::Optional<loia::FnRef<bool() const>> cancelled = loia::nullopt;
     std::uint64_t charged = 0;
     Failure failure = Failure::NONE;
     std::exception_ptr callback_error;

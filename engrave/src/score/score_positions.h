@@ -3,12 +3,12 @@
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).
 #pragma once
 
+#include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
 #include "engrave/src/score/json.h"
-#include "global/fn.h"
 
 namespace mu::engraving {
 struct Score;
@@ -20,8 +20,8 @@ namespace music {
 Json score_positions(mu::engraving::Score *score, bool segments);
 
 struct PositionVisitor {
-    muse::FnRef<bool(int, double, double, double, double, int)> element;
-    muse::FnRef<bool(int, int)> event;
+    loia::FnRef<bool(int, double, double, double, double, int)> element;
+    loia::FnRef<bool(int, int)> event;
 };
 
 // The counting pass does not build an id index. The emitting pass can reserve

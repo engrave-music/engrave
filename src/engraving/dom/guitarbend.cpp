@@ -818,7 +818,7 @@ void GuitarBendSegment::reset() {
 
 double GuitarBendSegment::line_width() const { return guitar_bend()->line_width(); }
 
-void GuitarBendSegment::scan_elements(muse::FnRef<void(EngravingItem *)> func) {
+void GuitarBendSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     func(text_);
     LineSegment::scan_elements(func);
 }

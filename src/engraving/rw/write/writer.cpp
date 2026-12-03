@@ -59,7 +59,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     xml.start_element("museScore", {{"version", Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", muse::appinfo::version().to_string());
+        xml.tag("programVersion", String::from_ascii(muse::appinfo::version_string()));
         xml.tag("programRevision", muse::appinfo::revision());
     }
 

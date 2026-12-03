@@ -7,9 +7,9 @@
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 #include <loia/utility.h>
 
-#include "global/unique_fn.h"
 #include "iodevice.h"
 #include "ioretcodes.h"
 #include <engrave/fs.h>
@@ -17,7 +17,7 @@
 namespace muse::io {
 struct StreamingFileDevice final : IODevice {
     explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
-                                 loia::Optional<loia::u64> max_write_bytes = {}, muse::UniqueFn<bool() const> cancelled = {})
+                                 loia::Optional<loia::u64> max_write_bytes = {}, loia::UniqueFn<bool() const> cancelled = {})
         : path_(path), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
 
     ~StreamingFileDevice() override { close(); }
@@ -117,6 +117,6 @@ private:
     loia::Optional<loia::u64> max_write_bytes_;
     loia::u64 written_ = 0;
     bool limit_exceeded_ = false;
-    muse::UniqueFn<bool() const> cancelled_;
+    loia::UniqueFn<bool() const> cancelled_;
 };
 } // namespace muse::io

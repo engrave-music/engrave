@@ -61,6 +61,15 @@ struct MusicXmlConfiguration {
     void set_infer_text_type_override(loia::Optional<bool> value);
 
 private:
+    bool import_breaks_ = true;
+    bool import_layout_ = true;
+    bool export_layout_ = true;
+    bool export_mu3_compat_ = false;
+    MusicXmlExportBreaksType export_breaks_type_ = MusicXmlExportBreaksType::ALL;
+    bool export_invisible_elements_ = false;
+    bool need_use_default_font_ = false;
+    bool need_ask_about_applying_new_style_ = true;
+    bool infer_text_type_ = false;
     loia::Optional<bool> need_use_default_font_override_;
     loia::Optional<bool> infer_text_type_override_;
 };

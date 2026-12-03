@@ -6,16 +6,16 @@
 #include <ostream>
 
 #include <loia/traits.h>
+#include <loia/unique_fn.h>
 
 #include "global/hashmap.h"
-#include "global/unique_fn.h"
 #include "mpe/events.h"
 #include "mpe/flatevents.h"
 
 namespace muse::audio::test {
 struct PlaybackCapture {
     // Dump A of each export track, from the flat store (with its per-note dumps), in export order
-    inline static muse::UniqueFn<void(std::uint64_t, const muse::String &, const mpe::TrackEvents &) const> track;
+    inline static loia::UniqueFn<void(std::uint64_t, const muse::String &, const mpe::TrackEvents &) const> track;
     inline static std::ostream *synth = nullptr;
     inline static muse::HashMap<const void *, unsigned> ids;
 
