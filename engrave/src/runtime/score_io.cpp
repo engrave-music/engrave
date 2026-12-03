@@ -8,7 +8,6 @@
 #include <loia/utility.h>
 
 #include "engine_context.h"
-#include "engrave/src/io/midi_import_adapter.h"
 #include "engrave/src/io/score_imports.h"
 #include "engrave/src/render/score_render.h"
 #include "engrave/src/score/score_excerpts.h"
@@ -31,6 +30,7 @@
 #include "global/serialization/zipreader.h"
 #include "global/serialization/zipwriter.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
+#include "importexport/midi/internal/midiimport/importmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
 #include "importexport/musicxml/internal/import/importmusicxml.h"
 #include <engrave/engine.h>
@@ -128,6 +128,12 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
+    if (format == "mid" || format == "midi" || format == "kar") {
+        if (mu::iex::midi::import_midi_from_buffer(project->master_score(), input) != engraving::Err::NO_ERROR)
+            return invalid_input("MIDI import failed");
+        finish_load(*project);
+        return project;
+    }
     ByteArray data = byte_array(input);
     if (format == "mxl" || format == "mscz") {
         io::Buffer buffer(&data);
@@ -186,8 +192,6 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         if (iex::musicxml::import_music_xmlfrom_buffer(project->master_score(), u"input.musicxml", data, context.music_xml()) !=
             engraving::Err::NO_ERROR)
             return invalid_input("MusicXML import failed");
-    } else if (format == "mid" || format == "midi" || format == "kar") {
-        if (import_midi_score(project->master_score(), input) != engraving::Err::NO_ERROR) return invalid_input("MIDI import failed");
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
                format == "gpx" || format == "gtp" || format == "ptb") {
         if (auto imported = import_guitarpro_score(project->master_score(), input); !imported)

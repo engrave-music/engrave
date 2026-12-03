@@ -27,7 +27,7 @@
 
 using namespace mu::engraving;
 
-Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::PARENTHESIS, parent, ElementFlag::MOVABLE) {}
+Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::PARENTHESIS, parent, ElementFlag::NOTHING) {}
 
 Parenthesis::Parenthesis(const Parenthesis &p) : EngravingItem(p) { direction_value = p.direction_value; }
 

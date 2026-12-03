@@ -98,7 +98,7 @@ static const PitchValues prebend_release_curve = {PitchValue(0, 100), PitchValue
 //   Bend
 //---------------------------------------------------------
 
-Bend::Bend(DummyParentOr<Note> parent) : EngravingItem(ElementType::BEND, parent, ElementFlag::MOVABLE) {
+Bend::Bend(DummyParentOr<Note> parent) : EngravingItem(ElementType::BEND, parent, ElementFlag::NOTHING) {
     init_element_style(&::bend_style);
 }
 

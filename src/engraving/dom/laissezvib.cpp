@@ -76,15 +76,4 @@ void LaissezVib::set_end_element([[maybe_unused]] EngravingItem *e) { ASSERT_X("
 LaissezVibSegment::LaissezVibSegment(LaissezVib *sp) : TieSegment(ElementType::LAISSEZ_VIB_SEGMENT, sp) {}
 
 LaissezVibSegment::LaissezVibSegment(const LaissezVibSegment &s) : TieSegment(ElementType::LAISSEZ_VIB_SEGMENT, s) {}
-
-String LaissezVibSegment::format_bars_and_beats() const {
-    const Spanner *spanner = this->spanner();
-    const Segment *start_seg = spanner ? spanner->start_segment() : nullptr;
-
-    if (!start_seg) {
-        return EngravingItem::format_bars_and_beats();
-    }
-
-    return start_seg->format_bars_and_beats();
-}
 } // namespace mu::engraving

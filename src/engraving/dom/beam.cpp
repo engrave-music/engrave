@@ -631,31 +631,6 @@ Fraction Beam::ticks() const {
     return ticks;
 }
 
-//---------------------------------------------------------
-//   actionIconTypeForBeamMode
-//---------------------------------------------------------
-
-ActionIconType Beam::action_icon_type_for_beam_mode(BeamMode mode) {
-    switch (mode) {
-        case BeamMode::AUTO: return ActionIconType::BEAM_AUTO;
-        case BeamMode::NONE: return ActionIconType::BEAM_NONE;
-        case BeamMode::BEGIN: return ActionIconType::BEAM_BREAK_LEFT;
-        case BeamMode::BEGIN16: return ActionIconType::BEAM_BREAK_INNER_8TH;
-        case BeamMode::BEGIN32: return ActionIconType::BEAM_BREAK_INNER_16TH;
-        case BeamMode::MID: return ActionIconType::BEAM_JOIN;
-        default: break;
-    }
-    return ActionIconType::UNDEFINED;
-}
-
-//---------------------------------------------------------
-//   isMovable
-//---------------------------------------------------------
-bool Beam::is_movable() const { return true; }
-
-//---------------------------------------------------------
-//   startDrag
-//---------------------------------------------------------
 } // namespace mu::engraving
 
 //---------------------------------------------------------

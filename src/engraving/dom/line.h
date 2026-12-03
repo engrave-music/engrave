@@ -47,12 +47,12 @@ public:
 
     SLine *line() const { return (SLine *) spanner(); }
 
-    virtual void spatium_changed(double, double) override;
-    virtual void local_spatium_changed(double, double) override;
+    void spatium_changed(double, double) override;
+    void local_spatium_changed(double, double) override;
 
     friend struct SLine;
 
-    virtual EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate(Pid) const override;
 
     Spatium line_width() const;
 
@@ -120,7 +120,7 @@ public:
 
     virtual PointF line_pos(Grip grip, System **system) const;
 
-    virtual bool allow_time_anchor() const override { return true; }
+    bool allow_time_anchor() const override { return true; }
 
     void undo_move_start(Fraction tick_diff);
     void undo_move_end(Fraction tick_diff);

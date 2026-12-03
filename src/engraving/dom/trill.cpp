@@ -49,7 +49,7 @@ static const ElementStyle trill_style{
     {Sid::TRILL_PLACEMENT, Pid::PLACEMENT},
 };
 
-TrillSegment::TrillSegment(Trill *sp) : LineSegment(ElementType::TRILL_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {}
+TrillSegment::TrillSegment(Trill *sp) : LineSegment(ElementType::TRILL_SEGMENT, sp, ElementFlag::ON_STAFF) {}
 
 //---------------------------------------------------------
 //   remove
@@ -385,10 +385,6 @@ PropertyValue Trill::property_default(Pid property_id) const {
 //---------------------------------------------------------
 
 muse::TranslatableString Trill::subtype_user_name() const { return TConv::user_name(trill_type()); }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 Sid Trill::default_pos_sid() const { return place_above() ? Sid::TRILL_POS_ABOVE : Sid::TRILL_POS_BELOW; }
 

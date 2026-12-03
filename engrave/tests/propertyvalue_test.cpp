@@ -121,7 +121,6 @@ TEST(PropertyValue, EveryEnumRetainsItsTag) {
     check_enum<GradualTempoChangeType>(PType::TEMPOCHANGE_TYPE);
     check_enum<SlurStyleType>(PType::SLUR_STYLE_TYPE);
     check_enum<NoteLineEndPlacement>(PType::NOTELINE_PLACEMENT_TYPE);
-    check_enum<ActionIconType>(PType::ACTION_TYPE);
     check_enum<OrnamentShowAccidental>(PType::ORNAMENT_SHOW_ACCIDENTAL);
     check_enum<LyricsDashSystemStart>(PType::LYRICS_DASH_SYSTEM_START_TYPE);
     check_enum<PartialSpannerDirection>(PType::PARTIAL_SPANNER_DIRECTION);

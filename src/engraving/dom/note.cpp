@@ -584,7 +584,7 @@ NoteHeadGroup NoteHead::head_group() const {
     return group;
 }
 
-Note::Note(DummyParentOr<Chord> ch) : EngravingItem(ElementType::NOTE, ch, ElementFlag::MOVABLE) {
+Note::Note(DummyParentOr<Chord> ch) : EngravingItem(ElementType::NOTE, ch, ElementFlag::NOTHING) {
     play_events_.push_back(NoteEvent()); // add default play event
 }
 
@@ -713,10 +713,6 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
             score()->apply_link(tie_back_, n.tie_back_);
         }
     }
-
-    mark_ = n.mark_;
-
-    set_drop_target(false);
 }
 
 void Note::set_ownership_parent(DummyParentOr<Chord> ch) { EngravingItem::set_ownership_parent(ch); }

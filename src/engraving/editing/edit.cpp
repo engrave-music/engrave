@@ -148,25 +148,6 @@ ChordRest *Score::get_selected_chord_rest() const {
     return cr;
 }
 
-Fraction Score::pos() {
-    EngravingItem *el = selection().element();
-    if (selection().active_cr()) {
-        el = selection().active_cr();
-    }
-    if (el) {
-        switch (el->type()) {
-            case ElementType::NOTE: el = to_note(el)->chord();
-            // fall through
-            case ElementType::MEASURE_REPEAT:
-            case ElementType::REST:
-            case ElementType::MMREST:
-            case ElementType::CHORD: return to_chord_rest(el)->tick();
-            default: break;
-        }
-    }
-    return Fraction(0, 1);
-}
-
 Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, Fraction ratio, TupletNumberType number_type, TupletBracketType bracket_type) {
     if (destination_chord_rest->duration_type() < TDuration(DurationType::V_512TH) &&
         destination_chord_rest->duration_type() != TDuration(DurationType::V_MEASURE)) {

@@ -47,7 +47,7 @@ namespace mu::engraving {
  *              GuitarBend
  * **************************************/
 
-GuitarBend::GuitarBend(EngravingObject *parent) : SLine(ElementType::GUITAR_BEND, parent, ElementFlag::MOVABLE) {}
+GuitarBend::GuitarBend(EngravingObject *parent) : SLine(ElementType::GUITAR_BEND, parent, ElementFlag::NOTHING) {}
 
 GuitarBend::GuitarBend(const GuitarBend &g) : SLine(g) {
     direction_value = g.direction_value;
@@ -763,7 +763,7 @@ double GuitarBend::line_width() const {
  *              GuitarBendSegment
  * **************************************/
 
-GuitarBendSegment::GuitarBendSegment(GuitarBend *sp) : LineSegment(ElementType::GUITAR_BEND_SEGMENT, sp, ElementFlag::MOVABLE) {
+GuitarBendSegment::GuitarBendSegment(GuitarBend *sp) : LineSegment(ElementType::GUITAR_BEND_SEGMENT, sp, ElementFlag::NOTHING) {
     text_ = new GuitarBendText(this);
     set_flag(ElementFlag::ON_STAFF, true);
 }
@@ -882,20 +882,6 @@ void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
     }
 }
 
-GuitarBendType GuitarBend::bend_type_from_action_icon(ActionIconType action_icon_type) {
-    switch (action_icon_type) {
-        case ActionIconType::STANDARD_BEND: return GuitarBendType::BEND;
-        case ActionIconType::PRE_BEND: return GuitarBendType::PRE_BEND;
-        case ActionIconType::GRACE_NOTE_BEND: return GuitarBendType::GRACE_NOTE_BEND;
-        case ActionIconType::SLIGHT_BEND: return GuitarBendType::SLIGHT_BEND;
-        case ActionIconType::DIVE: return GuitarBendType::DIVE;
-        case ActionIconType::PRE_DIVE: return GuitarBendType::PRE_DIVE;
-        case ActionIconType::DIP: return GuitarBendType::DIP;
-        case ActionIconType::SCOOP: return GuitarBendType::SCOOP;
-        default: return GuitarBendType::BEND;
-    }
-}
-
 void GuitarBend::set_bend_type(GuitarBendType t) {
     bend_type_ = t;
 
@@ -915,7 +901,7 @@ void GuitarBend::set_target_time_factor(float f) {
  *            GuitarBendHold
  * **************************************/
 
-GuitarBendHold::GuitarBendHold(GuitarBend *parent) : SLine(ElementType::GUITAR_BEND_HOLD, parent, ElementFlag::MOVABLE) {
+GuitarBendHold::GuitarBendHold(GuitarBend *parent) : SLine(ElementType::GUITAR_BEND_HOLD, parent, ElementFlag::NOTHING) {
     reset_property(Pid::LINE_STYLE);
 }
 
@@ -958,7 +944,7 @@ double GuitarBendHold::line_width() const { return SLine::line_width().to_absolu
  * **************************************/
 
 GuitarBendHoldSegment::GuitarBendHoldSegment(GuitarBendHold *sp)
-    : LineSegment(ElementType::GUITAR_BEND_HOLD_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : LineSegment(ElementType::GUITAR_BEND_HOLD_SEGMENT, sp, ElementFlag::ON_STAFF) {
     set_flag(ElementFlag::ON_STAFF, true);
 }
 

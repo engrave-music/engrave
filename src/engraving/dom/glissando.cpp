@@ -69,7 +69,7 @@ static const ElementStyle glissando_element_style{{Sid::GLISSANDO_FONT_FACE, Pid
 //   GlissandoSegment
 //=========================================================
 
-GlissandoSegment::GlissandoSegment(Glissando *sp) : LineSegment(ElementType::GLISSANDO_SEGMENT, sp, ElementFlag::MOVABLE) {}
+GlissandoSegment::GlissandoSegment(Glissando *sp) : LineSegment(ElementType::GLISSANDO_SEGMENT, sp, ElementFlag::NOTHING) {}
 
 //---------------------------------------------------------
 //   propertyDelegate
@@ -96,7 +96,7 @@ EngravingObject *GlissandoSegment::property_delegate(Pid pid) const {
 //   Glissando
 //=========================================================
 
-Glissando::Glissando(DummyParentOr<EngravingItem> parent) : SLine(ElementType::GLISSANDO, parent, ElementFlag::MOVABLE) {
+Glissando::Glissando(DummyParentOr<EngravingItem> parent) : SLine(ElementType::GLISSANDO, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::glissando_element_style);
 
     static const std::array<Pid, 4> properties_to_initialise{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT, Pid::DIAGONAL};

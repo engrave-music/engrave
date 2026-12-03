@@ -27,7 +27,6 @@
 #include "../dom/chord.h"
 #include "../dom/stem.h"
 #include "../dom/tremolotwochord.h"
-#include "draw/painter.h"
 #include "realfn.h"
 #include "shape.h"
 
@@ -206,41 +205,6 @@ double SkylineLine::vertical_clearance_above(const Shape &shape_above) const { r
 
 double SkylineLine::vertical_clearance_below(const Shape &shape_below) const { return shape_.vertical_clearance(shape_below); }
 
-void Skyline::paint(Painter &painter, double line_width) const // DEBUG only
-{
-    painter.save();
-
-    painter.set_brush(BrushStyle::NO_BRUSH);
-
-    for (const ShapeElement &north_shape_el : north_value.elements()) {
-        painter.set_pen(Pen(Color(144, 238, 144), line_width));
-        for (const ShapeElement &south_shape_el : south_value.elements()) {
-            if (north_shape_el.item() == south_shape_el.item()) {
-                // Paint in different color items that belong to both north and south skyline
-                painter.set_pen(Pen(Color(144, 191, 191), line_width));
-                break;
-            }
-        }
-        painter.draw_rect(north_shape_el);
-    }
-
-    painter.set_pen(Pen(Color(144, 144, 238), line_width));
-    for (const ShapeElement &south_shape_el : south_value.elements()) {
-        bool already_painted = false;
-        for (const ShapeElement &north_shape_el : north_value.elements()) {
-            if (north_shape_el.item() == south_shape_el.item()) {
-                already_painted = true;
-                break;
-            }
-        }
-        if (!already_painted) {
-            painter.draw_rect(south_shape_el);
-        }
-    }
-
-    painter.restore();
-}
-
 bool SkylineLine::valid() const { return !shape_.empty(); }
 
 SkylineLine &SkylineLine::translate_y(double y) {
@@ -280,18 +244,3 @@ double SkylineLine::bottom(double start_x, double end_x) {
 
 double SkylineLine::max() const { return is_north_ ? shape_.top() : shape_.bottom(); }
 } // namespace mu::engraving
-
-std::string mu::engraving::dump(const Skyline &skyline) {
-    std::string out = "Skyline dump.\n";
-    dump(skyline.north(), out);
-    dump(skyline.south(), out);
-    return out;
-}
-
-void mu::engraving::dump(const SkylineLine &skyline_line, std::string &out) {
-    out += "North: ";
-    out += skyline_line.is_north() ? '1' : '0';
-    for (const ShapeElement &se : skyline_line.elements()) {
-        dump(se, out);
-    }
-}

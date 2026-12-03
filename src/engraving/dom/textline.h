@@ -43,7 +43,7 @@ public:
 
     void init_style();
 
-    virtual EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate(Pid) const override;
 
     TextLine *text_line() const { return to_text_line(spanner()); }
 };

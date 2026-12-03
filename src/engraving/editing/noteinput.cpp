@@ -59,9 +59,6 @@ Note *NoteInput::add_note_to_chord(Score *score, Chord *chord, const NoteVal &no
         chord->update_articulations(articulation_ids);
     }
 
-    score->set_play_note(true);
-    score->set_play_chord(true);
-
     return note;
 }
 

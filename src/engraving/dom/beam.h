@@ -35,7 +35,6 @@ struct Factory;
 struct Skyline;
 struct System;
 struct Transaction;
-enum class ActionIconType : signed char;
 enum class SpannerSegmentType : unsigned char;
 
 struct TremAnchor {
@@ -164,10 +163,6 @@ public:
     void add_skyline(Skyline &);
 
     void trigger_layout() const override;
-
-    static ActionIconType action_icon_type_for_beam_mode(BeamMode);
-
-    bool is_movable() const override;
 
     bool has_all_rests();
 

@@ -26,16 +26,6 @@
 #include "engraving/editing/cmd.h"
 
 namespace mu::engraving {
-struct Score;
-struct Segment;
-struct Transaction;
-
-struct EditSpanner {
-
-    static void add_spanner(Transaction &tx, Score *score, Spanner *spanner, staff_idx_t staff_idx, Segment *start_segment,
-                            Segment *end_segment, bool ctrl_modifier = false);
-};
-
 void apply_change_spanner_elements(Spanner *s, EngravingItem *se, EngravingItem *ee);
 
 void apply_change_start_end_spanner(Spanner *sp, EngravingItem *s, EngravingItem *e);

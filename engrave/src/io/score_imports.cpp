@@ -14,12 +14,7 @@
 #include "engraving/engravingerrors.h"
 #include "global/io/byteview.h"
 #include "global/io/file.h"
-
-namespace mu::iex::guitarpro {
-// The public importgtp.h declaration is stale; this is the signature implemented
-// by importgtp.cpp and used by guitarproreader.cpp.
-extern mu::engraving::Err import_gtp(mu::engraving::MasterScore *, muse::io::IODevice *, bool experimental);
-} // namespace mu::iex::guitarpro
+#include "importexport/guitarpro/internal/importgtp.h"
 
 namespace music {
 namespace {

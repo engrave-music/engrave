@@ -53,7 +53,7 @@ static const ElementStyle fermata_style{
 //   Fermata
 //---------------------------------------------------------
 
-Fermata::Fermata(EngravingObject *parent) : EngravingItem(ElementType::FERMATA, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+Fermata::Fermata(EngravingObject *parent) : EngravingItem(ElementType::FERMATA, parent, ElementFlag::ON_STAFF) {
     set_placement(PlacementV::ABOVE);
     sym_id_ = SymId::NO_SYM;
     set_play(true);
@@ -227,10 +227,6 @@ FermataType Fermata::fermata_type() const {
 
     return FermataType::UNDEFINED;
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 Sid Fermata::default_pos_sid() const { return place_above() ? Sid::FERMATA_POS_ABOVE : Sid::FERMATA_POS_BELOW; }
 } // namespace mu::engraving

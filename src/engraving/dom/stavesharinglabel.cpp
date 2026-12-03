@@ -30,7 +30,7 @@ static const ElementStyle stave_sharing_label_element_style{
 };
 
 StaveSharingLabel::StaveSharingLabel(DummyParentOr<Segment> parent, TextStyleType tid)
-    : StaffTextBase(ElementType::STAVE_SHARING_LABEL, parent, tid, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : StaffTextBase(ElementType::STAVE_SHARING_LABEL, parent, tid, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::stave_sharing_label_element_style);
 }
 } // namespace mu::engraving

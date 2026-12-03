@@ -77,8 +77,7 @@ static const ElementStyle palm_mute_style{
     {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
 };
 
-PalmMuteSegment::PalmMuteSegment(PalmMute *sp)
-    : TextLineBaseSegment(ElementType::PALM_MUTE_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+PalmMuteSegment::PalmMuteSegment(PalmMute *sp) : TextLineBaseSegment(ElementType::PALM_MUTE_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }

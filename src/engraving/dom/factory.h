@@ -41,80 +41,59 @@ struct Factory {
     static EngravingItem *create_item_by_name(const AsciiStringView &name, DummyParentOr<EngravingItem> parent);
 
     static Accidental *create_accidental(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<Accidental> make_accidental(DummyParentOr<EngravingItem> parent);
 
     static Ambitus *create_ambitus(DummyParentOr<Segment> parent);
-    static std::shared_ptr<Ambitus> make_ambitus(DummyParentOr<Segment> parent);
 
     static Arpeggio *create_arpeggio(DummyParentOr<Chord> parent);
-    static std::shared_ptr<Arpeggio> make_arpeggio(DummyParentOr<Chord> parent);
 
     static ChordBracket *create_chord_bracket(DummyParentOr<Chord> parent);
-    static std::shared_ptr<ChordBracket> make_chord_bracket(DummyParentOr<Chord> parent);
 
     static Articulation *create_articulation(DummyParentOr<ChordRest> parent);
-    static std::shared_ptr<Articulation> make_articulation(DummyParentOr<ChordRest> parent);
 
     static Tapping *create_tapping(DummyParentOr<ChordRest> parent);
-    static std::shared_ptr<Tapping> make_tapping(DummyParentOr<ChordRest> parent);
 
     static Ornament *create_ornament(DummyParentOr<ChordRest> parent);
-    static std::shared_ptr<Ornament> make_ornament(DummyParentOr<ChordRest> parent);
 
     static BarLine *create_bar_line(DummyParentOr<Segment> parent);
     static BarLine *copy_bar_line(const BarLine &src);
-    static std::shared_ptr<BarLine> make_bar_line(DummyParentOr<Segment> parent);
 
     static Beam *create_beam(Score *parent);
-    static std::shared_ptr<Beam> make_beam(Score *parent);
 
     static Bend *create_bend(DummyParentOr<Note> parent);
-    static std::shared_ptr<Bend> make_bend(DummyParentOr<Note> parent);
 
     static Bracket *create_bracket(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<Bracket> make_bracket(DummyParentOr<EngravingItem> parent);
     static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent);
     static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span);
 
     static Breath *create_breath(DummyParentOr<Segment> parent);
-    static std::shared_ptr<Breath> make_breath(DummyParentOr<Segment> parent);
 
     static Chord *create_chord(DummyParentOr<Segment> parent);
     static Chord *copy_chord(const Chord &src, bool link = false);
-    static std::shared_ptr<Chord> make_chord(DummyParentOr<Segment> parent);
 
     static ChordLine *create_chord_line(DummyParentOr<Chord> parent);
     static ChordLine *copy_chord_line(const ChordLine &src);
-    static std::shared_ptr<ChordLine> make_chord_line(DummyParentOr<Chord> parent);
 
     static Clef *create_clef(DummyParentOr<Segment> parent);
     static Clef *copy_clef(const Clef &src);
-    static std::shared_ptr<Clef> make_clef(DummyParentOr<Segment> parent);
 
     static Fermata *create_fermata(DummyParentOr<Segment> parent);
-    static std::shared_ptr<Fermata> make_fermata(DummyParentOr<Segment> parent);
 
     static FiguredBass *create_figured_bass(DummyParentOr<Segment> parent);
-    static std::shared_ptr<FiguredBass> make_figured_bass(DummyParentOr<Segment> parent);
 
     static FretDiagram *create_fret_diagram(DummyParentOr<Segment> parent);
     static FretDiagram *copy_fret_diagram(const FretDiagram &src);
-    static std::shared_ptr<FretDiagram> make_fret_diagram(DummyParentOr<Segment> parent);
 
     static HarpPedalDiagram *create_harp_pedal_diagram(DummyParentOr<Segment> parent);
     static HarpPedalDiagram *copy_harp_pedal_diagram(const HarpPedalDiagram &src);
-    static std::shared_ptr<HarpPedalDiagram> make_harp_pedal_diagram(DummyParentOr<Segment> parent);
 
     static KeySig *create_key_sig(DummyParentOr<Segment> parent);
     static KeySig *copy_key_sig(const KeySig &src);
-    static std::shared_ptr<KeySig> make_key_sig(DummyParentOr<Segment> parent);
 
     static LaissezVib *create_laissez_vib(DummyParentOr<Note> parent);
     static LaissezVib *copy_laissez_vib(const LaissezVib &src);
 
     static LayoutBreak *create_layout_break(DummyParentOr<MeasureBase> parent);
     static LayoutBreak *copy_layout_break(const LayoutBreak &src);
-    static std::shared_ptr<LayoutBreak> make_layout_break(DummyParentOr<MeasureBase> parent);
 
     static StaffVisibilityIndicator *create_staff_visibility_indicator(DummyParentOr<System> parent);
 
@@ -135,14 +114,12 @@ struct Factory {
 
     static Note *create_note(DummyParentOr<Chord> parent);
     static Note *copy_note(const Note &src, bool link = false);
-    static std::shared_ptr<Note> make_note(DummyParentOr<Chord> parent);
 
     static NoteDot *create_note_dot(DummyParentOr<Note> parent);
     static NoteDot *create_note_dot(Rest *parent);
     static NoteDot *copy_note_dot(const NoteDot &src);
 
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
-    static std::shared_ptr<NoteLine> make_note_line(DummyParentOr<Note> parent);
 
     static Page *create_page(Score *parent);
 
@@ -170,10 +147,8 @@ struct Factory {
     static Segment *create_segment(DummyParentOr<Measure> parent, SegmentType type, const Fraction &t);
 
     static Slur *create_slur(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<Slur> make_slur(DummyParentOr<EngravingItem> parent);
 
     static Spacer *create_spacer(DummyParentOr<Measure> parent);
-    static std::shared_ptr<Spacer> make_spacer(DummyParentOr<Measure> parent);
 
     static Staff *create_staff(Part *parent);
 
@@ -183,7 +158,6 @@ struct Factory {
     static StaffState *create_staff_state(DummyParentOr<EngravingItem> parent);
 
     static StaffTypeChange *create_staff_type_change(DummyParentOr<MeasureBase> parent);
-    static std::shared_ptr<StaffTypeChange> make_staff_type_change(DummyParentOr<MeasureBase> parent);
 
     static StaffText *create_staff_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::STAFF);
     static StaveSharingChange *create_stave_sharing_change(DummyParentOr<Segment> parent);
@@ -226,18 +200,14 @@ struct Factory {
 
     static TimeSig *create_time_sig(DummyParentOr<Segment> parent);
     static TimeSig *copy_time_sig(const TimeSig &src);
-    static std::shared_ptr<TimeSig> make_time_sig(DummyParentOr<Segment> parent);
 
     static TremoloTwoChord *create_tremolo_two_chord(DummyParentOr<Chord> parent);
-    static std::shared_ptr<TremoloTwoChord> make_tremolo_two_chord(DummyParentOr<Chord> parent);
     static TremoloTwoChord *copy_tremolo_two_chord(const TremoloTwoChord &src);
 
     static TremoloSingleChord *create_tremolo_single_chord(DummyParentOr<Chord> parent);
-    static std::shared_ptr<TremoloSingleChord> make_tremolo_single_chord(DummyParentOr<Chord> parent);
     static TremoloSingleChord *copy_tremolo_single_chord(const TremoloSingleChord &src);
 
     static TremoloBar *create_tremolo_bar(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<TremoloBar> make_tremolo_bar(DummyParentOr<EngravingItem> parent);
 
     static TripletFeel *create_triplet_feel(DummyParentOr<Segment> parent, TripletFeelType type);
 
@@ -245,16 +215,12 @@ struct Factory {
     static Tuplet *copy_tuplet(const Tuplet &src);
 
     static Hairpin *create_hairpin(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<Hairpin> make_hairpin(DummyParentOr<EngravingItem> parent);
 
     static HammerOnPullOff *create_hammer_on_pull_off(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<HammerOnPullOff> make_hammer_on_pull_off(DummyParentOr<EngravingItem> parent);
 
     static Glissando *create_glissando(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<Glissando> make_glissando(DummyParentOr<EngravingItem> parent);
 
     static GuitarBend *create_guitar_bend(DummyParentOr<Note> parent);
-    static std::shared_ptr<GuitarBend> make_guitar_bend(DummyParentOr<Note> parent);
 
     static Jump *create_jump(DummyParentOr<Measure> parent);
 
@@ -263,7 +229,6 @@ struct Factory {
     static Vibrato *create_vibrato(DummyParentOr<EngravingItem> parent);
 
     static TextLine *create_text_line(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<TextLine> make_text_line(DummyParentOr<EngravingItem> parent);
 
     static Ottava *create_ottava(DummyParentOr<EngravingItem> parent);
 
@@ -273,14 +238,11 @@ struct Factory {
 
     static Marker *create_marker(DummyParentOr<EngravingItem> parent, TextStyleType tid);
 
-    static std::shared_ptr<Marker> make_marker(DummyParentOr<EngravingItem> parent);
-
     static GradualTempoChange *create_gradual_tempo_change(DummyParentOr<EngravingItem> parent);
 
     static PalmMute *create_palm_mute(DummyParentOr<EngravingItem> parent);
 
     static WhammyBar *create_whammy_bar(DummyParentOr<EngravingItem> parent);
-    static std::shared_ptr<WhammyBar> make_whammy_bar(DummyParentOr<EngravingItem> parent);
 
     static Rasgueado *create_rasgueado(DummyParentOr<EngravingItem> parent);
 
@@ -317,13 +279,11 @@ struct Factory {
                                                            TextStyleType style_type);
 
     static Capo *create_capo(DummyParentOr<Segment> parent);
-    static std::shared_ptr<Capo> make_capo(DummyParentOr<Segment> parent);
 
     static TimeTickAnchor *create_time_tick_anchor(DummyParentOr<Segment> parent);
 
     static StringTunings *create_string_tunings(DummyParentOr<Segment> parent);
     static StringTunings *copy_string_tunings(const StringTunings &src);
-    static std::shared_ptr<StringTunings> make_string_tunings(DummyParentOr<Segment> parent);
 
 private:
     static EngravingItem *do_create_item(ElementType type, DummyParentOr<EngravingItem> parent);

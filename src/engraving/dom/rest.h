@@ -86,10 +86,10 @@ public:
 
     bool is_gap() const { return gap_; }
 
-    virtual void set_gap(bool v) { gap_ = v; }
+    void set_gap(bool v) { gap_ = v; }
 
-    virtual void add(EngravingItem *) override;
-    virtual void remove(EngravingItem *) override;
+    void add(EngravingItem *) override;
+    void remove(EngravingItem *) override;
 
     NoteDot *dot(int n) const;
     const std::vector<NoteDot *> &dot_list() const;

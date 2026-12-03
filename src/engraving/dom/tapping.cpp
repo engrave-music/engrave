@@ -95,8 +95,7 @@ TappingHalfSlurSegment::TappingHalfSlurSegment(const TappingHalfSlurSegment &oth
 static ElementStyle tap_text_style;
 
 TappingText::TappingText(Tapping *parent)
-    : TextBase(ElementType::TAPPING_TEXT, parent, TextStyleType::HAMMER_ON_PULL_OFF,
-               ElementFlag::MOVABLE | ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::TAPPING_TEXT, parent, TextStyleType::HAMMER_ON_PULL_OFF, ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
     init_element_style(&tap_text_style);
 }
 

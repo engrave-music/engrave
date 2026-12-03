@@ -50,7 +50,7 @@ static const ElementStyle tremolo_style{{Sid::TREMOLO_STYLE, Pid::TREMOLO_STYLE}
 //   Tremolo
 //---------------------------------------------------------
 
-TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(ElementType::TREMOLO_TWOCHORD, parent, ElementFlag::MOVABLE) {
+TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(ElementType::TREMOLO_TWOCHORD, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::tremolo_style);
 }
 

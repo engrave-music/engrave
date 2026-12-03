@@ -58,9 +58,9 @@ public:
     ChordRest &operator=(const ChordRest &) = delete;
     ~ChordRest();
 
-    virtual void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
-    virtual void undo_unlink() override;
+    void undo_unlink() override;
 
     virtual Segment *segment() const { return (Segment *) ownership_parent(); }
 
@@ -73,7 +73,7 @@ public:
 
     BeamSegment *beamlet() const { return is_layout_data_current() ? ldata()->beamlet : nullptr; }
 
-    virtual Beam *beam() const final;
+    Beam *beam() const final;
 
     Beam *authored_beam() const { return beam_; }
 
@@ -133,8 +133,8 @@ public:
     bool is_melisma_end() const;
     void set_melisma_end(bool v);
 
-    virtual void add(EngravingItem *) override;
-    virtual void remove(EngravingItem *) override;
+    void add(EngravingItem *) override;
+    void remove(EngravingItem *) override;
     void remove_delete_beam(bool beamed);
     void replace_beam(Beam *new_beam);
 
@@ -174,12 +174,12 @@ public:
     void set_score(Score *s) override;
     EngravingItem *next_articulation_or_lyric(EngravingItem *e);
     EngravingItem *prev_articulation_or_lyric(EngravingItem *e);
-    virtual EngravingItem *next_element() override;
+    EngravingItem *next_element() override;
 
     EngravingItem *last_element_before_segment();
-    virtual EngravingItem *next_segment_element() override;
+    EngravingItem *next_segment_element() override;
 
-    virtual void compute_up();
+    void compute_up();
 
     bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 

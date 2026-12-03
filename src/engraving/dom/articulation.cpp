@@ -58,7 +58,7 @@ static const ElementStyle articulation_style{
 //   Articulation
 //---------------------------------------------------------
 
-Articulation::Articulation(DummyParentOr<ChordRest> parent, ElementType type) : EngravingItem(type, parent, ElementFlag::MOVABLE) {
+Articulation::Articulation(DummyParentOr<ChordRest> parent, ElementType type) : EngravingItem(type, parent, ElementFlag::NOTHING) {
     sym_id_ = SymId::NO_SYM;
     anchor_ = ArticulationAnchor::AUTO;
     direction_ = DirectionV::AUTO;
@@ -556,10 +556,6 @@ bool Articulation::is_basic_articulation() const {
     SymId sym_id = static_cast<SymId>(subtype());
     return articulations.find(sym_id) != articulations.end();
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 void Articulation::setup_show_on_tab_styles() {
     /// staccato

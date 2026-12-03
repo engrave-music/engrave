@@ -34,7 +34,7 @@ static const ElementStyle capo_style{
 };
 
 Capo::Capo(DummyParentOr<Segment> parent, TextStyleType text_style_type)
-    : StaffTextBase(ElementType::CAPO, parent, text_style_type, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : StaffTextBase(ElementType::CAPO, parent, text_style_type, ElementFlag::ON_STAFF) {
     init_element_style(&::capo_style);
 
     params_.active = true;

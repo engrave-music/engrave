@@ -39,7 +39,7 @@ using namespace mu::engraving;
 
 namespace mu::engraving {
 TremoloSingleChord::TremoloSingleChord(DummyParentOr<Chord> parent)
-    : EngravingItem(ElementType::TREMOLO_SINGLECHORD, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {}
+    : EngravingItem(ElementType::TREMOLO_SINGLECHORD, parent, ElementFlag::ON_STAFF) {}
 
 TremoloSingleChord::TremoloSingleChord(const TremoloSingleChord &t) : EngravingItem(t) {
     set_tremolo_type(t.tremolo_type());

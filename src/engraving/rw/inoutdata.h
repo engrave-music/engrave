@@ -50,7 +50,6 @@ struct ReadInOutData {
     bool transaction_snapshot = false;
 
     // out
-    SettingsCompat settings_compat;
     loia::Optional<double> original_spatium = loia::nullopt;
 };
 

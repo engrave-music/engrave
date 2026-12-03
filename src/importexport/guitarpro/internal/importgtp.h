@@ -67,7 +67,7 @@ static constexpr int gp_invalid_keysig = 127;
 static constexpr int gp_volta_binary = 1;
 static constexpr int gp_volta_flags = 2;
 
-mu::engraving::Err import_gtp(mu::engraving::Score *score, const muse::String &filename, const char *data, unsigned int data_len);
+mu::engraving::Err import_gtp(mu::engraving::MasterScore *score, muse::io::IODevice *io, bool experimental);
 
 enum class Repeat : char;
 

@@ -56,13 +56,6 @@ struct ScoreChanges {
 bool note_change(EngravingObject *object);
 std::vector<EngravingObject *> compound_objects(EngravingObject *object);
 
-struct UpdateState {
-    RectF refresh;           ///< area to update, canvas coordinates
-    bool play_note = false;  ///< play selected note after command
-    bool play_chord = false; ///< play whole chord for the selected note
-    bool selection_changed = false;
-};
-
 //
 //    the following variables are reset on startCmd()
 //    modified during cmd processing and used in endCmd() to

@@ -339,9 +339,6 @@ EngravingItem *Factory::create_item_by_name(const AsciiStringView &name, DummyPa
         return e;                           \
     }
 
-#define MAKE_ITEM_IMPL(T, P, make_name, create_name) \
-    std::shared_ptr<T> Factory::make_name(P parent) { return std::shared_ptr<T>(create_name(parent)); }
-
 #define COPY_ITEM_IMPL(T, copy_name)      \
     T *Factory::copy_name(const T &src) { \
         T *copy = new T(src);             \
@@ -349,38 +346,27 @@ EngravingItem *Factory::create_item_by_name(const AsciiStringView &name, DummyPa
     }
 
 CREATE_ITEM_IMPL(Accidental, DummyParentOr<EngravingItem>, create_accidental)
-MAKE_ITEM_IMPL(Accidental, DummyParentOr<EngravingItem>, make_accidental, create_accidental)
 
 CREATE_ITEM_IMPL(Ambitus, DummyParentOr<Segment>, create_ambitus)
-MAKE_ITEM_IMPL(Ambitus, DummyParentOr<Segment>, make_ambitus, create_ambitus)
 
 CREATE_ITEM_IMPL(Arpeggio, DummyParentOr<Chord>, create_arpeggio)
-MAKE_ITEM_IMPL(Arpeggio, DummyParentOr<Chord>, make_arpeggio, create_arpeggio)
 
 CREATE_ITEM_IMPL(ChordBracket, DummyParentOr<Chord>, create_chord_bracket)
-MAKE_ITEM_IMPL(ChordBracket, DummyParentOr<Chord>, make_chord_bracket, create_chord_bracket)
 
 CREATE_ITEM_IMPL(Articulation, DummyParentOr<ChordRest>, create_articulation)
-MAKE_ITEM_IMPL(Articulation, DummyParentOr<ChordRest>, make_articulation, create_articulation)
 
 CREATE_ITEM_IMPL(Tapping, DummyParentOr<ChordRest>, create_tapping)
-MAKE_ITEM_IMPL(Tapping, DummyParentOr<ChordRest>, make_tapping, create_tapping)
 
 CREATE_ITEM_IMPL(Ornament, DummyParentOr<ChordRest>, create_ornament)
-MAKE_ITEM_IMPL(Ornament, DummyParentOr<ChordRest>, make_ornament, create_ornament)
 
 CREATE_ITEM_IMPL(BarLine, DummyParentOr<Segment>, create_bar_line)
 COPY_ITEM_IMPL(BarLine, copy_bar_line)
-MAKE_ITEM_IMPL(BarLine, DummyParentOr<Segment>, make_bar_line, create_bar_line)
 
 CREATE_ITEM_IMPL(Beam, Score *, create_beam)
-MAKE_ITEM_IMPL(Beam, Score *, make_beam, create_beam)
 
 CREATE_ITEM_IMPL(Bend, DummyParentOr<Note>, create_bend)
-MAKE_ITEM_IMPL(Bend, DummyParentOr<Note>, make_bend, create_bend)
 
 CREATE_ITEM_IMPL(Bracket, DummyParentOr<EngravingItem>, create_bracket)
-MAKE_ITEM_IMPL(Bracket, DummyParentOr<EngravingItem>, make_bracket, create_bracket)
 
 BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent) {
     BracketItem *bi = new BracketItem(parent);
@@ -393,7 +379,6 @@ BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent, B
 }
 
 CREATE_ITEM_IMPL(Breath, DummyParentOr<Segment>, create_breath)
-MAKE_ITEM_IMPL(Breath, DummyParentOr<Segment>, make_breath, create_breath)
 
 CREATE_ITEM_IMPL(Chord, DummyParentOr<Segment>, create_chord)
 
@@ -402,43 +387,34 @@ Chord *Factory::copy_chord(const Chord &src, bool link) {
 
     return copy;
 }
-MAKE_ITEM_IMPL(Chord, DummyParentOr<Segment>, make_chord, create_chord)
 
 CREATE_ITEM_IMPL(ChordLine, DummyParentOr<Chord>, create_chord_line)
 COPY_ITEM_IMPL(ChordLine, copy_chord_line)
-MAKE_ITEM_IMPL(ChordLine, DummyParentOr<Chord>, make_chord_line, create_chord_line)
 
 CREATE_ITEM_IMPL(Clef, DummyParentOr<Segment>, create_clef)
 COPY_ITEM_IMPL(Clef, copy_clef)
-MAKE_ITEM_IMPL(Clef, DummyParentOr<Segment>, make_clef, create_clef)
 
 CREATE_ITEM_IMPL(DeadSlapped, Rest *, create_dead_slapped)
 COPY_ITEM_IMPL(DeadSlapped, copy_dead_slapped)
 
 CREATE_ITEM_IMPL(Fermata, DummyParentOr<Segment>, create_fermata)
-MAKE_ITEM_IMPL(Fermata, DummyParentOr<Segment>, make_fermata, create_fermata)
 
 CREATE_ITEM_IMPL(FiguredBass, DummyParentOr<Segment>, create_figured_bass)
-MAKE_ITEM_IMPL(FiguredBass, DummyParentOr<Segment>, make_figured_bass, create_figured_bass)
 
 CREATE_ITEM_IMPL(FretDiagram, DummyParentOr<Segment>, create_fret_diagram)
 COPY_ITEM_IMPL(FretDiagram, copy_fret_diagram)
-MAKE_ITEM_IMPL(FretDiagram, DummyParentOr<Segment>, make_fret_diagram, create_fret_diagram)
 
 CREATE_ITEM_IMPL(HarpPedalDiagram, DummyParentOr<Segment>, create_harp_pedal_diagram)
 COPY_ITEM_IMPL(HarpPedalDiagram, copy_harp_pedal_diagram)
-MAKE_ITEM_IMPL(HarpPedalDiagram, DummyParentOr<Segment>, make_harp_pedal_diagram, create_harp_pedal_diagram);
 
 CREATE_ITEM_IMPL(KeySig, DummyParentOr<Segment>, create_key_sig)
 COPY_ITEM_IMPL(KeySig, copy_key_sig)
-MAKE_ITEM_IMPL(KeySig, DummyParentOr<Segment>, make_key_sig, create_key_sig)
 
 CREATE_ITEM_IMPL(LaissezVib, DummyParentOr<Note>, create_laissez_vib)
 COPY_ITEM_IMPL(LaissezVib, copy_laissez_vib);
 
 CREATE_ITEM_IMPL(LayoutBreak, DummyParentOr<MeasureBase>, create_layout_break)
 COPY_ITEM_IMPL(LayoutBreak, copy_layout_break)
-MAKE_ITEM_IMPL(LayoutBreak, DummyParentOr<MeasureBase>, make_layout_break, create_layout_break)
 
 CREATE_ITEM_IMPL(Lyrics, DummyParentOr<ChordRest>, create_lyrics)
 COPY_ITEM_IMPL(Lyrics, copy_lyrics)
@@ -454,7 +430,6 @@ COPY_ITEM_IMPL(MeasureRepeat, copy_measure_repeat)
 
 CREATE_ITEM_IMPL(StringTunings, DummyParentOr<Segment>, create_string_tunings)
 COPY_ITEM_IMPL(StringTunings, copy_string_tunings)
-MAKE_ITEM_IMPL(StringTunings, DummyParentOr<Segment>, make_string_tunings, create_string_tunings);
 
 CREATE_ITEM_IMPL(Note, DummyParentOr<Chord>, create_note)
 
@@ -463,14 +438,12 @@ Note *Factory::copy_note(const Note &src, bool link) {
 
     return copy;
 }
-MAKE_ITEM_IMPL(Note, DummyParentOr<Chord>, make_note, create_note)
 
 CREATE_ITEM_IMPL(NoteDot, DummyParentOr<Note>, create_note_dot)
 CREATE_ITEM_IMPL(NoteDot, Rest *, create_note_dot)
 COPY_ITEM_IMPL(NoteDot, copy_note_dot)
 
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
-MAKE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, make_note_line, create_note_line);
 
 CREATE_ITEM_IMPL(Page, Score *, create_page)
 
@@ -510,10 +483,8 @@ Segment *Factory::create_segment(DummyParentOr<Measure> parent, SegmentType type
 }
 
 CREATE_ITEM_IMPL(Slur, DummyParentOr<EngravingItem>, create_slur)
-MAKE_ITEM_IMPL(Slur, DummyParentOr<EngravingItem>, make_slur, create_slur)
 
 CREATE_ITEM_IMPL(Spacer, DummyParentOr<Measure>, create_spacer)
-MAKE_ITEM_IMPL(Spacer, DummyParentOr<Measure>, make_spacer, create_spacer)
 
 Staff *Factory::create_staff(Part *parent) {
     Staff *staff = new Staff(parent);
@@ -527,7 +498,6 @@ COPY_ITEM_IMPL(StaffLines, copy_staff_lines)
 CREATE_ITEM_IMPL(StaffState, DummyParentOr<EngravingItem>, create_staff_state)
 
 CREATE_ITEM_IMPL(StaffTypeChange, DummyParentOr<MeasureBase>, create_staff_type_change)
-MAKE_ITEM_IMPL(StaffTypeChange, DummyParentOr<MeasureBase>, make_staff_type_change, create_staff_type_change)
 
 StaffText *Factory::create_staff_text(DummyParentOr<Segment> parent, TextStyleType text_style_type) {
     StaffText *staff_text = new StaffText(parent, text_style_type);
@@ -603,33 +573,25 @@ Tie *Factory::copy_tie(const Tie &src) {
 
 CREATE_ITEM_IMPL(TimeSig, DummyParentOr<Segment>, create_time_sig)
 COPY_ITEM_IMPL(TimeSig, copy_time_sig)
-MAKE_ITEM_IMPL(TimeSig, DummyParentOr<Segment>, make_time_sig, create_time_sig)
 
 CREATE_ITEM_IMPL(TremoloTwoChord, DummyParentOr<Chord>, create_tremolo_two_chord)
 COPY_ITEM_IMPL(TremoloTwoChord, copy_tremolo_two_chord)
-MAKE_ITEM_IMPL(TremoloTwoChord, DummyParentOr<Chord>, make_tremolo_two_chord, create_tremolo_two_chord)
 
 CREATE_ITEM_IMPL(TremoloSingleChord, DummyParentOr<Chord>, create_tremolo_single_chord)
 COPY_ITEM_IMPL(TremoloSingleChord, copy_tremolo_single_chord)
-MAKE_ITEM_IMPL(TremoloSingleChord, DummyParentOr<Chord>, make_tremolo_single_chord, create_tremolo_single_chord)
 
 CREATE_ITEM_IMPL(TremoloBar, DummyParentOr<EngravingItem>, create_tremolo_bar)
-MAKE_ITEM_IMPL(TremoloBar, DummyParentOr<EngravingItem>, make_tremolo_bar, create_tremolo_bar)
 
 CREATE_ITEM_IMPL(Tuplet, DummyParentOr<Measure>, create_tuplet)
 COPY_ITEM_IMPL(Tuplet, copy_tuplet)
 
 CREATE_ITEM_IMPL(Hairpin, DummyParentOr<EngravingItem>, create_hairpin)
-MAKE_ITEM_IMPL(Hairpin, DummyParentOr<EngravingItem>, make_hairpin, create_hairpin)
 
 CREATE_ITEM_IMPL(HammerOnPullOff, DummyParentOr<EngravingItem>, create_hammer_on_pull_off)
-MAKE_ITEM_IMPL(HammerOnPullOff, DummyParentOr<EngravingItem>, make_hammer_on_pull_off, create_hammer_on_pull_off)
 
 CREATE_ITEM_IMPL(Glissando, DummyParentOr<EngravingItem>, create_glissando)
-MAKE_ITEM_IMPL(Glissando, DummyParentOr<EngravingItem>, make_glissando, create_glissando)
 
 CREATE_ITEM_IMPL(GuitarBend, DummyParentOr<Note>, create_guitar_bend)
-MAKE_ITEM_IMPL(GuitarBend, DummyParentOr<Note>, make_guitar_bend, create_guitar_bend)
 
 CREATE_ITEM_IMPL(Jump, DummyParentOr<Measure>, create_jump)
 
@@ -644,7 +606,6 @@ TripletFeel *Factory::create_triplet_feel(DummyParentOr<Segment> parent, Triplet
 CREATE_ITEM_IMPL(Vibrato, DummyParentOr<EngravingItem>, create_vibrato)
 
 CREATE_ITEM_IMPL(TextLine, DummyParentOr<EngravingItem>, create_text_line)
-MAKE_ITEM_IMPL(TextLine, DummyParentOr<EngravingItem>, make_text_line, create_text_line);
 
 CREATE_ITEM_IMPL(Ottava, DummyParentOr<EngravingItem>, create_ottava)
 
@@ -658,14 +619,11 @@ Marker *Factory::create_marker(DummyParentOr<EngravingItem> parent, TextStyleTyp
     return m;
 }
 
-MAKE_ITEM_IMPL(Marker, DummyParentOr<EngravingItem>, make_marker, create_marker)
-
 CREATE_ITEM_IMPL(GradualTempoChange, DummyParentOr<EngravingItem>, create_gradual_tempo_change)
 
 CREATE_ITEM_IMPL(PalmMute, DummyParentOr<EngravingItem>, create_palm_mute)
 
 CREATE_ITEM_IMPL(WhammyBar, DummyParentOr<EngravingItem>, create_whammy_bar)
-MAKE_ITEM_IMPL(WhammyBar, DummyParentOr<EngravingItem>, make_whammy_bar, create_whammy_bar)
 
 CREATE_ITEM_IMPL(Rasgueado, DummyParentOr<EngravingItem>, create_rasgueado)
 
@@ -716,7 +674,6 @@ PlayTechAnnotation *Factory::create_play_tech_annotation(DummyParentOr<Segment> 
 }
 
 CREATE_ITEM_IMPL(Capo, DummyParentOr<Segment>, create_capo)
-MAKE_ITEM_IMPL(Capo, DummyParentOr<Segment>, make_capo, create_capo);
 
 CREATE_ITEM_IMPL(TimeTickAnchor, DummyParentOr<Segment>, create_time_tick_anchor)
 

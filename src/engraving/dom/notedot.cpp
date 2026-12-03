@@ -34,9 +34,9 @@ namespace mu::engraving {
 //   NoteDot
 //---------------------------------------------------------
 
-NoteDot::NoteDot(DummyParentOr<Note> parent) : EngravingItem(ElementType::NOTEDOT, parent) { set_flag(ElementFlag::MOVABLE, false); }
+NoteDot::NoteDot(DummyParentOr<Note> parent) : EngravingItem(ElementType::NOTEDOT, parent) {}
 
-NoteDot::NoteDot(Rest *parent) : EngravingItem(ElementType::NOTEDOT, parent) { set_flag(ElementFlag::MOVABLE, false); }
+NoteDot::NoteDot(Rest *parent) : EngravingItem(ElementType::NOTEDOT, parent) {}
 
 //---------------------------------------------------------
 //   elementBase

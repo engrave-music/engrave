@@ -48,7 +48,7 @@ static const ElementStyle ts_style{
 //    Layout() is static and called in setSig().
 
 TimeSig::TimeSig(DummyParentOr<Segment> parent)
-    : EngravingItem(ElementType::TIMESIG, parent, ElementFlag::ON_STAFF | ElementFlag::MOVABLE | ElementFlag::PLACE_ABOVE) {
+    : EngravingItem(ElementType::TIMESIG, parent, ElementFlag::ON_STAFF | ElementFlag::PLACE_ABOVE) {
     init_element_style(&::mu::engraving::ts_style);
 
     show_courtesy_sig_ = true;

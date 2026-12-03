@@ -66,7 +66,7 @@ static const ElementStyle harmonic_mark_style{
 };
 
 HarmonicMarkSegment::HarmonicMarkSegment(HarmonicMark *sp)
-    : TextLineBaseSegment(ElementType::HARMONIC_MARK_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextLineBaseSegment(ElementType::HARMONIC_MARK_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }

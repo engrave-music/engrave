@@ -87,17 +87,4 @@ Note *PartialTie::start_note() const {
 PartialTieSegment::PartialTieSegment(PartialTie *sp) : TieSegment(ElementType::PARTIAL_TIE_SEGMENT, sp) {}
 
 PartialTieSegment::PartialTieSegment(const PartialTieSegment &s) : TieSegment(ElementType::PARTIAL_TIE_SEGMENT, s) {}
-
-String PartialTieSegment::format_bars_and_beats() const {
-    const PartialTie *pt = this->partial_tie();
-    const Note *note = pt ? pt->note() : nullptr;
-    const Chord *chord = note ? note->chord() : nullptr;
-    const Segment *seg = chord ? chord->segment() : nullptr;
-
-    if (!seg) {
-        return EngravingItem::format_bars_and_beats();
-    }
-
-    return seg->format_bars_and_beats();
-}
 } // namespace mu::engraving

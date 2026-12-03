@@ -25,9 +25,9 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
-#include <string>
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 
 #include "containers.h"
 #include "global/btree.h"
@@ -37,7 +37,17 @@
 using namespace mu::engraving;
 
 namespace {
-[[noreturn]] void throw_midi_error(const std::string &msg) { throw std::runtime_error(msg); }
+bool valid_meta_length(uchar type, int length) {
+    switch (type) {
+        case META_EOT: return length == 0;
+        case META_TEMPO: return length == 3;
+        case META_TIME_SIGNATURE: return length == 4;
+        case META_KEY_SIGNATURE: return length == 2;
+        case 0x20: // SMF channel prefix
+        case META_PORT_CHANGE: return length == 1;
+        default: return true;
+    }
+}
 } // namespace
 
 namespace mu::iex::midi {
@@ -49,9 +59,8 @@ MidiFile::MidiFile() {
     no_running_status = false;
 
     status = 0;
-    sstatus = 0;
     click = 0;
-    cur_pos = 0;
+    read_end = 0;
     write_error = false;
 }
 
@@ -204,165 +213,93 @@ void MidiFile::write_status(int nstat, int c) {
     }
 }
 
-//---------------------------------------------------------
-//   readMidi
-//    return false on error
-//---------------------------------------------------------
-
 bool MidiFile::read(MidiIODevice *in) {
     fp = in;
     tracks_value.clear();
-    cur_pos = 0;
+    read_end = fp->size();
 
-    // === Read header_chunk = "MThd" + <header_length> + <format> + <n> + <division>
-    //
-    // "MThd" 4 bytes
-    //    the literal string MThd, or in hexadecimal notation: 0x4d546864.
-    //    These four characters at the start of the MIDI file
-    //    indicate that this is a MIDI file.
-    // <header_length> 4 bytes
-    //    length of the header chunk (always =6 bytes long - the size of the next
-    //    three fields which are considered the header chunk).
-    //    Although the header chunk currently always contains 6 bytes of data,
-    //    this should not be assumed, this value should always be read and acted upon,
-    //    to allow for possible future extension to the standard.
-    // <format> 2 bytes
-    //    0 = single track file format
-    //    1 = multiple track file format
-    //    2 = multiple song file format (i.e., a series of type 0 files)
-    // <n> 2 bytes
-    //    number of track chunks that follow the header chunk
-    // <division> 2 bytes
-    //    unit of time for delta timing. If the value is positive, then it represents
-    //    the units per beat. For example, +96 would mean 96 ticks per beat.
-    //    If the value is negative, delta times are in SMPTE compatible units.
-
-    char tmp[4];
-
-    read(tmp, 4);
-    int len = read_long();
-    if (memcmp(tmp, "MThd", 4) || len < 6) {
-        throw_midi_error("bad midifile: MThd expected");
-    }
-
-    if (len > 6) {
-        throw_midi_error("unsupported MIDI header data size: " + std::to_string(len) + " instead of 6");
+    char tag[4];
+    read(tag, sizeof(tag));
+    if (memcmp(tag, "MThd", sizeof(tag)) != 0 || read_long() != 6) {
+        return false;
     }
 
     format_value = read_short();
-    int ntracks = read_short();
-
-    // ================ Read MIDI division =================
-    //
-    //                        2 bytes
-    //  +-------+---+-------------------+-----------------+
-    //  |  bit  |15 | 14              8 | 7             0 |
-    //  +-------+---+-------------------------------------+
-    //  |       | 0 |       ticks per quarter note        |
-    //  | value +---+-------------------------------------+
-    //  |       | 1 |  -frames/second   |   ticks/frame   |
-    //  +-------+---+-------------------+-----------------+
-
-    unsigned char first_byte = 0;
-    read(&first_byte, 1);
-    unsigned char second_byte = 0;
-    read(&second_byte, 1);
-    const int top_bit = (first_byte & 0x80) >> 7;
-
-    if (top_bit == 0) { // ticks per beat
-        is_division_in_tps_value = false;
-        division_value = (first_byte << 8) | (second_byte & 0xff);
-    } else { // ticks per second = fps * ticks per frame
-        is_division_in_tps_value = true;
-        const int frames_per_second = -static_cast<signed char>(first_byte);
-        const int ticks_per_frame = second_byte;
-        if (frames_per_second == 29) {
-            division_value = static_cast<int>(std::lround(29.97 * ticks_per_frame));
-        } else {
-            division_value = frames_per_second * ticks_per_frame;
-        }
+    const int track_count = read_short();
+    if (format_value > 1 || track_count == 0 || (format_value == 0 && track_count != 1)) {
+        return false;
     }
 
-    // =====================================================
+    const int division = read_short();
+    is_division_in_tps_value = (division & 0x8000) != 0;
+    if (is_division_in_tps_value) {
+        const int fps = 256 - (division >> 8);
+        const int ticks_per_frame = division & 0xff;
+        if ((fps != 24 && fps != 25 && fps != 29 && fps != 30) || ticks_per_frame == 0) {
+            return false;
+        }
+        division_value = fps == 29 ? static_cast<int>(std::lround(29.97 * ticks_per_frame)) : fps * ticks_per_frame;
+    } else {
+        if (division == 0) {
+            return false;
+        }
+        division_value = division;
+    }
 
-    switch (format_value) {
-        case 0:
-            if (read_track()) {
-                return false;
-            }
-            break;
-        case 1:
-            for (int i = 0; i < ntracks; i++) {
-                if (read_track()) {
-                    return false;
-                }
-            }
-            break;
-        default:
-            throw_midi_error("midi file format " + std::to_string(format_value) + " not implemented");
-
-            // Prevent "unreachable code" warning
-            // return false;
+    for (int i = 0; i < track_count; ++i) {
+        if (!read_track()) {
+            return false;
+        }
     }
     return true;
 }
 
-//---------------------------------------------------------
-//   readTrack
-//    return true on error
-//---------------------------------------------------------
-
 bool MidiFile::read_track() {
-    char tmp[4];
-    read(tmp, 4);
-    if (memcmp(tmp, "MTrk", 4)) {
-        throw_midi_error("bad midifile: MTrk expected");
+    char tag[4];
+    read(tag, sizeof(tag));
+    if (memcmp(tag, "MTrk", sizeof(tag)) != 0) {
+        return false;
     }
-    int len = read_long(); // len
-    int64_t end_pos = cur_pos + len;
+    const uint32_t length = read_long();
+    const size_t file_end = read_end;
+    if (length > file_end - fp->pos()) {
+        return false;
+    }
+    read_end = fp->pos() + length;
     status = -1;
-    sstatus = -1; // running status, will not be reset on meta or sysex
     click = 0;
-    tracks_value.push_back(MidiTrack());
+    auto &track = tracks_value.emplace_back();
+    track.set_out_port(0);
 
-    int port = 0;
-    tracks_value.back().set_out_port(port);
-    tracks_value.back().set_out_channel(-1);
-
-    for (;;) {
+    while (fp->pos() < read_end) {
         MidiEvent event;
-        if (!read_event(&event)) {
-            return true;
+        if (!read_event(event)) {
+            return false;
         }
-
-        // check for end of track:
-        if ((event.type() == ME_META) && (event.meta_type() == META_EOT)) {
-            break;
+        if (event.type() == ME_META && event.meta_type() == META_EOT) {
+            const bool skipped = fp->seek(read_end);
+            read_end = file_end;
+            return skipped;
         }
-        tracks_value.back().insert(click, event);
-    }
-    if (cur_pos != end_pos) {
-        LOGW("bad track len: %lld != %lld, %lld bytes too much\n", static_cast<long long>(end_pos), static_cast<long long>(cur_pos),
-             static_cast<long long>(end_pos - cur_pos));
-        if (cur_pos < end_pos) {
-            LOGW("  skip %lld\n", static_cast<long long>(end_pos - cur_pos));
-            fp->seek(static_cast<size_t>(end_pos));
-        }
+        track.insert(click, event);
     }
     return false;
 }
 
-/*---------------------------------------------------------
- *    read
- *    return false on error
- *---------------------------------------------------------*/
-
-void MidiFile::read(void *p, int64_t len) {
-    cur_pos += len;
-    const size_t rv = fp->read(static_cast<uint8_t *>(p), static_cast<size_t>(len));
-    if (rv != static_cast<size_t>(len)) {
-        throw_midi_error("bad midifile: unexpected EOF");
+void MidiFile::read(void *p, size_t length) {
+    if (length > read_end - fp->pos() || fp->read(static_cast<uint8_t *>(p), length) != length) {
+        throw std::runtime_error("bad midifile: unexpected end of chunk");
     }
+}
+
+std::vector<unsigned char> MidiFile::read_payload(size_t length) {
+    if (length > read_end - fp->pos()) {
+        throw std::runtime_error("bad midifile: event payload exceeds track length");
+    }
+    // Text consumers require a trailing zero outside the event payload.
+    std::vector<unsigned char> data(length + 1);
+    read(data.data(), length);
+    return data;
 }
 
 //---------------------------------------------------------
@@ -403,20 +340,11 @@ void MidiFile::write_short(int i) {
     put(i);
 }
 
-//---------------------------------------------------------
-//   readLong
-//   writeLong
-//---------------------------------------------------------
-
-int MidiFile::read_long() {
-    char c;
-    int val = 0;
-    for (int i = 0; i < 4; ++i) {
-        read(&c, 1);
-        val <<= 8;
-        val += (c & 0xff);
-    }
-    return val;
+uint32_t MidiFile::read_long() {
+    uint8_t bytes[4];
+    read(bytes, sizeof(bytes));
+    return (static_cast<uint32_t>(bytes[0]) << 24) | (static_cast<uint32_t>(bytes[1]) << 16) | (static_cast<uint32_t>(bytes[2]) << 8) |
+           bytes[3];
 }
 
 //---------------------------------------------------------
@@ -436,17 +364,16 @@ void MidiFile::write_long(int i) {
  *--------------------------------------------------------*/
 
 int MidiFile::getvl() {
-    int l = 0;
-    for (int i = 0; i < 16; i++) {
-        uchar c;
-        read(&c, 1);
-        l += (c & 0x7f);
-        if (!(c & 0x80)) {
-            return l;
+    int value = 0;
+    for (int i = 0; i < 4; ++i) {
+        uchar byte;
+        read(&byte, 1);
+        value = (value << 7) | (byte & 0x7f);
+        if (!(byte & 0x80)) {
+            return value;
         }
-        l <<= 7;
     }
-    return -1;
+    throw std::runtime_error("bad midifile: variable-length quantity exceeds four bytes");
 }
 
 /*---------------------------------------------------------
@@ -489,145 +416,95 @@ MidiTrack::~MidiTrack() {}
 
 void MidiTrack::insert(int tick, const MidiEvent &event) { events_value.insert({tick, event}); }
 
-//---------------------------------------------------------
-//   readEvent
-//    return true on success
-//---------------------------------------------------------
-
-bool MidiFile::read_event(MidiEvent *event) {
-    uchar me, a, b;
-
-    int nclick = getvl();
-    if (nclick == -1) {
-        LOGD("readEvent: error 1(getvl)");
+bool MidiFile::read_event(MidiEvent &event) {
+    const int delta = getvl();
+    if (click > loia::max_value<int>() - delta) {
         return false;
     }
-    click += nclick;
-    for (;;) {
-        read(&me, 1);
-        if (me >= 0xf1 && me <= 0xfe && me != 0xf7) {
-            LOGD("MIDI: Unknown Message 0x%02x", me & 0xff);
-        } else {
-            break;
-        }
-    }
+    click += delta;
 
-    int data_len;
-
-    if (me == 0xf0 || me == 0xf7) {
-        status = -1; // no running status
-        int len = getvl();
-        if (len < 1) {
-            LOGD("readEvent: error 3");
+    uchar first;
+    read(&first, 1);
+    if (first == ME_SYSEX || first == ME_ENDSYSEX) {
+        const int length = getvl();
+        if (length == 0) {
             return false;
         }
-        data_len = len;
-        std::vector<unsigned char> data(len + 1);
-        read(data.data(), len);
-        if (data[len - 1] != 0xf7) {
-            LOGD("SYSEX does not end with 0xf7!");
-            // more to come?
-        } else {
-            data_len--; // don't count 0xf7
-        }
-        event->set_type(ME_SYSEX);
-        event->set_e_data(std::move(data));
-        event->set_len(data_len);
+        auto data = read_payload(length);
+        event.set_type(ME_SYSEX);
+        event.set_len(data[length - 1] == ME_ENDSYSEX ? length - 1 : length);
+        event.set_e_data(std::move(data));
         return true;
     }
 
-    if (me == ME_META) {
-        status = -1; // no running status
+    if (first == ME_META) {
         uchar type;
         read(&type, 1);
-        data_len = getvl(); // read len
-        if (data_len == -1) {
-            LOGD("readEvent: error 6");
+        const int length = getvl();
+        if (!valid_meta_length(type, length)) {
             return false;
         }
-        std::vector<unsigned char> data(data_len + 1);
-        if (data_len) {
-            read(data.data(), data_len);
+        auto data = read_payload(length);
+        if (type == META_TEMPO && (data[0] | data[1] | data[2]) == 0) {
+            return false;
         }
-
-        event->set_type(ME_META);
-        event->set_meta_type(type);
-        event->set_len(data_len);
-        event->set_e_data(std::move(data));
+        if (type == META_TIME_SIGNATURE && (data[0] == 0 || data[1] > 30)) {
+            return false;
+        }
+        event.set_type(ME_META);
+        event.set_meta_type(type);
+        event.set_len(length);
+        event.set_e_data(std::move(data));
         return true;
     }
 
-    if (me & 0x80) { // status byte
-        status = me;
-        sstatus = status;
+    // Keep the last channel status across meta and SysEx events in this track.
+    if (first >= 0xf0) {
+        return false;
+    }
+    uchar a = first;
+    if (first >= 0x80) {
+        status = first;
         read(&a, 1);
-    } else {
-        if (status == -1) {
-            LOGD("readEvent: no running status, read 0x%02x", me);
-            LOGD("sstatus ist 0x%02x", sstatus);
-            if (sstatus == -1) {
-                return 0;
-            }
-            status = sstatus;
-        }
-        a = me;
+    } else if (status < 0) {
+        return false;
     }
-    int channel = status & 0x0f;
-    b = 0;
-    switch (status & 0xf0) {
-        case ME_NOTEOFF:
-        case ME_NOTEON:
-        case ME_POLYAFTER:
-        case ME_CONTROLLER: // controller
-        case ME_PITCHBEND:  // pitch bend
-            read(&b, 1);
-            break;
+    if (a >= 0x80) {
+        return false;
     }
-    event->set_type(status & 0xf0);
-    event->set_channel(channel);
-    switch (status & 0xf0) {
-        case ME_NOTEOFF:
-            event->set_data_a(a & 0x7f);
-            event->set_data_b(b & 0x7f);
-            break;
-        case ME_NOTEON:
-            event->set_data_a(a & 0x7f);
-            event->set_data_b(b & 0x7f);
-            break;
-        case ME_POLYAFTER:
-            event->set_type(ME_CONTROLLER);
-            event->set_controller(CTRL_POLYAFTER);
-            event->set_value(((a & 0x7f) << 8) + (b & 0x7f));
-            break;
-        case ME_CONTROLLER: // controller
-            event->set_controller(a & 0x7f);
-            event->set_value(b & 0x7f);
-            break;
-        case ME_PITCHBEND: // pitch bend
-            event->set_data_a(a & 0x7f);
-            event->set_data_b(b & 0x7f);
-            break;
-        case ME_PROGRAM: event->set_value(a & 0x7f); break;
-        case ME_AFTERTOUCH:
-            event->set_type(ME_CONTROLLER);
-            event->set_controller(CTRL_PRESS);
-            event->set_value(a & 0x7f);
-            break;
-        default: // f1 f2 f3 f4 f5 f6 f7 f8 f9
-            LOGD("BAD STATUS 0x%02x, me 0x%02x", status, me);
+    const int type = status & 0xf0;
+    uchar b = 0;
+    if (type != ME_PROGRAM && type != ME_AFTERTOUCH) {
+        read(&b, 1);
+        if (b >= 0x80) {
             return false;
+        }
     }
 
-    if ((a & 0x80) || (b & 0x80)) {
-        LOGD("8't bit in data set(%02x %02x): tick %d read 0x%02x  status:0x%02x", a & 0xff, b & 0xff, click, me, status);
-        LOGD("readEvent: error 16");
-        if (b & 0x80) {
-            // Try to fix: interpret as channel byte
-            status = b;
-            sstatus = status;
-            return true;
-        }
-        return false;
+    event.set_channel(status & 0x0f);
+    event.set_type(type);
+    switch (type) {
+        case ME_NOTEOFF:
+        case ME_NOTEON:
+        case ME_PITCHBEND:
+            event.set_data_a(a);
+            event.set_data_b(b);
+            break;
+        case ME_POLYAFTER:
+            event.set_type(ME_CONTROLLER);
+            event.set_controller(CTRL_POLYAFTER);
+            event.set_value((a << 8) | b);
+            break;
+        case ME_CONTROLLER:
+            event.set_controller(a);
+            event.set_value(b);
+            break;
+        case ME_PROGRAM: event.set_value(a); break;
+        case ME_AFTERTOUCH:
+            event.set_type(ME_CONTROLLER);
+            event.set_controller(CTRL_PRESS);
+            event.set_value(a);
+            break;
     }
     return true;
 }

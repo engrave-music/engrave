@@ -55,7 +55,7 @@ const std::vector<MarkerTypeTableItem> marker_type_table{
 Marker::Marker(DummyParentOr<EngravingItem> parent) : Marker(parent, TextStyleType::REPEAT_LEFT) { reset_property(Pid::MUSIC_SYMBOL_SIZE); }
 
 Marker::Marker(DummyParentOr<EngravingItem> parent, TextStyleType tid)
-    : TextBase(ElementType::MARKER, parent, tid, ElementFlag::MOVABLE | ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
+    : TextBase(ElementType::MARKER, parent, tid, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
     init_element_style(&::mu::engraving::marker_style);
     reset_property(Pid::MUSIC_SYMBOL_SIZE);
     marker_type_ = MarkerType::FINE;

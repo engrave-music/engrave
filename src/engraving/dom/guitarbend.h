@@ -49,8 +49,6 @@ enum class GuitarBendShowHoldLine : unsigned char {
     HIDE,
 };
 
-enum class ActionIconType : signed char;
-
 struct GuitarBend final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::GUITAR_BEND)
@@ -125,8 +123,6 @@ public:
     void set_dive_tab_pos(DirectionV v) { dive_tab_pos_ = v; }
 
     static void adapt_bends_from_tab_to_standard_staff(const Staff *staff);
-
-    static GuitarBendType bend_type_from_action_icon(ActionIconType action_icon_type);
 
     GuitarBendType bend_type() const { return bend_type_; }
 

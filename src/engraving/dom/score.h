@@ -380,24 +380,6 @@ public:
     virtual void add_layout_flags(LayoutFlags);
     virtual void set_instruments_changed(bool);
 
-    bool play_note() const { return update_state_.play_note; }
-
-    void set_play_note(bool v) { update_state_.play_note = v; }
-
-    bool play_chord() const { return update_state_.play_chord; }
-
-    void set_play_chord(bool v) { update_state_.play_chord = v; }
-
-    bool selection_changed() const { return update_state_.selection_changed; }
-
-    void set_selection_changed(bool val) { update_state_.selection_changed = val; }
-
-    const RectF &refresh_rect() const { return update_state_.refresh; }
-
-    void add_refresh(const RectF &);
-
-    void clear_refresh_rect() { update_state_.refresh = RectF(); }
-
     const std::vector<Part *> &parts() const;
     size_t visible_part_count() const;
     std::vector<Part *> visible_parts() const;
@@ -445,10 +427,6 @@ public:
 
     void select(EngravingItem *item, SelectType = SelectType::SINGLE, staff_idx_t staff = 0);
     void select(const std::vector<EngravingItem *> &items, SelectType = SelectType::SINGLE, staff_idx_t staff = 0);
-    void select_similar(EngravingItem *e, bool same_staff);
-    void select_similar_in_range(EngravingItem *e);
-    static void collect_match(ElementPattern *p, EngravingItem *e);
-    static void collect_note_match(NotePattern *p, EngravingItem *e);
     void deselect(EngravingItem *obj);
 
     void deselect_all() { selection_.deselect_all(); }
@@ -459,7 +437,6 @@ public:
 
     bool can_reselect_item(const EngravingItem *item) const;
 
-    Fraction pos();
     Measure *tick2measure(const Fraction &tick) const;
     Measure *tick2measure_mm(const Fraction &tick) const;
     MeasureBase *tick2measure_base(const Fraction &tick) const;
@@ -601,13 +578,13 @@ public:
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
     void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
-    virtual size_t npages() const { return pages().size(); }
+    size_t npages() const { return pages().size(); }
 
-    virtual page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
+    page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
 
-    virtual const std::vector<Page *> &pages() const;
+    const std::vector<Page *> &pages() const;
 
-    virtual std::vector<Page *> &pages();
+    std::vector<Page *> &pages();
 
     const std::vector<System *> &systems() const;
 
@@ -635,8 +612,6 @@ public:
 
     void connect_ties(bool silent = false);
     void undo_remove_stale_tie_jump_points(bool undo = true);
-
-    void scan_elements_in_range(loia::FnRef<void(EngravingItem *)> func);
 
     int file_division() const { return file_division_; } ///< division of current loading *.msc file
 
@@ -886,7 +861,6 @@ private:
     void select_add(EngravingItem *e);
     void select_range(EngravingItem *e, staff_idx_t staff_idx);
 
-    bool try_select_similar_in_range(EngravingItem *e);
     bool try_extend_single_selection_to_range(EngravingItem *e, staff_idx_t staff_idx);
     bool try_extend_range_selection_to_elem(EngravingItem *e);
 
@@ -917,8 +891,6 @@ private:
     std::shared_ptr<EngravingFont> engraving_font_ = nullptr;
 
     int page_number_offset_ = 0; // Offset for page numbers.
-
-    UpdateState update_state_;
 
     MeasureBaseList measures_{this}; // here are the notes
     std::vector<Part *> parts_;

@@ -100,14 +100,14 @@ public:
     Articulation(const Articulation &);
     Articulation &operator=(const Articulation &) = delete;
 
-    virtual Articulation *clone() const override { return new Articulation(*this); }
+    Articulation *clone() const override { return new Articulation(*this); }
 
-    virtual double mag() const override;
+    double mag() const override;
 
     SymId sym_id() const { return sym_id_; }
 
     void set_sym_id(SymId id);
-    virtual int subtype() const override;
+    int subtype() const override;
 
     void set_text_type(ArticulationTextType text_type);
 

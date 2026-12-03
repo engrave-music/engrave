@@ -92,8 +92,7 @@ static const ElementStyle hairpin_style{
 //   HairpinSegment
 //---------------------------------------------------------
 
-HairpinSegment::HairpinSegment(Hairpin *sp)
-    : TextLineBaseSegment(ElementType::HAIRPIN_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+HairpinSegment::HairpinSegment(Hairpin *sp) : TextLineBaseSegment(ElementType::HAIRPIN_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
@@ -535,10 +534,6 @@ PropertyValue Hairpin::property_default(Pid id) const {
         default: return TextLineBase::property_default(id);
     }
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 PointF Hairpin::line_pos(Grip grip, System **system) const {
     bool start = grip == Grip::START;

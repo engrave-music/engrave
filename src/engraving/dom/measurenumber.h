@@ -38,7 +38,7 @@ public:
     MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid = TextStyleType::MEASURE_NUMBER);
     MeasureNumber(const MeasureNumber &other);
 
-    virtual MeasureNumber *clone() const override { return new MeasureNumber(*this); }
+    MeasureNumber *clone() const override { return new MeasureNumber(*this); }
 
     bool is_system_object_below_bottom_staff() const override;
 };

@@ -77,8 +77,7 @@ static const ElementStyle volta_style{
 //   VoltaSegment
 //---------------------------------------------------------
 
-VoltaSegment::VoltaSegment(Volta *sp)
-    : TextLineBaseSegment(ElementType::VOLTA_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
+VoltaSegment::VoltaSegment(Volta *sp) : TextLineBaseSegment(ElementType::VOLTA_SEGMENT, sp, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
@@ -272,10 +271,6 @@ void Volta::set_channel() const {
         }
     }
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 PointF Volta::line_pos(Grip grip, System **system) const {
     bool start = grip == Grip::START;

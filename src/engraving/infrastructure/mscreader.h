@@ -66,13 +66,10 @@ struct MscReader {
     muse::ByteArray read_excerpt_file(const muse::String &excerpt_file_name) const;
 
     muse::ByteArray read_chord_list_file() const;
-    muse::ByteArray read_thumbnail_file() const;
 
     std::vector<muse::String> image_file_names() const;
     muse::ByteArray read_image_file(const muse::String &file_name) const;
 
-    muse::ByteArray read_audio_settings_json_file(const muse::io::PathT &path_prefix = "") const;
-    muse::ByteArray read_view_settings_json_file(const muse::io::PathT &path_prefix = "") const;
     muse::ByteArray read_automation_json_file() const;
 
 private:

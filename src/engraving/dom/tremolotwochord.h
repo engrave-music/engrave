@@ -115,8 +115,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid property_id) const override;
 
-    bool is_movable() const override { return true; }
-
     struct LayoutData : BeamBase::LayoutData {
         BeamFragment beam_fragment{};
     };

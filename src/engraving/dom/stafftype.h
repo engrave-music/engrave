@@ -143,7 +143,7 @@ public:
               TablatureMinimStyle minim_style, bool on_lines, bool show_rests, bool stems_down, bool stem_through, bool upside_down,
               bool show_tab_fingering, bool use_numbers, bool show_back_tied);
 
-    virtual ~StaffType() = default;
+    ~StaffType() = default;
 
     bool operator==(const StaffType &) const;
 

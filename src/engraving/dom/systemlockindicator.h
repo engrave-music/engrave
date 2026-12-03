@@ -42,8 +42,6 @@ public:
 
     char16_t icon_code() const override { return 0xF487; }
 
-    String format_bars_and_beats() const override;
-
 private:
     const RangeLock *system_lock_ = nullptr;
 };

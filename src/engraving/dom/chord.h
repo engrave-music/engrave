@@ -218,10 +218,6 @@ public:
     Chord *prev() const;
     Chord *next() const;
 
-    bool is_ui_item() const { return is_ui_item_; }
-
-    void set_is_ui_item(bool val) { is_ui_item_ = val; }
-
     const std::vector<LedgerLine *> &ledger_lines() const { return ldata()->ledger_lines; }
 
     void resize_ledger_lines_to(size_t new_size);
@@ -535,8 +531,6 @@ private:
     NoteType note_type_ = NoteType::NORMAL; // mark grace notes: acciaccatura and appoggiatura
     bool no_stem_ = false;
     PlayEventType play_event_type_ = PlayEventType::AUTO; // play events were modified by user
-
-    bool is_ui_item_ = false;
 
     muse::FlatSet<Spanner *> starting_spanners_; // spanners starting on this item
     muse::FlatSet<Spanner *> ending_spanners_;   // spanners ending on this item

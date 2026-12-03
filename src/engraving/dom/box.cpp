@@ -250,8 +250,6 @@ void Box::manage_exclusion_from_parts(bool exclude) {
     }
 }
 
-bool HBox::is_movable() const { return ownership_parent() && (ownership_parent()->is_h_box() || ownership_parent()->is_v_box()); }
-
 PropertyValue HBox::get_property(Pid property_id) const {
     switch (property_id) {
         case Pid::CREATE_SYSTEM_HEADER: return create_system_header();
@@ -441,12 +439,10 @@ void FBox::add(EngravingItem *e) {
 
 void FBox::add_at_idx(FretDiagram *fret_diagram, size_t idx) {
     fret_diagram->set_track(muse::nidx);
-    fret_diagram->set_flag(ElementFlag::MOVABLE, false);
     fret_diagram->set_flag(ElementFlag::ON_STAFF, false);
 
     Harmony *harmony = fret_diagram->harmony();
     harmony->set_track(muse::nidx);
-    harmony->set_flag(ElementFlag::MOVABLE, false);
     harmony->set_flag(ElementFlag::ON_STAFF, false);
 
     if (idx < el_.size()) {

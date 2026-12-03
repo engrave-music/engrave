@@ -35,35 +35,6 @@
 
 using namespace mu::engraving;
 
-void EditSpanner::add_spanner(Transaction &, Score *score, Spanner *spanner, staff_idx_t staff_idx, Segment *start_segment,
-                              Segment *end_segment, bool ctrl_modifier) {
-    track_idx_t track = staff_idx * ::mu::engraving::voices;
-    spanner->set_track(track);
-    spanner->set_track2(track);
-
-    bool is_measure_anchor = spanner->anchor() == Spanner::Anchor::MEASURE;
-    Fraction tick1 = is_measure_anchor ? start_segment->measure()->tick() : start_segment->tick();
-    spanner->set_tick(tick1);
-
-    Fraction tick2;
-    if (!end_segment) {
-        tick2 = score->last_segment()->tick();
-    } else if (end_segment == start_segment) {
-        tick2 = start_segment->measure()->last()->tick();
-    } else {
-        tick2 = end_segment->tick();
-    }
-    if (is_measure_anchor) {
-        Measure *end_measure = score->tick2measure_mm(tick2);
-        if (end_measure->tick() != tick2) {
-            tick2 = end_measure->end_tick();
-        }
-    }
-
-    spanner->set_tick2(tick2);
-    score->undo_add_element(spanner, true, ctrl_modifier);
-}
-
 void mu::engraving::apply_change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element) {
     note_change(spanner);
 

@@ -33,7 +33,6 @@ struct Chord;
 struct ChordRest;
 struct Beam;
 struct TremoloTwoChord;
-enum class ActionIconType : signed char;
 enum class SpannerSegmentType : unsigned char;
 enum class ChordBeamAnchorType : unsigned char;
 } // namespace mu::engraving

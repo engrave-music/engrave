@@ -169,7 +169,6 @@ ValueKind kind_of(PType type) noexcept {
         case PType::LYRICS_DASH_SYSTEM_START_TYPE: return ValueKind::ENUM;
         case PType::PARTIAL_SPANNER_DIRECTION: return ValueKind::ENUM;
         case PType::MARKER_TYPE: return ValueKind::ENUM;
-        case PType::ACTION_TYPE: return ValueKind::ENUM;
         case PType::LH_TAPPING_SYMBOL: return ValueKind::ENUM;
         case PType::RH_TAPPING_SYMBOL: return ValueKind::ENUM;
         case PType::VIBRATO_LINE_TYPE: return ValueKind::ENUM;
@@ -605,45 +604,6 @@ loia::Span<const loia::StrView> enum_tokens(PType type) noexcept {
             static constexpr loia::StrView tokens[] = {"allInInstrument", "allInStaff", "currentVoiceOnly"};
             return tokens;
         }
-        case PType::ACTION_TYPE: {
-            static constexpr loia::StrView tokens[] = {"undefined",
-                                                       "acciaccatura",
-                                                       "appoggiatura",
-                                                       "grace4",
-                                                       "grace16",
-                                                       "grace32",
-                                                       "grace8after",
-                                                       "grace16after",
-                                                       "grace32after",
-                                                       "beam-auto",
-                                                       "beam-none",
-                                                       "beam-break-left",
-                                                       "beam-join",
-                                                       "beam-break-inner-8th",
-                                                       "beam-break-inner-16th",
-                                                       "beam-feathered-accelerate",
-                                                       "beam-feathered-decelerate",
-                                                       "add-parentheses",
-                                                       "add-brackets",
-                                                       "insert-vbox",
-                                                       "insert-hbox",
-                                                       "insert-textframe",
-                                                       "insert-fretframe",
-                                                       "insert-staff-type-change",
-                                                       "insert-measure",
-                                                       "standard-bend",
-                                                       "pre-bend",
-                                                       "grace-note-bend",
-                                                       "slight-bend",
-                                                       "dive",
-                                                       "pre-dive",
-                                                       "dip",
-                                                       "scoop",
-                                                       "add-noteline",
-                                                       "toggle-system-lock",
-                                                       "toggle-page-lock"};
-            return tokens;
-        }
         case PType::CAPO_TRANSPOSE_MODE: {
             static constexpr loia::StrView tokens[] = {"playback", "standard", "tab"};
             return tokens;
@@ -740,7 +700,6 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::VELO_TYPE: return Enum{token_of(TConv::to_xml(value.value<VeloType>()))};
         case PType::VIBRATO_LINE_TYPE: return Enum{token_of(TConv::to_xml(value.value<VibratoType>()))};
         case PType::VOICE_ASSIGNMENT: return Enum{token_of(TConv::to_xml(value.value<VoiceAssignment>()))};
-        case PType::ACTION_TYPE: return Enum{token_of(TConv::to_xml(value.value<ActionIconType>()))};
         case PType::CAPO_TRANSPOSE_MODE: return Enum{token_of(TConv::to_xml(value.value<CapoParams::TransposeMode>()))};
 
         case PType::SYMID: return Enum{token_of(TConv::to_xml(value.value<SymId>()))};
@@ -999,9 +958,6 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
         case PType::VOICE_ASSIGNMENT:
             if (const auto *token = loia::get_if<Enum>(&value))
                 return enum_value<VoiceAssignment>(token->token, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
-            return fail(ValueKind::ENUM);
-        case PType::ACTION_TYPE:
-            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<ActionIconType>(token->token, ActionIconType::UNDEFINED);
             return fail(ValueKind::ENUM);
         case PType::CAPO_TRANSPOSE_MODE:
             if (const auto *token = loia::get_if<Enum>(&value))

@@ -44,8 +44,6 @@ public:
 
     char16_t icon_code() const override { return 0xF4C3; }
 
-    String format_bars_and_beats() const override;
-
     struct LayoutData : public IndicatorIcon::LayoutData {
         ld_field<RectF> inner_range_rect = {"[PageLockIndicator] innerRangeRect", RectF()};
     };

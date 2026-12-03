@@ -37,7 +37,7 @@ static const ElementStyle staff_style{
 };
 
 StaffText::StaffText(DummyParentOr<Segment> parent, TextStyleType tid)
-    : StaffTextBase(ElementType::STAFF_TEXT, parent, tid, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : StaffTextBase(ElementType::STAFF_TEXT, parent, tid, ElementFlag::ON_STAFF) {
     init_element_style(&::staff_style);
     reset_property(Pid::MUSIC_SYMBOL_SIZE);
 }

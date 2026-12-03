@@ -171,10 +171,6 @@ PropertyValue LayoutBreak::property_default(Pid id) const {
 
 muse::TranslatableString LayoutBreak::subtype_user_name() const { return TConv::user_name(layout_break_type()); }
 
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
-
 Font LayoutBreak::font() const {
     Font font(configuration()->icons_font_family(), Font::Type::ICON);
     font.set_point_size_f(::mu::engraving::ui_icons_default_font_size * mag_s());

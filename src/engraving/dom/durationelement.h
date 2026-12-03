@@ -71,8 +71,7 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
 
 protected:
-    DurationElement(const ElementType &type, EngravingObject *parent = nullptr,
-                    ElementFlags = ElementFlag::MOVABLE | ElementFlag::ON_STAFF);
+    DurationElement(const ElementType &type, EngravingObject *parent = nullptr, ElementFlags = ElementFlag::ON_STAFF);
     DurationElement(const DurationElement &e, bool link = false);
     DurationElement(ElementType type, const DurationElement &e, bool link = false);
 

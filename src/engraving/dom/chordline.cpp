@@ -45,7 +45,7 @@ namespace mu::engraving {
 //   ChordLine
 //---------------------------------------------------------
 
-ChordLine::ChordLine(DummyParentOr<Chord> parent) : EngravingItem(ElementType::CHORDLINE, parent, ElementFlag::MOVABLE) {}
+ChordLine::ChordLine(DummyParentOr<Chord> parent) : EngravingItem(ElementType::CHORDLINE, parent, ElementFlag::NOTHING) {}
 
 ChordLine::ChordLine(const ChordLine &cl) : EngravingItem(cl) {
     modified_ = cl.modified_;
@@ -229,10 +229,6 @@ SymId ChordLine::wave_sym() const {
 
     return SymId::BRASS_LIFT_SHORT;
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 int ChordLine::subtype() const {
     size_t h1 = std::hash<ChordLineType>{}(chord_line_type_);

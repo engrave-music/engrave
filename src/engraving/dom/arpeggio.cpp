@@ -37,7 +37,7 @@
 using namespace mu;
 using namespace mu::engraving;
 
-Arpeggio::Arpeggio(DummyParentOr<Chord> parent, ElementType type) : EngravingItem(type, parent, ElementFlag::MOVABLE) {
+Arpeggio::Arpeggio(DummyParentOr<Chord> parent, ElementType type) : EngravingItem(type, parent, ElementFlag::NOTHING) {
     arpeggio_type_ = ArpeggioType::NORMAL;
     span_ = 1;
     user_len1_ = 0.0;

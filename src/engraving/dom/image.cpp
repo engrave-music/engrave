@@ -42,7 +42,7 @@ static bool default_auto_scale = false;
 static bool default_lock_aspect_ratio = true;
 static bool default_size_is_spatium = true;
 
-Image::Image(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::IMAGE, parent, ElementFlag::MOVABLE) {
+Image::Image(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::IMAGE, parent, ElementFlag::NOTHING) {
     image_type_ = ImageType::NONE;
     size_ = SizeF(0.0, 0.0);
     dirty_ = false;
@@ -239,7 +239,6 @@ PropertyValue Image::get_property(Pid property_id) const {
 
 bool Image::set_property(Pid property_id, const PropertyValue &v) {
     bool rv = true;
-    score()->add_refresh(canvas_bounding_rect());
     switch (property_id) {
         case Pid::AUTOSCALE: set_auto_scale(v.to_bool()); break;
         case Pid::SIZE: set_size(v.value<SizeF>()); break;

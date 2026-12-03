@@ -36,8 +36,6 @@ public:
     PartialTieSegment *clone() const override { return new PartialTieSegment(*this); }
 
     PartialTie *partial_tie() const { return (PartialTie *) spanner(); }
-private:
-    String format_bars_and_beats() const override;
 };
 
 struct PartialTie : Tie {

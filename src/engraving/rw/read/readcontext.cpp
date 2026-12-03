@@ -286,12 +286,6 @@ void ReadContext::clear_orphaned_connectors() {
     }
 }
 
-void ReadContext::add_part_audio_setting_compat(PartAudioSettingsCompat part_audio_setting) {
-    if (settings_compat.audio_settings.count(part_audio_setting.instrument_id.part_id) == 0) {
-        settings_compat.audio_settings.insert({part_audio_setting.instrument_id.part_id, part_audio_setting});
-    }
-}
-
 void ReadContext::add_mm_rest_end_measure_eid(Measure *mmrest, EID last_measure_eid) {
     DO_ASSERT(last_measure_eid.is_valid());
     mm_rest_end_measures_.emplace(mmrest, last_measure_eid);

@@ -32,7 +32,6 @@
 #include "global/flatset.h"
 
 namespace muse::draw {
-struct Painter;
 struct Transform;
 } // namespace muse::draw
 
@@ -188,8 +187,6 @@ struct Shape {
     bool intersects(const Shape &other) const;
     bool intersects_translated(const PointF &offset, const Shape &other, const PointF &other_offset) const;
     bool clears_vertically(const Shape &a) const;
-
-    void paint(muse::draw::Painter &painter) const;
 
 private:
 

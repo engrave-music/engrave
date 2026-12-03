@@ -54,7 +54,7 @@ const std::vector<JumpTypeTableItem> jump_type_table{
 };
 
 Jump::Jump(DummyParentOr<Measure> parent)
-    : TextBase(ElementType::JUMP, parent, TextStyleType::REPEAT_RIGHT, ElementFlag::MOVABLE | ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::JUMP, parent, TextStyleType::REPEAT_RIGHT, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::jump_style);
     play_repeats_ = false;
 }

@@ -252,7 +252,7 @@ static ElementStyle hopo_style;
 
 HammerOnPullOffText::HammerOnPullOffText(HammerOnPullOffSegment *parent)
     : TextBase(ElementType::HAMMER_ON_PULL_OFF_TEXT, parent, TextStyleType::HAMMER_ON_PULL_OFF,
-               ElementFlag::MOVABLE | ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
+               ElementFlag::GENERATED | ElementFlag::ON_STAFF) {
     reset_property(Pid::PLACEMENT);
     init_element_style(&hopo_style);
 }

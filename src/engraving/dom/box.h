@@ -38,8 +38,8 @@ public:
     Box(const ElementType &type, Score *parent);
     Box(const Box &);
 
-    virtual void add(EngravingItem *e) override;
-    virtual double absolute_from_spatium(const Spatium &val) const override;
+    void add(EngravingItem *e) override;
+    double absolute_from_spatium(const Spatium &val) const override;
 
     RectF content_rect() const;
 
@@ -121,7 +121,6 @@ public:
 
     HBox *clone() const override { return new HBox(*this); }
 
-    bool is_movable() const override;
     void compute_min_width() override;
 
     bool create_system_header() const { return create_system_header_; }

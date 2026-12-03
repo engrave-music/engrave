@@ -81,7 +81,7 @@ void HarpPedalDiagram::set_playable_tpcs() {
 }
 
 HarpPedalDiagram::HarpPedalDiagram(DummyParentOr<Segment> parent)
-    : TextBase(ElementType::HARP_DIAGRAM, parent, TextStyleType::HARP_PEDAL_DIAGRAM, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::HARP_DIAGRAM, parent, TextStyleType::HARP_PEDAL_DIAGRAM, ElementFlag::ON_STAFF) {
     init_element_style(&::harp_pedal_diagram_style);
     pedal_state_ = std::array<PedalPosition, ::mu::engraving::harp_string_no>{
         PedalPosition::NATURAL, PedalPosition::NATURAL, PedalPosition::NATURAL, PedalPosition::NATURAL,

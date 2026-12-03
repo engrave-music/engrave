@@ -212,7 +212,6 @@ static constexpr PropertyMetaData property_list[] = {
     {Pid::SIZE_IS_SPATIUM, PType::BOOL, PropertyGroup::APPEARANCE, false, "sizeIsSpatium",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "size is spatium")},
     {Pid::TEXT, PType::STRING, PropertyGroup::TEXT, false, "text", MUSE_TRANSLATE_NOOP("engraving/propertyName", "text")},
-    {Pid::HTML_TEXT, PType::STRING, PropertyGroup::TEXT, false, "", nullptr},
     {Pid::USER_MODIFIED, PType::BOOL, PropertyGroup::APPEARANCE, false, "", nullptr},
     {Pid::BEAM_POS, PType::PAIR_REAL, PropertyGroup::POSITION, false, "", MUSE_TRANSLATE_NOOP("engraving/propertyName", "beam position")},
     {Pid::BEAM_MODE, PType::BEAM_MODE, PropertyGroup::APPEARANCE, true, "BeamMode",
@@ -282,8 +281,6 @@ static constexpr PropertyMetaData property_list[] = {
 
     {Pid::SINGLE_NOTE_DYNAMICS, PType::BOOL, PropertyGroup::APPEARANCE, true, "singleNoteDynamics",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "single note dynamics")},
-    {Pid::CHANGE_METHOD, PType::CHANGE_METHOD, PropertyGroup::APPEARANCE, true, "changeMethod",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "change method")}, // the new, more general version of VELO_CHANGE_METHOD
     {Pid::PLACEMENT, PType::PLACEMENT_V, PropertyGroup::POSITION, false, "placement",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "placement")},
     {Pid::HPLACEMENT, PType::PLACEMENT_H, PropertyGroup::POSITION, false, "hplacement",
@@ -362,15 +359,11 @@ static constexpr PropertyMetaData property_list[] = {
     {Pid::OFFSET2, PType::POINT, PropertyGroup::POSITION, false, "userOff2", MUSE_TRANSLATE_NOOP("engraving/propertyName", "end offset")},
     {Pid::BREAK_MMR, PType::BOOL, PropertyGroup::APPEARANCE, false, "breakMultiMeasureRest",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "breaking multimeasure rest")},
-    {Pid::MMREST_NUMBER_POS, PType::SPATIUM, PropertyGroup::APPEARANCE, false, "mmRestNumberPos",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "vertical position of multimeasure rest number")}, // Deprecated
     {Pid::MMREST_NUMBER_OFFSET, PType::SPATIUM, PropertyGroup::APPEARANCE, false, "mmRestNumberOffset",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "vertical offset of multimeasure rest number")},
     {Pid::MMREST_NUMBER_VISIBLE, PType::BOOL, PropertyGroup::APPEARANCE, false, "mmRestNumberVisible",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "visibility of multimeasure rest number")},
 
-    {Pid::MEASURE_REPEAT_NUMBER_POS, PType::SPATIUM, PropertyGroup::APPEARANCE, false, "measureRepeatNumberPos",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "vertical position of measure repeat number")}, // Deprecated
     {Pid::MEASURE_REPEAT_NUMBER_OFFSET, PType::SPATIUM, PropertyGroup::APPEARANCE, false, "measureRepeatNumberOffset",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "vertical offset of measure repeat number")},
     {Pid::REPEAT_COUNT, PType::INT, PropertyGroup::APPEARANCE, true, "repeatCount",
@@ -494,8 +487,6 @@ static constexpr PropertyMetaData property_list[] = {
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "bracket span")},
 
     {Pid::BRACKET_COLUMN, PType::SIZE_T, PropertyGroup::APPEARANCE, false, "level", MUSE_TRANSLATE_NOOP("engraving/propertyName", "level")},
-    {Pid::INAME_LAYOUT_POSITION, PType::INT, PropertyGroup::APPEARANCE, false, "layoutPosition",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "layout position")},
 
     {Pid::GROUP_BRACKET_SHOW_TEXT, PType::BOOL, PropertyGroup::NONE, false, "groupBracketShowText",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "group bracket show text")},
@@ -626,8 +617,6 @@ static constexpr PropertyMetaData property_list[] = {
 
     {Pid::AVOID_BARLINES, PType::BOOL, PropertyGroup::APPEARANCE, false, "avoidBarLines",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "avoid barlines")},
-    {Pid::DYNAMICS_SIZE, PType::REAL, PropertyGroup::APPEARANCE, false, "dynamicsSize",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "dynamic size")},
     {Pid::CENTER_ON_NOTEHEAD, PType::BOOL, PropertyGroup::POSITION, false, "centerOnNotehead",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "use text alignment")},
     {Pid::ANCHOR_TO_END_OF_PREVIOUS, PType::BOOL, PropertyGroup::NONE, true, "anchorToEndOfPrevious",
@@ -672,7 +661,6 @@ static constexpr PropertyMetaData property_list[] = {
     {Pid::KEY_CONCERT, PType::INT, PropertyGroup::APPEARANCE, true, "concertKey",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "concert key")},
     {Pid::KEY, PType::INT, PropertyGroup::APPEARANCE, true, "actualKey", MUSE_TRANSLATE_NOOP("engraving/propertyName", "key")},
-    {Pid::ACTION, PType::ACTION_TYPE, PropertyGroup::APPEARANCE, false, "action", nullptr},
     {Pid::MIN_DISTANCE, PType::SPATIUM, PropertyGroup::POSITION, false, "minDistance",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "autoplace minimum distance")},
 
@@ -795,8 +783,6 @@ static constexpr PropertyMetaData property_list[] = {
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "symbols size")},
     {Pid::SYMBOL_ANGLE, PType::REAL, PropertyGroup::APPEARANCE, false, "symbolAngle",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "symbol angle")},
-    {Pid::TEXT_ANGLE, PType::REAL, PropertyGroup::APPEARANCE, false, "textAngle",
-     MUSE_TRANSLATE_NOOP("engraving/propertyName", "text angle")},
 
     {Pid::APPLY_TO_ALL_STAVES, PType::BOOL, PropertyGroup::NONE, false, "applyToAllStaves",
      MUSE_TRANSLATE_NOOP("engraving/propertyName", "apply to all staves")},

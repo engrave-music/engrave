@@ -625,15 +625,6 @@ Color EngravingItem::cur_color(bool is_visible, Color normal_color, const render
         return normal_color;
     }
 
-    if (flag(ElementFlag::DROP_TARGET)) {
-        return configuration()->highlight_selection_color(track() == muse::nidx ? 0 : voice());
-    }
-
-    bool marked = false;
-    if (is_note()) {
-        marked = to_note(this)->mark();
-    }
-
     auto maybe_override_color = [&](Color c) -> Color {
         if (opt.override_item_color) {
             return opt.override_item_color(this, c);
@@ -641,7 +632,7 @@ Color EngravingItem::cur_color(bool is_visible, Color normal_color, const render
         return c;
     };
 
-    if (selected() || marked) {
+    if (selected()) {
         voice_idx_t voice_for_color_choice = track() == muse::nidx ? 0 : voice();
         if (has_voice_assignment_properties()) {
             VoiceAssignment voice_assignment = get_property(Pid::VOICE_ASSIGNMENT).value<VoiceAssignment>();
@@ -1887,25 +1878,6 @@ void EngravingItem::set_visible(bool f) {
     if (right_parenthesis_) {
         right_parenthesis_->set_visible(f);
     }
-}
-
-String EngravingItem::format_bars_and_beats() const {
-    String result;
-    EngravingItem::BarBeat barbeat = this->barbeat();
-
-    if (barbeat.bar != 0) {
-        result = muse::mtrc("engraving", "Measure: %1").arg(barbeat.bar);
-
-        if (barbeat.displayed_bar != barbeat.bar) {
-            result += u"; " + muse::mtrc("engraving", "Displayed measure: %1").arg(barbeat.displayed_bar);
-        }
-
-        if (!muse::real_is_null(barbeat.beat)) {
-            result += u"; " + muse::mtrc("engraving", "Beat: %1").arg(barbeat.beat);
-        }
-    }
-
-    return result;
 }
 
 bool EngravingItem::is_property_linked_to_master(Pid id) const {

@@ -140,7 +140,6 @@ void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) 
                     score->selection().remove(b);
                     BracketItem *item = b->bracket_item();
                     item->set_selected(selected);
-                    score->set_selection_changed(true);
                 }
             }
             // no need to clear the page placement: the systems are deleted below,

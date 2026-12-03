@@ -76,7 +76,6 @@ void HeaderFooterLayout::create_update_header_text(LayoutContext &ctx, Page *pag
     const bool created = !text;
     if (created) {
         text = Factory::create_text(page, TextStyleType::HEADER);
-        text->set_flag(ElementFlag::MOVABLE, false);
         text->set_flag(ElementFlag::GENERATED, true); // set to disable editing
         text->set_layout_to_parent_width(true);
         page->set_header_text(area, text);
@@ -118,7 +117,6 @@ void HeaderFooterLayout::create_update_footer_text(LayoutContext &ctx, Page *pag
     const bool created = !text;
     if (created) {
         text = Factory::create_text(page, TextStyleType::FOOTER);
-        text->set_flag(ElementFlag::MOVABLE, false);
         text->set_flag(ElementFlag::GENERATED, true); // set to disable editing
         text->set_layout_to_parent_width(true);
         page->set_footer_text(area, text);

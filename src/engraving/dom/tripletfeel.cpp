@@ -193,8 +193,4 @@ Sid TripletFeel::get_property_style(Pid id) const {
 
 TranslatableString TripletFeel::subtype_user_name() const { return ::mu::engraving::triplet_feel_names.at(triplet_feel_type_); }
 
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
-
 } // namespace mu::engraving

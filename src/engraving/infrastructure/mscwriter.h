@@ -64,10 +64,7 @@ struct MscWriter {
     void add_excerpt_style_file(const muse::String &excerpt_file_name, const muse::ByteArray &data);
     void add_excerpt_file(const muse::String &excerpt_file_name, const muse::ByteArray &data);
     void write_chord_list_file(const muse::ByteArray &data);
-    void write_thumbnail_file(const muse::ByteArray &data);
     void add_image_file(const muse::String &file_name, const muse::ByteArray &data);
-    void write_audio_settings_json_file(const muse::ByteArray &data, const muse::io::PathT &path_prefix = "");
-    void write_view_settings_json_file(const muse::ByteArray &data, const muse::io::PathT &path_prefix = "");
     void write_automation_json_file(const muse::ByteArray &data);
 
 private:

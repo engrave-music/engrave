@@ -28,6 +28,8 @@
 #include <string>
 #include <vector>
 
+#include <loia/span.h>
+
 #include "../midishared/midifile.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/barline.h"
@@ -80,7 +82,7 @@
 #include "importmidi_tuplet_tonotes.h"
 #include "importmidi_voice.h"
 #include "internal/midishared/generalmidi.h"
-#include "io/buffer.h"
+#include "io/byteview.h"
 #include "log.h"
 #include "translation.h"
 
@@ -1143,13 +1145,13 @@ struct MidiImportFileGuard {
 };
 } // namespace
 
-Err import_midi_from_buffer(MasterScore *score, const std::string &bytes) {
-    if (!score || bytes.empty()) {
+Err import_midi_from_buffer(MasterScore *score, loia::StrView bytes) {
+    constexpr loia::usize max_import_bytes = 8 * 1024 * 1024;
+    if (!score || bytes.empty() || bytes.size() > max_import_bytes) {
         return Err::FILE_BAD_FORMAT;
     }
 
-    muse::ByteArray data(bytes.data(), bytes.size());
-    muse::io::Buffer buffer(&data);
+    muse::io::ByteView buffer(loia::as_bytes(loia::Span<const char>(bytes.data(), bytes.size())));
     if (!buffer.open(muse::io::IODevice::READ_ONLY)) {
         return Err::FILE_OPEN_ERROR;
     }
@@ -1162,12 +1164,6 @@ Err import_midi_from_buffer(MasterScore *score, const std::string &bytes) {
         }
     } catch (const std::exception &error) {
         LOGD("importMidi: bad file format: %s", error.what());
-        return Err::FILE_BAD_FORMAT;
-    }
-
-    // Timing conversion divides by this value; malformed zero-division files
-    // must fail before entering the quantization pipeline.
-    if (mf.division() <= 0) {
         return Err::FILE_BAD_FORMAT;
     }
 

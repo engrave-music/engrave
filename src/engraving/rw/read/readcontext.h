@@ -130,10 +130,6 @@ struct ReadContext {
 
     TracksMap &tracks() { return tracks_value; }
 
-    void add_part_audio_setting_compat(PartAudioSettingsCompat part_audio_setting);
-
-    const SettingsCompat &setting_compat() { return settings_compat; }
-
     muse::BTreeMap<Measure *, std::unique_ptr<Measure>> legacy_mmrests;
 
     Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
@@ -184,8 +180,6 @@ private:
 
     Interval transpose_value;
     TracksMap tracks_value;
-
-    SettingsCompat settings_compat;
 
     PropertyIdSet properties_to_skip_;
 

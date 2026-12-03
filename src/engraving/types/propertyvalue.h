@@ -117,7 +117,6 @@ enum class PType : unsigned char {
     LYRICS_DASH_SYSTEM_START_TYPE,
     PARTIAL_SPANNER_DIRECTION,
     MARKER_TYPE,
-    ACTION_TYPE,
 
     LH_TAPPING_SYMBOL,
     RH_TAPPING_SYMBOL,
@@ -294,8 +293,6 @@ struct PropertyValue {
     PropertyValue(SlurStyleType v) : type_(PType::SLUR_STYLE_TYPE), data_(make_data<SlurStyleType>(v)) {}
 
     PropertyValue(const NoteLineEndPlacement &v) : type_(PType::NOTELINE_PLACEMENT_TYPE), data_(make_data<NoteLineEndPlacement>(v)) {}
-
-    PropertyValue(ActionIconType v) : type_(PType::ACTION_TYPE), data_(make_data<ActionIconType>(v)) {}
 
     // Other
     PropertyValue(const GroupNodes &v) : type_(PType::GROUPS), data_(make_data<GroupNodes>(v)) {}
@@ -565,8 +562,6 @@ private:
     static constexpr PType enum_type(SlurStyleType) { return PType::SLUR_STYLE_TYPE; }
 
     static constexpr PType enum_type(NoteLineEndPlacement) { return PType::NOTELINE_PLACEMENT_TYPE; }
-
-    static constexpr PType enum_type(ActionIconType) { return PType::ACTION_TYPE; }
 
     static constexpr PType enum_type(OrnamentShowAccidental) { return PType::ORNAMENT_SHOW_ACCIDENTAL; }
 

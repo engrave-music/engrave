@@ -1137,53 +1137,6 @@ void Spanner::erase_detached_segments() {
     }
 }
 
-String SpannerSegment::format_bars_and_beats() const {
-    const Spanner *spanner = this->spanner();
-
-    if (!spanner) {
-        return EngravingItem::format_bars_and_beats();
-    }
-
-    const Segment *end_segment = spanner->end_segment();
-
-    if (!end_segment) {
-        end_segment = score()->last_segment()->prev1_mm(SegmentType::CHORD_REST);
-    }
-
-    if (end_segment->tick() > Fraction(0, 1) && end_segment->tick() != score()->last_segment()->prev1_mm(SegmentType::CHORD_REST)->tick() &&
-        spanner->type() != ElementType::SLUR && spanner->type() != ElementType::HAMMER_ON_PULL_OFF && spanner->type() != ElementType::TIE) {
-        end_segment = end_segment->prev1_mm(SegmentType::CHORD_REST);
-    }
-
-    IF_ASSERT_FAILED(end_segment) { return EngravingItem::format_bars_and_beats(); }
-
-    return format_start_bars_and_beats(spanner->start_segment()) + u' ' + format_end_bars_and_beats(end_segment);
-}
-
-String SpannerSegment::format_start_bars_and_beats(const Segment *segment) const {
-    EngravingItem::BarBeat barbeat = segment->barbeat();
-    String result = muse::mtrc("engraving", "Start measure: %1").arg(String::number(barbeat.bar));
-
-    if (barbeat.displayed_bar != barbeat.bar) {
-        result += u"; " + muse::mtrc("engraving", "Start displayed measure: %1").arg(barbeat.displayed_bar);
-    }
-
-    result += u"; " + muse::mtrc("engraving", "Start beat: %1").arg(barbeat.beat);
-    return result;
-}
-
-String SpannerSegment::format_end_bars_and_beats(const Segment *segment) const {
-    EngravingItem::BarBeat barbeat = segment->barbeat();
-    String result = muse::mtrc("engraving", "End measure: %1").arg(String::number(barbeat.bar));
-
-    if (barbeat.displayed_bar != barbeat.bar) {
-        result += u"; " + muse::mtrc("engraving", "End displayed measure: %1").arg(barbeat.displayed_bar);
-    }
-
-    result += u"; " + muse::mtrc("engraving", "End beat: %1").arg(barbeat.beat);
-    return result;
-}
-
 bool SpannerSegment::collect_for_drawing() const {
     return EngravingItem::collect_for_drawing() && (spanner()->either_end_visible() || system_flag());
 }

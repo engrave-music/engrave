@@ -76,14 +76,12 @@ private:
     std::vector<MidiTrack> tracks_value;
     int division_value;
     bool is_division_in_tps_value; ///< ticks per second, alternative - ticks per beat
-    int format_value;              ///< midi file format (0-2)
-    bool no_running_status;        ///< do not use running status on output
+    int format_value;
+    bool no_running_status; ///< do not use running status on output
 
-    // values used during read()
-    int status;      ///< running status
-    int sstatus;     ///< running status (not reset after meta or sysex events)
-    int click;       ///< current tick position in file
-    int64_t cur_pos; ///< current file byte position
+    int status;
+    int click;
+    size_t read_end; ///< Exclusive end of the device or current track body.
 
     //! Set when a low-level write() fails. The per-event helpers cannot return
     //! a status, so the top-level write() surfaces the error instead.
@@ -104,11 +102,12 @@ protected:
     void write_status(int type, int channel);
 
     // read
-    void read(void *, int64_t);
+    void read(void *, size_t);
+    std::vector<unsigned char> read_payload(size_t length);
     int getvl();
     int read_short();
-    int read_long();
-    bool read_event(MidiEvent *);
+    uint32_t read_long();
+    bool read_event(MidiEvent &);
     bool read_track();
 
     void reset_running_status() { status = -1; }

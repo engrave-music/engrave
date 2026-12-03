@@ -128,7 +128,7 @@ static const ElementStyle system_text_line_style{
 //---------------------------------------------------------
 
 TextLineSegment::TextLineSegment(TextLine *sp, bool system)
-    : TextLineBaseSegment(ElementType::TEXTLINE_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextLineBaseSegment(ElementType::TEXTLINE_SEGMENT, sp, ElementFlag::ON_STAFF) {
     set_system_flag(system);
     init_style();
 

@@ -41,8 +41,8 @@ public:
 
     ~SpannerSegment() override;
 
-    virtual double mag() const override;
-    virtual Fraction tick() const override;
+    double mag() const override;
+    Fraction tick() const override;
 
     //! The spanner that owns this segment - derived from the ownership parent,
     //! so that it can never go stale.
@@ -118,7 +118,7 @@ public:
     PropertyValue get_property(Pid id) const override;
     bool set_property(Pid id, const PropertyValue &v) override;
     PropertyValue property_default(Pid id) const override;
-    virtual EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate(Pid) const override;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
 
@@ -143,13 +143,13 @@ public:
     SmallLinkList link_list_for_property_propagation() const override;
     bool is_property_linked_to_master(Pid id) const override;
 
-    virtual bool is_user_modified() const override;
+    bool is_user_modified() const override;
 
     bool allow_time_anchor() const override;
 
 protected:
 
-    SpannerSegment(const ElementType &type, Spanner *, ElementFlags f = ElementFlag::ON_STAFF | ElementFlag::MOVABLE);
+    SpannerSegment(const ElementType &type, Spanner *, ElementFlags f = ElementFlag::ON_STAFF);
     SpannerSegment(const SpannerSegment &);
     SpannerSegment(ElementType type, const SpannerSegment &);
 
@@ -157,10 +157,6 @@ protected:
     PointF offset2_;
 
 private:
-    String format_bars_and_beats() const override;
-    String format_start_bars_and_beats(const Segment *segment) const;
-    String format_end_bars_and_beats(const Segment *segment) const;
-
     System *system_ = nullptr; // current layout placement; not owned, not copied
     SpannerSegmentType spanner_segment_type_ = SpannerSegmentType::SINGLE;
 };
@@ -187,11 +183,11 @@ public:
 
     ~Spanner() override;
 
-    virtual double mag() const override;
+    double mag() const override;
 
-    virtual void set_score(Score *s) override;
+    void set_score(Score *s) override;
 
-    virtual Fraction tick() const override { return tick_; }
+    Fraction tick() const override { return tick_; }
 
     Fraction tick2() const { return tick_ + ticks_; }
 
@@ -237,16 +233,16 @@ public:
     void erase_detached_segments();
     bool either_end_visible() const;
 
-    virtual void trigger_layout() const override;
-    virtual void add(EngravingItem *) override;
-    virtual void remove(EngravingItem *) override;
-    virtual void removed() override;
+    void trigger_layout() const override;
+    void add(EngravingItem *) override;
+    void remove(EngravingItem *) override;
+    void removed() override;
 
-    virtual void scan_elements(loia::FnRef<void(EngravingItem *)>) override {}
+    void scan_elements(loia::FnRef<void(EngravingItem *)>) override {}
 
     bool remove_spanner_back();
     virtual void remove_unmanaged();
-    virtual void insert_time_unmanaged(const Fraction &tick, const Fraction &len);
+    void insert_time_unmanaged(const Fraction &tick, const Fraction &len);
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &v) override;
@@ -289,14 +285,14 @@ public:
 
     bool element_applies_to_track(const track_idx_t ref_track) const override;
 
-    virtual void set_selected(bool f) override;
-    virtual void set_visible(bool f) override;
-    virtual void set_autoplace(bool f) override;
-    virtual void set_color(const Color &col) override;
-    virtual void set_z(int val) override;
+    void set_selected(bool f) override;
+    void set_visible(bool f) override;
+    void set_autoplace(bool f) override;
+    void set_color(const Color &col) override;
+    void set_z(int val) override;
     Spanner *next_spanner(EngravingItem *e, staff_idx_t active_staff);
     Spanner *prev_spanner(EngravingItem *e, staff_idx_t active_staff);
-    virtual EngravingItem *next_segment_element() override;
+    EngravingItem *next_segment_element() override;
 
     using EngravingObject::undo_change_property;
 
@@ -304,7 +300,7 @@ public:
 
     bool is_user_modified() const override;
 
-    virtual bool allow_time_anchor() const override { return false; }
+    bool allow_time_anchor() const override { return false; }
 
 protected:
 
@@ -312,7 +308,7 @@ protected:
     Spanner(const Spanner &);
     Spanner(ElementType type, const Spanner &);
 
-    virtual void do_compute_start_element();
+    void do_compute_start_element();
     virtual void do_compute_end_element();
 
     virtual bool is_in_spanner_map() const { return true; }

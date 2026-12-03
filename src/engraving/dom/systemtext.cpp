@@ -41,7 +41,7 @@ static const ElementStyle system_style{
 //---------------------------------------------------------
 
 SystemText::SystemText(DummyParentOr<Segment> parent, TextStyleType tid, ElementType type)
-    : StaffTextBase(type, parent, tid, ElementFlag::SYSTEM | ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : StaffTextBase(type, parent, tid, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::system_style);
     reset_property(Pid::MUSIC_SYMBOL_SIZE);
 }

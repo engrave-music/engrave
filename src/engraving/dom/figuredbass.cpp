@@ -383,7 +383,6 @@ PropertyValue FiguredBassItem::get_property(Pid property_id) const {
 }
 
 bool FiguredBassItem::set_property(Pid property_id, const PropertyValue &v) {
-    score()->add_refresh(canvas_bounding_rect());
     int val = v.to_int();
     switch (property_id) {
         case Pid::FBPREFIX:
@@ -471,8 +470,7 @@ bool FiguredBassItem::starts_with_parenthesis() const {
 
 //   F I G U R E D   B A S S
 
-FiguredBass::FiguredBass(DummyParentOr<Segment> parent)
-    : TextBase(ElementType::FIGURED_BASS, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::FIGURED_BASS, parent, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::figured_bass_style);
     // figured bass inherits from TextBase for layout purposes
     // but there is no specific text style to use as a basis for styled properties
@@ -637,7 +635,6 @@ double FiguredBass::additional_cont_line_x(double page_pos_y) const {
 PropertyValue FiguredBass::get_property(Pid property_id) const { return TextBase::get_property(property_id); }
 
 bool FiguredBass::set_property(Pid property_id, const PropertyValue &v) {
-    score()->add_refresh(canvas_bounding_rect());
     if (property_id == Pid::TEXT_LINKED_TO_MASTER) {
         if (TextBase::set_property(property_id, v)) {
             regenerate_text();

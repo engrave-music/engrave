@@ -316,20 +316,13 @@ void Selection::deselect_all() {
     clear();
 }
 
-static RectF change_selection(EngravingItem *e, bool b) {
-    RectF r = e->canvas_bounding_rect();
-    e->set_selected(b);
-    r.unite(e->canvas_bounding_rect());
-    return r;
-}
-
 void Selection::clear() {
     for (EngravingItem *e : el_) {
-        e->score()->add_refresh(change_selection(e, false));
+        e->set_selected(false);
         if (e->is_spanner()) { // TODO: only visible elements should be selectable?
             Spanner *sp = to_spanner(e);
             for (auto s : sp->spanner_segments()) {
-                e->score()->add_refresh(change_selection(s, false));
+                s->set_selected(false);
             }
         }
     }
@@ -621,7 +614,6 @@ void Selection::update_selected_elements() {
         }
     }
     update();
-    score_->set_selection_changed(true);
 }
 
 void Selection::set_start_segment(Segment *s) {
@@ -661,9 +653,7 @@ void Selection::set_range(Segment *start_segment, Segment *end_segment, staff_id
     staff_end_ = staff_end;
     active_track_ = staff2track(staff_start);
 
-    if (state_ == SelState::RANGE) {
-        score_->set_selection_changed(true);
-    } else {
+    if (state_ != SelState::RANGE) {
         set_state(SelState::RANGE);
     }
 }
@@ -719,7 +709,6 @@ void Selection::set_state(SelState s) {
     }
 
     state_ = s;
-    score_->set_selection_changed(true);
 }
 
 std::vector<EngravingItem *> Selection::elements(ElementType type) const {
@@ -794,6 +783,5 @@ void Selection::extend_range_selection(Segment *seg, Segment *seg_after, staff_i
     validate_boxes_and_segments();
 
     active_segment_ = active_segment_is_start ? start_segment_ : end_segment_;
-    score_->set_selection_changed(true);
     assert(!(end_segment_ && !start_segment_));
 }

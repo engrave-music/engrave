@@ -324,10 +324,5 @@ struct TConv {
 
     static AsciiStringView to_xml(InstrumentNamesFormat v);
     static InstrumentNamesFormat from_xml(const AsciiStringView &str, InstrumentNamesFormat def);
-
-    static const TranslatableString &user_name(ActionIconType v);
-    static char16_t icon_code(ActionIconType v);
-    static AsciiStringView to_xml(ActionIconType v);
-    static ActionIconType from_xml(const AsciiStringView &str, ActionIconType def);
 };
 } // namespace mu::engraving

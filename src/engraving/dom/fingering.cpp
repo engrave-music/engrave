@@ -91,10 +91,6 @@ PlacementV Fingering::calculate_placement() const {
     return below ? PlacementV::BELOW : PlacementV::ABOVE;
 }
 
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
-
 bool Fingering::is_on_cross_beam_side() const {
     Chord *chord = note() ? note()->chord() : nullptr;
     if (!chord) {

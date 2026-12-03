@@ -275,7 +275,7 @@ public:
 
     double line_spacing() const;
     double line_height() const;
-    virtual double base_line() const override;
+    double base_line() const override;
 
     bool empty() const { return xml_text().is_empty(); }
 
@@ -297,7 +297,7 @@ public:
 
     bool has_parent_segment() const { return ownership_parent() && parent()->is_segment(); }
 
-    virtual bool allow_time_anchor() const override { return has_parent_segment(); }
+    bool allow_time_anchor() const override { return has_parent_segment(); }
 
     bool is_primed() const { return primed_; }
 
@@ -353,7 +353,7 @@ public:
 
     void init_text_style_type(TextStyleType id);
     void init_text_style_type(TextStyleType id, bool preserve_different);
-    virtual void init_element_style(const ElementStyle *) override;
+    void init_element_style(const ElementStyle *) override;
 
     static const String undefined_font_family;
     static const double undefined_font_size;
@@ -490,7 +490,7 @@ protected:
 private:
     String gen_text(const LayoutData *ldata, bool source_only = false) const;
 
-    virtual int get_property_flags_idx(Pid id) const override;
+    int get_property_flags_idx(Pid id) const override;
     String strip_text(bool, bool, bool) const;
 
     static String get_html_start_tag(double, double &, const String &, String &, FontStyle, VerticalAlignment);

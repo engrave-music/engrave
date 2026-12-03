@@ -53,10 +53,6 @@ namespace mu::engraving::read {
 struct ReadContext;
 } // namespace mu::engraving::read
 
-namespace mu::engraving::compat {
-struct TremoloCompat;
-} // namespace mu::engraving::compat
-
 namespace mu::engraving::rw {
 struct ReadInOutData;
 
@@ -82,8 +78,6 @@ struct Reader {
 #endif
         do_read_item(static_cast<EngravingItem *>(item), xml);
     }
-
-    void read_tremolo_compat(engraving::compat::TremoloCompat *item, XmlReader &xml);
 
 private:
     static bool read_score_tag(Score *score, XmlReader &xml, read::ReadContext &ctx);

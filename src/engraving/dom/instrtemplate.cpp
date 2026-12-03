@@ -494,9 +494,7 @@ void InstrumentTemplate::read(XmlReader &e) {
             midi_actions.push_back(a);
         } else if (tag == "Channel" || tag == "channel") {
             InstrChannel a;
-            InstrumentTrackId t_id;
-            read::ReadContext rctx(nullptr, /* format_version = */ 470);
-            read::TRead::read(&a, e, rctx, nullptr, t_id);
+            read::TRead::read(&a, e, nullptr);
             channel.push_back(a);
         } else if (tag == "Articulation") {
             MidiArticulation a;

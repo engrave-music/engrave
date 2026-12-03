@@ -69,10 +69,6 @@ void Symbol::set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf) {
 AsciiStringView Symbol::sym_name() const { return SymNames::name_for_sym_id(sym_); }
 
 //---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
-
-//---------------------------------------------------------
 //   subtypeUserName
 //---------------------------------------------------------
 
@@ -154,13 +150,6 @@ FSymbol::FSymbol(const FSymbol &s) : BSymbol(s) {
 // A supplementary code point requires two UTF-16 code units, so return a String.
 
 String FSymbol::to_string() const { return String::from_ucs4(code_); }
-
-//---------------------------------------------------------
-//   accessibleInfo
-// Screen readers know how to pronounce the common font symbols so we can
-// return just the character itself. Similarly, common characters should
-// be rendered correctly by Braille terminals.
-//---------------------------------------------------------
 
 //---------------------------------------------------------
 //   setFont

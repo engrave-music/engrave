@@ -77,15 +77,15 @@ struct SlurTieSegment : SpannerSegment {
 
 public:
 
-    virtual void spatium_changed(double, double) override;
+    void spatium_changed(double, double) override;
 
     SlurTie *slur_tie() const { return (SlurTie *) spanner(); }
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid id) const override;
-    virtual EngravingObject *property_delegate(Pid) const override;
-    virtual void reset() override;
+    EngravingObject *property_delegate(Pid) const override;
+    void reset() override;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void move(const PointF &s) override;
 
@@ -98,7 +98,7 @@ public:
 
     UP &ups(Grip i) { return ups_[int(i)]; }
 
-    virtual bool is_user_modified() const override;
+    bool is_user_modified() const override;
 
     virtual double end_width() const = 0;
     virtual double mid_width() const = 0;
@@ -146,13 +146,13 @@ public:
 
     void set_up(bool val) { mutldata()->up = val; }
 
-    virtual void reset() override;
+    void reset() override;
 
     DirectionV slur_direction() const { return slur_direction_; }
 
     void set_slur_direction(DirectionV d) { slur_direction_ = d; }
 
-    virtual bool contains(const PointF &) const { return false; } // not selectable
+    bool contains(const PointF &) const { return false; } // not selectable
 
     SlurStyleType style_type() const { return style_type_; }
 

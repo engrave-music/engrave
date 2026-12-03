@@ -281,8 +281,7 @@ TranslatableString GradualTempoChange::subtype_user_name() const { return TConv:
 Sid GradualTempoChange::default_pos_sid() const { return place_above() ? Sid::TEMPO_CHANGE_POS_ABOVE : Sid::TEMPO_CHANGE_POS_BELOW; }
 
 GradualTempoChangeSegment::GradualTempoChangeSegment(GradualTempoChange *annotation)
-    : TextLineBaseSegment(ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, annotation,
-                          ElementFlag::MOVABLE | ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
+    : TextLineBaseSegment(ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, annotation, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
     init_element_style(&::tempo_segment_style);
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());

@@ -45,8 +45,8 @@ private:
     DECLARE_CLASSOF(ElementType::SYMBOL)
 
 public:
-    Symbol(const ElementType &type, EngravingObject *parent, ElementFlags f = ElementFlag::MOVABLE);
-    Symbol(EngravingObject *parent, ElementFlags f = ElementFlag::MOVABLE);
+    Symbol(const ElementType &type, EngravingObject *parent, ElementFlags f = ElementFlag::NOTHING);
+    Symbol(EngravingObject *parent, ElementFlags f = ElementFlag::NOTHING);
     Symbol(const Symbol &);
 
     Symbol &operator=(const Symbol &) = delete;
@@ -77,7 +77,7 @@ public:
 
     PropertyValue get_property(Pid) const override;
     bool set_property(Pid, const PropertyValue &) override;
-    virtual PropertyValue property_default(Pid) const override;
+    PropertyValue property_default(Pid) const override;
 
     double base_line() const override { return 0.0; }
 

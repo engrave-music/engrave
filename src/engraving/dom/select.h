@@ -44,30 +44,6 @@ struct Tuplet;
 struct GuitarBend;
 struct Box;
 
-struct ElementPattern {
-    std::vector<EngravingItem *> el;
-    int type = 0;
-    int subtype = 0;
-    staff_idx_t staff_start = 0;
-    staff_idx_t staff_end = 0; // exclusive
-    voice_idx_t voice = 0;
-    bool subtype_valid = false;
-    Fraction duration_ticks{-1, 1};
-    Fraction beat{0, 0};
-    const Measure *measure = nullptr;
-    const System *system = nullptr;
-};
-
-struct NotePattern : ElementPattern {
-    std::vector<Note *> el;
-    int pitch = -1;
-    int string = ::mu::engraving::invalid_string_index;
-    int tpc = Tpc::TPC_INVALID;
-    NoteHeadGroup notehead = NoteHeadGroup::HEAD_INVALID;
-    TDuration duration_type = TDuration();
-    NoteType type = NoteType::INVALID;
-};
-
 enum class SelState : char {
     NONE,  // nothing is selected
     LIST,  // disjoint selection

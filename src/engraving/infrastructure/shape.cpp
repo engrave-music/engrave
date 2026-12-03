@@ -26,7 +26,6 @@
 #include <loia/limits.h>
 
 #include "dom/engravingitem.h"
-#include "draw/painter.h"
 #include "global/flatset.h"
 #include "log.h"
 
@@ -592,12 +591,6 @@ bool Shape::intersects_translated(const PointF &offset, const Shape &other, cons
         }
     }
     return false;
-}
-
-void Shape::paint(Painter &painter) const {
-    for (const RectF &r : elements_) {
-        painter.draw_rect(r);
-    }
 }
 
 void mu::engraving::dump(const ShapeElement &se, std::string &out) {

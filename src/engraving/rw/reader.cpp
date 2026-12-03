@@ -23,7 +23,6 @@
 
 #include "compat/mmrestsources.h"
 #include "compat/readstyle.h"
-#include "compat/tremolocompat.h"
 #include "dom/chord.h"
 #include "dom/dummyparent.h"
 #include "dom/excerpt.h"
@@ -93,10 +92,6 @@ muse::Ret Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *dat
 
     if (ctx.is_legacy_format()) {
         ctx.clear_orphaned_connectors();
-    }
-
-    if (data) {
-        data->settings_compat = ctx.setting_compat();
     }
 
     return muse::make_ok();
@@ -313,11 +308,6 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
     }
 
     return true;
-}
-
-void Reader::read_tremolo_compat(compat::TremoloCompat *tc, XmlReader &xml) {
-    ReadContext ctx(static_cast<EngravingObject *>(tc->parent)->score(), format_version_, /* paste_mode = */ true);
-    TRead::read(tc, xml, ctx);
 }
 
 void Reader::do_read_item(EngravingItem *item, XmlReader &xml) {

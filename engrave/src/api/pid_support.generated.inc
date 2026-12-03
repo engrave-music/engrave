@@ -1902,7 +1902,6 @@ constexpr PidName pid_names[] = {
     { Pid::GLISS_TYPE, "GLISS_TYPE" },
     { Pid::GROUP_NODES, "GROUP_NODES" },
     { Pid::HAIRPIN_TYPE, "HAIRPIN_TYPE" },
-    { Pid::HTML_TEXT, "HTML_TEXT" },
     { Pid::LAYOUT_BREAK, "LAYOUT_BREAK" },
     { Pid::OTTAVA_TYPE, "OTTAVA_TYPE" },
     { Pid::STAFF_COLOR, "STAFF_COLOR" },

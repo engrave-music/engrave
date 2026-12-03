@@ -32,10 +32,6 @@
 #include "global/btree.h"
 #include "shape.h"
 
-namespace muse::draw {
-struct Painter;
-} // namespace muse::draw
-
 namespace mu::engraving {
 struct Segment;
 
@@ -130,12 +126,7 @@ public:
     const SkylineLine &north() const { return north_value; }
 
     const SkylineLine &south() const { return south_value; }
-
-    void paint(muse::draw::Painter &painter, double line_width) const; // DEBUG only
 };
-
-void dump(const SkylineLine &slylineline, std::string &out);
-std::string dump(const Skyline &skyline);
 } // namespace mu::engraving
 
 #endif

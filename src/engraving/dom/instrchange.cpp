@@ -46,13 +46,13 @@ static const ElementStyle instrument_change_style{
 };
 
 InstrumentChange::InstrumentChange(EngravingObject *parent)
-    : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::instrument_change_style);
     instrument_ = new Instrument();
 }
 
 InstrumentChange::InstrumentChange(const Instrument &i, EngravingObject *parent)
-    : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::instrument_change_style);
     instrument_ = new Instrument(i);
 }

@@ -41,7 +41,7 @@ const std::vector<BreathType> Breath::breath_list{
     {SymId::CAESURA_SINGLE_STROKE, true, 2.0},
 };
 
-Breath::Breath(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BREATH, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+Breath::Breath(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BREATH, parent, ElementFlag::ON_STAFF) {
     sym_id_ = SymId::BREATH_MARK_COMMA;
     pause_ = 0.0;
 }

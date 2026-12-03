@@ -76,8 +76,7 @@ static const ElementStyle ottava_style{
     {Sid::OTTAVA_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH},
 };
 
-OttavaSegment::OttavaSegment(Ottava *sp)
-    : TextLineBaseSegment(ElementType::OTTAVA_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+OttavaSegment::OttavaSegment(Ottava *sp) : TextLineBaseSegment(ElementType::OTTAVA_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
@@ -155,8 +154,7 @@ Sid Ottava::get_property_style(Pid pid) const {
     }
 }
 
-Ottava::Ottava(DummyParentOr<EngravingItem> parent)
-    : TextLineBase(ElementType::OTTAVA, parent, ElementFlag::ON_STAFF | ElementFlag::MOVABLE) {
+Ottava::Ottava(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::OTTAVA, parent, ElementFlag::ON_STAFF) {
     ottava_type_ = OttavaType::OTTAVA_8VA;
     numbers_only_ = false;
     set_begin_text_place(TextPlace::LEFT);

@@ -380,10 +380,6 @@ String TempoText::duration2user_name(const TDuration t) {
     return dots;
 }
 
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
-
 String TempoText::tempo_info() const {
     TDuration t1;
     TDuration t2;

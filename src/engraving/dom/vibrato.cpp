@@ -35,7 +35,7 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-VibratoSegment::VibratoSegment(Vibrato *sp) : LineSegment(ElementType::VIBRATO_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {}
+VibratoSegment::VibratoSegment(Vibrato *sp) : LineSegment(ElementType::VIBRATO_SEGMENT, sp, ElementFlag::ON_STAFF) {}
 
 //---------------------------------------------------------
 //   symbolLine
@@ -183,9 +183,5 @@ PropertyValue Vibrato::property_default(Pid property_id) const {
         default: return SLine::property_default(property_id);
     }
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 } // namespace mu::engraving

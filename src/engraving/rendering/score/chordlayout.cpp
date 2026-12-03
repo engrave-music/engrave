@@ -1705,11 +1705,6 @@ void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, co
         return;
     }
 
-    if (item->is_ui_item()) {
-        ldata->up = true;
-        return;
-    }
-
     if (has_beam) {
         ldata->up = compute_up_beam_case(item, item->beam());
         return;

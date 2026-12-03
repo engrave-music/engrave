@@ -989,37 +989,6 @@ void Score::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) 
     master_score()->set_tempo_timeline_override(std::move(timeline));
 }
 
-void Score::scan_elements_in_range(loia::FnRef<void(EngravingItem *)> func) {
-    const Fraction selection_start_tick = selection_.start_segment() ? selection_.start_segment()->tick() : Fraction(0, 1);
-    const Fraction selection_end_tick = selection_.end_segment() ? selection_.end_segment()->tick() : end_tick();
-    auto do_scan_element = [&](EngravingItem *e) {
-        if (e->tick() >= selection_start_tick && e->tick() < selection_end_tick) {
-            func(e);
-        }
-    };
-
-    System *last_system = nullptr;
-    // Inculde previous measure/system so we scan items at their end tick
-    // Filter anything else out in doScanElement
-    MeasureBase *start_mb = selection_.start_measure_base();
-    if (start_mb->prev()) {
-        start_mb = start_mb->prev();
-    }
-    for (MeasureBase *mb = start_mb; mb && mb->tick() < selection_end_tick; mb = mb->next()) {
-        mb->scan_elements(do_scan_element);
-
-        if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-            Measure *mmr = to_measure(mb)->mm_rest();
-            mmr->scan_elements(do_scan_element);
-        }
-        System *system = mb ? mb->system() : nullptr;
-        if (system && system != last_system) {
-            system->scan_elements(do_scan_element);
-            last_system = system;
-        }
-    }
-}
-
 Text *Score::get_text(TextStyleType tid) const {
     MeasureBase *m = first();
     if (m && m->is_v_box()) {
@@ -1734,9 +1703,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
 static void on_focused_item_changed([[maybe_unused]] EngravingItem *item) {}
 
 void Score::deselect(EngravingItem *el) {
-    add_refresh(el->page_bounding_rect());
     selection_.remove(el);
-    set_selection_changed(true);
     selection_.update();
 }
 
@@ -1768,7 +1735,6 @@ void Score::do_select(EngravingItem *e, SelectType type, staff_idx_t staff_idx) 
         case SelectType::RANGE: select_range(e, staff_idx); break;
         case SelectType::REPLACE: break;
     }
-    set_selection_changed(true);
 }
 
 //    staffIdx is valid, if element is of type MEASURE
@@ -1793,7 +1759,6 @@ void Score::select_single(EngravingItem *e, staff_idx_t staff_idx) {
             do_select(to_measure(e)->covering_mm_rest_or_this(), SelectType::RANGE, staff_idx);
             return;
         }
-        add_refresh(e->page_bounding_rect());
         selection_.add(e);
         is_.set_track(e->track());
         sel_state = SelState::LIST;
@@ -1835,7 +1800,6 @@ void Score::select_add(EngravingItem *e) {
             selection_.update_selected_elements();
         }
     } else if (!muse::contains(selection_.elements(), e)) {
-        add_refresh(e->page_bounding_rect());
         sel_state = SelState::LIST;
         selection_.add(e);
     }
@@ -1927,14 +1891,6 @@ static std::pair</*startStaff*/ staff_idx_t, /*endStaff*/ staff_idx_t> box_start
 
 void Score::select_range(EngravingItem *e, staff_idx_t staff_idx) {
     if (selection_.is_single()) {
-        if (!e->is_measure_base() && !e->is_note() && !e->is_chord_rest()) {
-            // Try to select similar in range
-            bool success = try_select_similar_in_range(e);
-            if (success) {
-                return;
-            }
-        }
-
         // Try to extend single selection into range selection
         bool success = try_extend_single_selection_to_range(e, staff_idx);
         if (success) {
@@ -1991,54 +1947,6 @@ void Score::select_range(EngravingItem *e, staff_idx_t staff_idx) {
 
     // Nothing worked; just select the new element
     do_select(e, SelectType::SINGLE, staff_idx);
-}
-
-bool Score::try_select_similar_in_range(EngravingItem *e) {
-    EngravingItem *selected_element = selection_.element();
-    if (!selected_element || e->type() != selected_element->type()) {
-        return false;
-    }
-
-    staff_idx_t idx1 = selected_element->staff_idx();
-    staff_idx_t idx2 = e->staff_idx();
-
-    if (idx1 == muse::nidx || idx2 == muse::nidx) {
-        return false;
-    }
-
-    if (idx2 < idx1) {
-        std::swap(idx1, idx2);
-    }
-
-    Fraction t1 = selected_element->tick();
-    Fraction t2 = e->tick();
-    if (t1 > t2) {
-        std::swap(t1, t2);
-    }
-
-    Segment *s1 = tick2segment_mm(t1, true, SegmentType::CHORD_REST);
-    Segment *s2 = tick2segment_mm(t2, true, SegmentType::CHORD_REST);
-    if (s2) {
-        s2 = s2->next1_mm(SegmentType::CHORD_REST);
-    }
-
-    if (!s1) {
-        return false;
-    }
-
-    selection_.set_range(s1, s2, idx1, idx2 + 1);
-    select_similar_in_range(e);
-    if (selected_element->track() == e->track()) {
-        // limit to this voice only
-        const std::vector<EngravingItem *> &list = selection_.elements();
-        for (EngravingItem *el : list) {
-            if (el->track() != e->track()) {
-                selection_.remove(el);
-            }
-        }
-    }
-
-    return true;
 }
 
 bool Score::try_extend_single_selection_to_range(EngravingItem *new_element, staff_idx_t staff_idx) {
@@ -2217,173 +2125,6 @@ bool Score::try_extend_range_selection_to_elem(EngravingItem *e) {
     selection_.update_selected_elements();
     selection_.set_active_track(box ? staff2track(selection_.staff_start()) : e->track());
     return true;
-}
-
-void Score::collect_match(ElementPattern *p, EngravingItem *e) {
-    if (p->type != int(ElementType::INVALID) && p->type != int(e->type())) {
-        return;
-    }
-
-    if (p->type == int(ElementType::NOTE)) {
-        if (p->subtype < 0) {
-            if (!(to_note(e)->chord()->is_grace())) {
-                return;
-            }
-        } else if ((to_note(e)->chord()->is_grace()) || (p->subtype != e->subtype())) {
-            return;
-        }
-    } else if (p->subtype_valid && p->subtype != e->subtype()) {
-        return;
-    }
-
-    if ((p->staff_start != muse::nidx) && ((p->staff_start > e->staff_idx()) || (p->staff_end <= e->staff_idx()))) {
-        return;
-    }
-
-    if (p->voice != muse::nidx && p->voice != e->voice()) {
-        return;
-    }
-
-    if (p->system) {
-        EngravingItem *ee = e;
-        do {
-            if (ee->is_system()) {
-                if (p->system != ee) {
-                    return;
-                }
-                break;
-            }
-            ee = ee->layout_parent();
-        } while (ee);
-    }
-
-    if (e->is_rest() && p->duration_ticks != Fraction(-1, 1)) {
-        const Rest *r = to_rest(e);
-        if (p->duration_ticks != r->actual_ticks()) {
-            return;
-        }
-    }
-
-    if (p->measure) {
-        auto e_measure = e->find_measure();
-        if (!e_measure && e->is_spanner_segment()) {
-            if (auto s = to_spanner_segment(e)->spanner()) {
-                if (auto se = s->start_element()) {
-                    if (auto mse = se->find_measure()) {
-                        e_measure = mse;
-                    }
-                }
-            }
-        }
-        if (p->measure != e_measure) {
-            return;
-        }
-    }
-
-    if ((p->beat.is_valid()) && (p->beat != e->beat())) {
-        return;
-    }
-
-    p->el.push_back(e);
-}
-
-void Score::collect_note_match(NotePattern *p, EngravingItem *e) {
-    if (!e->is_note()) {
-        return;
-    }
-    Note *n = to_note(e);
-    if (p->type != NoteType::INVALID && p->type != n->note_type()) {
-        return;
-    }
-    if (p->pitch != -1 && p->pitch != n->pitch()) {
-        return;
-    }
-    if (p->string != ::mu::engraving::invalid_string_index && p->string != n->string()) {
-        return;
-    }
-    if (p->tpc != Tpc::TPC_INVALID && p->tpc != n->tpc()) {
-        return;
-    }
-    if (p->notehead != NoteHeadGroup::HEAD_INVALID && p->notehead != n->head_group()) {
-        return;
-    }
-    if (p->duration_type.type() != DurationType::V_INVALID && p->duration_type != n->chord()->actual_duration_type()) {
-        return;
-    }
-    if (p->duration_ticks != Fraction(-1, 1) && p->duration_ticks != n->chord()->actual_ticks()) {
-        return;
-    }
-    if ((p->staff_start != muse::nidx) && ((p->staff_start > e->staff_idx()) || (p->staff_end <= e->staff_idx()))) {
-        return;
-    }
-    if (p->voice != muse::nidx && p->voice != e->voice()) {
-        return;
-    }
-    if (p->system && (p->system != n->chord()->segment()->system())) {
-        return;
-    }
-    if (p->measure && (p->measure != n->find_measure())) {
-        return;
-    }
-    if ((p->beat.is_valid()) && (p->beat != n->beat())) {
-        return;
-    }
-    p->el.push_back(n);
-}
-
-void Score::select_similar(EngravingItem *e, bool same_staff) {
-    Score *score = e->score();
-
-    ElementPattern pattern;
-    pattern.type = int(e->type());
-    pattern.subtype = 0;
-    pattern.subtype_valid = false;
-    if (e->is_note()) {
-        if (to_note(e)->chord()->is_grace()) {
-            pattern.subtype = -1; // hack
-        } else {
-            pattern.subtype = e->subtype();
-        }
-    } else if (e->is_hairpin_segment() || e->is_harmony()) {
-        pattern.subtype = e->subtype();
-        pattern.subtype_valid = true;
-    }
-    pattern.staff_start = same_staff ? e->staff_idx() : muse::nidx;
-    pattern.staff_end = same_staff ? e->staff_idx() + 1 : muse::nidx;
-    pattern.voice = muse::nidx;
-
-    score->scan_elements([&](EngravingItem *item) { collect_match(&pattern, item); });
-
-    score->select(0, SelectType::SINGLE, 0);
-    score->select(pattern.el, SelectType::ADD, 0);
-}
-
-void Score::select_similar_in_range(EngravingItem *e) {
-    Score *score = e->score();
-
-    ElementPattern pattern;
-    pattern.type = int(e->type());
-    pattern.subtype = 0;
-    pattern.subtype_valid = false;
-    if (e->is_note()) {
-        if (to_note(e)->chord()->is_grace()) {
-            pattern.subtype = -1; //hack
-        } else {
-            pattern.subtype = e->subtype();
-        }
-        pattern.subtype_valid = true;
-    } else if (e->is_hairpin_segment() || e->is_harmony()) {
-        pattern.subtype = e->subtype();
-        pattern.subtype_valid = true;
-    }
-    pattern.staff_start = selection().staff_start();
-    pattern.staff_end = selection().staff_end();
-    pattern.voice = muse::nidx;
-
-    score->scan_elements_in_range([&](EngravingItem *item) { collect_match(&pattern, item); });
-
-    score->select(0, SelectType::SINGLE, 0);
-    score->select(pattern.el, SelectType::ADD, 0);
 }
 
 ScoreOrder Score::score_order() const {
@@ -3141,11 +2882,6 @@ TranslatableString Score::get_text_style_user_name(TextStyleType tid) const {
 }
 
 String Score::name() const { return excerpt_ ? excerpt_->name() : String(); }
-
-void Score::add_refresh(const RectF &r) {
-    update_state_.refresh.unite(r);
-    cmd_state().set_update_mode(UpdateMode::UPDATE);
-}
 
 //
 //  Return index for the staff in the score.

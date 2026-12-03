@@ -192,8 +192,6 @@ void EditNote::change_accidental(Score *score, Note *note, AccidentalType accide
         }
         change_accidental2(ln, pitch, tpc);
     }
-    score->set_play_note(true);
-    score->set_selection_changed(true);
 }
 
 void EditNote::undo_change_pitch(Score *score, Note *note, int pitch, int tpc1, int tpc2) {

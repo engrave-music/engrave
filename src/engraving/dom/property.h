@@ -164,7 +164,6 @@ enum class Pid : short {
     LOCK_ASPECT_RATIO,
     SIZE_IS_SPATIUM,
     TEXT,
-    HTML_TEXT,
     USER_MODIFIED,
     BEAM_POS,
     BEAM_MODE,
@@ -207,7 +206,6 @@ enum class Pid : short {
     DYNAMIC_TYPE,
 
     SINGLE_NOTE_DYNAMICS,
-    CHANGE_METHOD,
     PLACEMENT,                 // Goes with P_TYPE::PLACEMENT
     HPLACEMENT,                // Goes with P_TYPE::HPLACEMENT
     MMREST_RANGE_BRACKET_TYPE, // The brackets used arond the measure numbers indicating the range covered by the mmrest
@@ -253,10 +251,8 @@ enum class Pid : short {
     SPANNER_TRACK2,
     OFFSET2,
     BREAK_MMR,
-    MMREST_NUMBER_POS,
     MMREST_NUMBER_OFFSET,
     MMREST_NUMBER_VISIBLE,
-    MEASURE_REPEAT_NUMBER_POS,
     MEASURE_REPEAT_NUMBER_OFFSET,
     REPEAT_COUNT,
 
@@ -334,7 +330,6 @@ enum class Pid : short {
     BRACKET_SPAN,
 
     BRACKET_COLUMN,
-    INAME_LAYOUT_POSITION,
 
     GROUP_BRACKET_SHOW_TEXT,
     GROUP_BRACKET_SHOW_BRACKET,
@@ -409,7 +404,6 @@ enum class Pid : short {
     NOTELINE_PLACEMENT,
 
     AVOID_BARLINES, // meant for Dynamics
-    DYNAMICS_SIZE,
     CENTER_ON_NOTEHEAD,
     ANCHOR_TO_END_OF_PREVIOUS,
 
@@ -437,7 +431,6 @@ enum class Pid : short {
     CLEF_TO_BARLINE_POS,
     KEY_CONCERT,
     KEY,
-    ACTION, // for ActionIcon
     MIN_DISTANCE,
 
     ARPEGGIO_TYPE,
@@ -508,7 +501,6 @@ enum class Pid : short {
     SCORE_FONT,
     SYMBOLS_SIZE,
     SYMBOL_ANGLE,
-    TEXT_ANGLE,
 
     APPLY_TO_ALL_STAVES,
 

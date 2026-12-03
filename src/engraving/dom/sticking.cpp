@@ -43,7 +43,7 @@ static const ElementStyle sticking_style{
 //---------------------------------------------------------
 
 Sticking::Sticking(DummyParentOr<Segment> parent)
-    : TextBase(ElementType::STICKING, parent, TextStyleType::STICKING, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::STICKING, parent, TextStyleType::STICKING, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::sticking_style);
 }
 

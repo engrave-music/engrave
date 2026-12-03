@@ -58,8 +58,8 @@ public:
 
     staff_idx_t v_staff_idx() const override { return staff_idx() + staff_move_; }
 
-    virtual double min_shoulder_height() const;
-    virtual double max_shoulder_height() const;
+    double min_shoulder_height() const;
+    double max_shoulder_height() const;
     double end_width() const override;
     double mid_width() const override;
     double dotted_width() const override;
@@ -95,11 +95,11 @@ public:
 
     Anchor anchor() const override { return Anchor::NOTE; }
 
-    virtual ~Tie() {}
+    ~Tie() override = default;
 
     virtual Note *start_note() const;
     virtual void set_start_note(Note *note);
-    virtual Note *end_note() const;
+    Note *end_note() const;
 
     virtual void set_end_note(Note *note) { set_end_element((EngravingItem *) note); }
 
@@ -107,7 +107,7 @@ public:
 
     void set_is_inside(bool val) { is_inside_ = val; }
 
-    virtual bool is_outer_tie_of_chord(Grip start_or_end) const;
+    bool is_outer_tie_of_chord(Grip start_or_end) const;
     bool has_tied_second_inside() const;
     bool is_cross_staff() const;
 

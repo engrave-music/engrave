@@ -55,8 +55,7 @@ static const PitchValues release_down_curve = {PitchValue(0, 150), PitchValue(60
 //   TremoloBar
 //---------------------------------------------------------
 
-TremoloBar::TremoloBar(DummyParentOr<EngravingItem> parent)
-    : EngravingItem(ElementType::TREMOLOBAR, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+TremoloBar::TremoloBar(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::TREMOLOBAR, parent, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::tremolo_bar_style);
 }
 

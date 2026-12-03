@@ -167,8 +167,6 @@ ByteArray MscReader::read_chord_list_file() const {
     return file_data(u"chordlist.xml");
 }
 
-ByteArray MscReader::read_thumbnail_file() const { return file_data(u"Thumbnails/thumbnail.png"); }
-
 ByteArray MscReader::read_image_file(const String &file_name) const { return file_data(u"Pictures/" + file_name); }
 
 std::vector<String> MscReader::image_file_names() const {
@@ -185,14 +183,6 @@ std::vector<String> MscReader::image_file_names() const {
         }
     }
     return names;
-}
-
-ByteArray MscReader::read_audio_settings_json_file(const muse::io::PathT &path_prefix) const {
-    return file_data(path_prefix.to_string() + u"audiosettings.json");
-}
-
-ByteArray MscReader::read_view_settings_json_file(const muse::io::PathT &path_prefix) const {
-    return file_data(path_prefix.to_string() + u"viewsettings.json");
 }
 
 muse::ByteArray MscReader::read_automation_json_file() const {

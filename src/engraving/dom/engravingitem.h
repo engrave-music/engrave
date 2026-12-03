@@ -77,9 +77,7 @@ struct StaffType;
 
 enum class ElementFlag {
     NOTHING = 0x00000000,
-    DROP_TARGET = 0x00000001,
     NOT_SELECTABLE = 0x00000002,
-    MOVABLE = 0x00000004,
     COMPOSITION = 0x00000008, // true if element is part of another element
     ON_STAFF = 0x00000010,
     SELECTED = 0x00000020,
@@ -389,7 +387,7 @@ public:
     //!     For example: notes->chord, chords->beam, etc.
     virtual EngravingItem *element_base() const { return const_cast<EngravingItem *>(this); }
 
-    virtual bool is_engraving_item() const override { return true; }
+    bool is_engraving_item() const override { return true; }
 
     double spatium() const;
     double default_spatium() const;
@@ -529,7 +527,7 @@ public:
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
     virtual bool collect_for_drawing() const;
 
-    virtual void reset() override; // reset all properties & position to default
+    void reset() override; // reset all properties & position to default
 
     double mag_s() const;
 
@@ -556,15 +554,9 @@ public:
 
     void set_selectable(bool val) { set_flag(ElementFlag::NOT_SELECTABLE, !val); }
 
-    bool drop_target() const { return flag(ElementFlag::DROP_TARGET); }
-
-    void set_drop_target(bool v) const { set_flag(ElementFlag::DROP_TARGET, v); }
-
     bool composition() const { return flag(ElementFlag::COMPOSITION); }
 
     void set_composition(bool v) const { set_flag(ElementFlag::COMPOSITION, v); }
-
-    virtual bool is_movable() const { return flag(ElementFlag::MOVABLE); }
 
     bool enabled() const { return flag(ElementFlag::ENABLED); }
 
@@ -607,8 +599,6 @@ public:
     bool concert_pitch() const;
     virtual EngravingItem *next_element();         // selects the next score element, (notes, rests etc. as well as articulation etc.)
     virtual EngravingItem *next_segment_element(); //< Used for navigation
-
-    virtual String format_bars_and_beats() const;
 
     virtual void trigger_layout() const;
     void trigger_layout_all() const;

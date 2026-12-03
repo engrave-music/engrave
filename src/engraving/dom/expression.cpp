@@ -37,7 +37,7 @@ static const ElementStyle expression_style{
 };
 
 Expression::Expression(DummyParentOr<Segment> parent)
-    : TextBase(ElementType::EXPRESSION, parent, TextStyleType::EXPRESSION, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : TextBase(ElementType::EXPRESSION, parent, TextStyleType::EXPRESSION, ElementFlag::ON_STAFF) {
     init_element_style(&::mu::engraving::expression_style);
 }
 

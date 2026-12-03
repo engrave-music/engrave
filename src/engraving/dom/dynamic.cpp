@@ -96,8 +96,7 @@ static const ElementStyle dynamics_style{
     {Sid::CENTER_ON_NOTEHEAD, Pid::CENTER_ON_NOTEHEAD},
 };
 
-Dynamic::Dynamic(DummyParentOr<Segment> parent)
-    : TextBase(ElementType::DYNAMIC, parent, TextStyleType::DYNAMICS, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+Dynamic::Dynamic(DummyParentOr<Segment> parent) : TextBase(ElementType::DYNAMIC, parent, TextStyleType::DYNAMICS, ElementFlag::ON_STAFF) {
     velocity_ = -1;
     dynamic_type_ = DynamicType::OTHER;
     change_in_velocity_ = 128;

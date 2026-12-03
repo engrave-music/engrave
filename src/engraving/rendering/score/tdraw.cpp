@@ -851,7 +851,7 @@ void TDraw::draw(const Box *item, Painter *painter, const PaintOptions &opt) {
 
     const Box::LayoutData *ldata = item->ldata();
 
-    const bool show_highlighted_frame = item->selected() || item->drop_target();
+    const bool show_highlighted_frame = item->selected();
     const bool show_frame = show_highlighted_frame || (item->score() ? item->score()->show_frames() : false);
 
     if (show_frame) {

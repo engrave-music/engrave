@@ -153,8 +153,7 @@ static DiagramInfo resolve_diagram(const std::vector<DiagramInfo> &diagrams) {
     return result;
 }
 
-FretDiagram::FretDiagram(DummyParentOr<Segment> parent)
-    : EngravingItem(ElementType::FRET_DIAGRAM, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+FretDiagram::FretDiagram(DummyParentOr<Segment> parent) : EngravingItem(ElementType::FRET_DIAGRAM, parent, ElementFlag::ON_STAFF) {
     init_default_values();
 
     init_element_style(&::mu::engraving::fret_style);

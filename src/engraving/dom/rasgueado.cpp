@@ -64,8 +64,7 @@ static const ElementStyle rasgueado_style{
     {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
 };
 
-RasgueadoSegment::RasgueadoSegment(Rasgueado *sp)
-    : TextLineBaseSegment(ElementType::RASGUEADO_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+RasgueadoSegment::RasgueadoSegment(Rasgueado *sp) : TextLineBaseSegment(ElementType::RASGUEADO_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }

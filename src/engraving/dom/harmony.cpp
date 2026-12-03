@@ -296,8 +296,7 @@ const ElementStyle chord_symbol_style{
 //   Harmony
 //---------------------------------------------------------
 
-Harmony::Harmony(EngravingObject *parent)
-    : TextBase(ElementType::HARMONY, parent, TextStyleType::HARMONY_A, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+Harmony::Harmony(EngravingObject *parent) : TextBase(ElementType::HARMONY, parent, TextStyleType::HARMONY_A, ElementFlag::ON_STAFF) {
     assert(!parent || parent->is_segment() || parent->is_fret_diagram() || parent->is_type(ElementType::DUMMY));
 
     root_case_ = NoteCaseType::CAPITAL;

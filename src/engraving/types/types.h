@@ -1323,17 +1323,6 @@ struct CapoParams {
     bool active = false;
 };
 
-struct PartAudioSettingsCompat {
-    InstrumentTrackId instrument_id;
-    bool mute = false;
-    bool solo = false;
-    int velocity = 127;
-};
-
-struct SettingsCompat {
-    muse::BTreeMap<muse::ID /*partid*/, PartAudioSettingsCompat> audio_settings;
-};
-
 struct MeasureBeat {
     int measure_index = 0;
     int max_measure_index = 0;
@@ -1363,54 +1352,6 @@ enum class LayoutFlag : unsigned char {
 typedef muse::Flags<LayoutFlag> LayoutFlags;
 
 enum class LoopBoundaryType : signed char { UNKNOWN = -1, LOOP_IN = 0, LOOP_OUT = 1 };
-
-enum class ActionIconType : signed char {
-    UNDEFINED = -1,
-
-    ACCIACCATURA,
-    APPOGGIATURA,
-    GRACE4,
-    GRACE16,
-    GRACE32,
-    GRACE8_AFTER,
-    GRACE16_AFTER,
-    GRACE32_AFTER,
-
-    BEAM_AUTO,
-    BEAM_NONE,
-    BEAM_BREAK_LEFT,
-    BEAM_BREAK_INNER_8TH,
-    BEAM_BREAK_INNER_16TH,
-    BEAM_JOIN,
-
-    BEAM_FEATHERED_DECELERATE,
-    BEAM_FEATHERED_ACCELERATE,
-
-    VFRAME,
-    HFRAME,
-    TFRAME,
-    FFRAME,
-    STAFF_TYPE_CHANGE,
-    MEASURE,
-
-    PARENTHESES,
-    BRACKETS,
-
-    STANDARD_BEND,
-    PRE_BEND,
-    GRACE_NOTE_BEND,
-    SLIGHT_BEND,
-
-    DIVE,
-    PRE_DIVE,
-    DIP,
-    SCOOP,
-
-    NOTE_ANCHORED_LINE,
-
-    SYSTEM_LOCK,
-    PAGE_LOCK
-};
 
 enum class TupletNumberType : unsigned char { SHOW_NUMBER, SHOW_RELATION, NO_TEXT };
 

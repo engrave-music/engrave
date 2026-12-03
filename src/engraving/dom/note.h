@@ -140,7 +140,7 @@ public:
 
     Note &operator=(const Note &) = delete;
 
-    virtual Note *clone() const override { return new Note(*this, false); }
+    Note *clone() const override { return new Note(*this, false); }
 
     Chord *chord() const { return (Chord *) ownership_parent(); }
 
@@ -428,10 +428,6 @@ public:
     PropertyValue property_default(Pid) const override;
     void style_changed() override;
 
-    bool mark() const { return mark_; }
-
-    void set_mark(bool v) const { mark_ = v; }
-
     void set_score(Score *s) override;
 
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType, int tpc, Key key, NoteHeadScheme scheme);
@@ -579,9 +575,8 @@ private:
     bool fret_conflict_ = false; // used by TAB staves to mark a fretting conflict:
                                  // two or more notes on the same string
     bool is_small_ = false;
-    bool play_ = true;          // note is not played if false
-    mutable bool mark_ = false; // for use in sequencer
-    bool fixed_ = false;        // for slash notation
+    bool play_ = true;   // note is not played if false
+    bool fixed_ = false; // for slash notation
 
     bool override_bend_visibility_rules_ = false;
 

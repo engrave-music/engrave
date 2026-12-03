@@ -248,7 +248,7 @@ struct TRead {
     static void read(Hook *h, XmlReader &xml, ReadContext &ctx);
 
     static void read(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part);
-    static void read(InstrChannel *item, XmlReader &e, ReadContext &ctx, Part *part, const InstrumentTrackId &instr_id);
+    static void read(InstrChannel *item, XmlReader &e, Part *part);
     static void read(InstrumentChange *c, XmlReader &xml, ReadContext &ctx);
 
     static void read(KeyList *item, XmlReader &xml, ReadContext &ctx);

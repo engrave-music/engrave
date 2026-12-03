@@ -143,17 +143,7 @@ void MscWriter::add_excerpt_file(const String &excerpt_file_name, const ByteArra
 
 void MscWriter::write_chord_list_file(const ByteArray &data) { add_file_data(u"chordlist.xml", data); }
 
-void MscWriter::write_thumbnail_file(const ByteArray &data) { add_file_data(u"Thumbnails/thumbnail.png", data); }
-
 void MscWriter::add_image_file(const String &file_name, const ByteArray &data) { add_file_data(u"Pictures/" + file_name, data); }
-
-void MscWriter::write_audio_settings_json_file(const ByteArray &data, const muse::io::PathT &path_prefix) {
-    add_file_data(path_prefix.to_string() + u"audiosettings.json", data);
-}
-
-void MscWriter::write_view_settings_json_file(const ByteArray &data, const muse::io::PathT &path_prefix) {
-    add_file_data(path_prefix.to_string() + u"viewsettings.json", data);
-}
 
 void MscWriter::write_automation_json_file(const muse::ByteArray &data) { add_file_data(u"automation.json", data); }
 

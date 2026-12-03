@@ -42,8 +42,6 @@ public:
         ld_field<PointF> pos_relative_to_note = {"[LaissezVibSegment] posRelativeToNote", PointF()};
     };
     DECLARE_LAYOUTDATA_METHODS(LaissezVibSegment)
-private:
-    String format_bars_and_beats() const override;
 };
 
 struct LaissezVib : Tie {

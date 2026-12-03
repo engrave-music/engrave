@@ -238,7 +238,7 @@ AccidentalVal sym2accidental_val(SymId id) {
 //   Accidental
 //---------------------------------------------------------
 
-Accidental::Accidental(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::ACCIDENTAL, parent, ElementFlag::MOVABLE) {}
+Accidental::Accidental(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::ACCIDENTAL, parent, ElementFlag::NOTHING) {}
 
 Note *Accidental::note() const {
     EngravingObject *owner = ownership_parent();
@@ -429,9 +429,5 @@ bool Accidental::set_property(Pid property_id, const PropertyValue &v) {
     trigger_layout();
     return true;
 }
-
-//---------------------------------------------------------
-//   accessibleInfo
-//---------------------------------------------------------
 
 } // namespace mu::engraving

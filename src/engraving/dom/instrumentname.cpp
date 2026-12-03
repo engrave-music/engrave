@@ -53,7 +53,6 @@ static const ElementStyle short_instrument_style{};
 
 InstrumentName::InstrumentName(DummyParentOr<System> s)
     : TextBase(ElementType::INSTRUMENT_NAME, s, TextStyleType::INSTRUMENT_LONG, ElementFlag::NOTHING) {
-    set_flag(ElementFlag::MOVABLE, false);
     set_instrument_name_type(InstrumentNameType::LONG);
 }
 

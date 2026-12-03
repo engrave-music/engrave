@@ -729,8 +729,7 @@ String TextBlock::text(int col1, int len, const TextBase *t, bool with_format) c
     return s;
 }
 
-TextBase::TextBase(const ElementType &type, EngravingObject *parent, TextStyleType tid, ElementFlags f)
-    : EngravingItem(type, parent, f | ElementFlag::MOVABLE) {
+TextBase::TextBase(const ElementType &type, EngravingObject *parent, TextStyleType tid, ElementFlags f) : EngravingItem(type, parent, f) {
     text_line_spacing_ = 1.0;
     text_style_type_ = tid;
     bg_color_ = Color::transparent;

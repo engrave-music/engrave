@@ -84,8 +84,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid property_id) const override;
 
-    bool is_movable() const override { return true; }
-
     muse::draw::PainterPath base_path(double stretch = 0) const;
 
     const muse::draw::PainterPath &path() const { return path_; }

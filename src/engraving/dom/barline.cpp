@@ -76,9 +76,7 @@ String BarLine::translated_user_type_name(BarLineType t) {
     return String();
 }
 
-BarLine::BarLine(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BAR_LINE, parent) {
-    set_height(4 * spatium()); // for use in palettes
-}
+BarLine::BarLine(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BAR_LINE, parent) {}
 
 BarLine::BarLine(const BarLine &bl) : EngravingItem(bl) {
     span_staff_ = bl.span_staff_;

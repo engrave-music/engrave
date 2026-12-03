@@ -65,7 +65,7 @@ static const ElementStyle note_line_style{
     {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
 };
 
-NoteLineSegment::NoteLineSegment(NoteLine *sp) : TextLineBaseSegment(ElementType::NOTELINE_SEGMENT, sp, ElementFlag::MOVABLE) {
+NoteLineSegment::NoteLineSegment(NoteLine *sp) : TextLineBaseSegment(ElementType::NOTELINE_SEGMENT, sp, ElementFlag::NOTHING) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
@@ -78,7 +78,7 @@ EngravingObject *NoteLineSegment::property_delegate(Pid pid) const {
     return TextLineBaseSegment::property_delegate(pid);
 }
 
-NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::MOVABLE) {
+NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::note_line_style);
 
     static const std::array<Pid, 18> properties_to_initialise{Pid::BEGIN_TEXT,

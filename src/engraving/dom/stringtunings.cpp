@@ -43,7 +43,7 @@ static const ElementStyle string_tunings_style{
 };
 
 StringTunings::StringTunings(DummyParentOr<Segment> parent, TextStyleType text_style_type)
-    : StaffTextBase(ElementType::STRING_TUNINGS, parent, text_style_type, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+    : StaffTextBase(ElementType::STRING_TUNINGS, parent, text_style_type, ElementFlag::ON_STAFF) {
     init_element_style(&::string_tunings_style);
 }
 

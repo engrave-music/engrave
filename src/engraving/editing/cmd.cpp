@@ -240,10 +240,6 @@ void MasterScore::update(bool reset_cmd_state, NormalizeMode mode) {
         update_ticks_and_time_sig_map();
     }
 
-    for (Score *s : score_list()) {
-        s->clear_refresh_rect();
-    }
-
     if (reset_cmd_state) {
         cmd_state_.reset();
     }
@@ -629,7 +625,6 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
             if (add_tie) {
                 undo_add_element(add_tie);
             }
-            set_play_note(true);
             segment = ncr->segment();
             tick += ncr->actual_ticks();
 

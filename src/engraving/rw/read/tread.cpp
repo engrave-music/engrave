@@ -935,13 +935,6 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
 }
 
 bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part, bool *custom_drumset) {
-    PartAudioSettingsCompat part_audio_setting;
-    InstrumentTrackId track_id;
-    if (part && part->score()) {
-        track_id = {part->score()->parts().size() + 1, item->id()}; //part is not assigned to score, _id field is not correct
-    }
-    part_audio_setting.instrument_id = track_id;
-
     const AsciiStringView tag(e.name());
     if (tag == "soundId") {
         item->set_sound_id(e.read_text());
@@ -1012,7 +1005,7 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
         item->add_midi_articulation(a);
     } else if (tag == "Channel" || tag == "channel") {
         auto channel = std::make_unique<InstrChannel>();
-        read(channel.get(), e, ctx, part, track_id);
+        read(channel.get(), e, part);
         item->append_channel(std::move(channel));
     } else if (tag == "clef") { // sets both transposing and concert clef
         int idx = e.int_attribute("staff", 1) - 1;
@@ -1033,7 +1026,7 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
     return true;
 }
 
-void TRead::read(InstrChannel *item, XmlReader &e, ReadContext &ctx, Part *part, const InstrumentTrackId &instr_id) {
+void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
     item->set_notify_about_changed_enabled(false);
 
     // synti = 0;
@@ -1044,8 +1037,6 @@ void TRead::read(InstrChannel *item, XmlReader &e, ReadContext &ctx, Part *part,
 
     int midi_port = -1;
     int midi_channel = -1;
-    PartAudioSettingsCompat part_audio_setting;
-    part_audio_setting.instrument_id = instr_id;
 
     while (e.read_next_start_element()) {
         const AsciiStringView tag(e.name());
@@ -1090,10 +1081,8 @@ void TRead::read(InstrChannel *item, XmlReader &e, ReadContext &ctx, Part *part,
             item->set_synti(e.read_text());
         } else if (tag == "color") {
             item->set_color(e.read_int());
-        } else if (tag == "mute") {
-            part_audio_setting.mute = e.read_int();
-        } else if (tag == "solo") {
-            part_audio_setting.solo = e.read_int();
+        } else if (tag == "mute" || tag == "solo") {
+            e.skip_current_element();
         } else if (tag == "midiPort") {
             midi_port = e.read_int();
         } else if (tag == "midiChannel") {
@@ -1104,8 +1093,6 @@ void TRead::read(InstrChannel *item, XmlReader &e, ReadContext &ctx, Part *part,
     }
 
     item->set_must_update_init(true);
-
-    ctx.add_part_audio_setting_compat(part_audio_setting);
 
     item->set_notify_about_changed_enabled(true);
 

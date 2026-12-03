@@ -174,7 +174,6 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
     user_stretch_ = 1.0;
     break_multi_measure_rest_ = false;
     mm_rest_count_ = 0;
-    set_flag(ElementFlag::MOVABLE, false);
 }
 
 Measure::Measure(const Measure &m) : MeasureBase(m) {

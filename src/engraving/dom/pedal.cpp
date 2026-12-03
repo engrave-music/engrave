@@ -82,7 +82,7 @@ static const ElementStyle pedal_style{
 const String Pedal::pedal_symbol = u"<sym>keyboardPedalPed</sym>";
 const String Pedal::star_symbol = u"<sym>keyboardPedalUp</sym>";
 
-PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, ElementFlag::MOVABLE | ElementFlag::ON_STAFF) {
+PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }

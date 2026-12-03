@@ -36,8 +36,7 @@ static const ElementStyle annotation_style{
 };
 
 PlayTechAnnotation::PlayTechAnnotation(DummyParentOr<Segment> parent, PlayingTechniqueType technique_type, TextStyleType tid)
-    : StaffTextBase(ElementType::PLAYTECH_ANNOTATION, parent, tid, ElementFlag::MOVABLE | ElementFlag::ON_STAFF),
-      technique_type_(technique_type) {
+    : StaffTextBase(ElementType::PLAYTECH_ANNOTATION, parent, tid, ElementFlag::ON_STAFF), technique_type_(technique_type) {
     init_element_style(&::annotation_style);
 }
 

@@ -584,7 +584,6 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                 nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
                 nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
                 nsig->set_selected(false);
-                nsig->set_drop_target(false);
             }
         }
     } else {
@@ -662,7 +661,6 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                     nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
                     nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
                     nsig->set_selected(false);
-                    nsig->set_drop_target(false); // DEBUG
                 }
 
                 if (lscore->is_master()) {
