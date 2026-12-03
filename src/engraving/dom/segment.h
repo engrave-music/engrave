@@ -109,9 +109,6 @@ struct Segment final : EngravingItem {
 private:
     DECLARE_CLASSOF(ElementType::SEGMENT)
 
-protected:
-    EngravingItem *get_element(staff_idx_t staff) const; //??
-
 public:
 
     ~Segment();
@@ -146,7 +143,6 @@ public:
     Segment *next1() const;
     Segment *next1enabled() const;
     Segment *next1_mm() const;
-    Segment *next1_m_menabled() const;
     Segment *next1(SegmentType) const;
     Segment *next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *next1_with_elems_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
@@ -157,7 +153,6 @@ public:
     Segment *prev1_with_elems_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *prev1enabled() const;
     Segment *prev1_mm() const;
-    Segment *prev1_m_menabled() const;
     Segment *prev1(SegmentType) const;
     Segment *prev1_mm(SegmentType) const;
 
@@ -351,22 +346,8 @@ public:
     bool operator<(const Segment &) const;
     bool operator>(const Segment &) const;
 
-    EngravingItem *first_in_next_segments(staff_idx_t active_staff) const;
-    EngravingItem *first_element_for_navigation(staff_idx_t staff) const; //<  These methods are used for navigation
-    EngravingItem *last_element_for_navigation(staff_idx_t staff) const;  //<  for next-element and prev-element
     EngravingItem *first_element_of_segment(staff_idx_t active_staff) const;
     EngravingItem *next_element_of_segment(EngravingItem *e, staff_idx_t active_staff) const;
-
-    EngravingItem *last_element_of_segment(staff_idx_t active_staff) const;
-    EngravingItem *next_annotation(EngravingItem *e) const;
-    EngravingItem *prev_annotation(EngravingItem *e) const;
-    EngravingItem *first_annotation(staff_idx_t active_staff) const;
-    EngravingItem *last_annotation(staff_idx_t active_staff) const;
-    Spanner *first_spanner(staff_idx_t active_staff) const;
-    Spanner *last_spanner(staff_idx_t active_staff) const;
-    bool not_chord_rest_type() const;
-    using EngravingItem::next_element;
-    EngravingItem *next_element(staff_idx_t active_staff);
 
     EngravingItem *first_element(staff_idx_t staff_idx) const;
 

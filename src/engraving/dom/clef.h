@@ -136,8 +136,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid id) const override;
 
-    EngravingItem *next_segment_element() override;
-
     void clear();
 
     void change_clef_to_barline_pos(ClefToBarlinePosition new_pos);

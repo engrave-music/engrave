@@ -117,8 +117,6 @@ public:
 
     PointF staff_offset() const override;
 
-    EngravingItem *next_segment_element() override;
-
     void init_element_style(const ElementStyle *) override;
     void style_changed() override;
     Sid get_property_style(Pid id) const override;

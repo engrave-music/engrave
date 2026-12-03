@@ -419,8 +419,6 @@ public:
     ChordRest *last_chord_rest(track_idx_t track) const;
     ChordRest *first_chord_rest(track_idx_t track) const;
 
-    EngravingItem *next_element_staff(staff_idx_t staff, EngravingItem *from_item = nullptr);
-
     double first_note_rest_segment_x(bool leading = false) const;
     double ending_x_for_open_ended_lines() const;
 

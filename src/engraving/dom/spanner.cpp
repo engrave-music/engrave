@@ -21,7 +21,6 @@
  */
 #include "spanner.h"
 
-#include "../editing/navigation.h"
 #include "anchors.h"
 #include "chord.h"
 #include "chordrest.h"
@@ -222,8 +221,6 @@ void SpannerSegment::set_z(int val) {
     }
     EngravingItem::set_z(val);
 }
-
-EngravingItem *SpannerSegment::next_segment_element() { return spanner()->next_segment_element(); }
 
 void SpannerSegment::trigger_layout() const {
     if (Spanner *sp = spanner()) {
@@ -918,73 +915,6 @@ void Spanner::set_end_element(EngravingItem *e) {
     }
 #endif
     end_element_ = e;
-}
-
-Spanner *Spanner::next_spanner(EngravingItem *e, staff_idx_t active_staff) {
-    const auto mmap = score()->spanner();
-    auto range = mmap.equal_range(tick().ticks());
-    if (range.first != range.second) { // range not empty
-        for (auto i = range.first; i != range.second; ++i) {
-            if (i->second == e) {
-                while (i != range.second) {
-                    ++i;
-                    if (i == range.second) {
-                        return nullptr;
-                    }
-                    Spanner *s = i->second;
-                    EngravingItem *st = s->start_element();
-                    if (!st) {
-                        continue;
-                    }
-                    if (s->start_segment() == to_spanner(e)->start_segment()) {
-                        if (st->staff_idx() == active_staff) {
-                            return s;
-                        } else if (st->is_measure() && active_staff == 0) {
-                            return s;
-                        }
-                    }
-                }
-                break;
-            }
-        }
-    }
-    return nullptr;
-}
-
-Spanner *Spanner::prev_spanner(EngravingItem *e, staff_idx_t active_staff) {
-    const auto mmap = score()->spanner();
-    auto range = mmap.equal_range(tick().ticks());
-    if (range.first != range.second) { // range not empty
-        for (auto i = range.first; i != range.second; ++i) {
-            if (i->second == e) {
-                if (i == range.first) {
-                    return nullptr;
-                }
-                while (i != range.first) {
-                    --i;
-                    Spanner *s = i->second;
-                    EngravingItem *st = s->start_element();
-                    if (s->start_segment() == to_spanner(e)->start_segment()) {
-                        if (st->staff_idx() == active_staff) {
-                            return s;
-                        } else if (st->is_measure() && active_staff == 0) {
-                            return s;
-                        }
-                    }
-                }
-                break;
-            }
-        }
-    }
-    return nullptr;
-}
-
-EngravingItem *Spanner::next_segment_element() {
-    Segment *s = start_segment();
-    if (s) {
-        return s->first_element_for_navigation(staff_idx());
-    }
-    return Navigation::last_element(score());
 }
 
 void Spanner::set_tick(const Fraction &v) {

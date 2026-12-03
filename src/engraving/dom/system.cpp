@@ -27,7 +27,6 @@
 
 #include "system.h"
 
-#include "../editing/navigation.h"
 #include "beam.h"
 #include "box.h"
 #include "bracket.h"
@@ -606,17 +605,6 @@ SysStaff *System::staff(size_t staff_idx) const {
     }
 
     return nullptr;
-}
-
-EngravingItem *System::next_segment_element() {
-    Measure *m = first_measure();
-    if (m) {
-        Segment *first_seg = m->segments().first();
-        if (first_seg) {
-            return first_seg->element(0);
-        }
-    }
-    return Navigation::last_element(score());
 }
 
 staff_idx_t System::first_visible_sys_staff() const {

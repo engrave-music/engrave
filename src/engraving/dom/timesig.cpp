@@ -173,8 +173,6 @@ PointF TimeSig::staff_offset() const {
     return PointF(0.0, y_offset);
 }
 
-EngravingItem *TimeSig::next_segment_element() { return segment()->first_in_next_segments(staff_idx()); }
-
 int TimeSig::subtype() const {
     size_t h1 = std::hash<int>{}(numerator());
     size_t h2 = std::hash<int>{}(denominator());

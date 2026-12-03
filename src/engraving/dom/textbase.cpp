@@ -55,164 +55,52 @@ namespace mu::engraving {
 static const char *fallback_symbol_font = "Bravura";
 static const char *fallback_symboltext_font = "Bravura Text";
 
-/// return true if (r1,c1) is at or before (r2,c2)
-
-bool TextBase::is_sorted(size_t r1, size_t c1, size_t r2, size_t c2) {
-    if (r1 < r2) {
-        return true;
-    }
-
-    if ((r1 == r2) && (c1 <= c2)) {
-        return true;
-    }
-
-    return false;
-}
-
-/// swap (r1,c1) with (r2,c2)
-
-void TextBase::swap(size_t &r1, size_t &c1, size_t &r2, size_t &c2) {
-    std::swap(r1, r2);
-    std::swap(c1, c2);
-}
-
-/// swap (r1,c1) with (r2,c2) if they are not sorted
-
-void TextBase::sort(size_t &r1, size_t &c1, size_t &r2, size_t &c2) {
-    if (!is_sorted(r1, c1, r2, c2)) {
-        swap(r1, c1, r2, c2);
-    }
-}
-
 const String TextBase::undefined_font_family = String(u"Undefined");
 const double TextBase::undefined_font_size = -1.0;
-
-//   operator==
 
 bool CharFormat::operator==(const CharFormat &cf) const {
     return cf.style() == style() && cf.valign() == valign() && cf.font_size() == font_size() && cf.font_family() == font_family();
 }
 
-void TextCursor::init() {
-    PropertyValue family = text_->property_default(Pid::FONT_FACE);
-    format_.set_font_family(family.value<String>());
+void TextBase::init_base_format() {
+    PropertyValue family = property_default(Pid::FONT_FACE);
+    base_format_.set_font_family(family.value<String>());
 
-    PropertyValue size = text_->property_default(Pid::FONT_SIZE);
-    format_.set_font_size(size.to_real());
+    PropertyValue size = property_default(Pid::FONT_SIZE);
+    base_format_.set_font_size(size.to_real());
 
-    PropertyValue style = text_->property_default(Pid::FONT_STYLE);
-    format_.set_style(static_cast<FontStyle>(style.to_int()));
+    PropertyValue style = property_default(Pid::FONT_STYLE);
+    base_format_.set_style(static_cast<FontStyle>(style.to_int()));
 
-    PropertyValue vertical_align = text_->property_default(Pid::TEXT_SCRIPT_ALIGN);
-    format_.set_valign(static_cast<VerticalAlignment>(vertical_align.to_int()));
+    PropertyValue vertical_align = property_default(Pid::TEXT_SCRIPT_ALIGN);
+    base_format_.set_valign(static_cast<VerticalAlignment>(vertical_align.to_int()));
 }
 
-void TextCursor::clear_selection() {
-    select_line_ = row_;
-    select_column_ = column_;
-}
-
-void TextCursor::change_selection_format(FormatId id, const FormatValue &val) {
-    TextBase::LayoutData *ldata = text_->mutldata();
-
-    size_t r1 = select_line();
-    size_t r2 = row();
-    size_t c1 = select_column();
-    size_t c2 = column();
-
-    TextBase::sort(r1, c1, r2, c2);
-
-    for (size_t row = 0; row < ldata->blocks.size(); ++row) {
-        TextBlock &t = ldata->blocks[row];
-        if (row < r1) {
-            continue;
-        }
-        if (row > r2) {
-            break;
-        }
-        if (row == r1 && r1 == r2) {
-            t.change_format(id, val, static_cast<int>(c1), static_cast<int>(c2 - c1));
-        } else if (row == r1) {
-            t.change_format(id, val, static_cast<int>(c1), static_cast<int>(t.columns() - c1));
-        } else if (row == r2) {
-            t.change_format(id, val, 0, static_cast<int>(c2));
-        } else {
-            t.change_format(id, val, 0, static_cast<int>(t.columns()));
-        }
-    }
-
-    if (editing())
-        text_->renderer()->layout_text1(text_);
-    else
-        text_->trigger_layout();
-}
-
-const CharFormat TextCursor::selected_fragments_format() const {
-    if (!text_ || (!has_selection() && editing())) {
-        return format_;
-    }
-
-    if (!editing()) {
-        const String source = text_->xml_text();
-        // Without markup every character inherits the cursor format. Avoid the
-        // editor's per-character insertion scans when reading plain source text.
-        if (!source.is_empty() && !source.contains(u"<") && !source.contains(u"&")) return format_;
+CharFormat TextBase::fragments_format() const {
+    const String source_text = xml_text();
+    if (!source_text.is_empty() && !source_text.contains(u"<") && !source_text.contains(u"&")) {
+        return base_format_;
     }
 
     // Formatting belongs to logical source runs, not measured/wrapped lines.
-    TextBase::LayoutData source;
-    const TextBase::LayoutData *ldata = editing() ? text_->ldata() : &source;
-    if (!editing()) {
-        text_->create_blocks(&source, true);
-        ldata = &source;
-    }
-    const bool selected = editing() && has_selection();
-    IF_ASSERT_FAILED(ldata) { return CharFormat(); }
-
-    if (ldata->blocks.empty()) {
-        return format_;
+    LayoutData source;
+    create_blocks(&source, true);
+    if (source.blocks.empty()) {
+        return base_format_;
     }
 
-    size_t start_row = selected ? select_line_ : 0;
-    size_t end_row = selected ? row_ : ldata->blocks.size() - 1;
-    size_t selection_start_col = selected ? select_column_ : 0;
-    size_t selection_end_col = selected ? column_ : 1; // corrected below at `endColumn
-
-    TextBase::sort(start_row, selection_start_col, end_row, selection_end_col);
-
-    const TextFragment *tf = ldata->text_block(static_cast<int>(start_row)).fragment(static_cast<int>(selection_start_col));
+    const TextFragment *tf = source.text_block(0).fragment(0);
     CharFormat result_format = tf ? tf->format : CharFormat();
 
     bool all_blocks_empty = true;
-    for (size_t row = start_row; row <= end_row; ++row) {
-        const TextBlock &block = ldata->blocks.at(row);
-
+    for (const TextBlock &block : source.blocks) {
         if (block.fragments().empty()) {
             continue;
         }
         all_blocks_empty = false;
 
-        const size_t start_column = (row == start_row) ? selection_start_col : 0;
-        const size_t end_column = (row == end_row && selected) ? selection_end_col : block.columns();
-
-        size_t column = 0;
-
-        bool is_single_fragment = block.fragments().size() == 1;
-
         for (const TextFragment &fragment : block.fragments()) {
-            const size_t frag_cols = fragment.columns();
-
-            if (!is_single_fragment) {
-                if (column + frag_cols <= start_column) {
-                    column += frag_cols;
-                    continue;
-                }
-                if (column > 0 && column >= end_column) {
-                    break;
-                }
-            }
-
-            // proper bitwise 'and' to ensure Bold/Italic/Underline/Strike only true if true for all fragments
+            // Bitwise AND keeps each style flag true only when every fragment has it.
             result_format.set_style(
                 static_cast<FontStyle>(static_cast<int>(result_format.style()) & static_cast<int>(fragment.format.style())));
 
@@ -230,8 +118,6 @@ const CharFormat TextCursor::selected_fragments_format() const {
             if (result_format.valign() != fragment.format.valign()) {
                 result_format.set_valign(VerticalAlignment::ALIGN_UNDEFINED);
             }
-
-            column += frag_cols;
         }
     }
 
@@ -240,49 +126,22 @@ const CharFormat TextCursor::selected_fragments_format() const {
     }
 
     CharFormat default_format;
-    default_format.set_style(FontStyle(text_->property_default(Pid::FONT_STYLE).value<int>()));
-    default_format.set_font_family(text_->property_default(Pid::FONT_FACE).value<String>());
-    default_format.set_font_size(text_->property_default(Pid::FONT_SIZE).to_double());
-    default_format.set_valign(VerticalAlignment(text_->property_default(Pid::TEXT_SCRIPT_ALIGN).to_int()));
+    default_format.set_style(FontStyle(property_default(Pid::FONT_STYLE).value<int>()));
+    default_format.set_font_family(property_default(Pid::FONT_FACE).value<String>());
+    default_format.set_font_size(property_default(Pid::FONT_SIZE).to_double());
+    default_format.set_valign(VerticalAlignment(property_default(Pid::TEXT_SCRIPT_ALIGN).to_int()));
 
     return default_format;
 }
 
-void TextCursor::set_format(FormatId id, FormatValue val) {
-    if (!editing()) {
-        if (text_->xml_text().is_empty()) {
-            // Construction/base formatting needs no persistent layout data.
-            format_.set_format_value(id, val);
-        } else {
-            TextBase::LayoutData source;
-            text_->create_blocks(&source, true);
-            format_.set_format_value(id, val);
-            bool changed = false;
-            for (auto &block : source.blocks) {
-                for (const auto &fragment : block.fragments()) {
-                    if (id == FormatId::FONT_FAMILY && fragment.format.font_family() == u"ScoreText") continue;
-                    changed |= fragment.format.format_value(id) != val;
-                }
-                block.change_format(id, val, 0, static_cast<int>(block.columns()));
-            }
-            // Keep authored markup (including symbol/font boundaries) for a no-op.
-            if (changed) text_->set_xml_text(text_->gen_text(&source, true));
-        }
-        clear_selection();
-        text_->trigger_layout();
-        return;
-    }
-    if (!has_selection() && format()->format_value(id) == val) return;
-    format()->set_format_value(id, val);
-    if (has_selection()) {
-        change_selection_format(id, val);
-        text()->set_text_invalid();
-    }
+void TextBase::set_format(FormatId id, const FormatValue &val) {
+    set_output_format(id, val);
+    trigger_layout();
 }
 
 TextFragment::TextFragment(const String &s) { text = s; }
 
-TextFragment::TextFragment(TextCursor *cursor, const String &s) : TextFragment(s) { format = *cursor->format(); }
+TextFragment::TextFragment(const CharFormat &f, const String &s) : format(f), text(s) {}
 
 TextFragment TextFragment::split(int column) {
     size_t idx = 0;
@@ -511,43 +370,39 @@ size_t TextBlock::columns() const {
     return col;
 }
 
-void TextBlock::insert(TextCursor *cursor, const String &s) {
+void TextBlock::insert(size_t column, const CharFormat &format, const String &s) {
     int rcol, ridx;
     remove_empty_fragment(); // since we are going to write text, we don't need an empty fragment to hold format info. if such exists, delete it
-    auto i = fragment(static_cast<int>(cursor->column()), &rcol, &ridx);
+    auto i = fragment(static_cast<int>(column), &rcol, &ridx);
     if (i != fragments_.end()) {
-        if (!(i->format == *cursor->format())) {
+        if (!(i->format == format)) {
             if (rcol == 0) {
-                fragments_.insert(i, TextFragment(cursor, s));
+                fragments_.insert(i, TextFragment(format, s));
             } else {
                 TextFragment f2 = i->split(rcol);
-                i = fragments_.insert(std::next(i), TextFragment(cursor, s));
+                i = fragments_.insert(std::next(i), TextFragment(format, s));
                 fragments_.insert(std::next(i), std::move(f2));
             }
         } else {
             i->text.insert(ridx, s);
         }
     } else {
-        append(cursor, s);
+        append(format, s);
     }
 }
 
-void TextBlock::append(TextCursor *cursor, const String &s) {
-    if (!fragments_.empty() && fragments_.back().format == *cursor->format()) {
+void TextBlock::append(const CharFormat &format, const String &s) {
+    if (!fragments_.empty() && fragments_.back().format == format) {
         fragments_.back().text.append(s);
     } else {
-        fragments_.emplace_back(cursor, s);
+        fragments_.emplace_back(format, s);
     }
 }
 
-//
-//   used to insert an empty TextFragment in TextBlocks that have none
-//   that way, the formatting information (most importantly the font size) of the line is preserved
-//
-
-void TextBlock::insert_empty_fragment_if_needed(TextCursor *cursor) {
+// Preserve per-line formatting (most importantly font size) on empty lines.
+void TextBlock::insert_empty_fragment_if_needed(const CharFormat &format) {
     if (fragments_.size() == 0 || fragments_.front().text.is_empty()) {
-        fragments_.insert(fragments_.begin(), TextFragment(cursor, u""));
+        fragments_.insert(fragments_.begin(), TextFragment(format, u""));
     }
 }
 
@@ -740,8 +595,7 @@ TextBase::TextBase(const ElementType &type, EngravingObject *parent, TextStyleTy
     padding_width_ = 0.2_sp;
     frame_round_ = 0_sp;
 
-    cursor_ = new TextCursor(this);
-    cursor_->init();
+    init_base_format();
 }
 
 TextBase::TextBase(const ElementType &type, EngravingObject *parent, ElementFlags f) : TextBase(type, parent, TextStyleType::DEFAULT, f) {}
@@ -749,12 +603,10 @@ TextBase::TextBase(const ElementType &type, EngravingObject *parent, ElementFlag
 TextBase::TextBase(const TextBase &st) : TextBase(st.type(), st) {}
 
 TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, st) {
-    cursor_ = new TextCursor(this);
-    cursor_->set_format(*(st.cursor()->format()));
+    base_format_ = st.base_format_;
     text_ = st.text_;
     text_invalid_ = st.text_invalid_;
     layout_to_parent_width_ = st.layout_to_parent_width_;
-    hex_state_ = -1;
 
     text_style_type_ = st.text_style_type_;
     text_line_spacing_ = st.text_line_spacing_;
@@ -783,7 +635,7 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
     links_ = 0;
 }
 
-TextBase::~TextBase() { delete cursor_; }
+TextBase::~TextBase() = default;
 
 Color TextBase::text_color(const rendering::PaintOptions &opt) const { return cur_color(opt); }
 
@@ -805,17 +657,16 @@ static double parse_num_property(const String &s) { return parse_string_property
 void TextBase::create_blocks() { create_blocks(mutldata()); }
 
 void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *display_text) const {
-    // Capture markup before clearing blocks: an active editor may own the latest text.
+    // Capture markup before clearing blocks in case text_invalid_ reads ldata().
     const String source = display_text ? *display_text : xml_text();
-    // reset all previous formatting information
     ldata->blocks.clear();
     ldata->blocks.emplace_back();
-    TextCursor cursor = *cursor_;
+    CharFormat format = base_format_;
     // Parsing only writes at the end of the current block.
     auto append_character = [&](char32_t code) {
         auto &block = ldata->blocks.back();
         block.remove_empty_fragment();
-        block.append(&cursor, String::from_ucs4(code == U'\t' ? U' ' : code));
+        block.append(format, String::from_ucs4(code == U'\t' ? U' ' : code));
     };
 
     int state = 0;
@@ -834,10 +685,10 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
             } else if (c == '\n') {
                 auto &block = ldata->blocks.back();
                 if (block.fragments().empty()) {
-                    block.insert_empty_fragment_if_needed(&cursor);
+                    block.insert_empty_fragment_if_needed(format);
                 }
                 block.set_eol(true);
-                ldata->blocks.emplace_back().insert_empty_fragment_if_needed(&cursor);
+                ldata->blocks.emplace_back().insert_empty_fragment_if_needed(format);
             } else {
                 if (sym_state) {
                     sym += c;
@@ -854,7 +705,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
         } else if (state == 1) {
             if (c == '>') {
                 state = 0;
-                prepare_format(token, *cursor.format());
+                prepare_format(token, format);
                 if (token == "sym") {
                     sym_state = true;
                     sym.clear();
@@ -862,7 +713,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                     sym_state = false;
                     SymId id = SymNames::sym_id_by_name(sym);
                     if (id != SymId::NO_SYM) {
-                        CharFormat fmt = *cursor.format(); // save format
+                        CharFormat fmt = format;
 
                         char32_t code = source_symbol_base + static_cast<char32_t>(id);
                         if (!source_only) {
@@ -873,9 +724,9 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                                                                   score()->engraving_fonts()->fallback_font()->sym_code(id);
                             }
                         }
-                        cursor.format()->set_font_family(u"ScoreText");
+                        format.set_font_family(u"ScoreText");
                         append_character(code);
-                        cursor.set_format(fmt); // restore format
+                        format = fmt;
                     } else {
                         LOGD("unknown symbol <%s>", muPrintable(sym));
                     }
@@ -992,39 +843,40 @@ double TextBase::line_height() const { return font_metrics().height(); }
 
 double TextBase::base_line() const { return font_metrics().ascent(); }
 
-FontStyle TextBase::font_style() const { return cursor_->format()->style(); }
+FontStyle TextBase::font_style() const { return base_format_.style(); }
 
-String TextBase::family() const { return cursor_->format()->font_family(); }
+String TextBase::family() const { return base_format_.font_family(); }
 
-double TextBase::size() const { return cursor_->format()->font_size(); }
+double TextBase::size() const { return base_format_.font_size(); }
 
 void TextBase::set_font_style(const FontStyle &val) {
-    cursor_->set_format(FormatId::BOLD, val & FontStyle::BOLD);
-    cursor_->set_format(FormatId::ITALIC, val & FontStyle::ITALIC);
-    cursor_->set_format(FormatId::UNDERLINE, val & FontStyle::UNDERLINE);
-    cursor_->set_format(FormatId::STRIKE, val & FontStyle::STRIKE);
+    set_format(FormatId::BOLD, val & FontStyle::BOLD);
+    set_format(FormatId::ITALIC, val & FontStyle::ITALIC);
+    set_format(FormatId::UNDERLINE, val & FontStyle::UNDERLINE);
+    set_format(FormatId::STRIKE, val & FontStyle::STRIKE);
 }
 
-void TextBase::set_family(const String &val) { cursor_->set_format(FormatId::FONT_FAMILY, val); }
+void TextBase::set_family(const String &val) { set_format(FormatId::FONT_FAMILY, val); }
 
-void TextBase::set_size(const double &val) { cursor_->set_format(FormatId::FONT_SIZE, val); }
+void TextBase::set_size(const double &val) { set_format(FormatId::FONT_SIZE, val); }
 
 void TextBase::set_output_format(FormatId id, const FormatValue &value) {
-    auto &text = *this;
-    if (!text.xml_text().is_empty()) {
-        TextBase::LayoutData blocks;
-        text.create_blocks(&blocks, true);
+    if (!xml_text().is_empty()) {
+        LayoutData blocks;
+        create_blocks(&blocks, true);
         bool changed = false;
         for (auto &block : blocks.blocks) {
-            for (const auto &fragment : block.fragments())
-                if (!(id == FormatId::FONT_FAMILY && fragment.format.font_family() == u"ScoreText"))
-                    changed |= fragment.format.format_value(id) != value;
+            for (const auto &fragment : block.fragments()) {
+                if (id == FormatId::FONT_FAMILY && fragment.format.font_family() == u"ScoreText") continue;
+                changed |= fragment.format.format_value(id) != value;
+            }
             block.change_format(id, value, 0, static_cast<int>(block.columns()));
         }
-        text.cursor()->format()->set_format_value(id, value);
-        if (changed) text.set_xml_text(text.gen_text(&blocks, true));
+        base_format_.set_format_value(id, value);
+        // Keep authored markup (including symbol/font boundaries) for a no-op.
+        if (changed) set_xml_text(gen_text(&blocks, true));
     } else {
-        text.cursor()->format()->set_format_value(id, value);
+        base_format_.set_format_value(id, value);
     }
 }
 
@@ -1207,7 +1059,7 @@ String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
 }
 
 void TextBase::gen_text() {
-    if (is_capo() && !cursor_->editing()) return;
+    if (is_capo()) return;
     text_ = gen_text(ldata());
     text_invalid_ = false;
 }
@@ -1264,10 +1116,10 @@ void TextBase::check_custom_formatting(const String &s) {
 
 void TextBase::reset_formatting() {
     // reset any formatting properties that can be changed per-character (doesn't change existing text)
-    cursor()->format()->set_font_family(property_default(Pid::FONT_FACE).value<String>());
-    cursor()->format()->set_font_size(property_default(Pid::FONT_SIZE).to_real());
-    cursor()->format()->set_style(static_cast<FontStyle>(property_default(Pid::FONT_STYLE).to_int()));
-    cursor()->format()->set_valign(VerticalAlignment::ALIGN_NORMAL);
+    base_format_.set_font_family(property_default(Pid::FONT_FACE).value<String>());
+    base_format_.set_font_size(property_default(Pid::FONT_SIZE).to_real());
+    base_format_.set_style(static_cast<FontStyle>(property_default(Pid::FONT_STYLE).to_int()));
+    base_format_.set_valign(VerticalAlignment::ALIGN_NORMAL);
 }
 
 /*
@@ -1282,7 +1134,7 @@ std::vector<TextFragment> TextBase::fragment_list() const {
     std::unique_ptr<TextBase> tmp_text;
     LayoutData source;
     const LayoutData *ldata = this->ldata();
-    if (is_capo() && !cursor_->editing()) {
+    if (is_capo()) {
         create_blocks(&source, true);
         ldata = &source;
     } else if (!ldata || ldata->layout_invalid) {
@@ -1293,7 +1145,7 @@ std::vector<TextFragment> TextBase::fragment_list() const {
         text = tmp_text.get();
     }
 
-    const LayoutData *tmlldata = is_capo() && !cursor_->editing() ? &source : text->ldata();
+    const LayoutData *tmlldata = is_capo() ? &source : text->ldata();
     for (const TextBlock &block : tmlldata->blocks) {
         for (const TextFragment &f : block.fragments()) {
             /* TODO TBD
@@ -1319,7 +1171,7 @@ String TextBase::plain_text() const {
     std::unique_ptr<TextBase> tmp_text;
     LayoutData source;
     const LayoutData *ldata = this->ldata();
-    if (is_capo() && !cursor_->editing()) {
+    if (is_capo()) {
         create_blocks(&source, true);
         ldata = &source;
     } else if (!ldata || ldata->layout_invalid) {
@@ -1330,7 +1182,7 @@ String TextBase::plain_text() const {
         text = tmp_text.get();
     }
 
-    const LayoutData *tmlldata = is_capo() && !cursor_->editing() ? &source : text->ldata();
+    const LayoutData *tmlldata = is_capo() ? &source : text->ldata();
     for (const TextBlock &block : tmlldata->blocks) {
         for (const TextFragment &f : block.fragments()) {
             s += f.text;
@@ -1350,7 +1202,7 @@ String TextBase::xml_text() const {
 }
 
 const String &TextBase::xml_text(String &generated) const {
-    if ((is_capo() && !cursor_->editing()) || !text_invalid_) {
+    if (is_capo() || !text_invalid_) {
         return text_;
     }
 
@@ -1485,9 +1337,9 @@ bool TextBase::is_unlinked_from_master() const {
 PropertyValue TextBase::get_property(Pid property_id) const {
     switch (property_id) {
         case Pid::TEXT_STYLE: return text_style_type();
-        case Pid::FONT_FACE: return cursor_->selected_fragments_format().font_family();
-        case Pid::FONT_SIZE: return cursor_->selected_fragments_format().font_size();
-        case Pid::FONT_STYLE: return static_cast<int>(cursor_->selected_fragments_format().style());
+        case Pid::FONT_FACE: return fragments_format().font_family();
+        case Pid::FONT_SIZE: return fragments_format().font_size();
+        case Pid::FONT_STYLE: return static_cast<int>(fragments_format().style());
         case Pid::TEXT_LINE_SPACING: return text_line_spacing();
         case Pid::FRAME_TYPE: return static_cast<int>(frame_type());
         case Pid::FRAME_WIDTH: return frame_width();
@@ -1497,7 +1349,7 @@ PropertyValue TextBase::get_property(Pid property_id) const {
         case Pid::FRAME_BG_COLOR: return PropertyValue::from_value(bg_color());
         case Pid::ALIGN: return PropertyValue::from_value(align());
         case Pid::POSITION: return PropertyValue::from_value(position());
-        case Pid::TEXT_SCRIPT_ALIGN: return static_cast<int>(cursor_->selected_fragments_format().valign());
+        case Pid::TEXT_SCRIPT_ALIGN: return static_cast<int>(fragments_format().valign());
         case Pid::TEXT: return xml_text();
         case Pid::TEXT_LINKED_TO_MASTER: return is_text_linked_to_master();
         case Pid::DIRECTION: return direction();
@@ -1536,7 +1388,7 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
         case Pid::TEXT: set_xml_text(v.value<String>()); break;
         case Pid::ALIGN: set_align(v.value<Align>()); break;
         case Pid::POSITION: set_position(v.value<AlignH>()); break;
-        case Pid::TEXT_SCRIPT_ALIGN: cursor_->set_format(FormatId::VALIGN, v.to_int()); break;
+        case Pid::TEXT_SCRIPT_ALIGN: set_format(FormatId::VALIGN, v.to_int()); break;
         case Pid::TEXT_LINKED_TO_MASTER:
             if (is_text_linked_to_master() == v.to_bool()) {
                 break;
@@ -1679,14 +1531,6 @@ String TextBase::get_html_end_tag(FontStyle style, VerticalAlignment v_align) {
     }
     return s;
 }
-
-void TextBase::notify_about_text_cursor_changed() {}
-
-void TextBase::notify_about_text_inserted([[maybe_unused]] int start_position, [[maybe_unused]] int end_position,
-                                          [[maybe_unused]] const String &text) {}
-
-void TextBase::notify_about_text_removed([[maybe_unused]] int start_position, [[maybe_unused]] int end_position,
-                                         [[maybe_unused]] const String &text) {}
 
 Sid TextBase::get_property_style(Pid id) const {
     for (const StyledProperty &p : *styled_properties()) {
@@ -1978,12 +1822,6 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
 
     score()->transaction_manager()->current_or_dummy_transaction().change_text_format(*this, id, v, ps);
 
-    if (cursor_->editing()) {
-        // If we're in edit mode, changes will be propagated later when
-        // propagating the Pid::TEXT property, so don't propagate now.
-        return;
-    }
-
     const auto linked_objects = link_list_for_property_propagation();
     for (EngravingObject *linked_object : linked_objects) {
         TextBase *linked_text = to_text_base(linked_object);
@@ -1992,12 +1830,11 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
         }
 
         Score *linked_score = linked_text->score();
-        TextCursor *linked_cursor = linked_text->cursor();
         PropertyPropagation property_propagate = property_propagation(linked_text, id);
 
         switch (property_propagate) {
             case PropertyPropagation::PROPAGATE:
-                linked_score->transaction_manager()->current_or_dummy_transaction().change_text_format(*linked_cursor->text(), id, v, ps);
+                linked_score->transaction_manager()->current_or_dummy_transaction().change_text_format(*linked_text, id, v, ps);
                 break;
             case PropertyPropagation::UNLINK: unlink_property_from_master(id); break;
             default: break;

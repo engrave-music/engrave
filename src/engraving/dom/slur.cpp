@@ -22,7 +22,6 @@
 #include "slur.h"
 
 #include "../editing/editspanner.h"
-#include "../editing/navigation.h"
 #include "../editing/transaction/transaction.h"
 #include "arpeggio.h"
 #include "beam.h"

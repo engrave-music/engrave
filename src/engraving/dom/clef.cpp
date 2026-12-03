@@ -288,7 +288,7 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
         Measure *measure = find_measure();
         EngravingItem *next_el = measure && rtick() == measure->ticks() ? measure->next() : nullptr;
         if (!next_el) {
-            next_el = next_element();
+            next_el = segment();
         }
         Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
         EditClef::undo_change_clef(tx, score(), staff(), next_el, clef_type(), false, this);
@@ -306,8 +306,6 @@ PropertyValue Clef::property_default(Pid id) const {
         default: return EngravingItem::property_default(id);
     }
 }
-
-EngravingItem *Clef::next_segment_element() { return segment()->first_in_next_segments(staff_idx()); }
 
 TranslatableString Clef::subtype_user_name() const { return TConv::user_name(clef_type()); }
 

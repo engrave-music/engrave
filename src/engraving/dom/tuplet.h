@@ -167,8 +167,6 @@ public:
 
     static int compute_tuplet_denominator(int numerator, Fraction total_duration);
 
-    EngravingItem *next_element() override;
-
 private:
 
     friend struct DurationElement;

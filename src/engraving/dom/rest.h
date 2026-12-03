@@ -118,8 +118,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &v) override;
     PropertyValue get_property(Pid property_id) const override;
 
-    EngravingItem *next_element() override;
-
     bool should_not_be_drawn() const;
     bool debug_draw_gap() const;
 

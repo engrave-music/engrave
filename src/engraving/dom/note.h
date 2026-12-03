@@ -434,13 +434,6 @@ public:
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType);
     NoteVal note_val() const;
 
-    EngravingItem *next_in_el(EngravingItem *e);
-    EngravingItem *prev_in_el(EngravingItem *e);
-    EngravingItem *next_element() override;
-
-    EngravingItem *last_element_before_segment();
-    EngravingItem *next_segment_element() override;
-
     std::vector<Note *> tied_notes() const;
 
     void set_off_time_type(int v) { off_time_type_ = v; }

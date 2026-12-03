@@ -172,12 +172,6 @@ public:
     Segment *next_segment_after_cr(SegmentType types) const;
 
     void set_score(Score *s) override;
-    EngravingItem *next_articulation_or_lyric(EngravingItem *e);
-    EngravingItem *prev_articulation_or_lyric(EngravingItem *e);
-    EngravingItem *next_element() override;
-
-    EngravingItem *last_element_before_segment();
-    EngravingItem *next_segment_element() override;
 
     bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 

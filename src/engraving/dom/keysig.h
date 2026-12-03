@@ -109,8 +109,6 @@ public:
     PropertyValue property_default(Pid id) const override;
     EngravingObject *property_delegate(Pid) const override;
 
-    EngravingItem *next_segment_element() override;
-
     int subtype() const override { return int(key()) + 7; }
 
     muse::TranslatableString subtype_user_name() const override;

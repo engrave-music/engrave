@@ -596,8 +596,6 @@ public:
     bool sym_is_valid(SymId id) const;
 
     bool concert_pitch() const;
-    virtual EngravingItem *next_element();         // selects the next score element, (notes, rests etc. as well as articulation etc.)
-    virtual EngravingItem *next_segment_element(); //< Used for navigation
 
     virtual void trigger_layout() const;
     void trigger_layout_all() const;

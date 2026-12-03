@@ -127,20 +127,6 @@ PropertyValue Marker::property_default(Pid property_id) const {
     return TextBase::property_default(property_id);
 }
 
-EngravingItem *Marker::next_segment_element() {
-    Segment *seg;
-    if (marker_type() == MarkerType::FINE) {
-        seg = measure()->last();
-        return seg->first_element_for_navigation(staff_idx());
-    }
-    Measure *prev_measure = measure()->prev_measure_mm();
-    if (prev_measure) {
-        seg = prev_measure->last();
-        return seg->first_element_for_navigation(staff_idx());
-    }
-    return EngravingItem::next_segment_element();
-}
-
 String Marker::symbol_string() const {
     // Returns the coda/segno symbol if present
     const static std::array repeat_symbol_names{

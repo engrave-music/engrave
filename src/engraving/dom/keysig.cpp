@@ -256,7 +256,5 @@ PropertyValue KeySig::property_default(Pid id) const {
     }
 }
 
-EngravingItem *KeySig::next_segment_element() { return segment()->first_in_next_segments(staff_idx()); }
-
 muse::TranslatableString KeySig::subtype_user_name() const { return TConv::user_name(key(), is_atonal(), is_custom()); }
 } // namespace mu::engraving

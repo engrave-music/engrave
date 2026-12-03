@@ -35,7 +35,6 @@
 #include "../editing/editsystemlocks.h"
 #include "../editing/edittimesig.h"
 #include "../editing/inserttime.h"
-#include "../editing/navigation.h"
 #include "../editing/transaction/transaction.h"
 #include "accidental.h"
 #include "anchors.h"
@@ -2261,36 +2260,6 @@ ChordRest *Measure::first_chord_rest(track_idx_t track) const {
 }
 
 double Measure::user_stretch() const { return user_stretch_; }
-
-EngravingItem *Measure::next_element_staff(staff_idx_t staff, EngravingItem *from_item) {
-    EngravingItem *e = from_item ? from_item : score()->selection().element();
-    if (!e && !score()->selection().elements().empty()) {
-        e = score()->selection().elements().front();
-    }
-
-    // handle measure elements
-    if (e->ownership_parent() == this) {
-        auto i = std::find(el().begin(), el().end(), e);
-        if (i != el().end()) {
-            if (++i != el().end()) {
-                EngravingItem *res_element = *i;
-                if (res_element) {
-                    return res_element;
-                }
-            }
-        }
-    }
-
-    for (; e && !e->is_segment(); e = e->layout_parent()) {}
-    Segment *seg = to_segment(e);
-    Segment *next_segment = seg ? seg->next() : first();
-    EngravingItem *next = next_segment->first_element_of_segment(staff);
-    if (next) {
-        return next;
-    }
-
-    return Navigation::last_element(score());
-}
 
 double Measure::first_note_rest_segment_x(bool leading) const {
     const System *sys = system();

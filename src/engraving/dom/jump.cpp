@@ -123,10 +123,5 @@ PropertyValue Jump::property_default(Pid property_id) const {
     return TextBase::property_default(property_id);
 }
 
-EngravingItem *Jump::next_segment_element() {
-    Segment *seg = measure()->last();
-    return seg->first_element_for_navigation(staff_idx());
-}
-
 muse::TranslatableString Jump::subtype_user_name() const { return TConv::user_name(jump_type()); }
 } // namespace mu::engraving

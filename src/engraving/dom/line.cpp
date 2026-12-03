@@ -24,7 +24,6 @@
 
 #include <vector>
 
-#include "../editing/navigation.h"
 #include "anchors.h"
 #include "barline.h"
 #include "chord.h"

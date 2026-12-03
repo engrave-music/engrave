@@ -26,10 +26,7 @@
 
 namespace mu::engraving {
 struct ChordRest;
-struct EngravingItem;
 struct Lyrics;
-struct Note;
-struct Score;
 struct Segment;
 
 struct ChordRestNavigateOptions {
@@ -44,8 +41,5 @@ struct Navigation {
     static Lyrics *last_lyrics_in_measure(const Segment *seg, const staff_idx_t staff_idx, const int no, const PlacementV &placement);
     static Lyrics *prev_lyrics(const Lyrics *lyrics);
     static Lyrics *next_lyrics(const Lyrics *lyrics);
-
-    static EngravingItem *first_element(Score *score, bool frame = true);
-    static EngravingItem *last_element(Score *score, bool frame = true);
 };
 } // namespace mu::engraving

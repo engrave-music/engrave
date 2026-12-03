@@ -186,20 +186,19 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
     static_assert(std::is_same_v<TextFragments, loia::SmallVec<TextFragment, 1>>);
 
     TextBlock block;
-    TextCursor cursor(nullptr);
-    cursor.format()->set_font_family(u"Edwin");
-    cursor.format()->set_font_size(12.0);
-    cursor.format()->set_bold(false);
+    CharFormat format;
+    format.set_font_family(u"Edwin");
+    format.set_font_size(12.0);
+    format.set_bold(false);
 
     // Single-fragment inline state
-    block.append(&cursor, u"Allegro");
+    block.append(format, u"Allegro");
     ASSERT_EQ(block.fragments().size(), 1u);
     EXPECT_EQ(block.columns(), 7u);
 
     // Mid-fragment split with a different format forces SmallVector spill (1 -> 3 fragments)
-    cursor.set_column(3);
-    cursor.format()->set_bold(true);
-    block.insert(&cursor, u"XX");
+    format.set_bold(true);
+    block.insert(3, format, u"XX");
     ASSERT_EQ(block.fragments().size(), 3u);
     EXPECT_EQ(block.fragments()[0].text, u"All");
     EXPECT_FALSE(block.fragments()[0].format.bold());

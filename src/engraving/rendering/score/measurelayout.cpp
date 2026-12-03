@@ -519,9 +519,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
             case AutoCustomHide::HIDE: play_count->mutldata()->set_is_skip_draw(true); break;
         }
 
-        if (!play_count->cursor()->editing()) {
-            play_count->set_xml_text(text);
-        }
+        play_count->set_xml_text(text);
     }
 }
 

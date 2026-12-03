@@ -83,7 +83,6 @@
 #include "engraving/dom/dummyparent.h"
 #include "global/flatset.h"
 #include "log.h"
-#include "navigation.h"
 #include "noteinput.h"
 #include "rw/xmlreader.h"
 #include "style/style.h"

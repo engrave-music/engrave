@@ -32,7 +32,6 @@
 #include <iterator>
 
 #include "../editing/addremoveelement.h"
-#include "../editing/navigation.h"
 #include "../editing/transaction/transaction.h"
 #include "chord.h"
 #include "containers.h"
@@ -1588,76 +1587,6 @@ PointF EngravingItem::sym_smufl_anchor(SymId sym_id, SmuflAnchorId anchor_id) co
 bool EngravingItem::sym_is_valid(SymId id) const { return score()->engraving_font()->is_valid(id); }
 
 bool EngravingItem::concert_pitch() const { return style().style_b(Sid::CONCERT_PITCH); }
-
-//   selects the next score element
-
-EngravingItem *EngravingItem::next_element() {
-    EngravingItem *e = score()->selection().element();
-    if (!e && !score()->selection().elements().empty()) {
-        e = score()->selection().elements().front();
-    }
-    if (e) {
-        switch (e->type()) {
-            case ElementType::SEGMENT: {
-                Segment *s = to_segment(e);
-                return s->next_element(staff_idx());
-            }
-            case ElementType::MEASURE: {
-                Measure *m = to_measure(e);
-                return m->next_element_staff(staff_idx());
-            }
-            case ElementType::CLEF:
-            case ElementType::KEYSIG:
-            case ElementType::TIMESIG:
-            case ElementType::BAR_LINE: return next_segment_element();
-            default: {
-                return e->layout_parent()->next_element();
-            }
-        }
-    }
-    return nullptr;
-}
-
-//   This function is used in for the next-element command to navigate between main elements
-//   of segments. (Note, Rest, Clef, Time Signature, Key Signature, Barline, Ambitus, Breath, etc.)
-//   The default implementation is to look for the first such element. After it is found each
-//   element knows how to find the next one and overrides this method
-
-EngravingItem *EngravingItem::next_segment_element() {
-    EngravingItem *p = this;
-    while (p) {
-        switch (p->type()) {
-            case ElementType::NOTE:
-                if (to_note(p)->chord()->is_grace()) {
-                    break;
-                }
-                return p;
-            case ElementType::REST:
-            case ElementType::MMREST: return p;
-            case ElementType::CHORD: {
-                Chord *c = to_chord(p);
-                if (!c->is_grace()) {
-                    return c->notes().back();
-                }
-            } break;
-            case ElementType::SEGMENT: {
-                Segment *s = to_segment(p);
-                return s->first_element_for_navigation(staff_idx());
-            }
-            case ElementType::MEASURE: {
-                Measure *m = to_measure(p);
-                return m->next_element_staff(staff_idx());
-            }
-            case ElementType::SYSTEM: {
-                System *sys = to_system(p);
-                return sys->next_segment_element();
-            }
-            default: break;
-        }
-        p = p->layout_parent();
-    }
-    return Navigation::first_element(score());
-}
 
 //    Check if this element was modified by user and
 //    therefore must be saved.

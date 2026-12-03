@@ -75,8 +75,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    EngravingItem *next_segment_element() override;
-
     bool position_relative_to_notehead_rest() const override { return false; }
 
 private:

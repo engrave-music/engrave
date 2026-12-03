@@ -480,10 +480,6 @@ PropertyValue BarLine::property_default(Pid property_id) const {
     return EngravingItem::property_default(property_id);
 }
 
-EngravingItem *BarLine::next_segment_element() {
-    return segment()->first_in_next_segments(staff_idx()); //score()->inputState().prevTrack() / VOICES);
-}
-
 muse::TranslatableString BarLine::subtype_user_name() const {
     for (const auto &i : bar_line_table) {
         if (i.type == bar_line_type()) {

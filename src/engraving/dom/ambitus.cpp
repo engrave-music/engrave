@@ -342,8 +342,6 @@ PropertyValue Ambitus::property_default(Pid id) const {
     }
 }
 
-EngravingItem *Ambitus::next_segment_element() { return segment()->first_in_next_segments(staff_idx()); }
-
 AccidentalType Ambitus::accidental_type(int tpc, Key key) {
     AccidentalType accid_type = AccidentalType::NONE;
     // if (13 <= (tpc - key) <= 19) there is no accidental)

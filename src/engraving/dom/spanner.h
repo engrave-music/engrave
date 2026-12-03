@@ -136,8 +136,6 @@ public:
 
     bool collect_for_drawing() const override;
 
-    EngravingItem *next_segment_element() override;
-
     void trigger_layout() const override;
 
     SmallLinkList link_list_for_property_propagation() const override;
@@ -290,9 +288,6 @@ public:
     void set_autoplace(bool f) override;
     void set_color(const Color &col) override;
     void set_z(int val) override;
-    Spanner *next_spanner(EngravingItem *e, staff_idx_t active_staff);
-    Spanner *prev_spanner(EngravingItem *e, staff_idx_t active_staff);
-    EngravingItem *next_segment_element() override;
 
     using EngravingObject::undo_change_property;
 

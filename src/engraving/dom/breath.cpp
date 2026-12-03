@@ -88,7 +88,5 @@ PropertyValue Breath::property_default(Pid id) const {
     }
 }
 
-EngravingItem *Breath::next_segment_element() { return segment()->first_in_next_segments(staff_idx()); }
-
 muse::TranslatableString Breath::subtype_user_name() const { return SymNames::user_name_for_sym_id(sym_id()); }
 } // namespace mu::engraving

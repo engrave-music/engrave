@@ -40,9 +40,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
 void HarmonyLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
-    if (!item->cursor()->editing()) {
-        render(item, ldata, ctx);
-    }
+    render(item, ldata, ctx);
 
     if (ldata->layout_invalid) {
         item->create_blocks(ldata);
@@ -67,7 +65,7 @@ void HarmonyLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, co
 
     ldata->set_pos(position_point);
 
-    if (!item->cursor()->editing() && !ldata->render_item_list.value().empty()) {
+    if (!ldata->render_item_list.value().empty()) {
         ParenthesisLayout::layout_parentheses(item, ctx);
     }
 }

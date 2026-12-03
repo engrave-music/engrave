@@ -608,15 +608,6 @@ int Tuplet::compute_tuplet_denominator(int numerator, Fraction total_duration) {
     return ratio.numerator();
 }
 
-EngravingItem *Tuplet::next_element() {
-    ChordRest *first_element = to_chord_rest(elements().front());
-    if (first_element->is_chord()) {
-        Chord *chord = to_chord(first_element);
-        return chord->first_grace_or_note();
-    }
-    return first_element;
-}
-
 } // namespace mu::engraving
 
 namespace mu::engraving {

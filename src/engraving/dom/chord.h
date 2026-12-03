@@ -404,11 +404,6 @@ public:
 
     Fraction end_tick_including_tied() const;
 
-    EngravingItem *next_element() override;
-
-    EngravingItem *next_segment_element() override;
-    EngravingItem *last_element_before_segment();
-
     Note *first_grace_or_note();
 
     void undo_change_property(Pid id, const PropertyValue &new_value);

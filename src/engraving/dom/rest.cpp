@@ -321,8 +321,6 @@ bool Rest::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-EngravingItem *Rest::next_element() { return ChordRest::next_element(); }
-
 //   Rest::shouldNotBeDrawn
 //    in tab staff, do not draw rests (except mmrests)
 //    if rests are off OR if dur. symbols are on

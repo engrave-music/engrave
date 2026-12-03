@@ -105,57 +105,6 @@ private:
     String font_family_;
 };
 
-//    Contains current position and start of selection
-//    during editing.
-
-struct TextCursor {
-
-    TextCursor(TextBase *t) : text_(t) {}
-
-    TextBase *text() const { return text_; }
-
-    bool has_selection() const { return (select_line_ != row_) || (select_column_ != column_); }
-
-    void init();
-    void clear_selection();
-
-    bool editing() const { return editing_; }
-
-    CharFormat *format() { return &format_; }
-
-    const CharFormat *format() const { return &format_; }
-
-    void set_format(const CharFormat &f) { format_ = f; }
-
-    size_t row() const { return row_; }
-
-    size_t column() const { return column_; }
-
-    size_t select_line() const { return select_line_; }
-
-    size_t select_column() const { return select_column_; }
-
-    void set_row(size_t val) { row_ = val; }
-
-    void set_column(size_t val) { column_ = val; }
-
-    void set_format(FormatId, FormatValue val);
-    void change_selection_format(FormatId id, const FormatValue &val);
-    const CharFormat selected_fragments_format() const;
-
-private:
-
-    TextBase *text_ = nullptr;
-    CharFormat format_;
-    size_t row_ = 0;
-    size_t column_ = 0;
-    size_t select_line_ = 0; // start of selection
-    size_t select_column_ = 0;
-    bool editing_ = false;
-};
-
-//    contains a styled text
-
 struct TextFragment {
 
 public:
@@ -165,7 +114,7 @@ public:
 
     TextFragment() = default;
     TextFragment(const String &s);
-    TextFragment(TextCursor *, const String &);
+    TextFragment(const CharFormat &format, const String &s);
     TextFragment(const TextFragment &) = default;
     TextFragment &operator=(const TextFragment &) = default;
     TextFragment(TextFragment &&) noexcept = default;
@@ -206,9 +155,9 @@ struct TextBlock {
 
     RectF bounding_rect(int col1, int col2, const TextBase *) const;
     size_t columns() const;
-    void insert(TextCursor *, const String &);
-    void append(TextCursor *, const String &);
-    void insert_empty_fragment_if_needed(TextCursor *);
+    void insert(size_t column, const CharFormat &format, const String &s);
+    void append(const CharFormat &format, const String &s);
+    void insert_empty_fragment_if_needed(const CharFormat &format);
     void remove_empty_fragment();
 
     double xpos(size_t col, const TextBase *) const;
@@ -299,10 +248,6 @@ public:
 
     bool allow_time_anchor() const override { return has_parent_segment(); }
 
-    bool is_primed() const { return primed_; }
-
-    void set_primed(bool primed) { primed_ = primed; }
-
     RectF page_rectangle() const;
 
     const Shape &high_res_shape() const { return ldata()->high_res_shape.value(); }
@@ -320,8 +265,6 @@ public:
 
     static bool validate_text(String &s);
 
-    bool in_hex_state() const { return hex_state_ >= 0; }
-
     muse::draw::Font font() const;
     muse::draw::FontMetrics font_metrics() const;
 
@@ -333,10 +276,6 @@ public:
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     Sid get_property_style(Pid) const override;
     void style_changed() override;
-
-    TextCursor *cursor() const { return cursor_; }
-
-    void set_text_invalid() { text_invalid_ = true; }
 
     bool is_text_invalid() const { return text_invalid_; }
 
@@ -358,9 +297,6 @@ public:
     static const String undefined_font_family;
     static const double undefined_font_size;
 
-    static bool is_sorted(size_t r1, size_t c1, size_t r2, size_t c2);
-    static void sort(size_t &r1, size_t &c1, size_t &r2, size_t &c2);
-
     bool bold() const { return font_style() & FontStyle::BOLD; }
 
     bool italic() const { return font_style() & FontStyle::ITALIC; }
@@ -379,7 +315,6 @@ public:
 
     bool has_custom_formatting() const;
 
-    friend struct TextCursor;
     using EngravingObject::undo_change_property;
 
     Color text_color(const rendering::PaintOptions &opt) const;
@@ -496,13 +431,11 @@ private:
     static String get_html_start_tag(double, double &, const String &, String &, FontStyle, VerticalAlignment);
     static String get_html_end_tag(FontStyle, VerticalAlignment);
 
-    static void swap(size_t &r1, size_t &c1, size_t &r2, size_t &c2);
-
     Sid default_pos_sid() const override;
 
-    void notify_about_text_cursor_changed();
-    void notify_about_text_inserted(int start_position, int end_position, const String &text);
-    void notify_about_text_removed(int start_position, int end_position, const String &text);
+    void init_base_format();
+    void set_format(FormatId id, const FormatValue &val);
+    CharFormat fragments_format() const;
 
     Align align_;
 
@@ -524,13 +457,10 @@ private:
 
     TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id
 
-    int hex_state_ = -1;
-    bool primed_ = 0;
-
     double symbol_size_ = 18.0;
     double symbol_scale_ = 1.0;
 
-    TextCursor *cursor_ = nullptr;
+    CharFormat base_format_;
 
     VoiceAssignment voice_assignment_ = VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
     DirectionV direction_ = DirectionV::AUTO;

@@ -193,8 +193,6 @@ public:
 
     SystemDivider *system_divider_right() const { return system_divider_right_; }
 
-    EngravingItem *next_segment_element() override;
-
     double min_top() const;
     double min_bottom() const;
     double spacer_distance(bool up) const;
