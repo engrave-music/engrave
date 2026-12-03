@@ -99,10 +99,4 @@ Date Date::from_string_iso_format(const String &str) {
     }
     return Date(year, month, day);
 }
-
-String Time::to_string(DateFormat) const {
-    char buf[48];
-    const int n = std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d", loia::max(hour_, 0), loia::max(minute_, 0), loia::max(second_, 0));
-    return n > 0 && static_cast<size_t>(n) < sizeof(buf) ? String::from_ascii(buf, static_cast<size_t>(n)) : String();
-}
 } // namespace muse

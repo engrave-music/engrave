@@ -150,7 +150,9 @@ void TripletFeel::set_triplet_property() {
         case TripletFeelType::NONE: set_swing_parameters(0, ::mu::engraving::TripletFeel::zero_ratio); break;
     }
 
-    set_xml_text(::mu::engraving::tuplet_symbols.at(triplet_feel_type_).arg(String(u"<sym>staffPosLower3</sym><sym>"), String(u"</sym>")));
+    if (auto it = ::mu::engraving::tuplet_symbols.find(triplet_feel_type_); it != ::mu::engraving::tuplet_symbols.end()) {
+        set_xml_text(it->second.arg(String(u"<sym>staffPosLower3</sym><sym>"), String(u"</sym>")));
+    }
 }
 
 //---------------------------------------------------------

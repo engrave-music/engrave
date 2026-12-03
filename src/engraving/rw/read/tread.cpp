@@ -2929,9 +2929,12 @@ void TRead::read(HarpPedalDiagram *h, XmlReader &xml, ReadContext &ctx) {
             while (xml.read_next_start_element()) {
                 const AsciiStringView string_tag = xml.name();
                 if (string_tag == "string") {
-                    HarpStringType str = HarpStringType(xml.int_attribute("name"));
-                    PedalPosition pos = PedalPosition(xml.read_int());
-                    h->set_pedal(str, pos);
+                    const int str_idx = xml.int_attribute("name", -1);
+                    const int pos_val = xml.read_int();
+                    if (str_idx >= 0 && str_idx < harp_string_no && pos_val >= static_cast<int>(PedalPosition::FLAT) &&
+                        pos_val <= static_cast<int>(PedalPosition::SHARP)) {
+                        h->set_pedal(static_cast<HarpStringType>(str_idx), static_cast<PedalPosition>(pos_val));
+                    }
                 } else {
                     xml.unknown();
                 }

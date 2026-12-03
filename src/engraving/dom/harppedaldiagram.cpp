@@ -23,7 +23,6 @@
 #include "harppedaldiagram.h"
 
 #include <loia/flat_set.h>
-#include <loia/hash_map.h>
 
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -62,24 +61,37 @@ static const ElementStyle harp_pedal_text_diagram_style{
     {Sid::HARP_PEDAL_TEXT_DIAGRAM_MIN_DISTANCE, Pid::MIN_DISTANCE},
 };
 
+static int harp_string_to_step(HarpStringType type) {
+    switch (type) {
+        case HarpStringType::C: return 0;
+        case HarpStringType::D: return 1;
+        case HarpStringType::E: return 2;
+        case HarpStringType::F: return 3;
+        case HarpStringType::G: return 4;
+        case HarpStringType::A: return 5;
+        case HarpStringType::B: return 6;
+    }
+    return -1;
+}
+
+static bool pedal_position_to_accidental(PedalPosition pos, AccidentalVal &out) {
+    switch (pos) {
+        case PedalPosition::FLAT: out = AccidentalVal::FLAT; return true;
+        case PedalPosition::NATURAL: out = AccidentalVal::NATURAL; return true;
+        case PedalPosition::SHARP: out = AccidentalVal::SHARP; return true;
+        case PedalPosition::UNSET: return false;
+    }
+    return false;
+}
+
 void HarpPedalDiagram::set_playable_tpcs() {
     loia::FlatSet<int> playable_tpcs;
-    static constexpr loia::Pair<HarpStringType, int> string2step_vals[] = {
-        {HarpStringType::C, 0}, {HarpStringType::D, 1}, {HarpStringType::E, 2}, {HarpStringType::F, 3},
-        {HarpStringType::G, 4}, {HarpStringType::A, 5}, {HarpStringType::B, 6},
-    };
-    static const loia::HashMap<HarpStringType, int> string2step = loia::HashMap<HarpStringType, int>::from_span(string2step_vals);
-    static constexpr loia::Pair<PedalPosition, AccidentalVal> position2accidental_vals[] = {
-        {PedalPosition::FLAT, AccidentalVal::FLAT},
-        {PedalPosition::NATURAL, AccidentalVal::NATURAL},
-        {PedalPosition::SHARP, AccidentalVal::SHARP},
-    };
-    static const loia::HashMap<PedalPosition, AccidentalVal> position2accidental_val =
-        loia::HashMap<PedalPosition, AccidentalVal>::from_span(position2accidental_vals);
-
     for (size_t i = 0; i < pedal_state_.size(); i++) {
-        int string_step = string2step.at(HarpStringType(i));
-        AccidentalVal accidental_val = position2accidental_val.at(pedal_state_[i]);
+        const int string_step = harp_string_to_step(HarpStringType(i));
+        AccidentalVal accidental_val = AccidentalVal::NATURAL;
+        if (string_step < 0 || !pedal_position_to_accidental(pedal_state_[i], accidental_val)) {
+            continue;
+        }
         int res_tpc = step2tpc(string_step, accidental_val);
         playable_tpcs.insert(res_tpc);
     }
@@ -121,7 +133,11 @@ void HarpPedalDiagram::set_is_diagram(bool diagram) {
 }
 
 void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal) {
-    pedal_state_.at(harp_string) = pedal;
+    const size_t idx = static_cast<size_t>(harp_string);
+    if (idx >= pedal_state_.size() || (pedal != PedalPosition::FLAT && pedal != PedalPosition::NATURAL && pedal != PedalPosition::SHARP)) {
+        return;
+    }
+    pedal_state_[idx] = pedal;
     set_playable_tpcs();
 }
 

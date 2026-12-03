@@ -194,13 +194,13 @@ void MscWriter::Meta::add_file(const String &file) {
 MscWriter::ZipFileWriter::~ZipFileWriter() { delete zip_; }
 
 EngravingResult<void> MscWriter::ZipFileWriter::open(io::IODevice *device, loia::StrView) {
-    IF_ASSERT_FAILED(device) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
+    IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
 
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string())));
+            return make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string()));
         }
     }
 
@@ -238,23 +238,23 @@ bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, const Byte
 EngravingResult<void> MscWriter::DirWriter::open(io::IODevice *device, loia::StrView file_path) {
     IF_ASSERT_FAILED(!device) {
         has_error_ = true;
-        return loia::Unexpected(make_error(Err::UNKNOWN_ERROR));
+        return make_error(Err::UNKNOWN_ERROR);
     }
 
     auto root = container_path(file_path);
     if (root.empty()) {
         has_error_ = true;
-        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
+        return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
 
     auto *fs = muse::io::file_system();
     if (auto removed = fs->remove(root); !removed) {
         has_error_ = true;
-        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::move(removed.error().message)));
+        return make_error(Err::FILE_OPEN_ERROR, loia::move(removed.error().message));
     }
     if (auto created = fs->make_path(root); !created) {
         has_error_ = true;
-        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::move(created.error().message)));
+        return make_error(Err::FILE_OPEN_ERROR, loia::move(created.error().message));
     }
     root_path_ = loia::move(root);
     return {};
@@ -288,13 +288,13 @@ bool MscWriter::DirWriter::add_file_data(const String &file_name, const ByteArra
 MscWriter::XmlFileWriter::~XmlFileWriter() { delete stream_; }
 
 EngravingResult<void> MscWriter::XmlFileWriter::open(io::IODevice *device, loia::StrView) {
-    IF_ASSERT_FAILED(device) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
+    IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
 
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string())));
+            return make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string()));
         }
     }
 
@@ -341,7 +341,7 @@ bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, const Byte
 }
 
 EngravingResult<void> MscWriter::MemoryWriter::open(io::IODevice *, loia::StrView) {
-    IF_ASSERT_FAILED(archive_) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
+    IF_ASSERT_FAILED(archive_) { return make_error(Err::UNKNOWN_ERROR); }
     archive_->entries.clear();
     opened_ = true;
     return {};

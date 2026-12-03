@@ -43,31 +43,4 @@ private:
     int month_ = 0;
     int day_ = 0;
 };
-
-struct Time {
-    Time() = default;
-
-    Time(int h, int m, int s) : hour_(h), minute_(m), second_(s) {}
-
-    String to_string(DateFormat format = DateFormat::ISO_DATE) const;
-
-private:
-    int hour_ = 0;
-    int minute_ = 0;
-    int second_ = 0;
-};
-
-struct DateTime {
-    DateTime() = default;
-
-    DateTime(const Date &d, const Time &t) : date_(d), time_(t) {}
-
-    const Date &date() const { return date_; }
-
-    const Time &time() const { return time_; }
-
-private:
-    Date date_;
-    Time time_;
-};
 } // namespace muse

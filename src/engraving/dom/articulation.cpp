@@ -38,6 +38,7 @@
 #include "stafftype.h"
 #include "style/style.h"
 #include "system.h"
+#include "tapping.h"
 #include "types/symnames.h"
 
 using namespace mu;
@@ -102,6 +103,9 @@ void Articulation::set_visible(bool f) {
 }
 
 int Articulation::canonical_subtype() const {
+    if (is_tapping()) {
+        return static_cast<int>(to_tapping(this)->hand());
+    }
     if (text_type_ != ArticulationTextType::NO_TEXT) {
         return int(text_type_);
     }
@@ -519,6 +523,9 @@ bool Articulation::is_basic_articulation() const {
         SymId::ARTIC_STRESS_BELOW,
     };
     static const loia::FlatSet<SymId> articulations = loia::FlatSet<SymId>::from_span(articulation_vals);
+    if (is_tapping() || text_type_ != ArticulationTextType::NO_TEXT) {
+        return false;
+    }
     SymId sym_id = static_cast<SymId>(canonical_subtype());
     return articulations.find(sym_id) != articulations.end();
 }

@@ -7,6 +7,7 @@
 #include "engraving/dom/jianpuoctavedot.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/repeatlist.h"
+#include "engraving/dom/tapping.h"
 #include "engraving/editing/edittimesig.h"
 #include "engraving/rendering/score/layoutcontext.h"
 #include "engraving/rendering/score/pagelayout.h"
@@ -1786,4 +1787,73 @@ TEST(StaveSharingOutput, LateHairpinAssignmentRelayoutsEarlierSegment) {
             }
         }
     }
+}
+
+TEST(StaveSharingOutput, SimultaneousLeftAndRightTappingHandsArePreserved) {
+    using namespace mu::engraving;
+    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    const auto staff3 = xml.find("<Staff id=\"3\">");
+    const auto staff4 = xml.find("<Staff id=\"4\">");
+    ASSERT_NE(staff3, std::string::npos);
+    ASSERT_NE(staff4, std::string::npos);
+    const auto chord4 = xml.find("<Chord>", staff4);
+    ASSERT_NE(chord4, std::string::npos);
+    xml.insert(chord4 + std::string_view("<Chord>").size(), "<Tapping><hand>right</hand></Tapping>");
+    const auto chord3 = xml.find("<Chord>", staff3);
+    ASSERT_NE(chord3, std::string::npos);
+    xml.insert(chord3 + std::string_view("<Chord>").size(), "<Tapping><hand>left</hand></Tapping>");
+
+    auto document = open_text(xml);
+    ASSERT_TRUE(document);
+    auto &master = master_of(**document);
+    ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
+
+    auto *segment = master.tick2segment(Fraction(0, 1), true, SegmentType::CHORD_REST);
+    ASSERT_NE(segment, nullptr);
+
+    int shared_chords = 0;
+    bool saw_left = false;
+    bool saw_right = false;
+    for (track_idx_t track = 0; track < 8; ++track) {
+        auto *item = segment->effective_element(track);
+        if (!item || !item->is_chord() || !item->is_layout_copy()) {
+            continue;
+        }
+        ++shared_chords;
+        const auto *chord = to_chord(item);
+        for (const Articulation *art : chord->articulations()) {
+            if (!art->is_tapping()) {
+                continue;
+            }
+            const TappingHand hand = to_tapping(art)->hand();
+            if (hand == TappingHand::LEFT) {
+                saw_left = true;
+            } else if (hand == TappingHand::RIGHT) {
+                saw_right = true;
+            }
+        }
+    }
+    EXPECT_EQ(shared_chords, 2);
+    EXPECT_TRUE(saw_left);
+    EXPECT_TRUE(saw_right);
+
+    // Chord::has_articulation must distinguish LH/RH tapping and avoid colliding with
+    // text articulations that share the same integer enum value (RIGHT == 1 == SLAP).
+    auto *origin_chord_lh = to_chord(segment->effective_element(8));
+    auto *origin_chord_rh = to_chord(segment->effective_element(12));
+    ASSERT_NE(origin_chord_lh, nullptr);
+    ASSERT_NE(origin_chord_rh, nullptr);
+    auto *lh_tap = Factory::create_tapping(master.dummy());
+    lh_tap->set_hand(TappingHand::LEFT);
+    auto *rh_tap = Factory::create_tapping(master.dummy());
+    rh_tap->set_hand(TappingHand::RIGHT);
+    auto *slap = Factory::create_articulation(master.dummy());
+    slap->set_text_type(ArticulationTextType::SLAP);
+    EXPECT_NE(origin_chord_lh->has_articulation(lh_tap), nullptr);
+    EXPECT_EQ(origin_chord_lh->has_articulation(rh_tap), nullptr);
+    EXPECT_NE(origin_chord_rh->has_articulation(rh_tap), nullptr);
+    EXPECT_EQ(origin_chord_rh->has_articulation(slap), nullptr);
+    delete lh_tap;
+    delete rh_tap;
+    delete slap;
 }

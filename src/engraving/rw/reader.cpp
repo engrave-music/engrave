@@ -75,9 +75,9 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
         } else if (tag == "Score") {
             if (!read_score_tag(score, e, ctx)) {
                 if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
-                    return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string()));
+                    return make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string());
                 }
-                return loia::Unexpected(make_error(Err::FILE_BAD_FORMAT, e.error_string()));
+                return make_error(Err::FILE_BAD_FORMAT, e.error_string());
             }
         } else if (tag == "museScore") {
             // pass

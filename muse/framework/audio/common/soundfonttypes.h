@@ -62,7 +62,11 @@ inline SoundFontUri soundfont_uri_from_local_file(loia::StrView path) {
     encoded.reserve(7 + absolute_path.size());
     encoded.append("file://");
     for (const char raw_c : absolute_path) {
+#ifdef _WIN32
         const char c = (raw_c == '\\') ? '/' : raw_c;
+#else
+        const char c = raw_c;
+#endif
         const bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' ||
                           c == '~' || c == '/';
         if (!safe) {

@@ -4371,19 +4371,25 @@ void MusicXmlParserDirection::harp_pedal() {
 
     HarpPedalDiagram *hpd = Factory::create_harp_pedal_diagram(score_->dummy());
     while (e_.read_next_start_element()) {
-        int step_index = 0;
+        int step_index = -1;
         PedalPosition pedpos = PedalPosition::UNSET;
         while (e_.read_next_start_element()) {
             if (e_.name() == "pedal-step") {
                 step_index =
                     std::distance(std::begin(pedal_steps), std::find(std::begin(pedal_steps), std::end(pedal_steps), e_.read_text()));
             } else if (e_.name() == "pedal-alter") {
-                pedpos = static_cast<PedalPosition>(e_.read_text().trimmed().to_int() + 1);
+                bool ok = false;
+                const int alter = e_.read_text().trimmed().to_int(&ok);
+                if (ok && alter >= -1 && alter <= 1) {
+                    pedpos = static_cast<PedalPosition>(alter + 1);
+                }
             } else {
                 skip_log_curr_elem();
             }
         }
-        hpd->set_pedal(static_cast<HarpStringType>(step_index), pedpos);
+        if (step_index >= 0 && step_index < harp_string_no) {
+            hpd->set_pedal(static_cast<HarpStringType>(step_index), pedpos);
+        }
         color_item(hpd, color);
     }
     elems_.push_back(hpd);

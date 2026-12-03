@@ -197,13 +197,13 @@ static EngravingResult<void> open_read_device(IODevice *&device, std::unique_ptr
         auto bytes = muse::io::file_system()->read_file(file_path);
         if (!bytes) {
             const auto code = bytes.error().code == loia::IoErrorCode::NotFound ? Err::FILE_NOT_FOUND : Err::FILE_OPEN_ERROR;
-            return loia::Unexpected(make_error(code, file_path));
+            return make_error(code, file_path);
         }
         owned_device = std::make_unique<Buffer>(loia::move(*bytes));
         device = owned_device.get();
     }
     if (!device->is_open() && !device->open(IODevice::READ_ONLY)) {
-        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
+        return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
     return {};
 }
@@ -272,16 +272,16 @@ ByteArray MscReader::ZipFileReader::file_data(const String &file_name) const {
 EngravingResult<void> MscReader::DirReader::open(IODevice *device, loia::StrView file_path) {
     if (device) {
         MUSE_NOT_SUPPORTED;
-        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
+        return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
 
     if (!muse::io::file_system()->exists(file_path)) {
         LOGE() << "path does not exist: " << file_path;
-        return loia::Unexpected(make_error(Err::FILE_NOT_FOUND, file_path));
+        return make_error(Err::FILE_NOT_FOUND, file_path);
     }
 
     root_path_ = container_path(file_path);
-    if (root_path_.empty()) return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
+    if (root_path_.empty()) return make_error(Err::FILE_OPEN_ERROR, file_path);
 
     return {};
 }
@@ -433,7 +433,7 @@ ByteArray MscReader::XmlFileReader::file_data(const String &file_name) const {
 }
 
 EngravingResult<void> MscReader::MemoryReader::open(IODevice *, loia::StrView) {
-    IF_ASSERT_FAILED(archive_) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
+    IF_ASSERT_FAILED(archive_) { return make_error(Err::UNKNOWN_ERROR); }
     opened_ = true;
     return {};
 }

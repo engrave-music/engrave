@@ -965,7 +965,7 @@ bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord
     for (size_t i = 0; i < articulations1.size(); ++i) {
         Articulation *art1 = articulations1[i];
         Articulation *art2 = articulations2[i];
-        if (art1->canonical_subtype() != art2->canonical_subtype()) {
+        if (art1->type() != art2->type() || art1->canonical_subtype() != art2->canonical_subtype()) {
             return false;
         }
     }
@@ -1417,7 +1417,8 @@ void StaveSharingLayout::make_shared_articulations(Chord *origin_chord, Chord *s
     for (Articulation *origin_art : origin_chord->articulations()) {
         Articulation *shared_art = nullptr;
         for (Articulation *possible_shared_art : shared_chord->articulations()) {
-            if (possible_shared_art->canonical_subtype() == origin_art->canonical_subtype()) {
+            if (possible_shared_art->type() == origin_art->type() &&
+                possible_shared_art->canonical_subtype() == origin_art->canonical_subtype()) {
                 shared_art = possible_shared_art;
                 break;
             }

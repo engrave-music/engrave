@@ -7,6 +7,7 @@
 #include "engraving/dom/glissando.h"
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/harmony.h"
+#include "engraving/dom/harppedaldiagram.h"
 #include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/noteline.h"
 #include "engraving/dom/range.h"
@@ -9528,4 +9529,90 @@ TEST(Read, FretDiagramUnnamedHarmonyUsesDeterministicSimplerName) {
     diagram->add(harmony);
     EXPECT_EQ(harmony->harmony_name(), muse::String(u"a13/g"));
     delete diagram;
+}
+
+TEST(Read, MusicXmlInvalidHarpPedalsKeepDefaultStateWithoutTrapping) {
+    using namespace mu::engraving;
+    constexpr const char *xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Harp</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="below">
+        <direction-type>
+          <harp-pedals>
+            <pedal-tuning><pedal-step>D</pedal-step></pedal-tuning>
+            <pedal-tuning><pedal-step>X</pedal-step><pedal-alter>1</pedal-alter></pedal-tuning>
+            <pedal-tuning><pedal-step>C</pedal-step><pedal-alter>-1</pedal-alter></pedal-tuning>
+          </harp-pedals>
+        </direction-type>
+      </direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>)";
+    auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
+    ASSERT_TRUE(opened);
+    auto &master = master_of(**opened);
+    HarpPedalDiagram *diagram = nullptr;
+    for (auto *object : engrave::document_objects(master)) {
+        if (object->is_harp_pedal_diagram()) {
+            diagram = to_harp_pedal_diagram(object);
+            break;
+        }
+    }
+    ASSERT_NE(diagram, nullptr);
+    const auto state = diagram->get_pedal_state();
+    EXPECT_EQ(state[HarpStringType::D], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::C], PedalPosition::FLAT);
+    EXPECT_EQ(state[HarpStringType::B], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::E], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::F], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::G], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::A], PedalPosition::NATURAL);
+    EXPECT_EQ(diagram->playable_tpcs().size(), 7u);
+    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+TEST(Read, MscxInvalidHarpPedalStateValuesAreIgnoredWithoutTrapping) {
+    using namespace mu::engraving;
+    auto xml = read_text(write470_fixture());
+    const auto at = xml.find("<Chord>");
+    ASSERT_NE(at, std::string::npos);
+    xml.insert(at, "<HarpPedalDiagram><pedalState>"
+                   "<string name=\"0\">99</string>"
+                   "<string name=\"99\">1</string>"
+                   "<string name=\"1\">2</string>"
+                   "</pedalState></HarpPedalDiagram>");
+    auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
+    ASSERT_TRUE(opened);
+    auto &master = master_of(**opened);
+    HarpPedalDiagram *diagram = nullptr;
+    for (auto *object : engrave::document_objects(master)) {
+        if (object->is_harp_pedal_diagram()) {
+            diagram = to_harp_pedal_diagram(object);
+            break;
+        }
+    }
+    ASSERT_NE(diagram, nullptr);
+    const auto state = diagram->get_pedal_state();
+    EXPECT_EQ(state[HarpStringType::D], PedalPosition::NATURAL);
+    EXPECT_EQ(state[HarpStringType::C], PedalPosition::SHARP);
+    EXPECT_EQ(state[HarpStringType::B], PedalPosition::NATURAL);
+    EXPECT_EQ(diagram->playable_tpcs().size(), 7u);
+
+    diagram->set_pedal(static_cast<HarpStringType>(99), PedalPosition::FLAT);
+    diagram->set_pedal(HarpStringType::C, PedalPosition::UNSET);
+    EXPECT_EQ(diagram->get_pedal_state()[HarpStringType::C], PedalPosition::SHARP);
+
+    auto unset_state = diagram->get_pedal_state();
+    unset_state[HarpStringType::D] = PedalPosition::UNSET;
+    diagram->set_pedal_state(unset_state);
+    EXPECT_EQ(diagram->playable_tpcs().size(), 6u);
+    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
