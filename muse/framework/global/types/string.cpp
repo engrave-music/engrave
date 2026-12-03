@@ -31,6 +31,7 @@
 #include <loia/charconv.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 
 #include "bytearray.h"
@@ -347,11 +348,16 @@ String &String::prepend(loia::StrView s) {
     return *this;
 }
 
-String String::from_utf8(const char *str) { return String(str); }
+String String::from_utf8(const char *str) { return str ? from_utf8(loia::StrView(str)) : String(); }
 
-String String::from_utf8(loia::StrView str) { return String(str); }
+String String::from_utf8(loia::StrView str) {
+    if (loia::utf8::is_valid(str)) {
+        return String(str);
+    }
+    return String(loia::utf8::replace_invalid(str));
+}
 
-String String::from_utf8(const ByteArray &data) { return String(loia::StrView(data.const_char(), data.size())); }
+String String::from_utf8(const ByteArray &data) { return from_utf8(loia::StrView(data.const_char(), data.size())); }
 
 ByteArray String::to_utf8() const { return ByteArray(data(), size()); }
 

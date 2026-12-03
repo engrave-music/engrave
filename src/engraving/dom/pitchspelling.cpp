@@ -666,44 +666,51 @@ int function2_tpc(const String &s, Key key) {
 }
 
 int function2_tpc(const String &s, Key key, size_t &idx) {
-    // TODO - PHV: allow for alternate spellings
+    // Parse an optional leading ASCII or Unicode accidental longest-first, followed
+    // by a scale-degree digit, keeping idx on an exact UTF-8 scalar boundary.
     int alter = 0;
-    int step;
+    size_t acc_len = 0;
+    const loia::StrView view = s.view();
+    if (view.starts_with("bb")) {
+        alter = -2;
+        acc_len = 2;
+    } else if (view.starts_with("\u266D\u266D")) {
+        alter = -2;
+        acc_len = 6;
+    } else if (view.starts_with("b")) {
+        alter = -1;
+        acc_len = 1;
+    } else if (view.starts_with("\u266D")) {
+        alter = -1;
+        acc_len = 3;
+    } else if (view.starts_with("##")) {
+        alter = 2;
+        acc_len = 2;
+    } else if (view.starts_with("\u266F\u266F")) {
+        alter = 2;
+        acc_len = 6;
+    } else if (view.starts_with("#")) {
+        alter = 1;
+        acc_len = 1;
+    } else if (view.starts_with("\u266F")) {
+        alter = 1;
+        acc_len = 3;
+    }
 
-    if (!s.is_empty() && s.at(0).is_digit()) {
-        step = s.at(0).digit_value();
-        idx = 1;
-    } else if (s.size() > 1) {
-        constexpr int num_len = 1;
-        size_t acc_idx = s.size() - num_len;
-        String acc = s.left(acc_idx);
-        String num = s.right(num_len);
-        if (num.size() > num_len || num.empty() || !num.at(0).is_digit()) {
-            return Tpc::TPC_INVALID;
-        }
-
-        step = num.at(0).digit_value();
-        idx = num_len;
-        if (acc.starts_with("bb")) {
-            alter = -2;
-            idx += 2;
-        } else if (acc.starts_with("b")) {
-            alter = -1;
-            idx += 1;
-        } else if (acc.starts_with("#")) {
-            alter = 1;
-            idx += 1;
-        } else if (acc.starts_with("##")) {
-            alter = 2;
-            idx += 2;
-        }
-    } else {
+    if (acc_len >= s.size() || !s.at(acc_len).is_digit()) {
+        idx = 0;
         return Tpc::TPC_INVALID;
     }
 
-    int key_tpc = int(key) + 14; //tpc of key (ex. F# major would be Tpc::F_S)
-    int tpc = tpc_interval(key_tpc, step, alter);
-    return tpc;
+    const int step = s.at(acc_len).digit_value();
+    if (step <= 0) {
+        idx = 0;
+        return Tpc::TPC_INVALID;
+    }
+
+    idx = acc_len + 1;
+    int key_tpc = int(key) + 14; // tpc of key (ex. F# major would be Tpc::F_S)
+    return tpc_interval(key_tpc, step, alter);
 }
 
 //---------------------------------------------------------

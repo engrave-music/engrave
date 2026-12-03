@@ -802,7 +802,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                     }
 
                     String &lyrics_in_index = gp_lyrics.lyrics[index];
-                    if (lyrics_in_index[0] != '-') {
+                    if (lyrics_in_index.is_empty() || lyrics_in_index[0] != '-') {
                         Lyrics *lyr = mu::engraving::Factory::create_lyrics(cr);
 
                         String text;

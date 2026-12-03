@@ -344,7 +344,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
 
             MeasureBase *measure = cs->first();
             Text *text = Factory::create_text(measure, ssid);
-            text->set_plain_text(String::from_utf8((const char *) (mm.edata())));
+            text->set_plain_text(MidiCharset::convert_to_charset(MidiCharset::from_uchar(data)));
 
             if (!measure->is_v_box()) {
                 measure = Factory::create_v_box(cs);
@@ -354,7 +354,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
             }
             measure->add(text);
         } break;
-        case META_COPYRIGHT: cs->set_meta_tag("copyright", muse::String::from_utf8(reinterpret_cast<const char *>(mm.edata()))); break;
+        case META_COPYRIGHT: cs->set_meta_tag("copyright", MidiCharset::convert_to_charset(MidiCharset::from_uchar(data))); break;
         case META_TIME_SIGNATURE: break; // added earlier
         case META_PORT_CHANGE: staff->part()->set_midi_channel(-1, (int) data[0]); break;
         default:

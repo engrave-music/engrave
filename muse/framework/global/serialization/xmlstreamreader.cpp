@@ -24,6 +24,7 @@
 #include <cstring>
 
 #include "pugixml.hpp"
+#include <loia/utf8.h>
 #include <loia/utility.h>
 
 #include "log.h"
@@ -90,6 +91,9 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
     loia::StrView data = input_data;
     if (enc == UtfCodec::Encoding::UTF_16LE || enc == UtfCodec::Encoding::UTF_16BE) {
         converted = enc == UtfCodec::Encoding::UTF_16LE ? UtfCodec::utf16le_to_utf8(input_data) : UtfCodec::utf16be_to_utf8(input_data);
+        data = converted.view();
+    } else if (!loia::utf8::is_valid(input_data)) {
+        converted = loia::utf8::replace_invalid(input_data);
         data = converted.view();
     }
 

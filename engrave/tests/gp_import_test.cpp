@@ -31,6 +31,7 @@
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingitem.h"
 #include "engraving/dom/glissando.h"
+#include "engraving/dom/lyrics.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -460,7 +461,7 @@ struct SlideBeat {
 ///   bar 3: s4f5 slide, s3f1, s2f1, s4f7
 /// Guitar 2 plays s2f9 as two eighths and a quarter at the start of bar 1, so it has a note on
 /// the first slide's string at the rest of guitar 1, and nothing in bars 2 and 3.
-loia::Vec<loia::u8> slide_file(int major_version) {
+loia::Vec<loia::u8> slide_file(int major_version, std::string_view lyrics = {}) {
     const bool gp5 = major_version == 5;
     const std::vector<std::vector<SlideBeat>> guitar1 = {
         {{0, 2, 2, true}, {0}, {0, 2, 4}, {0, 1, 5, true}},
@@ -474,11 +475,12 @@ loia::Vec<loia::u8> slide_file(int major_version) {
     GpWriter w;
     w.pascal_fixed(gp5 ? "FICHIER GUITAR PRO v5.00" : "FICHIER GUITAR PRO v4.00", 30);
     for (int i = 0; i < (gp5 ? 9 : 8); ++i) w.delphi("");
-    w.i32(0);          // comments
-    if (!gp5) w.u8(0); // triplet feel
-    w.i32(0);          // lyric track
-    w.i32(0);          // lyric start beat
-    w.i32(0);          // lyrics
+    w.i32(0);                                   // comments
+    if (!gp5) w.u8(0);                          // triplet feel
+    w.i32(lyrics.empty() ? 0 : 1);              // lyric track
+    w.i32(lyrics.empty() ? 0 : 1);              // lyric start beat
+    w.i32(static_cast<int32_t>(lyrics.size())); // lyrics
+    for (unsigned char c : lyrics) w.u8(c);
     for (int i = 0; i < 4; ++i) {
         w.i32(0);
         w.i32(0);
@@ -646,6 +648,29 @@ TEST(GuitarProImport, GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack) {
     const loia::Vec<loia::String> expected = loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
                                                                          "0 2400 s0 f1 -> 0 3360 s0 f3", "0 3840 s4 f5 -> 0 5280 s4 f7");
     EXPECT_EQ(glissandi(master), expected);
+    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+TEST(GuitarProImport, GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment) {
+    using namespace mu::engraving;
+    auto opened = g_engine->open(slide_file(5, "foo\r\nbar  baz"));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    ASSERT_NE(master, nullptr);
+
+    std::vector<std::pair<int, std::string>> placed;
+    for (Segment *seg = master->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {
+        ChordRest *cr = seg->cr(0);
+        if (!cr || !cr->is_chord()) continue;
+        for (const Lyrics *lyric : cr->lyrics()) {
+            placed.emplace_back(seg->tick().ticks(), lyric->plain_text().to_std_string());
+        }
+    }
+
+    const std::vector<std::pair<int, std::string>> expected = {
+        {0, "foo"}, {960, ""}, {1440, "bar"}, {1920, ""}, {2400, "baz"},
+    };
+    EXPECT_EQ(placed, expected);
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
