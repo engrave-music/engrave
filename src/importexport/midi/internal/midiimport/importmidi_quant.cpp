@@ -28,6 +28,7 @@
 
 #include <loia/limits.h>
 #include <loia/ring.h>
+#include <loia/tuple.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
@@ -607,10 +608,10 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
 }
 
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
-    muse::BTreeSet<std::tuple<ReducedFraction, int, int>> on_time_voices_bars;
+    muse::BTreeSet<loia::Tuple<ReducedFraction, int, int>> on_time_voices_bars;
     for (const auto entry : chords.entries()) {
         const auto &c = entry.event;
-        const auto tuple = std::make_tuple(entry.tick, c.voice, c.bar_index);
+        const auto tuple = loia::make_tuple(entry.tick, c.voice, c.bar_index);
         if (on_time_voices_bars.find(tuple) == on_time_voices_bars.end()) {
             on_time_voices_bars.insert(tuple);
         } else {
