@@ -292,7 +292,6 @@ public:
     }
 
     bool collect_for_drawing() const override;
-    Color cur_color(const rendering::PaintOptions &opt) const override;
 
     void set_ghost(bool val) { ghost_ = val; }
 

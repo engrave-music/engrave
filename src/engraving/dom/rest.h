@@ -119,7 +119,6 @@ public:
     PropertyValue get_property(Pid property_id) const override;
 
     bool should_not_be_drawn() const;
-    bool debug_draw_gap() const;
 
     RestVerticalClearance &vertical_clearance() { return mutldata()->vertical_clearance; }
 

@@ -58,8 +58,6 @@ public:
 
     void set_text(TappingText *text) { text_ = text; }
 
-    void set_selected(bool f) override;
-
     TappingHalfSlur *half_slur_above() const { return ldata()->half_slur_above; }
 
     void set_half_slur_above(TappingHalfSlur *s) { mutldata()->half_slur_above = s; }
@@ -139,7 +137,7 @@ public:
 
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
+    Color cur_color() const override;
 
     bool position_relative_to_notehead_rest() const override { return true; }
 };

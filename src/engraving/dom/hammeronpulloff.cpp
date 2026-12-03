@@ -22,11 +22,11 @@
 
 #include "hammeronpulloff.h"
 
+#include "chord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
 #include "mscore.h"
 #include "note.h"
-#include "rendering/paintoptions.h"
 #include "score.h"
 #include "stafftype.h"
 #include "style/textstyle.h"
@@ -42,14 +42,6 @@ HammerOnPullOffSegment::HammerOnPullOffSegment(HammerOnPullOff *sp) : SlurSegmen
 HammerOnPullOffSegment::HammerOnPullOffSegment(const HammerOnPullOffSegment &other)
     : SlurSegment(ElementType::HAMMER_ON_PULL_OFF_SEGMENT, other) {}
 
-Color HammerOnPullOffSegment::cur_color(const rendering::PaintOptions &opt) const {
-    if (!opt.is_printing && MScore::warn_guitar_bends && !is_valid()) {
-        return selected() ? configuration()->critical_selected_color() : configuration()->critical_color();
-    }
-
-    return SlurSegment::cur_color(opt);
-}
-
 void HammerOnPullOffSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->scan_elements(func);
@@ -63,14 +55,6 @@ void HammerOnPullOffSegment::set_track(track_idx_t idx) {
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->set_track(idx);
     }
-}
-
-void HammerOnPullOffSegment::set_selected(bool f) {
-    for (HammerOnPullOffText *text : hopo_text_) {
-        text->set_selected(f);
-    }
-
-    SlurTieSegment::set_selected(f);
 }
 
 void HammerOnPullOffSegment::update_hopo_text() {
@@ -267,14 +251,6 @@ bool HammerOnPullOffText::is_user_modified() const {
     }
 
     return TextBase::is_user_modified();
-}
-
-Color HammerOnPullOffText::cur_color(const rendering::PaintOptions &opt) const {
-    if (!is_valid() && MScore::warn_guitar_bends && !opt.is_printing) {
-        return selected() ? configuration()->critical_selected_color() : configuration()->critical_color();
-    }
-
-    return TextBase::cur_color(opt);
 }
 
 PropertyValue HammerOnPullOffText::property_default(Pid id) const {

@@ -50,7 +50,6 @@
 #include "dom/note.h"
 #include "dom/ornament.h"
 #include "dom/page.h"
-#include "dom/pagelockindicator.h"
 #include "dom/parenthesis.h"
 #include "dom/part.h"
 #include "dom/pedal.h"
@@ -62,7 +61,6 @@
 #include "dom/staff.h"
 #include "dom/stafflines.h"
 #include "dom/system.h"
-#include "dom/systemlockindicator.h"
 #include "dom/tie.h"
 #include "dom/timesig.h"
 #include "dom/tremolosinglechord.h"
@@ -535,43 +533,6 @@ bool SystemLayout::should_be_justified(System *system, double cur_sys_width, dou
     return should_justify && !MScore::no_horizontal_stretch;
 }
 
-void SystemLayout::layout_system_lock_indicators(System *system, [[maybe_unused]] LayoutContext &ctx) {
-
-    const std::vector<SystemLockIndicator *> lock_indicators = system->system_lock_indicators();
-    // In PAGE view, at most ONE lock indicator can exist per system.
-    assert(lock_indicators.size() <= 1);
-    system->delete_system_lock_indicators();
-
-    const RangeLock *lock = system->system_lock();
-    if (!lock) {
-        return;
-    }
-
-    SystemLockIndicator *lock_indicator = Factory::create_system_lock_indicator(system, lock);
-    lock_indicator->set_track(0);
-    system->add_system_lock_indicator(lock_indicator);
-
-    TLayout::layout_indicator_icon(lock_indicator, lock_indicator->mutldata());
-}
-
-void SystemLayout::layout_page_lock_indicators(System *system) {
-    Page *page = system->page();
-    system->delete_page_lock_indicator();
-
-    IF_ASSERT_FAILED(!page->systems().empty()) { return; }
-
-    const RangeLock *lock = page->page_lock();
-    if (!lock || page->systems().back() != system) {
-        return;
-    }
-
-    PageLockIndicator *lock_indicator = Factory::create_page_lock_indicator(system, lock);
-    lock_indicator->set_track(0);
-    system->set_page_lock_indicator(lock_indicator);
-
-    TLayout::layout_page_lock_indicator(lock_indicator, lock_indicator->mutldata());
-}
-
 //---------------------------------------------------------
 //   getNextSystem
 //---------------------------------------------------------
@@ -601,7 +562,7 @@ System *SystemLayout::get_next_system(LayoutContext &ctx) {
 enum class StaffHideMode { HIDE_WHEN_STAFF_EMPTY, HIDE_WHEN_INSTRUMENT_EMPTY, ALWAYS_SHOW };
 
 static StaffHideMode compute_hide_mode(const System *system, const Staff *staff, const staff_idx_t staff_idx,
-                                       const bool global_hide_if_empty, bool &has_system_specific_overrides) {
+                                       const bool global_hide_if_empty) {
     if (Part *part = staff->part(); part && part->is_shared_part() && staff != part->staves().front()) {
         return StaffHideMode::HIDE_WHEN_STAFF_EMPTY;
     }
@@ -623,10 +584,8 @@ static StaffHideMode compute_hide_mode(const System *system, const Staff *staff,
     }
 
     if (has_system_specific_override_dont_hide) {
-        has_system_specific_overrides = true;
         return StaffHideMode::ALWAYS_SHOW;
     } else if (has_system_specific_override_hide) {
-        has_system_specific_overrides = true;
         return StaffHideMode::HIDE_WHEN_STAFF_EMPTY;
     }
 
@@ -729,7 +688,6 @@ void SystemLayout::hide_empty_staves(System *system, LayoutContext &ctx, bool is
         // One staff, show if not manually hidden score-wide
         const bool show = ctx.dom().staves().front()->layout_show();
         system->staves().front()->set_show(show);
-        system->set_has_staff_visibility_indicator(false);
         return;
     }
 
@@ -740,8 +698,6 @@ void SystemLayout::hide_empty_staves(System *system, LayoutContext &ctx, bool is
     const bool global_hide_if_empty =
         ctx.conf().style_b(Sid::HIDE_EMPTY_STAVES) && !(is_first_system && ctx.conf().style_b(Sid::DONT_HIDE_STAVES_IN_FIRST_SYSTEM));
 
-    bool has_system_specific_overrides = false;
-    bool has_hidden_staves = false;
     bool system_is_empty = true;
     staff_idx_t staff_idx = 0;
 
@@ -755,17 +711,13 @@ void SystemLayout::hide_empty_staves(System *system, LayoutContext &ctx, bool is
             continue;
         }
 
-        const StaffHideMode hide_mode = compute_hide_mode(system, staff, staff_idx, global_hide_if_empty, has_system_specific_overrides);
+        const StaffHideMode hide_mode = compute_hide_mode(system, staff, staff_idx, global_hide_if_empty);
         const bool show = compute_show_sys_staff(system, staff, staff_idx, stick, spanners, hide_mode);
         ss->set_show(show);
         if (show) {
             system_is_empty = false;
-        } else {
-            has_hidden_staves = true;
         }
     }
-
-    system->set_has_staff_visibility_indicator(has_system_specific_overrides || has_hidden_staves);
 
     // If the system is empty, unhide the staves with `showIfEntireSystemEmpty` set to true, if any
     const Staff *first_visible = nullptr;
@@ -1374,10 +1326,6 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         layout_harmonies(elements_to_layout.harmonies, system, ctx);
     }
 
-    for (EngravingItem *change : elements_to_layout.stave_sharing_changes) {
-        TLayout::layout_item(change, ctx);
-    }
-
     for (StaffTextBase *st : elements_to_layout.staff_text) {
         TLayout::layout_item(st, ctx);
     }
@@ -1559,7 +1507,6 @@ void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout
                         elements.harmonies.push_back(h);
                     }
                     break;
-                case ElementType::STAVE_SHARING_CHANGE: elements.stave_sharing_changes.push_back(item); break;
                 case ElementType::STAFF_TEXT:
                 case ElementType::STAVE_SHARING_LABEL: elements.staff_text.push_back(to_staff_text_base(item)); break;
                 case ElementType::INSTRUMENT_CHANGE: elements.instr_changes.push_back(to_instrument_change(item)); break;

@@ -129,7 +129,6 @@ public:
     void style_changed() override;
     void reset() override;
 
-    void set_selected(bool f) override;
     void set_visible(bool f) override;
     void set_color(const Color &col) override;
     void set_z(int val) override;
@@ -283,7 +282,6 @@ public:
 
     bool element_applies_to_track(const track_idx_t ref_track) const override;
 
-    void set_selected(bool f) override;
     void set_visible(bool f) override;
     void set_autoplace(bool f) override;
     void set_color(const Color &col) override;

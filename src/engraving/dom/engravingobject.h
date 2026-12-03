@@ -94,9 +94,6 @@ struct Harmony;
 struct HarpPedalDiagram;
 struct Hook;
 struct Image;
-struct IndicatorIcon;
-struct StaveSharingChange;
-struct SystemIndicatorIcon;
 struct InstrumentChange;
 struct InstrumentName;
 struct JianpuDurationLine;
@@ -131,7 +128,6 @@ struct Ornament;
 struct Ottava;
 struct OttavaSegment;
 struct Page;
-struct PageLockIndicator;
 struct PalmMute;
 struct PalmMuteSegment;
 struct Parenthesis;
@@ -168,7 +164,6 @@ struct StaffText;
 struct StaveSharingLabel;
 struct StaffTextBase;
 struct StaffTypeChange;
-struct StaffVisibilityIndicator;
 struct Stem;
 struct StemSlash;
 struct Sticking;
@@ -176,7 +171,6 @@ struct StringTunings;
 struct Symbol;
 struct System;
 struct SystemDivider;
-struct SystemLockIndicator;
 struct SystemText;
 struct SoundFlag;
 struct Tapping;
@@ -419,8 +413,6 @@ public:
     CONVERT(is_jump, JUMP)
     CONVERT(is_ottava, OTTAVA)
     CONVERT(is_layout_break, LAYOUT_BREAK)
-    CONVERT(is_staff_visibility_indicator, STAFF_VISIBILITY_INDICATOR)
-    CONVERT(is_system_lock_indicator, SYSTEM_LOCK_INDICATOR)
     CONVERT(is_segment, SEGMENT)
     CONVERT(is_system, SYSTEM)
     CONVERT(is_lyrics, LYRICS)
@@ -492,12 +484,10 @@ public:
     CONVERT(is_fret_diagram, FRET_DIAGRAM)
     CONVERT(is_harp_pedal_diagram, HARP_DIAGRAM)
     CONVERT(is_page, PAGE)
-    CONVERT(is_page_lock_indicator, PAGE_LOCK_INDICATOR)
     CONVERT(is_text, TEXT)
     CONVERT(is_measure_number, MEASURE_NUMBER)
     CONVERT(is_mm_rest_range, MMREST_RANGE)
     CONVERT(is_staff_text, STAFF_TEXT)
-    CONVERT(is_stave_sharing_change, STAVE_SHARING_CHANGE)
     CONVERT(is_stave_sharing_label, STAVE_SHARING_LABEL)
     CONVERT(is_system_text, SYSTEM_TEXT)
     CONVERT(is_sound_flag, SOUND_FLAG)
@@ -604,12 +594,6 @@ public:
     bool is_articulation_family() const { return is_articulation() || is_ornament() || is_tapping(); }
 
     bool is_articulation_or_fermata() const { return is_articulation_family() || is_fermata(); }
-
-    bool is_system_indicator_icon() const {
-        return is_system_lock_indicator() || is_page_lock_indicator() || is_staff_visibility_indicator();
-    }
-
-    bool is_indicator_icon() const { return is_system_indicator_icon() || is_stave_sharing_change(); }
 };
 
 template <typename... ParentTypes>
@@ -713,11 +697,6 @@ CONVERT(PlayTechAnnotation, to_play_tech_annotation, is_play_tech_annotation)
 CONVERT(Capo, to_capo, is_capo)
 CONVERT(Ottava, to_ottava, is_ottava)
 CONVERT(LayoutBreak, to_layout_break, is_layout_break)
-CONVERT(IndicatorIcon, to_indicator_icon, is_indicator_icon)
-CONVERT(StaveSharingChange, to_stave_sharing_change, is_stave_sharing_change)
-CONVERT(SystemIndicatorIcon, to_system_indicator_icon, is_system_indicator_icon)
-CONVERT(StaffVisibilityIndicator, to_staff_visibility_indicator, is_staff_visibility_indicator)
-CONVERT(SystemLockIndicator, to_system_lock_indicator, is_system_lock_indicator)
 CONVERT(Segment, to_segment, is_segment)
 CONVERT(System, to_system, is_system)
 CONVERT(Lyrics, to_lyrics, is_lyrics)
@@ -799,7 +778,6 @@ CONVERT(ChordLine, to_chord_line, is_chord_line)
 CONVERT(FretDiagram, to_fret_diagram, is_fret_diagram)
 CONVERT(HarpPedalDiagram, to_harp_pedal_diagram, is_harp_pedal_diagram)
 CONVERT(Page, to_page, is_page)
-CONVERT(PageLockIndicator, to_page_lock_indicator, is_page_lock_indicator)
 CONVERT(SystemText, to_system_text, is_system_text)
 CONVERT(BracketItem, to_bracket_item, is_bracket_item)
 CONVERT(Staff, to_staff, is_staff)

@@ -326,17 +326,6 @@ bool BarLine::show_tips() const {
     return style().style_b(Sid::REPEAT_BAR_TIPS);
 }
 
-void BarLine::set_selected(bool f) {
-    if (f == selected()) {
-        return;
-    }
-
-    if (play_count_text()) {
-        play_count_text()->set_selected(f);
-    }
-    EngravingItem::set_selected(f);
-}
-
 void BarLine::style_changed() {
     if (ownership_parent() && display_bar_line_type() == BarLineType::END_REPEAT) {
         score()->undo_update_play_count_text(measure());

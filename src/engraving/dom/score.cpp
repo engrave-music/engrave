@@ -81,7 +81,6 @@
 #include "rest.h"
 #include "scoreorder.h"
 #include "segment.h"
-#include "select.h"
 #include "sharedpart.h"
 #include "sig.h"
 #include "slur.h"
@@ -164,7 +163,7 @@ static void mark_instruments_as_primary(std::vector<Part *> &parts) {
     }
 }
 
-Score::Score(const EngravingServices &services) : EngravingObject(ElementType::SCORE, nullptr), services_(services), selection_(this) {
+Score::Score(const EngravingServices &services) : EngravingObject(ElementType::SCORE, nullptr), services_(services) {
     score_ = this;
     valid_scores_registry().insert(this);
     master_score_ = nullptr;
@@ -397,7 +396,6 @@ void Score::on_element_destruction(EngravingItem *e) {
         on_bracket_item_destruction(score, to_bracket_item(e));
     }
 
-    score->selection().remove(e);
     score->cmd_state().unset_element(e);
 }
 
@@ -495,27 +493,6 @@ void Score::rebuild_time_sig_map(Measure *measure) {
         sigmap()->add(measure->tick().ticks(), SigEvent(m_ticks, measure->timesig(), measure->measure_number()));
     }
 }
-
-void Score::set_show_invisible(bool v) { show_invisible_ = v; }
-
-void Score::set_show_unprintable(bool v) { show_unprintable_ = v; }
-
-void Score::set_show_frames(bool v) { show_frames_ = v; }
-
-void Score::set_show_pageborders(bool v) { show_pageborders_ = v; }
-
-void Score::set_show_sound_flags(bool v) {
-    if (show_sound_flags_ == v) {
-        return;
-    }
-
-    show_sound_flags_ = v;
-    set_layout_all();
-}
-
-void Score::set_mark_irregular_measures(bool v) { mark_irregular_measures_ = v; }
-
-void Score::set_show_anchors(const ShowAnchors &show_anchors) { show_anchors_ = show_anchors; }
 
 bool Score::read_only() const { return master_score_->read_only(); }
 
@@ -859,20 +836,6 @@ void Score::do_undo_remove_element(EngravingItem *element) {
     }
 }
 
-bool Score::can_reselect_item(const EngravingItem *item) const {
-    if (!item || item->selected()) {
-        return false;
-    }
-
-    EngravingItem *seg = const_cast<EngravingItem *>(item->find_ancestor(ElementType::SEGMENT));
-    if (seg) {
-        std::vector<EngravingItem *> elements = seg->get_children(false);
-        return muse::contains(elements, const_cast<EngravingItem *>(item));
-    }
-
-    return true;
-}
-
 Measure *Score::first_measure() const {
     MeasureBase *mb = measures_.first();
     while (mb && !mb->is_measure()) {
@@ -1047,7 +1010,6 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
     //
     // move notes
     //
-    select(0, SelectType::SINGLE, 0);
     track_idx_t strack = staff_idx * ::mu::engraving::voices;
     track_idx_t dtrack = (staff_idx + 1) * ::mu::engraving::voices;
 
@@ -1700,431 +1662,11 @@ void Score::cmd_concert_pitch_changed(bool flag) {
     }
 }
 
-static void on_focused_item_changed([[maybe_unused]] EngravingItem *item) {}
-
-void Score::deselect(EngravingItem *el) {
-    selection_.remove(el);
-    selection_.update();
-}
-
-//    staffIdx is valid, if element is of type MEASURE
-
-void Score::select(EngravingItem *item, SelectType type, staff_idx_t staff_idx) {
-    select(std::vector<EngravingItem *>{item}, type, staff_idx);
-}
-
-void Score::select(const std::vector<EngravingItem *> &items, SelectType type, staff_idx_t staff_idx) {
-    for (EngravingItem *item : items) {
-        do_select(item, type, staff_idx);
-    }
-
-    if (!selection_.elements().empty()) {
-        on_focused_item_changed(selection_.elements().back());
-    }
-}
-
-void Score::do_select(EngravingItem *e, SelectType type, staff_idx_t staff_idx) {
-    if (MScore::debug_mode) {
-        LOGD("select element <%s> type %d(state %d) staff %zu", e ? e->type_name() : "", int(type), int(selection().state()),
-             e ? e->staff_idx() : -1);
-    }
-
-    switch (type) {
-        case SelectType::SINGLE: select_single(e, staff_idx); break;
-        case SelectType::ADD: select_add(e); break;
-        case SelectType::RANGE: select_range(e, staff_idx); break;
-        case SelectType::REPLACE: break;
-    }
-}
-
-//    staffIdx is valid, if element is of type MEASURE
-
-// A source-only measure need not have the generated end barline yet. Selection
-// ends at the musical boundary, never at its final chord/rest onset.
-static Segment *measure_selection_end(Measure *measure) {
-    Segment *last = measure->last();
-    if (last && last->rtick() == measure->ticks()) return last;
-    Measure *next = measure->next_measure();
-    return next ? next->first() : nullptr;
-}
-
-void Score::select_single(EngravingItem *e, staff_idx_t staff_idx) {
-    SelState sel_state = selection_.state();
-    deselect_all();
-    if (e == 0) {
-        sel_state = SelState::NONE;
-        set_update_all();
-    } else {
-        if (e->is_measure()) {
-            do_select(to_measure(e)->covering_mm_rest_or_this(), SelectType::RANGE, staff_idx);
-            return;
-        }
-        selection_.add(e);
-        is_.set_track(e->track());
-        sel_state = SelState::LIST;
-        if (e->is_note()) {
-            e = to_note(e)->chord();
-        }
-        if (e->is_chord_rest()) {
-            is_.set_segment(to_chord_rest(e)->segment());
-        }
-    }
-    selection_.set_active_segment(0);
-    selection_.set_active_track(0);
-
-    selection_.set_state(sel_state);
-}
-
 void Score::switch_to_page_mode() {
     if (layout_mode() != LayoutMode::PAGE) {
         set_layout_mode(LayoutMode::PAGE);
         do_layout();
     }
-}
-
-void Score::select_add(EngravingItem *e) {
-    SelState sel_state = selection_.state();
-
-    if (selection_.is_range()) {
-        do_select(e, SelectType::SINGLE, 0);
-        return;
-    }
-
-    if (e->is_measure()) {
-        Measure *m = to_measure(e)->covering_mm_rest_or_this();
-        Fraction tick = m->tick();
-        if (selection_.is_none()) {
-            selection_.set_range(m->tick2segment(tick), m == last_measure_mm() ? nullptr : measure_selection_end(m), 0, nstaves());
-            set_update_all();
-            sel_state = SelState::RANGE;
-            selection_.update_selected_elements();
-        }
-    } else if (!muse::contains(selection_.elements(), e)) {
-        sel_state = SelState::LIST;
-        selection_.add(e);
-    }
-
-    selection_.set_state(sel_state);
-}
-
-//    staffIdx is valid, if element is of type MEASURE
-
-static Segment *find_element_start_segment(Score *score, EngravingItem *e) {
-    if (Segment *ancestor = to_segment(e->find_ancestor(ElementType::SEGMENT))) {
-        if (ancestor->is_type(SegmentType::DURATION)) {
-            return ancestor;
-        }
-    }
-
-    return score->tick2segment_mm(e->tick(), true, SegmentType::DURATION);
-}
-
-/// Returns `nullptr` when the end segment is the end of the score;
-/// returns `def` if no end segment is found.
-static Segment *find_element_end_segment(Score *score, EngravingItem *e, Segment *def) {
-    ChordRest *cr = nullptr;
-
-    if (e->is_note()) {
-        cr = to_note(e)->chord();
-    } else if (e->is_chord_rest()) {
-        cr = to_chord_rest(e);
-    } else if (EngravingItem *c = e->find_ancestor(ElementType::CHORD)) {
-        cr = to_chord_rest(c);
-    } else if (EngravingItem *r = e->find_ancestor(ElementType::REST)) {
-        cr = to_chord_rest(r);
-    }
-
-    if (cr) {
-        return cr->next_segment_after_cr(SegmentType::CHORD_REST | SegmentType::END_BAR_LINE | SegmentType::CLEF);
-    }
-
-    if (e->is_spanner() || e->is_spanner_segment()) {
-        Spanner *sp = e->is_spanner() ? to_spanner(e) : to_spanner_segment(e)->spanner();
-        return score->tick2segment_mm(sp->tick2(), true, SegmentType::DURATION);
-    }
-
-    if (Segment *seg = to_segment(e->find_ancestor(ElementType::SEGMENT))) {
-        if (seg->is_type(SegmentType::DURATION)) {
-            // https://github.com/musescore/MuseScore/pull/25821#issuecomment-2617369881
-            return seg->next_cr(e->track(), true);
-        }
-        // Strictly speaking redundant, but more efficient than `tick2segmentMM`
-        else if (Segment *cr_seg_at_same_tick = seg->measure()->find_segment_r(SegmentType::DURATION, seg->rtick())) {
-            return cr_seg_at_same_tick;
-        }
-    }
-
-    const Fraction &tick = e->tick();
-    if (tick == score->end_tick()) {
-        return nullptr;
-    }
-
-    if (Segment *seg = score->tick2segment_mm(tick, true, SegmentType::DURATION)) {
-        return seg;
-    }
-
-    return def;
-}
-
-static std::pair</*startStaff*/ staff_idx_t, /*endStaff*/ staff_idx_t> box_start_end_staves(const Box *box, size_t score_nstaves) {
-    IF_ASSERT_FAILED(box) { return {muse::nidx, muse::nidx}; }
-
-    if (box->is_v_box_base()) {
-        if (score_nstaves == 0) {
-            return {muse::nidx, muse::nidx};
-        }
-        return {0, score_nstaves};
-    }
-
-    const System *system = box->system();
-    if (!system) {
-        return {muse::nidx, muse::nidx};
-    }
-
-    const staff_idx_t first_visible = system->first_visible_staff();
-    const staff_idx_t last_visible = system->last_visible_staff();
-    if (first_visible == muse::nidx || last_visible == muse::nidx) {
-        return {muse::nidx, muse::nidx};
-    }
-    return {first_visible, last_visible + 1};
-}
-
-void Score::select_range(EngravingItem *e, staff_idx_t staff_idx) {
-    if (selection_.is_single()) {
-        // Try to extend single selection into range selection
-        bool success = try_extend_single_selection_to_range(e, staff_idx);
-        if (success) {
-            return;
-        }
-    }
-
-    if (e->is_measure()) {
-        Measure *m = to_measure(e)->covering_mm_rest_or_this();
-        Segment *start_segment = m->first(SegmentType::CHORD_REST);
-        Segment *end_segment = measure_selection_end(m);
-        Fraction tick = m->tick();
-        Fraction etick = tick + m->ticks();
-
-        if (selection_.is_range()) {
-            // Extend existing range selection
-            selection_.extend_range_selection(start_segment, end_segment, staff_idx, tick, etick);
-        } else {
-            // Create new range selection
-            if (!selection_.is_none()) {
-                deselect_all();
-            }
-            selection_.set_range(start_segment, end_segment, staff_idx, staff_idx + 1);
-        }
-
-        selection_.update_selected_elements();
-        selection_.set_active_track(staff_idx * ::mu::engraving::voices);
-        return;
-    }
-
-    if (selection_.is_range()) {
-        // Try to extend existing range selection to e
-        bool success = try_extend_range_selection_to_elem(e);
-        if (success) {
-            return;
-        }
-    }
-
-    if (e->is_note() || e->is_chord_rest()) {
-        // Create new range selection
-        if (!selection_.is_none()) {
-            deselect_all();
-        }
-
-        ChordRest *cr = e->is_note() ? static_cast<ChordRest *>(to_note(e)->chord()) : to_chord_rest(e);
-
-        SegmentType st = SegmentType::CHORD_REST | SegmentType::END_BAR_LINE | SegmentType::CLEF;
-        selection_.set_range(cr->segment(), cr->next_segment_after_cr(st), cr->staff_idx(), cr->staff_idx() + 1);
-        selection_.update_selected_elements();
-
-        selection_.set_active_track(cr->track());
-        return;
-    }
-
-    // Nothing worked; just select the new element
-    do_select(e, SelectType::SINGLE, staff_idx);
-}
-
-bool Score::try_extend_single_selection_to_range(EngravingItem *new_element, staff_idx_t staff_idx) {
-    EngravingItem *selected_element = selection_.element();
-    if (!selected_element) {
-        return false;
-    }
-
-    Segment *start_segment = nullptr;
-    Segment *end_segment = nullptr;
-
-    Box *selected_box = selected_element->is_box() ? to_box(selected_element) : nullptr;
-    if (selected_box) {
-        if (selected_box->tick() == end_tick()) {
-            start_segment = last_segment_mm();
-        } else {
-            start_segment = tick2segment_mm(selected_box->tick(), true, SegmentType::DURATION);
-            end_segment = start_segment;
-        }
-    } else {
-        start_segment = find_element_start_segment(this, selected_element);
-        end_segment = find_element_end_segment(this, selected_element, start_segment);
-    }
-    if (!start_segment) { //! NOTE: endSegment is allowed to be null (meaning "extend to end of score")...
-        return false;
-    }
-
-    Box *new_box = new_element->is_box() ? to_box(new_element) : nullptr;
-
-    staff_idx_t start_staff_idx = muse::nidx;
-    staff_idx_t end_staff_idx = muse::nidx;
-
-    if (selected_box) {
-        const std::pair<staff_idx_t, staff_idx_t> box_staves = box_start_end_staves(selected_box, nstaves());
-        start_staff_idx = box_staves.first;
-        end_staff_idx = box_staves.second;
-    } else {
-        start_staff_idx = selected_element->staff_idx();
-        end_staff_idx = start_staff_idx + 1;
-    }
-
-    if (start_staff_idx == muse::nidx) {
-        return false;
-    }
-
-    track_idx_t active_track = new_element->track();
-    bool active_segment_is_start = false;
-    bool extended_backwards = false;
-    bool extended_forwards = false;
-
-    // TODO: Quite a lot of nesting - should clean this up...
-    if (new_element->is_measure()) {
-        Measure *m = to_measure(new_element)->covering_mm_rest_or_this();
-        const Fraction tick = m->tick();
-
-        if (tick < start_segment->tick()) {
-            start_segment = m->first(SegmentType::CHORD_REST);
-            active_segment_is_start = true;
-            extended_backwards = true;
-        }
-        if (m == last_measure_mm()) {
-            if (end_segment) {
-                extended_forwards = true;
-            }
-            end_segment = nullptr;
-        } else if (end_segment && tick + m->ticks() > end_segment->tick()) {
-            end_segment = m->last();
-            extended_forwards = true;
-        }
-
-        start_staff_idx = std::min(start_staff_idx, staff_idx);
-        end_staff_idx = std::max(end_staff_idx, staff_idx + 1);
-
-        active_track = staff_idx * ::mu::engraving::voices;
-    } else {
-        Segment *new_start_segment = nullptr;
-        Segment *new_end_segment = nullptr;
-        if (new_box) {
-            if (new_box->tick() == end_tick()) {
-                new_start_segment = last_segment_mm();
-            } else {
-                new_start_segment = tick2segment_mm(new_box->tick(), true, SegmentType::DURATION);
-                new_end_segment = new_start_segment;
-            }
-        } else {
-            new_start_segment = find_element_start_segment(this, new_element);
-            new_end_segment = find_element_end_segment(this, new_element, new_start_segment);
-        }
-
-        if (new_start_segment &&
-            (new_start_segment->tick() != start_segment->tick() ? new_start_segment->tick() < start_segment->tick() :
-                                                                  new_box && (!selected_box || new_box->is_before(selected_box)))) {
-            start_segment = new_start_segment;
-            active_segment_is_start = true;
-            extended_backwards = true;
-        }
-
-        const Fraction new_end_tick = new_end_segment ? new_end_segment->tick() : end_tick();
-        const Fraction range_end_tick = end_segment ? end_segment->tick() : end_tick();
-        if (new_end_tick != range_end_tick ? new_end_tick > range_end_tick :
-                                             new_box && (!selected_box || selected_box->is_before(new_box))) {
-            end_segment = new_end_segment;
-            extended_forwards = true;
-        }
-
-        staff_idx_t new_staff_idx = new_element->staff_idx();
-        if (new_box) {
-            const std::pair<staff_idx_t, staff_idx_t> box_staves = box_start_end_staves(new_box, nstaves());
-            if (box_staves.first != muse::nidx) {
-                start_staff_idx = std::min(start_staff_idx, box_staves.first);
-                end_staff_idx = std::max(end_staff_idx, box_staves.second);
-            }
-            active_track = staff2track(start_staff_idx);
-        } else if (new_staff_idx != muse::nidx) {
-            start_staff_idx = std::min(start_staff_idx, new_staff_idx);
-            end_staff_idx = std::max(end_staff_idx, new_staff_idx + 1);
-        }
-    }
-
-    Box *start_box = extended_backwards ? new_box : selected_box;
-    Box *end_box = extended_forwards ? new_box : selected_box;
-
-    selection_.set_range(start_segment, end_segment, start_staff_idx, end_staff_idx, start_box, end_box);
-    selection_.update_selected_elements();
-
-    selection_.set_active_track(active_track);
-    selection_.set_active_segment(active_segment_is_start ? start_segment : end_segment);
-
-    return true;
-}
-
-bool Score::try_extend_range_selection_to_elem(EngravingItem *e) {
-    Box *box = e->is_box() ? to_box(e) : nullptr;
-
-    Segment *elem_start_seg = nullptr;
-    Segment *elem_end_seg = nullptr;
-    if (box) {
-        if (box->tick() == end_tick()) {
-            elem_start_seg = last_segment_mm();
-        } else {
-            elem_start_seg = tick2segment_mm(box->tick(), true, SegmentType::DURATION);
-            elem_end_seg = elem_start_seg;
-        }
-    } else {
-        elem_start_seg = find_element_start_segment(this, e);
-        elem_end_seg = find_element_end_segment(this, e, selection_.end_segment());
-    }
-
-    if (!elem_start_seg) { //! NOTE: elemEndSeg allowed to be null (meaning "extend to end of score")...
-        return false;
-    }
-
-    staff_idx_t element_staff_idx = muse::nidx;
-
-    if (box) {
-        const std::pair<staff_idx_t, staff_idx_t> box_staves = box_start_end_staves(box, nstaves());
-        if (box_staves.first == muse::nidx) {
-            return false;
-        }
-        selection_.set_staff_start(static_cast<int>(std::min(selection_.staff_start(), box_staves.first)));
-        selection_.set_staff_end(static_cast<int>(std::max(selection_.staff_end(), box_staves.second)));
-        element_staff_idx = box_staves.first;
-    } else {
-        element_staff_idx = e->staff_idx();
-    }
-
-    if (element_staff_idx == muse::nidx) {
-        return false;
-    }
-
-    const Fraction elem_start_tick = elem_start_seg->tick();
-    const Fraction elem_end_tick = elem_end_seg ? elem_end_seg->tick() : end_tick();
-
-    selection_.extend_range_selection(elem_start_seg, elem_end_seg, element_staff_idx, elem_start_tick, elem_end_tick, box);
-
-    selection_.update_selected_elements();
-    selection_.set_active_track(box ? staff2track(selection_.staff_start()) : e->track());
-    return true;
 }
 
 ScoreOrder Score::score_order() const {

@@ -35,7 +35,6 @@
 #include "scorelayout.h"
 #include "scorepageviewlayout.h"
 #include "slurtielayout.h"
-#include "tdraw.h"
 #include "textlayout.h"
 #include "tlayout.h"
 
@@ -62,17 +61,11 @@ void ScoreRenderer::paint_score(Painter *painter, Score *score, const ScorePaint
     Paint::paint_score(painter, score, opt);
 }
 
-void ScoreRenderer::paint_item(Painter &painter, const EngravingItem *item, const PaintOptions &opt) const {
-    Paint::paint_item(painter, item, opt);
-}
-
 void ScoreRenderer::do_layout_item(EngravingItem *item) {
     if (layout_hook) layout_hook(item);
     LayoutContext ctx(item->score());
     TLayout::layout_item(item, ctx);
 }
-
-void ScoreRenderer::do_draw_item(const EngravingItem *item, Painter *p, const PaintOptions &opt) { TDraw::draw_item(item, p, opt); }
 
 void ScoreRenderer::layout_text1(TextBase *item, bool base) {
     if (layout_hook) layout_hook(item);

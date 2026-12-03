@@ -33,7 +33,6 @@
 #include "../editing/editchord.h"
 #include "../editing/editnote.h"
 #include "../editing/editparentheses.h"
-#include "../editing/noteinput.h"
 #include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "accidental.h"
@@ -2569,5 +2568,3 @@ const std::vector<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
 } // namespace mu::engraving
 
 bool Note::collect_for_drawing() const { return display_visible() || score()->is_show_invisible(); }
-
-Color Note::cur_color(const rendering::PaintOptions &opt) const { return EngravingItem::cur_color(display_visible(), opt); }

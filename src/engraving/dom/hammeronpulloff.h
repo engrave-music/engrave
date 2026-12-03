@@ -57,8 +57,6 @@ public:
 
     void set_is_hammer_on(bool v) { is_hammer_on_ = v; }
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
-
     PropertyValue property_default(Pid id) const override;
 
     bool position_relative_to_notehead_rest() const override { return false; }
@@ -82,12 +80,9 @@ public:
 
     HammerOnPullOff *hammer_on_pull_off() const { return to_hammer_on_pull_off(spanner()); }
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
-
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
     void set_track(track_idx_t idx) override;
-    void set_selected(bool f) override;
 
     void update_hopo_text();
 

@@ -675,21 +675,6 @@ double Chord::max_head_width() const {
     return hw;
 }
 
-Note *Chord::selected_note() const {
-    Note *note = 0;
-    size_t n = notes_.size();
-    for (size_t i = 0; i < n; ++i) {
-        Note *current_note = notes_.at(i);
-        if (current_note->selected()) {
-            if (note) {
-                return 0;
-            }
-            note = current_note;
-        }
-    }
-    return note;
-}
-
 double Chord::up_pos() const { return up_note()->pos().y(); }
 
 double Chord::down_pos() const { return down_note()->pos().y(); }

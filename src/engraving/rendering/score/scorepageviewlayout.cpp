@@ -22,7 +22,6 @@
 #include "scorepageviewlayout.h"
 
 #include "containers.h"
-#include "dom/bracket.h"
 #include "dom/layoutbreak.h"
 #include "dom/page.h"
 #include "dom/score.h"
@@ -133,19 +132,6 @@ void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) 
         system_idx_t system_index = muse::index_of(score->systems(), ctx.state().cur_system());
         score->systems().erase(score->systems().begin() + system_index, score->systems().end());
     } else {
-        for (System *s : score->systems()) {
-            for (Bracket *b : s->brackets()) {
-                if (b->selected()) {
-                    bool selected = b->selected();
-                    score->selection().remove(b);
-                    BracketItem *item = b->bracket_item();
-                    item->set_selected(selected);
-                }
-            }
-            // no need to clear the page placement: the systems are deleted below,
-            // and ~System unlinks itself from its page
-        }
-
         auto &store = *score->layout_data_store();
         auto suspended = std::move(store.score_output().suspended_shared_parts);
         store.discard_score_output();

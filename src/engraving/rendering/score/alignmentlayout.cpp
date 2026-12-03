@@ -22,6 +22,7 @@
 
 #include "alignmentlayout.h"
 
+#include "dom/chord.h"
 #include "dom/dynamic.h"
 #include "dom/expression.h"
 #include "dom/fret.h"

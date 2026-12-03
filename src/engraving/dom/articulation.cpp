@@ -94,14 +94,6 @@ void Articulation::set_sym_id(SymId id) {
 
 void Articulation::set_text_type(ArticulationTextType text_type) { text_type_ = text_type; }
 
-void Articulation::set_selected(bool f) {
-    if (text_) {
-        text_->set_selected(f);
-    }
-
-    EngravingItem::set_selected(f);
-}
-
 void Articulation::set_visible(bool f) {
     if (text_) {
         text_->set_visible(f);

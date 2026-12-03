@@ -193,7 +193,7 @@ void Rest::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     for (NoteDot *dot : dot_list()) {
         dot->scan_elements(func);
     }
-    if (!is_gap() || debug_draw_gap()) {
+    if (!is_gap()) {
         func(this);
     }
     if (left_paren()) {
@@ -342,8 +342,6 @@ bool Rest::should_not_be_drawn() const {
 
     return false;
 }
-
-bool Rest::debug_draw_gap() const { return configuration()->debugging_options().show_gap_rests; }
 
 Sid Rest::get_property_style(Pid pid) const { return ChordRest::get_property_style(pid); }
 } // namespace mu::engraving

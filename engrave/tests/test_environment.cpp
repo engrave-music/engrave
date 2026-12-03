@@ -47,10 +47,6 @@ std::string normalize_path(loia::StrView p) {
     return std::string(generic.data(), generic.size());
 }
 
-#if defined(TEST_HAS_ENGRAVING)
-static const mu::engraving::EngravingConfiguration::DebuggingOptions s_debug_opt{};
-#endif
-
 } // namespace
 
 std::string find_assets_dir(const std::string &hint) {
@@ -197,11 +193,7 @@ void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config
     mu::engraving::ScoreRW::set_root_path(muse::String::from_std_string(config.engraving_data_dir));
 
     // Configure the context-owned service directly; no mock or leaked service.
-    auto &configurator = *(*s_context)->engraving().configuration;
-    configurator.set_displayed_default_color(muse::draw::Color::black, false);
-    configurator.set_displayed_default_color(muse::draw::Color::black, true);
-    configurator.set_debugging_options(::music::test::s_debug_opt);
-    configurator.read_external_images = true;
+    (*s_context)->engraving().configuration->read_external_images = true;
 
     mu::engraving::ScoreRW::set_services(&(*s_context)->engraving());
 #endif

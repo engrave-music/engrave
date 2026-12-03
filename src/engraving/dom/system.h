@@ -40,7 +40,6 @@ struct InstrumentName;
 struct MeasureBase;
 struct Page;
 struct SpannerSegment;
-struct StaffVisibilityIndicator;
 struct RangeLock;
 
 ///  One staff in a System.
@@ -229,22 +228,8 @@ public:
 
     void reset_shortest_longest_chord_rest();
 
-    StaffVisibilityIndicator *staff_visibility_indicator() const { return staff_visibility_indicator_; }
-
-    void set_has_staff_visibility_indicator(bool has);
-
     bool is_locked() const;
     const RangeLock *system_lock() const;
-
-    const std::vector<SystemLockIndicator *> system_lock_indicators() const { return system_lock_indicators_; }
-
-    void add_system_lock_indicator(SystemLockIndicator *sli);
-    void delete_system_lock_indicators();
-
-    PageLockIndicator *page_lock_indicator() const { return page_lock_indicator_; }
-
-    void set_page_lock_indicator(PageLockIndicator *pli);
-    void delete_page_lock_indicator();
 
     struct LayoutData : public EngravingItem::LayoutData {
     public:
@@ -317,10 +302,6 @@ private:
     std::vector<SysStaff *> staves_;
     std::vector<Bracket *> brackets_;
     std::vector<SpannerSegment *> spanner_segments_;
-    std::vector<SystemLockIndicator *> system_lock_indicators_;
-    PageLockIndicator *page_lock_indicator_ = nullptr;
-
-    StaffVisibilityIndicator *staff_visibility_indicator_ = nullptr;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.
     mutable bool fixed_down_distance_ = false;

@@ -232,11 +232,6 @@ void KeySig::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags 
          * and we want to avoid EngravingObject::undoChangeProperty unsetting GENERATED
          * unless something really has changed about the courtesy itself: */
         e->undo_change_property(id, v, ps);
-        // If removing the courtesy, deselect it first:
-        if (id == Pid::SHOW_COURTESY && is_courtesy_value && !v.to_bool() && selected() && e->is_key_sig()) {
-            score()->deselect(this);
-            score()->select(to_engraving_item(e), SelectType::ADD, staff_idx());
-        }
         return;
     }
     EngravingItem::undo_change_property(id, v, ps);

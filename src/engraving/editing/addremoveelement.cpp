@@ -194,14 +194,6 @@ void mu::engraving::apply_element_replace(EngravingItem &before, EngravingItem &
     }
 
     Score *score = old_element->score();
-    if (!score->selection().is_range()) {
-        if (old_element->selected()) {
-            score->deselect(old_element);
-        }
-        if (new_element->selected()) {
-            score->select(new_element, SelectType::ADD);
-        }
-    }
 
     if (old_element->ownership_parent() == nullptr) {
         new_element->set_score(score);

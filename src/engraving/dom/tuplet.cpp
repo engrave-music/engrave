@@ -95,8 +95,6 @@ Tuplet::~Tuplet() {
 
 void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
 
-void Tuplet::set_selected(bool f) { EngravingItem::set_selected(f); }
-
 void Tuplet::set_visible(bool f) { EngravingItem::set_visible(f); }
 
 void Tuplet::set_color(const Color &col) { EngravingItem::set_color(col); }

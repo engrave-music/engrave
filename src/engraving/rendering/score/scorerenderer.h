@@ -26,7 +26,6 @@
 #include <loia/traits.h>
 #include <loia/unique_fn.h>
 
-#include "engraving/rendering/paintoptions.h"
 #include "engraving/types/types.h"
 
 namespace muse::draw {
@@ -36,7 +35,6 @@ struct Painter;
 namespace mu::engraving {
 struct Score;
 struct EngravingItem;
-struct Page;
 
 struct Accidental;
 struct Arpeggio;
@@ -58,8 +56,6 @@ struct FretDiagram;
 struct Harmony;
 
 struct Image;
-
-struct IndicatorIcon;
 
 enum class KerningType : unsigned char;
 struct KeySig;
@@ -105,17 +101,14 @@ struct ScoreRenderer {
     // Test-only observation of item-level rendering entry points.
     static inline void (*layout_hook)(const EngravingItem *) = nullptr;
 
-    struct ScorePaintOptions : public PaintOptions {
+    struct ScorePaintOptions {
         bool is_set_viewport = true;
-        bool is_multi_page = false;
         bool print_page_background = true;
         int from_page = -1; // 0 is first
         int to_page = -1;
         int copy_count = 1;
-        int trim_margin_pixel_size = -1;
         int device_dpi = -1;
 
-        loia::UniqueFn<void(muse::draw::Painter *painter, const Page *page, const RectF &page_rect) const> on_paint_page_sheet;
         loia::UniqueFn<void() const> on_new_page;
     };
 
@@ -125,8 +118,6 @@ struct ScoreRenderer {
         do_layout_item(static_cast<EngravingItem *>(item));
     }
 
-    void draw_item(const EngravingItem *item, muse::draw::Painter *p, const PaintOptions &opt) { do_draw_item(item, p, opt); }
-
     // Main interface
     void layout_score(Score *score, const Fraction &st, const Fraction &et) const;
     void layout_headers_footers(Score *score) const;
@@ -134,7 +125,6 @@ struct ScoreRenderer {
     SizeF page_size_inch(const Score *score) const;
     SizeF page_size_inch(const Score *score, const ScorePaintOptions &opt) const;
     void paint_score(muse::draw::Painter *painter, Score *score, const ScorePaintOptions &opt) const;
-    void paint_item(muse::draw::Painter &painter, const EngravingItem *item, const PaintOptions &opt) const;
 
     //! TODO Investigation is required, probably these functions or their calls should not be.
     // Other
@@ -158,14 +148,12 @@ private:
     static constexpr bool is_supported_v =
         loia::is_same_v<T, EngravingItem *> ||
         is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Bracket, Clef, Dynamic, FiguredBassItem, FretDiagram, Harmony, Image,
-                           IndicatorIcon, KeySig, LedgerLine, SLine, LineSegment, Lyrics, NoteDot, Parenthesis, Rest, Spanner, Slur,
-                           SlurTie, Spacer, StaffText, Stem, TextBase, Text, TimeSig>;
+                           KeySig, LedgerLine, SLine, LineSegment, Lyrics, NoteDot, Parenthesis, Rest, Spanner, Slur, SlurTie, Spacer,
+                           StaffText, Stem, TextBase, Text, TimeSig>;
 
     struct ScratchLayouts;
     std::unique_ptr<ScratchLayouts> scratch_layouts_;
     // Layout Single Item
     void do_layout_item(EngravingItem *item);
-
-    void do_draw_item(const EngravingItem *item, muse::draw::Painter *p, const PaintOptions &opt);
 };
 } // namespace mu::engraving::rendering::score

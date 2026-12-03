@@ -67,7 +67,6 @@
 #include "dom/jianpuoctavedot.h"
 #include "dom/jump.h"
 #include "dom/keysig.h"
-#include "dom/layoutbreak.h"
 #include "dom/ledgerline.h"
 #include "dom/letring.h"
 #include "dom/line.h"
@@ -107,7 +106,6 @@
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
 #include "dom/stafftypechange.h"
-#include "dom/stavesharingchange.h"
 #include "dom/stem.h"
 #include "dom/stemslash.h"
 #include "dom/sticking.h"
@@ -115,8 +113,6 @@
 #include "dom/symbol.h"
 #include "dom/system.h"
 #include "dom/systemdivider.h"
-#include "dom/systemindicatoricon.h"
-#include "dom/systemlockindicator.h"
 #include "dom/systemtext.h"
 #include "dom/tapping.h"
 #include "dom/tempotext.h"
@@ -265,16 +261,7 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_key_sig(item_cast<const KeySig *>(item), static_cast<KeySig::LayoutData *>(ldata), ctx.conf());
             break;
         case ElementType::LAISSEZ_VIB: layout_laissez_vib(item_cast<LaissezVib *>(item)); break;
-        case ElementType::LAYOUT_BREAK:
-            layout_layout_break(item_cast<const LayoutBreak *>(item), static_cast<LayoutBreak::LayoutData *>(ldata));
-            break;
-        // TODO: case ElementType::STAFF_VISIBILTY_INDICATOR:
-        case ElementType::SYSTEM_LOCK_INDICATOR:
-            layout_indicator_icon(to_system_indicator_icon(item), static_cast<IndicatorIcon::LayoutData *>(ldata));
-            break;
-        case ElementType::STAVE_SHARING_CHANGE:
-            layout_stave_sharing_change(to_stave_sharing_change(item), static_cast<IndicatorIcon::LayoutData *>(ldata));
-            break;
+        case ElementType::LAYOUT_BREAK: break;
         case ElementType::LET_RING: layout_let_ring(item_cast<LetRing *>(item), ctx); break;
         case ElementType::LET_RING_SEGMENT: layout_let_ring_segment(item_cast<LetRingSegment *>(item), ctx); break;
         case ElementType::LEDGER_LINE: layout_ledger_line(item_cast<LedgerLine *>(item), ctx); break;
@@ -306,9 +293,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::OTTAVA_SEGMENT: layout_ottava_segment(item_cast<OttavaSegment *>(item), ctx); break;
         case ElementType::PALM_MUTE: layout_palm_mute(item_cast<PalmMute *>(item), ctx); break;
         case ElementType::PALM_MUTE_SEGMENT: layout_palm_mute_segment(item_cast<PalmMuteSegment *>(item), ctx); break;
-        case ElementType::PAGE_LOCK_INDICATOR:
-            layout_page_lock_indicator(item_cast<const PageLockIndicator *>(item), static_cast<PageLockIndicator::LayoutData *>(ldata));
-            break;
         case ElementType::PARENTHESIS:
             layout_parenthesis(item_cast<Parenthesis *>(item), static_cast<Parenthesis::LayoutData *>(ldata), ctx);
             break;
@@ -837,7 +821,6 @@ void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *
         text->set_xml_text(TConv::text(item->text_type()));
         text->set_track(item->track());
         text->set_ownership_parent(item);
-        text->set_selected(item->selected());
 
         TextLayout::layout_base_text_base(item->text(), item->text()->mutldata());
     }
@@ -1344,7 +1327,6 @@ void TLayout::layout_group_bracket(const Bracket *item, Bracket::LayoutData *lda
 
     if (!item->text()) {
         Text *bracket_text = new Text(const_cast<Bracket *>(item), TextStyleType::GROUP_BRACKET);
-        bracket_text->set_selected(item->selected());
         bracket_text->set_generated(true);
         const_cast<Bracket *>(item)->set_text(bracket_text);
     }
@@ -3402,93 +3384,6 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
 
 void TLayout::layout_laissez_vib([[maybe_unused]] LaissezVib *item) {}
 
-void TLayout::layout_layout_break(const LayoutBreak *item, LayoutBreak::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
-
-    if (ldata->is_valid() || !item->configuration()->can_layout_icons()) {
-        return;
-    }
-
-    FontMetrics metrics(item->font());
-    RectF bbox = metrics.bounding_rect(item->icon_code());
-    ldata->set_shape(Shape(bbox, item));
-}
-
-void TLayout::layout_stave_sharing_change(const StaveSharingChange *item, IndicatorIcon::LayoutData *ldata) {
-    if (!item->configuration()->can_layout_icons()) return;
-
-    const FontMetrics metrics(item->font());
-    ldata->set_shape(Shape(metrics.bounding_rect(item->icon_code()), item));
-    ldata->set_pos(PointF(0.0, -2.5 * item->spatium()));
-    Autoplace::autoplace_segment_element(item, ldata, false);
-}
-
-void TLayout::layout_indicator_icon(const SystemIndicatorIcon *item, IndicatorIcon::LayoutData *ldata) {
-    if (!item->configuration()->can_layout_icons()) {
-        return;
-    }
-
-    const MeasureBase *end_mb = nullptr;
-
-    Shape shape;
-
-    const FontMetrics metrics(item->font());
-    const RectF icon_box = metrics.bounding_rect(item->icon_code());
-    shape.add(icon_box, item);
-
-    if (item->is_system_lock_indicator()) {
-        const SystemLockIndicator *sli = to_system_lock_indicator(item);
-        end_mb = sli->system_lock()->end_mb();
-        if (item->selected()) {
-            // Draw the range rect...
-            const RangeLock *lock = sli->system_lock();
-
-            double x_start = lock->start_mb()->x();
-            double x_end = lock->end_mb()->x() + lock->end_mb()->width();
-
-            double width = x_end - x_start;
-            double height = icon_box.height() + sli->spatium();
-
-            double y = icon_box.top() - 0.5 * sli->spatium();
-
-            ldata->range_rect = RectF(x_start, y, width, height).translated(-sli->x(), 0.0);
-            shape.add(ldata->range_rect);
-        }
-    } else {
-        end_mb = item->system()->last();
-    }
-
-    ldata->set_shape(shape);
-
-    const double spatium = item->spatium();
-
-    double x = end_mb->x() + end_mb->width();
-    x -= icon_box.right() + 0.5 * spatium;
-
-    double x_offset = end_mb->x() + end_mb->width();
-    for (EngravingItem *el : end_mb->el()) {
-        if (el->is_layout_break()) {
-            x_offset = std::min(x_offset, end_mb->x() + el->x() + el->ldata()->bbox().left() - spatium);
-        }
-    }
-
-    for (const SystemLockIndicator *sli : item->system()->system_lock_indicators()) {
-        if (sli != item && sli->system_lock()->end_mb() == end_mb) {
-            const double sli_width = FontMetrics(sli->font()).bounding_rect(sli->icon_code()).width();
-            // TODO: Rough spacing here
-            x_offset -= (sli_width * 2) - spatium;
-        }
-    }
-
-    x = std::min(x, x_offset - icon_box.right());
-
-    ldata->set_pos(PointF(x, -2.5 * spatium));
-
-    // Ensure it goes behind notation and LayoutBreak
-    const_cast<SystemIndicatorIcon *>(item)->set_z(-100);
-}
-
 static void layout_ledger_line(const LedgerLine *item, const LayoutContext &ctx, LedgerLine::LayoutData *ldata) {
     double chord_mag = item->chord()->mag();
     ldata->set_mag(chord_mag);
@@ -3563,25 +3458,11 @@ void TLayout::layout_measure_base(MeasureBase *item, LayoutContext &ctx) { layou
 void TLayout::layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, const LayoutContext &ctx) {
     LD_CONDITION(ldata->is_set_bbox());
 
-    double x = ldata->bbox().width();
     for (EngravingItem *e : item->el()) {
-        if (e->is_layout_break()) {
-            TLayout::layout_item(e, const_cast<LayoutContext &>(ctx));
-            EngravingItem::LayoutData *eldata = e->mutldata();
-            double spatium = item->spatium();
-            double y = 0.0;
-            if (to_layout_break(e)->is_no_break()) {
-                x -= eldata->bbox().right() * .5;
-            } else {
-                x -= eldata->bbox().right() + 0.5 * spatium;
-            }
-            y = -2.5 * spatium;
-            eldata->set_pos(x, y);
-            x += eldata->bbox().left() - 0.5 * spatium;
-        } else if (e->is_marker() || e->is_jump()) {
-        } else {
-            layout_item(e, const_cast<LayoutContext &>(ctx));
+        if (e->is_layout_break() || e->is_marker() || e->is_jump()) {
+            continue;
         }
+        layout_item(e, const_cast<LayoutContext &>(ctx));
     }
 }
 
@@ -4121,55 +4002,6 @@ void TLayout::layout_ottava_segment(OttavaSegment *item, LayoutContext &ctx) {
     layout_text_line_base_segment(item, ctx);
 
     Autoplace::autoplace_spanner_segment(item, ldata);
-}
-
-void TLayout::layout_page_lock_indicator(const PageLockIndicator *item, PageLockIndicator::LayoutData *ldata) {
-    if (!item->configuration()->can_layout_icons()) {
-        return;
-    }
-    const Page *page = item->page();
-    const System *sys = item->system();
-
-    IF_ASSERT_FAILED(page && sys) { return; }
-
-    Shape shape;
-
-    const double spatium = item->spatium();
-
-    const FontMetrics metrics(item->font());
-    const RectF icon_box = metrics.bounding_rect(item->icon_code());
-    shape.add(icon_box, item);
-
-    const double border_width = icon_box.height() + spatium;
-    const double border_padding = 2 * spatium;
-    const double icon_inset = (border_width - icon_box.width()) / 2;
-    PointF pos_on_page = PointF(page->width() - border_padding - icon_box.width() - icon_box.left() - icon_inset,
-                                page->height() - border_padding - icon_inset);
-    PointF pos_on_system = pos_on_page - sys->pos();
-    ldata->set_pos(pos_on_system);
-
-    if (item->selected()) {
-        // Outer range rectangle
-        RectF range_rect = page->shape().bbox();
-        PointF rect_page_pos = range_rect.top_left() - ldata->pos() - sys->pos();
-        range_rect.translate(rect_page_pos);
-        range_rect.adjust(border_padding, border_padding, -border_padding, -border_padding);
-        ldata->range_rect = range_rect;
-
-        // Inner rectangle cutout
-        // Leaves border with rounded corners when painted
-        RectF inner_rect = range_rect.adjusted(border_width, border_width, -border_width, -border_width);
-        ldata->inner_range_rect = inner_rect;
-        shape.add(RectF(PointF(range_rect.left(), range_rect.top()), PointF(range_rect.right(), inner_rect.top())));       // top
-        shape.add(RectF(PointF(range_rect.left(), inner_rect.bottom()), PointF(range_rect.right(), range_rect.bottom()))); // bottom
-        shape.add(RectF(PointF(range_rect.left(), inner_rect.top()), PointF(inner_rect.left(), inner_rect.bottom())));     // left
-        shape.add(RectF(PointF(inner_rect.right(), inner_rect.top()), PointF(range_rect.right(), inner_rect.bottom())));   // right
-    }
-
-    ldata->set_shape(shape);
-
-    // Ensure it goes behind notation and LayoutBreak
-    const_cast<PageLockIndicator *>(item)->set_z(-100);
 }
 
 void TLayout::layout_palm_mute(PalmMute *item, LayoutContext &ctx) {

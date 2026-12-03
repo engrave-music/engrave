@@ -213,16 +213,7 @@ bool Clef::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::CLEF_TYPE_CONCERT: set_concert_clef(v.value<ClefType>()); break;
         case Pid::CLEF_TYPE_TRANSPOSING: set_transposing_clef(v.value<ClefType>()); break;
-        case Pid::SHOW_COURTESY:
-            show_courtesy_ = v.to_bool();
-            if (show_courtesy_ && is_header() && selected()) {
-                Clef *courtesy_clef = other_clef();
-                if (courtesy_clef) {
-                    score()->deselect(this);
-                    score()->select(courtesy_clef, SelectType::ADD, staff_idx());
-                }
-            }
-            break;
+        case Pid::SHOW_COURTESY: show_courtesy_ = v.to_bool(); break;
         case Pid::SMALL: return false;
         case Pid::CLEF_TO_BARLINE_POS: {
             const auto new_clef_to_bl_pos = v.value<ClefToBarlinePosition>();
@@ -313,10 +304,5 @@ void Clef::clear() {
     LayoutData *ldata = mutldata();
     ldata->clear_bbox();
     ldata->sym_id = SymId::NO_SYM;
-    Clef *paired_clef = other_clef();
-    if (selected() && score()->selection().is_list() && !is_header() && paired_clef) {
-        score()->deselect(this);
-        score()->select(paired_clef, SelectType::ADD, staff_idx());
-    }
 }
 } // namespace mu::engraving

@@ -299,7 +299,6 @@ void TrackList::append(EngravingItem *e) {
                 }
             }
             if (element) {
-                element->set_selected(false);
                 std::vector<EngravingItem *>::push_back(element);
             }
         }

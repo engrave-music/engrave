@@ -59,7 +59,6 @@
 #include "../../dom/jump.h"
 #include "../../dom/keysig.h"
 #include "../../dom/laissezvib.h"
-#include "../../dom/layoutbreak.h"
 #include "../../dom/marker.h"
 #include "../../dom/measurebase.h"
 #include "../../dom/measurenumber.h"
@@ -69,7 +68,6 @@
 #include "../../dom/note.h"
 #include "../../dom/notedot.h"
 #include "../../dom/ornament.h"
-#include "../../dom/pagelockindicator.h"
 #include "../../dom/parenthesis.h"
 #include "../../dom/playcounttext.h"
 #include "../../dom/playtechannotation.h"
@@ -243,9 +241,6 @@ struct TLayout {
     static void layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_hook(const Hook *item, Hook::LayoutData *ldata);
 
-    static void layout_indicator_icon(const SystemIndicatorIcon *item, IndicatorIcon::LayoutData *ldata);
-    static void layout_stave_sharing_change(const StaveSharingChange *item, IndicatorIcon::LayoutData *ldata);
-
     static void layout_image(const Image *item, Image::LayoutData *ldata);
     static void layout_instrument_change(const InstrumentChange *item, InstrumentChange::LayoutData *ldata);
     static void layout_instrument_name(const InstrumentName *item, InstrumentName::LayoutData *ldata);
@@ -257,7 +252,6 @@ struct TLayout {
     static void layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void layout_laissez_vib(LaissezVib *item);
-    static void layout_layout_break(const LayoutBreak *item, LayoutBreak::LayoutData *ldata);
     static void layout_ledger_line(LedgerLine *item, LayoutContext &ctx);
     static void layout_let_ring(LetRing *item, LayoutContext &ctx);
     static void layout_let_ring_segment(LetRingSegment *item, LayoutContext &ctx);
@@ -289,7 +283,6 @@ struct TLayout {
     static void layout_ottava(Ottava *item, LayoutContext &ctx);
     static void layout_ottava_segment(OttavaSegment *item, LayoutContext &ctx);
 
-    static void layout_page_lock_indicator(const PageLockIndicator *item, PageLockIndicator::LayoutData *ldata);
     static void layout_palm_mute(PalmMute *item, LayoutContext &ctx);
     static void layout_palm_mute_segment(PalmMuteSegment *item, LayoutContext &ctx);
     static void layout_parenthesis(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);

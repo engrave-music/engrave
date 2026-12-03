@@ -48,7 +48,7 @@ namespace mu::engraving {
 //   StaffLines
 //---------------------------------------------------------
 
-StaffLines::StaffLines(DummyParentOr<Measure> parent) : EngravingItem(ElementType::STAFF_LINES, parent) { set_selectable(false); }
+StaffLines::StaffLines(DummyParentOr<Measure> parent) : EngravingItem(ElementType::STAFF_LINES, parent) {}
 
 //---------------------------------------------------------
 //   pagePos

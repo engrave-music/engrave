@@ -4,8 +4,6 @@
 #include "engraving/dom/jianpuoctavedot.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/repeatlist.h"
-#include "engraving/dom/stavesharingchange.h"
-#include "engraving/dom/systemlockindicator.h"
 #include "engraving/editing/edittimesig.h"
 #include "engraving/rendering/score/layoutcontext.h"
 #include "engraving/rendering/score/pagelayout.h"
@@ -857,12 +855,6 @@ TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
             EXPECT_EQ(to_chord(first_voice)->up_note()->pitch(), 74);
             EXPECT_EQ(to_chord(second_voice)->up_note()->pitch(), 77);
 
-            const auto items = segment->rendered_annotations();
-            const auto indicator = std::ranges::find_if(items, [](auto *item) { return item->is_stave_sharing_change(); });
-            ASSERT_NE(indicator, items.end());
-            EXPECT_TRUE((*indicator)->is_layout_copy());
-            EXPECT_FALSE(source_object(**indicator));
-            EXPECT_EQ(to_stave_sharing_change(*indicator)->icon_code(), char16_t(0xF499));
             EXPECT_EQ(source_native(master), cold);
             EXPECT_EQ(engrave::document_objects(master), objects);
             EXPECT_EQ(master.spanner_list(), spanners);
@@ -905,12 +897,7 @@ TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
     auto *chord = reset->effective_element(0);
     ASSERT_TRUE(chord && chord->is_chord());
     EXPECT_EQ(to_chord(chord)->up_note()->pitch(), 74);
-    const auto items = reset->rendered_annotations();
-    const auto indicator = std::ranges::find_if(items, [](auto *item) { return item->is_stave_sharing_change(); });
-    ASSERT_NE(indicator, items.end());
-    EXPECT_EQ(to_stave_sharing_change(*indicator)->icon_code(), char16_t(0xEF19));
     EXPECT_EQ(source_native(master), cold);
-    EXPECT_EQ(cold.find("<StaveSharingChange>"), std::string::npos);
 
     auto reopened = open_text(cold);
     ASSERT_TRUE(reopened);
@@ -946,33 +933,7 @@ TEST(StaveSharingOutput, InvalidMapInLaterSystemFallsBackThere) {
     ASSERT_NE(first_measure->system(), second_measure->system());
     EXPECT_EQ(part->track_map_at_tick(first_measure->tick()), (SharedTrackMap{{12, 0}, {16, 0}, {20, 0}}));
     EXPECT_EQ(part->track_map_at_tick(second_measure->tick()), (SharedTrackMap{{12, 0}, {16, 1}, {20, 4}}));
-
-    const auto annotations = first_measure->first(SegmentType::CHORD_REST)->rendered_annotations();
-    const auto indicator = std::ranges::find_if(annotations, [](auto *item) { return item->is_stave_sharing_change(); });
-    ASSERT_NE(indicator, annotations.end());
-    EXPECT_EQ(to_stave_sharing_change(*indicator)->icon_code(), char16_t(0xF3CE));
     EXPECT_EQ(source_native(master), cold);
-}
-
-TEST(StaveSharingOutput, DetachedIndicatorsAcceptDummyParents) {
-    using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
-    std::unique_ptr<StaveSharingChange> change(Factory::create_stave_sharing_change(master.dummy()));
-    change->set_track(0);
-    EXPECT_EQ(change->shared_part(), nullptr);
-    EXPECT_EQ(change->icon_code(), char16_t(0xF499));
-    change->set_ownership_parent(segment);
-    EXPECT_EQ(change->shared_part(), master.shared_parts().front());
-    change->set_ownership_parent(master.dummy());
-    EXPECT_EQ(change->tick(), Fraction(0, 1));
-    EXPECT_EQ(change->shared_part(), nullptr);
-
-    SystemLockIndicator lock(master.dummy(), nullptr);
-    EXPECT_EQ(lock.system(), nullptr);
-    EXPECT_EQ(lock.tick(), Fraction(0, 1));
 }
 
 TEST(StaveSharingOutput, InsertAndRemoveTimeMovesAuthoredStates) {

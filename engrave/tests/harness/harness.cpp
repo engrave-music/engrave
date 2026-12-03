@@ -20,7 +20,6 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
-#include "engraving/dom/select.h"
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/infrastructure/eidregister.h"
 #include "global/flatmap.h"
@@ -60,8 +59,6 @@ std::string externals(MasterScore &master) {
         for (const auto &[key, value] : score->meta_tags())
             text += to_std(loia::format("tag {}={}\n", key.to_std_string(), value.to_std_string()));
     }
-    text += to_std(loia::format("selection none={} input track={}\n", master.selection().is_none(),
-                                static_cast<long long>(master.input_state().track())));
     return text;
 }
 

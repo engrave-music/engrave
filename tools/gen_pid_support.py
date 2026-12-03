@@ -38,7 +38,6 @@ from pathlib import Path
 DENY = {
     "GENERATED",
     "PITCH",
-    "SELECTED",
     "TICK",
     "TPC1",
     "TPC2",

@@ -37,7 +37,7 @@ using namespace mu::engraving;
 //   Page
 //---------------------------------------------------------
 
-Page::Page(Score *parent) : EngravingItem(ElementType::PAGE, parent, ElementFlag::NOT_SELECTABLE) {}
+Page::Page(Score *parent) : EngravingItem(ElementType::PAGE, parent) {}
 
 void Page::set_ownership_parent(Score *score) { EngravingItem::set_ownership_parent(score); }
 

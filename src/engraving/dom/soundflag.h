@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include "draw/types/font.h"
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -34,8 +33,6 @@ public:
     explicit SoundFlag(DummyParentOr<EngravingItem> parent);
 
     SoundFlag *clone() const override;
-
-    void set_selected(bool f) override;
 
     PropertyValue get_property(Pid id) const override;
     bool set_property(Pid id, const PropertyValue &value) override;
@@ -60,18 +57,9 @@ public:
 
     void clear();
 
-    bool should_hide(bool is_printing) const;
-
-    char16_t icon_code() const;
-    muse::draw::Font icon_font() const;
-    Color icon_background_color() const;
-
 private:
     PresetCodes sound_presets_;
     PlayingTechniqueCode playing_technique_;
-
-    muse::draw::Font icon_font_;
-    bool icon_font_valid_ = false;
 
     bool play_ = true;
     bool apply_to_all_staves_ = true;

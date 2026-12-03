@@ -39,7 +39,6 @@
 #include "parenthesis.h"
 #include "part.h"
 #include "pitchspelling.h"
-#include "rendering/paintoptions.h"
 #include "repeatlist.h"
 #include "score.h"
 #include "segment.h"
@@ -921,14 +920,6 @@ const ParsedChord *Harmony::parsed_form() const {
         return nullptr;
     }
     return chords_.front()->get_parsed_chord();
-}
-
-Color Harmony::cur_color(const rendering::PaintOptions &opt) const {
-    if (!opt.is_printing && is_misspelled_) {
-        return configuration()->critical_color();
-    }
-
-    return EngravingItem::cur_color(opt);
 }
 
 void Harmony::set_color(const Color &color) {

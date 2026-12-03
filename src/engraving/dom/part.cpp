@@ -27,7 +27,6 @@
 #include "chordrest.h"
 #include "containers.h"
 #include "engraving/dom/dummyparent.h"
-#include "engraving/internal/engravingconfiguration.h"
 #include "factory.h"
 #include "fret.h"
 #include "global/btree.h"
@@ -245,10 +244,6 @@ void Part::remove_staff(Staff *staff) {
 }
 
 bool Part::show() const {
-    if (score()->configuration()->debugging_options().show_origin_and_combined_staves) {
-        return show_;
-    }
-
     bool shared_part_enabled = shared_part() && shared_part()->enabled();
     return show_ && !shared_part_enabled;
 }

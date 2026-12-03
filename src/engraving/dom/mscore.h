@@ -77,12 +77,6 @@ enum class TransposeDirection : char { UP, DOWN, CLOSEST, UNKNOWN };
 enum class TransposeMode : char { TO_KEY, BY_INTERVAL, DIATONICALLY, UNKNOWN };
 
 //---------------------------------------------------------
-//   SelectType
-//---------------------------------------------------------
-
-enum class SelectType : char { SINGLE, RANGE, ADD, REPLACE };
-
-//---------------------------------------------------------
 //   OffsetType
 //---------------------------------------------------------
 
@@ -97,15 +91,6 @@ enum class OffsetType : unsigned char {
 
 enum class MsError : unsigned char {
     MS_NO_ERROR,
-    NO_NOTE_SELECTED,
-    NO_CHORD_REST_SELECTED,
-    NO_LYRICS_SELECTED,
-    NO_NOTE_REST_SELECTED,
-    NO_FLIPPABLE_SELECTED,
-    NO_MEASURE_SELECTED,
-    NO_STAFF_SELECTED,
-    NO_NOTE_FIGUREDBASS_SELECTED,
-    NO_NOTE_REST_HARMONY_SELECTED,
     CANNOT_INSERT_TUPLET,
     CANNOT_SPLIT_TUPLET,
     CANNOT_SPLIT_MEASURE_FIRST_BEAT,
@@ -129,7 +114,6 @@ enum class MsError : unsigned char {
     CORRUPTED_MEASURE,
     CANNOT_REMOVE_KEY_SIG,
     CANNOT_JOIN_MEASURE_STAFFTYPE_CHANGE,
-    CANNOT_REPEAT_SELECTION,
     TRANSPOSE_NO_FRET_DIAGRAM,
     CANNOT_EXPLODE_IMPLODE_LOCAL_TIMESIG,
 };
@@ -149,8 +133,6 @@ struct MScoreError {
 struct MScore {
     static constexpr bool vertical_orientation() { return false; }
 
-    static constexpr bool warn_pitch_range = true;
-    static constexpr bool warn_guitar_bends = true;
     static constexpr int pedal_events_min_ticks = 1;
 
     static constexpr bool no_horizontal_stretch = false;

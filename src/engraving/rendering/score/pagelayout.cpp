@@ -48,7 +48,6 @@
 #include "dom/slur.h"
 #include "dom/spacer.h"
 #include "dom/staff.h"
-#include "dom/staffvisibilityindicator.h"
 #include "dom/system.h"
 #include "dom/tremolosinglechord.h"
 #include "dom/tremolotwochord.h"
@@ -396,14 +395,6 @@ void PageLayout::collect_page(LayoutContext &ctx, std::span<System *const> *fitt
                 }
             }
             MeasureLayout::layout2(m, ctx);
-        }
-        SystemLayout::layout_system_lock_indicators(s, ctx);
-        if (ctx.conf().is_mode(LayoutMode::PAGE)) {
-            SystemLayout::layout_page_lock_indicators(s);
-        }
-
-        if (StaffVisibilityIndicator *visibility_indicator = s->staff_visibility_indicator()) {
-            TLayout::layout_indicator_icon(visibility_indicator, visibility_indicator->mutldata());
         }
     }
 

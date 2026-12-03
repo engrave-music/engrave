@@ -164,19 +164,6 @@ Fraction Bracket::tick() const {
     return EngravingItem::tick();
 }
 
-//---------------------------------------------------------
-//   setSelected
-//---------------------------------------------------------
-
-void Bracket::set_selected(bool f) {
-    bi_->set_selected(f);
-    if (text_) {
-        text_->set_selected(f);
-    }
-
-    EngravingItem::set_selected(f);
-}
-
 bool Bracket::intersects(const Bracket *other) const { return first_staff_ <= other->last_staff_ && last_staff_ >= other->first_staff_; }
 
 bool Bracket::contains(staff_idx_t staff_idx) const { return staff_idx >= first_staff_ && staff_idx <= last_staff_; }

@@ -57,16 +57,6 @@ TextLineBaseSegment::~TextLineBaseSegment() {
     delete end_text_;
 }
 
-//---------------------------------------------------------
-//   setSelected
-//---------------------------------------------------------
-
-void TextLineBaseSegment::set_selected(bool f) {
-    SpannerSegment::set_selected(f);
-    text_->set_selected(f);
-    end_text_->set_selected(f);
-}
-
 RectF TextLineBaseSegment::bounding_box_of_line(const PointF &p1, const PointF &p2, double lw2, bool is_dotted_line) {
     if (is_dotted_line) {
         return RectF(p1, p2).normalized().adjusted(-lw2, -lw2, lw2, lw2);

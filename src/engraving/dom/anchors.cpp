@@ -266,28 +266,7 @@ void MoveElementAnchors::move_snapped_items(EngravingItem *element, Segment *new
  * *****************************************/
 
 TimeTickAnchor::TimeTickAnchor(DummyParentOr<Segment> parent)
-    : EngravingItem(ElementType::TIME_TICK_ANCHOR, parent, ElementFlag::ON_STAFF | ElementFlag::NOT_SELECTABLE | ElementFlag::GENERATED) {
+    : EngravingItem(ElementType::TIME_TICK_ANCHOR, parent, ElementFlag::ON_STAFF | ElementFlag::GENERATED) {
     set_z(-INT_MAX); // Make sure it is behind everything
 }
-
-TimeTickAnchor::DrawRegion TimeTickAnchor::draw_region() const {
-    const ShowAnchors &show_anchors = score()->show_anchors();
-    const staff_idx_t this_staff_idx = staff_idx();
-    const Fraction this_tick = segment()->tick();
-
-    const bool track_out_of_range = this_staff_idx < show_anchors.staff_idx || this_staff_idx >= show_anchors.end_staff_idx;
-    const bool tick_out_of_range =
-        this_tick < show_anchors.start_tick_extended_region || this_tick >= show_anchors.end_tick_extended_region;
-    if (track_out_of_range || tick_out_of_range) {
-        return DrawRegion::OUT_OF_RANGE;
-    }
-
-    if (this_tick < show_anchors.start_tick_main_region || this_tick >= show_anchors.end_tick_main_region) {
-        return DrawRegion::EXTENDED_REGION;
-    }
-
-    return DrawRegion::MAIN_REGION;
-}
-
-voice_idx_t TimeTickAnchor::voice_idx() const { return score()->show_anchors().voice_idx; }
 } // namespace mu::engraving

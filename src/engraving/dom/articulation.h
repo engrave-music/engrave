@@ -117,7 +117,6 @@ public:
 
     void set_text(Text *t) { text_ = t; }
 
-    void set_selected(bool f) override;
     void set_visible(bool f) override;
 
     TranslatableString type_user_name() const override;

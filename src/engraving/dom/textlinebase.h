@@ -45,8 +45,6 @@ public:
 
     TextLineBase *text_line_base() const { return (TextLineBase *) spanner(); }
 
-    void set_selected(bool f) override;
-
     void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
 
     EngravingObject *property_delegate(Pid) const override;

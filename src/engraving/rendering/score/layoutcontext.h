@@ -62,8 +62,6 @@ struct ChordRest;
 struct Segment;
 struct BracketItem;
 struct PaddingTable;
-
-struct Selection;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
@@ -88,11 +86,9 @@ struct LayoutConfiguration {
 
     double note_head_width() const { return options().note_head_width; }
 
-    bool is_show_invisible() const;
     int page_number_offset() const;
     bool is_vertical_spread_enabled() const;
     double max_system_distance() const;
-    bool is_show_instrument_names() const;
 
     std::shared_ptr<const EngravingFont> engraving_font() const;
 
@@ -378,11 +374,6 @@ struct LayoutContext {
     // State
     const LayoutState &state() const;
     LayoutState &mut_state();
-
-    // Other
-    const Selection &selection() const;
-    void select(EngravingItem *item, SelectType = SelectType::SINGLE, staff_idx_t staff = 0);
-    void deselect(EngravingItem *el);
 
     // Groups and segment borrows exist only for this layout run.
     GraceNotesGroup &update_grace_group(Chord *chord, bool after);

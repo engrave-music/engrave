@@ -65,11 +65,6 @@ const MStyle &LayoutConfiguration::style() const {
     return score()->style();
 }
 
-bool LayoutConfiguration::is_show_invisible() const {
-    IF_ASSERT_FAILED(score()) { return false; }
-    return score()->is_show_invisible();
-}
-
 int LayoutConfiguration::page_number_offset() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->page_number_offset();
@@ -86,8 +81,6 @@ double LayoutConfiguration::max_system_distance() const {
         return style().style_absolute(Sid::MAX_SYSTEM_DISTANCE);
     }
 }
-
-bool LayoutConfiguration::is_show_instrument_names() const { return score()->show_instrument_names(); }
 
 // ================================================
 // DomAccessor
@@ -385,21 +378,3 @@ DomAccessor &LayoutContext::mut_dom() { return dom_; }
 const LayoutState &LayoutContext::state() const { return state_; }
 
 LayoutState &LayoutContext::mut_state() { return state_; }
-
-const Selection &LayoutContext::selection() const {
-    IF_ASSERT_FAILED(score_) {
-        static const Selection dummy;
-        return dummy;
-    }
-    return score_->selection();
-}
-
-void LayoutContext::select(EngravingItem *item, SelectType type, staff_idx_t staff) {
-    IF_ASSERT_FAILED(score_) { return; }
-    score_->select(item, type, staff);
-}
-
-void LayoutContext::deselect(EngravingItem *el) {
-    IF_ASSERT_FAILED(score_) { return; }
-    score_->deselect(el);
-}

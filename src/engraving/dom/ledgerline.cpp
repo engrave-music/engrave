@@ -32,10 +32,7 @@ namespace mu::engraving {
 //   LedgerLine
 //---------------------------------------------------------
 
-LedgerLine::LedgerLine(DummyParentOr<EngravingItem> s) : EngravingItem(ElementType::LEDGER_LINE, s, ElementFlag::ON_STAFF) {
-    set_selectable(false);
-    len_ = 0.;
-}
+LedgerLine::LedgerLine(DummyParentOr<EngravingItem> s) : EngravingItem(ElementType::LEDGER_LINE, s, ElementFlag::ON_STAFF) { len_ = 0.; }
 
 LedgerLine::~LedgerLine() {}
 

@@ -43,20 +43,6 @@ Tapping::LayoutData::~LayoutData() {
     delete half_slur_below;
 }
 
-void Tapping::set_selected(bool f) {
-    if (text_) {
-        text_->set_selected(f);
-    }
-    if (half_slur_above()) {
-        half_slur_above()->set_selected(f);
-    }
-    if (half_slur_below()) {
-        half_slur_below()->set_selected(f);
-    }
-
-    EngravingItem::set_selected(f);
-}
-
 LHTappingShowItems Tapping::lh_show_items() const {
     DO_ASSERT(hand_ == TappingHand::LEFT);
 
@@ -101,11 +87,11 @@ TappingText::TappingText(Tapping *parent)
 
 TappingText::TappingText(const TappingText &t) : TextBase(t) {}
 
-Color TappingText::cur_color(const rendering::PaintOptions &opt) const {
+Color TappingText::cur_color() const {
     if (Tapping *t = tapping()) {
-        return t->cur_color(opt);
+        return t->cur_color();
     }
 
-    return EngravingItem::cur_color(opt);
+    return EngravingItem::cur_color();
 }
 } // namespace mu::engraving

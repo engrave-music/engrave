@@ -61,7 +61,6 @@
 #include "../dom/note.h"
 #include "../dom/noteline.h"
 #include "../dom/ottava.h"
-#include "../dom/pagelockindicator.h"
 #include "../dom/part.h"
 #include "../dom/partialtie.h"
 #include "../dom/playcounttext.h"
@@ -70,17 +69,14 @@
 #include "../dom/rest.h"
 #include "../dom/score.h"
 #include "../dom/segment.h"
-#include "../dom/sharedpart.h"
 #include "../dom/sig.h"
 #include "../dom/slur.h"
 #include "../dom/staff.h"
 #include "../dom/stafftext.h"
-#include "../dom/stavesharingchange.h"
 #include "../dom/stem.h"
 #include "../dom/sticking.h"
 #include "../dom/stringtunings.h"
 #include "../dom/system.h"
-#include "../dom/systemlockindicator.h"
 #include "../dom/systemtext.h"
 #include "../dom/tapping.h"
 #include "../dom/tempotext.h"
@@ -137,15 +133,6 @@ static ChordRest *chord_or_rest(EngravingItem *el) {
     }
 
     return nullptr;
-}
-
-ChordRest *Score::get_selected_chord_rest() const {
-    ChordRest *cr = chord_or_rest(selection().element());
-    if (!cr) {
-        if (auto *master = master_score()) master->cmd_state().set_error(MsError::NO_NOTE_REST_SELECTED);
-    }
-
-    return cr;
 }
 
 Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, Fraction ratio, TupletNumberType number_type, TupletBracketType bracket_type) {
@@ -262,9 +249,6 @@ Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, const Fraction &rat
     return tuplet;
 }
 
-//    Select where input continues in a new tuplet, and use
-//    its base length as the input duration
-
 //    create one Rest at tick with duration d
 //    create segment if necessary
 
@@ -357,7 +341,6 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
     newcr->set_duration_type(d);
     newcr->set_ticks(d.is_measure() ? cr->measure()->stretched_len(cr->staff()) : d.fraction());
     newcr->set_tuplet(cr->tuplet());
-    newcr->set_selected(false);
     if (newcr->is_chord()) {
         muse::delete_all(to_chord(newcr)->grace_notes());
         to_chord(newcr)->remove_all_grace_notes();
@@ -808,7 +791,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
         }
         case TextStyleType::HARP_PEDAL_DIAGRAM:
         case TextStyleType::HARP_PEDAL_TEXT_DIAGRAM: {
-            ChordRest *chord_rest = get_selected_chord_rest();
+            ChordRest *chord_rest = chord_or_rest(destination_element);
             if (!chord_rest) {
                 break;
             }
@@ -837,9 +820,6 @@ void Score::delete_item(EngravingItem *el) {
             case ElementType::INSTRUMENT_NAME:
             case ElementType::KEYSIG:
             case ElementType::MEASURE_NUMBER:
-            case ElementType::SYSTEM_LOCK_INDICATOR:
-            case ElementType::STAVE_SHARING_CHANGE:
-            case ElementType::PAGE_LOCK_INDICATOR:
             case ElementType::HAMMER_ON_PULL_OFF_TEXT:
             case ElementType::PLAY_COUNT_TEXT:
             case ElementType::LYRICSLINE_SEGMENT: break;
@@ -852,11 +832,6 @@ void Score::delete_item(EngravingItem *el) {
     Transaction &tx = transaction_manager()->current_or_dummy_transaction();
 
     switch (el->type()) {
-        case ElementType::STAVE_SHARING_CHANGE:
-            if (auto *part = el->part(); part && part->is_shared_part()) {
-                tx.change_stave_sharing_state(*to_shared_part(part), el->tick(), nullptr);
-            }
-            break;
         case ElementType::INSTRUMENT_NAME: {
             Part *part = el->part();
             InstrumentName *in = to_instrument_name(el);
@@ -948,7 +923,6 @@ void Score::delete_item(EngravingItem *el) {
                         }
                     }
                 }
-                //select(rest, SelectType::SINGLE, 0);
             } else {
                 // remove segment if empty
                 Segment *seg = chord->segment();
@@ -1288,14 +1262,6 @@ void Score::delete_item(EngravingItem *el) {
                 Transpose::transposition_changed(tx, this, part, old_v, tick_start, tick_end);
             }
         } break;
-        case ElementType::SYSTEM_LOCK_INDICATOR: {
-            const RangeLock *system_lock = to_system_lock_indicator(el)->system_lock();
-            EditSystemLocks::undo_remove_system_lock(tx, system_lock);
-        } break;
-        case ElementType::PAGE_LOCK_INDICATOR: {
-            const RangeLock *page_lock = to_page_lock_indicator(el)->page_lock();
-            EditPageLocks::undo_remove_page_lock(tx, page_lock);
-        } break;
         case ElementType::PARENTHESIS: {
             Parenthesis *paren = to_parenthesis(el);
             if (el->parent() && el->parent()->is_chord()) {
@@ -1319,8 +1285,6 @@ void Score::delete_item(EngravingItem *el) {
 }
 
 void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool preserve_ties) {
-    select(0, SelectType::SINGLE, 0);
-
     if (mb_end->is_measure()) {
         Measure *mb_end_measure = to_measure(mb_end);
         if (mb_end_measure->is_mm_rest()) {
@@ -1471,7 +1435,6 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
     }
 
     undo_insert_time(mb_start->tick(), -(mb_end->end_tick() - mb_start->tick()));
-    is_.set_segment(0); // invalidate position
 }
 
 void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
@@ -1743,10 +1706,6 @@ MeasureBase *Score::insert_measure(ElementType type, MeasureBase *before_measure
         local_insert_measure_base = insert_box(type, before_measure, options);
     }
 
-    if (local_insert_measure_base && options.need_deselect_all) {
-        deselect_all();
-    }
-
     return local_insert_measure_base;
 }
 
@@ -1779,9 +1738,6 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
             Measure *m = to_measure(before_measure);
             if (m->is_mm_rest()) {
                 before_measure = m->mm_rest_first();
-                if (options.need_deselect_all) {
-                    deselect_all();
-                }
             }
             for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (m->is_measure_repeat_group_with_prev_m(staff_idx)) {
@@ -1807,10 +1763,6 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
     }
 
     apply_measures(box, box, true);
-
-    if (options.need_deselect_all) {
-        deselect_all();
-    }
 
     if (options.clone_box_to_all_parts) {
         box->manage_exclusion_from_parts(/*exclude =*/false);
@@ -2035,7 +1987,6 @@ void Score::undo_update_play_count_text(Measure *m) {
         if (!top_play_count_text) {
             top_play_count_text = Factory::create_play_count_text(end_bar_seg);
             top_play_count_text->set_track(0);
-            top_play_count_text->set_selected(top_bl->selected());
             undo_add_element(top_play_count_text);
         }
     } else {
@@ -2539,7 +2490,6 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 // add linked clones to the other staves
                 ne = element->linked_clone();
                 ne->set_score(score);
-                ne->set_selected(false);
             }
 
             if (is_system_line) {
@@ -2628,7 +2578,6 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 }
             }
             ne->set_score(e->score());
-            ne->set_selected(false);
             ne->set_ownership_parent(e);
             if (ne->is_parenthesis() && !ne->generated() && !ne->eid().is_valid()) ne->assign_new_eid();
             do_undo_add_element(ne);
@@ -2772,16 +2721,13 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             }
             ne = element->linked_clone();
             ne->set_score(score);
-            ne->set_selected(false);
             ne->set_track(linked_track);
 
             if (ne->is_fret_diagram()) {
                 FretDiagram *fd = to_fret_diagram(ne);
                 Harmony *fd_harmony = fd->harmony();
                 if (fd_harmony) {
-                    // TODO: this stuff should be done by overriding setScore setSelected and setTrack for FretDiagram [M.S.]
                     fd_harmony->set_score(score);
-                    fd_harmony->set_selected(false);
                     fd_harmony->set_track(linked_track);
                 }
             }

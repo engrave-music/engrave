@@ -53,7 +53,7 @@ public:
     double mid_width() const override;
     double dotted_width() const override;
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
+    Color cur_color() const override;
 
 protected:
     SlurSegment(ElementType type, const SlurSegment &ss);

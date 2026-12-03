@@ -637,7 +637,7 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
 
 TextBase::~TextBase() = default;
 
-Color TextBase::text_color(const rendering::PaintOptions &opt) const { return cur_color(opt); }
+Color TextBase::text_color() const { return cur_color(); }
 
 static String parse_string_property(const String &s) {
     String rs;

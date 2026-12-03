@@ -302,7 +302,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 
 TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     const auto types = g_engine->describe();
-    EXPECT_EQ(types.size(), 150u) << "the TConv element types that a class declares";
+    EXPECT_EQ(types.size(), 146u) << "the TConv element types that a class declares";
     muse::HashSet<std::string> names;
     for (const auto &type : types) {
         EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();
@@ -320,8 +320,8 @@ TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     }
     EXPECT_TRUE(names.contains("Note"));
     EXPECT_TRUE(names.contains("Accidental"));
-    EXPECT_TRUE(names.contains("StaveSharingChange"));
-    EXPECT_FALSE(names.contains("Selection")) << "no class declares it";
+    EXPECT_TRUE(names.contains("StaveSharingLabel"));
+    EXPECT_FALSE(names.contains("Dummy")) << "DummyParent is no described class";
 }
 
 TEST(Describe, NotesTheKindsAndUnits) {
@@ -379,19 +379,18 @@ TEST(Describe, StylesCoverEveryStyleId) {
 
 // The writer omits z when it equals the default, so a default that moves with the
 // ElementType ordinals silently drops or changes saved stacking values. The defaults
-// stay at the ordinals of ea2b00ee48, around and after the deleted LASSO slot (117).
-// The 5.00 types take upstream 08d70c1a6a's ordinals, which move ROOT_ITEM and DUMMY up.
+// stay at the ordinals of ea2b00ee48, around and after the deleted SELECTION and LASSO
+// slots (116, 117). The 5.00 types take upstream 08d70c1a6a's ordinals, which move
+// ROOT_ITEM and DUMMY up past the deleted STAVE_SHARING_CHANGE slot (154).
 TEST(Describe, DefaultStackingOrderIsPinned) {
     using mu::engraving::default_z;
     EXPECT_EQ(default_z(ElementType::INVALID), 0);
     EXPECT_EQ(default_z(ElementType::HOOK), 2800);
-    EXPECT_EQ(default_z(ElementType::SELECTION), 11600);
     EXPECT_EQ(default_z(ElementType::TAB_DURATION_SYMBOL), 11900);
     EXPECT_EQ(default_z(ElementType::BAGPIPE_EMBELLISHMENT), 13300);
     EXPECT_EQ(default_z(ElementType::CHORD), 12700);
     EXPECT_EQ(default_z(ElementType::JIANPU_OCTAVE_DOT), 15200);
     EXPECT_EQ(default_z(ElementType::JIANPU_DURATION_LINE), 15300);
-    EXPECT_EQ(default_z(ElementType::STAVE_SHARING_CHANGE), 15400);
     EXPECT_EQ(default_z(ElementType::ROOT_ITEM), 15500);
     EXPECT_EQ(default_z(ElementType::DUMMY), 15600);
 }

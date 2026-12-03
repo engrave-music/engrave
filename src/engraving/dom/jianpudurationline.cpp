@@ -28,9 +28,7 @@
 #include "system.h"
 
 namespace mu::engraving {
-JianpuDurationLine::JianpuDurationLine(DummyParentOr<ChordRest> parent) : EngravingItem(ElementType::JIANPU_DURATION_LINE, parent) {
-    set_selectable(false);
-}
+JianpuDurationLine::JianpuDurationLine(DummyParentOr<ChordRest> parent) : EngravingItem(ElementType::JIANPU_DURATION_LINE, parent) {}
 
 PointF JianpuDurationLine::page_pos() const {
     const ChordRest *cr = chord_rest();

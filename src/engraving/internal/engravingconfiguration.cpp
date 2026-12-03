@@ -24,7 +24,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "dom/mscore.h"
 #include "draw/types/color.h"
 
 using namespace mu;
@@ -32,47 +31,13 @@ using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
 
-namespace {
-const Color k_default_displayed_inverted_color = "#CBCBCD";
-const Color k_default_formatting_color = "#C31989";
-const Color k_default_frame_color = "#A0A0A4";
-const Color k_default_score_grey_color = "#A0A0A4";
-const Color k_default_invisible_color = "#808080";
-const Color k_default_unlinked_color = "#FF9300";
-
-loia::Array<Color, ::mu::engraving::voices + 1> default_voice_colors() {
-    static_assert(::mu::engraving::voices + 1 == 5);
-    return {
-        Color("#0065BF"), Color("#007F00"), Color("#C53F00"), Color("#C31989"),
-        Color("#6038FC"), // "all voices"
-    };
-}
-} // namespace
-
-EngravingConfiguration::EngravingConfiguration()
-    : cached_displayed_default_color_(Color::black), cached_inverted_displayed_default_color_(k_default_displayed_inverted_color),
-      voice_colors_(default_voice_colors()), formatting_color_(k_default_formatting_color), frame_color_(k_default_frame_color),
-      score_grey_color_(k_default_score_grey_color), invisible_color_(k_default_invisible_color),
-      unlinked_color_(k_default_unlinked_color) {}
+EngravingConfiguration::EngravingConfiguration() = default;
 
 void EngravingConfiguration::init() {
     default_style_file_path_ = muse::io::PathT();
     part_style_file_path_ = muse::io::PathT();
-    cached_displayed_default_color_ = default_color();
-    cached_inverted_displayed_default_color_ = k_default_displayed_inverted_color;
-    voice_colors_ = default_voice_colors();
     dynamics_apply_to_all_voices_ = true;
     auto_update_fretboard_diagrams_ = true;
-    formatting_color_ = k_default_formatting_color;
-    frame_color_ = k_default_frame_color;
-    score_grey_color_ = k_default_score_grey_color;
-    invisible_color_ = k_default_invisible_color;
-    unlinked_color_ = k_default_unlinked_color;
-}
-
-muse::io::PathT EngravingConfiguration::app_data_path() const {
-    // The engine has no application data directory.
-    return muse::io::PathT();
 }
 
 muse::io::PathT EngravingConfiguration::default_style_file_path() const { return default_style_file_path_; }
@@ -99,77 +64,9 @@ SizeF EngravingConfiguration::default_page_size() const {
     return size;
 }
 
-bool EngravingConfiguration::can_layout_icons() const { return false; }
-
-muse::String EngravingConfiguration::icons_font_family() const { return String(); }
-
 Color EngravingConfiguration::default_color() const { return Color::black; }
 
-Color EngravingConfiguration::displayed_default_color(bool inverted) const {
-    if (inverted) {
-        return cached_inverted_displayed_default_color_;
-    }
-    return cached_displayed_default_color_;
-}
-
-void EngravingConfiguration::set_displayed_default_color(Color color, bool inverted) {
-    if (inverted) {
-        cached_inverted_displayed_default_color_ = color;
-    } else {
-        cached_displayed_default_color_ = color;
-    }
-}
-
-void EngravingConfiguration::reset_displayed_default_colors() {
-    cached_displayed_default_color_ = default_color();
-    cached_inverted_displayed_default_color_ = k_default_displayed_inverted_color;
-}
-
-Color EngravingConfiguration::indicator_icon_inverted_selection_color() const {
-    Color color = voice_color(0);
-    color.apply_tint(0.35f);
-    return color;
-}
-
-Color EngravingConfiguration::warning_color() const { return "#808000"; }
-
-Color EngravingConfiguration::warning_selected_color() const { return "#565600"; }
-
-Color EngravingConfiguration::critical_color() const { return Color::red_color; }
-
-Color EngravingConfiguration::critical_background_color() const { return Color::red_color; }
-
-Color EngravingConfiguration::critical_selected_color() const { return "#8B0000"; }
-
-Color EngravingConfiguration::thumbnail_background_color() const { return Color::white; }
-
 Color EngravingConfiguration::note_background_color() const { return Color::white; }
-
-Color EngravingConfiguration::font_primary_color() const { return Color::black; }
-
-Color EngravingConfiguration::voice_color(voice_idx_t voice_idx) const { return voice_colors_[voice_idx]; }
-
-Color EngravingConfiguration::selection_color(voice_idx_t voice, bool item_visible, bool item_is_unlinked_from_score) const {
-    Color color = item_is_unlinked_from_score ? unlinked_color() : voice_colors_[voice];
-
-    if (item_visible) {
-        return color;
-    }
-
-    constexpr float tint = .6f; // Between 0 and 1. Higher means lighter, lower means darker
-
-    color.apply_tint(tint);
-
-    return color;
-}
-
-void EngravingConfiguration::set_selection_color(voice_idx_t voice_index, Color color) { voice_colors_[voice_index] = color; }
-
-Color EngravingConfiguration::highlight_selection_color(voice_idx_t voice) const {
-    Color color = selection_color(voice);
-    color.apply_tint(0.35f);
-    return color;
-}
 
 bool EngravingConfiguration::dynamics_apply_to_all_voices() const { return dynamics_apply_to_all_voices_; }
 
@@ -178,20 +75,6 @@ void EngravingConfiguration::set_dynamics_apply_to_all_voices(bool v) { dynamics
 bool EngravingConfiguration::auto_update_fretboard_diagrams() const { return auto_update_fretboard_diagrams_; }
 
 void EngravingConfiguration::set_auto_update_fretboard_diagrams(bool v) { auto_update_fretboard_diagrams_ = v; }
-
-Color EngravingConfiguration::formatting_color() const { return formatting_color_; }
-
-Color EngravingConfiguration::frame_color() const { return frame_color_; }
-
-Color EngravingConfiguration::score_grey_color() const { return score_grey_color_; }
-
-Color EngravingConfiguration::invisible_color() const { return invisible_color_; }
-
-Color EngravingConfiguration::unlinked_color() const { return unlinked_color_; }
-
-const EngravingConfiguration::DebuggingOptions &EngravingConfiguration::debugging_options() const { return debugging_options_; }
-
-void EngravingConfiguration::set_debugging_options(const DebuggingOptions &options) { debugging_options_ = options; }
 
 bool EngravingConfiguration::allow_reading_images_from_outside_mscz() const { return read_external_images; }
 

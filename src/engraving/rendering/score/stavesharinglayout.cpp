@@ -41,7 +41,6 @@
 #include "dom/score.h"
 #include "dom/sig.h"
 #include "dom/staff.h"
-#include "dom/stavesharingchange.h"
 #include "dom/system.h"
 #include "dom/timesig.h"
 #include "engraving/dom/dummyparent.h"
@@ -1043,7 +1042,6 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
 
     ctx.old_stave_sharing_labels.clear();
     ctx.updated_stave_sharing_labels.clear();
-    ctx.obsolete_changes.clear();
 
     for (Segment *seg : ctx.segments_to_update) {
         for (auto *source : seg->annotations()) {
@@ -1070,9 +1068,6 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
 
                 if (item->is_stave_sharing_label()) {
                     ctx.old_stave_sharing_labels.push_back(to_stave_sharing_label(item));
-                }
-                if (item->is_layout_copy() && item->is_stave_sharing_change()) {
-                    ctx.obsolete_changes.push_back(to_stave_sharing_change(item));
                 }
             }
         }
@@ -1182,7 +1177,6 @@ void StaveSharingLayout::make_shared_notation(StaveSharingContext &ctx) {
     ctx.collect_overlapping_spanners();
     make_shared_spanners(ctx);
     make_stave_sharing_labels(ctx);
-    make_stave_sharing_changes(ctx);
 }
 
 EngravingItem *StaveSharingLayout::make_shared_item(EngravingItem *origin_item, EngravingItem *possible_shared_item,
@@ -1542,8 +1536,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
                 continue;
             }
 
-            if (!track_map.contains(origin_track) || origin_item->is_stave_sharing_label() || origin_item->is_stave_sharing_change())
-                continue;
+            if (!track_map.contains(origin_track) || origin_item->is_stave_sharing_label()) continue;
 
             if (origin_item->is_fermata()) {
                 EngravingItem *fermata_origin_base_item = seg->effective_element(origin_track);
@@ -1702,24 +1695,6 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
         EngravingItem *const shared_labels[]{label};
         manage_voice_property_and_track_for_shared_items(shared_labels, range.start_track, range.end_track, track_map);
         ctx.updated_stave_sharing_labels.push_back(label);
-    }
-}
-
-void StaveSharingLayout::make_stave_sharing_changes(StaveSharingContext &ctx) {
-    if (ctx.cur_shared_part->authored_states().empty()) return;
-    const track_idx_t track = ctx.cur_shared_part->track_range().start_track;
-    for (auto *segment : ctx.cr_segments_to_update) {
-        if (!ctx.cur_shared_part->exact_authored_state(segment->tick())) continue;
-
-        const auto reuse = std::find_if(ctx.obsolete_changes.begin(), ctx.obsolete_changes.end(),
-                                        [&](const StaveSharingChange *change) { return change->ownership_parent() == segment; });
-        if (reuse != ctx.obsolete_changes.end()) {
-            ctx.obsolete_changes.erase(reuse);
-        } else {
-            auto *change = Factory::create_stave_sharing_change(segment);
-            change->set_track(track);
-            add_shared_output(change);
-        }
     }
 }
 
@@ -1919,8 +1894,8 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
     for (Segment *seg : ctx.segments_to_update) {
         std::vector<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we may remove elements
         for (EngravingItem *item : annotations) {
-            if (item->is_layout_copy() && !item->system_flag() && !item->is_stave_sharing_label() && !item->is_stave_sharing_change() &&
-                item->track() >= range.start_track && item->track() < range.end_track && item->origin_items().empty()) {
+            if (item->is_layout_copy() && !item->system_flag() && !item->is_stave_sharing_label() && item->track() >= range.start_track &&
+                item->track() < range.end_track && item->origin_items().empty()) {
                 remove_shared_output(item);
             }
         }
@@ -2034,8 +2009,6 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
             remove_shared_output(spanner);
         }
     }
-
-    for (auto *change : ctx.obsolete_changes) remove_shared_output(change);
 
     for (StaveSharingLabel *old_label : ctx.old_stave_sharing_labels) {
         if (!muse::contains(ctx.updated_stave_sharing_labels, old_label)) {

@@ -27,15 +27,14 @@
 
 using namespace mu::engraving;
 
-TabDurationSymbol::TabDurationSymbol(DummyParentOr<ChordRest> parent)
-    : EngravingItem(ElementType::TAB_DURATION_SYMBOL, parent, ElementFlag::NOT_SELECTABLE) {
+TabDurationSymbol::TabDurationSymbol(DummyParentOr<ChordRest> parent) : EngravingItem(ElementType::TAB_DURATION_SYMBOL, parent) {
     set_generated(true);
     tab_ = 0;
     text_ = String();
 }
 
 TabDurationSymbol::TabDurationSymbol(DummyParentOr<ChordRest> parent, const StaffType *tab, DurationType type, int dots)
-    : EngravingItem(ElementType::TAB_DURATION_SYMBOL, parent, ElementFlag::NOT_SELECTABLE) {
+    : EngravingItem(ElementType::TAB_DURATION_SYMBOL, parent) {
     set_generated(true);
     set_duration(type, dots, tab);
 }

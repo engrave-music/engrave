@@ -181,9 +181,6 @@ void Box::manage_exclusion_from_parts(bool exclude) {
                 continue;
             }
             EngravingItem *linked_item = to_engraving_item(linked_object);
-            if (linked_item->selected()) {
-                linked_item->score()->deselect(linked_item);
-            }
             linked_item->score()->undo_remove_element(linked_item, false);
             linked_item->undo_unlink();
         }

@@ -22,6 +22,7 @@
 
 #include "transpose.h"
 
+#include "../dom/chord.h"
 #include "../dom/factory.h"
 #include "../dom/fret.h"
 #include "../dom/harmony.h"

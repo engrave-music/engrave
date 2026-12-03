@@ -29,7 +29,6 @@
 #include "dom/guitarbend.h"
 #include "dom/hairpin.h"
 #include "dom/harmony.h"
-#include "dom/indicatoricon.h"
 #include "dom/instrumentname.h"
 #include "dom/jianpudurationline.h"
 #include "dom/jianpuoctavedot.h"
@@ -41,7 +40,6 @@
 #include "dom/measurerepeat.h"
 #include "dom/mmrest.h"
 #include "dom/note.h"
-#include "dom/pagelockindicator.h"
 #include "dom/parenthesis.h"
 #include "dom/rest.h"
 #include "dom/segment.h"
@@ -148,12 +146,10 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<MeasureBase, 16, ElementType::HBOX, ElementType::VBOX, ElementType::TBOX, ElementType::FBOX>,
     LayoutDataBinding<Segment, 64, ElementType::SEGMENT>, LayoutDataBinding<Measure, 64, ElementType::MEASURE>,
     LayoutDataBinding<MeasureRepeat, 16, ElementType::MEASURE_REPEAT>, LayoutDataBinding<MMRest, 16, ElementType::MMREST>,
-    LayoutDataBinding<Note, 64, ElementType::NOTE>, LayoutDataBinding<PageLockIndicator, 16, ElementType::PAGE_LOCK_INDICATOR>,
+    LayoutDataBinding<Note, 64, ElementType::NOTE>,
     LayoutDataBinding<TieSegment, 16, ElementType::PARTIAL_TIE_SEGMENT, ElementType::TIE_SEGMENT>,
     LayoutDataBinding<Rest, 64, ElementType::REST>, LayoutDataBinding<Tuplet, 16, ElementType::TUPLET>,
     LayoutDataBinding<Spacer, 16, ElementType::SPACER>, LayoutDataBinding<StaffState, 16, ElementType::STAFF_STATE>,
-    LayoutDataBinding<IndicatorIcon, 16, ElementType::STAFF_VISIBILITY_INDICATOR, ElementType::STAVE_SHARING_CHANGE,
-                      ElementType::SYSTEM_LOCK_INDICATOR>,
     LayoutDataBinding<Stem, 64, ElementType::STEM>, LayoutDataBinding<StemSlash, 16, ElementType::STEM_SLASH>,
     LayoutDataBinding<System, 16, ElementType::SYSTEM>, LayoutDataBinding<TabDurationSymbol, 16, ElementType::TAB_DURATION_SYMBOL>,
     LayoutDataBinding<Tapping, 16, ElementType::TAPPING>, LayoutDataBinding<TimeSig, 16, ElementType::TIMESIG>,

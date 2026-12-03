@@ -85,7 +85,6 @@ Fraction SpannerSegment::tick() const {
 void SpannerSegment::move_to_system(System *s) {
     if (s) {
         auto *owner = spanner();
-        EngravingItem::set_selected(owner->selected());
         EngravingItem::set_visible(owner->visible());
         EngravingItem::set_color(owner->get_property(Pid::COLOR).value<Color>());
         EngravingItem::set_z(owner->z());
@@ -194,13 +193,6 @@ void SpannerSegment::undo_change_property(Pid pid, const PropertyValue &val, Pro
     EngravingItem::undo_change_property(pid, val, ps);
 }
 
-void SpannerSegment::set_selected(bool f) {
-    EngravingItem::set_selected(f);
-    if (spanner()->selected() != f) {
-        spanner()->set_selected(f);
-    }
-}
-
 void SpannerSegment::set_visible(bool f) {
     if (Spanner *sp = spanner()) {
         sp->set_visible(f);
@@ -281,7 +273,6 @@ double Spanner::mag() const {
 void Spanner::add(EngravingItem *e) {
     SpannerSegment *ls = to_spanner_segment(e);
     ls->set_spanner(this);
-    ls->set_selected(selected());
     ls->set_track(track());
     //      ls->setAutoplace(autoplace());
     ls->EngravingItem::set_z(z());
@@ -859,16 +850,6 @@ Measure *Spanner::find_end_measure() const {
     }
 
     return to_measure(end_element_->find_ancestor(ElementType::MEASURE));
-}
-
-void Spanner::set_selected(bool f) {
-    EngravingItem::set_selected(f);
-
-    for (SpannerSegment *ss : spanner_segments()) {
-        if (ss->selected() != f) {
-            ss->set_selected(f);
-        }
-    }
 }
 
 void Spanner::set_visible(bool f) {

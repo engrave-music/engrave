@@ -12,6 +12,7 @@
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
+#include "engraving/dom/chordrest.h"
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/masterscore.h"

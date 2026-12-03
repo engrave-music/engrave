@@ -3798,7 +3798,6 @@ void ChordLayout::create_paren_groups(Chord *chord) {
             if (group.info.generated()) paren->assign_new_eid();
             paren->set_visible(std::ranges::any_of(group.info.notes(), [](const Note *note) { return note->display_visible(); }));
             paren->set_color(chord->color());
-            paren->set_selected(chord->selected());
             set_layout_child_key(*paren,
                                  {left ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT, static_cast<uint32_t>(i), 0, 1});
         }

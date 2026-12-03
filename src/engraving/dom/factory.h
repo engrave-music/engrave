@@ -28,7 +28,6 @@
 
 namespace mu::engraving {
 struct Instrument;
-struct RangeLock;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 
@@ -95,11 +94,6 @@ struct Factory {
     static LayoutBreak *create_layout_break(DummyParentOr<MeasureBase> parent);
     static LayoutBreak *copy_layout_break(const LayoutBreak &src);
 
-    static StaffVisibilityIndicator *create_staff_visibility_indicator(DummyParentOr<System> parent);
-
-    static SystemLockIndicator *create_system_lock_indicator(DummyParentOr<System> parent, const RangeLock *lock);
-    static SystemLockIndicator *copy_system_lock_indicator(const SystemLockIndicator &src);
-
     static Lyrics *create_lyrics(DummyParentOr<ChordRest> parent);
     static Lyrics *copy_lyrics(const Lyrics &src);
 
@@ -122,9 +116,6 @@ struct Factory {
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
 
     static Page *create_page(Score *parent);
-
-    static PageLockIndicator *create_page_lock_indicator(DummyParentOr<System> parent, const RangeLock *lock);
-    static PageLockIndicator *copy_page_lock_indicator(const PageLockIndicator &src);
 
     static Parenthesis *create_parenthesis(DummyParentOr<EngravingItem> parent);
     static Parenthesis *copy_parenthesis(const Parenthesis &src);
@@ -160,7 +151,6 @@ struct Factory {
     static StaffTypeChange *create_staff_type_change(DummyParentOr<MeasureBase> parent);
 
     static StaffText *create_staff_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::STAFF);
-    static StaveSharingChange *create_stave_sharing_change(DummyParentOr<Segment> parent);
     static StaveSharingLabel *create_stave_sharing_label(DummyParentOr<Segment> parent,
                                                          TextStyleType text_style_type = TextStyleType::STAVE_SHARING);
 

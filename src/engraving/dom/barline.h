@@ -123,8 +123,6 @@ public:
 
     PlayCountText *play_count_text() const;
 
-    void set_selected(bool f) override;
-
     void style_changed() override;
 
     void calc_y();

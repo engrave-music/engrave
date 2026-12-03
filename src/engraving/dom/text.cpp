@@ -40,24 +40,7 @@ static const ElementStyle default_style{
     {Sid::DEFAULT_SYSTEM_FLAG, Pid::SYSTEM_FLAG},
 };
 
-static bool style_is_selectable(TextStyleType style) {
-    switch (style) {
-        case TextStyleType::HEADER:
-        case TextStyleType::FOOTER:
-        case TextStyleType::COPYRIGHT:
-        case TextStyleType::PAGE_NUMBER:
-        case TextStyleType::GROUP_BRACKET: return false;
-        default: break;
-    }
-    return true;
-}
-
-//---------------------------------------------------------
-//   Text
-//---------------------------------------------------------
-
-Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid)
-    : TextBase(ElementType::TEXT, parent, tid, style_is_selectable(tid) ? ElementFlag::NOTHING : ElementFlag::NOT_SELECTABLE) {
+Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid) : TextBase(ElementType::TEXT, parent, tid, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::default_style);
 }
 

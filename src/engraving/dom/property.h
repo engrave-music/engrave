@@ -68,7 +68,6 @@ enum class PropertyFlags : char { NOSTYLE, UNSTYLED, STYLED };
 
 enum class Pid : short {
     SUBTYPE,
-    SELECTED,
     GENERATED,
     COLOR,
     VISIBLE,

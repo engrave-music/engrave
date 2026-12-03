@@ -22,6 +22,7 @@
 
 #include "editcapo.h"
 
+#include "dom/chord.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/part.h"

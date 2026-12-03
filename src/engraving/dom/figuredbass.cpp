@@ -560,17 +560,6 @@ void FiguredBass::regenerate_text() {
     score()->end_cmd();
 }
 
-//   setSelected /setVisible
-//
-//    forward flags to items
-
-void FiguredBass::set_selected(bool flag) {
-    EngravingItem::set_selected(flag);
-    for (FiguredBassItem *item : items_) {
-        item->set_selected(flag);
-    }
-}
-
 void FiguredBass::set_visible(bool flag) {
     EngravingItem::set_visible(flag);
     for (FiguredBassItem *item : items_) {
@@ -960,41 +949,5 @@ bool FiguredBass::parentheses_mode() const {
         }
     }
     return false;
-}
-
-//   Score::addFiguredBass
-//    called from Keyboard Accelerator & menus
-
-FiguredBass *Score::add_figured_bass() {
-    EngravingItem *el = selection().element();
-    if (!el || (!(el->is_note()) && !(el->is_rest()) && !(el->is_figured_bass()))) {
-        if (auto *master = master_score()) master->cmd_state().set_error(MsError::NO_NOTE_FIGUREDBASS_SELECTED);
-        return 0;
-    }
-
-    FiguredBass *fb;
-    bool b_new = true;
-    if (el->is_note()) {
-        ChordRest *cr = to_note(el)->chord();
-        fb = FiguredBass::add_figured_bass_to_segment(cr->segment(), cr->staff_idx() * ::mu::engraving::voices, Fraction(0, 1), &b_new);
-    } else if (el->is_rest()) {
-        ChordRest *cr = to_rest(el);
-        fb = FiguredBass::add_figured_bass_to_segment(cr->segment(), cr->staff_idx() * ::mu::engraving::voices, Fraction(0, 1), &b_new);
-    } else if (el->is_figured_bass()) {
-        fb = to_figured_bass(el);
-        b_new = false;
-    } else {
-        return 0;
-    }
-
-    if (fb == 0) {
-        return 0;
-    }
-
-    if (b_new) {
-        undo_add_element(fb);
-    }
-    select(fb, SelectType::SINGLE, 0);
-    return fb;
 }
 } // namespace mu::engraving

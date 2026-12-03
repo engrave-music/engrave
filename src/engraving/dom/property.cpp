@@ -55,7 +55,6 @@ struct PropertyMetaData {
 /* *INDENT-OFF* */
 static constexpr PropertyMetaData property_list[] = {
     {Pid::SUBTYPE, PType::INT, PropertyGroup::APPEARANCE, false, "subtype", MUSE_TRANSLATE_NOOP("engraving/propertyName", "subtype")},
-    {Pid::SELECTED, PType::BOOL, PropertyGroup::NONE, false, "selected", MUSE_TRANSLATE_NOOP("engraving/propertyName", "selected")},
     {Pid::GENERATED, PType::BOOL, PropertyGroup::NONE, false, "generated", MUSE_TRANSLATE_NOOP("engraving/propertyName", "generated")},
     {Pid::COLOR, PType::COLOR, PropertyGroup::APPEARANCE, false, "color", MUSE_TRANSLATE_NOOP("engraving/propertyName", "color")},
     {Pid::VISIBLE, PType::BOOL, PropertyGroup::APPEARANCE, false, "visible", MUSE_TRANSLATE_NOOP("engraving/propertyName", "visible")},

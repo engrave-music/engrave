@@ -25,9 +25,7 @@
 #include "note.h"
 
 namespace mu::engraving {
-JianpuOctaveDot::JianpuOctaveDot(DummyParentOr<Note> parent) : EngravingItem(ElementType::JIANPU_OCTAVE_DOT, parent) {
-    set_selectable(false);
-}
+JianpuOctaveDot::JianpuOctaveDot(DummyParentOr<Note> parent) : EngravingItem(ElementType::JIANPU_OCTAVE_DOT, parent) {}
 
 Note *JianpuOctaveDot::note() const {
     EngravingObject *parent = ownership_parent();

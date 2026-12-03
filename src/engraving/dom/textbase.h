@@ -317,7 +317,7 @@ public:
 
     using EngravingObject::undo_change_property;
 
-    Color text_color(const rendering::PaintOptions &opt) const;
+    Color text_color() const;
 
     FrameType frame_type() const { return frame_type_; }
 

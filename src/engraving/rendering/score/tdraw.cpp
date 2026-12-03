@@ -25,14 +25,12 @@
 
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
-#include "dom/anchors.h"
 #include "dom/arpeggio.h"
 #include "dom/articulation.h"
 #include "dom/bagpembell.h"
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/bend.h"
-#include "dom/box.h"
 #include "dom/bracket.h"
 #include "dom/breath.h"
 #include "dom/capo.h"
@@ -64,7 +62,6 @@
 #include "dom/jump.h"
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
-#include "dom/layoutbreak.h"
 #include "dom/ledgerline.h"
 #include "dom/letring.h"
 #include "dom/lyrics.h"
@@ -79,7 +76,6 @@
 #include "dom/ornament.h"
 #include "dom/ottava.h"
 #include "dom/page.h"
-#include "dom/pagelockindicator.h"
 #include "dom/palmmute.h"
 #include "dom/parenthesis.h"
 #include "dom/part.h"
@@ -93,16 +89,10 @@
 #include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/slur.h"
-#include "dom/soundflag.h"
-#include "dom/spacer.h"
 #include "dom/staff.h"
 #include "dom/stafflines.h"
-#include "dom/staffstate.h"
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
-#include "dom/stafftypechange.h"
-#include "dom/staffvisibilityindicator.h"
-#include "dom/stavesharingchange.h"
 #include "dom/stavesharinglabel.h"
 #include "dom/stem.h"
 #include "dom/stemslash.h"
@@ -110,7 +100,6 @@
 #include "dom/stringtunings.h"
 #include "dom/symbol.h"
 #include "dom/systemdivider.h"
-#include "dom/systemlockindicator.h"
 #include "dom/systemtext.h"
 #include "dom/tabdurationsymbol.h"
 #include "dom/tapping.h"
@@ -136,7 +125,6 @@
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "infrastructure/rtti.h"
 #include "log.h"
-#include "rendering/paintoptions.h"
 #include "stemlayout.h"
 #include "style/defaultstyle.h"
 #include "style/style.h"
@@ -153,165 +141,161 @@ using namespace mu::engraving::rendering::score;
 using namespace muse;
 using namespace muse::draw;
 
-void TDraw::draw_item(const EngravingItem *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
     switch (item->type()) {
-        case ElementType::ACCIDENTAL: draw(item_cast<const Accidental *>(item), painter, opt); break;
-        case ElementType::AMBITUS: draw(item_cast<const Ambitus *>(item), painter, opt); break;
-        case ElementType::ARPEGGIO: draw(item_cast<const Arpeggio *>(item), painter, opt); break;
-        case ElementType::CHORD_BRACKET: draw(item_cast<const ChordBracket *>(item), painter, opt); break;
-        case ElementType::ARTICULATION: draw(item_cast<const Articulation *>(item), painter, opt); break;
+        case ElementType::ACCIDENTAL: draw(item_cast<const Accidental *>(item), painter); break;
+        case ElementType::AMBITUS: draw(item_cast<const Ambitus *>(item), painter); break;
+        case ElementType::ARPEGGIO: draw(item_cast<const Arpeggio *>(item), painter); break;
+        case ElementType::CHORD_BRACKET: draw(item_cast<const ChordBracket *>(item), painter); break;
+        case ElementType::ARTICULATION: draw(item_cast<const Articulation *>(item), painter); break;
 
-        case ElementType::BAGPIPE_EMBELLISHMENT: draw(item_cast<const BagpipeEmbellishment *>(item), painter, opt); break;
-        case ElementType::BAR_LINE: draw(item_cast<const BarLine *>(item), painter, opt); break;
-        case ElementType::BEAM: draw(item_cast<const Beam *>(item), painter, opt); break;
-        case ElementType::BEND: draw(item_cast<const Bend *>(item), painter, opt); break;
-        case ElementType::HBOX: draw(item_cast<const HBox *>(item), painter, opt); break;
-        case ElementType::VBOX: draw(item_cast<const VBox *>(item), painter, opt); break;
-        case ElementType::FBOX: draw(item_cast<const FBox *>(item), painter, opt); break;
-        case ElementType::TBOX: draw(item_cast<const TBox *>(item), painter, opt); break;
-        case ElementType::BRACKET: draw(item_cast<const Bracket *>(item), painter, opt); break;
-        case ElementType::BREATH: draw(item_cast<const Breath *>(item), painter, opt); break;
+        case ElementType::BAGPIPE_EMBELLISHMENT: draw(item_cast<const BagpipeEmbellishment *>(item), painter); break;
+        case ElementType::BAR_LINE: draw(item_cast<const BarLine *>(item), painter); break;
+        case ElementType::BEAM: draw(item_cast<const Beam *>(item), painter); break;
+        case ElementType::BEND: draw(item_cast<const Bend *>(item), painter); break;
+        case ElementType::BRACKET: draw(item_cast<const Bracket *>(item), painter); break;
+        case ElementType::BREATH: draw(item_cast<const Breath *>(item), painter); break;
 
-        case ElementType::CHORDLINE: draw(item_cast<const ChordLine *>(item), painter, opt); break;
-        case ElementType::CLEF: draw(item_cast<const Clef *>(item), painter, opt); break;
-        case ElementType::CAPO: draw(item_cast<const Capo *>(item), painter, opt); break;
+        case ElementType::CHORDLINE: draw(item_cast<const ChordLine *>(item), painter); break;
+        case ElementType::CLEF: draw(item_cast<const Clef *>(item), painter); break;
+        case ElementType::CAPO: draw(item_cast<const Capo *>(item), painter); break;
 
-        case ElementType::DEAD_SLAPPED: draw(item_cast<const DeadSlapped *>(item), painter, opt); break;
-        case ElementType::DYNAMIC: draw(item_cast<const Dynamic *>(item), painter, opt); break;
+        case ElementType::DEAD_SLAPPED: draw(item_cast<const DeadSlapped *>(item), painter); break;
+        case ElementType::DYNAMIC: draw(item_cast<const Dynamic *>(item), painter); break;
 
-        case ElementType::EXPRESSION: draw(item_cast<const Expression *>(item), painter, opt); break;
+        case ElementType::EXPRESSION: draw(item_cast<const Expression *>(item), painter); break;
 
-        case ElementType::FERMATA: draw(item_cast<const Fermata *>(item), painter, opt); break;
-        case ElementType::FIGURED_BASS: draw(item_cast<const FiguredBass *>(item), painter, opt); break;
-        case ElementType::FINGERING: draw(item_cast<const Fingering *>(item), painter, opt); break;
-        case ElementType::FRET_DIAGRAM: draw(item_cast<const FretDiagram *>(item), painter, opt); break;
-        case ElementType::FSYMBOL: draw(item_cast<const FSymbol *>(item), painter, opt); break;
+        case ElementType::FERMATA: draw(item_cast<const Fermata *>(item), painter); break;
+        case ElementType::FIGURED_BASS: draw(item_cast<const FiguredBass *>(item), painter); break;
+        case ElementType::FINGERING: draw(item_cast<const Fingering *>(item), painter); break;
+        case ElementType::FRET_DIAGRAM: draw(item_cast<const FretDiagram *>(item), painter); break;
+        case ElementType::FSYMBOL: draw(item_cast<const FSymbol *>(item), painter); break;
 
-        case ElementType::GLISSANDO_SEGMENT: draw(item_cast<const GlissandoSegment *>(item), painter, opt); break;
-        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT: draw(item_cast<const GradualTempoChangeSegment *>(item), painter, opt); break;
-        case ElementType::GUITAR_BEND_SEGMENT: draw(item_cast<const GuitarBendSegment *>(item), painter, opt); break;
-        case ElementType::GUITAR_BEND_HOLD_SEGMENT: draw(item_cast<const GuitarBendHoldSegment *>(item), painter, opt); break;
-        case ElementType::GUITAR_BEND_TEXT: draw_text_base(to_text_base(item), painter, opt); break;
+        case ElementType::GLISSANDO_SEGMENT: draw(item_cast<const GlissandoSegment *>(item), painter); break;
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT: draw(item_cast<const GradualTempoChangeSegment *>(item), painter); break;
+        case ElementType::GUITAR_BEND_SEGMENT: draw(item_cast<const GuitarBendSegment *>(item), painter); break;
+        case ElementType::GUITAR_BEND_HOLD_SEGMENT: draw(item_cast<const GuitarBendHoldSegment *>(item), painter); break;
+        case ElementType::GUITAR_BEND_TEXT: draw_text_base(to_text_base(item), painter); break;
 
-        case ElementType::HAIRPIN_SEGMENT: draw(item_cast<const HairpinSegment *>(item), painter, opt); break;
-        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT: draw(item_cast<const HammerOnPullOffSegment *>(item), painter, opt); break;
-        case ElementType::HAMMER_ON_PULL_OFF_TEXT: draw(item_cast<const HammerOnPullOffText *>(item), painter, opt); break;
-        case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter, opt); break;
-        case ElementType::HARMONIC_MARK_SEGMENT: draw(item_cast<const HarmonicMarkSegment *>(item), painter, opt); break;
-        case ElementType::HARMONY: draw(item_cast<const Harmony *>(item), painter, opt); break;
-        case ElementType::HOOK: draw(item_cast<const Hook *>(item), painter, opt); break;
+        case ElementType::HAIRPIN_SEGMENT: draw(item_cast<const HairpinSegment *>(item), painter); break;
+        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT: draw(item_cast<const HammerOnPullOffSegment *>(item), painter); break;
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT: draw(item_cast<const HammerOnPullOffText *>(item), painter); break;
+        case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter); break;
+        case ElementType::HARMONIC_MARK_SEGMENT: draw(item_cast<const HarmonicMarkSegment *>(item), painter); break;
+        case ElementType::HARMONY: draw(item_cast<const Harmony *>(item), painter); break;
+        case ElementType::HOOK: draw(item_cast<const Hook *>(item), painter); break;
 
-        case ElementType::IMAGE: draw(item_cast<const Image *>(item), painter, opt); break;
-        case ElementType::INSTRUMENT_CHANGE: draw(item_cast<const InstrumentChange *>(item), painter, opt); break;
-        case ElementType::INSTRUMENT_NAME: draw(item_cast<const InstrumentName *>(item), painter, opt); break;
+        case ElementType::IMAGE: draw(item_cast<const Image *>(item), painter); break;
+        case ElementType::INSTRUMENT_CHANGE: draw(item_cast<const InstrumentChange *>(item), painter); break;
+        case ElementType::INSTRUMENT_NAME: draw(item_cast<const InstrumentName *>(item), painter); break;
 
-        case ElementType::JIANPU_DURATION_LINE: draw(item_cast<const JianpuDurationLine *>(item), painter, opt); break;
-        case ElementType::JIANPU_OCTAVE_DOT: draw(item_cast<const JianpuOctaveDot *>(item), painter, opt); break;
-        case ElementType::JUMP: draw(item_cast<const Jump *>(item), painter, opt); break;
+        case ElementType::JIANPU_DURATION_LINE: draw(item_cast<const JianpuDurationLine *>(item), painter); break;
+        case ElementType::JIANPU_OCTAVE_DOT: draw(item_cast<const JianpuOctaveDot *>(item), painter); break;
+        case ElementType::JUMP: draw(item_cast<const Jump *>(item), painter); break;
 
-        case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter, opt); break;
-        case ElementType::LAISSEZ_VIB_SEGMENT: draw(item_cast<const LaissezVibSegment *>(item), painter, opt); break;
-        case ElementType::LAYOUT_BREAK: draw(item_cast<const LayoutBreak *>(item), painter, opt); break;
-        case ElementType::LEDGER_LINE: draw(item_cast<const LedgerLine *>(item), painter, opt); break;
-        case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter, opt); break;
-        case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter, opt); break;
-        case ElementType::LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter, opt); break;
-        case ElementType::PARTIAL_LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter, opt); break;
+        case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
+        case ElementType::LAISSEZ_VIB_SEGMENT: draw(item_cast<const LaissezVibSegment *>(item), painter); break;
+        case ElementType::LEDGER_LINE: draw(item_cast<const LedgerLine *>(item), painter); break;
+        case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter); break;
+        case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter); break;
+        case ElementType::LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
+        case ElementType::PARTIAL_LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
 
-        case ElementType::MARKER: draw(item_cast<const Marker *>(item), painter, opt); break;
-        case ElementType::MEASURE_NUMBER: draw(item_cast<const MeasureNumber *>(item), painter, opt); break;
-        case ElementType::MEASURE_REPEAT: draw(item_cast<const MeasureRepeat *>(item), painter, opt); break;
-        case ElementType::MMREST: draw(item_cast<const MMRest *>(item), painter, opt); break;
-        case ElementType::MMREST_RANGE: draw(item_cast<const MMRestRange *>(item), painter, opt); break;
+        case ElementType::MARKER: draw(item_cast<const Marker *>(item), painter); break;
+        case ElementType::MEASURE_NUMBER: draw(item_cast<const MeasureNumber *>(item), painter); break;
+        case ElementType::MEASURE_REPEAT: draw(item_cast<const MeasureRepeat *>(item), painter); break;
+        case ElementType::MMREST: draw(item_cast<const MMRest *>(item), painter); break;
+        case ElementType::MMREST_RANGE: draw(item_cast<const MMRestRange *>(item), painter); break;
 
-        case ElementType::NOTE: draw(item_cast<const Note *>(item), painter, opt); break;
-        case ElementType::NOTEDOT: draw(item_cast<const NoteDot *>(item), painter, opt); break;
-        case ElementType::NOTEHEAD: draw(item_cast<const NoteHead *>(item), painter, opt); break;
-        case ElementType::NOTELINE_SEGMENT: draw(item_cast<const NoteLineSegment *>(item), painter, opt); break;
+        case ElementType::NOTE: draw(item_cast<const Note *>(item), painter); break;
+        case ElementType::NOTEDOT: draw(item_cast<const NoteDot *>(item), painter); break;
+        case ElementType::NOTEHEAD: draw(item_cast<const NoteHead *>(item), painter); break;
+        case ElementType::NOTELINE_SEGMENT: draw(item_cast<const NoteLineSegment *>(item), painter); break;
 
-        case ElementType::ORNAMENT: draw(item_cast<const Ornament *>(item), painter, opt); break;
-        case ElementType::OTTAVA_SEGMENT: draw(item_cast<const OttavaSegment *>(item), painter, opt); break;
-        case ElementType::PAGE_LOCK_INDICATOR: draw(item_cast<const PageLockIndicator *>(item), painter, opt); break;
-        case ElementType::PARENTHESIS: draw(item_cast<const Parenthesis *>(item), painter, opt); break;
-        case ElementType::PARTIAL_TIE_SEGMENT: draw(item_cast<const PartialTieSegment *>(item), painter, opt); break;
-        case ElementType::PALM_MUTE_SEGMENT: draw(item_cast<const PalmMuteSegment *>(item), painter, opt); break;
-        case ElementType::PEDAL_SEGMENT: draw(item_cast<const PedalSegment *>(item), painter, opt); break;
-        case ElementType::PICK_SCRAPE_SEGMENT: draw(item_cast<const PickScrapeSegment *>(item), painter, opt); break;
-        case ElementType::PLAY_COUNT_TEXT: draw(item_cast<const PlayCountText *>(item), painter, opt); break;
-        case ElementType::PLAYTECH_ANNOTATION: draw(item_cast<const PlayTechAnnotation *>(item), painter, opt); break;
+        case ElementType::ORNAMENT: draw(item_cast<const Ornament *>(item), painter); break;
+        case ElementType::OTTAVA_SEGMENT: draw(item_cast<const OttavaSegment *>(item), painter); break;
+        case ElementType::PARENTHESIS: draw(item_cast<const Parenthesis *>(item), painter); break;
+        case ElementType::PARTIAL_TIE_SEGMENT: draw(item_cast<const PartialTieSegment *>(item), painter); break;
+        case ElementType::PALM_MUTE_SEGMENT: draw(item_cast<const PalmMuteSegment *>(item), painter); break;
+        case ElementType::PEDAL_SEGMENT: draw(item_cast<const PedalSegment *>(item), painter); break;
+        case ElementType::PICK_SCRAPE_SEGMENT: draw(item_cast<const PickScrapeSegment *>(item), painter); break;
+        case ElementType::PLAY_COUNT_TEXT: draw(item_cast<const PlayCountText *>(item), painter); break;
+        case ElementType::PLAYTECH_ANNOTATION: draw(item_cast<const PlayTechAnnotation *>(item), painter); break;
 
-        case ElementType::RASGUEADO_SEGMENT: draw(item_cast<const RasgueadoSegment *>(item), painter, opt); break;
-        case ElementType::REHEARSAL_MARK: draw(item_cast<const RehearsalMark *>(item), painter, opt); break;
-        case ElementType::REST: draw(item_cast<const Rest *>(item), painter, opt); break;
+        case ElementType::RASGUEADO_SEGMENT: draw(item_cast<const RasgueadoSegment *>(item), painter); break;
+        case ElementType::REHEARSAL_MARK: draw(item_cast<const RehearsalMark *>(item), painter); break;
+        case ElementType::REST: draw(item_cast<const Rest *>(item), painter); break;
 
-        case ElementType::SLUR_SEGMENT: draw(item_cast<const SlurSegment *>(item), painter, opt); break;
-        case ElementType::SPACER: draw(item_cast<const Spacer *>(item), painter, opt); break;
-        case ElementType::STAFF_LINES: draw(item_cast<const StaffLines *>(item), painter, opt); break;
-        case ElementType::STAFF_STATE: draw(item_cast<const StaffState *>(item), painter, opt); break;
-        case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter, opt); break;
-        case ElementType::STAVE_SHARING_CHANGE: draw(to_stave_sharing_change(item), painter, opt); break;
-        case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter, opt); break;
-        case ElementType::STAFFTYPE_CHANGE: draw(item_cast<const StaffTypeChange *>(item), painter, opt); break;
-        case ElementType::STAFF_VISIBILITY_INDICATOR: draw(item_cast<const StaffVisibilityIndicator *>(item), painter, opt); break;
-        case ElementType::STEM: draw(item_cast<const Stem *>(item), painter, opt); break;
-        case ElementType::STEM_SLASH: draw(item_cast<const StemSlash *>(item), painter, opt); break;
-        case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter, opt); break;
-        case ElementType::STRING_TUNINGS: draw(item_cast<const StringTunings *>(item), painter, opt); break;
-        case ElementType::SYMBOL: draw(item_cast<const Symbol *>(item), painter, opt); break;
-        case ElementType::SYSTEM_DIVIDER: draw(item_cast<const SystemDivider *>(item), painter, opt); break;
-        case ElementType::SYSTEM_TEXT: draw(item_cast<const SystemText *>(item), painter, opt); break;
-        case ElementType::SYSTEM_LOCK_INDICATOR: draw(item_cast<const SystemLockIndicator *>(item), painter, opt); break;
-        case ElementType::SOUND_FLAG: draw(item_cast<const SoundFlag *>(item), painter, opt); break;
+        case ElementType::SLUR_SEGMENT: draw(item_cast<const SlurSegment *>(item), painter); break;
+        case ElementType::STAFF_LINES: draw(item_cast<const StaffLines *>(item), painter); break;
+        case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter); break;
+        case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter); break;
+        case ElementType::STEM: draw(item_cast<const Stem *>(item), painter); break;
+        case ElementType::STEM_SLASH: draw(item_cast<const StemSlash *>(item), painter); break;
+        case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter); break;
+        case ElementType::STRING_TUNINGS: draw(item_cast<const StringTunings *>(item), painter); break;
+        case ElementType::SYMBOL: draw(item_cast<const Symbol *>(item), painter); break;
+        case ElementType::SYSTEM_DIVIDER: draw(item_cast<const SystemDivider *>(item), painter); break;
+        case ElementType::SYSTEM_TEXT: draw(item_cast<const SystemText *>(item), painter); break;
 
-        case ElementType::TAB_DURATION_SYMBOL: draw(item_cast<const TabDurationSymbol *>(item), painter, opt); break;
-        case ElementType::TAPPING: draw(to_tapping(item), painter, opt); break;
-        case ElementType::TAPPING_HALF_SLUR_SEGMENT: draw(to_slur_segment(item), painter, opt); break;
-        case ElementType::TEMPO_TEXT: draw(item_cast<const TempoText *>(item), painter, opt); break;
-        case ElementType::TEXT: draw(item_cast<const Text *>(item), painter, opt); break;
-        case ElementType::TEXTLINE_SEGMENT: draw(item_cast<const TextLineSegment *>(item), painter, opt); break;
-        case ElementType::TIE_SEGMENT: draw(item_cast<const TieSegment *>(item), painter, opt); break;
-        case ElementType::TIMESIG: draw(item_cast<const TimeSig *>(item), painter, opt); break;
-        case ElementType::TIME_TICK_ANCHOR: draw(item_cast<const TimeTickAnchor *>(item), painter, opt); break;
-        case ElementType::TREMOLO_SINGLECHORD: draw(item_cast<const TremoloSingleChord *>(item), painter, opt); break;
-        case ElementType::TREMOLO_TWOCHORD: draw(item_cast<const TremoloTwoChord *>(item), painter, opt); break;
-        case ElementType::TREMOLOBAR: draw(item_cast<const TremoloBar *>(item), painter, opt); break;
-        case ElementType::TRILL_SEGMENT: draw(item_cast<const TrillSegment *>(item), painter, opt); break;
-        case ElementType::TRIPLET_FEEL: draw(item_cast<const TripletFeel *>(item), painter, opt); break;
-        case ElementType::TUPLET: draw(item_cast<const Tuplet *>(item), painter, opt); break;
+        case ElementType::TAB_DURATION_SYMBOL: draw(item_cast<const TabDurationSymbol *>(item), painter); break;
+        case ElementType::TAPPING: draw(to_tapping(item), painter); break;
+        case ElementType::TAPPING_HALF_SLUR_SEGMENT: draw(to_slur_segment(item), painter); break;
+        case ElementType::TEMPO_TEXT: draw(item_cast<const TempoText *>(item), painter); break;
+        case ElementType::TEXT: draw(item_cast<const Text *>(item), painter); break;
+        case ElementType::TEXTLINE_SEGMENT: draw(item_cast<const TextLineSegment *>(item), painter); break;
+        case ElementType::TIE_SEGMENT: draw(item_cast<const TieSegment *>(item), painter); break;
+        case ElementType::TIMESIG: draw(item_cast<const TimeSig *>(item), painter); break;
+        case ElementType::TREMOLO_SINGLECHORD: draw(item_cast<const TremoloSingleChord *>(item), painter); break;
+        case ElementType::TREMOLO_TWOCHORD: draw(item_cast<const TremoloTwoChord *>(item), painter); break;
+        case ElementType::TREMOLOBAR: draw(item_cast<const TremoloBar *>(item), painter); break;
+        case ElementType::TRILL_SEGMENT: draw(item_cast<const TrillSegment *>(item), painter); break;
+        case ElementType::TRIPLET_FEEL: draw(item_cast<const TripletFeel *>(item), painter); break;
+        case ElementType::TUPLET: draw(item_cast<const Tuplet *>(item), painter); break;
 
-        case ElementType::VIBRATO_SEGMENT: draw(item_cast<const VibratoSegment *>(item), painter, opt); break;
-        case ElementType::VOLTA_SEGMENT: draw(item_cast<const VoltaSegment *>(item), painter, opt); break;
+        case ElementType::VIBRATO_SEGMENT: draw(item_cast<const VibratoSegment *>(item), painter); break;
+        case ElementType::VOLTA_SEGMENT: draw(item_cast<const VoltaSegment *>(item), painter); break;
 
-        case ElementType::WHAMMY_BAR_SEGMENT: draw(item_cast<const WhammyBarSegment *>(item), painter, opt); break;
+        case ElementType::WHAMMY_BAR_SEGMENT: draw(item_cast<const WhammyBarSegment *>(item), painter); break;
 
         case ElementType::PAGE:
         case ElementType::SYSTEM:
         case ElementType::MEASURE:
         case ElementType::SEGMENT:
         case ElementType::CHORD:
-        case ElementType::GRACE_NOTES_GROUP: break;
+        case ElementType::GRACE_NOTES_GROUP:
+        case ElementType::HBOX:
+        case ElementType::VBOX:
+        case ElementType::FBOX:
+        case ElementType::TBOX:
+        case ElementType::LAYOUT_BREAK:
+        case ElementType::SPACER:
+        case ElementType::STAFF_STATE:
+        case ElementType::STAFFTYPE_CHANGE:
+        case ElementType::SOUND_FLAG:
+        case ElementType::TIME_TICK_ANCHOR: break;
 
         default: MUSE_NOT_IMPLEMENTED << " type: " << item->type_name(); UNREACHABLE;
     }
 }
 
-void TDraw::draw(const Accidental *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Accidental *item, Painter *painter) {
     IF_ASSERT_FAILED(item->ldata()) { return; }
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     for (const Accidental::LayoutData::Sym &e : item->ldata()->syms) {
         item->draw_symbol(e.sym, painter, PointF(e.x, e.y));
     }
 }
 
-void TDraw::draw(const Ambitus *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Ambitus *item, Painter *painter) {
 
     const Ambitus::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
     double spatium = item->spatium();
     double lw = item->line_width().val() * spatium;
-    painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
 
     item->draw_symbol(item->note_head(), painter, ldata->top_pos);
     item->draw_symbol(item->note_head(), painter, ldata->bottom_pos);
@@ -329,7 +313,7 @@ void TDraw::draw(const Ambitus *item, Painter *painter, const PaintOptions &opt)
         double step_tolerance = step * 0.1;
         double ledger_line_length = item->style().style_s(Sid::LEDGER_LINE_LENGTH).val() * spatium;
         double ledger_line_width = item->style().style_s(Sid::LEDGER_LINE_WIDTH).val() * spatium;
-        painter->set_pen(Pen(item->cur_color(opt), ledger_line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+        painter->set_pen(Pen(item->cur_color(), ledger_line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
 
         if (ldata->top_pos.y() - step_tolerance <= -step) {
             double x_min = ldata->top_pos.x() - ledger_line_length;
@@ -349,7 +333,7 @@ void TDraw::draw(const Ambitus *item, Painter *painter, const PaintOptions &opt)
     }
 }
 
-void TDraw::draw(const Arpeggio *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Arpeggio *item, Painter *painter) {
 
     const Arpeggio::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
@@ -358,7 +342,7 @@ void TDraw::draw(const Arpeggio *item, Painter *painter, const PaintOptions &opt
     const double y2 = ldata->bbox().bottom();
     const double line_width = item->style().style_absolute(Sid::ARPEGGIO_LINE_WIDTH);
 
-    painter->set_pen(Pen(item->cur_color(opt), line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->save();
 
     switch (item->arpeggio_type()) {
@@ -401,11 +385,11 @@ void TDraw::draw(const Arpeggio *item, Painter *painter, const PaintOptions &opt
     painter->restore();
 }
 
-void TDraw::draw(const ChordBracket *item, muse::draw::Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const ChordBracket *item, muse::draw::Painter *painter) {
     const Arpeggio::LayoutData *ldata = item->ldata();
 
     const double line_width = item->style().style_absolute(Sid::CHORD_BRACKET_LINE_WIDTH);
-    painter->set_pen(Pen(item->cur_color(opt), line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
 
     const double half_line_width = 0.5 * line_width;
     const double y1 = ldata->bbox().top() + half_line_width;
@@ -424,28 +408,26 @@ void TDraw::draw(const ChordBracket *item, muse::draw::Painter *painter, const P
     painter->draw_line(LineF(x, y1, x, y2));
 }
 
-void TDraw::draw(const Articulation *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Articulation *item, Painter *painter) {
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
 
     if (item->text_type() == ArticulationTextType::NO_TEXT) {
         item->draw_symbol(item->ldata()->sym_id.value(), painter);
     } else {
-        draw_text_base(item->text(), painter, opt);
+        draw_text_base(item->text(), painter);
     }
 }
 
-void TDraw::draw(const Ornament *item, Painter *painter, const PaintOptions &opt) {
-    draw(static_cast<const Articulation *>(item), painter, opt);
-}
+void TDraw::draw(const Ornament *item, Painter *painter) { draw(static_cast<const Articulation *>(item), painter); }
 
-void TDraw::draw(const BagpipeEmbellishment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const BagpipeEmbellishment *item, Painter *painter) {
 
     const BagpipeEmbellishment::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
     const BagpipeEmbellishment::LayoutData::BeamData &data_beam = data->beam_data;
 
-    Pen pen(item->cur_color(opt), data->stem_line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+    Pen pen(item->cur_color(), data->stem_line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
     painter->set_pen(pen);
 
     // draw the notes including stem, (optional) flag and (optional) ledger line
@@ -473,7 +455,7 @@ void TDraw::draw(const BagpipeEmbellishment *item, Painter *painter, const Paint
     }
 
     if (data->is_draw_beam) {
-        Pen beam_pen(item->cur_color(opt), data_beam.width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+        Pen beam_pen(item->cur_color(), data_beam.width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
         painter->set_pen(beam_pen);
         // draw the beams
         auto draw_beams = [](Painter *painter, const double spatium, const double x1, const double x2, double y) {
@@ -535,7 +517,7 @@ static void draw_tips(const BarLine *item, const BarLine::LayoutData *data, Pain
     }
 }
 
-void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const BarLine *item, Painter *painter) {
 
     const BarLine::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
@@ -548,7 +530,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
     switch (item->display_bar_line_type()) {
         case BarLineType::NORMAL: {
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(lw * .5, data->y1, lw * .5, data->y2));
         } break;
 
@@ -556,7 +538,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
             double lw = item->style().style_absolute(Sid::DASH_BAR_WIDTH) * item->mag();
             double dl = real_is_null(lw) ? 0.0 : item->style().style_absolute(Sid::DASH_BAR_DASH) * item->mag() / lw;
             double gl = real_is_null(lw) ? 0.0 : item->style().style_absolute(Sid::DASH_BAR_GAP) * item->mag() / lw;
-            Pen pen(item->cur_color(opt), lw, PenStyle::DASH_LINE, PenCapStyle::FLAT_CAP);
+            Pen pen(item->cur_color(), lw, PenStyle::DASH_LINE, PenCapStyle::FLAT_CAP);
             pen.set_dash_pattern({dl, gl});
             painter->set_pen(pen);
             painter->draw_line(LineF(lw * .5, data->y1, lw * .5, data->y2));
@@ -564,25 +546,25 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
         case BarLineType::DOTTED: {
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::DOT_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::DOT_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(lw * .5, data->y1, lw * .5, data->y2));
         } break;
 
         case BarLineType::END: {
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             double x = lw * .5;
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
             double lw2 = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             x += ((lw * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw2 * .5)) * item->mag();
             painter->draw_line(LineF(x, data->y1, x, data->y2));
         } break;
 
         case BarLineType::DOUBLE: {
             double lw = item->style().style_absolute(Sid::DOUBLE_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             double x = lw * .5;
             painter->draw_line(LineF(x, data->y1, x, data->y2));
             x += ((lw * .5) + item->style().style_absolute(Sid::DOUBLE_BAR_DISTANCE) + (lw * .5)) * item->mag();
@@ -591,25 +573,25 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
         case BarLineType::REVERSE_END: {
             double lw = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             double x = lw * .5;
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
             double lw2 = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             x += ((lw * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw2 * .5)) * item->mag();
             painter->draw_line(LineF(x, data->y1, x, data->y2));
         } break;
 
         case BarLineType::HEAVY: {
             double lw = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(lw * .5, data->y1, lw * .5, data->y2));
         } break;
 
         case BarLineType::DOUBLE_HEAVY: {
             double lw2 = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             double x = lw2 * .5;
             painter->draw_line(LineF(x, data->y1, x, data->y2));
             x += ((lw2 * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw2 * .5)) * item->mag();
@@ -618,12 +600,12 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
         case BarLineType::START_REPEAT: {
             double lw2 = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             double x = lw2 * .5;
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             x += ((lw2 * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw * .5)) * item->mag();
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
@@ -637,7 +619,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
         case BarLineType::END_REPEAT: {
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
 
             double x = 0.0;
             draw_dots(item, painter, x);
@@ -648,7 +630,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
             double lw2 = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
             x += ((lw * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw2 * .5)) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
             if (item->style().style_b(Sid::REPEAT_BAR_TIPS)) {
@@ -657,7 +639,7 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
         } break;
         case BarLineType::END_START_REPEAT: {
             double lw = item->style().style_absolute(Sid::BAR_WIDTH) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
 
             double x = 0.0;
             draw_dots(item, painter, x);
@@ -668,14 +650,14 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 
             double lw2 = item->style().style_absolute(Sid::END_BAR_WIDTH) * item->mag();
             x += ((lw * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw2 * .5)) * item->mag();
-            painter->set_pen(Pen(item->cur_color(opt), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw2, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
             if (item->style().style_b(Sid::REPEAT_BAR_TIPS)) {
                 draw_tips(item, data, painter, true, x + lw2 * .5);
             }
 
-            painter->set_pen(Pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->set_pen(Pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             x += ((lw2 * .5) + item->style().style_absolute(Sid::END_BAR_DISTANCE) + (lw * .5)) * item->mag();
             painter->draw_line(LineF(x, data->y1, x, data->y2));
 
@@ -687,48 +669,13 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
             }
         } break;
     }
-
-    // draw irregular measure mark
-
-    if (opt.is_printing || !item->score()->mark_irregular_measures()) {
-        return;
-    }
-
-    const Segment *s = item->segment();
-    if (s && (s->is_end_bar_line_type() || s->is_start_repeat_bar_line_type())) {
-        const Measure *measure = s->measure();
-        if (s->is_start_repeat_bar_line_type()) {
-            const Measure *prev_measure = measure ? measure->prev_measure() : nullptr;
-            if (!prev_measure) {
-                return;
-            }
-            if (const BarLine *prev_end_bl = prev_measure->rendered_end_bar_line(item->staff_idx())) {
-                if (prev_end_bl->segment() && prev_end_bl->segment()->enabled()) {
-                    return;
-                }
-            }
-            measure = prev_measure;
-        }
-
-        if (measure && measure->is_irregular() && !measure->is_mm_rest()) {
-            painter->set_pen(item->configuration()->invisible_color());
-            Font f(u"Edwin", Font::Type::TEXT);
-            f.set_point_size_f(12 * item->spatium() / item->default_spatium());
-            f.set_bold(true);
-            Char ch = measure->ticks() > measure->timesig() ? u'+' : u'-';
-            RectF r = FontMetrics(f).bounding_rect(ch);
-
-            painter->set_font(f);
-            painter->draw_text(-r.width(), -item->spatium(), ch);
-        }
-    }
 }
 
-void TDraw::draw(const Beam *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Beam *item, Painter *painter) {
     if (item->beam_segments().empty()) {
         return;
     }
-    painter->set_brush(Brush(item->cur_color(opt)));
+    painter->set_brush(Brush(item->cur_color()));
     painter->set_no_pen();
 
     // make beam thickness independent of slant
@@ -752,7 +699,7 @@ void TDraw::draw(const Beam *item, Painter *painter, const PaintOptions &opt) {
     }
 }
 
-void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Bend *item, Painter *painter) {
 
     const Bend::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
@@ -760,9 +707,9 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
     double spatium = item->spatium();
     double lw = item->absolute_from_spatium(item->line_width());
 
-    Pen pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
+    Pen pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
     painter->set_pen(pen);
-    painter->set_brush(Brush(item->cur_color(opt)));
+    painter->set_brush(Brush(item->cur_color()));
 
     Font f = item->font(spatium);
 
@@ -787,7 +734,7 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
             x2 = x;
             painter->draw_line(LineF(x, y, x2, y2));
 
-            painter->set_brush(item->cur_color(opt));
+            painter->set_brush(item->cur_color());
             painter->draw_polygon(arrow_up.translated(x2, y2));
 
             painter->set_font(f);
@@ -816,7 +763,7 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
             painter->set_brush(BrushStyle::NO_BRUSH);
             painter->draw_path(path);
 
-            painter->set_brush(item->cur_color(opt));
+            painter->set_brush(item->cur_color());
             painter->draw_polygon(arrow_up.translated(x2, y2));
 
             double ty = y2; // - _spatium;
@@ -836,7 +783,7 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
             painter->set_brush(BrushStyle::NO_BRUSH);
             painter->draw_path(path);
 
-            painter->set_brush(item->cur_color(opt));
+            painter->set_brush(item->cur_color());
             painter->draw_polygon(arrow_down.translated(x2, y2));
         }
         x = x2;
@@ -844,41 +791,7 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
     }
 }
 
-void TDraw::draw(const Box *item, Painter *painter, const PaintOptions &opt) {
-    if (opt.is_printing) {
-        return;
-    }
-
-    const Box::LayoutData *ldata = item->ldata();
-
-    const bool show_highlighted_frame = item->selected();
-    const bool show_frame = show_highlighted_frame || (item->score() ? item->score()->show_frames() : false);
-
-    if (show_frame) {
-        double line_width = item->default_spatium() * .10;
-        Pen pen;
-        pen.set_width_f(line_width);
-        pen.set_join_style(PenJoinStyle::ROUND_JOIN);
-        pen.set_cap_style(PenCapStyle::ROUND_CAP);
-        pen.set_color(show_highlighted_frame ? item->configuration()->selection_color() : item->configuration()->frame_color());
-        pen.set_dash_pattern({5, 5});
-
-        painter->set_brush(BrushStyle::NO_BRUSH);
-        painter->set_pen(pen);
-        line_width *= 0.5;
-        painter->draw_rect(ldata->bbox().adjusted(line_width, line_width, -line_width, -line_width));
-    }
-}
-
-void TDraw::draw(const HBox *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Box *>(item), painter, opt); }
-
-void TDraw::draw(const VBox *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Box *>(item), painter, opt); }
-
-void TDraw::draw(const FBox *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Box *>(item), painter, opt); }
-
-void TDraw::draw(const TBox *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Box *>(item), painter, opt); }
-
-void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Bracket *item, Painter *painter) {
     const Bracket::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -886,13 +799,13 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
         case BracketType::BRACE: {
             if (ldata->brace_symbol == SymId::NO_SYM) {
                 painter->set_no_pen();
-                painter->set_brush(Brush(item->cur_color(opt)));
+                painter->set_brush(Brush(item->cur_color()));
                 painter->draw_path(ldata->path);
             } else {
                 double h = ldata->bracket_height;
                 double glyph_height = item->sym_height(ldata->brace_symbol);
                 double mag = h / glyph_height;
-                painter->set_pen(item->cur_color(opt));
+                painter->set_pen(item->cur_color());
                 painter->save();
                 painter->scale(item->magx(), mag);
                 item->draw_symbol(ldata->brace_symbol, painter, PointF(0.0, glyph_height));
@@ -904,7 +817,7 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
             double spatium = item->spatium();
             double w = item->style().style_absolute(Sid::BRACKET_WIDTH);
             double bd = (item->style().style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland") ? spatium * .5 : spatium * .25;
-            Pen pen(item->cur_color(opt), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+            Pen pen(item->cur_color(), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
             painter->set_pen(pen);
             painter->draw_line(LineF(0.0, -bd - w * .5, 0.0, h + bd + w * .5));
             double x = -w * .5;
@@ -917,7 +830,7 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
             double h = ldata->bracket_height;
             double line_w = item->style().style_absolute(Sid::STAFF_LINE_WIDTH);
             double bracket_width = ldata->bracket_width - line_w / 2;
-            Pen pen(item->cur_color(opt), line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+            Pen pen(item->cur_color(), line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
             painter->set_pen(pen);
             painter->draw_line(LineF(0.0, 0.0, 0.0, h));
             painter->draw_line(LineF(-line_w / 2, 0.0, line_w / 2 + bracket_width, 0.0));
@@ -926,13 +839,13 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
         case BracketType::LINE: {
             double h = ldata->bracket_height;
             double w = 0.67 * item->style().style_absolute(Sid::BRACKET_WIDTH);
-            Pen pen(item->cur_color(opt), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+            Pen pen(item->cur_color(), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
             painter->set_pen(pen);
             double bd = item->style().style_absolute(Sid::STAFF_LINE_WIDTH) * 0.5;
             painter->draw_line(LineF(0.0, -bd, 0.0, h + bd));
         } break;
         case BracketType::GROUP: {
-            if (!item->bracket_item()->show_bracket() && (!item->score()->is_show_invisible() || opt.is_printing)) {
+            if (!item->bracket_item()->show_bracket()) {
                 return;
             }
 
@@ -942,7 +855,7 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
             double h = ldata->bracket_height;
             double line_w = item->style().style_absolute(Sid::GROUP_BRACKET_LINE_WIDTH);
             double hook_len = item->style().style_absolute(Sid::GROUP_BRACKET_HOOK_LEN);
-            Color color = item->cur_color(item->visible() && item->bracket_item()->show_bracket(), opt);
+            Color color = item->cur_color();
             Pen pen(color, line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
             painter->set_pen(pen);
             painter->draw_line(LineF(0.5 * line_w, 0.0, 0.5 * line_w, h));
@@ -955,16 +868,16 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
     }
 }
 
-void TDraw::draw(const Breath *item, Painter *painter, const PaintOptions &opt) {
-    painter->set_pen(item->cur_color(opt));
+void TDraw::draw(const Breath *item, Painter *painter) {
+    painter->set_pen(item->cur_color());
     item->draw_symbol(item->sym_id(), painter);
 }
 
-void TDraw::draw(const ChordLine *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const ChordLine *item, Painter *painter) {
     const ChordLine::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
-    painter->set_pen(Pen(item->cur_color(opt), item->style().style_absolute(Sid::CHORDLINE_THICKNESS) * item->mag(), PenStyle::SOLID_LINE));
+    painter->set_pen(Pen(item->cur_color(), item->style().style_absolute(Sid::CHORDLINE_THICKNESS) * item->mag(), PenStyle::SOLID_LINE));
     painter->set_brush(BrushStyle::NO_BRUSH);
     if (!item->is_wavy()) {
         painter->draw_path(ldata->path);
@@ -976,7 +889,7 @@ void TDraw::draw(const ChordLine *item, Painter *painter, const PaintOptions &op
     }
 }
 
-void TDraw::draw(const Clef *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Clef *item, Painter *painter) {
     const Clef::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -985,62 +898,51 @@ void TDraw::draw(const Clef *item, Painter *painter, const PaintOptions &opt) {
         return;
     }
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     item->draw_symbol(ldata->sym_id, painter);
 }
 
-void TDraw::draw(const Capo *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Capo *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const DeadSlapped *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const DeadSlapped *item, Painter *painter) {
     const DeadSlapped::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
     painter->set_pen(PenStyle::NO_PEN);
-    painter->set_brush(item->cur_color(opt));
+    painter->set_brush(item->cur_color());
     painter->draw_path(ldata->path1);
     painter->draw_path(ldata->path2);
 }
 
-void TDraw::draw(const Dynamic *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Dynamic *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Expression *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Expression *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const JianpuDurationLine *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const JianpuDurationLine *item, Painter *painter) {
 
     const JianpuDurationLine::LayoutData *ldata = item->ldata();
-    painter->set_pen(Pen(item->cur_color(opt), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->draw_line(LineF(0.0, 0.0, ldata->len, 0.0));
 }
 
-void TDraw::draw(const Fermata *item, Painter *painter, const PaintOptions &opt) {
-    painter->set_pen(item->cur_color(opt));
+void TDraw::draw(const Fermata *item, Painter *painter) {
+    painter->set_pen(item->cur_color());
     item->draw_symbol(item->ldata()->sym_id, painter);
 }
 
-void TDraw::draw(const FiguredBass *item, Painter *painter, const PaintOptions &opt) {
-    const FiguredBass::LayoutData *ldata = item->ldata();
-    // if not printing, draw duration line(s)
-    if (!opt.is_printing && item->score()->show_unprintable()) {
-        for (double len : ldata->line_lengths) {
-            if (len > 0) {
-                painter->set_pen(Pen(item->configuration()->invisible_color(), 3));
-                painter->draw_line(0.0, -2, len, -2); // -2: 2 rast. un. above digits
-            }
-        }
-    }
-
-    if (item->items().size() < 1) {         // if not parseable into f.b. items
-        draw_text_base(item, painter, opt); // draw as standard text
+void TDraw::draw(const FiguredBass *item, Painter *painter) {
+    if (item->items().size() < 1) {    // if not parseable into f.b. items
+        draw_text_base(item, painter); // draw as standard text
     } else {
         for (FiguredBassItem *fi : item->items()) { // if parseable into f.b. items
             painter->translate(fi->pos());          // draw each item in its proper position
-            draw(fi, painter, opt);
+            draw(fi, painter);
             painter->translate(-fi->pos());
         }
     }
 }
 
-void TDraw::draw(const FiguredBassItem *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
 
     const FiguredBassItem::LayoutData *ldata = item->ldata();
     int font = 0;
@@ -1054,7 +956,7 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter, const PaintOptio
 
     painter->set_font(f);
     painter->set_brush(BrushStyle::NO_BRUSH);
-    Pen pen(item->figured_bass()->cur_color(opt), FiguredBass::fb_contline_thickness.to_absolute(spatium_value), PenStyle::SOLID_LINE,
+    Pen pen(item->figured_bass()->cur_color(), FiguredBass::fb_contline_thickness.to_absolute(spatium_value), PenStyle::SOLID_LINE,
             PenCapStyle::ROUND_CAP);
     painter->set_pen(pen);
     painter->draw_text(ldata->bbox(), muse::draw::ALIGN_LEFT | muse::draw::ALIGN_TOP, muse::draw::TEXT_DONT_CLIP, ldata->display_text);
@@ -1106,9 +1008,9 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter, const PaintOptio
     }
 }
 
-void TDraw::draw(const Fingering *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Fingering *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const FretDiagram *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const FretDiagram *item, Painter *painter) {
     const FretDiagram::LayoutData *ldata = item->ldata();
     PointF translation = -PointF(ldata->string_dist * (item->strings() - 1), 0);
     if (item->orientation() == Orientation::HORIZONTAL) {
@@ -1118,7 +1020,7 @@ void TDraw::draw(const FretDiagram *item, Painter *painter, const PaintOptions &
     }
 
     // Init pen and other values
-    Pen pen(item->cur_color(opt));
+    Pen pen(item->cur_color());
     pen.set_cap_style(PenCapStyle::FLAT_CAP);
     painter->set_brush(Brush(Color(painter->pen().color())));
 
@@ -1320,7 +1222,7 @@ static std::vector<double> distributed_dash_pattern(double dash, double gap, dou
     return {dash, new_gap};
 }
 
-void TDraw::draw(const GlissandoSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const GlissandoSegment *item, Painter *painter) {
 
     if (item->pos2().x() <= 0) {
         return;
@@ -1330,7 +1232,7 @@ void TDraw::draw(const GlissandoSegment *item, Painter *painter, const PaintOpti
     double spatium_value = item->spatium();
     const Glissando *glissando = item->glissando();
 
-    Pen pen(item->cur_color(item->get_property(Pid::VISIBLE).to_bool(), item->get_property(Pid::COLOR).value<Color>(), opt));
+    Pen pen(item->get_property(Pid::COLOR).value<Color>());
     pen.set_width_f(item->absolute_from_spatium(item->line_width()));
     pen.set_cap_style(PenCapStyle::FLAT_CAP);
     painter->set_pen(pen);
@@ -1391,12 +1293,12 @@ void TDraw::draw(const GlissandoSegment *item, Painter *painter, const PaintOpti
     painter->restore();
 }
 
-void TDraw::draw(const GuitarBendSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const GuitarBendSegment *item, Painter *painter) {
 
     bool tab_staff = item->staff()->is_tab_staff(item->tick());
     GuitarBend *bend = item->guitar_bend();
 
-    Pen pen(item->cur_color(opt));
+    Pen pen(item->cur_color());
     if (bend->bend_type() == GuitarBendType::SCOOP) {
         painter->set_pen(pen);
         item->draw_symbol(SymId::GUITAR_VIBRATO_BAR_SCOOP, painter);
@@ -1406,7 +1308,7 @@ void TDraw::draw(const GuitarBendSegment *item, Painter *painter, const PaintOpt
     pen.set_width_f(item->line_width());
     pen.set_cap_style(PenCapStyle::FLAT_CAP);
     pen.set_join_style(bend->bend_type() == GuitarBendType::DIP ? PenJoinStyle::BEVEL_JOIN : PenJoinStyle::MITER_JOIN);
-    pen.set_color(item->cur_color(opt));
+    pen.set_color(item->cur_color());
     if (tab_staff && bend->bend_type() == GuitarBendType::PRE_DIVE) {
         const PainterPath &path = item->ldata()->path();
         if (path.element_count() > 1) {
@@ -1426,16 +1328,16 @@ void TDraw::draw(const GuitarBendSegment *item, Painter *painter, const PaintOpt
 
     if (tab_staff) {
         brush.set_style(BrushStyle::SOLID_PATTERN);
-        brush.set_color(item->cur_color(opt));
+        brush.set_color(item->cur_color());
         painter->set_brush(brush);
         painter->set_no_pen();
         painter->draw_polygon(item->ldata()->arrow());
     }
 }
 
-void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter) {
 
-    Pen pen(item->cur_color(item->visible(), opt));
+    Pen pen(item->cur_color());
     if (!item->ldata()->sym_ids().empty()) {
         painter->set_pen(pen);
         item->draw_symbols(item->ldata()->sym_ids(), painter);
@@ -1464,7 +1366,7 @@ void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter, const Pain
     painter->draw_line(PointF(), item->pos2());
 }
 
-void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOptions &opt, loia::Optional<bool> visibility) {
+void TDraw::draw_text_base(const TextBase *item, Painter *painter) {
 
     painter->save();
     painter->rotate(item->text_angle());
@@ -1473,7 +1375,7 @@ void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOp
     if (item->has_frame()) {
         double base_spatium = DefaultStyle::base_style().value(Sid::SPATIUM).to_real();
         if (!real_is_null(item->frame_width().val())) {
-            Color f_color = item->cur_color(visibility.value_or(item->visible()), item->frame_color(), opt);
+            Color f_color = item->frame_color();
             double frame_width_val = item->frame_width().val() * (item->size_is_spatium_dependent() ? item->spatium() : base_spatium);
 
             Pen pen(f_color, frame_width_val, PenStyle::SOLID_LINE, PenCapStyle::SQUARE_CAP, PenJoinStyle::MITER_JOIN);
@@ -1491,7 +1393,7 @@ void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOp
         }
     }
     painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->set_pen(visibility.has_value() ? item->cur_color(*visibility, opt) : item->text_color(opt));
+    painter->set_pen(item->text_color());
     for (const TextBlock &t : ldata->blocks) {
         draw(t, item, painter);
     }
@@ -1512,28 +1414,28 @@ void TDraw::draw(const TextFragment &text_fragment, const TextBase *item, muse::
     painter->draw_text(text_fragment.pos, text_fragment.text);
 }
 
-void TDraw::draw_text_line_base_segment(const TextLineBaseSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw_text_line_base_segment(const TextLineBaseSegment *item, Painter *painter) {
     const TextLineBase *tl = item->text_line_base();
     const TextLineBaseSegment::LayoutData *ldata = item->ldata();
 
     if (!item->text()->empty()) {
         painter->translate(item->text()->pos());
-        draw_text_base(item->text(), painter, opt, tl->visible());
+        draw_text_base(item->text(), painter);
         painter->translate(-item->text()->pos());
     }
 
     if (!item->end_text()->empty()) {
         painter->translate(item->end_text()->pos());
-        draw_text_base(item->end_text(), painter, opt, tl->visible());
+        draw_text_base(item->end_text(), painter);
         painter->translate(-item->end_text()->pos());
     }
 
-    if (ldata->npoints == 0 || ((opt.is_printing || (item->score() && !item->score()->is_show_invisible())) && !tl->line_visible())) {
+    if (ldata->npoints == 0 || !tl->line_visible()) {
         return;
     }
 
     // color for line (text color comes from the text properties)
-    Color color = item->cur_color(tl->visible() && tl->line_visible(), tl->line_color(), opt);
+    Color color = tl->line_color();
 
     double line_width = tl->absolute_from_spatium(tl->line_width());
 
@@ -1640,16 +1542,14 @@ void TDraw::draw_text_line_base_segment(const TextLineBaseSegment *item, Painter
     painter->draw_polyline(&ldata->points[start], end - start);
 }
 
-void TDraw::draw(const GradualTempoChangeSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const GradualTempoChangeSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const HairpinSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const HairpinSegment *item, Painter *painter) {
 
-    draw_text_line_base_segment(item, painter, opt);
+    draw_text_line_base_segment(item, painter);
 
     if (item->draw_circled_tip()) {
-        Color color = item->cur_color(item->hairpin()->visible(), item->hairpin()->line_color(), opt);
+        Color color = item->hairpin()->line_color();
         double w = item->absolute_from_spatium(item->line_width());
         if (item->staff()) {
             w *= item->staff()->staff_mag(item->hairpin()->tick());
@@ -1662,26 +1562,20 @@ void TDraw::draw(const HairpinSegment *item, Painter *painter, const PaintOption
     }
 }
 
-void TDraw::draw(const HammerOnPullOffSegment *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    draw(to_slur_segment(item), painter, opt);
-}
+void TDraw::draw(const HammerOnPullOffSegment *item, muse::draw::Painter *painter) { draw(to_slur_segment(item), painter); }
 
-void TDraw::draw(const HammerOnPullOffText *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const HammerOnPullOffText *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const HarpPedalDiagram *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const HarpPedalDiagram *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const HarmonicMarkSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const HarmonicMarkSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Harmony *item, Painter *painter) {
 
     const Harmony::LayoutData *ldata = item->ldata();
 
     if (ldata->render_item_list().empty()) {
-        draw_text_base(item, painter, opt);
+        draw_text_base(item, painter);
         return;
     }
 
@@ -1705,7 +1599,7 @@ void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt)
         }
     }
     painter->set_brush(BrushStyle::NO_BRUSH);
-    Color color = item->text_color(opt);
+    Color color = item->text_color();
     painter->set_pen(color);
     for (const HarmonyRenderItem *render_item : ldata->render_item_list()) {
         if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {
@@ -1714,7 +1608,7 @@ void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt)
         } else if (const ChordSymbolParen *paren_item = dynamic_cast<const ChordSymbolParen *>(render_item)) {
             Parenthesis *p = paren_item->paren_item;
             painter->translate(paren_item->pos());
-            draw(p, painter, opt);
+            draw(p, painter);
             painter->translate(-paren_item->pos());
         }
     }
@@ -1730,17 +1624,17 @@ void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt)
     }
 }
 
-void TDraw::draw(const Hook *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Hook *item, Painter *painter) {
     // hide if belonging to the second chord of a cross-measure pair
     if (item->chord() && item->chord()->cross_measure() == CrossMeasure::SECOND) {
         return;
     }
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     item->draw_symbol(item->sym(), painter);
 }
 
-void TDraw::draw(const Image *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Image *item, Painter *painter) {
     const Image::LayoutData *ldata = item->ldata();
     bool empty_image = false;
     if (item->image_type() == ImageType::SVG) {
@@ -1768,23 +1662,18 @@ void TDraw::draw(const Image *item, Painter *painter, const PaintOptions &opt) {
         painter->draw_line(0.0, 0.0, ldata->bbox().width(), ldata->bbox().height());
         painter->draw_line(ldata->bbox().width(), 0.0, 0.0, ldata->bbox().height());
     }
-    if (item->selected() && !opt.is_printing) {
-        painter->set_brush(BrushStyle::NO_BRUSH);
-        painter->set_pen(item->configuration()->selection_color());
-        painter->draw_rect(ldata->bbox());
-    }
 }
 
-void TDraw::draw(const InstrumentChange *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const InstrumentChange *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const InstrumentName *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const InstrumentName *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Jump *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Jump *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const KeySig *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const KeySig *item, Painter *painter) {
     const KeySig::LayoutData *ldata = item->ldata();
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
 
     if (item->staff() && item->staff()->is_jianpu_staff(item->tick())) {
         if (ldata->jianpu_label.is_empty()) {
@@ -1809,7 +1698,7 @@ void TDraw::draw(const KeySig *item, Painter *painter, const PaintOptions &opt) 
         double sym_width = item->sym_width(ks.sym);
         double x1 = x - ledger_extra_len;
         double x2 = x + sym_width + ledger_extra_len;
-        painter->set_pen(Pen(item->cur_color(opt), ledger_line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+        painter->set_pen(Pen(item->cur_color(), ledger_line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
         for (int i = -2; i >= ks.line; i -= 2) { // above
             y = i * step;
             painter->draw_line(LineF(x1, y, x2, y));
@@ -1821,32 +1710,17 @@ void TDraw::draw(const KeySig *item, Painter *painter, const PaintOptions &opt) 
     }
 }
 
-void TDraw::draw(const LaissezVibSegment *item, muse::draw::Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const LaissezVibSegment *item, muse::draw::Painter *painter) {
     const LaissezVibSegment::LayoutData *ldata = item->ldata();
     if (item->score()->style().style_b(Sid::LAISSEZ_VIB_USE_SMUFL_SYM)) {
-        painter->set_pen(item->cur_color(opt));
+        painter->set_pen(item->cur_color());
         item->draw_symbol(ldata->symbol, painter);
     } else {
-        draw(static_cast<const TieSegment *>(item), painter, opt);
+        draw(static_cast<const TieSegment *>(item), painter);
     }
 }
 
-void TDraw::draw(const LayoutBreak *item, Painter *painter, const PaintOptions &opt) {
-
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
-
-    Color selection_color =
-        opt.invert_colors ? item->configuration()->indicator_icon_inverted_selection_color() : item->configuration()->selection_color();
-    Color color = item->selected() ? selection_color : item->configuration()->formatting_color();
-    Pen pen(color);
-    painter->set_pen(pen);
-    painter->set_font(item->font());
-    painter->draw_symbol(PointF(), item->icon_code());
-}
-
-void TDraw::draw(const LedgerLine *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const LedgerLine *item, Painter *painter) {
 
     if (item->chord()->cross_measure() == CrossMeasure::SECOND) {
         return;
@@ -1854,7 +1728,7 @@ void TDraw::draw(const LedgerLine *item, Painter *painter, const PaintOptions &o
 
     const LedgerLine::LayoutData *ldata = item->ldata();
 
-    painter->set_pen(Pen(item->cur_color(opt), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     if (item->vertical()) {
         painter->draw_line(LineF(0.0, 0.0, 0.0, item->len()));
     } else {
@@ -1862,13 +1736,13 @@ void TDraw::draw(const LedgerLine *item, Painter *painter, const PaintOptions &o
     }
 }
 
-void TDraw::draw(const LetRingSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
+void TDraw::draw(const LetRingSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const Lyrics *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Lyrics *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const LyricsLineSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const LyricsLineSegment *item, Painter *painter) {
 
-    Pen pen(item->cur_color(opt));
+    Pen pen(item->cur_color());
     pen.set_width_f(item->absolute_from_spatium(item->line_width()));
     pen.set_cap_style(PenCapStyle::FLAT_CAP);
     painter->set_pen(pen);
@@ -1877,15 +1751,15 @@ void TDraw::draw(const LyricsLineSegment *item, Painter *painter, const PaintOpt
     }
 }
 
-void TDraw::draw(const Marker *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Marker *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const MeasureNumber *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const MeasureNumber *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const MeasureRepeat *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const MeasureRepeat *item, Painter *painter) {
 
     const MeasureRepeat::LayoutData *ldata = item->ldata();
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     item->draw_symbol(ldata->sym_id, painter);
 
     if (!ldata->number_sym.empty()) {
@@ -1905,7 +1779,7 @@ void TDraw::draw(const MeasureRepeat *item, Painter *painter, const PaintOptions
     }
 }
 
-void TDraw::draw(const MMRest *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const MMRest *item, Painter *painter) {
     if (item->should_not_be_drawn() || (item->track() % ::mu::engraving::voices)) { //only on voice 1
         return;
     }
@@ -1915,7 +1789,7 @@ void TDraw::draw(const MMRest *item, Painter *painter, const PaintOptions &opt) 
     double spatium_value = item->spatium();
 
     // draw number
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     RectF number_box = item->sym_bbox(ldata->number_sym);
     PointF number_pos = item->number_pos();
     if (item->show_number()) {
@@ -1968,9 +1842,9 @@ void TDraw::draw(const MMRest *item, Painter *painter, const PaintOptions &opt) 
     }
 }
 
-void TDraw::draw(const MMRestRange *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const MMRestRange *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Note *item, Painter *painter) {
     if (item->hidden()) {
         return;
     }
@@ -1981,10 +1855,8 @@ void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
     const StaffType *staff_type = item->staff() ? item->staff()->staff_type_for_element(item) : nullptr;
 
     const bool is_tab_staff = staff_type && staff_type->is_tab_staff();
-    const bool negative_fret = is_tab_staff && item->negative_fret_used();
-    const bool use_critical_color = negative_fret && !item->dead_note() && !opt.is_printing;
 
-    painter->set_pen(use_critical_color ? config->critical_color() : item->cur_color(opt));
+    painter->set_pen(item->cur_color());
 
     // tablature
     if (is_tab_staff) {
@@ -1993,14 +1865,6 @@ void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
         }
         const Staff *st = item->staff();
         const StaffType *tab = st->staff_type_for_element(item);
-
-        if (!opt.is_printing && item->score()->show_unprintable() && (negative_fret || item->fret_conflict())) { // fret conflict
-            painter->save();
-            painter->set_pen(config->critical_color());
-            painter->set_brush(config->critical_background_color());
-            painter->draw_rect(ldata->bbox());
-            painter->restore();
-        }
 
         Font f(tab->fret_font());
         f.set_point_size_f(f.point_size_f() * item->mag_s());
@@ -2028,26 +1892,6 @@ void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
         if (item->chord() && item->chord()->cross_measure() == CrossMeasure::SECOND) {
             return;
         }
-        // warn if pitch extends usable range of instrument
-        // by coloring the notehead
-        if (item->chord() && item->chord()->segment() && item->staff() && !opt.is_printing && MScore::warn_pitch_range &&
-            !item->staff()->is_drum_staff(item->chord()->tick())) {
-            const Instrument *in = item->origin_part()->instrument(item->chord()->tick());
-            int i = item->ppitch();
-            if (i < in->min_pitch_p() || i > in->max_pitch_p()) {
-                painter->set_pen(item->selected() ? config->critical_selected_color() : config->critical_color());
-            } else if (i < in->min_pitch_a() || i > in->max_pitch_a()) {
-                painter->set_pen(item->selected() ? config->warning_selected_color() : config->warning_color());
-            }
-        }
-        // Warn if notes are unplayable based on previous harp diagram setting
-        if (item->chord() && item->chord()->segment() && item->staff() && !opt.is_printing &&
-            !item->staff()->is_drum_staff(item->chord()->tick())) {
-            HarpPedalDiagram *prev_diagram = item->origin_part()->current_harp_diagram(item->chord()->segment()->tick());
-            if (prev_diagram && !prev_diagram->is_tpc_playable(item->tpc())) {
-                painter->set_pen(item->selected() ? config->critical_selected_color() : config->critical_color());
-            }
-        }
         // draw blank notehead to avoid staff and ledger lines
         if (ldata->cached_sym_null.value() != SymId::NO_SYM) {
             painter->save();
@@ -2059,7 +1903,7 @@ void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
     }
 }
 
-void TDraw::draw(const NoteDot *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const NoteDot *item, Painter *painter) {
     if (item->note() && item->note()->dots_hidden()) { // don't draw dot if note is hidden
         return;
     } else if (item->rest() && item->rest()->is_gap()) { // don't draw dot for gap rests
@@ -2071,59 +1915,27 @@ void TDraw::draw(const NoteDot *item, Painter *painter, const PaintOptions &opt)
     // for tab, draw if on a note and stems through staff or on a rest and rests shown
     if (!item->staff()->is_tab_staff(tick) || (n && item->staff()->staff_type(tick)->stem_through()) ||
         (!n && item->staff()->staff_type(tick)->show_rests())) {
-        painter->set_pen(item->cur_color(opt));
+        painter->set_pen(item->cur_color());
         item->draw_symbol(SymId::AUGMENTATION_DOT, painter);
     }
 }
 
-void TDraw::draw(const NoteHead *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Symbol *>(item), painter, opt); }
+void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
-void TDraw::draw(const JianpuOctaveDot *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const JianpuOctaveDot *item, Painter *painter) {
 
     const JianpuOctaveDot::LayoutData *ldata = item->ldata();
     const double radius = ldata->radius;
-    painter->set_pen(Pen(item->cur_color(opt)));
-    painter->set_brush(Brush(item->cur_color(opt)));
+    painter->set_pen(Pen(item->cur_color()));
+    painter->set_brush(Brush(item->cur_color()));
     painter->draw_ellipse(PointF(ldata->len * 0.5, 0), radius, radius);
 }
 
-void TDraw::draw(const NoteLineSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const NoteLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const OttavaSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
+void TDraw::draw(const OttavaSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const PageLockIndicator *item, Painter *painter, const PaintOptions &opt) {
-
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
-
-    Color selection_color =
-        opt.invert_colors ? item->configuration()->indicator_icon_inverted_selection_color() : item->configuration()->selection_color();
-    Color color = item->selected() ? selection_color : item->configuration()->formatting_color();
-    Pen pen(color);
-    painter->set_pen(pen);
-    painter->set_font(item->font());
-    painter->draw_symbol(PointF(), item->icon_code());
-
-    if (item->selected()) {
-        Color locked_area_color = selection_color;
-        locked_area_color.set_alpha(opt.invert_colors ? 90 : 38);
-        Brush brush(locked_area_color);
-        painter->set_brush(brush);
-        painter->set_no_pen();
-        double radius = 0.5 * item->spatium();
-
-        PainterPath path;
-        path.set_fill_rule(PainterPath::FillRule::ODD_EVEN_FILL);
-        path.add_rounded_rect(item->ldata()->range_rect, radius, radius);
-        path.add_rect(item->ldata()->inner_range_rect);
-        painter->draw_path(path);
-    }
-}
-
-void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
 
     EngravingObject *parent = item->ownership_parent();
     TimeSig *parent_ts = parent && parent->is_time_sig() ? to_time_sig(parent) : nullptr;
@@ -2132,7 +1944,7 @@ void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter, const Pa
         return;
     }
 
-    Color pen_color = item->cur_color(opt);
+    Color pen_color = item->cur_color();
 
     Pen pen(pen_color);
 
@@ -2151,44 +1963,30 @@ void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter, const Pa
     painter->draw_path(item->ldata()->path());
 }
 
-void TDraw::draw(const PartialTieSegment *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    draw(static_cast<const TieSegment *>(item), painter, opt);
-}
+void TDraw::draw(const PartialTieSegment *item, muse::draw::Painter *painter) { draw(static_cast<const TieSegment *>(item), painter); }
 
-void TDraw::draw(const PalmMuteSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const PalmMuteSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const PedalSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
+void TDraw::draw(const PedalSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const PickScrapeSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const PickScrapeSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const PlayTechAnnotation *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const PlayTechAnnotation *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const RasgueadoSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const RasgueadoSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const RehearsalMark *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const RehearsalMark *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Rest *item, Painter *painter, const PaintOptions &opt) {
-
-    if (item->is_gap()) {
-        draw_debug_gap_rest(item, painter);
-        return;
-    }
-
-    if (item->should_not_be_drawn()) {
+void TDraw::draw(const Rest *item, Painter *painter) {
+    if (item->is_gap() || item->should_not_be_drawn()) {
         return;
     }
 
     const Rest::LayoutData *ldata = item->ldata();
 
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
 
     if (item->staff() && item->staff()->is_jianpu_staff(item->tick())) {
         const StaffType *staff_type = item->staff()->staff_type_for_element(item);
@@ -2201,26 +1999,19 @@ void TDraw::draw(const Rest *item, Painter *painter, const PaintOptions &opt) {
     }
 
     if (DeadSlapped *ds = item->dead_slapped()) {
-        draw(ds, painter, opt);
+        draw(ds, painter);
     } else {
         item->draw_symbol(ldata->sym, painter);
     }
 }
 
-void TDraw::draw_debug_gap_rest(const Rest *item, muse::draw::Painter *painter) {
-    IF_ASSERT_FAILED(item->debug_draw_gap()) { return; }
-
-    painter->set_pen(Color::red_color);
-    item->draw_symbol(item->ldata()->sym, painter);
-}
-
 //! NOTE May be removed later (should be only single mode)
-void TDraw::draw(const SlurSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const SlurSegment *item, Painter *painter) {
 
     painter->save();
     set_mask(item, painter);
 
-    Pen pen(item->cur_color(opt));
+    Pen pen(item->cur_color());
     double mag = item->staff() ? item->staff()->staff_mag(item->slur()->tick()) : 1.0;
 
     // Keep the dot spacing and cap compensation in sync with tie.cpp.
@@ -2259,101 +2050,22 @@ void TDraw::draw(const SlurSegment *item, Painter *painter, const PaintOptions &
     painter->restore();
 }
 
-void TDraw::draw(const Spacer *item, Painter *painter, const PaintOptions &opt) {
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
-
-    auto conf = item->configuration();
-
-    Pen pen(item->selected() ? conf->selection_color() : conf->formatting_color(), item->spatium() * 0.3);
-
-    painter->set_pen(pen);
-    painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->draw_path(item->ldata()->path);
-}
-
-void TDraw::draw(const StaffLines *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const StaffLines *item, Painter *painter) {
     painter->save();
 
     set_mask(item, painter);
 
-    painter->set_pen(Pen(item->cur_color(opt), item->lw(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), item->lw(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->draw_lines(item->lines());
 
     painter->restore();
 }
 
-void TDraw::draw(const StaffState *item, Painter *painter, const PaintOptions &opt) {
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
+void TDraw::draw(const StaffText *item, Painter *painter) { draw_text_base(item, painter); }
 
-    const StaffState::LayoutData *ldata = item->ldata();
-    auto conf = item->configuration();
+void TDraw::draw(const StaveSharingLabel *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
 
-    Pen pen(item->selected() ? conf->selection_color() : conf->formatting_color(), ldata->lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP,
-            PenJoinStyle::ROUND_JOIN);
-    painter->set_pen(pen);
-    painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->draw_path(ldata->path);
-}
-
-void TDraw::draw(const StaffText *item, Painter *painter, const PaintOptions &opt) {
-
-    draw_text_base(item, painter, opt);
-
-    if (item->has_sound_flag()) {
-        draw(item->sound_flag(), painter, opt);
-    }
-}
-
-void TDraw::draw(const StaveSharingLabel *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-
-    draw_text_base(item, painter, opt);
-}
-
-void TDraw::draw(const StaffTypeChange *item, Painter *painter, const PaintOptions &opt) {
-
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
-
-    auto conf = item->configuration();
-
-    double spatium_value = item->style().spatium();
-    double h = spatium_value * 2.5;
-    double w = spatium_value * 2.5;
-    double line_dist = 0.35; // line distance for the icon 'staff lines'
-    // draw icon rectangle
-    painter->set_pen(Pen(item->selected() ? conf->selection_color() : conf->formatting_color(), item->lw(), PenStyle::SOLID_LINE,
-                         PenCapStyle::SQUARE_CAP, PenJoinStyle::MITER_JOIN));
-    painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->draw_rect(0, 0, w, h);
-
-    // draw icon contents
-    int lines = 5;
-    if (item->staff_type()) {
-        if (item->staff_type()->stemless()) { // a single notehead represents a stemless staff
-            item->draw_symbol(SymId::NOTEHEAD_BLACK, painter, PointF(w * 0.5 - 0.33 * spatium_value, h * 0.5), 0.5);
-        }
-        if (item->staff_type()->invisible()) { // no lines needed. It's done.
-            return;
-        }
-        // show up to 6 lines
-        lines = std::min(item->staff_type()->lines(), 6);
-    }
-    // calculate starting point Y for the lines from half the icon height (2.5) so staff lines appear vertically centered
-    double start_y = 1.25 - (lines - 1) * line_dist * 0.5;
-    painter->set_pen(Pen(item->selected() ? conf->selection_color() : conf->formatting_color(), 2.5, PenStyle::SOLID_LINE,
-                         PenCapStyle::SQUARE_CAP, PenJoinStyle::MITER_JOIN));
-    for (int i = 0; i < lines; i++) {
-        int y = (start_y + i * line_dist) * spatium_value;
-        painter->draw_line(0, y, w, y);
-    }
-}
-
-void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Stem *item, Painter *painter) {
     if (!item->chord()) { // may be need assert?
         return;
     }
@@ -2369,7 +2081,7 @@ void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
     const StaffType *staff_type = staff ? staff->staff_type_for_element(item->chord()) : nullptr;
     const bool is_tablature = staff_type && staff_type->is_tab_staff();
 
-    painter->set_pen(Pen(item->cur_color(opt), item->line_width_mag(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), item->line_width_mag(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->draw_line(ldata->line);
 
     if (!is_tablature) {
@@ -2405,7 +2117,7 @@ void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
             path.close_subpath();
             y += displ;
         }
-        painter->set_brush(Brush(item->cur_color(opt)));
+        painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
         painter->draw_path(path);
     }
@@ -2424,15 +2136,15 @@ void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
     }
 }
 
-void TDraw::draw(const StemSlash *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const StemSlash *item, Painter *painter) {
     const StemSlash::LayoutData *ldata = item->ldata();
-    painter->set_pen(Pen(item->cur_color(opt), ldata->stem_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+    painter->set_pen(Pen(item->cur_color(), ldata->stem_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->draw_line(ldata->line);
 }
 
-void TDraw::draw(const Sticking *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Sticking *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const StringTunings *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const StringTunings *item, Painter *painter) {
 
     if (item->no_string_visible()) {
         const TextBase::LayoutData *data = item->ldata();
@@ -2440,9 +2152,9 @@ void TDraw::draw(const StringTunings *item, Painter *painter, const PaintOptions
         const double spatium = item->spatium();
         const double line_width = spatium * .15;
 
-        const Pen pen(item->cur_color(opt), line_width, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
+        const Pen pen(item->cur_color(), line_width, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
         painter->set_pen(pen);
-        painter->set_brush(Brush(item->cur_color(opt)));
+        painter->set_brush(Brush(item->cur_color()));
 
         const RectF rect = data->bbox();
 
@@ -2465,15 +2177,15 @@ void TDraw::draw(const StringTunings *item, Painter *painter, const PaintOptions
         painter->set_brush(BrushStyle::NO_BRUSH);
         painter->draw_path(path);
     } else {
-        draw_text_base(item, painter, opt);
+        draw_text_base(item, painter);
     }
 }
 
-void TDraw::draw(const Symbol *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Symbol *item, Painter *painter) {
     bool tab_staff = item->staff() ? item->staff()->is_tab_staff(item->tick()) : false;
 
     if (!item->is_note_dot() || !tab_staff) {
-        painter->set_pen(item->cur_color(opt));
+        painter->set_pen(item->cur_color());
         if (item->score_font()) {
             item->score_font()->draw(item->sym(), painter, item->mag_s() * item->symbols_size(), PointF(), item->sym_angle());
         } else {
@@ -2482,63 +2194,18 @@ void TDraw::draw(const Symbol *item, Painter *painter, const PaintOptions &opt) 
     }
 }
 
-void TDraw::draw(const FSymbol *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const FSymbol *item, Painter *painter) {
 
     painter->set_font(item->font());
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
     painter->draw_text(PointF(0, 0), item->to_string());
 }
 
-void TDraw::draw(const SystemDivider *item, Painter *painter, const PaintOptions &opt) {
-    draw(static_cast<const Symbol *>(item), painter, opt);
-}
+void TDraw::draw(const SystemDivider *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
-void TDraw::draw(const SystemText *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const SystemText *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const IndicatorIcon *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-
-    if (opt.is_printing || !item->score()->show_unprintable()) {
-        return;
-    }
-
-    Color selection_color =
-        opt.invert_colors ? item->configuration()->indicator_icon_inverted_selection_color() : item->configuration()->selection_color();
-    Color color = item->selected() ? selection_color : item->configuration()->formatting_color();
-    Pen pen(color);
-    painter->set_pen(pen);
-    painter->set_font(item->font());
-    painter->draw_symbol(PointF(), item->icon_code());
-
-    if (item->is_system_lock_indicator() && item->selected()) {
-        const SystemLockIndicator *sli = to_system_lock_indicator(item);
-
-        Color locked_area_color = selection_color;
-        locked_area_color.set_alpha(opt.invert_colors ? 90 : 38);
-        Brush brush(locked_area_color);
-        painter->set_brush(brush);
-        painter->set_no_pen();
-        double radius = 0.5 * sli->spatium();
-
-        painter->draw_rounded_rect(sli->ldata()->range_rect, radius, radius);
-    }
-}
-
-void TDraw::draw(const SoundFlag *item, Painter *painter, const PaintOptions &opt) {
-
-    if (item->should_hide(opt.is_printing)) {
-        return;
-    }
-
-    painter->set_no_pen();
-    painter->set_brush(item->icon_background_color());
-    painter->draw_ellipse(item->ldata()->bbox().adjusted(-4.0, -4.0, 4.0, 4.0));
-
-    painter->set_font(item->icon_font());
-    painter->set_pen(!item->selected() ? item->cur_color(true, opt) : Color::white);
-    painter->draw_text(item->ldata()->bbox(), muse::draw::ALIGN_CENTER, muse::draw::TEXT_DONT_CLIP, Char(item->icon_code()));
-}
-
-void TDraw::draw(const TabDurationSymbol *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TabDurationSymbol *item, Painter *painter) {
 
     if (!item->tab()) {
         return;
@@ -2557,7 +2224,7 @@ void TDraw::draw(const TabDurationSymbol *item, Painter *painter, const PaintOpt
     double mag = item->mag_s();
     double imag = 1.0 / mag;
 
-    Pen pen(item->cur_color(opt));
+    Pen pen(item->cur_color());
     painter->set_pen(pen);
     painter->scale(mag, mag);
     if (ldata->beam_grid == TabBeamGrid::NONE) {
@@ -2594,28 +2261,26 @@ void TDraw::draw(const TabDurationSymbol *item, Painter *painter, const PaintOpt
     painter->scale(imag, imag);
 }
 
-void TDraw::draw(const Tapping *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    painter->set_pen(item->cur_color(opt));
+void TDraw::draw(const Tapping *item, muse::draw::Painter *painter) {
+    painter->set_pen(item->cur_color());
     if (item->ldata()->sym_id != SymId::NO_SYM) {
         item->draw_symbol(item->ldata()->sym_id, painter);
     } else if (TappingText *text = item->text()) {
         painter->translate(text->pos());
-        draw_text_base(text, painter, opt);
+        draw_text_base(text, painter);
         painter->translate(-text->pos());
     } else {
         assert(false && "Drawing Tapping item without text or symbol");
     }
 }
 
-void TDraw::draw(const TempoText *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const TempoText *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Text *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const Text *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const TextLineSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const TextLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const TieSegment *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TieSegment *item, Painter *painter) {
 
     // hide tie toward the second chord of a cross-measure value
     if (item->tie()->end_note() && item->tie()->end_note()->chord()->cross_measure() == CrossMeasure::SECOND) {
@@ -2626,10 +2291,7 @@ void TDraw::draw(const TieSegment *item, Painter *painter, const PaintOptions &o
 
     set_mask(item, painter);
 
-    Color pen_color = item->cur_color(item->get_property(Pid::VISIBLE).to_bool(), item->get_property(Pid::COLOR).value<Color>(), opt);
-    if (!opt.is_printing && item->ldata()->all_jump_points_inactive) {
-        pen_color.set_alpha(std::min(pen_color.alpha(), 85));
-    }
+    Color pen_color = item->get_property(Pid::COLOR).value<Color>();
 
     Pen pen(pen_color);
     double mag = item->staff() ? item->staff()->staff_mag(item->tie()->tick()) : 1.0;
@@ -2669,7 +2331,7 @@ void TDraw::draw(const TieSegment *item, Painter *painter, const PaintOptions &o
     painter->restore();
 }
 
-void TDraw::draw(const TimeSig *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TimeSig *item, Painter *painter) {
 
     if (item->staff() && !const_cast<const Staff *>(item->staff())->staff_type(item->tick())->gen_timesig()) {
         return;
@@ -2677,7 +2339,7 @@ void TDraw::draw(const TimeSig *item, Painter *painter, const PaintOptions &opt)
     if (!item->show_on_this_staff()) {
         return;
     }
-    painter->set_pen(item->cur_color(opt));
+    painter->set_pen(item->cur_color());
 
     const TimeSig::LayoutData *ldata = item->ldata();
 
@@ -2690,52 +2352,19 @@ void TDraw::draw(const TimeSig *item, Painter *painter, const PaintOptions &opt)
     }
 }
 
-void TDraw::draw(const TimeTickAnchor *item, Painter *painter, const PaintOptions &opt) {
-    if (opt.is_printing) {
-        return;
-    }
-
-    TimeTickAnchor::DrawRegion draw_region = item->draw_region();
-
-    if (draw_region == TimeTickAnchor::DrawRegion::OUT_OF_RANGE) {
-        return;
-    }
-
-    Color voice_color = item->configuration()->voice_color(item->voice_idx());
-
-    static constexpr double tint_main_darker = 0.45;
-    static constexpr double tint_main_lighter = 0.55;
-    static constexpr double tint_extended_darker = 0.75;
-    static constexpr double tint_extended_lighter = 0.85;
-
-    double tint = draw_region == TimeTickAnchor::DrawRegion::MAIN_REGION ? item->ldata()->darker() ? tint_main_darker : tint_main_lighter :
-                  item->ldata()->darker()                                ? tint_extended_darker :
-                                                                           tint_extended_lighter;
-
-    voice_color.apply_tint(tint);
-
-    Brush brush;
-    brush.set_color(voice_color);
-    brush.set_style(BrushStyle::SOLID_PATTERN);
-    painter->set_brush(brush);
-    painter->set_no_pen();
-
-    painter->draw_rect(item->ldata()->bbox());
-}
-
-void TDraw::draw(const TremoloSingleChord *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TremoloSingleChord *item, Painter *painter) {
 
     if (item->is_buzz_roll()) {
-        painter->set_pen(item->cur_color(opt));
+        painter->set_pen(item->cur_color());
         item->draw_symbol(SymId::BUZZ_ROLL, painter);
     } else {
-        painter->set_brush(Brush(item->cur_color(opt)));
+        painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
         painter->draw_path(item->path());
     }
 }
 
-void TDraw::draw(const TremoloTwoChord *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TremoloTwoChord *item, Painter *painter) {
 
     const TremoloTwoChord::LayoutData *ldata = item->ldata();
 
@@ -2750,7 +2379,7 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter, const PaintOptio
             d = M_PI / 6.0;
         }
         double ww = (ldata->beam_width / 2.0) / sin(M_PI_2 - atan(d));
-        painter->set_brush(Brush(item->cur_color(opt)));
+        painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
         for (const BeamSegment *bs1 : item->beam_segments()) {
             painter->draw_polygon(PolygonF({
@@ -2764,22 +2393,22 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter, const PaintOptio
     }
 }
 
-void TDraw::draw(const TremoloBar *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const TremoloBar *item, Painter *painter) {
     const TremoloBar::LayoutData *ldata = item->ldata();
     const double lw = item->absolute_from_spatium(item->line_width());
-    Pen pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
+    Pen pen(item->cur_color(), lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
     painter->set_pen(pen);
     painter->draw_polyline(ldata->polygon);
 }
 
-void TDraw::draw(const TrillSegment *item, Painter *painter, const PaintOptions &opt) {
-    painter->set_pen(item->spanner()->cur_color(opt));
+void TDraw::draw(const TrillSegment *item, Painter *painter) {
+    painter->set_pen(item->spanner()->cur_color());
     item->draw_symbols(item->symbols(), painter);
 }
 
-void TDraw::draw(const TripletFeel *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
+void TDraw::draw(const TripletFeel *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const Tuplet *item, Painter *painter, const PaintOptions &opt) {
+void TDraw::draw(const Tuplet *item, Painter *painter) {
 
     // if in a TAB without stems, tuplets are not shown
     const StaffType *stt = item->staff_type();
@@ -2787,12 +2416,12 @@ void TDraw::draw(const Tuplet *item, Painter *painter, const PaintOptions &opt) 
         return;
     }
 
-    Color color(item->cur_color(opt));
+    Color color(item->cur_color());
     if (item->number()) {
         painter->set_pen(color);
         PointF pos(item->number()->pos());
         painter->translate(pos);
-        draw(item->number(), painter, opt);
+        draw(item->number(), painter);
         painter->translate(-pos);
     }
     if (item->has_bracket()) {
@@ -2809,16 +2438,14 @@ void TDraw::draw(const Tuplet *item, Painter *painter, const PaintOptions &opt) 
     }
 }
 
-void TDraw::draw(const VibratoSegment *item, Painter *painter, const PaintOptions &opt) {
-    painter->set_pen(item->spanner()->cur_color(opt));
+void TDraw::draw(const VibratoSegment *item, Painter *painter) {
+    painter->set_pen(item->spanner()->cur_color());
     item->draw_symbols(item->symbols(), painter);
 }
 
-void TDraw::draw(const VoltaSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
+void TDraw::draw(const VoltaSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
-void TDraw::draw(const WhammyBarSegment *item, Painter *painter, const PaintOptions &opt) {
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const WhammyBarSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::set_mask(const EngravingItem *item, Painter *painter) {
     const EngravingItem::LayoutData *ldata = item->ldata();

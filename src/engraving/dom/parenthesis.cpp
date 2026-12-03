@@ -58,10 +58,10 @@ bool Parenthesis::follow_parent_cur_color() const { return follow_parent_color_;
 
 void Parenthesis::set_follow_parent_color(bool val) { follow_parent_color_ = val; }
 
-Color Parenthesis::cur_color(const rendering::PaintOptions &opt) const {
-    if (follow_parent_color_) {
-        return layout_parent()->cur_color(opt);
+Color Parenthesis::cur_color() const {
+    if (follow_parent_color_ && layout_parent()) {
+        return layout_parent()->cur_color();
     }
 
-    return EngravingItem::cur_color(get_property(Pid::VISIBLE).to_bool(), get_property(Pid::COLOR).value<Color>(), opt);
+    return get_property(Pid::COLOR).value<Color>();
 }

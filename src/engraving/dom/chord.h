@@ -326,8 +326,6 @@ public:
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
 
-    Note *selected_note() const;
-
     PointF page_pos() const override; ///< position in page coordinates
     void cmd_update_notes(AccidentalState *, staff_idx_t staff_idx);
 

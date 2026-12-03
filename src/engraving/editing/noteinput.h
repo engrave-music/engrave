@@ -33,12 +33,10 @@ namespace mu::engraving {
 struct Chord;
 struct ChordRest;
 struct Fraction;
-struct InputState;
 struct Note;
 struct Score;
 struct Segment;
 struct TDuration;
-struct Transaction;
 
 struct NoteVal;
 
@@ -46,12 +44,7 @@ enum class AccidentalType : unsigned char;
 enum class SymId;
 
 struct NoteInput {
-
     static Note *add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental = false,
                                    const muse::FlatSet<SymId> &articulation_ids = {});
-    static Note *add_note(Transaction &tx, Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental = false,
-                          const muse::FlatSet<SymId> &articulation_ids = {}, InputState *external_input_state = nullptr);
-
-private:
 };
 } // namespace mu::engraving

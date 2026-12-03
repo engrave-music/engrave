@@ -359,7 +359,6 @@ public:
 
     void set_bass_scale(double v) { bass_scale_ = v; }
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
     void set_color(const Color &color) override;
 
     bool do_not_stack_modifiers() const { return do_not_stack_modifiers_; }

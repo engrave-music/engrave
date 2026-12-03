@@ -77,7 +77,6 @@
 #include "ornament.h"
 #include "ottava.h"
 #include "page.h"
-#include "pagelockindicator.h"
 #include "palmmute.h"
 #include "parenthesis.h"
 #include "partialtie.h"
@@ -98,8 +97,6 @@
 #include "staffstate.h"
 #include "stafftext.h"
 #include "stafftypechange.h"
-#include "staffvisibilityindicator.h"
-#include "stavesharingchange.h"
 #include "stavesharinglabel.h"
 #include "stem.h"
 #include "stemslash.h"
@@ -107,7 +104,6 @@
 #include "stringtunings.h"
 #include "system.h"
 #include "systemdivider.h"
-#include "systemlockindicator.h"
 #include "systemtext.h"
 #include "tabdurationsymbol.h"
 #include "tapping.h"
@@ -190,7 +186,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::MMREST_RANGE: return new MMRestRange(parent_of_type_or_dummy<Measure>(parent_item, dummy));
         case ElementType::INSTRUMENT_NAME: return new InstrumentName(parent_of_type_or_dummy<System>(parent_item, dummy));
         case ElementType::STAFF_TEXT: return new StaffText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::STAVE_SHARING_CHANGE: return create_stave_sharing_change(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::STAVE_SHARING_LABEL: return new StaveSharingLabel(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::PLAY_COUNT_TEXT: return new PlayCountText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::PLAYTECH_ANNOTATION: return new PlayTechAnnotation(parent_of_type_or_dummy<Segment>(parent_item, dummy));
@@ -200,8 +195,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::INSTRUMENT_CHANGE: return new InstrumentChange(parent);
         case ElementType::SOUND_FLAG: return new SoundFlag(parent);
         case ElementType::STAFFTYPE_CHANGE: return new StaffTypeChange(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
-        case ElementType::STAFF_VISIBILITY_INDICATOR:
-            return new StaffVisibilityIndicator(parent_of_type_or_dummy<System>(parent_item, dummy));
         case ElementType::NOTEHEAD: return new NoteHead(parent_of_type_or_dummy<Note>(parent_item, dummy));
         case ElementType::NOTEDOT: {
             if (parent_item && parent_item->is_note()) {
@@ -296,7 +289,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::PARTIAL_LYRICSLINE_SEGMENT:
         case ElementType::LEDGER_LINE:
         case ElementType::STAFF_LINES:
-        case ElementType::SELECTION:
         case ElementType::SEGMENT:
         case ElementType::SYSTEM:
         case ElementType::MAXTYPE:
@@ -310,8 +302,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::ROOT_ITEM:
         case ElementType::FIGURED_BASS_ITEM:
         case ElementType::DUMMY:
-        case ElementType::SYSTEM_LOCK_INDICATOR:
-        case ElementType::PAGE_LOCK_INDICATOR:
         case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
         case ElementType::HAMMER_ON_PULL_OFF_TEXT:
         case ElementType::TAPPING_HALF_SLUR:
@@ -447,13 +437,6 @@ CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 
 CREATE_ITEM_IMPL(Page, Score *, create_page)
 
-PageLockIndicator *Factory::create_page_lock_indicator(DummyParentOr<System> parent, const RangeLock *lock) {
-    PageLockIndicator *pli = new PageLockIndicator(parent, lock);
-    return pli;
-}
-
-COPY_ITEM_IMPL(PageLockIndicator, copy_page_lock_indicator)
-
 CREATE_ITEM_IMPL(PartialTie, DummyParentOr<Note>, create_partial_tie)
 COPY_ITEM_IMPL(PartialTie, copy_partial_tie)
 
@@ -504,8 +487,6 @@ StaffText *Factory::create_staff_text(DummyParentOr<Segment> parent, TextStyleTy
 
     return staff_text;
 }
-
-StaveSharingChange *Factory::create_stave_sharing_change(DummyParentOr<Segment> parent) { return new StaveSharingChange(parent); }
 
 StaveSharingLabel *Factory::create_stave_sharing_label(DummyParentOr<Segment> parent, TextStyleType text_style_type) {
     StaveSharingLabel *stave_sharing_label = new StaveSharingLabel(parent, text_style_type);
@@ -676,15 +657,6 @@ PlayTechAnnotation *Factory::create_play_tech_annotation(DummyParentOr<Segment> 
 CREATE_ITEM_IMPL(Capo, DummyParentOr<Segment>, create_capo)
 
 CREATE_ITEM_IMPL(TimeTickAnchor, DummyParentOr<Segment>, create_time_tick_anchor)
-
-CREATE_ITEM_IMPL(StaffVisibilityIndicator, DummyParentOr<System>, create_staff_visibility_indicator)
-
-SystemLockIndicator *Factory::create_system_lock_indicator(DummyParentOr<System> parent, const RangeLock *lock) {
-    SystemLockIndicator *sli = new SystemLockIndicator(parent, lock);
-    return sli;
-}
-
-COPY_ITEM_IMPL(SystemLockIndicator, copy_system_lock_indicator)
 
 CREATE_ITEM_IMPL(Parenthesis, DummyParentOr<EngravingItem>, create_parenthesis);
 COPY_ITEM_IMPL(Parenthesis, copy_parenthesis)

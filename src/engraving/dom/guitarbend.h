@@ -116,8 +116,6 @@ public:
 
     double line_width() const;
 
-    Color cur_color(const rendering::PaintOptions &opt) const override;
-
     DirectionV dive_tab_pos() const { return dive_tab_pos_; }
 
     void set_dive_tab_pos(DirectionV v) { dive_tab_pos_ = v; }
@@ -225,7 +223,7 @@ public:
 
     bool is_user_modified() const override;
 
-    Color cur_color(const rendering::PaintOptions &opt) const override { return guitar_bend()->cur_color(opt); }
+    Color cur_color() const override { return guitar_bend()->cur_color(); }
 
     struct LayoutData : public LineSegment::LayoutData {
     public:

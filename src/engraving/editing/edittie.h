@@ -30,7 +30,6 @@
 namespace mu::engraving {
 struct Note;
 struct Score;
-struct Selection;
 struct Tie;
 struct TieJumpPointList;
 

@@ -38,18 +38,15 @@
 #include "measure.h"
 #include "mscore.h"
 #include "page.h"
-#include "pagelockindicator.h"
 #include "part.h"
 #include "score.h"
 #include "segment.h"
 #include "spacer.h"
 #include "spanner.h"
 #include "staff.h"
-#include "staffvisibilityindicator.h"
 #include "style/style.h"
 #include "system.h"
 #include "systemdivider.h"
-#include "systemlockindicator.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -128,13 +125,6 @@ System::~System() {
     delete system_divider_right_;
     muse::delete_all(staves_);
     muse::delete_all(brackets_);
-    muse::delete_all(system_lock_indicators_);
-    if (staff_visibility_indicator_) {
-        delete staff_visibility_indicator_;
-    }
-    if (page_lock_indicator_) {
-        delete page_lock_indicator_;
-    }
 }
 
 ///   clear
@@ -225,35 +215,9 @@ size_t System::get_brackets_columns_count() const {
     return columns;
 }
 
-void System::set_has_staff_visibility_indicator(bool has) {
-    if (has && !staff_visibility_indicator_) {
-        staff_visibility_indicator_ = Factory::create_staff_visibility_indicator(this);
-    } else if (!has && staff_visibility_indicator_) {
-        delete staff_visibility_indicator_;
-        staff_visibility_indicator_ = nullptr;
-    }
-}
-
 bool System::is_locked() const { return ml_.front()->is_start_of_system_lock(); }
 
 const RangeLock *System::system_lock() const { return ml_.front()->system_lock(); }
-
-void System::add_system_lock_indicator(SystemLockIndicator *sli) {
-    assert(sli);
-    system_lock_indicators_.push_back(sli);
-}
-
-void System::delete_system_lock_indicators() {
-    muse::delete_all(system_lock_indicators_);
-    system_lock_indicators_.clear();
-}
-
-void System::set_page_lock_indicator(PageLockIndicator *pli) { page_lock_indicator_ = pli; }
-
-void System::delete_page_lock_indicator() {
-    delete page_lock_indicator_;
-    page_lock_indicator_ = nullptr;
-}
 
 staff_idx_t System::first_visible_staff_from(staff_idx_t start_staff_idx) const {
     for (staff_idx_t i = start_staff_idx; i < staves_.size(); ++i) {
@@ -510,10 +474,6 @@ MeasureBase *System::next_measure(const MeasureBase *m) const {
 }
 
 void System::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
-    if (page_lock_indicator_) {
-        func(page_lock_indicator_);
-    }
-
     if (vbox()) {
         return;
     }
@@ -526,14 +486,6 @@ void System::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
     if (system_divider_right_) {
         func(system_divider_right_);
-    }
-
-    if (staff_visibility_indicator_) {
-        func(staff_visibility_indicator_);
-    }
-
-    for (auto i : system_lock_indicators_) {
-        func(i);
     }
 
     for (const SysStaff *st : staves_) {

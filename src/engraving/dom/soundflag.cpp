@@ -24,35 +24,18 @@
 
 #include <climits>
 
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "linkedobjects.h"
 #include "mscore.h"
-#include "rendering/paintoptions.h"
 #include "score.h"
 
-using namespace muse::draw;
 using namespace mu::engraving;
 
 SoundFlag::SoundFlag(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::SOUND_FLAG, parent) {
-    String font_family = configuration()->icons_font_family();
-    icon_font_valid_ = !font_family.empty();
-    icon_font_ = Font(font_family, Font::Type::ICON);
-    icon_font_.set_point_size_f(::mu::engraving::ui_icons_default_font_size);
-
     //! draw on top of all elements
     set_z(INT_MAX);
 }
 
 SoundFlag *SoundFlag::clone() const { return new SoundFlag(*this); }
-
-void SoundFlag::set_selected(bool f) {
-    EngravingItem *parent = ownership_parent_item();
-    if (parent) {
-        parent->set_selected(f);
-    }
-
-    EngravingItem::set_selected(f);
-}
 
 PropertyValue SoundFlag::get_property(Pid id) const {
     switch (id) {
@@ -112,53 +95,4 @@ void SoundFlag::clear() {
     playing_technique_.clear();
 
     trigger_layout();
-}
-
-bool SoundFlag::should_hide(bool is_printing) const {
-    if (!icon_font_valid_) {
-        return true;
-    }
-
-    if (const Score *score = this->score()) {
-        if (!score->show_sound_flags()) {
-            return true;
-        }
-
-        if (is_printing) {
-            return true;
-        }
-    }
-
-    if (!sound_presets_.empty() || !playing_technique_.empty()) {
-        return false;
-    }
-
-    if (selected()) {
-        return false;
-    }
-
-    const EngravingItem *parent = ownership_parent_item();
-    if (parent && parent->selected() && score()->selection().is_single()) {
-        return false;
-    }
-
-    return true;
-}
-
-char16_t SoundFlag::icon_code() const { return 0xEF4E; }
-
-Font SoundFlag::icon_font() const {
-    Font font = icon_font_;
-    font.set_point_size_f(::mu::engraving::ui_icons_default_font_size * mag_s());
-    return font;
-}
-
-Color SoundFlag::icon_background_color() const {
-    Color color = cur_color(true, {});
-    if (!selected()) {
-        color = Color("#CFD5DD");
-        color.set_alpha(128);
-    }
-
-    return color;
 }

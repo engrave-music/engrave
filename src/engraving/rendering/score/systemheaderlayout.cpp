@@ -134,22 +134,6 @@ Bracket *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, 
         }
         system->add(b);
 
-        if (bi->selected()) {
-            bool need_select = true;
-
-            std::vector<EngravingItem *> brackets = ctx.selection().elements(ElementType::BRACKET);
-            for (const EngravingItem *element : brackets) {
-                if (to_bracket(element)->bracket_item() == bi) {
-                    need_select = false;
-                    break;
-                }
-            }
-
-            if (need_select) {
-                ctx.select(b, SelectType::ADD);
-            }
-        }
-
         b->set_staff_span(first_staff, last_staff);
 
         InstrumentLabelVisibility visibility =
@@ -1332,19 +1316,6 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
 
     System::LayoutData *ldata = system->mutldata();
     ldata->set_use_long_names(long_name);
-
-    InstrumentNameType type = long_name ? InstrumentNameType::LONG : InstrumentNameType::SHORT;
-
-    // We do not show instrument names for video export
-    if (!ctx.conf().is_show_instrument_names()) {
-        for (staff_idx_t idx = 0; idx < system->staves().size(); ++idx) {
-            update_name(system, idx, ctx, String(), type, InstrumentNameRole::STAFF);
-            update_name(system, idx, ctx, String(), type, InstrumentNameRole::SHARED_STAFF);
-            update_name(system, idx, ctx, String(), type, InstrumentNameRole::PART);
-            update_name(system, idx, ctx, String(), type, InstrumentNameRole::GROUP);
-        }
-        return;
-    }
 
     update_group_names(system, ctx, tick);
 

@@ -35,15 +35,6 @@ bool MScore::test_mode = false;
 std::string MScore::error_to_string(MsError err) {
     switch (err) {
         case MsError::MS_NO_ERROR: return "MS_NO_ERROR";
-        case MsError::NO_NOTE_SELECTED: return "NO_NOTE_SELECTED";
-        case MsError::NO_CHORD_REST_SELECTED: return "NO_CHORD_REST_SELECTED";
-        case MsError::NO_LYRICS_SELECTED: return "NO_LYRICS_SELECTED";
-        case MsError::NO_NOTE_REST_SELECTED: return "NO_NOTE_REST_SELECTED";
-        case MsError::NO_FLIPPABLE_SELECTED: return "NO_FLIPPABLE_SELECTED";
-        case MsError::NO_MEASURE_SELECTED: return "NO_MEASURE_SELECTED";
-        case MsError::NO_STAFF_SELECTED: return "NO_STAFF_SELECTED";
-        case MsError::NO_NOTE_FIGUREDBASS_SELECTED: return "NO_NOTE_FIGUREDBASS_SELECTED";
-        case MsError::NO_NOTE_REST_HARMONY_SELECTED: return "NO_NOTE_REST_HARMONY_SELECTED";
         case MsError::CANNOT_INSERT_TUPLET: return "CANNOT_INSERT_TUPLET";
         case MsError::CANNOT_SPLIT_TUPLET: return "CANNOT_SPLIT_TUPLET";
         case MsError::CANNOT_SPLIT_MEASURE_FIRST_BEAT: return "CANNOT_SPLIT_MEASURE_FIRST_BEAT";
@@ -67,7 +58,6 @@ std::string MScore::error_to_string(MsError err) {
         case MsError::CORRUPTED_MEASURE: return "CORRUPTED_MEASURE";
         case MsError::CANNOT_REMOVE_KEY_SIG: return "CANNOT_REMOVE_KEY_SIG";
         case MsError::CANNOT_JOIN_MEASURE_STAFFTYPE_CHANGE: return "CANNOT_JOIN_MEASURE_STAFFTYPE_CHANGE";
-        case MsError::CANNOT_REPEAT_SELECTION: return "CANNOT_REPEAT_SELECTION";
         case MsError::TRANSPOSE_NO_FRET_DIAGRAM: return "TRANSPOSE_NO_FRET_DIAGRAM";
         case MsError::CANNOT_EXPLODE_IMPLODE_LOCAL_TIMESIG: return "CANNOT_EXPLODE_IMPLODE_LOCAL_TIMESIG";
     }

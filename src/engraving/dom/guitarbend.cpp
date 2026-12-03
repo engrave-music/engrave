@@ -34,7 +34,6 @@
 #include "log.h"
 #include "note.h"
 #include "part.h"
-#include "rendering/paintoptions.h"
 #include "rest.h"
 #include "score.h"
 #include "staff.h"
@@ -270,7 +269,7 @@ Note *GuitarBend::create_end_note(Note *start_note, GuitarBendType bend_type) {
         end_note = end_chord ? end_chord->up_note() : nullptr;
     } else if (item->is_chord()) {
         Chord *chord = to_chord(item);
-        end_note = NoteInput::add_note(score->transaction_manager()->current_or_dummy_transaction(), score, chord, note_val);
+        end_note = NoteInput::add_note_to_chord(score, chord, note_val);
     }
 
     if (end_note) {
@@ -826,20 +825,6 @@ void GuitarBendSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
 bool GuitarBendSegment::is_user_modified() const {
     bool modified = !vertex_point_off().is_null() || (text_ && text_->is_user_modified());
     return modified || LineSegment::is_user_modified();
-}
-
-Color GuitarBend::cur_color(const rendering::PaintOptions &opt) const {
-    if (!opt.is_printing && MScore::warn_guitar_bends) {
-        if (is_invalid_) {
-            return selected() ? configuration()->critical_selected_color() : configuration()->critical_color();
-        }
-
-        if (is_borderline_unplayable_) {
-            return selected() ? configuration()->warning_selected_color() : configuration()->warning_color();
-        }
-    }
-
-    return EngravingItem::cur_color(opt);
 }
 
 void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {

@@ -22,7 +22,6 @@
 
 #include "layoutbreak.h"
 
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
 #include "log.h"
 #include "measurebase.h"
@@ -30,7 +29,6 @@
 #include "types/typesconv.h"
 
 using namespace mu;
-using namespace muse::draw;
 using namespace mu::engraving;
 
 namespace mu::engraving {
@@ -71,16 +69,6 @@ LayoutBreak::LayoutBreak(const LayoutBreak &lb) : EngravingItem(lb) {
 }
 
 void LayoutBreak::set_ownership_parent(DummyParentOr<MeasureBase> parent) { EngravingItem::set_ownership_parent(parent); }
-
-char16_t LayoutBreak::icon_code() const {
-    switch (layout_break_type_) {
-        case LayoutBreakType::LINE: return 0xF483;
-        case LayoutBreakType::PAGE: return 0xF484;
-        case LayoutBreakType::SECTION: return 0xF485;
-        case LayoutBreakType::NOBREAK: return 0xF486;
-        default: return 0x000;
-    }
-}
 
 void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
     if (layout_break_type_ == val) return;
@@ -170,10 +158,4 @@ PropertyValue LayoutBreak::property_default(Pid id) const {
 //---------------------------------------------------------
 
 muse::TranslatableString LayoutBreak::subtype_user_name() const { return TConv::user_name(layout_break_type()); }
-
-Font LayoutBreak::font() const {
-    Font font(configuration()->icons_font_family(), Font::Type::ICON);
-    font.set_point_size_f(::mu::engraving::ui_icons_default_font_size * mag_s());
-    return font;
-}
 } // namespace mu::engraving

@@ -100,13 +100,7 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
         if (is_jianpu) {
             layout_rest_dots(item, ldata, ctx, 0, 0.0, 0.0);
         }
-        if (item->debug_draw_gap()) {
-            ldata->sym = item->get_symbol(item->duration_type().type(), 16, 5);
-            fill_shape(item, ldata, ctx.conf());
-            ldata->set_pos(PointF(0.0, 10 * item->spatium()));
-        } else {
-            ldata->reset();
-        }
+        ldata->reset();
         return;
     }
 
@@ -769,7 +763,7 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
 void RestLayout::fill_shape(const Rest *item, Rest::LayoutData *ldata) {
     Shape shape(Shape::Type::COMPOSITE);
 
-    if ((!item->is_gap() || item->debug_draw_gap()) && !item->should_not_be_drawn()) {
+    if (!item->is_gap() && !item->should_not_be_drawn()) {
         shape.add(ChordLayout::chord_rest_shape(item));
         if (ldata->sym == SymId::NO_SYM && item->on_jianpu_staff()) {
             shape.add(ldata->jianpu_digit_box, item);

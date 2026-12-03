@@ -52,7 +52,6 @@
 #include "staff.h"
 #include "staffstate.h"
 #include "system.h"
-#include "systemlockindicator.h"
 #include "timesig.h"
 #include "translation.h"
 #include "tuplet.h"
@@ -388,13 +387,10 @@ void Segment::remove_element(track_idx_t track) {
     }
 }
 
-Segment::Segment(DummyParentOr<Measure> m)
-    : EngravingItem(ElementType::SEGMENT, m, ElementFlag::EMPTY | ElementFlag::ENABLED | ElementFlag::NOT_SELECTABLE) {
-    init();
-}
+Segment::Segment(DummyParentOr<Measure> m) : EngravingItem(ElementType::SEGMENT, m, ElementFlag::EMPTY | ElementFlag::ENABLED) { init(); }
 
 Segment::Segment(DummyParentOr<Measure> m, SegmentType st, const Fraction &t)
-    : EngravingItem(ElementType::SEGMENT, m, ElementFlag::EMPTY | ElementFlag::ENABLED | ElementFlag::NOT_SELECTABLE) {
+    : EngravingItem(ElementType::SEGMENT, m, ElementFlag::EMPTY | ElementFlag::ENABLED) {
     //      assert(t >= Fraction(0,1));
     //      assert(t <= m->ticks());
     segment_type_ = st;

@@ -19,8 +19,7 @@ struct PropInfo {
     // (SYMID) or composite (Align, OrnamentInterval).
     loia::Vec<loia::String> enum_tokens;
     // The engine's setProperty takes it, and it is not a structural property
-    // (track, tick, generated, selected, pitch, tpc) that only structural
-    // operations may change.
+    // (track, tick, generated, pitch, tpc) that only structural operations may change.
     bool settable = false;
     // The value propagates to the linked parts of the element.
     bool link = false;

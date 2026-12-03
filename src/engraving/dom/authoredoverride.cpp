@@ -44,7 +44,6 @@ bool supported_property(AuthoredChildRole role, Pid pid) {
     if (role == AuthoredChildRole::NONE || pid == Pid::END) return false;
     if (role == AuthoredChildRole::TUPLET_NUMBER && number_style_property(pid)) return false;
     switch (pid) {
-        case Pid::SELECTED:
         case Pid::GENERATED:
         case Pid::TRACK:
         case Pid::VOICE:

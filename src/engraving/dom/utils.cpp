@@ -58,7 +58,6 @@
 #include "rest.h"
 #include "score.h"
 #include "segment.h"
-#include "select.h"
 #include "sig.h"
 #include "spanner.h"
 #include "staff.h"

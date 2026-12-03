@@ -22,6 +22,7 @@
 
 #include "editclef.h"
 
+#include "../dom/chord.h"
 #include "../dom/chordrest.h"
 #include "../dom/clef.h"
 #include "../dom/factory.h"

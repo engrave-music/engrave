@@ -322,9 +322,8 @@ MasterScore *EngravingPartsTests::do_remove_breath() {
     Segment *s = m->first()->next(SegmentType::BREATH);
     Breath *b = to_breath(s->element(0));
 
-    score->select(b);
     score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
-    remove_public_item(score->selection().element());
+    remove_public_item(b);
     score->set_layout_all();
     score->end_cmd();
     return score;
@@ -386,10 +385,9 @@ MasterScore *EngravingPartsTests::do_remove_fingering() {
             break;
         }
     }
-    score->select(fingering);
 
     score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
-    remove_public_item(score->selection().element());
+    remove_public_item(fingering);
     score->set_layout_all();
     score->end_cmd();
     return score;
@@ -451,10 +449,9 @@ MasterScore *EngravingPartsTests::do_remove_symbol() {
             break;
         }
     }
-    score->select(se);
 
     score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
-    remove_public_item(score->selection().element());
+    remove_public_item(se);
     score->set_layout_all();
     score->end_cmd();
     return score;
@@ -517,10 +514,9 @@ MasterScore *EngravingPartsTests::do_remove_chordline() {
             break;
         }
     }
-    score->select(se);
 
     score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
-    remove_public_item(score->selection().element());
+    remove_public_item(se);
     score->set_layout_all();
     score->end_cmd();
     return score;
@@ -544,10 +540,9 @@ MasterScore *EngravingPartsTests::do_remove_measure_repeat() {
 
     Measure *m = score->first_measure()->next_measure()->next_measure();
     MeasureRepeat *mr = m->measure_repeat_element(0);
-    score->select(mr);
 
     score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
-    remove_public_item(score->selection().element());
+    remove_public_item(mr);
     score->set_layout_all();
     score->end_cmd();
     return score;
@@ -601,7 +596,6 @@ TEST_F(EngravingPartsTests, partExclusion) {
 
     // Invert exclusion property
     for (EngravingItem *item : items_to_exclude) {
-        master_score->select(item);
         bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
         item->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
     }
@@ -611,7 +605,6 @@ TEST_F(EngravingPartsTests, partExclusion) {
 
     // Revert again and check it is equal to the initial file again
     for (EngravingItem *item : items_to_exclude) {
-        master_score->select(item);
         bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
         item->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
     }

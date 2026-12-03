@@ -188,19 +188,15 @@ enum class ElementType : unsigned char {
     GLISSANDO_SEGMENT,
     NOTELINE,
     NOTELINE_SEGMENT,
-    STAFF_VISIBILITY_INDICATOR,
-    SYSTEM_LOCK_INDICATOR,
     SPACER,
     STAFF_STATE,
     NOTEHEAD,
     NOTEDOT,
     IMAGE,
     MEASURE,
-    SELECTION,
     TAB_DURATION_SYMBOL,
     FSYMBOL,
     PAGE,
-    PAGE_LOCK_INDICATOR,
     TEXTLINE_BASE,
     BRACKET,
     SEGMENT,
@@ -231,8 +227,6 @@ enum class ElementType : unsigned char {
     TAPPING_TEXT,
     JIANPU_OCTAVE_DOT,
     JIANPU_DURATION_LINE,
-
-    STAVE_SHARING_CHANGE,
 
     ROOT_ITEM,
     DUMMY,
@@ -323,7 +317,6 @@ constexpr bool autoplace_applies_to_type(ElementType type) {
         case ElementType::TEMPO_TEXT:
         case ElementType::STAFF_TEXT:
         case ElementType::SYSTEM_TEXT:
-        case ElementType::STAVE_SHARING_CHANGE:
         case ElementType::STAVE_SHARING_LABEL:
         case ElementType::PLAY_COUNT_TEXT:
         case ElementType::PLAYTECH_ANNOTATION:

@@ -57,7 +57,6 @@ private:
         muse::HashSet<Note *> shared_unison_notes;
         std::vector<StaveSharingLabel *> old_stave_sharing_labels;
         std::vector<StaveSharingLabel *> updated_stave_sharing_labels;
-        std::vector<StaveSharingChange *> obsolete_changes;
 
         Score *score = nullptr;
         LayoutContext &layout_ctx;
@@ -114,7 +113,6 @@ private:
     static void make_shared_annotations(StaveSharingContext &ctx);
     static void make_shared_spanners(StaveSharingContext &ctx);
 
-    static void make_stave_sharing_changes(StaveSharingContext &ctx);
     static void make_stave_sharing_labels(StaveSharingContext &ctx);
     static bool unison_note_needs_label(Note *unison_note, bool &is_for_new_system, StaveSharingContext &ctx);
     static String format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool is_for_new_system,

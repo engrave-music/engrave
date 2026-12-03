@@ -181,7 +181,6 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     {
         muse::draw::Painter painter(provider, "native-export");
         rendering::score::ScoreRenderer::ScorePaintOptions paint_options;
-        paint_options.is_printing = true;
         paint_options.device_dpi = dpi;
         paint_options.from_page = format == "pdf" ? first_page_value : options.page;
         paint_options.to_page = format == "pdf" ? last_page_value : options.page;

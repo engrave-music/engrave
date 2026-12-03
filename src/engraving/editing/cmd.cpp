@@ -242,13 +242,6 @@ void MasterScore::update(bool reset_cmd_state, NormalizeMode mode) {
     if (reset_cmd_state) {
         cmd_state_.reset();
     }
-
-    for (Score *score : score_list()) {
-        Selection &sel = score->selection();
-        if (sel.is_range()) {
-            sel.update_selected_elements();
-        }
-    }
 }
 
 //    fills gaps in voice with rests,
@@ -455,8 +448,7 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
                 !graces_before.empty() &&
                 std::any_of(graces_before.back()->notes().begin(), graces_before.back()->notes().end(),
                             [](const Note *n) { return n->is_pre_bend_or_dive_start() || n->is_grace_bend_start(); });
-            Note *grace_note = has_ghost_grace ? NoteInput::add_note(transaction_manager()->current_or_dummy_transaction(), this,
-                                                                     graces_before.back(), note->note_val()) :
+            Note *grace_note = has_ghost_grace ? NoteInput::add_note_to_chord(this, graces_before.back(), note->note_val()) :
                                                  set_grace_note(chord, note->pitch(), NoteType::APPOGGIATURA, Constants::division / 2);
             grace_note->transpose_diatonic(type == GuitarBendType::PRE_DIVE ? 1 : -1, true, false);
             GuitarBend::fix_notes_fretting_for_grace_bend(grace_note, note);
@@ -679,22 +671,9 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
 }
 
 Segment *Score::set_note_rest(Segment *segment, track_idx_t track, NoteVal nval, Fraction sd, DirectionV stem_direction,
-                              bool force_accidental, const muse::FlatSet<SymId> &articulation_ids, bool rhythmic,
-                              InputState *external_input_state) {
+                              bool force_accidental, const muse::FlatSet<SymId> &articulation_ids, bool rhythmic) {
     assert(segment->segment_type() == SegmentType::CHORD_REST);
-    EngravingItem *nr = nullptr;
-    segment = set_note_rest_at(segment, track, nval, sd, stem_direction, force_accidental, articulation_ids, rhythmic, &nr);
-
-    if (nr) {
-        if (external_input_state) {
-            auto *cr = nr->is_rest() ? to_chord_rest(nr) : to_note(nr)->chord();
-            external_input_state->set_track(nr->track());
-            external_input_state->set_segment(cr->segment());
-        } else {
-            select(nr, SelectType::SINGLE, 0);
-        }
-    }
-    return segment;
+    return set_note_rest_at(segment, track, nval, sd, stem_direction, force_accidental, articulation_ids, rhythmic);
 }
 
 //    make time gap at tick by removing/shortening

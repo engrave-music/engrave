@@ -99,8 +99,6 @@ public:
 
     Fraction tick() const override;
 
-    void set_selected(bool f) override;
-
     Text *text() const { return text_; }
 
     void set_text(Text *t) { text_ = t; }

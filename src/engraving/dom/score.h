@@ -44,13 +44,12 @@
 #include "global/btree.h"
 #include "global/flatset.h"
 #include "global/types/ret.h"
-#include "input.h"
 #include "mscore.h"
 #include "normalization/normalize.h"
+#include "noteval.h"
 #include "property.h"
 #include "rangelock.h"
 #include "segment.h"
-#include "select.h"
 #include "spannermap.h"
 #include "synthesizerstate.h"
 #include "tuplet.h"
@@ -80,10 +79,8 @@ struct Chord;
 struct ChordRest;
 struct Element;
 struct Excerpt;
-struct FiguredBass;
 struct Harmony;
 struct InstrumentTemplate;
-struct InputState;
 struct KeyList;
 struct KeySigEvent;
 struct LayoutBoundaries;
@@ -117,56 +114,16 @@ struct TransactionManager;
 struct Tuplet;
 
 struct Interval;
-struct NoteVal;
-struct ShowAnchors;
 
 enum class BeatType : unsigned char;
 enum class Key : signed char;
+enum class NoteType : unsigned char;
 enum class SegmentType;
 enum class OttavaType : unsigned char;
 enum class Prefer : char;
 enum class AccidentalType : unsigned char;
 enum class LayoutBreakType : unsigned char;
 enum class SystemDividerType : unsigned char;
-
-struct ShowAnchors {
-    ShowAnchors() = default;
-
-    ShowAnchors(voice_idx_t v_idx, staff_idx_t stf_idx, const Fraction &s_tick_main, const Fraction &e_tick_main,
-                const Fraction &s_tick_ext, const Fraction &e_tick_ext)
-        : voice_idx(v_idx), staff_idx(stf_idx), end_staff_idx(stf_idx + 1), start_tick_main_region(s_tick_main),
-          end_tick_main_region(e_tick_main), start_tick_extended_region(s_tick_ext), end_tick_extended_region(e_tick_ext) {}
-
-    ShowAnchors(voice_idx_t v_idx, staff_idx_t stf_idx, staff_idx_t end_stf_idx, const Fraction &s_tick_main, const Fraction &e_tick_main,
-                const Fraction &s_tick_ext, const Fraction &e_tick_ext)
-        : voice_idx(v_idx), staff_idx(stf_idx), end_staff_idx(end_stf_idx), start_tick_main_region(s_tick_main),
-          end_tick_main_region(e_tick_main), start_tick_extended_region(s_tick_ext), end_tick_extended_region(e_tick_ext) {}
-
-    void reset() {
-        voice_idx = muse::nidx;
-        staff_idx = muse::nidx;
-        start_tick_main_region = Fraction(-1, 1);
-        end_tick_main_region = Fraction(-1, 1);
-        start_tick_extended_region = Fraction(-1, 1);
-        end_tick_extended_region = Fraction(-1, 1);
-    }
-
-    bool operator==(const ShowAnchors &other) const {
-        return voice_idx == other.voice_idx && staff_idx == other.staff_idx && end_staff_idx == other.end_staff_idx &&
-               start_tick_main_region == other.start_tick_main_region && end_tick_main_region == other.end_tick_main_region &&
-               start_tick_extended_region == other.start_tick_extended_region && end_tick_extended_region == other.end_tick_extended_region;
-    }
-
-    bool operator!=(const ShowAnchors &other) const { return !(*this == other); }
-
-    voice_idx_t voice_idx = muse::nidx;
-    staff_idx_t staff_idx = muse::nidx;
-    staff_idx_t end_staff_idx = muse::nidx;
-    Fraction start_tick_main_region = Fraction(-1, 1);
-    Fraction end_tick_main_region = Fraction(-1, 1);
-    Fraction start_tick_extended_region = Fraction(-1, 1);
-    Fraction end_tick_extended_region = Fraction(-1, 1);
-};
 
 // A cache that follows the committed changes of a master score (the playback
 // model). MasterScore calls it synchronously, in registration order, when a
@@ -326,13 +283,11 @@ public:
 
     GuitarBend *add_guitar_bend(GuitarBendType type, Note *note, Note *end_note = nullptr);
 
-    // Musical insertion with explicit targets; no selection or input cursor changes.
     Segment *set_note_rest_at(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
                               bool force_accidental = false, const muse::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false,
                               EngravingItem **last_entered = nullptr);
     Segment *set_note_rest(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
-                           bool force_accidental = false, const muse::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false,
-                           InputState *external_input_state = nullptr);
+                           bool force_accidental = false, const muse::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false);
     void change_c_rlen(ChordRest *cr, const TDuration &);
     void change_c_rlen(ChordRest *cr, const Fraction &, bool fill_with_rest = true);
 
@@ -405,37 +360,6 @@ public:
     bool show_sound_flags() const { return show_sound_flags_; }
 
     bool mark_irregular_measures() const { return mark_irregular_measures_; }
-
-    bool show_instrument_names() const { return show_instrument_names_; }
-
-    void set_show_invisible(bool v);
-    void set_show_unprintable(bool v);
-    void set_show_frames(bool v);
-    void set_show_pageborders(bool v);
-    void set_show_sound_flags(bool v);
-    void set_mark_irregular_measures(bool v);
-
-    void set_show_instrument_names(bool v) { show_instrument_names_ = v; }
-
-    void hide_anchors() { show_anchors_.reset(); }
-
-    void set_show_anchors(const ShowAnchors &show_anchors);
-
-    const ShowAnchors &show_anchors() const { return show_anchors_; }
-
-    ChordRest *get_selected_chord_rest() const;
-
-    void select(EngravingItem *item, SelectType = SelectType::SINGLE, staff_idx_t staff = 0);
-    void select(const std::vector<EngravingItem *> &items, SelectType = SelectType::SINGLE, staff_idx_t staff = 0);
-    void deselect(EngravingItem *obj);
-
-    void deselect_all() { selection_.deselect_all(); }
-
-    const Selection &selection() const { return selection_; }
-
-    Selection &selection() { return selection_; }
-
-    bool can_reselect_item(const EngravingItem *item) const;
 
     Measure *tick2measure(const Fraction &tick) const;
     Measure *tick2measure_mm(const Fraction &tick) const;
@@ -516,10 +440,6 @@ public:
 
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
-
-    const InputState &input_state() const { return is_; }
-
-    InputState &input_state() { return is_; }
 
     void spatium_changed(double old_value, double new_value);
     void style_changed() override;
@@ -616,7 +536,6 @@ public:
     int file_division() const { return file_division_; } ///< division of current loading *.msc file
 
     void split_staff(staff_idx_t staff_idx, int split_point);
-    FiguredBass *add_figured_bass();
     void expand_voice(Segment *s, track_idx_t track);
 
     void cmd_create_tuplet(ChordRest *, Tuplet *);
@@ -722,7 +641,6 @@ public:
 
         bool create_measure_rests = false;
         bool move_signatures_clef = true;
-        bool need_deselect_all = true;
         bool clone_box_to_all_parts = true;
         bool move_staff_type_changes = true;
         bool ignore_bar_lines = false;
@@ -856,14 +774,6 @@ private:
 
     std::vector<Fraction> split_gap_to_measure_boundaries(ChordRest *, Fraction);
 
-    void do_select(EngravingItem *e, SelectType type, staff_idx_t staff_idx);
-    void select_single(EngravingItem *e, staff_idx_t staff_idx);
-    void select_add(EngravingItem *e);
-    void select_range(EngravingItem *e, staff_idx_t staff_idx);
-
-    bool try_extend_single_selection_to_range(EngravingItem *e, staff_idx_t staff_idx);
-    bool try_extend_range_selection_to_elem(EngravingItem *e);
-
     void rebuild_time_sig_map(Measure *m);
 
     void do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo = true);
@@ -912,7 +822,6 @@ private:
     // Authored entries never participate in layout; systems own generated clones.
     muse::BTreeMap<size_t, std::array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
 
-    InputState is_;
     MStyle style_;
     ChordList chord_list_;
 
@@ -922,12 +831,9 @@ private:
     bool show_pageborders_ = false;
     bool show_sound_flags_ = true;
     bool mark_irregular_measures_ = true;
-    bool show_instrument_names_ = true;
     bool saved_capture_ = false; // True if we saved an image capture
     bool corrupted_ = false;
     bool need_update_ticks_and_time_sig_map_ = false;
-
-    ShowAnchors show_anchors_;
 
     std::unique_ptr<ScoreOrder> score_order_;
     int msc_version_ = Constants::msc_version; // version of current loading *.msc file
@@ -935,8 +841,6 @@ private:
     bool is_open_ = false;
 
     muse::BTreeMap<String, String> meta_tags_;
-
-    Selection selection_;
 
     DummyParent *dummy_ = nullptr;
     LayoutOptions layout_options_;

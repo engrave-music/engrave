@@ -152,9 +152,6 @@ bool TupletLayout::not_top_tuplet(ChordRest *cr) {
 void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     if (item->number_type() == TupletNumberType::NO_TEXT) {
         if (item->number()) {
-            if (item->number()->selected()) {
-                ctx.deselect(item->number());
-            }
             LayoutDataStore::delete_layout_child(item->number());
             item->mutldata()->number = nullptr;
         }
@@ -172,7 +169,6 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     set_layout_child_key(*item->number(), {AuthoredChildRole::TUPLET_NUMBER});
 
     item->number()->set_track(item->track());
-    item->number()->set_selected(item->selected());
     item->number()->set_visible(item->visible());
     item->number()->set_color(item->color());
     item->apply_number_style();

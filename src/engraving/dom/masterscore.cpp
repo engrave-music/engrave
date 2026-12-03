@@ -513,7 +513,6 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             if (to_measure(before_measure)->is_mm_rest()) {
                 before_measure = to_measure(before_measure)->prev();
                 before_measure = before_measure ? before_measure->next() : first_measure();
-                deselect_all();
             }
             for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (to_measure(before_measure)->is_measure_repeat_group_with_prev_m(staff_idx)) {
@@ -818,10 +817,6 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             rest->set_track(track);
             undo_add_cr(rest, master_measure, tick);
         }
-    }
-
-    if (options.need_deselect_all) {
-        deselect_all();
     }
 
     return master_measure;

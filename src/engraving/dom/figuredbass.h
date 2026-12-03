@@ -235,7 +235,6 @@ public:
 
     FiguredBassItem *create_item(int line) { return new FiguredBassItem(this, line); }
 
-    void set_selected(bool f) override;
     void set_visible(bool f) override;
     void regenerate_text();
 

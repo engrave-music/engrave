@@ -46,10 +46,6 @@ struct Painter;
     const LayoutData *ldata() const { return static_cast<const Class::LayoutData *>(EngravingItem::ldata()); } \
     LayoutData *mutldata() { return static_cast<Class::LayoutData *>(EngravingItem::mutldata()); }
 
-namespace mu::engraving::rendering {
-struct PaintOptions;
-} // namespace mu::engraving::rendering
-
 namespace mu::engraving::rendering::score {
 struct ScoreRenderer;
 struct LayoutDataStore;
@@ -77,10 +73,8 @@ struct StaffType;
 
 enum class ElementFlag {
     NOTHING = 0x00000000,
-    NOT_SELECTABLE = 0x00000002,
     COMPOSITION = 0x00000008, // true if element is part of another element
     ON_STAFF = 0x00000010,
-    SELECTED = 0x00000020,
     GENERATED = 0x00000040,
     INVISIBLE = 0x00000080,
     NO_AUTOPLACE = 0x00000100,
@@ -410,9 +404,6 @@ public:
 
     inline bool flag(ElementFlag f) const { return flags_ & f; }
 
-    bool selected() const;
-    virtual void set_selected(bool f);
-
     bool visible() const { return !flag(ElementFlag::INVISIBLE); }
 
     virtual void set_visible(bool f);
@@ -517,9 +508,7 @@ public:
 
     virtual void set_color(const Color &c);
     virtual Color color() const;
-    virtual Color cur_color(const rendering::PaintOptions &opt) const;
-    Color cur_color(bool is_visible, const rendering::PaintOptions &opt) const;
-    Color cur_color(bool is_visible, Color normal_color, const rendering::PaintOptions &opt) const;
+    virtual Color cur_color() const;
 
     void undo_add_element(EngravingItem *element, bool add_to_linked_staves = true);
 
@@ -548,10 +537,6 @@ public:
     bool trailer() const { return flag(ElementFlag::TRAILER); }
 
     void set_trailer(bool val) { set_flag(ElementFlag::TRAILER, val); }
-
-    bool selectable() const { return !flag(ElementFlag::NOT_SELECTABLE); }
-
-    void set_selectable(bool val) { set_flag(ElementFlag::NOT_SELECTABLE, !val); }
 
     bool composition() const { return flag(ElementFlag::COMPOSITION); }
 

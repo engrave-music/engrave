@@ -29,7 +29,6 @@
 #include "../dom/rangelock.h"
 #include "../dom/score.h"
 #include "../dom/system.h"
-#include "../dom/systemlockindicator.h"
 #include "editpagelocks.h"
 #include "engraving/editing/cmd.h"
 #include "transaction/transaction.h"

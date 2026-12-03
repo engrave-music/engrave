@@ -1468,16 +1468,6 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
 
     auto add_element = [score](EngravingItem *element) { score->undo_add_element(element, false /*addToLinkedStaves*/); };
 
-    Selection &sel = score->selection();
-    Fraction range_start;
-    Fraction range_end;
-    if (sel.is_range()) {
-        // The for-loop below will invalidate the current range start/end segments. Save their
-        // ticks and restore them later using tick2measure (see below)...
-        range_start = sel.tick_start();
-        range_end = sel.tick_end();
-    }
-
     for (Measure *m = m1; m && (m != m2); m = m->next_measure()) {
         Measure *nm = score->tick2measure(m->tick());
         nm->set_measure_repeat_count(m->measure_repeat_count(src_staff_idx), dst_staff_idx);
@@ -1681,17 +1671,6 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
     }
 
     collect_tie_end_points(tie_map);
-
-    // Restore the range selection...
-    if (range_start.is_valid()) {
-        Segment *new_start = score->tick2segment(range_start);
-        sel.set_start_segment(new_start);
-    }
-
-    if (range_end.is_valid()) {
-        Segment *new_end = score->tick2segment(range_end);
-        sel.set_end_segment(new_end);
-    }
 }
 
 void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_t staff_idx) {

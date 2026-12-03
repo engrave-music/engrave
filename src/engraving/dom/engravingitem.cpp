@@ -52,7 +52,6 @@
 #include "page.h"
 #include "parenthesis.h"
 #include "part.h"
-#include "rendering/paintoptions.h"
 #include "rendering/score/autoplace.h"
 #include "rootitem.h"
 #include "rw/xmlreader.h"
@@ -193,19 +192,15 @@ constexpr LegacyZ legacy_z[] = {
     {ElementType::GLISSANDO_SEGMENT, 105},
     {ElementType::NOTELINE, 106},
     {ElementType::NOTELINE_SEGMENT, 107},
-    {ElementType::STAFF_VISIBILITY_INDICATOR, 108},
-    {ElementType::SYSTEM_LOCK_INDICATOR, 109},
     {ElementType::SPACER, 110},
     {ElementType::STAFF_STATE, 111},
     {ElementType::NOTEHEAD, 112},
     {ElementType::NOTEDOT, 113},
     {ElementType::IMAGE, 114},
     {ElementType::MEASURE, 115},
-    {ElementType::SELECTION, 116},
     {ElementType::TAB_DURATION_SYMBOL, 119},
     {ElementType::FSYMBOL, 120},
     {ElementType::PAGE, 121},
-    {ElementType::PAGE_LOCK_INDICATOR, 122},
     {ElementType::TEXTLINE_BASE, 123},
     {ElementType::BRACKET, 124},
     {ElementType::SEGMENT, 125},
@@ -236,7 +231,6 @@ constexpr LegacyZ legacy_z[] = {
     {ElementType::TAPPING_TEXT, 151},
     {ElementType::JIANPU_OCTAVE_DOT, 152},
     {ElementType::JIANPU_DURATION_LINE, 153},
-    {ElementType::STAVE_SHARING_CHANGE, 154},
     {ElementType::ROOT_ITEM, 155},
     {ElementType::DUMMY, 156},
 };
@@ -267,7 +261,6 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     offset_ = e.offset_;
     track_ = e.track_;
     flags_ = e.flags_;
-    set_flag(ElementFlag::SELECTED, false);
     z_ = e.z();
     color_ = e.color_;
     min_distance_ = e.min_distance_;
@@ -390,12 +383,7 @@ EngravingItem *EngravingItem::linked_clone() {
     return e;
 }
 
-void EngravingItem::delete_later() {
-    if (selected()) {
-        score()->deselect(this);
-    }
-    master_score()->cmd_state().delete_later(this);
-}
+void EngravingItem::delete_later() { master_score()->cmd_state().delete_later(this); }
 
 /// If leaf node, apply `func` on this element (after checking if it is visible).
 /// Otherwise, recurse over all children (see ScoreElement::scanElements).
@@ -614,47 +602,7 @@ void EngravingItem::set_color(const Color &c) { color_ = c; }
 
 Color EngravingItem::color() const { return color_; }
 
-Color EngravingItem::cur_color(const rendering::PaintOptions &opt) const { return cur_color(get_property(Pid::VISIBLE).to_bool(), opt); }
-
-Color EngravingItem::cur_color(bool is_visible, const rendering::PaintOptions &opt) const { return cur_color(is_visible, color(), opt); }
-
-Color EngravingItem::cur_color(bool is_visible, Color normal_color, const rendering::PaintOptions &opt) const {
-    if (opt.is_printing) {
-        // For printing, always use the actual color of the item (default black unless overridden by the user)
-        return normal_color;
-    }
-
-    auto maybe_override_color = [&](Color c) -> Color {
-        if (opt.override_item_color) {
-            return opt.override_item_color(this, c);
-        }
-        return c;
-    };
-
-    if (selected()) {
-        voice_idx_t voice_for_color_choice = track() == muse::nidx ? 0 : voice();
-        if (has_voice_assignment_properties()) {
-            VoiceAssignment voice_assignment = get_property(Pid::VOICE_ASSIGNMENT).value<VoiceAssignment>();
-            if (voice_assignment != VoiceAssignment::CURRENT_VOICE_ONLY) {
-                voice_for_color_choice = ::mu::engraving::voices;
-            }
-        }
-        return maybe_override_color(configuration()->selection_color(voice_for_color_choice, is_visible, is_unlinked_from_master()));
-    }
-
-    if (!is_visible) {
-        return configuration()->invisible_color();
-    }
-
-    if (!opt.ignore_displayed_default_color && normal_color == configuration()->default_color()) {
-        return maybe_override_color(configuration()->displayed_default_color(opt.invert_colors));
-    }
-
-    if (opt.invert_colors) {
-        return maybe_override_color(normal_color.inverted());
-    }
-    return maybe_override_color(normal_color);
-}
+Color EngravingItem::cur_color() const { return color(); }
 
 PointF EngravingItem::system_pos() const {
     // Returns position in system coordinates. Only applicable to items
@@ -896,12 +844,6 @@ bool element_less_than(const EngravingItem *const e1, const EngravingItem *const
     if (e1->z() == e2->z()) {
         const bool visible1 = e1->display_visible();
         const bool visible2 = e2->display_visible();
-        if (e1->selected() && !e2->selected()) {
-            return false;
-        }
-        if (!e1->selected() && e2->selected()) {
-            return true;
-        }
         if (visible1 && !visible2) {
             return false;
         }
@@ -930,7 +872,6 @@ PropertyValue EngravingItem::get_property(Pid property_id) const {
         case Pid::GENERATED: return generated();
         case Pid::COLOR: return PropertyValue::from_value(color());
         case Pid::VISIBLE: return visible();
-        case Pid::SELECTED: return selected();
         case Pid::OFFSET: return PropertyValue::from_value(offset_);
         case Pid::MIN_DISTANCE: return min_distance_;
         case Pid::PLACEMENT: return has_voice_assignment_properties() ? placement() : EngravingItem::placement();
@@ -959,7 +900,6 @@ bool EngravingItem::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::GENERATED: set_generated(v.to_bool()); break;
         case Pid::COLOR: set_color(v.value<Color>()); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;
-        case Pid::SELECTED: set_selected(v.to_bool()); break;
         case Pid::OFFSET: offset_ = v.value<PointF>(); break;
         case Pid::MIN_DISTANCE: set_min_distance(v.value<Spatium>()); break;
         case Pid::PLACEMENT: set_placement(v.value<PlacementV>()); break;
@@ -1009,9 +949,6 @@ void EngravingItem::manage_exclusion_from_parts(bool exclude) {
                 continue;
             }
             EngravingItem *linked_item = to_engraving_item(linked_object);
-            if (linked_item->selected()) {
-                linked_item->score()->deselect(linked_item);
-            }
             linked_item->score()->undo_remove_element(linked_item, false);
             linked_item->undo_unlink();
         }
@@ -1431,7 +1368,6 @@ PropertyValue EngravingItem::property_default(Pid pid) const {
             }
             return PlacementV::BELOW;
         }
-        case Pid::SELECTED: return false;
         case Pid::OFFSET: {
             return PropertyValue::from_value(PointF());
         }
@@ -1789,10 +1725,6 @@ EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const {
     }
     return nullptr;
 }
-
-bool EngravingItem::selected() const { return flag(ElementFlag::SELECTED); }
-
-void EngravingItem::set_selected(bool f) { set_flag(ElementFlag::SELECTED, f); }
 
 void EngravingItem::set_visible(bool f) {
     set_flag(ElementFlag::INVISIBLE, !f);

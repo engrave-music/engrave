@@ -94,9 +94,7 @@ double SlurSegment::mid_width() const { return style().style_absolute(Sid::SLUR_
 
 double SlurSegment::dotted_width() const { return style().style_absolute(Sid::SLUR_DOTTED_WIDTH); }
 
-Color SlurSegment::cur_color(const rendering::PaintOptions &opt) const {
-    return EngravingItem::cur_color(get_property(Pid::VISIBLE).to_bool(), get_property(Pid::COLOR).value<Color>(), opt);
-}
+Color SlurSegment::cur_color() const { return get_property(Pid::COLOR).value<Color>(); }
 
 Slur::Slur(const Slur &s) : Slur(ElementType::SLUR, s) {}
 

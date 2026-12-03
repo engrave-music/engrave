@@ -88,9 +88,6 @@ struct SystemLayout {
     static void update_skyline_for_element(EngravingItem *element, const System *system, double y_move);
     static void remove_element_from_skyline(EngravingItem *element, const System *system);
 
-    static void layout_system_lock_indicators(System *system, LayoutContext &ctx);
-    static void layout_page_lock_indicators(System *system);
-
 private:
     struct MeasureState {
         Measure *measure = nullptr;
@@ -129,7 +126,6 @@ private:
         std::vector<HarpPedalDiagram *> harp_diagrams;
         std::vector<FretDiagram *> fret_diagrams;
         std::vector<StaffTextBase *> staff_text;
-        std::vector<EngravingItem *> stave_sharing_changes;
         std::vector<InstrumentChange *> instr_changes;
         std::vector<SystemText *> system_text;
         std::vector<EngravingItem *> play_tech_capo_string_tun_triplet_feel;

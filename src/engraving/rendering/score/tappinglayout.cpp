@@ -112,7 +112,6 @@ void TappingLayout::update_half_slurs(Tapping *item, const MStyle &style, bool t
         if (!half_slur_above) {
             half_slur_above = new TappingHalfSlur(item);
             item->set_half_slur_above(half_slur_above);
-            half_slur_above->set_selected(item->selected());
         }
 
         set_layout_child_key(*half_slur_above, {AuthoredChildRole::TAPPING_SLUR_ABOVE});

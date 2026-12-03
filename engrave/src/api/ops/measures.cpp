@@ -130,7 +130,6 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
                 if (measure->is_measure_repeat_group_with_prev_m(staff)) return refused("a measure repeat group cannot be split");
         }
         Score::InsertMeasureOptions options;
-        options.need_deselect_all = false;
         for (int i = 0; i < count; ++i) {
             MeasureBase *made =
                 kind == ElementType::MEASURE ? score->insert_measure(kind, at, options) : score->insert_box(kind, at, options);

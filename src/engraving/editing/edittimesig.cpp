@@ -484,7 +484,6 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *fm, c
 
 void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
     std::unique_ptr<TimeSig> owned_signature(ts);
-    score->deselect_all();
 
     if (fm->is_mm_rest()) {
         fm = fm->mm_rest_first();
@@ -583,7 +582,6 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                 nsig->undo_change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
                 nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
                 nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
-                nsig->set_selected(false);
             }
         }
     } else {
@@ -660,7 +658,6 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                     nsig->undo_change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
                     nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
                     nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
-                    nsig->set_selected(false);
                 }
 
                 if (lscore->is_master()) {

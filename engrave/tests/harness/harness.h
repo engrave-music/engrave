@@ -49,7 +49,7 @@ struct Fingerprint {
     int engine_error = 0;
     std::vector<std::string> layout;                 // per laid-out score: its pages and segment positions,
                                                      // equal to within a unit of 1/1200 inch
-    std::string externals;                           // MIDI mapping, repeats, meta tags, selection, input state
+    std::string externals;                           // MIDI mapping and every score's meta tags
     std::size_t registered = 0;                      // entries in the id register
     muse::FlatMap<std::string, std::size_t> objects; // what the document owns (not layout's), per type
 };

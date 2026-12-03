@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include "draw/types/font.h"
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -88,10 +87,6 @@ public:
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
-
-    char16_t icon_code() const;
-
-    muse::draw::Font font() const;
 
 private:
 
