@@ -97,10 +97,10 @@ void TimeSig::set_from(const TimeSig *ts) {
     stretch_ = ts->stretch_;
 }
 
-String TimeSig::ssig() const { return String(u"%1/%2").arg(sig_.numerator()).arg(sig_.denominator()); }
+String TimeSig::ssig() const { return String("%1/%2").arg(sig_.numerator()).arg(sig_.denominator()); }
 
 void TimeSig::set_s_sig(const String &s) {
-    StringList sl = s.split(u'/');
+    StringList sl = s.split('/');
     if (sl.size() == 2) {
         sig_.set_numerator(sl[0].to_int());
         sig_.set_denominator(sl[1].to_int());

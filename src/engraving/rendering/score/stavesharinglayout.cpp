@@ -1847,7 +1847,7 @@ String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange
     }
     prefix = SystemHeaderLayout::format_shared_voice_label(origin_instruments, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
 
-    return prefix + u" " + origin_change->xml_text();
+    return prefix + " " + origin_change->xml_text();
 }
 
 void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(std::span<EngravingItem *const> shared_items,

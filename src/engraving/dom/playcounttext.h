@@ -57,6 +57,6 @@ private:
     PlayCountText(DummyParentOr<Segment> parent, TextStyleType tid = TextStyleType::REPEAT_PLAY_COUNT);
 
     AutoCustomHide play_count_text_setting_ = AutoCustomHide::AUTO;
-    String play_count_custom_text_ = u"";
+    String play_count_custom_text_ = "";
 };
 } // namespace mu::engraving

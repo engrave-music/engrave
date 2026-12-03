@@ -647,7 +647,7 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
     Part *part = master->parts()[0];
     InstrChannel *pizz = nullptr;
     for (InstrChannel *ch : part->instrument()->channel()) {
-        if (ch->name() == u"pizzicato") pizz = ch;
+        if (ch->name() == "pizzicato") pizz = ch;
     }
     ASSERT_NE(pizz, nullptr);
     master->update_midi_mapping(pizz, part, /*midi_port=*/1, /*midi_channel=*/2);

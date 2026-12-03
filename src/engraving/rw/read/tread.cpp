@@ -614,7 +614,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     }
     // check sanity
     if (t->xml_text().is_empty()) {
-        t->set_xml_text(String(u"<sym>metNoteQuarterUp</sym> = %1").arg(int(lrint(t->tempo().to_bpm().val))));
+        t->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(int(lrint(t->tempo().to_bpm().val))));
         t->set_visible(false);
     }
 
@@ -1108,13 +1108,13 @@ void TRead::read(MidiArticulation *item, XmlReader &e) {
         const AsciiStringView tag(e.name());
         if (tag == "velocity") {
             String text(e.read_text());
-            if (text.ends_with(u"%")) {
+            if (text.ends_with("%")) {
                 text = text.left(text.size() - 1);
             }
             item->velocity = text.to_int();
         } else if (tag == "gateTime") {
             String text(e.read_text());
-            if (text.ends_with(u"%")) {
+            if (text.ends_with("%")) {
                 text = text.left(text.size() - 1);
             }
             item->gate_time = text.to_int();
@@ -2211,7 +2211,7 @@ void TRead::read(SoundFlag *item, XmlReader &xml, ReadContext &) {
         if (tag == "play") {
             item->set_play(xml.read_bool());
         } else if (tag == "presets") {
-            item->set_sound_presets(xml.read_text().split(u","));
+            item->set_sound_presets(xml.read_text().split(","));
         } else if (tag == "playingTechnique") {
             item->set_playing_technique(xml.read_text());
         } else if (tag == "applyToAllStaves") {
@@ -3774,7 +3774,7 @@ void TRead::read_hopo_text(HammerOnPullOffSegment *hopo_seg, XmlReader &xml, Rea
 String TRead::line_break_from_tag(const String &str) {
     // Raw newlines appearing next to tags (<font size="10> or <sym>...) get eaten by XML readers.
     String s = str;
-    return s.replace(u"<br/>", u"\n");
+    return s.replace("<br/>", "\n");
 }
 
 void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
@@ -4308,7 +4308,7 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
 
 String TRead::read_legacy_staff_name(XmlReader &xml) {
     String name = line_break_from_tag(xml.read_xml());
-    if (name.starts_with(u"<html>")) {
+    if (name.starts_with("<html>")) {
         name = parse_legacy_html(name);
     }
     return name;

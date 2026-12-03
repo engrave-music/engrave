@@ -210,7 +210,7 @@ inline bool bool_attribute(const AudioResourceMeta &meta, const String &key, boo
     if (v.empty()) {
         return fallback;
     }
-    return v == u"true" || v == u"1";
+    return v == "true" || v == "1";
 }
 
 inline int int_attribute(const AudioResourceMeta &meta, const String &key, int fallback = 0) {
@@ -267,8 +267,8 @@ inline AudioResourceType resource_type_from_string(const std::string &name) {
 
 inline bool is_resource_type(const AudioResourceMeta &meta, AudioResourceType type) { return resource_type_from_string(meta.type) == type; }
 
-static const String playback_setup_data_attribute(u"playbackSetupData");
-static const String has_native_editor_support_attribute(u"hasNativeEditorSupport");
+static const String playback_setup_data_attribute("playbackSetupData");
+static const String has_native_editor_support_attribute("hasNativeEditorSupport");
 
 inline bool has_native_editor_support(const AudioResourceMeta &meta) {
     return bool_attribute(meta, ::muse::audio::has_native_editor_support_attribute);
@@ -277,11 +277,11 @@ inline bool has_native_editor_support(const AudioResourceMeta &meta) {
 inline const loia::HashMap<AudioResourceType, String> resource_type_map = [] {
     using Map = loia::HashMap<AudioResourceType, String>;
     const Map::value_type entries[] = {
-        {AudioResourceType::UNDEFINED, u"undefined"},
-        {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, u"muse_sampler_sound_pack"},
-        {AudioResourceType::FLUID_SOUNDFONT, u"fluid_soundfont"},
-        {AudioResourceType::VST_PLUGIN, u"vst_plugin"},
-        {AudioResourceType::NATIVE_EFFECT, u"muse_plugin"},
+        {AudioResourceType::UNDEFINED, "undefined"},
+        {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "muse_sampler_sound_pack"},
+        {AudioResourceType::FLUID_SOUNDFONT, "fluid_soundfont"},
+        {AudioResourceType::VST_PLUGIN, "vst_plugin"},
+        {AudioResourceType::NATIVE_EFFECT, "muse_plugin"},
     };
     return Map::from_span(entries);
 }();
@@ -316,21 +316,21 @@ enum class AudioFxCategory {
 inline const loia::HashMap<AudioFxCategory, String> audio_fx_category_to_string_map = [] {
     using Map = loia::HashMap<AudioFxCategory, String>;
     const Map::value_type entries[] = {
-        {AudioFxCategory::FX_EQUALIZER, u"EQ"},
-        {AudioFxCategory::FX_ANALYZER, u"Analyzer"},
-        {AudioFxCategory::FX_DELAY, u"Delay"},
-        {AudioFxCategory::FX_DISTORTION, u"Distortion"},
-        {AudioFxCategory::FX_DYNAMICS, u"Dynamics"},
-        {AudioFxCategory::FX_FILTER, u"Filter"},
-        {AudioFxCategory::FX_GENERATOR, u"Generator"},
-        {AudioFxCategory::FX_MASTERING, u"Mastering"},
-        {AudioFxCategory::FX_MODULATION, u"Modulation"},
-        {AudioFxCategory::FX_PITCH_SHIFT, u"Pitch Shift"},
-        {AudioFxCategory::FX_RESTORATION, u"Restoration"},
-        {AudioFxCategory::FX_REVERB, u"Reverb"},
-        {AudioFxCategory::FX_SURROUND, u"Surround"},
-        {AudioFxCategory::FX_TOOLS, u"Tools"},
-        {AudioFxCategory::FX_OTHER, u"Fx"},
+        {AudioFxCategory::FX_EQUALIZER, "EQ"},
+        {AudioFxCategory::FX_ANALYZER, "Analyzer"},
+        {AudioFxCategory::FX_DELAY, "Delay"},
+        {AudioFxCategory::FX_DISTORTION, "Distortion"},
+        {AudioFxCategory::FX_DYNAMICS, "Dynamics"},
+        {AudioFxCategory::FX_FILTER, "Filter"},
+        {AudioFxCategory::FX_GENERATOR, "Generator"},
+        {AudioFxCategory::FX_MASTERING, "Mastering"},
+        {AudioFxCategory::FX_MODULATION, "Modulation"},
+        {AudioFxCategory::FX_PITCH_SHIFT, "Pitch Shift"},
+        {AudioFxCategory::FX_RESTORATION, "Restoration"},
+        {AudioFxCategory::FX_REVERB, "Reverb"},
+        {AudioFxCategory::FX_SURROUND, "Surround"},
+        {AudioFxCategory::FX_TOOLS, "Tools"},
+        {AudioFxCategory::FX_OTHER, "Fx"},
     };
     return Map::from_span(entries);
 }();
@@ -462,7 +462,7 @@ struct AudioDevice {
 using AudioDeviceList = loia::Vec<AudioDevice>;
 
 using SoundPresetAttributes = muse::FlatMap<String, String>;
-static const String playing_techniques_attribute(u"playing_techniques");
+static const String playing_techniques_attribute("playing_techniques");
 
 struct SoundPreset {
     String code;

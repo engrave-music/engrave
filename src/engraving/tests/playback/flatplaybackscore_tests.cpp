@@ -67,7 +67,7 @@ void emit_fixture_note(TrackEvents &track, const timestamp_t at, const pitch_lev
               articulations, curve, progress);
 }
 
-TextArticulationEvent make_text(const char16_t *text, const layer_idx_t layer) {
+TextArticulationEvent make_text(const char *text, const layer_idx_t layer) {
     TextArticulationEvent event;
     event.text = String(text);
     event.layer_idx = layer;
@@ -75,14 +75,14 @@ TextArticulationEvent make_text(const char16_t *text, const layer_idx_t layer) {
     return event;
 }
 
-SoundPresetChangeEvent make_preset(const char16_t *code, const layer_idx_t layer) {
+SoundPresetChangeEvent make_preset(const char *code, const layer_idx_t layer) {
     SoundPresetChangeEvent event;
     event.code = String(code);
     event.layer_idx = layer;
     return event;
 }
 
-SyllableEvent make_syllable(const char16_t *text, const layer_idx_t layer) {
+SyllableEvent make_syllable(const char *text, const layer_idx_t layer) {
     SyllableEvent event;
     event.text = String(text);
     event.layer_idx = layer;
@@ -110,7 +110,7 @@ DynamicAutomationLayers make_dynamics() {
 struct FlatFixture {
     FreezeProgress progress;
     PlaybackScore flat;
-    InstrumentTrackId id{ID(7), String(u"violin")};
+    InstrumentTrackId id{ID(7), String("violin")};
 
     template <class Event>
     void emit_context(const timestamp_t key, const std::vector<Event> &events) {
@@ -119,14 +119,14 @@ struct FlatFixture {
 
     void build() {
         auto &track = flat.track(id);
-        track.setup = PlaybackSetupData(String(u"violin"), SoundCategory::STRINGS, StringList{String(u"orchestral")});
+        track.setup = PlaybackSetupData(String("violin"), SoundCategory::STRINGS, StringList{String("orchestral")});
         track.setup.score_id = "score-1";
         freeze_dynamics(track, make_dynamics(), progress);
 
         // Context events first, as apply_context_to_track_data inserts them before the walk
-        emit_context(0, std::vector<SoundPresetChangeEvent>{make_preset(u"Engrave.Preset.Δ", 3)});
-        emit_context(0, std::vector<TextArticulationEvent>{make_text(u"mute", 3)});
-        emit_context(0, std::vector<SyllableEvent>{make_syllable(u"la", 3)});
+        emit_context(0, std::vector<SoundPresetChangeEvent>{make_preset("Engrave.Preset.Δ", 3)});
+        emit_context(0, std::vector<TextArticulationEvent>{make_text("mute", 3)});
+        emit_context(0, std::vector<SyllableEvent>{make_syllable("la", 3)});
         emit_context(250000, std::vector<SoundPresetChangeEvent>{});
 
         emit_fixture_note(track, 0, 6500, false, progress);
@@ -214,14 +214,14 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     EXPECT_EQ(expression.back().value, 6500);
 
     const auto &preset = loia::get<SoundPresetChangeEvent>(track.cold[0].event);
-    EXPECT_EQ(preset.code, String(u"Engrave.Preset.Δ"));
+    EXPECT_EQ(preset.code, String("Engrave.Preset.Δ"));
     EXPECT_EQ(preset.layer_idx, 3u);
     EXPECT_TRUE(loia::holds_alternative<SyllableEvent>(track.cold[2].event));
 
     ASSERT_EQ(track.dynamic_layers.size(), 2u);
     EXPECT_EQ(track.dynamic_layers[0].layer, 1u);
     EXPECT_EQ(track.layer_points(track.dynamic_layers[1]).size(), 2u);
-    EXPECT_EQ(track.setup.id, String(u"violin"));
+    EXPECT_EQ(track.setup.id, String("violin"));
 
     // Dynamics are assigned, not appended
     freeze_dynamics(fixture.flat.track(fixture.id), make_dynamics(), fixture.progress);
@@ -328,7 +328,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
 
     {
         // One large context list: a cancellation is observed after exactly one stride
-        std::vector<TextArticulationEvent> texts(stride * 2 + 10, make_text(u"t", 1));
+        std::vector<TextArticulationEvent> texts(stride * 2 + 10, make_text("t", 1));
         TrackEvents track;
         auto cancel = [] { throw Cancelled{}; };
         FreezeProgress progress{.checkpoint = cancel};
@@ -365,7 +365,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         std::uint32_t polls = 0;
         auto bump = [&polls] { ++polls; };
         FreezeProgress progress{.checkpoint = bump};
-        const std::vector<SyllableEvent> one{make_syllable(u"a", 0)};
+        const std::vector<SyllableEvent> one{make_syllable("a", 0)};
         for (std::uint32_t i = 0; i < stride * 3; ++i) freeze_cold_events(track, i, std::span{one}, progress);
         EXPECT_EQ(polls, 3u);
     }
@@ -406,7 +406,7 @@ TEST(FlatPlaybackStoreTests, ProjectionDetectsCorruptedRecords) {
         {"curve span", [](TrackEvents &t) { t.notes[0].pitch_curve.count -= 1; }},
         {"group", [](TrackEvents &t) { t.notes[3].group_timestamp = 1; }},
         {"order", [](TrackEvents &t) { std::swap(t.notes[0].seq, t.notes[1].seq); }},
-        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = String(u"mutf"); }},
+        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = String("mutf"); }},
         {"cold layer", [](TrackEvents &t) { loia::get<SoundPresetChangeEvent>(t.cold[0].event).layer_idx = 4; }},
         {"empty group", [](TrackEvents &t) { t.empty_groups.pop_back(); }},
         {"dynamics", [](TrackEvents &t) { t.dynamic_points[1].point.out_value = 0.875; }},
@@ -435,7 +435,7 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
     };
     for (const std::uint32_t count : {1u, 6000u}) {
         TrackEvents emitted;
-        emitted.setup = PlaybackSetupData(String(u"piano"), SoundCategory::KEYBOARDS, StringList{});
+        emitted.setup = PlaybackSetupData(String("piano"), SoundCategory::KEYBOARDS, StringList{});
         FreezeProgress progress;
         // Emit higher group keys first. Every note sounds at the same timestamp.
         for (std::uint32_t i = 0; i < count; ++i) {
@@ -483,7 +483,7 @@ namespace {
 constexpr duration_t quarter_at_120 = 500000;
 
 std::unique_ptr<MasterScore> read_model_fixture(const String &file) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score(String(u"playback/playbackmodel_data/") + file));
+    std::unique_ptr<MasterScore> score(ScoreRW::read_score(String("playback/playbackmodel_data/") + file));
     if (score) score->init_automation();
     return score;
 }
@@ -495,15 +495,15 @@ const TrackEvents *first_part_track(const PlaybackScore &playback, const MasterS
 
 const std::vector<std::pair<String, bool>> &builder_fixtures() {
     static const std::vector<std::pair<String, bool>> fixtures{
-        {u"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
-        {u"playback/playbackmodel_data/spanners/spanners.mscx", false},
-        {u"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
-        {u"playback/playbackmodel_data/multi_measure_repeat/multi_measure_repeat.mscx", false},
-        {u"playback/playbackmodel_data/playback_setup_instruments/playback_setup_instruments.mscx", false},
-        {u"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx", true},
-        {u"playback/playbackcontext_data/sound_flags/sound_flags.mscx", false},
-        {u"playback/playbackcontext_data/lyrics_multiverses.mscx", false},
-        {u"playback/playbackcontext_data/dynamics/hairpins_and_repeats.mscx", false},
+        {"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
+        {"playback/playbackmodel_data/spanners/spanners.mscx", false},
+        {"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
+        {"playback/playbackmodel_data/multi_measure_repeat/multi_measure_repeat.mscx", false},
+        {"playback/playbackmodel_data/playback_setup_instruments/playback_setup_instruments.mscx", false},
+        {"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx", true},
+        {"playback/playbackcontext_data/sound_flags/sound_flags.mscx", false},
+        {"playback/playbackcontext_data/lyrics_multiverses.mscx", false},
+        {"playback/playbackcontext_data/dynamics/hairpins_and_repeats.mscx", false},
     };
     return fixtures;
 }
@@ -512,14 +512,14 @@ const std::vector<std::pair<String, bool>> &builder_fixtures() {
 
 TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
     const std::pair<String, size_t> fixtures[]{
-        {u"repeat_range/repeat_range.mscx", 6 * 4},
-        {u"repeat_with_2_voltas/repeat_with_2_voltas.mscx", 7 * 4},
-        {u"da_capo_al_fine/da_capo_al_fine.mscx", 8 * 4},
-        {u"dal_segno_al_coda/dal_segno_al_coda.mscx", 8 * 4},
-        {u"dal_segno_al_fine/dal_segno_al_fine.mscx", 9 * 4},
-        {u"da_capo_al_coda/da_capo_al_coda.mscx", 11 * 4},
-        {u"single_measure_repeat/single_measure_repeat.mscx", 2 * 4 + 4 * 8 + 1},
-        {u"multi_measure_repeat/multi_measure_repeat.mscx", 8 * 4 + 1},
+        {"repeat_range/repeat_range.mscx", 6 * 4},
+        {"repeat_with_2_voltas/repeat_with_2_voltas.mscx", 7 * 4},
+        {"da_capo_al_fine/da_capo_al_fine.mscx", 8 * 4},
+        {"dal_segno_al_coda/dal_segno_al_coda.mscx", 8 * 4},
+        {"dal_segno_al_fine/dal_segno_al_fine.mscx", 9 * 4},
+        {"da_capo_al_coda/da_capo_al_coda.mscx", 11 * 4},
+        {"single_measure_repeat/single_measure_repeat.mscx", 2 * 4 + 4 * 8 + 1},
+        {"multi_measure_repeat/multi_measure_repeat.mscx", 8 * 4 + 1},
     };
     for (const auto &[file, count] : fixtures) {
         SCOPED_TRACE(file.to_std_string());
@@ -533,7 +533,7 @@ TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, TremoloStaysOnTimeAfterRepeats) {
-    const auto score = read_model_fixture(u"repeat_and_tremolo/repeat_and_tremolo.mscx");
+    const auto score = read_model_fixture("repeat_and_tremolo/repeat_and_tremolo.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -553,7 +553,7 @@ TEST_F(PlaybackScoreBuilderTests, TremoloStaysOnTimeAfterRepeats) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, PreservesTiesThroughMeasureRepeats) {
-    const auto score = read_model_fixture(u"measure_repeat_tied_notes.mscx");
+    const auto score = read_model_fixture("measure_repeat_tied_notes.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -568,7 +568,7 @@ TEST_F(PlaybackScoreBuilderTests, PreservesTiesThroughMeasureRepeats) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, PreservesTiedDurationAfterTempoChangesAndRepeats) {
-    const auto score = read_model_fixture(u"repeat_tempo_changes_and_tie/repeat_tempo_changes_and_tie.mscx");
+    const auto score = read_model_fixture("repeat_tempo_changes_and_tie/repeat_tempo_changes_and_tie.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -578,7 +578,7 @@ TEST_F(PlaybackScoreBuilderTests, PreservesTiedDurationAfterTempoChangesAndRepea
 }
 
 TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
-    const auto score = read_model_fixture(u"tempo_changes_during_notes/tempo_changes_during_notes.mscx");
+    const auto score = read_model_fixture("tempo_changes_during_notes/tempo_changes_during_notes.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -615,7 +615,7 @@ TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, AppliesSpannersToTheirCoveredNotes) {
-    const auto score = read_model_fixture(u"spanners/spanners.mscx");
+    const auto score = read_model_fixture("spanners/spanners.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -644,7 +644,7 @@ TEST_F(PlaybackScoreBuilderTests, AppliesSpannersToTheirCoveredNotes) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, ResetsPizzicatoAtArco) {
-    const auto score = read_model_fixture(u"pizz_to_arco/pizz_to_arco.mscx");
+    const auto score = read_model_fixture("pizz_to_arco/pizz_to_arco.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -662,7 +662,7 @@ TEST_F(PlaybackScoreBuilderTests, ResetsPizzicatoAtArco) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, ResolvesSparseDynamicsAcrossHairpins) {
-    const auto score = read_model_fixture(u"dynamics/dynamics.mscx");
+    const auto score = read_model_fixture("dynamics/dynamics.mscx");
     ASSERT_TRUE(score);
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     const auto *track = first_part_track(playback, *score);
@@ -686,7 +686,7 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSparseDynamicsAcrossHairpins) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
-    const auto score = read_model_fixture(u"playback_setup_instruments/playback_setup_instruments.mscx");
+    const auto score = read_model_fixture("playback_setup_instruments/playback_setup_instruments.mscx");
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 12u);
 
@@ -697,24 +697,24 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
     };
     using SetupMap = loia::HashMap<String, PlaybackSetupData>;
     const SetupMap::value_type expected_entries[] = {
-        {u"sopranissimo-saxophone", {SoundId::SAXOPHONE, SoundCategory::WINDS, subs(SoundSubCategory::SOPRANISSIMO), supports_snd}},
-        {u"marching-tenor-drums",
+        {"sopranissimo-saxophone", {SoundId::SAXOPHONE, SoundCategory::WINDS, subs(SoundSubCategory::SOPRANISSIMO), supports_snd}},
+        {"marching-tenor-drums",
          {SoundId::DRUM, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::MARCHING, SoundSubCategory::SNARE, SoundSubCategory::TENOR)}},
-        {u"hand-clap", {SoundId::CLAP, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::HAND)}},
-        {u"guitar-steel",
+        {"hand-clap", {SoundId::CLAP, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::HAND)}},
+        {"guitar-steel",
          {SoundId::GUITAR, SoundCategory::STRINGS, subs(SoundSubCategory::ACOUSTIC, SoundSubCategory::STEEL, SoundSubCategory::PLUCKED)}},
-        {u"bass-steel-drums",
+        {"bass-steel-drums",
          {SoundId::STEEL_DRUMS, SoundCategory::PERCUSSIONS,
           subs(SoundSubCategory::METAL, SoundSubCategory::STEEL, SoundSubCategory::BASS)}},
-        {u"alto-viol", {SoundId::VIOL, SoundCategory::STRINGS, subs(SoundSubCategory::ALTO), supports_snd}},
-        {u"f-wagner-tuba", {SoundId::TUBA, SoundCategory::WINDS, subs(SoundSubCategory::WAGNER), supports_snd}},
-        {u"bass-harmonica-hohner",
+        {"alto-viol", {SoundId::VIOL, SoundCategory::STRINGS, subs(SoundSubCategory::ALTO), supports_snd}},
+        {"f-wagner-tuba", {SoundId::TUBA, SoundCategory::WINDS, subs(SoundSubCategory::WAGNER), supports_snd}},
+        {"bass-harmonica-hohner",
          {SoundId::HARMONICA, SoundCategory::WINDS, subs(SoundSubCategory::BASS, SoundSubCategory::HOHNER), supports_snd}},
-        {u"chinese-tom-toms", {SoundId::TOM_TOMS, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::CHINESE)}},
-        {u"electric-piano", {SoundId::PIANO, SoundCategory::KEYBOARDS, subs(SoundSubCategory::ELECTRIC)}},
-        {u"crystal-synth",
+        {"chinese-tom-toms", {SoundId::TOM_TOMS, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::CHINESE)}},
+        {"electric-piano", {SoundId::PIANO, SoundCategory::KEYBOARDS, subs(SoundSubCategory::ELECTRIC)}},
+        {"crystal-synth",
          {SoundId::SYNTHESIZER, SoundCategory::KEYBOARDS, subs(SoundSubCategory::ELECTRIC, SoundSubCategory::FX_CRYSTAL), supports_snd}},
-        {u"boy-soprano", {SoundId::CHOIR, SoundCategory::VOICES, subs(SoundSubCategory::SOPRANO, SoundSubCategory::BOY), supports_snd}},
+        {"boy-soprano", {SoundId::CHOIR, SoundCategory::VOICES, subs(SoundSubCategory::SOPRANO, SoundSubCategory::BOY), supports_snd}},
     };
     const SetupMap expected_setup_data = SetupMap::from_span(expected_entries);
 
@@ -730,7 +730,7 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported) {
-    const auto score = read_model_fixture(u"wrong_articulations/wrong_articulations.mscx");
+    const auto score = read_model_fixture("wrong_articulations/wrong_articulations.mscx");
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 2u);
 
@@ -779,7 +779,7 @@ TEST_F(PlaybackScoreBuilderTests, RendersFixtureNotesAndOptionalMetronome) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
-    const String fixture = String::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + u"/../../../tests/data/playback_dod/cold_preset.mscx";
+    const String fixture = String::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + "/../../../tests/data/playback_dod/cold_preset.mscx";
     const std::unique_ptr<MasterScore> score(ScoreRW::read_score(fixture, true));
     ASSERT_TRUE(score);
     score->init_automation();
@@ -799,9 +799,9 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     }
     // Both presets of the first flag (in order) at tick 0, then the beat-3 flag's
     ASSERT_GE(presets.size(), 3u);
-    EXPECT_EQ(presets[0], String(u"Engrave.Preset.Δ1"));
-    EXPECT_EQ(presets[1], String(u"Second.Preset"));
-    EXPECT_EQ(presets.back(), String(u"Third.Preset"));
+    EXPECT_EQ(presets[0], String("Engrave.Preset.Δ1"));
+    EXPECT_EQ(presets[1], String("Second.Preset"));
+    EXPECT_EQ(presets.back(), String("Third.Preset"));
     EXPECT_TRUE(text);
     EXPECT_TRUE(syllable);
     // At tick 0 the cold events precede the chord's notes, even though they use a separate store
@@ -810,7 +810,7 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderPollsAndClearsTheCheckpoint) {
-    const std::unique_ptr<MasterScore> score(ScoreRW::read_score(u"playback/playbackmodel_data/spanners/spanners.mscx"));
+    const std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackmodel_data/spanners/spanners.mscx"));
     ASSERT_TRUE(score);
     score->init_automation();
     const PlaybackScoreBuilder builder{profiles_};
@@ -839,7 +839,7 @@ TEST_F(PlaybackScoreBuilderTests, BuilderReturnsNoTracksForNullScore) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKeys) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score(u"playback/playbackmodel_data/repeat_range/repeat_range.mscx"));
+    std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackmodel_data/repeat_range/repeat_range.mscx"));
     ASSERT_TRUE(score);
     Segment *segment = score->first_measure()->first(SegmentType::CHORD_REST);
     ASSERT_TRUE(segment);
@@ -880,7 +880,7 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
 
     Harmony harmony(segment);
     harmony.set_track(chord->track());
-    harmony.set_harmony(String(u"C"));
+    harmony.set_harmony(String("C"));
     ASSERT_TRUE(harmony.is_realizable());
     // Use a valid chord symbol with an empty realized voicing.
     harmony.realized_harmony().set_dirty(false);
@@ -901,7 +901,7 @@ struct PlaybackContextReleaseTestAccess {
             context.dynamics_curve_by_track_.emplace(track, &curves[track]);
             for (int i = 0; i < 50000; ++i) {
                 const int tick = i * 4 + track;
-                context.syllables_by_track_[track].emplace(tick, SyllableEvent{String(u"lyric")});
+                context.syllables_by_track_[track].emplace(tick, SyllableEvent{String("lyric")});
                 context.text_articulations_by_track_[track].emplace(tick, TextArticulationEvent{});
                 // A large group requires per-event polls beyond the cursor scans.
                 if (i == 0) context.sound_presets_by_track_[track].emplace(tick, SoundPresetChangeEventList(50000));
@@ -936,7 +936,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
         PlaybackContextReleaseTestAccess::populate(*score.context);
         const std::weak_ptr<PlaybackContext> owner = score.context;
         for (int t = 0; t < 4; ++t) {
-            auto &events = score.track({static_cast<std::uint64_t>(t + 1), String(u"test")});
+            auto &events = score.track({static_cast<std::uint64_t>(t + 1), String("test")});
             for (int i = 0; i < 50000; ++i) {
                 events.cold.push_back({i, static_cast<std::uint32_t>(i), SyllableEvent{String::from_utf8(std::to_string(i))}});
             }
@@ -988,7 +988,7 @@ TEST(FlatPlaybackStoreTests, PartColdCopiesReleaseInPolledStridesEvenDuringUnwin
                 for (int i = 0; i < 50000; ++i) {
                     data.sound_presets[i].push_back(SoundPresetChangeEvent{});
                     data.text_articulations[i].push_back(TextArticulationEvent{});
-                    data.syllables[i].push_back(SyllableEvent{String(u"lyric")});
+                    data.syllables[i].push_back(SyllableEvent{String("lyric")});
                 }
                 previous = 150000;
                 if (unwind) throw Cancelled{};
@@ -1011,7 +1011,7 @@ TEST(FlatPlaybackStoreTests, PartColdCopiesReleaseInPolledStridesEvenDuringUnwin
 }
 
 TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
-    auto *score = ScoreRW::read_score(u"playback/playbackcontext_data/lyrics_multiverses.mscx");
+    auto *score = ScoreRW::read_score("playback/playbackcontext_data/lyrics_multiverses.mscx");
     ASSERT_TRUE(score);
     score->init_automation();
     std::array<mu::engraving::AutomationCurve, 4> curves;

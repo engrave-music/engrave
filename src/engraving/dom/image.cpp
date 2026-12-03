@@ -53,24 +53,24 @@ static muse::SizeF svg_intrinsic_size(const muse::ByteArray &data) {
         value = value.trimmed();
         const auto unit = value.right(2);
         double scale = 1.0;
-        if (unit == u"in")
+        if (unit == "in")
             scale = 96.0;
-        else if (unit == u"cm")
+        else if (unit == "cm")
             scale = 96.0 / 2.54;
-        else if (unit == u"mm")
+        else if (unit == "mm")
             scale = 96.0 / 25.4;
-        else if (unit == u"pt")
+        else if (unit == "pt")
             scale = 96.0 / 72.0;
-        else if (unit == u"pc")
+        else if (unit == "pc")
             scale = 16.0;
-        if (scale != 1.0 || unit == u"px") value = value.left(value.size() - 2);
+        if (scale != 1.0 || unit == "px") value = value.left(value.size() - 2);
         bool ok = false;
         const double result = value.to_double(&ok) * scale;
         return ok && std::isfinite(result) && result > 0.0 ? result : 0.0;
     };
     double width = length(xml.attribute("width"));
     double height = length(xml.attribute("height"));
-    const auto box = xml.attribute("viewBox").replace(u",", u" ").simplified().split(u' ');
+    const auto box = xml.attribute("viewBox").replace(",", " ").simplified().split(' ');
     if (box.size() == 4) {
         const double box_width = length(box[2]);
         const double box_height = length(box[3]);

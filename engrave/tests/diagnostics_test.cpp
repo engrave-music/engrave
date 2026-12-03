@@ -18,7 +18,7 @@ TEST(Diagnostics, DisabledMessagesDoNotEvaluateOperands) {
 
 TEST(Diagnostics, UsesStderrAndPreservesUnicode) {
     testing::internal::CaptureStderr();
-    LOGE("%s", "UTF-8: ") << muse::String(u"\u97f3\u697d");
+    LOGE("%s", "UTF-8: ") << muse::String("\u97f3\u697d");
     EXPECT_EQ(testing::internal::GetCapturedStderr(), "ERROR: UTF-8: \xe9\x9f\xb3\xe6\xa5\xbd\n");
 }
 

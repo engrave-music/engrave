@@ -58,7 +58,7 @@ struct TablatureFretFont {
     String display_name;                                                        // the name to display to the user
     double def_size = 9.0;                                                      // the default size of the font
     double def_y_offset = 0.0;                                                  // the default Y displacement
-    Char x_char = u'X';                                                         // the char to use for 'x'
+    Char x_char = 'X';                                                          // the char to use for 'x'
     loia::Array<String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
     loia::Array<String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
     loia::Array<Char, ::mu::engraving::num_of_letterfrets> display_letter;      // the char to use for letter frets
@@ -106,7 +106,7 @@ struct TablatureDurationFont {
     Spatium grid_stem_width = ::mu::engraving::grid_stem_def_width;   // the width of the 'grid'-style stem (in sp)
     // the note value with no beaming in 'grid'-style beaming
     DurationType zero_beam_level = DurationType::V_QUARTER;
-    Char display_dot = u'l';                 // the char to use to draw a dot
+    Char display_dot = 'l';                  // the char to use to draw a dot
     Char display_value[int(TabVal::NUM_OF)]; // the char to use to draw a duration value
 };
 

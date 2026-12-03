@@ -294,7 +294,7 @@ void XmlWriter::write_xml(const String &name, const String &text, bool line_brea
     }
     String s = text;
     // XML readers can strip newlines adjacent to formatting tags.
-    if (line_breaks) s.replace(u"\n", u"<br/>");
+    if (line_breaks) s.replace("\n", "<br/>");
     bool has_invalid_ctrl = false;
     for (const muse::CodePointStep step : s.codepoints()) {
         if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {

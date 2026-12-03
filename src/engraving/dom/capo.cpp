@@ -139,7 +139,7 @@ muse::String Capo::generate_text(size_t string_count) const {
     }
 
     String text =
-        muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2").arg(params_.fret_position).arg(strings_to_apply.join(u", "));
+        muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2").arg(params_.fret_position).arg(strings_to_apply.join(", "));
 
     return text;
 }

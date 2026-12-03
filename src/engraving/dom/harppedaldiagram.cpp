@@ -40,13 +40,13 @@ static constexpr size_t separator_idx = 3;
 
 static const String harp_string_type_to_string(HarpStringType type) {
     switch (type) {
-        case HarpStringType::A: return String(u"A");
-        case HarpStringType::B: return String(u"B");
-        case HarpStringType::C: return String(u"C");
-        case HarpStringType::D: return String(u"D");
-        case HarpStringType::E: return String(u"E");
-        case HarpStringType::F: return String(u"F");
-        case HarpStringType::G: return String(u"G");
+        case HarpStringType::A: return String("A");
+        case HarpStringType::B: return String("B");
+        case HarpStringType::C: return String("C");
+        case HarpStringType::D: return String("D");
+        case HarpStringType::E: return String("E");
+        case HarpStringType::F: return String("F");
+        case HarpStringType::G: return String("G");
     }
     return String();
 }
@@ -147,12 +147,12 @@ String HarpPedalDiagram::create_diagram_text() {
         for (size_t idx = 0; idx < pedal_state_.size(); idx++) {
             if (idx == ::separator_idx) {
                 // insert separator
-                diagram.append(u"<sym>harpPedalDivider</sym>");
+                diagram.append("<sym>harpPedalDivider</sym>");
             }
             switch (pedal_state_[idx]) {
-                case PedalPosition::FLAT: diagram.append(u"<sym>harpPedalRaised</sym>"); break;
-                case PedalPosition::NATURAL: diagram.append(u"<sym>harpPedalCentered</sym>"); break;
-                case PedalPosition::SHARP: diagram.append(u"<sym>harpPedalLowered</sym>"); break;
+                case PedalPosition::FLAT: diagram.append("<sym>harpPedalRaised</sym>"); break;
+                case PedalPosition::NATURAL: diagram.append("<sym>harpPedalCentered</sym>"); break;
+                case PedalPosition::SHARP: diagram.append("<sym>harpPedalLowered</sym>"); break;
                 case PedalPosition::UNSET: break;
             }
         }
@@ -199,9 +199,9 @@ String HarpPedalDiagram::create_diagram_text() {
             if (pedal_state_[idx] != prev_state[idx]) {
                 String str_name = harp_string_type_to_string(HarpStringType(idx));
                 switch (pedal_state_[idx]) {
-                    case PedalPosition::FLAT: str_name.append(u"<sym>csymAccidentalFlat</sym> "); break;
-                    case PedalPosition::NATURAL: str_name.append(u"<sym>csymAccidentalNatural</sym> "); break;
-                    case PedalPosition::SHARP: str_name.append(u"<sym>csymAccidentalSharp</sym> "); break;
+                    case PedalPosition::FLAT: str_name.append("<sym>csymAccidentalFlat</sym> "); break;
+                    case PedalPosition::NATURAL: str_name.append("<sym>csymAccidentalNatural</sym> "); break;
+                    case PedalPosition::SHARP: str_name.append("<sym>csymAccidentalSharp</sym> "); break;
                     case PedalPosition::UNSET: break;
                 }
                 if (idx < ::separator_idx) {
@@ -215,7 +215,7 @@ String HarpPedalDiagram::create_diagram_text() {
         if (top_line.size() == 0) {
             diagram.append(bottom_line);
         } else {
-            diagram.append(top_line + u"\n" + bottom_line);
+            diagram.append(top_line + "\n" + bottom_line);
         }
     }
 

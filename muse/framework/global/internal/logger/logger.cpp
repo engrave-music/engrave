@@ -86,8 +86,6 @@ Stream &Stream::operator<<(short value) { return format_into(*this, buf_, value)
 
 Stream &Stream::operator<<(unsigned short value) { return format_into(*this, buf_, value); }
 
-Stream &Stream::operator<<(char16_t value) { return format_into(*this, buf_, static_cast<unsigned int>(value)); }
-
 Stream &Stream::operator<<(char32_t value) { return format_into(*this, buf_, static_cast<unsigned int>(value)); }
 
 Stream &Stream::operator<<(int value) { return format_into(*this, buf_, value); }

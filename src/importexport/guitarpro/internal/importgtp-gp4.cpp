@@ -266,27 +266,27 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
         // if there is a valid left hand fingering
         if (left_finger < 5) {
             if (left_finger == 0) {
-                finger = u"T";
+                finger = "T";
             } else if (left_finger == 1) {
-                finger = u"1";
+                finger = "1";
             } else if (left_finger == 2) {
-                finger = u"2";
+                finger = "2";
             } else if (left_finger == 3) {
-                finger = u"3";
+                finger = "3";
             } else if (left_finger == 4) {
-                finger = u"4";
+                finger = "4";
             }
         } else {
             if (right_finger == 0) {
-                finger = u"T";
+                finger = "T";
             } else if (right_finger == 1) {
-                finger = u"I";
+                finger = "I";
             } else if (right_finger == 2) {
-                finger = u"M";
+                finger = "M";
             } else if (right_finger == 3) {
-                finger = u"A";
+                finger = "A";
             } else if (right_finger == 4) {
-                finger = u"O";
+                finger = "O";
             }
         }
         fi->set_plain_text(finger);
@@ -583,7 +583,7 @@ void GuitarPro4::read_info() {
     composer = read_delphi_string();
     String copyright = read_delphi_string();
     if (!copyright.is_empty()) {
-        score->set_meta_tag(u"copyright", copyright);
+        score->set_meta_tag("copyright", copyright);
     }
 
     read_delphi_string(); // transcriber

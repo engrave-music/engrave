@@ -426,9 +426,9 @@ struct CairoFontCache::Impl {
 
         const FontData font_data = db.font_data(requested, type);
         if (!font_data.valid()) {
-            throw std::runtime_error(loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'",
-                                                  requested.family().id().to_loia_string())
-                                         .c_str());
+            throw std::runtime_error(
+                loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'", requested.family().id().view())
+                    .c_str());
         }
 
         const music::FontRecord *record = music::find_record(*active, font_data.key);
@@ -465,7 +465,7 @@ struct CairoFontCache::Impl {
                                                      font_data.key, &entry->ft);
         if (ft_error != 0 || !entry->ft) {
             throw std::runtime_error(
-                loia::format("Painter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().to_loia_string()).c_str());
+                loia::format("Painter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().view()).c_str());
         }
 
         entry->ft_upem = entry->ft->units_per_EM ? static_cast<unsigned int>(entry->ft->units_per_EM) : 1000u;
@@ -1684,7 +1684,7 @@ void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, co
     const double pixel_size = font_size_pixels(font);
     const double line_height = line_height_for(*entry, pixel_size);
 
-    const loia::String prepared = normalize_text(text.to_loia_string(), true);
+    const loia::String prepared = normalize_text(text.view(), true);
     const loia::Vec<loia::String> paragraphs = split_paragraphs(prepared);
 
     double baseline = point.y();
@@ -1699,7 +1699,7 @@ void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Align
     const auto cached = face_for(font);
     const auto &entry = cached->entry;
     const double pixel_size = font_size_pixels(font);
-    const loia::String prepared = normalize_text(text.to_loia_string(), true);
+    const loia::String prepared = normalize_text(text.view(), true);
     loia::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
     if (lines.empty()) {
         return;

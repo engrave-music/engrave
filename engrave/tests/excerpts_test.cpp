@@ -190,7 +190,7 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
     auto *master = project->master_score();
     auto *part = master->parts().front();
     auto *old_playback = master->playback_channel(part->instrument()->channel(0));
-    const auto *flute = search_template(u"flute");
+    const auto *flute = search_template("flute");
     expect(flute != nullptr, "Flute missing from catalog");
     part->init_from_instr_template(flute);
     old_playback->set_program(42);
@@ -199,7 +199,7 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
 
     auto *segment = master->first_measure()->find_segment(SegmentType::CHORD_REST, Fraction(0, 1));
     expect(segment != nullptr, "Missing chord segment in fixture");
-    Instrument change(u"clarinet");
+    Instrument change("clarinet");
     change.channel(0)->set_program(71);
     auto *annotation = new InstrumentChange(change, segment);
     annotation->set_track(0);
@@ -314,9 +314,9 @@ int main(int argc, char **argv) {
         expect(music::generate_score_excerpts(hidden->master_score()), "Visible excerpt missing");
         expect(music::list_score_excerpts(hidden->master_score()).size() == 1, "Hidden part generated excerpt");
         // No title Text exists in this fixture, so workTitle is the selected title source.
-        master->set_meta_tag(u"workTitle", muse::String::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
-                                                                   "A.B\xEF\xBB\xBF"
-                                                                   "C"));
+        master->set_meta_tag("workTitle", muse::String::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
+                                                                  "A.B\xEF\xBB\xBF"
+                                                                  "C"));
         expect(music::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
                                                            "_A_B_C",
                "Unicode filename-safe title mismatch");
@@ -383,9 +383,9 @@ int main(int argc, char **argv) {
             instrument_rejected = true;
         }
         expect(instrument_rejected, "Invalid metadata instrument accepted");
-        tracks_score->set_meta_tag(u"workTitle", muse::String::from_utf8("A\xC2\x85\xE1\xA0\x8E"
-                                                                         "B\xE2\x80\xA8"
-                                                                         "C"));
+        tracks_score->set_meta_tag("workTitle", muse::String::from_utf8("A\xC2\x85\xE1\xA0\x8E"
+                                                                        "B\xE2\x80\xA8"
+                                                                        "C"));
         expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
                                                                  "B_C",
                "Non-JS whitespace was replaced");

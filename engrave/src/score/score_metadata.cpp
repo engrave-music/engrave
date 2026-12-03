@@ -133,7 +133,7 @@ muse::String title_string(const Score *score) {
     }
 
     if (title.is_empty()) {
-        title = score->meta_tag(u"workTitle");
+        title = score->meta_tag("workTitle");
     }
 
     if (title.is_empty()) {
@@ -203,7 +203,7 @@ std::string composer(const Score *score) {
     }
 
     if (composer.is_empty()) {
-        composer = score->meta_tag(u"composer");
+        composer = score->meta_tag("composer");
     }
 
     if (composer.is_empty()) {
@@ -221,7 +221,7 @@ std::string poet(const Score *score) {
     }
 
     if (poet.is_empty()) {
-        poet = score->meta_tag(u"lyricist");
+        poet = score->meta_tag("lyricist");
     }
 
     return poet.to_std_string();
@@ -373,7 +373,7 @@ Json parts_json_array(const Score *score) {
         loia::JsonObject json_part = loia::JsonObject::sorted();
         json_part.set("id", part->id().to_std_string());
         muse::String name = part->long_name();
-        json_part.set("name", name.replace(u"\n", u"").to_std_string());
+        json_part.set("name", name.replace("\n", "").to_std_string());
         int midi_program = part->midi_program();
         json_part.set("program", midi_program);
         json_part.set("instrumentId", part->instrument_id().to_std_string());
@@ -502,7 +502,7 @@ Json make_score_metadata_json(Score *score, Json json_tracks) {
     json.set("hasLyrics", bool_to_string(score->has_lyrics()));
     json.set("hasHarmonies", bool_to_string(score->has_harmonies()));
     json.set("keysig", score->keysig());
-    json.set("previousSource", score->meta_tag(u"source").to_std_string());
+    json.set("previousSource", score->meta_tag("source").to_std_string());
     json.set("timesig", timesig(score));
     json.set("duration", score->duration());
     json.set("lyrics", score->extract_lyrics().to_std_string());

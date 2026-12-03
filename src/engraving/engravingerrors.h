@@ -84,7 +84,7 @@ inline loia::Unexpected<EngravingError> make_error(Err err, loia::StrView file_p
         case Err::FILE_TOO_NEW:
             text = muse::mtrc("engraving", "This file was saved using a newer version of MuseScore Studio. "
                                            "Please visit <a href=\"%1\">MuseScore.org</a> to obtain the latest version.")
-                       .arg(u"https://musescore.org");
+                       .arg("https://musescore.org");
             break;
         case Err::FILE_OLD300_FORMAT: text = muse::mtrc("engraving", "This file was last saved in a development version of 3.0."); break;
         case Err::FILE_CORRUPTED: text = muse::mtrc("engraving", "File “%1” is corrupted.").arg(muse::String::from_utf8(file_path)); break;

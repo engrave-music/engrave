@@ -243,7 +243,7 @@ muse::String concatenate_with_comma(const muse::String &left, const muse::String
     if (right.is_empty()) {
         return left;
     }
-    return left + u", " + right;
+    return left + ", " + right;
 }
 
 // set program equal to all staves, as it should be
@@ -444,15 +444,15 @@ static std::vector<const InstrumentTemplate *> find_instruments_for_program(cons
         if (program >= GM1Program::LEAD1_SQUARE && program <= GM1Program::F_X8_SCI_FI) {
             const InstrumentTemplate *instr = nullptr;
             if (track.mtrack->drum_track()) {
-                instr = find_instrument(u"electronic-instruments", u"percussion-synthesizer");
+                instr = find_instrument("electronic-instruments", "percussion-synthesizer");
             } else {
-                instr = find_instrument(u"electronic-instruments", u"effect-synth");
+                instr = find_instrument("electronic-instruments", "effect-synth");
             }
             if (instr) {
                 suitable_templates.push_back(instr); // generic synth
             }
         } else if (program >= GM1Program::TINKLE_BELL) {
-            auto instr = find_instrument(u"unpitched-percussion", u"snare-drum");
+            auto instr = find_instrument("unpitched-percussion", "snare-drum");
             if (instr) {
                 suitable_templates.push_back(instr); // 1-line percussion staff
             }

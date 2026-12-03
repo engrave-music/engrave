@@ -409,7 +409,7 @@ private:
 
     // Overridden textbase properties to apply to whole item
     double font_size_ = 10.0;
-    String font_family_ = u"";
+    String font_family_ = "";
     FontStyle font_style_;
 };
 } // namespace mu::engraving

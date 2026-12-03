@@ -39,11 +39,11 @@
 namespace mu::engraving {
 //! The metronome track, present in every walk
 inline const InstrumentTrackId &playback_metronome_track_id() {
-    static const InstrumentTrackId id{999, String(u"metronome")};
+    static const InstrumentTrackId id{999, String("metronome")};
     return id;
 }
 
-inline InstrumentTrackId playback_chord_symbols_track_id(const ID &part_id) { return {part_id, String(u"chord_symbols")}; }
+inline InstrumentTrackId playback_chord_symbols_track_id(const ID &part_id) { return {part_id, String("chord_symbols")}; }
 
 inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
     return track_id == playback_chord_symbols_track_id(track_id.part_id);

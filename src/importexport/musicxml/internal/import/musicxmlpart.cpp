@@ -29,12 +29,12 @@
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 
-static const std::vector<String> vocal_instrument_names = {u"Voice",    u"Soprano", u"Mezzo-Soprano", u"Alto", u"Tenor",
-                                                           u"Baritone", u"Bass",    u"Women",         u"Men"};
+static const std::vector<String> vocal_instrument_names = {"Voice",    "Soprano", "Mezzo-Soprano", "Alto", "Tenor",
+                                                           "Baritone", "Bass",    "Women",         "Men"};
 
 static const std::vector<String> percussion_instrument_names = {
-    u"Percussion", u"Timpani", u"Glockenspiel", u"Xylophone",  u"Vibraphone",  u"Marimba",   u"Bell", u"Drum", u"Cymbal",
-    u"Triangle",   u"Claves",  u"Wood Blocks",  u"Tambourine", u"Finger Snap", u"Hand Clap", u"Slap", u"Stamp"};
+    "Percussion", "Timpani", "Glockenspiel", "Xylophone",  "Vibraphone",  "Marimba",   "Bell", "Drum", "Cymbal",
+    "Triangle",   "Claves",  "Wood Blocks",  "Tambourine", "Finger Snap", "Hand Clap", "Slap", "Stamp"};
 
 int MusicXmlOctaveShiftList::octave_shift(const Fraction f) const {
     if (empty()) {
@@ -103,21 +103,21 @@ Fraction MusicXmlPart::measure_duration(size_t i) const {
 }
 
 String MusicXmlPart::to_string() const {
-    String res = String(u"part id '%1' name '%2' print %3 abbr '%4' print %5 maxStaff %6\n")
+    String res = String("part id '%1' name '%2' print %3 abbr '%4' print %5 maxStaff %6\n")
                      .arg(id_, name_)
                      .arg(print_name_)
                      .arg(abbr_)
                      .arg(print_abbr_, max_staff_);
 
     for (const auto &p : voicelist) {
-        res += String(u"voice %1 map staff data %2\n").arg(String::number(p.first + 1), p.second.to_string());
+        res += String("voice %1 map staff data %2\n").arg(String::number(p.first + 1), p.second.to_string());
     }
 
     for (size_t i = 0; i < measure_numbers_.size(); ++i) {
         if (i > 0) {
-            res += u"\n";
+            res += "\n";
         }
-        res += String(u"measure %1 duration %2 (%3)")
+        res += String("measure %1 duration %2 (%3)")
                    .arg(measure_numbers_.at(i), measure_durations_.at(i).to_string())
                    .arg(measure_durations_.at(i).ticks());
     }

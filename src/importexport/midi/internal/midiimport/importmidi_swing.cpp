@@ -189,8 +189,8 @@ bool SwingDetector::are_all_non_tuplets() const {
 muse::String swing_caption(MidiOperations::Swing swing_type) {
     muse::String caption;
     switch (swing_type) {
-        case MidiOperations::Swing::SWING: caption = u"Swing"; break;
-        case MidiOperations::Swing::SHUFFLE: caption = u"Shuffle"; break;
+        case MidiOperations::Swing::SWING: caption = "Swing"; break;
+        case MidiOperations::Swing::SHUFFLE: caption = "Shuffle"; break;
         case MidiOperations::Swing::NONE: break;
     }
     return caption;

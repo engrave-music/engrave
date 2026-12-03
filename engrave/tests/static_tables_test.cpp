@@ -17,19 +17,19 @@ using muse::TranslatableString;
 TEST(TranslatableString, FormatsIntegersStringsAndNestedArguments) {
     const TranslatableString verse("test", "Verse %1");
     const auto third_verse = verse.arg(3);
-    EXPECT_EQ(third_verse.translated(), String(u"Verse 3"));
-    EXPECT_EQ(verse.translated(), String(u"Verse %1"));
-    EXPECT_EQ(TranslatableString::untranslatable("%1 section").arg(String(u"Brass")).translated(), String(u"Brass section"));
+    EXPECT_EQ(third_verse.translated(), String("Verse 3"));
+    EXPECT_EQ(verse.translated(), String("Verse %1"));
+    EXPECT_EQ(TranslatableString::untranslatable("%1 section").arg(String("Brass")).translated(), String("Brass section"));
 
     const TranslatableString locator("test", "%2: %1", "rehearsal mark", 2);
-    const auto location = locator.arg(third_verse, String(u"Rehearsal"));
-    EXPECT_EQ(location.translated(), String(u"Rehearsal: Verse 3"));
-    EXPECT_EQ(location.translated(4), String(u"Rehearsal: Verse 3"));
+    const auto location = locator.arg(third_verse, String("Rehearsal"));
+    EXPECT_EQ(location.translated(), String("Rehearsal: Verse 3"));
+    EXPECT_EQ(location.translated(4), String("Rehearsal: Verse 3"));
     EXPECT_TRUE(location.is_translatable());
     EXPECT_STREQ(location.disambiguation, "rehearsal mark");
     EXPECT_EQ(location.default_n, 2);
-    EXPECT_EQ(locator.arg(String(u"Verse 3")).arg(String(u"Rehearsal")), location);
-    EXPECT_NE(locator.arg(verse.arg(4), String(u"Rehearsal")), location);
+    EXPECT_EQ(locator.arg(String("Verse 3")).arg(String("Rehearsal")), location);
+    EXPECT_NE(locator.arg(verse.arg(4), String("Rehearsal")), location);
 }
 
 TEST(TranslatableString, PreservesEmptyKeysAndLiteralArgumentText) {
@@ -40,7 +40,7 @@ TEST(TranslatableString, PreservesEmptyKeysAndLiteralArgumentText) {
     EXPECT_FALSE(blank.is_empty());
     EXPECT_TRUE(blank.translated().empty());
 
-    const String literal(std::u16string_view(u"A\0B", 3));
+    const String literal(loia::StrView("A\0B", 3));
     const auto formatted = label.arg(literal);
     EXPECT_EQ(formatted.translated(), literal);
     EXPECT_NE(formatted, TranslatableString("test", literal));
@@ -94,13 +94,13 @@ TEST(StaticTables, TremoloTagsAndLegacyTextPlacement) {
 
 TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
     constexpr auto double_grace = static_cast<EmbellishmentType>(9);
-    EXPECT_EQ(TConv::to_xml(double_grace), String(u"9"));
+    EXPECT_EQ(TConv::to_xml(double_grace), String("9"));
     EXPECT_EQ(TConv::from_xml("9", static_cast<EmbellishmentType>(0)), double_grace);
     EXPECT_EQ(TConv::from_xml("unknown", double_grace), double_grace);
     auto notes = TConv::embellishment_notes(double_grace);
     ASSERT_EQ(notes.size(), 2u);
-    EXPECT_EQ(notes[0], String(u"D"));
-    EXPECT_EQ(notes[1], String(u"LG"));
+    EXPECT_EQ(notes[0], String("D"));
+    EXPECT_EQ(notes[1], String("LG"));
     EXPECT_EQ(TConv::embellishments_count(), 214u);
     EXPECT_THROW(TConv::embellishment_notes(static_cast<EmbellishmentType>(255)), std::out_of_range);
 }
@@ -108,8 +108,8 @@ TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
 TEST(StaticTables, SymbolLookupsAndFallbacks) {
     EXPECT_TRUE(SymNames::name_for_sym_id(SymId::ACCIDENTAL_SHARP) == "accidentalSharp");
     EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
-    EXPECT_EQ(SymNames::sym_id_by_name(String(u"accidentalSharp")), SymId::ACCIDENTAL_SHARP);
-    EXPECT_EQ(SymNames::sym_id_by_name(String(u"accidentalSh\u00e4rp"), SymId::SPACE), SymId::SPACE);
+    EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
+    EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSh\u00e4rp"), SymId::SPACE), SymId::SPACE);
     EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("AccidentalSharp"), SymId::SPACE), SymId::SPACE);
     EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("accidentalSharpX", 15)), SymId::ACCIDENTAL_SHARP);
     EXPECT_EQ(SymNames::sym_id_by_old_name("outside whole rest"), SymId::REST_WHOLE_LEGER_LINE);
@@ -139,8 +139,8 @@ TEST(StaticTables, ChordLinesAndArticulationText) {
     EXPECT_EQ(TConv::from_xml("5", ChordLineType::FALL), ChordLineType::FALL);
 
     EXPECT_TRUE(TConv::to_xml(ArticulationTextType::PL) == "PL");
-    EXPECT_EQ(TConv::text(ArticulationTextType::PL), String(u"Pl"));
-    EXPECT_EQ(TConv::text(ArticulationTextType::VIB), String(u"vib."));
+    EXPECT_EQ(TConv::text(ArticulationTextType::PL), String("Pl"));
+    EXPECT_EQ(TConv::text(ArticulationTextType::VIB), String("vib."));
     EXPECT_EQ(TConv::from_xml("TD", ArticulationTextType::NO_TEXT), ArticulationTextType::TD);
     EXPECT_EQ(TConv::from_xml("td", ArticulationTextType::SLAP), ArticulationTextType::SLAP);
     EXPECT_TRUE(TConv::to_xml(ArticulationTextType::NO_TEXT).empty());
@@ -151,24 +151,24 @@ TEST(StaticTables, LabelsThatReachScoreOutput) {
     EXPECT_TRUE(TConv::to_xml(PlayingTechniqueType::SUL_PONTICELLO) == "sul_ponticello");
     EXPECT_EQ(TConv::from_xml("sul_ponticello", PlayingTechniqueType::UNDEFINED), PlayingTechniqueType::SUL_PONTICELLO);
     const auto technique = TConv::user_name(PlayingTechniqueType::SUL_PONTICELLO);
-    EXPECT_EQ(technique.str, String(u"Sul ponticello"));
+    EXPECT_EQ(technique.str, String("Sul ponticello"));
     EXPECT_STREQ(technique.context, "engraving/playtechtype");
-    EXPECT_EQ(technique.translated(), String(u"Sul ponticello"));
-    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE).translated(), String(u"D\u00e9tach\u00e9"));
+    EXPECT_EQ(technique.translated(), String("Sul ponticello"));
+    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE).translated(), String("D\u00e9tach\u00e9"));
     const auto undefined = TConv::user_name(PlayingTechniqueType::UNDEFINED);
     EXPECT_EQ(undefined.context, nullptr);
-    EXPECT_EQ(undefined.translated(), String(u"Undefined"));
+    EXPECT_EQ(undefined.translated(), String("Undefined"));
 
     EXPECT_TRUE(TConv::to_xml(RepeatPlayCountPreset::PLAY_N_TIMES) == "playntimes");
     EXPECT_EQ(TConv::from_xml("nx", RepeatPlayCountPreset::X_N), RepeatPlayCountPreset::N_X);
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::X_N).arg(3), String(u"x3"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_X).arg(3), String(u"3x"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES).arg(3), String(u"Play 3 times"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS).arg(3), String(u"3 repeats"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::X_N).arg(3), String("x3"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_X).arg(3), String("3x"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES).arg(3), String("Play 3 times"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS).arg(3), String("3 repeats"));
 
-    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(38)), String(u"Acoustic Snare"));
-    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(73)), String(u"Short G\u00fciro"));
-    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(102)), String(u"Cowbell High"));
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(38)), String("Acoustic Snare"));
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(73)), String("Short G\u00fciro"));
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(102)), String("Cowbell High"));
 #ifdef NDEBUG
     EXPECT_TRUE(TConv::user_name(static_cast<DrumNum>(88)).empty());
     EXPECT_TRUE(TConv::user_name(static_cast<PlayingTechniqueType>(100)).is_empty());
@@ -178,23 +178,23 @@ TEST(StaticTables, LabelsThatReachScoreOutput) {
 
 TEST(StaticTables, ExplicitAccidentalPitchNames) {
     const auto name = [](int tpc, bool full) { return tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, true, full); };
-    EXPECT_EQ(name(Tpc::TPC_F_BBB, false), String(u"F triple \u266d"));
-    EXPECT_EQ(name(Tpc::TPC_E_BB, false), String(u"E double \u266d"));
-    EXPECT_EQ(name(Tpc::TPC_B_B, false), String(u"B \u266d"));
-    EXPECT_EQ(name(Tpc::TPC_C, false), String(u"C "));
-    EXPECT_EQ(name(Tpc::TPC_F_S, false), String(u"F \u266f"));
-    EXPECT_EQ(name(Tpc::TPC_C_SS, false), String(u"C double \u266f"));
-    EXPECT_EQ(name(Tpc::TPC_G_SSS, false), String(u"G triple \u266f"));
+    EXPECT_EQ(name(Tpc::TPC_F_BBB, false), String("F triple \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_E_BB, false), String("E double \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_B_B, false), String("B \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_C, false), String("C "));
+    EXPECT_EQ(name(Tpc::TPC_F_S, false), String("F \u266f"));
+    EXPECT_EQ(name(Tpc::TPC_C_SS, false), String("C double \u266f"));
+    EXPECT_EQ(name(Tpc::TPC_G_SSS, false), String("G triple \u266f"));
 
-    EXPECT_EQ(name(Tpc::TPC_F_BBB, true), String(u"F triple flat"));
-    EXPECT_EQ(name(Tpc::TPC_E_BB, true), String(u"E double flat"));
-    EXPECT_EQ(name(Tpc::TPC_B_B, true), String(u"B flat"));
-    EXPECT_EQ(name(Tpc::TPC_F_S, true), String(u"F sharp"));
-    EXPECT_EQ(name(Tpc::TPC_C_SS, true), String(u"C double sharp"));
-    EXPECT_EQ(name(Tpc::TPC_G_SSS, true), String(u"G triple sharp"));
+    EXPECT_EQ(name(Tpc::TPC_F_BBB, true), String("F triple flat"));
+    EXPECT_EQ(name(Tpc::TPC_E_BB, true), String("E double flat"));
+    EXPECT_EQ(name(Tpc::TPC_B_B, true), String("B flat"));
+    EXPECT_EQ(name(Tpc::TPC_F_S, true), String("F sharp"));
+    EXPECT_EQ(name(Tpc::TPC_C_SS, true), String("C double sharp"));
+    EXPECT_EQ(name(Tpc::TPC_G_SSS, true), String("G triple sharp"));
 
-    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70, true), String(u"B \u266d4"));
-    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70), String(u"B\u266d4"));
+    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70, true), String("B \u266d4"));
+    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70), String("B\u266d4"));
 }
 
 TEST(StaticTables, NormalizedDynamics) {

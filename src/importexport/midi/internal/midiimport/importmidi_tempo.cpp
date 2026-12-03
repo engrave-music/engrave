@@ -103,7 +103,7 @@ static void set_tempo_to_score(Score *score, int tick, double beats_per_second, 
     Segment *segment = measure->get_chord_rest_or_time_tick_segment(f);
     TempoText *tempo_text = mu::engraving::Factory::create_tempo_text(segment);
     tempo_text->set_tempo(beats_per_second);
-    tempo_text->set_xml_text(String(u"<sym>metNoteQuarterUp</sym> = %1").arg(tempo_in_bpm));
+    tempo_text->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(tempo_in_bpm));
     tempo_text->set_track(0);
     tempo_text->set_visible(show_tempo_text);
     segment->add(tempo_text);

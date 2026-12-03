@@ -134,7 +134,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceSelectionTable) {
 //     own rule's time; together they take at most half the principal, scaled proportionally
 TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterOneChord) {
     struct Case {
-        const char16_t *score;
+        const char *score;
         NoteType before_type;
         int before_ticks;
         ArticulationType expected;
@@ -147,8 +147,8 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterOneChord) {
     // - acciaccatura (31.25 ms): 31.25 + 250 > 250, scaled to 27.778/222.222, principal 250
     // 6/4 (compound), quarter principal, so both rules allow 2/3 = 333.333 ms:
     // - quarter appoggiatura (333.333) + eighth after (250): scaled to 142.857/107.143, principal 250
-    const char16_t *simple = u"playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx";
-    const char16_t *compound = u"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx";
+    const char *simple = "playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx";
+    const char *compound = "playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx";
     const Case cases[] = {
         {simple, NoteType::APPOGGIATURA, Constants::division / 2, ArticulationType::PRE_APPOGGIATURA, pitch_level(PitchClass::G, 4), 125000,
          125000},
@@ -215,7 +215,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterOneChord) {
 // (a) Multibend path: a bent principal with a grace before and bent graces after. The after-graces' bend
 //     segments get their scaled durations
 TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterInMultibend) {
-    Score *score = ScoreRW::read_score(u"playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx");
+    Score *score = ScoreRW::read_score("playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx");
     ASSERT_TRUE(score);
 
     // G3 quarter at 2880: an A3 bends into it, and it bends on into its two eighth graces after (A3, G3).
@@ -473,7 +473,7 @@ TEST(EngravingArticulationPrecedenceTests, OverlappingBendResetCollision) {
 TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
     for (const bool tremolo : {false, true}) {
         // F4+A4+C5 sixteenth with an arpeggio; add a trill or a 16th single-chord tremolo
-        Score *score = ScoreRW::read_score(u"playback/playbackeventsrenderer_data/chord_arpeggio/chord_arpeggio.mscx");
+        Score *score = ScoreRW::read_score("playback/playbackeventsrenderer_data/chord_arpeggio/chord_arpeggio.mscx");
         ASSERT_TRUE(score);
         Chord *chord = const_cast<Chord *>(find_chord(score, 0, 0));
         ASSERT_TRUE(chord);
@@ -533,7 +533,7 @@ TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
 // before-graces and ends before the after-graces
 TEST(EngravingArticulationPrecedenceTests, MixedBeforeGroupWithDefaultProfile) {
     Score *score =
-        ScoreRW::read_score(u"playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
+        ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
     ASSERT_TRUE(score);
     const Chord *chord = find_chord(score, 0, 0);
     ASSERT_TRUE(chord);
@@ -636,7 +636,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceGroupBudgetRounding) {
 
     for (const Case &c : cases) {
         Score *score =
-            ScoreRW::read_score(u"playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
+            ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
         ASSERT_TRUE(score);
         const Chord *chord = find_chord(score, 0, 0);
         ASSERT_TRUE(chord);
@@ -696,7 +696,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceGroupBudgetRounding) {
 // chords of the chain. 6/4 (compound), quarters at 120 BPM: E4 grace bends into F4, which bends into G4
 TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
     for (const bool after_only : {true, false}) {
-        Score *score = ScoreRW::read_score(u"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx");
+        Score *score = ScoreRW::read_score("playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx");
         ASSERT_TRUE(score);
         Chord *first = const_cast<Chord *>(find_chord(score, 0, 0));
         Chord *second = const_cast<Chord *>(find_chord(score, Constants::division, 0));
@@ -778,7 +778,7 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
 // sound before its graces
 TEST(EngravingArticulationPrecedenceTests, MixedBeforeGroupWithoutAfterGraces) {
     // F4 quarter with a G4 eighth acciaccatura; add an A4 eighth appoggiatura
-    Score *score = ScoreRW::read_score(u"playback/playbackeventsrenderer_data/single_note_acciaccatura/single_note_acciaccatura.mscx");
+    Score *score = ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_acciaccatura/single_note_acciaccatura.mscx");
     ASSERT_TRUE(score);
     const Chord *chord = find_chord(score, 0, 0);
     ASSERT_TRUE(chord);

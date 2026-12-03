@@ -350,7 +350,7 @@ TEST(Export470, PreservesEffectiveLegacyStyle) {
     style.set(Sid::PAGE_WIDTH, 9.5);
     style.set(Sid::PAGE_ODD_LEFT_MARGIN, 1.125);
     style.set(Sid::SPATIUM, 7.25);
-    style.set(Sid::HEADER_FONT_FACE, muse::String(u"FreeSerif"));
+    style.set(Sid::HEADER_FONT_FACE, muse::String("FreeSerif"));
     style.set(Sid::LONG_INSTRUMENT_ALIGN, Align{AlignH::LEFT, AlignV::VCENTER});
     style.set(Sid::SHORT_INSTRUMENT_ALIGN, Align{AlignH::RIGHT, AlignV::BASELINE});
     style.set(Sid::HIDE_EMPTY_STAVES, true);
@@ -1563,14 +1563,14 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
         EXPECT_TRUE(list.auto_adjust());
         EXPECT_DOUBLE_EQ(list.nominal_adjust(), 0.125);
         EXPECT_DOUBLE_EQ(list.nominal_mag(), 1.1);
-        const auto custom = list.symbol(muse::String(u"diamond"));
+        const auto custom = list.symbol(muse::String("diamond"));
         EXPECT_EQ(custom.value.to_std_string(), "◇");
         ASSERT_LT(static_cast<std::size_t>(custom.font_idx), list.fonts.size());
         EXPECT_DOUBLE_EQ(list.fonts[custom.font_idx].mag, 1.25);
-        const auto accidental_token = list.token(u"engraveAccidental", mu::engraving::ChordTokenClass::ACCIDENTAL);
+        const auto accidental_token = list.token("engraveAccidental", mu::engraving::ChordTokenClass::ACCIDENTAL);
         ASSERT_EQ(accidental_token.names.size(), 1u);
         EXPECT_EQ(accidental_token.names.front().to_std_string(), "engraveAccidental");
-        const auto glyph = list.symbol(u"engraveAccidentalGlyph");
+        const auto glyph = list.symbol("engraveAccidentalGlyph");
         ASSERT_LT(static_cast<std::size_t>(glyph.font_idx), list.fonts.size());
         EXPECT_EQ(list.fonts[glyph.font_idx].family.to_std_string(), "Leland Text");
         const auto *description = list.description(801);
@@ -1586,10 +1586,10 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
     auto &list = *master_of(**document).chord_list();
     // The stock accidental token for "#" has its own render program.
     const auto token = std::ranges::find_if(list.chord_token_list, [](const auto &entry) {
-        return entry.token_class == ChordTokenClass::ACCIDENTAL && entry.names.contains(u"#");
+        return entry.token_class == ChordTokenClass::ACCIDENTAL && entry.names.contains("#");
     });
     ASSERT_NE(token, list.chord_token_list.end());
-    token->render_list = {std::make_shared<RenderActionSet>(u"diamond")};
+    token->render_list = {std::make_shared<RenderActionSet>("diamond")};
     const auto inline_result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(inline_result);
     ASSERT_EQ(inline_result.error().export_warnings.size(), 1u);
@@ -1600,7 +1600,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
     EXPECT_TRUE(archive->warnings.empty());
     auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
-    const auto sharp = master_of(**reopened).chord_list()->token(u"#", ChordTokenClass::ACCIDENTAL);
+    const auto sharp = master_of(**reopened).chord_list()->token("#", ChordTokenClass::ACCIDENTAL);
     ASSERT_EQ(sharp.render_list.size(), 1u);
     EXPECT_EQ(static_cast<const RenderActionSet &>(*sharp.render_list.front()).text().to_std_string(), "diamond");
 }
@@ -1669,7 +1669,7 @@ TEST(Export470, RetainsCustomChordFontsAndSymbolsWithoutDescriptions) {
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto &reloaded = *master_of(**reopened).chord_list();
         EXPECT_TRUE(reloaded.custom_chord_list());
-        const auto diamond = reloaded.symbol(u"diamond");
+        const auto diamond = reloaded.symbol("diamond");
         ASSERT_LT(static_cast<std::size_t>(diamond.font_idx), reloaded.fonts.size());
         EXPECT_EQ(diamond.value.to_std_string(), "◇");
         EXPECT_EQ(reloaded.fonts[diamond.font_idx].family.to_std_string(), "Edwin");
@@ -1681,7 +1681,7 @@ TEST(Export470, RefusesCustomChordActionsThatCannotBeSerialized) {
     ASSERT_TRUE(document);
     using namespace mu::engraving;
     auto &description = *master_of(**document).chord_list()->at(801);
-    description.render_list.push_back(std::make_shared<RenderActionMoveTextWidth>(u"diamond"));
+    description.render_list.push_back(std::make_shared<RenderActionMoveTextWidth>("diamond"));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);

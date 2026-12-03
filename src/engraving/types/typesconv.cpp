@@ -90,12 +90,12 @@ String TConv::to_xml(const std::vector<int> &v) {
     for (int i : v) {
         sl << String::number(i);
     }
-    return sl.join(u",");
+    return sl.join(",");
 }
 
 std::vector<int> TConv::from_xml(const String &tag, const std::vector<int> &def) {
     std::vector<int> list;
-    StringList sl = tag.split(u',', muse::SKIP_EMPTY_PARTS);
+    StringList sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         bool ok = false;
         int i = s.simplified().to_int(&ok);
@@ -338,7 +338,7 @@ String TConv::to_xml(Align v) {
     StringList sl;
     sl << to_xml(v.horizontal);
     sl << to_xml(v.vertical);
-    return sl.join(u",");
+    return sl.join(",");
 }
 
 Align TConv::from_xml(const String &str, Align def) {
@@ -378,7 +378,7 @@ String TConv::to_xml(OrnamentInterval interval) {
     StringList sl;
     sl << String::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step).ascii());
     sl << String::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type).ascii());
-    return sl.join(u",");
+    return sl.join(",");
 }
 
 OrnamentInterval TConv::from_xml(const String &str, OrnamentInterval def) {
@@ -1371,7 +1371,7 @@ ChangeMethod TConv::from_xml(const AsciiStringView &tag, ChangeMethod def) {
 }
 
 String TConv::to_xml(const PitchValue &v) {
-    return String(u"point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"").arg(v.time).arg(v.pitch).arg(v.vibrato);
+    return String("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"").arg(v.time).arg(v.pitch).arg(v.vibrato);
 }
 
 String TConv::to_xml(AccidentalRole v) { return String::number(static_cast<int>(v)); }
@@ -2099,7 +2099,7 @@ EmbellishmentType TConv::from_xml(const AsciiStringView &tag, EmbellishmentType 
     return def;
 }
 
-StringList TConv::embellishment_notes(EmbellishmentType v) { return String::from_ascii(::embellishment_types.at(v).ascii()).split(u' '); }
+StringList TConv::embellishment_notes(EmbellishmentType v) { return String::from_ascii(::embellishment_types.at(v).ascii()).split(' '); }
 
 size_t TConv::embellishments_count() { return ::embellishment_types.size(); }
 
@@ -2125,81 +2125,81 @@ struct DrumPitchItem {
 
 // TODO: Can't use TranslatableString, because Drumset uses these strings and doesn't support TranslatableString
 static const std::vector<DrumPitchItem> drumpitchs = {
-    {DrumNum(27), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "High Q")},
-    {DrumNum(28), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Slap")},
-    {DrumNum(29), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Scratch Push")},
+    {DrumNum(27), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Q")},
+    {DrumNum(28), MUSE_TRANSLATE_NOOP("engraving/drumset", "Slap")},
+    {DrumNum(29), MUSE_TRANSLATE_NOOP("engraving/drumset", "Scratch Push")},
 
-    {DrumNum(30), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Scratch Pull")},
-    {DrumNum(31), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Sticks")},
-    {DrumNum(32), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Square Click")},
-    {DrumNum(33), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Metronome Click")},
-    {DrumNum(34), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Metronome Bell")},
-    {DrumNum(35), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Acoustic Bass Drum")},
-    {DrumNum(36), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Bass Drum 1")},
-    {DrumNum(37), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Side Stick")},
-    {DrumNum(38), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Acoustic Snare")},
-    {DrumNum(39), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Hand Clap")},
+    {DrumNum(30), MUSE_TRANSLATE_NOOP("engraving/drumset", "Scratch Pull")},
+    {DrumNum(31), MUSE_TRANSLATE_NOOP("engraving/drumset", "Sticks")},
+    {DrumNum(32), MUSE_TRANSLATE_NOOP("engraving/drumset", "Square Click")},
+    {DrumNum(33), MUSE_TRANSLATE_NOOP("engraving/drumset", "Metronome Click")},
+    {DrumNum(34), MUSE_TRANSLATE_NOOP("engraving/drumset", "Metronome Bell")},
+    {DrumNum(35), MUSE_TRANSLATE_NOOP("engraving/drumset", "Acoustic Bass Drum")},
+    {DrumNum(36), MUSE_TRANSLATE_NOOP("engraving/drumset", "Bass Drum 1")},
+    {DrumNum(37), MUSE_TRANSLATE_NOOP("engraving/drumset", "Side Stick")},
+    {DrumNum(38), MUSE_TRANSLATE_NOOP("engraving/drumset", "Acoustic Snare")},
+    {DrumNum(39), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hand Clap")},
 
-    {DrumNum(40), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Electric Snare")},
-    {DrumNum(41), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Floor Tom")},
-    {DrumNum(42), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Closed Hi-Hat")},
-    {DrumNum(43), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "High Floor Tom")},
-    {DrumNum(44), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Pedal Hi-Hat")},
-    {DrumNum(45), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Tom")},
-    {DrumNum(46), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Open Hi-Hat")},
-    {DrumNum(47), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low-Mid Tom")},
-    {DrumNum(48), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Hi-Mid Tom")},
-    {DrumNum(49), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Crash Cymbal 1")},
+    {DrumNum(40), MUSE_TRANSLATE_NOOP("engraving/drumset", "Electric Snare")},
+    {DrumNum(41), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Floor Tom")},
+    {DrumNum(42), MUSE_TRANSLATE_NOOP("engraving/drumset", "Closed Hi-Hat")},
+    {DrumNum(43), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Floor Tom")},
+    {DrumNum(44), MUSE_TRANSLATE_NOOP("engraving/drumset", "Pedal Hi-Hat")},
+    {DrumNum(45), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Tom")},
+    {DrumNum(46), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Hi-Hat")},
+    {DrumNum(47), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low-Mid Tom")},
+    {DrumNum(48), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi-Mid Tom")},
+    {DrumNum(49), MUSE_TRANSLATE_NOOP("engraving/drumset", "Crash Cymbal 1")},
 
-    {DrumNum(50), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "High Tom")},
-    {DrumNum(51), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Ride Cymbal 1")},
-    {DrumNum(52), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Chinese Cymbal")},
-    {DrumNum(53), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Ride Bell")},
-    {DrumNum(54), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Tambourine")},
-    {DrumNum(55), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Splash Cymbal")},
-    {DrumNum(56), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Cowbell")},
-    {DrumNum(57), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Crash Cymbal 2")},
-    {DrumNum(58), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Vibraslap")},
-    {DrumNum(59), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Ride Cymbal 2")},
+    {DrumNum(50), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Tom")},
+    {DrumNum(51), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Cymbal 1")},
+    {DrumNum(52), MUSE_TRANSLATE_NOOP("engraving/drumset", "Chinese Cymbal")},
+    {DrumNum(53), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Bell")},
+    {DrumNum(54), MUSE_TRANSLATE_NOOP("engraving/drumset", "Tambourine")},
+    {DrumNum(55), MUSE_TRANSLATE_NOOP("engraving/drumset", "Splash Cymbal")},
+    {DrumNum(56), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell")},
+    {DrumNum(57), MUSE_TRANSLATE_NOOP("engraving/drumset", "Crash Cymbal 2")},
+    {DrumNum(58), MUSE_TRANSLATE_NOOP("engraving/drumset", "Vibraslap")},
+    {DrumNum(59), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Cymbal 2")},
 
-    {DrumNum(60), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Hi Bongo")},
-    {DrumNum(61), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Bongo")},
-    {DrumNum(62), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Mute Hi Conga")},
-    {DrumNum(63), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Open Hi Conga")},
-    {DrumNum(64), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Conga")},
-    {DrumNum(65), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "High Timbale")},
-    {DrumNum(66), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Timbale")},
-    {DrumNum(67), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "High Agogo")},
-    {DrumNum(68), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Agogo")},
-    {DrumNum(69), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Cabasa")},
+    {DrumNum(60), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi Bongo")},
+    {DrumNum(61), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Bongo")},
+    {DrumNum(62), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Hi Conga")},
+    {DrumNum(63), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Hi Conga")},
+    {DrumNum(64), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Conga")},
+    {DrumNum(65), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Timbale")},
+    {DrumNum(66), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Timbale")},
+    {DrumNum(67), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Agogo")},
+    {DrumNum(68), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Agogo")},
+    {DrumNum(69), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cabasa")},
 
-    {DrumNum(70), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Maracas")},
-    {DrumNum(71), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Short Whistle")},
-    {DrumNum(72), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Long Whistle")},
-    {DrumNum(73), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Short Güiro")},
-    {DrumNum(74), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Long Güiro")},
-    {DrumNum(75), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Claves")},
-    {DrumNum(76), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Hi Wood Block")},
-    {DrumNum(77), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Low Wood Block")},
-    {DrumNum(78), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Mute Cuica")},
-    {DrumNum(79), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Open Cuica")},
+    {DrumNum(70), MUSE_TRANSLATE_NOOP("engraving/drumset", "Maracas")},
+    {DrumNum(71), MUSE_TRANSLATE_NOOP("engraving/drumset", "Short Whistle")},
+    {DrumNum(72), MUSE_TRANSLATE_NOOP("engraving/drumset", "Long Whistle")},
+    {DrumNum(73), MUSE_TRANSLATE_NOOP("engraving/drumset", "Short Güiro")},
+    {DrumNum(74), MUSE_TRANSLATE_NOOP("engraving/drumset", "Long Güiro")},
+    {DrumNum(75), MUSE_TRANSLATE_NOOP("engraving/drumset", "Claves")},
+    {DrumNum(76), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi Wood Block")},
+    {DrumNum(77), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Wood Block")},
+    {DrumNum(78), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Cuica")},
+    {DrumNum(79), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Cuica")},
 
-    {DrumNum(80), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Mute Triangle")},
-    {DrumNum(81), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Open Triangle")},
-    {DrumNum(82), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Shaker")},
-    {DrumNum(83), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Sleigh Bell")},
-    {DrumNum(84), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Mark Tree")},
-    {DrumNum(85), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Castanets")},
-    {DrumNum(86), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Mute Surdo")},
-    {DrumNum(87), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Open Surdo")},
+    {DrumNum(80), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Triangle")},
+    {DrumNum(81), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Triangle")},
+    {DrumNum(82), MUSE_TRANSLATE_NOOP("engraving/drumset", "Shaker")},
+    {DrumNum(83), MUSE_TRANSLATE_NOOP("engraving/drumset", "Sleigh Bell")},
+    {DrumNum(84), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mark Tree")},
+    {DrumNum(85), MUSE_TRANSLATE_NOOP("engraving/drumset", "Castanets")},
+    {DrumNum(86), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Surdo")},
+    {DrumNum(87), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Surdo")},
 
-    {DrumNum(91), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Snare (Rim shot)")},
+    {DrumNum(91), MUSE_TRANSLATE_NOOP("engraving/drumset", "Snare (Rim shot)")},
 
-    {DrumNum(93), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Ride (Edge)")},
+    {DrumNum(93), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride (Edge)")},
 
-    {DrumNum(99), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Cowbell Low")},
+    {DrumNum(99), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell Low")},
 
-    {DrumNum(102), MUSE_TRANSLATE_NOOP_U16("engraving/drumset", "Cowbell High")},
+    {DrumNum(102), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell High")},
 };
 
 const String &TConv::user_name(DrumNum v) {
@@ -2341,15 +2341,15 @@ struct ArticulationTextTypeItem {
 
 const std::array<ArticulationTextTypeItem, 9> articulationtext_types = {{
     // Guitar
-    {ArticulationTextType::SLAP, "Slap", String(u"S")},
-    {ArticulationTextType::POP, "Pop", String(u"P")},
+    {ArticulationTextType::SLAP, "Slap", String("S")},
+    {ArticulationTextType::POP, "Pop", String("P")},
     // Handbells
-    {ArticulationTextType::TD, "TD", String(u"TD")},
-    {ArticulationTextType::BD, "BD", String(u"BD")},
-    {ArticulationTextType::RT, "RT", String(u"RT")},
-    {ArticulationTextType::PL, "PL", String(u"Pl")},
-    {ArticulationTextType::SB, "SB", String(u"SB")},
-    {ArticulationTextType::VIB, "VIB", String(u"vib.")},
+    {ArticulationTextType::TD, "TD", String("TD")},
+    {ArticulationTextType::BD, "BD", String("BD")},
+    {ArticulationTextType::RT, "RT", String("RT")},
+    {ArticulationTextType::PL, "PL", String("Pl")},
+    {ArticulationTextType::SB, "SB", String("SB")},
+    {ArticulationTextType::VIB, "VIB", String("vib.")},
 }};
 
 String TConv::text(ArticulationTextType v) {

@@ -380,7 +380,7 @@ inline bool is_ranged_articulation(const ArticulationType type) {
     return type == ArticulationType::LEGATO || type == ArticulationType::PEDAL || type == ArticulationType::MULTIBEND;
 }
 
-static const String ordinary_playing_technique_code(u"ordinary_technique");
+static const String ordinary_playing_technique_code("ordinary_technique");
 
 using dynamic_level_t = percentage_t;
 constexpr dynamic_level_t max_dynamic_level = ::muse::mpe::hundred_percent;

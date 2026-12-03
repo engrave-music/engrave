@@ -38,7 +38,7 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
     for (auto *item : segment->annotations())
         if (item->is_harmony() && item->staff_idx() == 2) source = to_harmony(item);
     ASSERT_NE(source, nullptr);
-    EXPECT_EQ(source->display_name(), u"1");
+    EXPECT_EQ(source->display_name(), "1");
     const auto cold = native_captures(**document);
     expect_no_layout(master);
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
@@ -49,9 +49,9 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
     String rendered;
     for (const auto *item : display->ldata()->render_item_list())
         if (const auto *text = dynamic_cast<const TextSegment *>(item)) rendered += text->text();
-    EXPECT_EQ(rendered, u"1");
-    EXPECT_EQ(display->display_text(), u"1");
-    EXPECT_EQ(source->display_name(), u"1");
+    EXPECT_EQ(rendered, "1");
+    EXPECT_EQ(display->display_text(), "1");
+    EXPECT_EQ(source->display_name(), "1");
     EXPECT_EQ(native_captures(**document), cold);
 }
 
@@ -223,7 +223,7 @@ TEST(StaveSharingOutput, AuthoredUnisonChecksTheDestinationStaffsJianpuNumbering
         const auto *shown = segment->effective_element(0);
         ASSERT_TRUE(shown && shown->is_chord() && shown->is_layout_copy());
         EXPECT_EQ(to_chord(shown)->up_note()->origin_items().size(), 2u);
-        if (jianpu_destination) EXPECT_EQ(to_chord(shown)->up_note()->jianpu_digit(), u"1");
+        if (jianpu_destination) EXPECT_EQ(to_chord(shown)->up_note()->jianpu_digit(), "1");
     }
 }
 
@@ -430,7 +430,7 @@ TEST(StaveSharingOutput, PartialTiesAndBracketClonesKeepSourceLinksAndJumpPoints
         bracket->assign_new_eid();
         brackets.push_back(bracket);
         auto *finger = Factory::create_fingering(start);
-        finger->set_xml_text(u"2");
+        finger->set_xml_text("2");
         master.add_element(finger);
         finger->assign_new_eid();
         fingerings.push_back(finger);

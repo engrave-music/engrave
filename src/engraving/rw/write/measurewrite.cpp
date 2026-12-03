@@ -38,7 +38,7 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
                                  bool force_time_sig) {
     if (MScore::debug_mode) {
         const int mno = measure->measure_number() + 1;
-        xml.comment(String(u"Measure %1").arg(mno));
+        xml.comment(String("Measure %1").arg(mno));
     }
     if (measure->ticks() != measure->timesig()) {
         // this is an irregular measure

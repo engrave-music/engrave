@@ -29,10 +29,10 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
                 for (const auto *item : harmony->ldata()->render_item_list()) {
                     if (const auto *text = dynamic_cast<const TextSegment *>(item)) {
                         String value = text->text();
-                        value.replace(u"\uE87C", u"/");
+                        value.replace("\uE87C", "/");
                         rendered += value;
                     } else if (const auto *paren = dynamic_cast<const ChordSymbolParen *>(item)) {
-                        rendered += paren->paren_item->direction() == DirectionH::LEFT ? u"(" : u")";
+                        rendered += paren->paren_item->direction() == DirectionH::LEFT ? "(" : ")";
                     }
                 }
                 EXPECT_EQ(expected, rendered);

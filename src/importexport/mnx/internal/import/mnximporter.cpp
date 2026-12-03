@@ -186,7 +186,7 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
         }
         if (name.is_empty()) {
             // MuseScore requires a note name
-            name = String(u"Percussion note");
+            name = String("Percussion note");
         }
 
         int line = middle_line - entry.component->staff_position;
@@ -344,9 +344,9 @@ void MnxImporter::import_parts() {
         /// @todo a better way to find the instrument, perhaps by part name or else some future mnx enhancement
         const InstrumentTemplate *it = [&]() {
             if (mnx_part.kit) {
-                return search_template(u"drumset");
+                return search_template("drumset");
             }
-            return search_template(u"piano");
+            return search_template("piano");
         }();
         if (it) {
             part->init_from_instr_template(it);
@@ -588,11 +588,11 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
         String text;
         for (int number : *numbers) {
             if (!text.empty()) {
-                text += u", ";
+                text += ", ";
             }
-            text += String(u"%1").arg(number);
+            text += String("%1").arg(number);
         }
-        text += u".";
+        text += ".";
         volta->set_text(text);
     }
     volta->set_volta_type(ending.open_or_default() ? Volta::Type::OPEN : Volta::Type::CLOSED);
@@ -633,7 +633,7 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
 
     if (glyph_name.has_value()) {
         if (SymNames::sym_id_by_name(muse::AsciiStringView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
-            item->set_xml_text(String(u"<sym>%1</sym>").arg(String::from_utf8(*glyph_name)));
+            item->set_xml_text(String("<sym>%1</sym>").arg(String::from_utf8(*glyph_name)));
         }
     }
 
@@ -658,7 +658,7 @@ void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Te
     item->set_tempo(bps);
 
     String tempo_text = TempoText::duration2tempo_text_string(to_muse_score_duration(tempo.value));
-    tempo_text += String(u" = %1").arg(tempo.bpm);
+    tempo_text += String(" = %1").arg(tempo.bpm);
     item->set_xml_text(tempo_text);
 
     s->add(item);

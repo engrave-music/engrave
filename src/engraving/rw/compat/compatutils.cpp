@@ -142,7 +142,7 @@ double CompatUtils::convert_chord_ext_mod_units(double val) {
     // The best we can do for conversion of old files is to assume a default spatium of 1.75mm and a default font size of 10pt
     // The height value is calculated from Edwin at 10pt using FontMetrics::capHeight
     const double default_spatium = StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
-    muse::draw::Font f(u"Edwin", muse::draw::Font::Type::TEXT);
+    muse::draw::Font f("Edwin", muse::draw::Font::Type::TEXT);
     f.set_point_size_f(10);
     const double default_font_cap_height = muse::draw::FontMetrics::cap_height(f); // 121
 

@@ -81,11 +81,11 @@ static String harmonic_text(ContiniousElementsBuilder::ImportType type) {
     static const auto names = [] {
         using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, String>;
         const Map::value_type entries[] = {
-            {ContiniousElementsBuilder::ImportType::HARMONIC_ARTIFICIAL, u"AH"},
-            {ContiniousElementsBuilder::ImportType::HARMONIC_PINCH, u"PH"},
-            {ContiniousElementsBuilder::ImportType::HARMONIC_TAP, u"TH"},
-            {ContiniousElementsBuilder::ImportType::HARMONIC_SEMI, u"SH"},
-            {ContiniousElementsBuilder::ImportType::HARMONIC_FEEDBACK, u"Fdbk"},
+            {ContiniousElementsBuilder::ImportType::HARMONIC_ARTIFICIAL, "AH"},
+            {ContiniousElementsBuilder::ImportType::HARMONIC_PINCH, "PH"},
+            {ContiniousElementsBuilder::ImportType::HARMONIC_TAP, "TH"},
+            {ContiniousElementsBuilder::ImportType::HARMONIC_SEMI, "SH"},
+            {ContiniousElementsBuilder::ImportType::HARMONIC_FEEDBACK, "Fdbk"},
         };
         return Map::from_span(entries);
     }();

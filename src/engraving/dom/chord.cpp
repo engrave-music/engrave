@@ -1064,7 +1064,7 @@ const NoteParenthesisInfo *Chord::find_note_parenthesis_info(const Note *note) c
         }
     }
 
-    DO_ASSERT(u"Parentheses are not in chord");
+    DO_ASSERT("Parentheses are not in chord");
     return nullptr;
 }
 
@@ -1789,7 +1789,7 @@ TremoloChordType Chord::tremolo_chord_type() const {
         } else if (tremolo_two_chord_->chord2() == this) {
             return TremoloChordType::TREMOLO_SECOND_CHORD;
         } else {
-            ASSERT_X(String(u"Chord::tremoloChordType(): inconsistency"));
+            ASSERT_X(String("Chord::tremoloChordType(): inconsistency"));
         }
     } else if (tremolo_single_chord_) {
         return TremoloChordType::TREMOLO_SINGLE;

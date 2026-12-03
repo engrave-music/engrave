@@ -66,11 +66,11 @@ void StaffState::set_staff_state_type(const String &s) {
 
 String StaffState::staff_state_type_name() const {
     switch (staff_state_type()) {
-        case StaffStateType::INSTRUMENT: return u"instrument";
-        case StaffStateType::TYPE: return u"type";
-        case StaffStateType::VISIBLE: return u"visible";
-        case StaffStateType::INVISIBLE: return u"invisible";
-        default: return u"??";
+        case StaffStateType::INSTRUMENT: return "instrument";
+        case StaffStateType::TYPE: return "type";
+        case StaffStateType::VISIBLE: return "visible";
+        case StaffStateType::INVISIBLE: return "invisible";
+        default: return "??";
     }
 }
 

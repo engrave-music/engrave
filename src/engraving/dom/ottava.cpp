@@ -161,7 +161,7 @@ Ottava::Ottava(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::
     set_end_hook_type(HookType::HOOK_90);
     set_line_visible(true);
     set_begin_hook_height(0_sp);
-    set_end_text(u"");
+    set_end_text("");
 
     init_element_style(&::ottava_style);
 }

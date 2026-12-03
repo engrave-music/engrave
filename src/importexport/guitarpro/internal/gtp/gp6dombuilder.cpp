@@ -74,11 +74,11 @@ std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::
 void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {
     String ref = xml_attr(track_child_node, "ref");
     track->set_instrument(ref);
-    if (ref.ends_with(u"-gs") || ref.starts_with(u'2')) { // grand staff
+    if (ref.ends_with("-gs") || ref.starts_with('2')) { // grand staff
         track->set_staff_count(2);
     }
 
-    if (ref.contains(u"gtr") || ref.contains(u"bass")) {
+    if (ref.contains("gtr") || ref.contains("bass")) {
         //! NOTE Guitar notation is transposed to octave by default (see music grammar)
         track->set_transpose(-12);
 

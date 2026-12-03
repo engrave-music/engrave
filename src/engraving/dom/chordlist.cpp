@@ -110,7 +110,7 @@ HChord::HChord(const String &str) {
     static const char *const scale_names[2][12] = {{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
                                                    {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"}};
     keys_ = 0;
-    StringList sl = str.split(u' ', muse::SKIP_EMPTY_PARTS);
+    StringList sl = str.split(' ', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         for (int i = 0; i < 12; ++i) {
             if (s == scale_names[0][i] || s == scale_names[1][i]) {
@@ -203,11 +203,11 @@ String HChord::name(int tpc) const {
 
     // special cases
     if (c == C0) {
-        buf += u"dim";
+        buf += "dim";
         return buf;
     }
     if (c == C1) {
-        buf += u"no5";
+        buf += "no5";
         return buf;
     }
 
@@ -221,7 +221,7 @@ String HChord::name(int tpc) const {
     // minor?
     if (c.contains(3)) {
         if (!c.contains(4)) {
-            buf += u"m";
+            buf += "m";
         } else {
             sharp9 = true;
         }
@@ -229,17 +229,17 @@ String HChord::name(int tpc) const {
 
     // 7
     if (c.contains(11)) {
-        buf += u"Maj7";
+        buf += "Maj7";
         seven = true;
     } else if (c.contains(10)) {
-        buf += u"7";
+        buf += "7";
         seven = true;
     }
 
     // 4
     if (c.contains(5)) {
         if (!c.contains(4)) {
-            buf += u"sus4";
+            buf += "sus4";
         } else {
             nat11 = true;
         }
@@ -255,17 +255,17 @@ String HChord::name(int tpc) const {
         }
     } else {
         if (c.contains(6)) {
-            buf += u"b5";
+            buf += "b5";
         }
         if (c.contains(8)) {
-            buf += u"#5";
+            buf += "#5";
         }
     }
 
     // 6
     if (c.contains(9)) {
         if (!seven) {
-            buf += u"6";
+            buf += "6";
         } else {
             nat13 = true;
         }
@@ -273,32 +273,32 @@ String HChord::name(int tpc) const {
 
     // 9
     if (c.contains(1)) {
-        buf += u"b9";
+        buf += "b9";
     }
     if (c.contains(2)) {
-        buf += u"9";
+        buf += "9";
     }
     if (sharp9) {
-        buf += u"#9";
+        buf += "#9";
     }
 
     // 11
     if (nat11) {
-        buf += u"11 ";
+        buf += "11 ";
     }
     if (sharp11) {
-        buf += u"#11";
+        buf += "#11";
     }
 
     // 13
     if (flat13) {
-        buf += u"b13";
+        buf += "b13";
     }
     if (nat13) {
         if (c.contains(1) || c.contains(2) || sharp9 || nat11 || sharp11) {
-            buf += u"13";
+            buf += "13";
         } else {
-            buf += u"add13";
+            buf += "add13";
         }
     }
     return buf;
@@ -309,7 +309,7 @@ String HChord::name(int tpc) const {
 //---------------------------------------------------------
 
 String HChord::voicing() const {
-    String s = u"C";
+    String s = "C";
     const char *names[] = {"C", " Db", " D", " Eb", " E", " F", " Gb", " G", " Ab", " A", " Bb", " B"};
 
     for (int i = 1; i < 12; i++) {
@@ -389,10 +389,10 @@ void HChord::add(const std::vector<HDegree> &degree_list) {
 
 static void read_render_list(String val, std::vector<RenderActionPtr> &render_list, int msc_version) {
     render_list.clear();
-    StringList sl = val.split(u' ', muse::SKIP_EMPTY_PARTS);
+    StringList sl = val.split(' ', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
-        if (s.starts_with(u"m:")) {
-            StringList ssl = s.split(u':', muse::SKIP_EMPTY_PARTS);
+        if (s.starts_with("m:")) {
+            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 3) {
                 // m:x:y
                 double movex = ssl.at(1).to_double();
@@ -405,8 +405,8 @@ static void read_render_list(String val, std::vector<RenderActionPtr> &render_li
 
                 render_list.emplace_back(new RenderActionMove(movex, movey));
             }
-        } else if (s.starts_with(u"ms:")) {
-            StringList ssl = s.split(u':', muse::SKIP_EMPTY_PARTS);
+        } else if (s.starts_with("ms:")) {
+            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 3) {
                 // ms:x:y
                 double movex = ssl[1].to_double();
@@ -414,31 +414,31 @@ static void read_render_list(String val, std::vector<RenderActionPtr> &render_li
 
                 render_list.emplace_back(new RenderActionMoveScaled(movex, movey));
             }
-        } else if (s == u":mx") {
+        } else if (s == ":mx") {
             render_list.emplace_back(new RenderActionMoveXHeight(true));
-        } else if (s == u":mxs") {
+        } else if (s == ":mxs") {
             render_list.emplace_back(new RenderActionMoveXHeightScaled(true));
-        } else if (s.starts_with(u"sc:")) {
-            StringList ssl = s.split(u':', muse::SKIP_EMPTY_PARTS);
+        } else if (s.starts_with("sc:")) {
+            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 2) {
                 double scale = ssl.at(1).to_double();
                 render_list.emplace_back(new RenderActionScale(scale));
             }
-        } else if (s == u":push") {
+        } else if (s == ":push") {
             render_list.emplace_back(new RenderActionPush());
-        } else if (s == u":pop") {
+        } else if (s == ":pop") {
             render_list.emplace_back(new RenderActionPop());
-        } else if (s == u":popx") {
+        } else if (s == ":popx") {
             render_list.emplace_back(new RenderActionPopX());
-        } else if (s == u":popy") {
+        } else if (s == ":popy") {
             render_list.emplace_back(new RenderActionPopY());
-        } else if (s == u":n") {
+        } else if (s == ":n") {
             render_list.emplace_back(new RenderActionNote());
-        } else if (s == u":a") {
+        } else if (s == ":a") {
             render_list.emplace_back(new RenderActionAccidental());
-        } else if (s == u":pl") {
+        } else if (s == ":pl") {
             render_list.emplace_back(new RenderActionParenLeft());
-        } else if (s == u":pr") {
+        } else if (s == ":pr") {
             render_list.emplace_back(new RenderActionParenRight());
         } else {
             render_list.emplace_back(new RenderActionSet(s));
@@ -461,7 +461,7 @@ static void write_render_list(XmlWriter &xml, const std::vector<RenderActionPtr>
             if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) throw WriteBudgetStop{};
         }
         if (!s.is_empty()) {
-            s += u" ";
+            s += " ";
         }
         switch (a->action_type()) {
             case RenderAction::RenderActionType::SET: {
@@ -473,34 +473,34 @@ static void write_render_list(XmlWriter &xml, const std::vector<RenderActionPtr>
                 const RenderActionMovePtr move = std::static_pointer_cast<RenderActionMove>(a);
 
                 if (!real_is_null(move->x()) || !real_is_null(move->y())) {
-                    String scaled = move->scaled() ? u"s" : u"";
-                    s += String(u"m%1:%2:%3").arg(scaled).arg(move->x()).arg(move->y());
+                    String scaled = move->scaled() ? "s" : "";
+                    s += String("m%1:%2:%3").arg(scaled).arg(move->x()).arg(move->y());
                 }
                 break;
             }
             case RenderAction::RenderActionType::MOVEXHEIGHT: {
                 const RenderActionMoveXHeightPtr movex = std::static_pointer_cast<RenderActionMoveXHeight>(a);
-                String scaled = movex->scaled() ? u"s" : u"";
-                s += String(u":mx%1").arg(scaled);
+                String scaled = movex->scaled() ? "s" : "";
+                s += String(":mx%1").arg(scaled);
                 break;
             }
             case RenderAction::RenderActionType::SCALE: {
                 const RenderActionScalePtr scale = std::static_pointer_cast<RenderActionScale>(a);
-                s += String(u"sc:%1").arg(scale->scale());
+                s += String("sc:%1").arg(scale->scale());
                 break;
             }
-            case RenderAction::RenderActionType::PUSH: s += u":push"; break;
+            case RenderAction::RenderActionType::PUSH: s += ":push"; break;
             case RenderAction::RenderActionType::POP: {
                 const RenderActionPopPtr pop = std::static_pointer_cast<RenderActionPop>(a);
-                String coord = pop->pop_x() && pop->pop_y() ? u"" : (pop->pop_x() ? u"x" : u"y");
-                s += String(u":pop%1").arg(coord);
+                String coord = pop->pop_x() && pop->pop_y() ? "" : (pop->pop_x() ? "x" : "y");
+                s += String(":pop%1").arg(coord);
                 break;
             }
-            case RenderAction::RenderActionType::NOTE: s += u":n"; break;
-            case RenderAction::RenderActionType::ACCIDENTAL: s += u":a"; break;
+            case RenderAction::RenderActionType::NOTE: s += ":n"; break;
+            case RenderAction::RenderActionType::ACCIDENTAL: s += ":a"; break;
             case RenderAction::RenderActionType::PAREN: {
                 const RenderActionParenPtr paren = std::static_pointer_cast<RenderActionParen>(a);
-                s += paren->direction() == DirectionH::LEFT ? u":pl" : u":pr";
+                s += paren->direction() == DirectionH::LEFT ? ":pl" : ":pr";
                 break;
             }
             case RenderAction::RenderActionType::STOPHALIGN:
@@ -571,14 +571,14 @@ void ParsedChord::configure(const ChordList *cl) {
         return;
     }
     // TODO: allow this to be parameterized via chord list
-    major_ << u"ma" << u"maj" << u"major" << u"t" << u"^";
-    minor_ << u"mi" << u"min" << u"minor" << u"-" << u"=";
-    diminished_ << u"dim" << u"dim." << u"o";
-    augmented_ << u"aug" << u"+";
-    lower_ << u"b" << u"-" << u"dim";
-    raise_ << u"#" << u"+" << u"aug";
-    mod_ << u"sus" << u"add" << u"no" << u"omit" << u"^" << u"type";
-    symbols_ << u"t" << u"^" << u"-" << u"+" << u"o" << u"0";
+    major_ << "ma" << "maj" << "major" << "t" << "^";
+    minor_ << "mi" << "min" << "minor" << "-" << "=";
+    diminished_ << "dim" << "dim." << "o";
+    augmented_ << "aug" << "+";
+    lower_ << "b" << "-" << "dim";
+    raise_ << "#" << "+" << "aug";
+    mod_ << "sus" << "add" << "no" << "omit" << "^" << "type";
+    symbols_ << "t" << "^" << "-" << "+" << "o" << "0";
 }
 
 //---------------------------------------------------------
@@ -601,7 +601,7 @@ static String without_digits(const String &text) {
 void ParsedChord::correct_xml_text(const String &s) {
     String xml_text = without_digits(xml_text_);
     if (!s.empty()) {
-        size_t pos = xml_text.last_index_of(u')');
+        size_t pos = xml_text.last_index_of(')');
         if (pos == muse::nidx) {
             pos = xml_text.size();
         }
@@ -617,10 +617,10 @@ void ParsedChord::correct_xml_text(const String &s) {
 
 bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, bool prefer_minor) {
     String tok1, tok1_l, tok2, tok2_l;
-    String extension_digits = u"123456789";
-    String special = u"()[],/\\ ";
-    String leading = u"([ ";
-    String trailing = u")],/\\ ";
+    String extension_digits = "123456789";
+    String special = "()[],/\\ ";
+    String leading = "([ ";
+    String trailing = ")],/\\ ";
     String initial;
     bool take6 = false, take7 = false, take9 = false, take11 = false, take13 = false;
     size_t last_leading_token = 0;
@@ -640,7 +640,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     // get quality
     const size_t quality_start = i;
     size_t initial_end = i;
-    for (tok1 = u"", tok1_l = u"", initial = u""; i < len;) {
+    for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
         const auto step = s.decode_at(i);
         const Char ch(step.cp);
         // up to first (non-zero) digit, paren, or comma
@@ -650,99 +650,99 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         tok1.append(ch);
         tok1_l.append(ch.to_lower());
         i += step.len;
-        if (tok1_l == u"m" || major_.contains(tok1_l) || minor_.contains(tok1_l) || diminished_.contains(tok1_l) ||
+        if (tok1_l == "m" || major_.contains(tok1_l) || minor_.contains(tok1_l) || diminished_.contains(tok1_l) ||
             augmented_.contains(tok1_l)) {
             initial = tok1;
             initial_end = i;
         }
     }
     // special case for "madd", which needs to parse as m,add rather than ma,dd
-    if (tok1_l.starts_with(u"madd")) {
+    if (tok1_l.starts_with("madd")) {
         initial = String(tok1.first_codepoint());
         initial_end = quality_start + s.decode_at(quality_start).len;
     }
     // quality and first modifier ran together with no separation - eg, mima7, augadd
     // keep quality portion, reset index to read modifier portion later
     // Prevent greedy capture of first character as chord quality in the following cases
-    static const std::array<String, 3> modifiers_starting_with_quality_characters{u"tristan", u"omit", u"type"};
+    static const std::array<String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
     if (!initial.empty() && initial != tok1 && !muse::contains(modifiers_starting_with_quality_characters, tok1_l)) {
         i = initial_end;
         tok1 = initial;
         tok1_l = initial.to_lower();
     }
     // determine quality
-    if (tok1 == u"M" || major_.contains(tok1_l)) {
-        quality_ = u"major";
+    if (tok1 == "M" || major_.contains(tok1_l)) {
+        quality_ = "major";
         take6 = true;
         take7 = true;
         take9 = true;
         take11 = true;
         take13 = true;
         if (!syntax_only) {
-            chord_ = HChord(u"C E G");
+            chord_ = HChord("C E G");
         }
-    } else if (tok1 == u"m" || minor_.contains(tok1_l)) {
-        quality_ = u"minor";
+    } else if (tok1 == "m" || minor_.contains(tok1_l)) {
+        quality_ = "minor";
         take6 = true;
         take7 = true;
         take9 = true;
         take11 = true;
         take13 = true;
         if (!syntax_only) {
-            chord_ = HChord(u"C Eb G");
+            chord_ = HChord("C Eb G");
         }
     } else if (diminished_.contains(tok1_l)) {
-        quality_ = u"diminished";
+        quality_ = "diminished";
         take7 = true;
         if (!syntax_only) {
-            chord_ = HChord(u"C Eb Gb");
+            chord_ = HChord("C Eb Gb");
         }
     } else if (augmented_.contains(tok1_l)) {
-        quality_ = u"augmented";
+        quality_ = "augmented";
         take7 = true;
         if (!syntax_only) {
-            chord_ = HChord(u"C E G#");
+            chord_ = HChord("C E G#");
         }
     } else if (tok1_l == "0") {
-        quality_ = u"half-diminished";
+        quality_ = "half-diminished";
         if (!syntax_only) {
-            chord_ = HChord(u"C Eb Gb Bb");
+            chord_ = HChord("C Eb Gb Bb");
         }
     } else if (tok1_l.empty()) {
         // empty quality - this will turn out to be major or dominant (or minor if preferMinor)
-        quality_ = u"";
+        quality_ = "";
         if (!syntax_only) {
-            chord_ = prefer_minor ? HChord(u"C Eb G") : HChord(u"C E G");
+            chord_ = prefer_minor ? HChord("C Eb G") : HChord("C E G");
         }
         if (prefer_minor) {
-            name_ = u"=" + name_;
+            name_ = "=" + name_;
         }
     } else {
         // anything else is not a quality after all, but a modifier
         // reset to read again as modifier
-        quality_ = u"";
-        tok1 = u"";
-        tok1_l = u"";
+        quality_ = "";
+        tok1 = "";
+        tok1_l = "";
         i = static_cast<int>(last_leading_token);
         if (!syntax_only) {
-            chord_ = HChord(u"C E G");
+            chord_ = HChord("C E G");
         }
     }
     if (tok1_l == "=") {
-        tok1 = u"";
-        tok1_l = u"";
+        tok1 = "";
+        tok1_l = "";
     }
     if (!tok1.empty()) {
         add_token(tok1, ChordTokenClass::QUALITY);
     }
     if (!syntax_only) {
         xml_kind_ = quality_;
-        xml_parens_ = u"no";
+        xml_parens_ = "no";
         if (symbols_.contains(tok1)) {
-            xml_symbols_ = u"yes";
-            xml_text_ = u"";
+            xml_symbols_ = "yes";
+            xml_text_ = "";
         } else {
-            xml_symbols_ = u"no";
+            xml_symbols_ = "no";
             xml_text_ = tok1;
         }
     }
@@ -761,7 +761,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 
     // Get type - either "typen" or "III"
     // Eat up to first number
-    for (tok1 = u""; i < len;) {
+    for (tok1 = ""; i < len;) {
         const auto step = s.decode_at(i);
         const Char ch(step.cp);
         if (ch.is_digit()) {
@@ -774,7 +774,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     if (tok1 == "type") {
         add_token(tok1, ChordTokenClass::TYPE);
         // Read number
-        for (tok1 = u""; i < len;) {
+        for (tok1 = ""; i < len;) {
             const auto step = s.decode_at(i);
             const Char ch(step.cp);
             if (!ch.is_digit()) {
@@ -794,7 +794,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 
     last_leading_token = token_list_.size();
     // get extension - up to first non-digit other than comma or slash
-    for (tok1 = u""; i < len;) {
+    for (tok1 = ""; i < len;) {
         const auto step = s.decode_at(i);
         const Char ch(step.cp);
         if (!ch.is_digit() && ch != ',' && ch != '/') {
@@ -806,18 +806,18 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     extension_ = tok1;
     if (quality_.empty()) {
         if (extension_ == "7" || extension_ == "9" || extension_ == "11" || extension_ == "13") {
-            quality_ = prefer_minor ? u"minor" : u"dominant";
+            quality_ = prefer_minor ? "minor" : "dominant";
             if (!syntax_only) {
-                xml_kind_ = prefer_minor ? u"minor" : u"dominant";
+                xml_kind_ = prefer_minor ? "minor" : "dominant";
             }
             take7 = true;
             take9 = true;
             take11 = true;
             take13 = true;
         } else {
-            quality_ = prefer_minor ? u"minor" : u"major";
+            quality_ = prefer_minor ? "minor" : "major";
             if (!syntax_only) {
-                xml_kind_ = prefer_minor ? u"minor" : u"major";
+                xml_kind_ = prefer_minor ? "minor" : "major";
             }
             take6 = true;
             take7 = true;
@@ -845,102 +845,102 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         xml_text_ += extension_;
         StringList extl;
         if (tok1 == "2") {
-            String d = u"add" + tok1;
+            String d = "add" + tok1;
             xml_degrees_ << d;
             xml_text_.remove(tok1);
             chord_ += 2;
         } else if (tok1 == "4") {
-            String d = u"add" + tok1;
+            String d = "add" + tok1;
             xml_degrees_ << d;
             xml_text_.remove(tok1);
             chord_ += 5;
         } else if (tok1 == "5") {
-            xml_kind_ = u"power";
+            xml_kind_ = "power";
             chord_ -= third_key;
         } else if (tok1 == "6") {
             if (take6) {
-                xml_kind_ += u"-sixth";
+                xml_kind_ += "-sixth";
             } else {
-                extl << u"6";
+                extl << "6";
             }
             chord_ += 9;
         } else if (tok1 == "7") {
             if (take7) {
-                xml_kind_ += u"-seventh";
+                xml_kind_ += "-seventh";
             } else if (xml_kind_ != "half-diminished") {
-                extl << u"7";
+                extl << "7";
             }
             chord_ += seventh_key;
         } else if (tok1 == "9") {
             if (take9) {
-                xml_kind_ += u"-ninth";
+                xml_kind_ += "-ninth";
             } else if (take7) {
-                xml_kind_ += u"-seventh";
-                extl << u"9";
-                correct_xml_text(u"7");
-            } else if (xml_kind_ == u"half-diminished") {
-                extl << u"9";
+                xml_kind_ += "-seventh";
+                extl << "9";
+                correct_xml_text("7");
+            } else if (xml_kind_ == "half-diminished") {
+                extl << "9";
                 correct_xml_text();
             } else {
-                extl << u"7" << u"9";
+                extl << "7" << "9";
                 correct_xml_text();
             }
             chord_ += seventh_key;
             chord_ += 2;
-        } else if (tok1 == u"11") {
+        } else if (tok1 == "11") {
             if (take11) {
-                xml_kind_ += u"-11th";
+                xml_kind_ += "-11th";
             } else if (take7) {
-                xml_kind_ += u"-seventh";
-                extl << u"9" << u"11";
-                correct_xml_text(u"7");
-            } else if (xml_kind_ == u"half-diminished") {
-                extl << u"9" << u"11";
+                xml_kind_ += "-seventh";
+                extl << "9" << "11";
+                correct_xml_text("7");
+            } else if (xml_kind_ == "half-diminished") {
+                extl << "9" << "11";
                 correct_xml_text();
             } else {
-                extl << u"7" << u"9" << u"11";
+                extl << "7" << "9" << "11";
                 correct_xml_text();
             }
             chord_ += seventh_key;
             chord_ += 2;
             chord_ += 5;
-        } else if (tok1 == u"13") {
+        } else if (tok1 == "13") {
             if (take13) {
-                xml_kind_ += u"-13th";
+                xml_kind_ += "-13th";
             } else if (take7) {
-                xml_kind_ += u"-seventh";
-                extl << u"9" << u"11" << u"13";
-                correct_xml_text(u"7");
-            } else if (xml_kind_ == u"half-diminished") {
-                extl << u"9" << u"11" << u"13";
+                xml_kind_ += "-seventh";
+                extl << "9" << "11" << "13";
+                correct_xml_text("7");
+            } else if (xml_kind_ == "half-diminished") {
+                extl << "9" << "11" << "13";
                 correct_xml_text();
             } else {
-                extl << u"7" << u"9" << u"11" << u"13";
+                extl << "7" << "9" << "11" << "13";
                 correct_xml_text();
             }
             chord_ += seventh_key;
             chord_ += 2;
             chord_ += 5;
             chord_ += 9;
-        } else if (tok1 == u"69" || tok1 == u"6,9" || tok1 == u"6/9") {
+        } else if (tok1 == "69" || tok1 == "6,9" || tok1 == "6/9") {
             if (take6) {
-                xml_kind_ += u"-sixth";
-                extl << u"9";
-                correct_xml_text(u"6");
+                xml_kind_ += "-sixth";
+                extl << "9";
+                correct_xml_text("6");
             } else {
-                extl << u"6" << u"9";
+                extl << "6" << "9";
                 correct_xml_text();
             }
-            extension_ = u"69";
+            extension_ = "69";
             chord_ += 9;
             chord_ += 2;
         }
         for (const String &e : extl) {
-            String d = u"add" + e;
+            String d = "add" + e;
             xml_degrees_ << d;
         }
-        if (xml_kind_ == u"dominant-seventh") {
-            xml_kind_ = u"dominant";
+        if (xml_kind_ == "dominant-seventh") {
+            xml_kind_ = "dominant";
         }
     }
     // eat trailing parens and commas
@@ -967,12 +967,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 break;
             }
             add_token(String(ch), ChordTokenClass::MODIFIER);
-            xml_parens_ = u"yes";
+            xml_parens_ = "yes";
             i += step.len;
         }
         // get first token - up to first digit, paren, or comma
         size_t mod_initial_end = i;
-        for (tok1 = u"", tok1_l = u"", initial = u""; i < len;) {
+        for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
             const auto step = s.decode_at(i);
             const Char ch(step.cp);
             if (ch.is_digit() || special.contains(ch)) {
@@ -1021,7 +1021,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             i += step.len;
         }
         // get second token - a number <= 13
-        for (tok2 = u""; i < len;) {
+        for (tok2 = ""; i < len;) {
             const auto step = s.decode_at(i);
             const Char ch(step.cp);
             if (!ch.is_digit()) {
@@ -1036,17 +1036,17 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         // check suffix - 'st', 'nd', 'rd', 'th'
         String suffix;
         const String rest = s.mid(i);
-        if (rest.starts_with(u"st")) {
-            suffix = u"st";
+        if (rest.starts_with("st")) {
+            suffix = "st";
             i += suffix.size();
-        } else if (rest.starts_with(u"nd")) {
-            suffix = u"nd";
+        } else if (rest.starts_with("nd")) {
+            suffix = "nd";
             i += suffix.size();
-        } else if (rest.starts_with(u"rd")) {
-            suffix = u"rd";
+        } else if (rest.starts_with("rd")) {
+            suffix = "rd";
             i += suffix.size();
-        } else if (rest.starts_with(u"th")) {
-            suffix = u"th";
+        } else if (rest.starts_with("th")) {
+            suffix = "th";
             i += suffix.size();
         }
 
@@ -1054,65 +1054,65 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         // re-attach "add"
         if (add_pending) {
             if (raise_.contains(tok1_l)) {
-                tok1_l = u"#";
+                tok1_l = "#";
             } else if (lower_.contains(tok1_l)) {
-                tok1_l = u"b";
+                tok1_l = "b";
             } else if (tok1 == "M" || major_.contains(tok1_l)) {
-                tok1_l = u"major";
+                tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
-            tok1_l = u"add";
+            tok1_l = "add";
         }
         // re-attach "sus"
         if (sus_pending) {
             if (raise_.contains(tok1_l)) {
-                tok1_l = u"#";
+                tok1_l = "#";
             } else if (lower_.contains(tok1_l)) {
-                tok1_l = u"b";
+                tok1_l = "b";
             } else if (tok1 == "M" || major_.contains(tok1_l)) {
-                tok1_l = u"major";
+                tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
-            tok1_l = u"sus";
+            tok1_l = "sus";
         }
         // standardize spelling
         if (tok1 == "M" || major_.contains(tok1_l)) {
-            tok1_l = u"major";
+            tok1_l = "major";
         } else if (tok1_l == "omit") {
-            tok1_l = u"no";
+            tok1_l = "no";
         } else if (tok1_l == "sus" && tok2_l.empty()) {
-            tok2_l = u"4";
+            tok2_l = "4";
         } else if (augmented_.contains(tok1_l) && tok2_l.empty()) {
             if (quality_ == "dominant" && extension_ == "7") {
-                quality_ = u"augmented";
+                quality_ = "augmented";
                 if (!syntax_only) {
-                    xml_kind_ = u"augmented-seventh";
+                    xml_kind_ = "augmented-seventh";
                     xml_text_ = extension_ + tok1;
                     chord_ -= 7;
                     chord_ += 8;
                 }
-                tok1_l = u"";
+                tok1_l = "";
             } else {
-                tok1_l = u"#";
-                tok2_l = u"5";
+                tok1_l = "#";
+                tok2_l = "5";
             }
         } else if (diminished_.contains(tok1)) {
-            quality_ = u"diminished";
+            quality_ = "diminished";
             if (!syntax_only) {
-                xml_kind_ = u"diminished";
+                xml_kind_ = "diminished";
                 xml_text_ = extension_ + tok1;
                 chord_ -= 4;
                 chord_ += 3;
                 chord_ -= 7;
                 chord_ += 6;
             }
-            tok1_l = u"";
+            tok1_l = "";
         } else if ((lower_.contains(tok1_l) || raise_.contains(tok1_l)) && tok2_l.empty()) {
             // trailing alteration - treat as applying to extension (and convert to modifier)
             // this handles C5b, C9#, etc
             tok2_l = extension_;
             if (!syntax_only) {
-                xml_kind_ = (quality_ == u"dominant") ? u"major" : quality_;
+                xml_kind_ = (quality_ == "dominant") ? "major" : quality_;
                 xml_text_.remove(extension_);
                 if (extension_ == "5") {
                     chord_ += third_key;
@@ -1121,18 +1121,18 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 }
             }
             if (quality_ == "dominant") {
-                quality_ = u"major";
+                quality_ = "major";
             }
-            extension_ = u"";
+            extension_ = "";
             if (lower_.contains(tok1_l)) {
-                tok1_l = u"b";
+                tok1_l = "b";
             } else {
-                tok1_l = u"#";
+                tok1_l = "#";
             }
         } else if (lower_.contains(tok1_l)) {
-            tok1_l = u"b";
+            tok1_l = "b";
         } else if (raise_.contains(tok1_l)) {
-            tok1_l = u"#";
+            tok1_l = "#";
         }
         String m = tok1_l + tok2_l + suffix;
         if (!m.empty()) {
@@ -1169,7 +1169,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     if (raise_.contains(tok1) || tok1 == "M" || major_.contains(tok1.to_lower())) {
                         if (d == 7) {
                             chord_ += 11;
-                            tok2_l = u"#7";
+                            tok2_l = "#7";
                         } else if (raise_.contains(tok1)) {
                             hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
                         }
@@ -1183,9 +1183,9 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                         hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                     }
                 }
-                degree = u"add" + tok2_l;
-            } else if (tok1_l == u"no") {
-                degree = u"sub" + tok2_l;
+                degree = "add" + tok2_l;
+            } else if (tok1_l == "no") {
+                degree = "sub" + tok2_l;
                 if (d) {
                     hdl.push_back(HDegree(d, 0, HDegreeType::SUBTRACT));
                 }
@@ -1193,103 +1193,103 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 // convert chords with sus into suspended "kind"
                 // extension then becomes a series of degree adds
                 if (tok2_l == "4") {
-                    xml_kind_ = u"suspended-fourth";
+                    xml_kind_ = "suspended-fourth";
                 } else if (tok2_l == "2") {
-                    xml_kind_ = u"suspended-second";
+                    xml_kind_ = "suspended-second";
                 }
                 xml_text_ = tok1_l + tok2;
                 if (extension_ == "7" || extension_ == "9" || extension_ == "11" || extension_ == "13") {
-                    xml_degrees_ << ((quality_ == u"major") ? u"add#7" : u"add7");
+                    xml_degrees_ << ((quality_ == "major") ? "add#7" : "add7");
                     // hack for programs that cannot assemble names well
                     // even though the kind is suspended, set text to also include the extension
                     // in export, we will set the degree text to null
                     xml_text_ = extension_ + xml_text_;
-                    degree = u"";
+                    degree = "";
                 } else if (!extension_.empty()) {
-                    degree = u"add" + extension_;
+                    degree = "add" + extension_;
                 }
-                if (extension_ == u"13") {
-                    xml_degrees_ << u"add9";
-                    xml_degrees_ << u"add11";
-                    xml_degrees_ << u"add13";
-                } else if (extension_ == u"11") {
-                    xml_degrees_ << u"add9";
-                    xml_degrees_ << u"add11";
-                } else if (extension_ == u"9") {
-                    xml_degrees_ << u"add9";
+                if (extension_ == "13") {
+                    xml_degrees_ << "add9";
+                    xml_degrees_ << "add11";
+                    xml_degrees_ << "add13";
+                } else if (extension_ == "11") {
+                    xml_degrees_ << "add9";
+                    xml_degrees_ << "add11";
+                } else if (extension_ == "9") {
+                    xml_degrees_ << "add9";
                 }
                 sus_chord = true;
                 chord_ -= third_key;
                 if (d) {
                     chord_ += key[d];
                 }
-            } else if (tok1_l == u"major") {
-                if (xml_kind_.starts_with(u"minor")) {
-                    xml_kind_ = u"major-minor";
-                    if (extension_ == u"9" || tok2_l == u"9") {
-                        xml_degrees_ << u"add9";
+            } else if (tok1_l == "major") {
+                if (xml_kind_.starts_with("minor")) {
+                    xml_kind_ = "major-minor";
+                    if (extension_ == "9" || tok2_l == "9") {
+                        xml_degrees_ << "add9";
                     }
-                    if (extension_ == "11" || tok2_l == u"11") {
-                        xml_degrees_ << u"add9";
-                        xml_degrees_ << u"add11";
+                    if (extension_ == "11" || tok2_l == "11") {
+                        xml_degrees_ << "add9";
+                        xml_degrees_ << "add11";
                     }
-                    if (extension_ == u"13" || tok2_l == u"13") {
-                        xml_degrees_ << u"add9";
-                        xml_degrees_ << u"add11";
-                        xml_degrees_ << u"add13";
+                    if (extension_ == "13" || tok2_l == "13") {
+                        xml_degrees_ << "add9";
+                        xml_degrees_ << "add11";
+                        xml_degrees_ << "add13";
                     }
                     xml_text_ += tok1 + tok2;
-                    correct_xml_text(u"7");
+                    correct_xml_text("7");
                 } else {
-                    tok1_l = u"add";
+                    tok1_l = "add";
                 }
                 chord_ -= 10;
                 chord_ += 11;
                 if (d && d != 7) {
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
-            } else if (tok1_l == u"alt") {
-                xml_degrees_ << u"altb5";
-                xml_degrees_ << u"add#5";
-                xml_degrees_ << u"addb9";
-                xml_degrees_ << u"add#9";
+            } else if (tok1_l == "alt") {
+                xml_degrees_ << "altb5";
+                xml_degrees_ << "add#5";
+                xml_degrees_ << "addb9";
+                xml_degrees_ << "add#9";
                 chord_ -= 7;
                 chord_ += 6;
                 chord_ += 8;
                 chord_ += 1;
                 chord_ += 3;
-            } else if (tok1_l == u"blues") {
+            } else if (tok1_l == "blues") {
                 // this isn't really well-defined, but it might as well mean something
-                if (extension_ == u"11" || extension_ == u"13") {
-                    xml_degrees_ << u"alt#9";
+                if (extension_ == "11" || extension_ == "13") {
+                    xml_degrees_ << "alt#9";
                 } else {
-                    xml_degrees_ << u"add#9";
+                    xml_degrees_ << "add#9";
                 }
                 chord_ += 3;
-            } else if (tok1_l == u"lyd") {
-                if (extension_ == u"13") {
-                    xml_degrees_ << u"alt#11";
+            } else if (tok1_l == "lyd") {
+                if (extension_ == "13") {
+                    xml_degrees_ << "alt#11";
                 } else {
-                    xml_degrees_ << u"add#11";
+                    xml_degrees_ << "add#11";
                 }
                 chord_ += 6;
             } else if (tok1_l == "phryg") {
-                if (!xml_kind_.starts_with(u"minor")) {
-                    xml_kind_ = u"minor-seventh";
+                if (!xml_kind_.starts_with("minor")) {
+                    xml_kind_ = "minor-seventh";
                 }
                 if (extension_ == "11" || extension_ == "13") {
-                    xml_degrees_ << u"altb9";
+                    xml_degrees_ << "altb9";
                 } else {
-                    xml_degrees_ << u"addb9";
+                    xml_degrees_ << "addb9";
                 }
                 xml_text_ += tok1;
-                chord_ = HChord(u"C Db Eb G Bb");
+                chord_ = HChord("C Db Eb G Bb");
             } else if (tok1_l == "tristan") {
-                xml_kind_ = u"Tristan";
+                xml_kind_ = "Tristan";
                 xml_text_ = tok1;
-                chord_ = HChord(u"C F# A# D#");
+                chord_ = HChord("C F# A# D#");
             } else if (add_pending) {
-                degree = u"add" + tok1_l + tok2_l;
+                degree = "add" + tok1_l + tok2_l;
                 if (raise_.contains(tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
                 } else if (lower_.contains(tok1_l)) {
@@ -1298,7 +1298,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
             } else if (sus_pending) {
-                degree = u"sus" + tok1_l + tok2_l;
+                degree = "sus" + tok1_l + tok2_l;
                 if (raise_.contains(tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
                 } else if (lower_.contains(tok1_l)) {
@@ -1307,13 +1307,13 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
             } else if (tok1_l.empty() && !tok2_l.empty()) {
-                degree = u"add" + tok2_l;
+                degree = "add" + tok2_l;
                 hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
             } else if (lower_.contains(tok1_l)) {
-                tok1_l = u"b";
+                tok1_l = "b";
                 alter = true;
             } else if (raise_.contains(tok1_l)) {
-                tok1_l = u"#";
+                tok1_l = "#";
                 alter = true;
             } else if (tok1_l.empty()) {
                 // token was already handled fully
@@ -1321,21 +1321,21 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 understandable_ = false;
                 if (s.starts_with(tok1)) {
                     // unrecognized token right from very beginning
-                    xml_kind_ = u"other";
+                    xml_kind_ = "other";
                     xml_text_ = tok1;
                 }
             }
             if (alter) {
                 if (tok2_l == "4" && xml_kind_ == "suspended-fourth") {
-                    degree = u"alt";
+                    degree = "alt";
                 } else if (tok2_l == "5") {
-                    degree = u"alt";
+                    degree = "alt";
                 } else if (tok2_l == "9" && (extension_ == "11" || extension_ == "13")) {
-                    degree = u"alt";
+                    degree = "alt";
                 } else if (tok2_l == "11" && extension_ == "13") {
-                    degree = u"alt";
+                    degree = "alt";
                 } else {
-                    degree = u"add";
+                    degree = "add";
                 }
                 degree += tok1_l + tok2_l;
                 if (chord_.contains(key[d]) && !(sus_chord && (d == 11))) {
@@ -1376,13 +1376,13 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         chord_.add(hdl);
         // fix "add" / "alt" conflicts
         // so add9,altb9 -> addb9
-        StringList alt_list = xml_degrees_.filter(u"alt");
+        StringList alt_list = xml_degrees_.filter("alt");
         for (const String &d : alt_list) {
             String unalt(d);
-            unalt.replace(u"altb", u"add").replace(u"alt#", u"add");
+            unalt.replace("altb", "add").replace("alt#", "add");
             if (xml_degrees_.remove_all(unalt)) {
                 String alt(d);
-                alt.replace(u"alt", u"add");
+                alt.replace("alt", "add");
                 size_t i1 = xml_degrees_.index_of(d);
                 xml_degrees_.replace(i1, alt);
             }
@@ -1393,13 +1393,13 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     if (!modifier_list_.empty()) {
         StringList sorted_modifiers = modifier_list_;
         std::sort(sorted_modifiers.begin(), sorted_modifiers.end());
-        modifiers_ = u"<" + sorted_modifiers.join(u"><") + u">";
+        modifiers_ = "<" + sorted_modifiers.join("><") + ">";
     }
-    handle_ = u"<" + quality_ + u"><" + extension_ + u">" + modifiers_;
+    handle_ = "<" + quality_ + "><" + extension_ + ">" + modifiers_;
 
     // force <minor><7><b5> to export as half-diminished
-    if (!syntax_only && handle_ == u"<minor><7><b5>") {
-        xml_kind_ = u"half-diminished";
+    if (!syntax_only && handle_ == "<minor><7><b5>") {
+        xml_kind_ = "half-diminished";
         xml_text_ = s;
         xml_degrees_.clear();
     }
@@ -1409,7 +1409,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             LOGD("parse: HChord = <%s> (%d)", muPrintable(chord_.voicing()), chord_.get_keys());
             LOGD("parse: xmlKind = <%s>, text = <%s>", muPrintable(xml_kind_), muPrintable(xml_text_));
             LOGD("parse: xmlSymbols = %s, xmlParens = %s", muPrintable(xml_symbols_), muPrintable(xml_parens_));
-            LOGD("parse: xmlDegrees = <%s>", muPrintable(xml_degrees_.join(u",")));
+            LOGD("parse: xmlDegrees = <%s>", muPrintable(xml_degrees_.join(",")));
         }
     }
     return parseable_;
@@ -1433,67 +1433,67 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 
     // get quality info from kind
     if (kind == "major-minor") {
-        quality_ = u"minor";
-        modifier_list_ << u"major7";
+        quality_ = "minor";
+        modifier_list_ << "major7";
         extend = true;
-    } else if (kind.contains(u"major")) {
-        quality_ = u"major";
+    } else if (kind.contains("major")) {
+        quality_ = "major";
         if (kind == "major" || kind == "major-sixth") {
             implied = true;
         }
-    } else if (kind.contains(u"minor")) {
-        quality_ = u"minor";
-    } else if (kind.contains(u"dominant")) {
-        quality_ = u"dominant";
+    } else if (kind.contains("minor")) {
+        quality_ = "minor";
+    } else if (kind.contains("dominant")) {
+        quality_ = "dominant";
         implied = true;
         extension = 7;
     } else if (kind == "augmented-seventh") {
-        quality_ = u"augmented";
+        quality_ = "augmented";
         extension = 7;
         extend = true;
     } else if (kind == "augmented") {
-        quality_ = u"augmented";
+        quality_ = "augmented";
     } else if (kind == "half-diminished") {
-        quality_ = u"half-diminished";
+        quality_ = "half-diminished";
         if (syms) {
             extension = 7;
             extend = true;
         }
     } else if (kind == "diminished-seventh") {
-        quality_ = u"diminished";
+        quality_ = "diminished";
         extension = 7;
     } else if (kind == "diminished") {
-        quality_ = u"diminished";
+        quality_ = "diminished";
     } else if (kind == "suspended-fourth") {
-        quality_ = u"major";
+        quality_ = "major";
         implied = true;
-        modifier_list_ << u"sus4";
+        modifier_list_ << "sus4";
     } else if (kind == "suspended-second") {
-        quality_ = u"major";
+        quality_ = "major";
         implied = true;
-        modifier_list_ << u"sus2";
+        modifier_list_ << "sus2";
     } else if (kind == "power") {
-        quality_ = u"major";
+        quality_ = "major";
         implied = true;
         extension = 5;
     } else if (kind == "pedal") {
         // Ignore, assume major
-        quality_ = u"major";
+        quality_ = "major";
         implied = true;
     } else {
         quality_ = kind;
     }
 
     // get extension info from kind
-    if (kind.contains(u"seventh")) {
+    if (kind.contains("seventh")) {
         extension = 7;
-    } else if (kind.contains(u"ninth")) {
+    } else if (kind.contains("ninth")) {
         extension = 9;
-    } else if (kind.contains(u"11th")) {
+    } else if (kind.contains("11th")) {
         extension = 11;
-    } else if (kind.contains(u"13th")) {
+    } else if (kind.contains("13th")) {
         extension = 13;
-    } else if (kind.contains(u"sixth")) {
+    } else if (kind.contains("sixth")) {
         extension = 6;
     }
 
@@ -1505,70 +1505,70 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
             case HDegreeType::ADD:
             case HDegreeType::ALTER:
                 switch (d.alter()) {
-                    case -1: mod = u"b"; break;
-                    case 1: mod = u"#"; break;
-                    case 0: mod = u"add"; break;
+                    case -1: mod = "b"; break;
+                    case 1: mod = "#"; break;
+                    case 0: mod = "add"; break;
                 }
                 break;
-            case HDegreeType::SUBTRACT: mod = u"no"; break;
+            case HDegreeType::SUBTRACT: mod = "no"; break;
             case HDegreeType::UNDEF:
             default: break;
         }
         mod += String::number(v);
-        if (mod == "add7" && kind.contains(u"suspended")) {
-            quality_ = u"dominant";
+        if (mod == "add7" && kind.contains("suspended")) {
+            quality_ = "dominant";
             implied = true;
             extension = 7;
             extend = true;
-            mod = u"";
-        } else if (mod == "add#7" && kind.contains(u"suspended")) {
-            quality_ = u"major";
+            mod = "";
+        } else if (mod == "add#7" && kind.contains("suspended")) {
+            quality_ = "major";
             implied = false;
             extension = 7;
             extend = true;
-            mod = u"";
+            mod = "";
         } else if (mod == "add9" && extend) {
             if (extension < 9) {
                 extension = 9;
             }
-            mod = u"";
+            mod = "";
         } else if (mod == "add11" && extend) {
             if (extension < 11) {
                 extension = 11;
             }
-            mod = u"";
+            mod = "";
         } else if (mod == "add13" && extend) {
             extension = 13;
-            mod = u"";
-        } else if (mod == "add9" && kind.contains(u"sixth")) {
+            mod = "";
+        } else if (mod == "add9" && kind.contains("sixth")) {
             extension = 69;
-            mod = u"";
+            mod = "";
         }
         if (!mod.empty()) {
             modifier_list_ << mod;
         }
     }
     // convert no3,add[42] into sus[42]
-    size_t no3 = modifier_list_.index_of(u"no3");
+    size_t no3 = modifier_list_.index_of("no3");
     if (no3 != muse::nidx) {
-        size_t addn = modifier_list_.index_of(u"add4");
+        size_t addn = modifier_list_.index_of("add4");
         if (addn == muse::nidx) {
-            addn = modifier_list_.index_of(u"add2");
+            addn = modifier_list_.index_of("add2");
         }
         if (addn != muse::nidx) {
             String &s = modifier_list_[addn];
-            s.replace(u"add", u"sus");
+            s.replace("add", "sus");
             modifier_list_.remove_at(no3);
         }
     }
     // convert kind=minor-seventh, degree=altb5 to kind=half-diminished (suppression of degree=altb comes later)
     if (kind == "minor-seventh" && modifier_list_.size() == 1 && modifier_list_.front() == "b5") {
-        kind = u"half-diminished";
+        kind = "half-diminished";
     }
     // force parens where necessary)
     if (!parens && extension == 0 && !modifier_list_.empty()) {
         String first_mod = modifier_list_.front();
-        if (!first_mod.empty() && (first_mod.starts_with(u'#') || first_mod.starts_with(u'b'))) {
+        if (!first_mod.empty() && (first_mod.starts_with('#') || first_mod.starts_with('b'))) {
             parens = true;
         }
     }
@@ -1584,52 +1584,52 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
         validate.parse(kind_text, cl, false);
         // kindText should parse to produce same kind, no degrees
         if (validate.xml_kind_ != kind || !validate.xml_degrees_.empty()) {
-            kind_text = u"";
+            kind_text = "";
         }
     }
 
     // construct name & handle
-    name_ = u"";
+    name_ = "";
     if (!kind_text.empty()) {
-        if (!extension_.empty() && kind.contains(u"suspended")) {
+        if (!extension_.empty() && kind.contains("suspended")) {
             name_ += extension_;
         }
         name_ += kind_text;
         if (extension == 69) {
-            name_ += u"9";
+            name_ += "9";
         }
     } else if (implied) {
         name_ = extension_;
     } else {
         if (quality_ == "major") {
-            name_ = syms ? u"^" : u"maj";
+            name_ = syms ? "^" : "maj";
         } else if (quality_ == "minor") {
-            name_ = syms ? u"-" : u"m";
+            name_ = syms ? "-" : "m";
         } else if (quality_ == "augmented") {
-            name_ = syms ? u"+" : u"aug";
+            name_ = syms ? "+" : "aug";
         } else if (quality_ == "diminished") {
-            name_ = syms ? u"o" : u"dim";
+            name_ = syms ? "o" : "dim";
         } else if (quality_ == "half-diminished") {
-            name_ = syms ? u"0" : u"m7b5";
+            name_ = syms ? "0" : "m7b5";
         } else {
             name_ = quality_;
         }
         name_ += extension_;
     }
     if (parens) {
-        name_ += u"(";
+        name_ += "(";
     }
     for (String mod : modifier_list_) {
-        mod.replace(u"major", u"maj");
-        if (!kind_text.empty() && kind.contains(u"suspended") && mod.starts_with(u"sus")) {
+        mod.replace("major", "maj");
+        if (!kind_text.empty() && kind.contains("suspended") && mod.starts_with("sus")) {
             continue;
-        } else if (!kind_text.empty() && kind == "major-minor" && mod.starts_with(u"maj")) {
+        } else if (!kind_text.empty() && kind == "major-minor" && mod.starts_with("maj")) {
             continue;
         }
         name_ += mod;
     }
     if (parens) {
-        name_ += u")";
+        name_ += ")";
     }
 
     // parse name to construct handle & tokenList
@@ -1656,7 +1656,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 
 double ChordList::position(const StringList &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
                            size_t nmodifiers) const {
-    String name = names.empty() ? u"" : names.front();
+    String name = names.empty() ? "" : names.front();
     switch (ctc) {
         case ChordTokenClass::EXTENSION: return eadjust_;
         case ChordTokenClass::MODIFIER: {
@@ -1708,7 +1708,7 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
     // Standard stack layout if there is only one
     bool stack_sus_or_add = false;
     for (const String &mod : modifier_list_) {
-        if (!(stack_modifiers_enabled || super_script_enabled) || !(mod.contains(u"sus") || mod.contains(u"add"))) {
+        if (!(stack_modifiers_enabled || super_script_enabled) || !(mod.contains("sus") || mod.contains("add"))) {
             continue;
         }
         if (!stack_sus_or_add) {
@@ -1725,21 +1725,21 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
     for (auto tok_it = token_list_.begin(); tok_it != token_list_.end(); tok_it++) {
         const ChordToken &tok = *tok_it;
         const String n = tok.names.front();
-        if ((n == u"/" || n == u"," || n == u"\\" || n == u" ") &&
+        if ((n == "/" || n == "," || n == "\\" || n == " ") &&
             (stack_sus_or_add || (stack_modifiers_enabled && tok.token_class == ChordTokenClass::MODIFIER))) {
             continue;
         }
 
-        const bool tok_is_sus_or_add = n == u"sus" || n == u"add";
+        const bool tok_is_sus_or_add = n == "sus" || n == "add";
         const bool stack_modifier = stack_modifiers_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
         const bool super_script_modifier = super_script_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
-        String cur_mod = modifier_list_.size() > 1 ? modifier_list_.at(mod_idx) : u"";
+        String cur_mod = modifier_list_.size() > 1 ? modifier_list_.at(mod_idx) : "";
         if (stack_sus_or_add && stack_modifier && mod_idx == 0) {
             String degrees;
             degrees.reserve(cur_mod.size());
             for (size_t i = 0; i < cur_mod.size();) {
                 const String tail = cur_mod.mid(i);
-                if (tail.starts_with(u"sus") || tail.starts_with(u"add")) {
+                if (tail.starts_with("sus") || tail.starts_with("add")) {
                     i += 3;
                 } else {
                     const auto step = cur_mod.decode_at(i);
@@ -1823,20 +1823,20 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
                     }
                 }
 
-                auto starts_with_acc = [](const String &s) -> bool { return s.starts_with(u"b") || s.starts_with(u"#"); };
-                auto starts_with_sus_or_add = [](const String &s) -> bool { return s.starts_with(u"sus") || s.starts_with(u"add"); };
+                auto starts_with_acc = [](const String &s) -> bool { return s.starts_with("b") || s.starts_with("#"); };
+                auto starts_with_sus_or_add = [](const String &s) -> bool { return s.starts_with("sus") || s.starts_with("add"); };
                 // Align vertically stacked modifier's x position by pushing it at the start of every modifier and popping at the end
                 // Make sure degrees are aligned when there are accidentals
                 // -- nextMod now searches to the end of modifierList to support stacks of 3+ modifiers
                 auto it = std::find_if(modifier_list_.begin() + (mod_idx + 1), modifier_list_.end(),
                                        [&starts_with_acc](const String &s) { return starts_with_acc(s); });
-                const String &next_mod = (it != modifier_list_.end()) ? *it : u"";
+                const String &next_mod = (it != modifier_list_.end()) ? *it : "";
                 bool next_mod_starts_with_acc = (it != modifier_list_.end());
                 bool cur_mod_starts_with_acc = starts_with_acc(cur_mod);
                 bool n_is_acc = starts_with_acc(n);
                 bool cur_mod_starts_with_sus_or_add = starts_with_sus_or_add(cur_mod);
                 bool n_is_sus_or_add = starts_with_sus_or_add(n);
-                bool n_is_paren = (n == u"(") || (n == u")");
+                bool n_is_paren = (n == "(") || (n == ")");
 
                 if (cur_mod_starts_with_sus_or_add) { // Align sus or add left
                     if (n_is_sus_or_add) {
@@ -1861,7 +1861,7 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
                     if (acc_tok.is_valid()) {
                         for (const RenderActionPtr &a : acc_tok.render_list) {
                             if (a->action_type() == RenderAction::RenderActionType::SET) {
-                                render_list_.emplace_back(new RenderActionMoveTextWidth(u"s" + next_acc));
+                                render_list_.emplace_back(new RenderActionMoveTextWidth("s" + next_acc));
                             } else {
                                 render_list_.emplace_back(a);
                             }
@@ -2085,10 +2085,10 @@ void ChordList::read(XmlReader &e, int msc_version) {
         const AsciiStringView tag(e.name());
         if (tag == "font") {
             ChordFont f;
-            f.family = e.attribute("family", u"default");
-            if (f.family == u"MuseJazz") {
-                f.family = u"MuseJazz Text";
-            } else if (f.family == u"ScoreText") {
+            f.family = e.attribute("family", "default");
+            if (f.family == "MuseJazz") {
+                f.family = "MuseJazz Text";
+            } else if (f.family == "ScoreText") {
                 f.family = symbol_text_font_;
                 f.music_symbol_text = true;
             }
@@ -2214,7 +2214,7 @@ void ChordList::write(XmlWriter &xml) const {
             if (s.code.is_null()) {
                 xml.tag("sym", {{"name", s.name}, {"value", s.value}});
             } else {
-                xml.tag("sym", {{"name", s.name}, {"code", u"0x" + String::number(static_cast<int>(s.code.unicode()), 16)}});
+                xml.tag("sym", {{"name", s.name}, {"code", "0x" + String::number(static_cast<int>(s.code.unicode()), 16)}});
             }
         }
         xml.end_element();
@@ -2285,7 +2285,7 @@ bool ChordList::read(IODevice *device) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const String version = e.attribute("version");
-            const StringList sl = version.split(u'.');
+            const StringList sl = version.split('.');
             const int msc_version = sl.size() == 2 ? sl[0].to_int() * 100 + sl[1].to_int() : 0;
             read(e, msc_version);
             return true;
@@ -2397,7 +2397,7 @@ void ChordList::check_chord_list(const MStyle &style) {
         configure_auto_adjust(emag, eadjust, mmag, madjust, stackedmmag, stack_modifiers, exclude_mods_h_align, symbol_font, preset);
 
         if (style.value(Sid::CHORDS_XML_FILE).to_bool()) {
-            read(u"chords.xml");
+            read("chords.xml");
         }
 
         read(style.value(Sid::CHORD_DESCRIPTION_FILE).value<String>());
@@ -2415,37 +2415,37 @@ void RenderAction::print(RenderActionType type, const String &info) const {
 }
 
 void RenderActionMove::print() const {
-    String info = String(u"%1 %2").arg(vec_.x(), vec_.y());
+    String info = String("%1 %2").arg(vec_.x(), vec_.y());
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionSet::print() const {
-    String info = String(u"<%1>").arg(text_);
+    String info = String("<%1>").arg(text_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionPop::print() const {
-    String info = String(u"pop x: %1 pop y: %2").arg(popx_, popy_);
+    String info = String("pop x: %1 pop y: %2").arg(popx_, popy_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionScale::print() const {
-    String info = String(u"%1").arg(scale_);
+    String info = String("%1").arg(scale_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionMoveScaled::print() const {
-    String info = String(u"SCALED %1 %2").arg(x(), y());
+    String info = String("SCALED %1 %2").arg(x(), y());
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionMoveXHeight::print() const {
-    String info = String(u"up: %1").arg(up_);
+    String info = String("up: %1").arg(up_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionParen::print() const {
-    String info = String(u"direction: %1").arg(direction() == DirectionH::LEFT ? u"left" : u"right");
+    String info = String("direction: %1").arg(direction() == DirectionH::LEFT ? "left" : "right");
     RenderAction::print(action_type(), info);
 }
 } // namespace mu::engraving

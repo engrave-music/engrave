@@ -29,7 +29,7 @@ using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 
 String MusicXmlInstrument::to_string() const {
-    return String(u"chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9 stemDir %10")
+    return String("chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9 stemDir %10")
         .arg(midi_channel)
         .arg(midi_program)
         .arg(midi_volume)
@@ -121,9 +121,9 @@ String LyricNumberHandler::to_string() const {
     String res;
     for (const auto &p : number_to_no_) {
         if (!res.is_empty()) {
-            res += u" ";
+            res += " ";
         }
-        res += String(u"%1:%2").arg(p.first).arg(p.second);
+        res += String("%1:%2").arg(p.first).arg(p.second);
     }
     return res;
 }

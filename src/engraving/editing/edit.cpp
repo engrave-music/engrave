@@ -737,44 +737,44 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
 
             SigEvent event = sigmap()->timesig(chord_rest->tick());
             Fraction f = event.nominal();
-            String text(u"<sym>metNoteQuarterUp</sym> = 80");
+            String text("<sym>metNoteQuarterUp</sym> = 80");
             switch (f.denominator()) {
-                case 1: text = u"<sym>metNoteWhole</sym> = 80"; break;
-                case 2: text = u"<sym>metNoteHalfUp</sym> = 80"; break;
-                case 4: text = u"<sym>metNoteQuarterUp</sym> = 80"; break;
+                case 1: text = "<sym>metNoteWhole</sym> = 80"; break;
+                case 2: text = "<sym>metNoteHalfUp</sym> = 80"; break;
+                case 4: text = "<sym>metNoteQuarterUp</sym> = 80"; break;
                 case 8:
                     if (f.numerator() % 3 == 0) {
-                        text = u"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
+                        text = "<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
                     } else {
-                        text = u"<sym>metNote8thUp</sym> = 80";
+                        text = "<sym>metNote8thUp</sym> = 80";
                     }
                     break;
                 case 16:
                     if (f.numerator() % 3 == 0) {
-                        text = u"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
+                        text = "<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
                     } else {
-                        text = u"<sym>metNote16thUp</sym> = 80";
+                        text = "<sym>metNote16thUp</sym> = 80";
                     }
                     break;
                 case 32:
                     if (f.numerator() % 3 == 0) {
-                        text = u"<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
+                        text = "<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
                     } else {
-                        text = u"<sym>metNote32ndUp</sym> = 80";
+                        text = "<sym>metNote32ndUp</sym> = 80";
                     }
                     break;
                 case 64:
                     if (f.numerator() % 3 == 0) {
-                        text = u"<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
+                        text = "<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
                     } else {
-                        text = u"<sym>metNote64thUp</sym> = 80";
+                        text = "<sym>metNote64thUp</sym> = 80";
                     }
                     break;
                 case 128:
                     if (f.numerator() % 3 == 0) {
-                        text = u"<sym>metNote64ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
+                        text = "<sym>metNote64ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 80";
                     } else {
-                        text = u"<sym>metNote128thUp</sym> = 80";
+                        text = "<sym>metNote128thUp</sym> = 80";
                     }
                     break;
                 default: break;

@@ -501,7 +501,7 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         apply_engraving_default(key.view(), number);
     }
 
-    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String(u"%1 Text").arg(String::from_std_string(family_))});
+    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String("%1 Text").arg(String::from_std_string(family_))});
 }
 
 void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &code) {

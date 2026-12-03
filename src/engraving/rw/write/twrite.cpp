@@ -516,9 +516,9 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
     }
     if (const auto *text = table.find(key, Pid::TEXT)) {
         if (const auto *value = text->value.string_value())
-            xml.write_xml(u"text", *value, true);
+            xml.write_xml("text", *value, true);
         else
-            xml.write_xml(u"text", text->value.value<String>(), true);
+            xml.write_xml("text", text->value.value<String>(), true);
     }
     xml.end_element();
 }
@@ -1407,7 +1407,7 @@ void TWrite::write_properties(const TextBase *item, XmlWriter &xml, WriteContext
     if (write_text) {
         String generated;
         const auto &text = item->xml_text(generated);
-        if (!item->is_dynamic() || Dynamic::dynamic_text(to_dynamic(item)->dynamic_type()) != text) xml.write_xml(u"text", text, true);
+        if (!item->is_dynamic() || Dynamic::dynamic_text(to_dynamic(item)->dynamic_type()) != text) xml.write_xml("text", text, true);
     }
 
     write_property(item, xml, Pid::TEXT_LINKED_TO_MASTER);
@@ -1714,8 +1714,8 @@ static void write_harmony_info(const HarmonyInfo *item, const Harmony *h, XmlWri
         // parser uses leading "=" as a hidden specifier for minor
         // this may or may not currently be incorporated into _textName
         String write_name = item->text_name();
-        if (item->parsed_chord() && item->parsed_chord()->name().starts_with(u'=') && !write_name.starts_with(u'=')) {
-            write_name = u"=" + write_name;
+        if (item->parsed_chord() && item->parsed_chord()->name().starts_with('=') && !write_name.starts_with('=')) {
+            write_name = "=" + write_name;
         }
         if (!write_name.is_empty()) {
             xml.tag("name", write_name);
@@ -2024,12 +2024,12 @@ void TWrite::write(const StaffLabel &item, XmlWriter &xml) {
 void TWrite::write_properties(const StaffLabel &item, XmlWriter &xml) {
     String long_name = item.long_name();
     if (!long_name.empty()) {
-        xml.write_xml(u"longName", long_name, true);
+        xml.write_xml("longName", long_name, true);
     }
 
     String short_name = item.short_name();
     if (!short_name.empty()) {
-        xml.write_xml(u"shortName", short_name, true);
+        xml.write_xml("shortName", short_name, true);
     }
 }
 
@@ -2044,7 +2044,7 @@ void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
 
     String transposition = item.transposition();
     if (!transposition.empty()) {
-        xml.write_xml(u"transposition", transposition, true);
+        xml.write_xml("transposition", transposition, true);
     }
 
     if (!item.show_transposition_long()) {
@@ -2072,11 +2072,11 @@ void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
     }
 
     if (!item.custom_name_long().empty()) {
-        xml.write_xml(u"customNameLong", item.custom_name_long());
+        xml.write_xml("customNameLong", item.custom_name_long());
     }
 
     if (!item.custom_name_short().empty()) {
-        xml.write_xml(u"customNameShort", item.custom_name_short());
+        xml.write_xml("customNameShort", item.custom_name_short());
     }
 
     if (!item.allow_group_name()) {
@@ -2084,11 +2084,11 @@ void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
     }
 
     if (!item.custom_name_long_group().empty()) {
-        xml.write_xml(u"customNameLongGroup", item.custom_name_long_group());
+        xml.write_xml("customNameLongGroup", item.custom_name_long_group());
     }
 
     if (!item.custom_name_short_group().empty()) {
-        xml.write_xml(u"customNameShortGroup", item.custom_name_short_group());
+        xml.write_xml("customNameShortGroup", item.custom_name_short_group());
     }
 
     if (item.use_custom_group_name()) {
@@ -2096,11 +2096,11 @@ void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
     }
 
     if (!item.custom_name_long_individual().empty()) {
-        xml.write_xml(u"customNameLongIndividual", item.custom_name_long_individual());
+        xml.write_xml("customNameLongIndividual", item.custom_name_long_individual());
     }
 
     if (!item.custom_name_short_individual().empty()) {
-        xml.write_xml(u"customNameShortIndividual", item.custom_name_short_individual());
+        xml.write_xml("customNameShortIndividual", item.custom_name_short_individual());
     }
 
     if (item.use_custom_individual_name()) {
@@ -2984,7 +2984,7 @@ void TWrite::write(const SoundFlag *item, XmlWriter &xml, WriteContext &) {
     write_property(item, xml, Pid::PLAY);
 
     if (!item->sound_presets().empty()) {
-        xml.tag("presets", item->sound_presets().join(u","));
+        xml.tag("presets", item->sound_presets().join(","));
     }
 
     if (!item->playing_technique().empty()) {
@@ -3170,16 +3170,16 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
             write_authored_property(item, number_key, xml, Pid::TEXT);
         } else {
             String text = item->number_type() == TupletNumberType::SHOW_NUMBER ?
-                              String(u"%1").arg(item->ratio().numerator()) :
-                              String(u"%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
+                              String("%1").arg(item->ratio().numerator()) :
+                              String("%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
             if (item->style().style_b(Sid::TUPLET_USE_SYMBOLS)) {
                 String symbols;
                 for (const muse::CodePointStep step : text.codepoints()) {
-                    symbols.append(u"<sym>tuplet");
+                    symbols.append("<sym>tuplet");
                     symbols.append(Char(step.cp));
-                    symbols.append(u"</sym>");
+                    symbols.append("</sym>");
                 }
-                text = symbols.replace(String(u":"), String(u"Colon"));
+                text = symbols.replace(String(":"), String("Colon"));
             }
             xml.tag_property(Pid::TEXT, text, PropertyValue());
         }

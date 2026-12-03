@@ -34,7 +34,7 @@ namespace mu::engraving {
 int ticks_beat(int n) {
     int m = (Constants::division * 4) / n;
     if ((Constants::division * 4) % n) {
-        ASSERT_X(String(u"Mscore: ticks_beat(): bad divisor %1").arg(n));
+        ASSERT_X(String("Mscore: ticks_beat(): bad divisor %1").arg(n));
     }
     return m;
 }
@@ -306,7 +306,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
         return;
     }
     auto e = upper_bound(t);
-    IF_ASSERT_FAILED_X(e != begin(), String(u"tickValue(0x%1) not found").arg(t)) {
+    IF_ASSERT_FAILED_X(e != begin(), String("tickValue(0x%1) not found").arg(t)) {
         *bar = 0;
         *beat = 0;
         *tick = 0;
@@ -338,7 +338,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
 String TimeSigMap::pos(int t) const {
     int bar, beat, tick;
     tick_values(t, &bar, &beat, &tick);
-    return String(u"%1:%2:%3").arg(bar + 1, beat, tick);
+    return String("%1:%2:%3").arg(bar + 1, beat, tick);
 }
 
 //---------------------------------------------------------

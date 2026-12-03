@@ -30,135 +30,135 @@ void GPDrumSetResolver::init_gp_drum() {
     add_drum(GPDrum(99, 2, 0));
     add_drum(GPDrum(102, 4, 0));
 
-    add_drum(GPDrum(0, 0, 0, u"rvs-cymb"));
+    add_drum(GPDrum(0, 0, 0, "rvs-cymb"));
 
-    add_drum(GPDrum(37, 0, 0, u"snr"));
-    add_drum(GPDrum(38, 1, 0, u"snr"));
+    add_drum(GPDrum(37, 0, 0, "snr"));
+    add_drum(GPDrum(38, 1, 0, "snr"));
 
-    add_drum(GPDrum(39, 0, 0, u"hclap"));
+    add_drum(GPDrum(39, 0, 0, "hclap"));
 
-    add_drum(GPDrum(87, 2, 1, u"latinoKit"));
-    add_drum(GPDrum(54, 3, 0, u"latinoKit"));
-    add_drum(GPDrum(54, 3, 1, u"latinoKit"));
-    add_drum(GPDrum(112, 3, 3, u"latinoKit"));
+    add_drum(GPDrum(87, 2, 1, "latinoKit"));
+    add_drum(GPDrum(54, 3, 0, "latinoKit"));
+    add_drum(GPDrum(54, 3, 1, "latinoKit"));
+    add_drum(GPDrum(112, 3, 3, "latinoKit"));
 
-    add_drum(GPDrum(58, 0, 0, u"vbrslp"));
+    add_drum(GPDrum(58, 0, 0, "vbrslp"));
 
-    add_drum(GPDrum(67, 0, 0, u"agogoKit"));
-    add_drum(GPDrum(68, 1, 0, u"agogoKit"));
+    add_drum(GPDrum(67, 0, 0, "agogoKit"));
+    add_drum(GPDrum(68, 1, 0, "agogoKit"));
 
-    add_drum(GPDrum(63, 4, 0, u"africaKit"));
-    add_drum(GPDrum(73, 2, 0, u"africaKit"));
-    add_drum(GPDrum(74, 2, 2, u"africaKit"));
-    add_drum(GPDrum(109, 3, 2, u"africaKit"));
-    add_drum(GPDrum(110, 4, 1, u"africaKit"));
+    add_drum(GPDrum(63, 4, 0, "africaKit"));
+    add_drum(GPDrum(73, 2, 0, "africaKit"));
+    add_drum(GPDrum(74, 2, 2, "africaKit"));
+    add_drum(GPDrum(109, 3, 2, "africaKit"));
+    add_drum(GPDrum(110, 4, 1, "africaKit"));
 
-    add_drum(GPDrum(62, 1, 2, u"cngKit"));
-    add_drum(GPDrum(63, 1, 0, u"cngKit"));
-    add_drum(GPDrum(64, 0, 0, u"cngKit"));
+    add_drum(GPDrum(62, 1, 2, "cngKit"));
+    add_drum(GPDrum(63, 1, 0, "cngKit"));
+    add_drum(GPDrum(64, 0, 0, "cngKit"));
 
-    add_drum(GPDrum(65, 0, 0, u"snthdrm"));
+    add_drum(GPDrum(65, 0, 0, "snthdrm"));
 
-    add_drum(GPDrum(65, 1, 0, u"tmblKit"));
-    add_drum(GPDrum(66, 0, 0, u"tmblKit"));
+    add_drum(GPDrum(65, 1, 0, "tmblKit"));
+    add_drum(GPDrum(66, 0, 0, "tmblKit"));
 
-    add_drum(GPDrum(65, 0, 0, u"mldctm"));
+    add_drum(GPDrum(65, 0, 0, "mldctm"));
 
-    add_drum(GPDrum(66, 0, 0, u"taiko"));
+    add_drum(GPDrum(66, 0, 0, "taiko"));
 
-    add_drum(GPDrum(69, 0, 0, u"cbs"));
-    add_drum(GPDrum(69, 0, 1, u"cbs"));
-    add_drum(GPDrum(117, 0, 2, u"cbs"));
+    add_drum(GPDrum(69, 0, 0, "cbs"));
+    add_drum(GPDrum(69, 0, 1, "cbs"));
+    add_drum(GPDrum(117, 0, 2, "cbs"));
 
-    add_drum(GPDrum(70, 0, 0, u"mrcs"));
+    add_drum(GPDrum(70, 0, 0, "mrcs"));
 
-    add_drum(GPDrum(71, 0, 0, u"whstlKit"));
-    add_drum(GPDrum(72, 1, 0, u"whstlKit"));
+    add_drum(GPDrum(71, 0, 0, "whstlKit"));
+    add_drum(GPDrum(72, 1, 0, "whstlKit"));
 
-    add_drum(GPDrum(73, 0, 0, u"guiro"));
-    add_drum(GPDrum(73, 0, 1, u"guiro"));
-    add_drum(GPDrum(74, 0, 2, u"guiro"));
+    add_drum(GPDrum(73, 0, 0, "guiro"));
+    add_drum(GPDrum(73, 0, 1, "guiro"));
+    add_drum(GPDrum(74, 0, 2, "guiro"));
 
-    add_drum(GPDrum(75, 0, 0, u"clvs"));
-    add_drum(GPDrum(75, 5, 0, u"clvs"));
+    add_drum(GPDrum(75, 0, 0, "clvs"));
+    add_drum(GPDrum(75, 5, 0, "clvs"));
 
-    add_drum(GPDrum(76, 0, 0, u"wdblckKit"));
-    add_drum(GPDrum(77, 1, 0, u"wdblckKit"));
+    add_drum(GPDrum(76, 0, 0, "wdblckKit"));
+    add_drum(GPDrum(77, 1, 0, "wdblckKit"));
 
-    add_drum(GPDrum(78, 0, 0, u"cuicaKit"));
-    add_drum(GPDrum(79, 1, 0, u"cuicaKit"));
+    add_drum(GPDrum(78, 0, 0, "cuicaKit"));
+    add_drum(GPDrum(79, 1, 0, "cuicaKit"));
 
-    add_drum(GPDrum(80, 0, 1, u"trngl"));
-    add_drum(GPDrum(81, 0, 0, u"trngl"));
+    add_drum(GPDrum(80, 0, 1, "trngl"));
+    add_drum(GPDrum(81, 0, 0, "trngl"));
 
-    add_drum(GPDrum(82, 0, 0, u"shkr"));
-    add_drum(GPDrum(82, 0, 1, u"shkr"));
+    add_drum(GPDrum(82, 0, 0, "shkr"));
+    add_drum(GPDrum(82, 0, 1, "shkr"));
 
-    add_drum(GPDrum(83, 0, 0, u"jngl-bell"));
+    add_drum(GPDrum(83, 0, 0, "jngl-bell"));
 
-    add_drum(GPDrum(84, 0, 0, u"bell-tree"));
-    add_drum(GPDrum(123, 0, 2, u"bell-tree"));
+    add_drum(GPDrum(84, 0, 0, "bell-tree"));
+    add_drum(GPDrum(123, 0, 2, "bell-tree"));
 
-    add_drum(GPDrum(85, 0, 0, u"cstnt"));
+    add_drum(GPDrum(85, 0, 0, "cstnt"));
 
-    add_drum(GPDrum(86, 0, 1, u"surdo"));
-    add_drum(GPDrum(86, 0, 0, u"surdo"));
+    add_drum(GPDrum(86, 0, 1, "surdo"));
+    add_drum(GPDrum(86, 0, 0, "surdo"));
 
-    add_drum(GPDrum(102, 0, 0, u"cowbell"));
+    add_drum(GPDrum(102, 0, 0, "cowbell"));
 
-    add_drum(GPDrum(51, 0, 0, u"sambaKit"));
-    add_drum(GPDrum(93, 0, 1, u"sambaKit"));
-    add_drum(GPDrum(53, 0, 2, u"sambaKit"));
-    add_drum(GPDrum(102, 1, 0, u"sambaKit"));
-    add_drum(GPDrum(56, 2, 0, u"sambaKit"));
-    add_drum(GPDrum(99, 3, 0, u"sambaKit"));
-    add_drum(GPDrum(99, 3, 0, u"sambaKit"));
-    add_drum(GPDrum(77, 4, 0, u"sambaKit"));
-    add_drum(GPDrum(76, 5, 0, u"sambaKit"));
-    add_drum(GPDrum(66, 6, 0, u"sambaKit"));
-    add_drum(GPDrum(65, 7, 0, u"sambaKit"));
+    add_drum(GPDrum(51, 0, 0, "sambaKit"));
+    add_drum(GPDrum(93, 0, 1, "sambaKit"));
+    add_drum(GPDrum(53, 0, 2, "sambaKit"));
+    add_drum(GPDrum(102, 1, 0, "sambaKit"));
+    add_drum(GPDrum(56, 2, 0, "sambaKit"));
+    add_drum(GPDrum(99, 3, 0, "sambaKit"));
+    add_drum(GPDrum(99, 3, 0, "sambaKit"));
+    add_drum(GPDrum(77, 4, 0, "sambaKit"));
+    add_drum(GPDrum(76, 5, 0, "sambaKit"));
+    add_drum(GPDrum(66, 6, 0, "sambaKit"));
+    add_drum(GPDrum(65, 7, 0, "sambaKit"));
 
-    add_drum(GPDrum(61, 0, 0, u"bngKit"));
-    add_drum(GPDrum(106, 0, 2, u"bngKit"));
-    add_drum(GPDrum(107, 0, 1, u"bngKit"));
-    add_drum(GPDrum(60, 1, 0, u"bngKit"));
-    add_drum(GPDrum(104, 1, 2, u"bngKit"));
-    add_drum(GPDrum(105, 1, 1, u"bngKit"));
-    add_drum(GPDrum(108, 2, 1, u"bngKit"));
-    add_drum(GPDrum(64, 2, 0, u"bngKit"));
-    add_drum(GPDrum(109, 2, 2, u"bngKit"));
-    add_drum(GPDrum(63, 3, 0, u"bngKit"));
-    add_drum(GPDrum(110, 3, 1, u"bngKit"));
-    add_drum(GPDrum(62, 3, 2, u"bngKit"));
+    add_drum(GPDrum(61, 0, 0, "bngKit"));
+    add_drum(GPDrum(106, 0, 2, "bngKit"));
+    add_drum(GPDrum(107, 0, 1, "bngKit"));
+    add_drum(GPDrum(60, 1, 0, "bngKit"));
+    add_drum(GPDrum(104, 1, 2, "bngKit"));
+    add_drum(GPDrum(105, 1, 1, "bngKit"));
+    add_drum(GPDrum(108, 2, 1, "bngKit"));
+    add_drum(GPDrum(64, 2, 0, "bngKit"));
+    add_drum(GPDrum(109, 2, 2, "bngKit"));
+    add_drum(GPDrum(63, 3, 0, "bngKit"));
+    add_drum(GPDrum(110, 3, 1, "bngKit"));
+    add_drum(GPDrum(62, 3, 2, "bngKit"));
 
-    add_drum(GPDrum(61, 0, 0, u"conbon"));
-    add_drum(GPDrum(106, 0, 2, u"conbon"));
-    add_drum(GPDrum(107, 0, 1, u"conbon"));
-    add_drum(GPDrum(60, 1, 0, u"conbon"));
-    add_drum(GPDrum(104, 1, 2, u"conbon"));
-    add_drum(GPDrum(105, 1, 1, u"conbon"));
-    add_drum(GPDrum(108, 2, 1, u"conbon"));
-    add_drum(GPDrum(64, 2, 0, u"conbon"));
-    add_drum(GPDrum(109, 2, 2, u"conbon"));
-    add_drum(GPDrum(63, 3, 0, u"conbon"));
-    add_drum(GPDrum(110, 3, 1, u"conbon"));
-    add_drum(GPDrum(62, 3, 2, u"conbon"));
+    add_drum(GPDrum(61, 0, 0, "conbon"));
+    add_drum(GPDrum(106, 0, 2, "conbon"));
+    add_drum(GPDrum(107, 0, 1, "conbon"));
+    add_drum(GPDrum(60, 1, 0, "conbon"));
+    add_drum(GPDrum(104, 1, 2, "conbon"));
+    add_drum(GPDrum(105, 1, 1, "conbon"));
+    add_drum(GPDrum(108, 2, 1, "conbon"));
+    add_drum(GPDrum(64, 2, 0, "conbon"));
+    add_drum(GPDrum(109, 2, 2, "conbon"));
+    add_drum(GPDrum(63, 3, 0, "conbon"));
+    add_drum(GPDrum(110, 3, 1, "conbon"));
+    add_drum(GPDrum(62, 3, 2, "conbon"));
 
-    add_drum(GPDrum(108, 0, 1, u"cngKit"));
-    add_drum(GPDrum(109, 0, 2, u"cngKit"));
-    add_drum(GPDrum(110, 1, 1, u"cngKit"));
-    add_drum(GPDrum(111, 0, 2, u"tmbrn"));
-    add_drum(GPDrum(112, 0, 3, u"tmbrn"));
+    add_drum(GPDrum(108, 0, 1, "cngKit"));
+    add_drum(GPDrum(109, 0, 2, "cngKit"));
+    add_drum(GPDrum(110, 1, 1, "cngKit"));
+    add_drum(GPDrum(111, 0, 2, "tmbrn"));
+    add_drum(GPDrum(112, 0, 3, "tmbrn"));
 
-    add_drum(GPDrum(113, 0, 4, u"tmbrn"));
-    add_drum(GPDrum(54, 0, 0, u"tmbrn"));
+    add_drum(GPDrum(113, 0, 4, "tmbrn"));
+    add_drum(GPDrum(54, 0, 0, "tmbrn"));
 
-    add_drum(GPDrum(114, 0, 0, u"ptt"));
-    add_drum(GPDrum(115, 0, 0, u"grcss"));
-    add_drum(GPDrum(118, 0, 2, u"mrcs"));
+    add_drum(GPDrum(114, 0, 0, "ptt"));
+    add_drum(GPDrum(115, 0, 0, "grcss"));
+    add_drum(GPDrum(118, 0, 2, "mrcs"));
 
-    add_drum(GPDrum(119, 0, 0, u"2Mrcs"));
-    add_drum(GPDrum(122, 0, 2, u"shkr"));
+    add_drum(GPDrum(119, 0, 0, "2Mrcs"));
+    add_drum(GPDrum(122, 0, 2, "shkr"));
 }
 
 int32_t GPDrumSetResolver::pitch(int32_t element, int32_t variation, const muse::String &name) const {

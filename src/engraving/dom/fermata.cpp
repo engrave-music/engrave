@@ -112,8 +112,8 @@ bool Fermata::set_property(Pid property_id, const PropertyValue &v) {
             if (p != placement()) {
                 String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
                 bool up = place_above();
-                if (s.ends_with(up ? u"Above" : u"Below")) {
-                    String s2 = s.left(s.size() - 5) + (up ? u"Below" : u"Above");
+                if (s.ends_with(up ? "Above" : "Below")) {
+                    String s2 = s.left(s.size() - 5) + (up ? "Below" : "Above");
                     sym_id_ = SymNames::sym_id_by_name(s2);
                 }
                 set_placement(p);

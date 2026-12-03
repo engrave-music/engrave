@@ -2,7 +2,9 @@
 #pragma once
 
 #include <cstddef>
-#include <string_view>
+
+#include <loia/limits.h>
+#include <loia/utf8.h>
 
 namespace muse::textscan {
 
@@ -14,28 +16,27 @@ constexpr bool is_lower(char32_t c) noexcept { return c >= U'a' && c <= U'z'; }
 
 constexpr bool is_space(char32_t c) noexcept { return c == U' ' || (c >= U'\t' && c <= U'\r'); }
 
-constexpr bool is_musicxml_space(char32_t c) noexcept { return is_space(c) || c == U'\u00A0'; }
+constexpr bool is_musicxml_space(char32_t c) noexcept { return is_space(c) || c == U'\u00A0' || c == U'\u3000'; }
 
 constexpr bool is_line_break(char32_t c) noexcept { return c == U'\n' || c == U'\r' || c == U'\u2028' || c == U'\u2029'; }
 
 constexpr bool is_word(char32_t c) noexcept { return is_digit(c) || is_upper(c) || is_lower(c) || c == U'_'; }
 
-constexpr char16_t ascii_lower(char16_t c) noexcept { return is_upper(c) ? static_cast<char16_t>(c + (u'a' - u'A')) : c; }
+constexpr char ascii_lower(char c) noexcept { return is_upper(c) ? static_cast<char>(c + ('a' - 'A')) : c; }
 
-constexpr size_t consume_musicxml_space(std::u16string_view text) noexcept {
-    return !text.empty() && is_musicxml_space(text.front()) ? 1 : 0;
+constexpr size_t consume_musicxml_space(loia::StrView text) noexcept {
+    const auto step = loia::utf8::decode_next(text);
+    return is_musicxml_space(step.cp) ? step.len : 0;
 }
 
-constexpr size_t find_line_break(std::u16string_view text) noexcept {
-    for (size_t i = 0; i < text.size(); ++i) {
-        if (is_line_break(text[i])) {
-            return i;
-        }
+constexpr size_t find_line_break(loia::StrView text) noexcept {
+    for (const auto step : loia::utf8::codepoints(text)) {
+        if (is_line_break(step.cp)) return step.pos;
     }
-    return std::u16string_view::npos;
+    return loia::max_value<size_t>();
 }
 
-constexpr bool starts_with_ignore_case(std::u16string_view text, std::u16string_view prefix) {
+constexpr bool starts_with_ignore_case(loia::StrView text, loia::StrView prefix) noexcept {
     if (text.size() < prefix.size()) {
         return false;
     }
@@ -47,14 +48,14 @@ constexpr bool starts_with_ignore_case(std::u16string_view text, std::u16string_
     return true;
 }
 
-constexpr std::u16string_view trim_ascii_start(std::u16string_view text) {
+constexpr loia::StrView trim_ascii_start(loia::StrView text) {
     while (!text.empty() && is_space(text.front())) {
         text.remove_prefix(1);
     }
     return text;
 }
 
-constexpr size_t digit_count(std::u16string_view text) {
+constexpr size_t digit_count(loia::StrView text) {
     size_t i = 0;
     while (i < text.size() && is_digit(text[i])) {
         ++i;

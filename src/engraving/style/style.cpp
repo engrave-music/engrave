@@ -182,7 +182,7 @@ bool MStyle::read_properties(XmlReader &e) {
                     set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesFormat::NAME_IN_TRANSP_NUM));
                     break;
                 case PType::AUTO_ON_OFF: set(idx, TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO)); break;
-                default: ASSERT_X(u"unhandled type " + String::number(int(type)));
+                default: ASSERT_X("unhandled type " + String::number(int(type)));
             }
             return true;
         }
@@ -224,10 +224,10 @@ bool MStyle::read_style_val_compat(XmlReader &e) {
 //---------------------------------------------------------
 
 bool MStyle::read_text_style_val_compat(XmlReader &e) {
-    static const std::array<std::pair<String, FontStyle>, 4> style_names_endings{{{u"FontBold", FontStyle::BOLD},
-                                                                                  {u"FontItalic", FontStyle::ITALIC},
-                                                                                  {u"FontUnderline", FontStyle::UNDERLINE},
-                                                                                  {u"FontStrike", FontStyle::STRIKE}}};
+    static const std::array<std::pair<String, FontStyle>, 4> style_names_endings{{{"FontBold", FontStyle::BOLD},
+                                                                                  {"FontItalic", FontStyle::ITALIC},
+                                                                                  {"FontUnderline", FontStyle::UNDERLINE},
+                                                                                  {"FontStrike", FontStyle::STRIKE}}};
 
     const String tag = String::from_ascii(e.name().ascii());
     FontStyle read_font_style = FontStyle::NORMAL;
@@ -243,7 +243,7 @@ bool MStyle::read_text_style_val_compat(XmlReader &e) {
         return false;
     }
 
-    const String new_font_style_name = type_name + u"FontStyle";
+    const String new_font_style_name = type_name + "FontStyle";
     const Sid sid = MStyle::style_idx(new_font_style_name);
     if (sid == Sid::NOSTYLE) {
         LOGW() << "readFontStyleValCompat: couldn't read text readFontStyle value:" << tag;
@@ -343,7 +343,7 @@ bool MStyle::read(IODevice *device, [[maybe_unused]] bool ign) {
     XmlReader e(device);
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            const String version_tag = e.attribute("version").remove(u'.');
+            const String version_tag = e.attribute("version").remove('.');
             const int msc_version = version_tag.to_int();
             while (e.read_next_start_element()) {
                 if (e.name() == "Style") {
@@ -588,7 +588,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         } else if (tag == "chordDescriptionFile"sv && msc_version < 460) {
             AsciiStringView val = e.read_ascii_text();
             if (val == "chords_std.xml") {
-                set(Sid::CHORD_DESCRIPTION_FILE, String(u"chords_legacy.xml"));
+                set(Sid::CHORD_DESCRIPTION_FILE, String("chords_legacy.xml"));
             } else {
                 set(Sid::CHORD_DESCRIPTION_FILE, String::from_ascii(val.ascii()));
             }
@@ -626,7 +626,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
             bool all_staves = e.read_bool();
             set(Sid::MEASURE_NUMBER_PLACEMENT_MODE,
                 all_staves ? MeasureNumberPlacement::ON_ALL_STAVES : MeasureNumberPlacement::ABOVE_SYSTEM);
-        } else if (String s_tag = String::from_ascii(tag.data()); msc_version < 470 && s_tag.contains(u"FrameRound")) {
+        } else if (String s_tag = String::from_ascii(tag.data()); msc_version < 470 && s_tag.contains("FrameRound")) {
             auto i = std::find_if(StyleDef::style_values.begin(), StyleDef::style_values.end(),
                                   [&](const StyleDef::StyleValue &s) { return s.xml_name == tag; });
             if (i != StyleDef::style_values.end()) {

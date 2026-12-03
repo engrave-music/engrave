@@ -105,7 +105,7 @@ void GuitarPro5::read_info() {
     poet = read_delphi_string();
     String copyright = read_delphi_string();
     if (!copyright.is_empty()) {
-        score->set_meta_tag(u"copyright", copyright);
+        score->set_meta_tag("copyright", copyright);
     }
 
     read_delphi_string(); // transcriber
@@ -802,12 +802,12 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                     }
 
                     String &lyrics_in_index = gp_lyrics.lyrics[index];
-                    if (lyrics_in_index[0] != u'-') {
+                    if (lyrics_in_index[0] != '-') {
                         Lyrics *lyr = mu::engraving::Factory::create_lyrics(cr);
 
                         String text;
-                        size_t pos = lyrics_in_index.index_of(u'-', gp_lyrics.lyric_pos[index]);
-                        size_t pos2 = lyrics_in_index.index_of(u'\n', gp_lyrics.lyric_pos[index]);
+                        size_t pos = lyrics_in_index.index_of('-', gp_lyrics.lyric_pos[index]);
+                        size_t pos2 = lyrics_in_index.index_of('\n', gp_lyrics.lyric_pos[index]);
                         if (pos2 < pos) {
                             pos = pos2;
                         }
@@ -1390,27 +1390,27 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
         // if there is a valid left hand fingering
         if (left_finger < 5) {
             if (left_finger == 0) {
-                finger = u"T";
+                finger = "T";
             } else if (left_finger == 1) {
-                finger = u"1";
+                finger = "1";
             } else if (left_finger == 2) {
-                finger = u"2";
+                finger = "2";
             } else if (left_finger == 3) {
-                finger = u"3";
+                finger = "3";
             } else if (left_finger == 4) {
-                finger = u"4";
+                finger = "4";
             }
         } else {
             if (right_finger == 0) {
-                finger = u"T";
+                finger = "T";
             } else if (right_finger == 1) {
-                finger = u"I";
+                finger = "I";
             } else if (right_finger == 2) {
-                finger = u"M";
+                finger = "M";
             } else if (right_finger == 3) {
-                finger = u"A";
+                finger = "A";
             } else if (right_finger == 4) {
-                finger = u"O";
+                finger = "O";
             }
         }
         fi->set_plain_text(finger);

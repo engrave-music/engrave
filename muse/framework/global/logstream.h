@@ -36,7 +36,6 @@ struct Stream {
     Stream &operator<<(char);
     Stream &operator<<(short);
     Stream &operator<<(unsigned short);
-    Stream &operator<<(char16_t);
     Stream &operator<<(char32_t);
     Stream &operator<<(int);
     Stream &operator<<(unsigned int);

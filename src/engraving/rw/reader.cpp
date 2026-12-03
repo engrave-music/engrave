@@ -135,17 +135,17 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             score->engraving_font_ =
                 score->engraving_fonts()->font_by_name(score->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_std_string());
         } else if (tag == "copyright" || tag == "rights") {
-            score->set_meta_tag(u"copyright", Text::read_xml_text(e, score));
+            score->set_meta_tag("copyright", Text::read_xml_text(e, score));
         } else if (tag == "movement-number") {
-            score->set_meta_tag(u"movementNumber", e.read_text());
+            score->set_meta_tag("movementNumber", e.read_text());
         } else if (tag == "movement-title") {
-            score->set_meta_tag(u"movementTitle", e.read_text());
+            score->set_meta_tag("movementTitle", e.read_text());
         } else if (tag == "work-number") {
-            score->set_meta_tag(u"workNumber", e.read_text());
+            score->set_meta_tag("workNumber", e.read_text());
         } else if (tag == "work-title") {
-            score->set_meta_tag(u"workTitle", e.read_text());
+            score->set_meta_tag("workTitle", e.read_text());
         } else if (tag == "source") {
-            score->set_meta_tag(u"source", e.read_text());
+            score->set_meta_tag("source", e.read_text());
         } else if (tag == "metaTag") {
             String name = e.attribute("name");
             score->set_meta_tag(name, e.read_text());
@@ -257,7 +257,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
             LOGE() << e.error_string();
         } else {
-            LOGE() << String(u"XML read error at byte offset %1: %2").arg(e.byte_offset()).arg(String::from_ascii(e.name().ascii()));
+            LOGE() << String("XML read error at byte offset %1: %2").arg(e.byte_offset()).arg(String::from_ascii(e.name().ascii()));
         }
         return false;
     }

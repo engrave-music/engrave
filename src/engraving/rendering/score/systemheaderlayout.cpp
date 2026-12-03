@@ -1044,7 +1044,7 @@ String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrumen
     if (transposition.empty()) {
         String result = instr_name;
         if (!number.empty()) {
-            result += u" " + number;
+            result += " " + number;
         }
         return result;
     }
@@ -1054,10 +1054,10 @@ String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrumen
 
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
-            return instr_name + u" " + in + u" " + transposition + (number.empty() ? String() : u" " + number);
+            return instr_name + " " + in + " " + transposition + (number.empty() ? String() : " " + number);
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
-            return instr_name + (number.empty() ? String() : u" " + number) + u" " + in + u" " + transposition;
-        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + u" " + instr_name + (number.empty() ? String() : u" " + number);
+            return instr_name + (number.empty() ? String() : " " + number) + " " + in + " " + transposition;
+        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name + (number.empty() ? String() : " " + number);
         default: {
             String result =
                 style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT);
@@ -1095,9 +1095,9 @@ String SystemHeaderLayout::formatted_group_name(System *system, Part *part, cons
     String in = TranslatableString("notation", "in").translated();
 
     switch (name_format) {
-        case InstrumentNamesFormat::NAME_IN_TRANSP_NUM: return instr_name + u" " + in + u" " + transposition;
-        case InstrumentNamesFormat::NAME_NUM_IN_TRANSP: return instr_name + u" " + in + u" " + transposition;
-        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + u" " + instr_name;
+        case InstrumentNamesFormat::NAME_IN_TRANSP_NUM: return instr_name + " " + in + " " + transposition;
+        case InstrumentNamesFormat::NAME_NUM_IN_TRANSP: return instr_name + " " + in + " " + transposition;
+        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name;
         default: {
             String result =
                 style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT);
@@ -1236,35 +1236,35 @@ String SystemHeaderLayout::format_shared_voice_label(const std::vector<const Ins
                 result += '.';
             }
 
-            result += u"–" + String::number(cur_number);
+            result += "–" + String::number(cur_number);
         } else {
             result += String::number(start_number);
         }
     }
 
     if (!result.is_empty() && put_trailing_dot) {
-        result += u".";
+        result += ".";
     }
 
     return result;
 }
 
 String &SystemHeaderLayout::resolve_tokens(String &str, const String &name, const String &transposition, const String &number) {
-    static const String name_value = u"$name";
-    static const String transp = u"$transposition";
-    static const String number_value = u"$number";
+    static const String name_value = "$name";
+    static const String transp = "$transposition";
+    static const String number_value = "$number";
 
     str.replace(name_value, name);
     str.replace(transp, transposition);
 
     if (!number.empty()) {
         str.replace(number_value, number);
-    } else if (str.contains(u" $number")) {
-        str.remove(u" $number");
-    } else if (str.contains(u"$number ")) {
-        str.remove(u"$number ");
-    } else if (str.contains(u"$number")) {
-        str.remove(u"$number");
+    } else if (str.contains(" $number")) {
+        str.remove(" $number");
+    } else if (str.contains("$number ")) {
+        str.remove("$number ");
+    } else if (str.contains("$number")) {
+        str.remove("$number");
     }
 
     return str;

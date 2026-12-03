@@ -34,7 +34,7 @@ static const ElementStyle triplet_feel_style{{Sid::SUB_TITLE_FONT_SIZE, Pid::FON
 
 static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
     const loia::Pair<TripletFeelType, String> vals[] = {
-        {TripletFeelType::TRIPLET_8TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::TRIPLET_8TH, String("%1textBlackNoteShortStem%2"
                                               "%1textCont8thBeamShortStem%2"
                                               "%1textBlackNoteFrac8thShortStem%2"
                                               " = "
@@ -44,7 +44,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                               "%1note8thUp%2"
                                               "%1textTupletBracketEndShortStem%2")},
 
-        {TripletFeelType::TRIPLET_16TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::TRIPLET_16TH, String("%1textBlackNoteShortStem%2"
                                                "%1textCont16thBeamShortStem%2"
                                                "%1textBlackNoteFrac16thShortStem%2"
                                                " = "
@@ -55,7 +55,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                                "%1textBlackNoteFrac16thShortStem%2"
                                                "%1textTupletBracketEndShortStem%2")},
 
-        {TripletFeelType::DOTTED_8TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::DOTTED_8TH, String("%1textBlackNoteShortStem%2"
                                              "%1textCont8thBeamShortStem%2"
                                              "%1textBlackNoteFrac8thShortStem%2"
                                              " = "
@@ -65,7 +65,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                              "%1textCont8thBeamShortStem%2"
                                              "%1textBlackNoteFrac16thShortStem%2")},
 
-        {TripletFeelType::DOTTED_16TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::DOTTED_16TH, String("%1textBlackNoteShortStem%2"
                                               "%1textCont16thBeamShortStem%2"
                                               "%1textBlackNoteFrac16thShortStem%2"
                                               " = "
@@ -75,7 +75,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                               "%1textCont16thBeamLongStem%2"
                                               "%1textBlackNoteFrac32ndLongStem%2")},
 
-        {TripletFeelType::SCOTTISH_8TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::SCOTTISH_8TH, String("%1textBlackNoteShortStem%2"
                                                "%1textCont8thBeamShortStem%2"
                                                "%1textBlackNoteFrac8thShortStem%2"
                                                " = "
@@ -84,7 +84,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                                "%1textBlackNoteFrac8thShortStem%2"
                                                "%1textAugmentationDot%2")},
 
-        {TripletFeelType::SCOTTISH_16TH, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::SCOTTISH_16TH, String("%1textBlackNoteShortStem%2"
                                                 "%1textCont16thBeamShortStem%2"
                                                 "%1textBlackNoteFrac16thShortStem%2"
                                                 " = "
@@ -93,7 +93,7 @@ static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
                                                 "%1textBlackNoteFrac16thLongStem%2"
                                                 "%1textAugmentationDot%2")},
 
-        {TripletFeelType::NONE, String(u"%1textBlackNoteShortStem%2"
+        {TripletFeelType::NONE, String("%1textBlackNoteShortStem%2"
                                        "%1textCont8thBeamShortStem%2"
                                        "%1textBlackNoteFrac8thShortStem%2"
                                        " = "
@@ -151,7 +151,7 @@ void TripletFeel::set_triplet_property() {
     }
 
     if (auto it = ::mu::engraving::tuplet_symbols.find(triplet_feel_type_); it != ::mu::engraving::tuplet_symbols.end()) {
-        set_xml_text(it->second.arg(String(u"<sym>staffPosLower3</sym><sym>"), String(u"</sym>")));
+        set_xml_text(it->second.arg(String("<sym>staffPosLower3</sym><sym>"), String("</sym>")));
     }
 }
 

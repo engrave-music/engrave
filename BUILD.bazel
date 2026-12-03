@@ -63,7 +63,6 @@ cc_library(
     defines = ENGINE_PLATFORM_DEFINES,
     implementation_deps = [
         "@pugixml",
-        "@utfcpp",
     ],
     includes = [
         ".",

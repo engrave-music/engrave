@@ -43,7 +43,7 @@ struct DisplayBuilder {
                     tpc2_function(tpc, source_key, acc, note);
                 }
                 if (note.empty()) break;
-                ChordSymbol symbol = list->symbol(u"note" + note);
+                ChordSymbol symbol = list->symbol("note" + note);
                 if (!symbol.is_valid()) symbol = list->symbol(note);
                 text(symbol.is_valid() ? symbol.value : note, symbol.is_valid() ? symbol.font_idx : 0);
                 break;
@@ -62,7 +62,7 @@ struct DisplayBuilder {
                     for (const auto &child : token.render_list) action(child);
                     break;
                 }
-                String context = tpc == Tpc::TPC_B_B && spelling == NoteSpellingType::GERMAN ? u"german_B" : u"accidental";
+                String context = tpc == Tpc::TPC_B_B && spelling == NoteSpellingType::GERMAN ? "german_B" : "accidental";
                 ChordSymbol symbol = list->symbol(context + acc);
                 if (!symbol.is_valid()) symbol = list->symbol(acc);
                 text(symbol.is_valid() ? symbol.value : note, symbol.is_valid() ? symbol.font_idx : 0);
@@ -106,7 +106,7 @@ struct DisplayBuilder {
         if (tpc_is_valid(bass)) {
             const auto &commands = style.style_b(Sid::CHORD_BASS_NOTE_STAGGER) ? list->render_list_bass_offset : list->render_list_bass;
             const String name = info->text_name();
-            const bool is69 = name.contains(u"69") || name.contains(u"6,9") || name.contains(u"6/9");
+            const bool is69 = name.contains("69") || name.contains("6,9") || name.contains("6/9");
             const bool modifier_stack = stacked && info->parsed_chord() && info->parsed_chord()->modifier_list().size() > 1;
             if (modifier_stack || is69)
                 render({std::make_shared<RenderActionMove>(0.05, 0.0)}, bass, spelling, bass_case, harmony.bass_scale());
@@ -169,10 +169,10 @@ String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_ke
                 (action.kind == DisplayAction::Kind::SET && std::static_pointer_cast<RenderActionSet>(action.command)->render_text()))
                 name += action.text;
             else if (action.kind == DisplayAction::Kind::PAREN)
-                name += std::static_pointer_cast<RenderActionParen>(action.command)->direction() == DirectionH::LEFT ? u"(" : u")";
+                name += std::static_pointer_cast<RenderActionParen>(action.command)->direction() == DirectionH::LEFT ? "(" : ")";
         }
     }
-    name.replace(u"\uE87C", u"/");
+    name.replace("\uE87C", "/");
     if (output) *output = std::move(groups);
     return name;
 }

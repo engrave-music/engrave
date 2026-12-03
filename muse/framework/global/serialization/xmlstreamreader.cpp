@@ -46,7 +46,7 @@ XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>())
     if (device->is_readable()) {
         if (const uint8_t *bytes = device->read_data()) {
             const size_t end = device->size();
-            set_data(std::string_view(reinterpret_cast<const char *>(bytes + device->pos()), end - device->pos()));
+            set_data(loia::StrView(reinterpret_cast<const char *>(bytes + device->pos()), end - device->pos()));
             device->seek(end);
             return;
         }
@@ -57,13 +57,13 @@ XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>())
 
 XmlStreamReader::XmlStreamReader(const ByteArray &data) : xml_(loia::make_box<Xml>()) { set_data(data); }
 
-XmlStreamReader::XmlStreamReader(std::string_view data) : XmlStreamReader() { set_data(data); }
+XmlStreamReader::XmlStreamReader(loia::StrView data) : XmlStreamReader() { set_data(data); }
 
 XmlStreamReader::~XmlStreamReader() = default;
 
-void XmlStreamReader::set_data(const ByteArray &data) { set_data(std::string_view(data.const_char(), data.size())); }
+void XmlStreamReader::set_data(const ByteArray &data) { set_data(loia::StrView(data.const_char(), data.size())); }
 
-void XmlStreamReader::set_data(std::string_view input_data) {
+void XmlStreamReader::set_data(loia::StrView input_data) {
 
     xml_->doc.reset();
     xml_->custom_err.clear();
@@ -72,7 +72,7 @@ void XmlStreamReader::set_data(std::string_view input_data) {
     if (input_data.size() < 4) {
         xml_->result = pugi::xml_parse_result{}; // zero it
         xml_->result.status = pugi::status_no_document_element;
-        xml_->custom_err = String(u"empty document");
+        xml_->custom_err = String("empty document");
         LOGE() << xml_->custom_err;
         return;
     }
@@ -81,26 +81,22 @@ void XmlStreamReader::set_data(std::string_view input_data) {
     if (enc == UtfCodec::Encoding::UNKNOWN) {
         xml_->result = pugi::xml_parse_result{};
         xml_->result.status = pugi::status_internal_error;
-        xml_->custom_err = String(u"unknown encoding");
+        xml_->custom_err = String("unknown encoding");
         LOGE() << xml_->custom_err;
         return;
     }
 
-    ByteArray converted;
-    std::string_view data = input_data;
-    if (enc == UtfCodec::Encoding::UTF_16LE) {
-        String u16 = String::from_utf16_le(ByteArray(input_data.data(), input_data.size()));
-        converted = u16.to_utf8();
-        data = std::string_view(converted.const_char(), converted.size());
-    } else if (enc == UtfCodec::Encoding::UTF_16BE) {
-        String u16 = String::from_utf16_be(ByteArray(input_data.data(), input_data.size()));
-        converted = u16.to_utf8();
-        data = std::string_view(converted.const_char(), converted.size());
+    loia::String converted;
+    loia::StrView data = input_data;
+    if (enc == UtfCodec::Encoding::UTF_16LE || enc == UtfCodec::Encoding::UTF_16BE) {
+        converted = enc == UtfCodec::Encoding::UTF_16LE ? UtfCodec::utf16le_to_utf8(input_data) : UtfCodec::utf16be_to_utf8(input_data);
+        data = converted.view();
     }
 
     // pugi needs explicit flags to surface declaration/doctype/comments as nodes
     unsigned flags = pugi::parse_default | pugi::parse_declaration | pugi::parse_doctype | pugi::parse_comments;
-    xml_->result = xml_->doc.load_buffer(data.data(), data.size(), flags);
+    xml_->result = xml_->doc.load_buffer(data.data(), data.size(), flags,
+                                         enc == UtfCodec::Encoding::UTF_8 ? pugi::encoding_auto : pugi::encoding_utf8);
 
     if (xml_->result.status == pugi::status_ok) {
         token_ = TokenType::NO_TOKEN;
@@ -280,14 +276,12 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
         // Build name/value:
         // - DO NOT remove "SYSTEM"/"PUBLIC" from the name
         // - Trim whitespace
-        std::string name_token(name_begin, static_cast<size_t>(name_end - name_begin));
-        String name = String::from_utf8(name_token.c_str()).trimmed();
+        String name = String::from_utf8(loia::StrView(name_begin, name_end - name_begin)).trimmed();
 
-        std::string value_token(value_begin, static_cast<size_t>(value_end - value_begin));
-        String value = String::from_utf8(value_token.c_str());
+        String value = String::from_utf8(loia::StrView(value_begin, value_end - value_begin));
 
         if (!name.empty()) {
-            entities_[u'&' + name + u';'] = value;
+            entities_['&' + name + ';'] = value;
         } else {
             LOGW() << "Ignoring malformed ENTITY: " << node_value;
         }

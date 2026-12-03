@@ -98,7 +98,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
                 ExcerptData data;
-                data.file_name = String(u"%1_%2").arg(String::number(excerpt_index), escape_file_name(excerpt->name()));
+                data.file_name = String("%1_%2").arg(String::number(excerpt_index), escape_file_name(excerpt->name()));
 
                 EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
                 part_score->style().write(&style_buf, transaction_snapshot);

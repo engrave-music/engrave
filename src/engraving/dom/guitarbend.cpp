@@ -467,14 +467,14 @@ int GuitarBend::tot_bend_amount_including_preceding_bends() const {
 
 void GuitarBend::compute_bend_text() {
     if (is_slack()) {
-        mutldata()->set_bend_digit(String(u"slack"));
+        mutldata()->set_bend_digit(String("slack"));
         return;
     }
 
     if (bend_type() == GuitarBendType::PRE_DIVE || bend_type() == GuitarBendType::PRE_BEND) {
         GuitarBend *prev_bend = find_preceding_bend();
         if (prev_bend && prev_bend->hold_line()) {
-            mutldata()->set_bend_digit(u"");
+            mutldata()->set_bend_digit("");
             return;
         }
     }
@@ -492,14 +492,14 @@ void GuitarBend::compute_bend_text() {
 
     if (is_dive()) {
         if (quarters > 0) {
-            string.insert(0, u"+");
+            string.insert(0, "+");
         } else if (quarters < 0 && fulls == 0) {
-            string.insert(0, u"-");
+            string.insert(0, "-");
         }
     }
 
-    if (string == u"1" && style().style_b(Sid::GUITAR_BEND_USE_FULL)) {
-        string = String(u"full");
+    if (string == "1" && style().style_b(Sid::GUITAR_BEND_USE_FULL)) {
+        string = String("full");
     }
 
     mutldata()->set_bend_digit(string);

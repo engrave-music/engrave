@@ -65,7 +65,7 @@ void ReadChordListHook::validate() {
 
     String new_chord_description_file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);
     if (new_chord_description_file != old_chord_description_file_) {
-        if (!new_chord_description_file.starts_with(u"chords_") &&
+        if (!new_chord_description_file.starts_with("chords_") &&
             style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::STANDARD) {
             // should not normally happen,
             // but treat as "old" (114) score just in case

@@ -1004,10 +1004,7 @@ SymId SymNames::sym_id_by_name(const AsciiStringView &name, SymId def) {
     return it != canonical_index.end() && symbol_names[*it] == key ? static_cast<SymId>(*it) : def;
 }
 
-SymId SymNames::sym_id_by_name(const String &name, SymId def) {
-    const ByteArray ascii = name.to_ascii();
-    return sym_id_by_name(AsciiStringView(ascii.const_char()), def);
-}
+SymId SymNames::sym_id_by_name(const String &name, SymId def) { return sym_id_by_name(AsciiStringView(name.data(), name.size()), def); }
 
 SymId SymNames::sym_id_by_old_name(const AsciiStringView &old_name) {
     const auto key = static_cast<std::string_view>(old_name);

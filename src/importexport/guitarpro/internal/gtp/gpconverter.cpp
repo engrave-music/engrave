@@ -69,18 +69,18 @@ static mu::engraving::JumpType jump_type(const String &type_string) {
     static const auto types = [] {
         using Map = loia::HashMap<String, JumpType>;
         const Map::value_type entries[] = {
-            {u"DaCapo", JumpType::DC},
-            {u"DaSegno", JumpType::DS},
-            {u"DaCapoAlFine", JumpType::DC_AL_FINE},
-            {u"DaCapoAlCoda", JumpType::DC_AL_CODA},
-            {u"DaCapoAlDoubleCoda", JumpType::DC_AL_DBLCODA},
-            {u"DaSegnoAlCoda", JumpType::DS_AL_CODA},
-            {u"DaSegnoAlDoubleCoda", JumpType::DS_AL_DBLCODA},
-            {u"DaSegnoAlFine", JumpType::DS_AL_FINE},
-            {u"DaSegnoSegno", JumpType::DSS},
-            {u"DaSegnoSegnoAlCoda", JumpType::DSS_AL_CODA},
-            {u"DaSegnoSegnoAlDoubleCoda", JumpType::DSS_AL_DBLCODA},
-            {u"DaSegnoSegnoAlFine", JumpType::DSS_AL_FINE},
+            {"DaCapo", JumpType::DC},
+            {"DaSegno", JumpType::DS},
+            {"DaCapoAlFine", JumpType::DC_AL_FINE},
+            {"DaCapoAlCoda", JumpType::DC_AL_CODA},
+            {"DaCapoAlDoubleCoda", JumpType::DC_AL_DBLCODA},
+            {"DaSegnoAlCoda", JumpType::DS_AL_CODA},
+            {"DaSegnoAlDoubleCoda", JumpType::DS_AL_DBLCODA},
+            {"DaSegnoAlFine", JumpType::DS_AL_FINE},
+            {"DaSegnoSegno", JumpType::DSS},
+            {"DaSegnoSegnoAlCoda", JumpType::DSS_AL_CODA},
+            {"DaSegnoSegnoAlDoubleCoda", JumpType::DSS_AL_DBLCODA},
+            {"DaSegnoSegnoAlFine", JumpType::DSS_AL_FINE},
         };
         return Map::from_span(entries);
     }();
@@ -98,13 +98,13 @@ static mu::engraving::MarkerType marker_type(const String &type_string) {
     static const auto types = [] {
         using Map = loia::HashMap<String, MarkerType>;
         const Map::value_type entries[] = {
-            {u"Segno", MarkerType::SEGNO},
-            {u"SegnoSegno", MarkerType::VARSEGNO},
-            {u"Coda", MarkerType::CODA},
-            {u"DoubleCoda", MarkerType::VARCODA},
-            {u"Fine", MarkerType::FINE},
-            {u"DaCoda", MarkerType::DA_CODA},
-            {u"DaDoubleCoda", MarkerType::DA_DBLCODA},
+            {"Segno", MarkerType::SEGNO},
+            {"SegnoSegno", MarkerType::VARSEGNO},
+            {"Coda", MarkerType::CODA},
+            {"DoubleCoda", MarkerType::VARCODA},
+            {"Fine", MarkerType::FINE},
+            {"DaCoda", MarkerType::DA_CODA},
+            {"DaDoubleCoda", MarkerType::DA_DBLCODA},
         };
         return Map::from_span(entries);
     }();
@@ -812,9 +812,9 @@ void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
     for (const auto &end : m_b->alternate_ending()) {
         volta->endings().push_back(end);
         if (str.is_empty()) {
-            str += String(u"%1").arg(end);
+            str += String("%1").arg(end);
         } else {
-            str += String(u"-%1").arg(end);
+            str += String("-%1").arg(end);
         }
     }
     volta->set_text(str);
@@ -1016,13 +1016,13 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
         }
         if (!gpscore->artist().is_empty()) {
             if (!str.is_empty()) {
-                str.append(u'\n');
+                str.append('\n');
             }
             str.append(gpscore->artist());
         }
         if (!gpscore->album().is_empty()) {
             if (!str.is_empty()) {
-                str.append(u'\n');
+                str.append('\n');
             }
             str.append(gpscore->album());
         }
@@ -1316,7 +1316,7 @@ void GPConverter::add_continuous_slide_hammer_on() {
             gl->set_tick(start_tick);
             gl->set_tick2(end_note->chord()->tick());
             gl->set_end_element(end_note);
-            gl->set_text(u"");
+            gl->set_text("");
             gl->set_glissando_type(GlissandoType::STRAIGHT);
             gl->set_glissando_shift(slide.second == SlideHammerOn::SLIDE);
             gl->set_glissando_style(start_note->part()->instrument(start_tick)->glissando_style());
@@ -1454,7 +1454,7 @@ void GPConverter::add_tempo_map() {
             TempoText *tt = Factory::create_tempo_text(segment);
             tt->set_tempo((double) real_temp / 60);
             String &label_text = temp_it->second.text;
-            String tempo_text = String(u"<sym>metNoteQuarterUp</sym> = %1").arg(round(real_temp));
+            String tempo_text = String("<sym>metNoteQuarterUp</sym> = %1").arg(round(real_temp));
 
             if (!label_text.is_empty()) {
                 tempo_text.prepend(label_text.append(Char(' ')));
@@ -1471,15 +1471,15 @@ void GPConverter::add_tempo_map() {
 
                 if (real_temp > previous_tempo) {
                     tempo_change_type = GradualTempoChangeType::ACCELERANDO;
-                    tempo_change_text = u"accel.";
+                    tempo_change_text = "accel.";
                 } else {
                     tempo_change_type = GradualTempoChangeType::RALLENTANDO;
-                    tempo_change_text = u"rall.";
+                    tempo_change_text = "rall.";
                 }
 
                 last_gradual_tempo_change->set_tempo_change_type(tempo_change_type);
                 last_gradual_tempo_change->set_begin_text(tempo_change_text);
-                last_gradual_tempo_change->set_continue_text(String(u"(%1)").arg(tempo_change_text));
+                last_gradual_tempo_change->set_continue_text(String("(%1)").arg(tempo_change_text));
                 score_value->add_element(last_gradual_tempo_change);
                 last_gradual_tempo_change = nullptr;
             }
@@ -1703,8 +1703,8 @@ void GPConverter::add_fingering(const GPNote *gpnote, Note *note) {
     }
 
     auto score_finger = [](const String &str) {
-        if (str == u"Open") {
-            return String(u'O');
+        if (str == "Open") {
+            return String('O');
         }
         return str;
     };
@@ -2097,23 +2097,23 @@ void GPConverter::add_dynamic(const GPBeat *gpb, ChordRest *cr) {
 
     auto convert_dynamic = [](GPBeat::DynamicType t) {
         if (t == GPBeat::DynamicType::FFF) {
-            return u"fff";
+            return "fff";
         } else if (t == GPBeat::DynamicType::FF) {
-            return u"ff";
+            return "ff";
         } else if (t == GPBeat::DynamicType::FF) {
-            return u"ff";
+            return "ff";
         } else if (t == GPBeat::DynamicType::F) {
-            return u"f";
+            return "f";
         } else if (t == GPBeat::DynamicType::MF) {
-            return u"mf";
+            return "mf";
         } else if (t == GPBeat::DynamicType::MP) {
-            return u"mp";
+            return "mp";
         } else if (t == GPBeat::DynamicType::P) {
-            return u"p";
+            return "p";
         } else if (t == GPBeat::DynamicType::PP) {
-            return u"pp";
+            return "pp";
         }
-        return u"ppp";
+        return "ppp";
     };
 
     Dynamic *dynamic = Factory::create_dynamic(cr->segment());
@@ -2468,7 +2468,7 @@ void GPConverter::add_timer(const GPBeat *beat, ChordRest *cr) {
     int minutes = time / 60;
     int seconds = time % 60;
     StaffText *st = Factory::create_staff_text(cr->segment());
-    st->set_plain_text(String::number(minutes) + u':' + (seconds < 10 ? u'0' + String::number(seconds) : String::number(seconds)));
+    st->set_plain_text(String::number(minutes) + ':' + (seconds < 10 ? '0' + String::number(seconds) : String::number(seconds)));
     st->set_track(cr->track());
     cr->segment()->add(st);
 }

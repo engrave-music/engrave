@@ -63,23 +63,23 @@ int VoiceDesc::preferred_staff() const {
 }
 
 String VoiceDesc::to_string() const {
-    String res = u"[";
+    String res = "[";
     for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-        res += String(u" %1").arg(chord_rests_[i]);
+        res += String(" %1").arg(chord_rests_[i]);
     }
-    res += String(u" ] overlaps %1").arg(overlaps_);
+    res += String(" ] overlaps %1").arg(overlaps_);
     if (overlaps_) {
-        res += u" staffAlloc [";
+        res += " staffAlloc [";
         for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-            res += String(u" %1").arg(staff_alloc_[i]);
+            res += String(" %1").arg(staff_alloc_[i]);
         }
-        res += u" ] voices [";
+        res += " ] voices [";
         for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-            res += String(u" %1").arg(voices_[i]);
+            res += String(" %1").arg(voices_[i]);
         }
-        res += u" ]";
+        res += " ]";
     } else {
-        res += String(u" staff %1 voice %2").arg(staff_ + 1).arg(voice_ + 1);
+        res += String(" staff %1 voice %2").arg(staff_ + 1).arg(voice_ + 1);
     }
     return res;
 }

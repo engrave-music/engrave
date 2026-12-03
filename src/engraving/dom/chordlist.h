@@ -130,7 +130,7 @@ struct RenderAction {
 
     virtual RenderActionType action_type() const = 0;
 
-    virtual void print() const { print(action_type(), u""); }
+    virtual void print() const { print(action_type(), ""); }
 
     virtual ~RenderAction() {}
 
@@ -505,7 +505,7 @@ public:
     const ChordStylePreset &chord_preset() const { return chord_preset_; }
 
     void configure_auto_adjust(double emag = 1.0, double eadjust = 0.0, double mmag = 1.0, double madjust = 0.0, double stackedmmag = 0.0,
-                               bool stack_modifiers = false, bool exclude_mods_h_align = false, String symbol_font = u"",
+                               bool stack_modifiers = false, bool exclude_mods_h_align = false, String symbol_font = "",
                                const ChordStylePreset &preset = ChordStylePreset::STANDARD);
     double position(const StringList &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
                     size_t nmodifiers) const;
@@ -544,7 +544,7 @@ private:
     double nmag_ = 1.0, nadjust_ = 0.0; // adjust values are measured in percentage
     double emag_ = 1.0, eadjust_ = 0.0; // (which is then applied to the height of the font)
     double mmag_ = 1.0, madjust_ = 0.0, stackedmmag_ = 0.0;
-    String symbol_text_font_ = u"";
+    String symbol_text_font_ = "";
 
     bool custom_chord_list_ = false; // if true, chordlist will be saved as part of score
 };

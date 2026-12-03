@@ -47,7 +47,7 @@ static void change_chord_style(Score *score) {
     score->chord_list()->configure_auto_adjust(emag, eadjust, mmag, madjust, stackedmmag, mstack_modifiers, mexclude_mods_h_align,
                                                msymbol_font, preset);
     if (score->style().style_b(Sid::CHORDS_XML_FILE)) {
-        score->chord_list()->read(u"chords.xml");
+        score->chord_list()->read("chords.xml");
     }
     score->chord_list()->read(style.style_st(Sid::CHORD_DESCRIPTION_FILE));
     score->chord_list()->set_custom_chord_list(style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::CUSTOM);

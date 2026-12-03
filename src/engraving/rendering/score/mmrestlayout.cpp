@@ -683,7 +683,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     String s;
     if (m->mm_rest_count() > 1) {
         // middle char is an en dash (not em)
-        s = String(u"%1–%2").arg(m->measure_number() + 1).arg(m->measure_number() + m->mm_rest_count());
+        s = String("%1–%2").arg(m->measure_number() + 1).arg(m->measure_number() + m->mm_rest_count());
     } else {
         // If the minimum range to create a mmrest is set to 1,
         // then simply show the measure number as there is no range

@@ -127,9 +127,9 @@ PropertyValue Marker::property_default(Pid property_id) const {
 String Marker::symbol_string() const {
     // Returns the coda/segno symbol if present
     const static std::array repeat_symbol_names{
-        String(u"<sym>coda</sym>"),          String(u"<sym>codaSquare</sym>"),    String(u"<sym>codaJapanes</sym>"),
-        String(u"<sym>segno</sym>"),         String(u"<sym>segnoSerpent1</sym>"), String(u"<sym>segnoSerpent2</sym>"),
-        String(u"<sym>segnoJapanese</sym>"),
+        String("<sym>coda</sym>"),          String("<sym>codaSquare</sym>"),    String("<sym>codaJapanes</sym>"),
+        String("<sym>segno</sym>"),         String("<sym>segnoSerpent1</sym>"), String("<sym>segnoSerpent2</sym>"),
+        String("<sym>segnoJapanese</sym>"),
     };
 
     for (const String &sym : repeat_symbol_names) {

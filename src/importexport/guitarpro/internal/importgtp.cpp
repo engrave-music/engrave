@@ -508,7 +508,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
         case 11: tuplet->set_ratio(Fraction(11, 8)); break;
         case 12: tuplet->set_ratio(Fraction(12, 8)); break;
         case 13: tuplet->set_ratio(Fraction(13, 8)); break;
-        default: ASSERT_X(String(u"unsupported tuplet %d\n").arg(tuple));
+        default: ASSERT_X(String("unsupported tuplet %d\n").arg(tuple));
     }
 }
 
@@ -518,7 +518,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
 
 void GuitarPro::add_dynamic(Note *note, int d) {
     // guitar pro only allows their users to go from ppp to fff
-    static const std::array<String, 9> map_dyn{u"f", u"ppp", u"pp", u"p", u"mp", u"mf", u"f", u"ff", u"fff"};
+    static const std::array<String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
     if (d < 0 || static_cast<size_t>(d) >= map_dyn.size()) {
         return;
     }
@@ -556,7 +556,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
         // we have volta information - set up a volta
         mu::engraving::Volta *volta = new mu::engraving::Volta(score->dummy());
         volta->endings().clear();
-        String volta_text_string = u"";
+        String volta_text_string = "";
         // initialise count to 1 as the first bit processed with represent first time volta
         int count = 0;
         int binary_number = 0;
@@ -570,7 +570,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                         if (volta_text_string.empty()) {
                             volta_text_string += String::number(count);
                         } else {
-                            volta_text_string += u',' + String::number(count);
+                            volta_text_string += ',' + String::number(count);
                         }
                         // add the decimal number to the endings field of voltas as well as the text
                         volta->endings().push_back(count);
@@ -589,7 +589,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                             if (volta_text_string.empty()) {
                                 volta_text_string = String::number(volta_sequence);
                             } else {
-                                volta_text_string += u',' + String::number(volta_sequence);
+                                volta_text_string += ',' + String::number(volta_sequence);
                             }
                             volta->endings().push_back(volta_sequence);
                             volta_sequence++;
@@ -660,9 +660,9 @@ void GuitarPro::read_lyrics() {
     gp_lyrics.beat_counter_value = 0;
 
     String lyrics = read_word_pascal_string();
-    lyrics.replace(u'\n', u' ');
-    lyrics.replace(u'\r', u' ');
-    auto sl = lyrics.split(u' ', KEEP_EMPTY_PARTS);
+    lyrics.replace('\n', ' ');
+    lyrics.replace('\r', ' ');
+    auto sl = lyrics.split(' ', KEEP_EMPTY_PARTS);
     for (auto &str : sl) {
         gp_lyrics.lyrics.push_back(str);
     }
@@ -700,7 +700,7 @@ void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unuse
                 s->set_end_element(end_note);
                 s->set_tick2(chord->segment()->tick());
                 s->set_track2(end_note->track());
-                s->set_text(u"");
+                s->set_text("");
                 s->set_glissando_type(GlissandoType::STRAIGHT);
                 s->set_glissando_shift(sl == ::mu::iex::guitarpro::GuitarPro::shift_slide);
                 s->set_glissando_style(s->part()->instrument(s->tick())->glissando_style());
@@ -1231,7 +1231,7 @@ void GuitarPro::set_tempo(int new_tempo, Measure *measure) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = Factory::create_tempo_text(segment);
         tt->set_tempo(BeatsPerSecond::from_bpm(new_tempo));
-        tt->set_xml_text(String(u"<sym>metNoteQuarterUp</sym> = %1").arg(new_tempo));
+        tt->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(new_tempo));
         tt->set_track(0);
         segment->add(tt);
         tempo = new_tempo;
@@ -1354,7 +1354,7 @@ bool GuitarPro2::read(IODevice *io) {
     composer = read_delphi_string();
     String copyright = read_delphi_string();
     if (!copyright.is_empty()) {
-        score->set_meta_tag(u"copyright", copyright);
+        score->set_meta_tag("copyright", copyright);
     }
 
     read_delphi_string(); // transcriber
@@ -2060,7 +2060,7 @@ bool GuitarPro3::read(IODevice *io) {
     String copyright = read_delphi_string();
 
     if (!copyright.is_empty()) {
-        score->set_meta_tag(u"copyright", copyright);
+        score->set_meta_tag("copyright", copyright);
     }
 
     read_delphi_string(); // transcriber
@@ -2771,13 +2771,13 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
         }
         if (!gp->artist.is_empty()) {
             if (!str.is_empty()) {
-                str.append(u'\n');
+                str.append('\n');
             }
             str.append(gp->artist);
         }
         if (!gp->album.is_empty()) {
             if (!str.is_empty()) {
-                str.append(u'\n');
+                str.append('\n');
             }
             str.append(gp->album);
         }
@@ -2863,9 +2863,9 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
             }
             ss[l] = 0;
             String s = String::from_utf8(ss);
-            if (s.starts_with(u"FICHIER GUITAR PRO ")) {
+            if (s.starts_with("FICHIER GUITAR PRO ")) {
                 s = s.mid(20);
-            } else if (s.starts_with(u"FICHIER GUITARE PRO ")) {
+            } else if (s.starts_with("FICHIER GUITARE PRO ")) {
                 s = s.mid(21);
             } else {
                 LOGD("unknown gtp format <%s>", ss);

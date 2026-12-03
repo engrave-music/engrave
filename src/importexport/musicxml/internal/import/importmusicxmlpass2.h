@@ -238,7 +238,7 @@ struct InferredPercInstr {
     InferredPercInstr(int pitch, engraving::track_idx_t track, engraving::String name, engraving::Fraction tick)
         : pitch(pitch), track(track), name(name), tick(tick) {}
 
-    InferredPercInstr() : pitch(-1), track(muse::nidx), name(u""), tick(engraving::Fraction(0, -1)) {}
+    InferredPercInstr() : pitch(-1), track(muse::nidx), name(""), tick(engraving::Fraction(0, -1)) {}
 };
 
 typedef std::vector<InferredPercInstr> InferredPercList;
@@ -338,15 +338,15 @@ private:
 //---------------------------------------------------------
 
 struct DelayedArpeggio {
-    muse::String arpeggio_type_ = u"";
+    muse::String arpeggio_type_ = "";
     int arpeggio_no_ = 0;
 
     DelayedArpeggio(muse::String arp_type, int no) : arpeggio_type_(arp_type), arpeggio_no_(no) {}
 
-    DelayedArpeggio() : arpeggio_type_(muse::String(u"")), arpeggio_no_(0) {}
+    DelayedArpeggio() : arpeggio_type_(muse::String("")), arpeggio_no_(0) {}
 
     void clear() {
-        arpeggio_type_ = u"";
+        arpeggio_type_ = "";
         arpeggio_no_ = 0;
     }
 };

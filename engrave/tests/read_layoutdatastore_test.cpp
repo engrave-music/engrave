@@ -551,8 +551,8 @@ TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooter
     master.style().set(Sid::FOOTER_FIRST_PAGE, true);
     master.style().set(Sid::HEADER_ODD_EVEN, false);
     master.style().set(Sid::FOOTER_ODD_EVEN, false);
-    master.style().set(Sid::ODD_HEADER_C, muse::String(u"Header"));
-    master.style().set(Sid::ODD_FOOTER_C, muse::String(u"Footer"));
+    master.style().set(Sid::ODD_HEADER_C, muse::String("Header"));
+    master.style().set(Sid::ODD_FOOTER_C, muse::String("Footer"));
     master.set_layout_all();
     master.ensure_layout();
 
@@ -572,7 +572,7 @@ TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooter
     shape.add(muse::RectF(1, 1, 1, 1), header);
     shape.add(muse::RectF(2, 2, 1, 1), footer);
 
-    const auto empty_macro = muse::String(u"$:missingHeaderFooterTag:");
+    const auto empty_macro = muse::String("$:missingHeaderFooterTag:");
     master.style().set(Sid::ODD_HEADER_C, empty_macro);
     master.style().set(Sid::ODD_FOOTER_C, empty_macro);
     auto &store = master.renderer()->layout_data_store(master);

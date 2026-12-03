@@ -741,10 +741,10 @@ void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<Mid
                 MidiChord &midi_chord = chords.event(tied_tuplet.chord);
 
 #ifndef NDEBUG
-                muse::String message = u"Tied tuplet and tied chord have different voices, "
+                muse::String message = "Tied tuplet and tied chord have different voices, "
                                        "tuplet voice = ";
-                message += muse::String::number(tied_tuplet.voice) + u", chord voice = ";
-                message += muse::String::number(midi_chord.voice) + u", bar number (from 1) = ";
+                message += muse::String::number(tied_tuplet.voice) + ", chord voice = ";
+                message += muse::String::number(midi_chord.voice) + ", bar number (from 1) = ";
                 message += muse::String::number(midi_chord.bar_index + 1);
                 assert(tied_tuplet.voice == midi_chord.voice);
 #endif

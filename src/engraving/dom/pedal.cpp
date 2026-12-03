@@ -79,8 +79,8 @@ static const ElementStyle pedal_style{
     {Sid::PEDAL_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH},
 };
 
-const String Pedal::pedal_symbol = u"<sym>keyboardPedalPed</sym>";
-const String Pedal::star_symbol = u"<sym>keyboardPedalUp</sym>";
+const String Pedal::pedal_symbol = "<sym>keyboardPedalPed</sym>";
+const String Pedal::star_symbol = "<sym>keyboardPedalUp</sym>";
 
 PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());

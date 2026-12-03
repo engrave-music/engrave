@@ -270,7 +270,7 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::BEGIN_FONT_FACE: set_begin_font_family(v.value<String>()); break;
         case Pid::BEGIN_FONT_SIZE:
             if (v.to_real() <= 0) {
-                ASSERT_X(String(u"font size is %1").arg(v.to_real()));
+                ASSERT_X(String("font size is %1").arg(v.to_real()));
             }
             set_begin_font_size(v.to_real());
             break;
@@ -346,7 +346,7 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::FONT_SIZE: {
             const double size(v.to_real());
             if (size <= 0) {
-                ASSERT_X(String(u"font size is %1").arg(size));
+                ASSERT_X(String("font size is %1").arg(size));
             }
             set_begin_font_size(size);
             set_continue_font_size(size);

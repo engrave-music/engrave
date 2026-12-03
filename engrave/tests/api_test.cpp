@@ -865,10 +865,10 @@ TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
     {
         const music::EngineContext context(std::string(g_resources.data(), g_resources.size()));
         Painter painter(cr.get(), context.assets().cairo_fonts(), 72);
-        Font font(u"Edwin", Font::Type::TEXT);
+        Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
         painter.set_font(font);
-        painter.draw_text(muse::PointF(4, 20), muse::String(u"A"));
+        painter.draw_text(muse::PointF(4, 20), muse::String("A"));
     }
     cairo_text_extents_t extent{};
     cairo_text_extents(cr.get(), "W", &extent);

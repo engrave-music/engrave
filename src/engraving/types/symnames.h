@@ -30,6 +30,9 @@ struct SymNames {
 
     static SymId sym_id_by_name(const muse::AsciiStringView &name, SymId def = SymId::NO_SYM);
     static SymId sym_id_by_name(const muse::String &name, SymId def = SymId::NO_SYM);
+
+    static SymId sym_id_by_name(const char *name, SymId def = SymId::NO_SYM) { return sym_id_by_name(muse::AsciiStringView(name), def); }
+
     static SymId sym_id_by_old_name(const muse::AsciiStringView &old_name);
 };
 } // namespace mu::engraving

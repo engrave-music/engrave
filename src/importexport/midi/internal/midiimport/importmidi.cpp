@@ -354,7 +354,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
             }
             measure->add(text);
         } break;
-        case META_COPYRIGHT: cs->set_meta_tag(u"copyright", muse::String::from_utf8(reinterpret_cast<const char *>(mm.edata()))); break;
+        case META_COPYRIGHT: cs->set_meta_tag("copyright", muse::String::from_utf8(reinterpret_cast<const char *>(mm.edata()))); break;
         case META_TIME_SIGNATURE: break; // added earlier
         case META_PORT_CHANGE: staff->part()->set_midi_channel(-1, (int) data[0]); break;
         default:

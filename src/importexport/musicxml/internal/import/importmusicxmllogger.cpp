@@ -35,7 +35,7 @@ namespace mu::iex::musicxml {
 static String xml_location(const muse::XmlStreamReader *xmlreader) {
     String loc;
     if (xmlreader) {
-        loc = String(u" at byte offset %1").arg(size_t(xmlreader->byte_offset()));
+        loc = String(" at byte offset %1").arg(size_t(xmlreader->byte_offset()));
     }
     return loc;
 }
@@ -46,14 +46,14 @@ static String xml_location(const muse::XmlStreamReader *xmlreader) {
 static void to_xml_log(MusicXmlLogger::Level level, const String &text, const XmlStreamReader *xmlreader) {
     String str;
     switch (level) {
-        case MusicXmlLogger::Level::MXML_TRACE: str = u"Trace"; break;
-        case MusicXmlLogger::Level::MXML_INFO: str = u"Info"; break;
-        case MusicXmlLogger::Level::MXML_ERROR: str = u"Error"; break;
-        default: str = u"Unknown"; break;
+        case MusicXmlLogger::Level::MXML_TRACE: str = "Trace"; break;
+        case MusicXmlLogger::Level::MXML_INFO: str = "Info"; break;
+        case MusicXmlLogger::Level::MXML_ERROR: str = "Error"; break;
+        default: str = "Unknown"; break;
     }
 
     str += xml_location(xmlreader);
-    str += u": ";
+    str += ": ";
     str += text;
 
     LOGD() << str;

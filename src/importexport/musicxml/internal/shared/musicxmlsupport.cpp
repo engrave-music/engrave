@@ -49,17 +49,17 @@ String strip_formatting_tags(const String &text) {
     const auto view = text.view();
     String result;
     size_t copied = 0;
-    size_t opening = view.find(u'<');
-    while (opening != view.npos) {
-        const size_t end = view.find_first_of(u">\r\n", opening + 1);
-        if (end == view.npos) {
+    auto opening = view.find('<');
+    while (opening) {
+        const auto end = view.find_first_of(">\r\n", *opening + 1);
+        if (!end) {
             break;
         }
-        if (view[end] == u'>') {
-            result += text.mid(copied, opening - copied);
-            copied = end + 1;
+        if (view[*end] == '>') {
+            result += text.mid(copied, *opening - copied);
+            copied = *end + 1;
         }
-        opening = view.find(u'<', end + 1);
+        opening = view.find('<', *end + 1);
     }
     if (copied == 0) {
         return text;
@@ -73,7 +73,7 @@ String strip_formatting_tags(const String &text) {
 //---------------------------------------------------------
 
 String error_string_with_location(int64_t byte_offset, const String &error) {
-    return muse::mtrc("iex_musicxml", "byte offset %1:").arg(byte_offset) + u" " + error;
+    return muse::mtrc("iex_musicxml", "byte offset %1:").arg(byte_offset) + " " + error;
 }
 
 //---------------------------------------------------------
@@ -108,7 +108,7 @@ muse::String check_at_end_element(const muse::XmlStreamReader &e, const muse::St
 int MusicXmlSupport::string_to_int(const String &s, bool *ok) {
     int res = 0;
     String str = s;
-    if (s.ends_with(u".0")) {
+    if (s.ends_with(".0")) {
         str = s.left(s.size() - 2);
     }
     res = str.to_int(ok);
@@ -124,33 +124,33 @@ int MusicXmlSupport::string_to_int(const String &s, bool *ok) {
  */
 
 Fraction MusicXmlSupport::note_type_to_fraction(const String &type) {
-    if (type == u"1024th") {
+    if (type == "1024th") {
         return Fraction(1, 1024);
-    } else if (type == u"512th") {
+    } else if (type == "512th") {
         return Fraction(1, 512);
-    } else if (type == u"256th") {
+    } else if (type == "256th") {
         return Fraction(1, 256);
-    } else if (type == u"128th") {
+    } else if (type == "128th") {
         return Fraction(1, 128);
-    } else if (type == u"64th") {
+    } else if (type == "64th") {
         return Fraction(1, 64);
-    } else if (type == u"32nd") {
+    } else if (type == "32nd") {
         return Fraction(1, 32);
-    } else if (type == u"16th") {
+    } else if (type == "16th") {
         return Fraction(1, 16);
-    } else if (type == u"eighth") {
+    } else if (type == "eighth") {
         return Fraction(1, 8);
-    } else if (type == u"quarter") {
+    } else if (type == "quarter") {
         return Fraction(1, 4);
-    } else if (type == u"half") {
+    } else if (type == "half") {
         return Fraction(1, 2);
-    } else if (type == u"whole") {
+    } else if (type == "whole") {
         return Fraction(1, 1);
-    } else if (type == u"breve") {
+    } else if (type == "breve") {
         return Fraction(2, 1);
-    } else if (type == u"long") {
+    } else if (type == "long") {
         return Fraction(4, 1);
-    } else if (type == u"maxima") {
+    } else if (type == "maxima") {
         return Fraction(8, 1);
     } else {
         return Fraction(0, 0);
@@ -192,54 +192,54 @@ Fraction MusicXmlSupport::calculate_fraction(const String &type, int dots, int n
 String acc_sym_id2_music_xml_string(const SymId id) {
     String s;
     switch (id) {
-        case SymId::ACCIDENTAL_SHARP: s = u"sharp"; break;
-        case SymId::ACCIDENTAL_NATURAL: s = u"natural"; break;
-        case SymId::ACCIDENTAL_FLAT: s = u"flat"; break;
-        case SymId::ACCIDENTAL_DOUBLE_SHARP: s = u"double-sharp"; break;
-        case SymId::ACCIDENTAL_SHARP_SHARP: s = u"sharp-sharp"; break;
+        case SymId::ACCIDENTAL_SHARP: s = "sharp"; break;
+        case SymId::ACCIDENTAL_NATURAL: s = "natural"; break;
+        case SymId::ACCIDENTAL_FLAT: s = "flat"; break;
+        case SymId::ACCIDENTAL_DOUBLE_SHARP: s = "double-sharp"; break;
+        case SymId::ACCIDENTAL_SHARP_SHARP: s = "sharp-sharp"; break;
         //case SymId::accidentalDoubleFlat:            s = u"double-flat"; break; // doesn't exist in MusicXML, but see below
-        case SymId::ACCIDENTAL_DOUBLE_FLAT: s = u"flat-flat"; break;
-        case SymId::ACCIDENTAL_NATURAL_SHARP: s = u"natural-sharp"; break;
-        case SymId::ACCIDENTAL_NATURAL_FLAT: s = u"natural-flat"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN: s = u"quarter-flat"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN: s = u"quarter-sharp"; break;
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN: s = u"three-quarters-flat"; break;
+        case SymId::ACCIDENTAL_DOUBLE_FLAT: s = "flat-flat"; break;
+        case SymId::ACCIDENTAL_NATURAL_SHARP: s = "natural-sharp"; break;
+        case SymId::ACCIDENTAL_NATURAL_FLAT: s = "natural-flat"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN: s = "quarter-flat"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN: s = "quarter-sharp"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN: s = "three-quarters-flat"; break;
         //case SymId::noSym:                                     s = u"three-quarters-flat";  break; // AccidentalType::FLAT_FLAT_SLASH, MuseScore 1?
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN: s = u"three-quarters-sharp"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN: s = u"sharp-down"; break;
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP: s = u"sharp-up"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN: s = u"natural-down"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP: s = u"natural-up"; break;
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN: s = u"flat-down"; break;
-        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP: s = u"flat-up"; break;
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN: s = u"double-sharp-down"; break;
-        case SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP: s = u"double-sharp-up"; break;
-        case SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN: s = u"flat-flat-down"; break;
-        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP: s = u"flat-flat-up"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN: s = "three-quarters-sharp"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN: s = "sharp-down"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP: s = "sharp-up"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN: s = "natural-down"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP: s = "natural-up"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN: s = "flat-down"; break;
+        case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP: s = "flat-up"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN: s = "double-sharp-down"; break;
+        case SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP: s = "double-sharp-up"; break;
+        case SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN: s = "flat-flat-down"; break;
+        case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP: s = "flat-flat-up"; break;
 
-        case SymId::ACCIDENTAL_ARROW_DOWN: s = u"arrow-down"; break;
-        case SymId::ACCIDENTAL_ARROW_UP: s = u"arrow-up"; break;
+        case SymId::ACCIDENTAL_ARROW_DOWN: s = "arrow-down"; break;
+        case SymId::ACCIDENTAL_ARROW_UP: s = "arrow-up"; break;
 
-        case SymId::ACCIDENTAL_TRIPLE_SHARP: s = u"triple-sharp"; break;
-        case SymId::ACCIDENTAL_TRIPLE_FLAT: s = u"triple-flat"; break;
+        case SymId::ACCIDENTAL_TRIPLE_SHARP: s = "triple-sharp"; break;
+        case SymId::ACCIDENTAL_TRIPLE_FLAT: s = "triple-flat"; break;
 
-        case SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP: s = u"slash-quarter-sharp"; break;
-        case SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP: s = u"slash-sharp"; break;
-        case SymId::ACCIDENTAL_BAKIYE_FLAT: s = u"slash-flat"; break;
-        case SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT: s = u"double-slash-flat"; break;
+        case SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP: s = "slash-quarter-sharp"; break;
+        case SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP: s = "slash-sharp"; break;
+        case SymId::ACCIDENTAL_BAKIYE_FLAT: s = "slash-flat"; break;
+        case SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT: s = "double-slash-flat"; break;
 
-        case SymId::ACCIDENTAL1_COMMA_SHARP: s = u"sharp-1"; break;
-        case SymId::ACCIDENTAL2_COMMA_SHARP: s = u"sharp-2"; break;
-        case SymId::ACCIDENTAL3_COMMA_SHARP: s = u"sharp-3"; break;
-        case SymId::ACCIDENTAL5_COMMA_SHARP: s = u"sharp-5"; break;
-        case SymId::ACCIDENTAL1_COMMA_FLAT: s = u"flat-1"; break;
-        case SymId::ACCIDENTAL2_COMMA_FLAT: s = u"flat-2"; break;
-        case SymId::ACCIDENTAL3_COMMA_FLAT: s = u"flat-3"; break;
-        case SymId::ACCIDENTAL4_COMMA_FLAT: s = u"flat-4"; break;
+        case SymId::ACCIDENTAL1_COMMA_SHARP: s = "sharp-1"; break;
+        case SymId::ACCIDENTAL2_COMMA_SHARP: s = "sharp-2"; break;
+        case SymId::ACCIDENTAL3_COMMA_SHARP: s = "sharp-3"; break;
+        case SymId::ACCIDENTAL5_COMMA_SHARP: s = "sharp-5"; break;
+        case SymId::ACCIDENTAL1_COMMA_FLAT: s = "flat-1"; break;
+        case SymId::ACCIDENTAL2_COMMA_FLAT: s = "flat-2"; break;
+        case SymId::ACCIDENTAL3_COMMA_FLAT: s = "flat-3"; break;
+        case SymId::ACCIDENTAL4_COMMA_FLAT: s = "flat-4"; break;
 
-        case SymId::ACCIDENTAL_SORI: s = u"sori"; break;
-        case SymId::ACCIDENTAL_KORON: s = u"koron"; break;
-        default: s = u"other"; LOGD("accSymId2MusicXmlString: unknown accidental %d", static_cast<int>(id));
+        case SymId::ACCIDENTAL_SORI: s = "sori"; break;
+        case SymId::ACCIDENTAL_KORON: s = "koron"; break;
+        default: s = "other"; LOGD("accSymId2MusicXmlString: unknown accidental %d", static_cast<int>(id));
     }
     return s;
 }
@@ -260,54 +260,54 @@ SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
     static const auto map = [] {
         using Map = loia::HashMap<String, SymId>;
         const Map::value_type entries[] = {
-            {u"sharp", SymId::ACCIDENTAL_SHARP},
-            {u"natural", SymId::ACCIDENTAL_NATURAL},
-            {u"flat", SymId::ACCIDENTAL_FLAT},
-            {u"double-sharp", SymId::ACCIDENTAL_DOUBLE_SHARP},
-            {u"sharp-sharp", SymId::ACCIDENTAL_SHARP_SHARP},
+            {"sharp", SymId::ACCIDENTAL_SHARP},
+            {"natural", SymId::ACCIDENTAL_NATURAL},
+            {"flat", SymId::ACCIDENTAL_FLAT},
+            {"double-sharp", SymId::ACCIDENTAL_DOUBLE_SHARP},
+            {"sharp-sharp", SymId::ACCIDENTAL_SHARP_SHARP},
             //{ u"double-flat", SymId::accidentalDoubleFlat }, // shouldn't harm, but doesn't exist in MusicXML
-            {u"flat-flat", SymId::ACCIDENTAL_DOUBLE_FLAT},
-            {u"natural-sharp", SymId::ACCIDENTAL_NATURAL_SHARP},
-            {u"natural-flat", SymId::ACCIDENTAL_NATURAL_FLAT},
+            {"flat-flat", SymId::ACCIDENTAL_DOUBLE_FLAT},
+            {"natural-sharp", SymId::ACCIDENTAL_NATURAL_SHARP},
+            {"natural-flat", SymId::ACCIDENTAL_NATURAL_FLAT},
 
-            {u"quarter-flat", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN},
-            {u"quarter-sharp", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN},
-            {u"three-quarters-flat", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN},
-            {u"three-quarters-sharp", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN},
+            {"quarter-flat", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN},
+            {"quarter-sharp", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN},
+            {"three-quarters-flat", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN},
+            {"three-quarters-sharp", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN},
 
-            {u"sharp-down", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN},
-            {u"sharp-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP},
-            {u"natural-down", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN},
-            {u"natural-up", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP},
-            {u"flat-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN},
-            {u"flat-up", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP},
-            {u"double-sharp-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN},
-            {u"double-sharp-up", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP},
-            {u"flat-flat-down", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN},
-            {u"flat-flat-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP},
+            {"sharp-down", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN},
+            {"sharp-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP},
+            {"natural-down", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN},
+            {"natural-up", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP},
+            {"flat-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN},
+            {"flat-up", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP},
+            {"double-sharp-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN},
+            {"double-sharp-up", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP},
+            {"flat-flat-down", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN},
+            {"flat-flat-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP},
 
-            {u"arrow-down", SymId::ACCIDENTAL_ARROW_DOWN},
-            {u"arrow-up", SymId::ACCIDENTAL_ARROW_UP},
+            {"arrow-down", SymId::ACCIDENTAL_ARROW_DOWN},
+            {"arrow-up", SymId::ACCIDENTAL_ARROW_UP},
 
-            {u"triple-sharp", SymId::ACCIDENTAL_TRIPLE_SHARP},
-            {u"triple-flat", SymId::ACCIDENTAL_TRIPLE_FLAT},
+            {"triple-sharp", SymId::ACCIDENTAL_TRIPLE_SHARP},
+            {"triple-flat", SymId::ACCIDENTAL_TRIPLE_FLAT},
 
-            {u"slash-quarter-sharp", SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP},
-            {u"slash-sharp", SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP},
-            {u"slash-flat", SymId::ACCIDENTAL_BAKIYE_FLAT},
-            {u"double-slash-flat", SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT},
+            {"slash-quarter-sharp", SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP},
+            {"slash-sharp", SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP},
+            {"slash-flat", SymId::ACCIDENTAL_BAKIYE_FLAT},
+            {"double-slash-flat", SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT},
 
-            {u"sharp-1", SymId::ACCIDENTAL1_COMMA_SHARP},
-            {u"sharp-2", SymId::ACCIDENTAL2_COMMA_SHARP},
-            {u"sharp-3", SymId::ACCIDENTAL3_COMMA_SHARP},
-            {u"sharp-5", SymId::ACCIDENTAL5_COMMA_SHARP},
-            {u"flat-1", SymId::ACCIDENTAL1_COMMA_FLAT},
-            {u"flat-2", SymId::ACCIDENTAL2_COMMA_FLAT},
-            {u"flat-3", SymId::ACCIDENTAL3_COMMA_FLAT},
-            {u"flat-4", SymId::ACCIDENTAL4_COMMA_FLAT},
+            {"sharp-1", SymId::ACCIDENTAL1_COMMA_SHARP},
+            {"sharp-2", SymId::ACCIDENTAL2_COMMA_SHARP},
+            {"sharp-3", SymId::ACCIDENTAL3_COMMA_SHARP},
+            {"sharp-5", SymId::ACCIDENTAL5_COMMA_SHARP},
+            {"flat-1", SymId::ACCIDENTAL1_COMMA_FLAT},
+            {"flat-2", SymId::ACCIDENTAL2_COMMA_FLAT},
+            {"flat-3", SymId::ACCIDENTAL3_COMMA_FLAT},
+            {"flat-4", SymId::ACCIDENTAL4_COMMA_FLAT},
 
-            {u"sori", SymId::ACCIDENTAL_SORI},
-            {u"koron", SymId::ACCIDENTAL_KORON},
+            {"sori", SymId::ACCIDENTAL_SORI},
+            {"koron", SymId::ACCIDENTAL_KORON},
         };
         return Map::from_span(entries);
     }();
@@ -315,7 +315,7 @@ SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
     auto it = map.find(mxml_name);
     if (it != map.end()) {
         return it->second;
-    } else if (mxml_name == u"other") {
+    } else if (mxml_name == "other") {
         return SymNames::sym_id_by_name(smufl);
     } else {
         LOGD("musicXmlString2accSymId: unknown accidental '%s'", muPrintable(mxml_name));
@@ -332,104 +332,104 @@ SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
 String accidental_type2_music_xml_string(const AccidentalType type) {
     String s;
     switch (type) {
-        case AccidentalType::SHARP: s = u"sharp"; break;
-        case AccidentalType::NATURAL: s = u"natural"; break;
-        case AccidentalType::FLAT: s = u"flat"; break;
-        case AccidentalType::SHARP2: s = u"double-sharp"; break;
-        case AccidentalType::SHARP_SHARP: s = u"sharp-sharp"; break;
+        case AccidentalType::SHARP: s = "sharp"; break;
+        case AccidentalType::NATURAL: s = "natural"; break;
+        case AccidentalType::FLAT: s = "flat"; break;
+        case AccidentalType::SHARP2: s = "double-sharp"; break;
+        case AccidentalType::SHARP_SHARP: s = "sharp-sharp"; break;
         //case AccidentalType::FLAT2:              s = u"double-flat"; break; // doesn't exist in MusicXML, but see below
-        case AccidentalType::FLAT2: s = u"flat-flat"; break;
-        case AccidentalType::NATURAL_SHARP: s = u"natural-sharp"; break;
-        case AccidentalType::NATURAL_FLAT: s = u"natural-flat"; break;
-        case AccidentalType::SHARP_ARROW_UP: s = u"sharp-up"; break;
-        case AccidentalType::MIRRORED_FLAT: s = u"quarter-flat"; break;
-        case AccidentalType::SHARP_SLASH: s = u"quarter-sharp"; break;
-        case AccidentalType::MIRRORED_FLAT2: s = u"three-quarters-flat"; break;
+        case AccidentalType::FLAT2: s = "flat-flat"; break;
+        case AccidentalType::NATURAL_SHARP: s = "natural-sharp"; break;
+        case AccidentalType::NATURAL_FLAT: s = "natural-flat"; break;
+        case AccidentalType::SHARP_ARROW_UP: s = "sharp-up"; break;
+        case AccidentalType::MIRRORED_FLAT: s = "quarter-flat"; break;
+        case AccidentalType::SHARP_SLASH: s = "quarter-sharp"; break;
+        case AccidentalType::MIRRORED_FLAT2: s = "three-quarters-flat"; break;
         //case AccidentalType::FLAT_FLAT_SLASH:    s = u"three-quarters-flat";  break; // MuseScore 1?
-        case AccidentalType::SHARP_SLASH4: s = u"three-quarters-sharp"; break;
-        case AccidentalType::SHARP_ARROW_DOWN: s = u"sharp-down"; break;
-        case AccidentalType::NATURAL_ARROW_UP: s = u"natural-up"; break;
-        case AccidentalType::NATURAL_ARROW_DOWN: s = u"natural-down"; break;
-        case AccidentalType::FLAT_ARROW_DOWN: s = u"flat-down"; break;
-        case AccidentalType::FLAT_ARROW_UP: s = u"flat-up"; break;
-        case AccidentalType::SHARP2_ARROW_DOWN: s = u"double-sharp-down"; break;
-        case AccidentalType::SHARP2_ARROW_UP: s = u"double-sharp-up"; break;
-        case AccidentalType::FLAT2_ARROW_DOWN: s = u"flat-flat-down"; break;
-        case AccidentalType::FLAT2_ARROW_UP: s = u"flat-flat-up"; break;
+        case AccidentalType::SHARP_SLASH4: s = "three-quarters-sharp"; break;
+        case AccidentalType::SHARP_ARROW_DOWN: s = "sharp-down"; break;
+        case AccidentalType::NATURAL_ARROW_UP: s = "natural-up"; break;
+        case AccidentalType::NATURAL_ARROW_DOWN: s = "natural-down"; break;
+        case AccidentalType::FLAT_ARROW_DOWN: s = "flat-down"; break;
+        case AccidentalType::FLAT_ARROW_UP: s = "flat-up"; break;
+        case AccidentalType::SHARP2_ARROW_DOWN: s = "double-sharp-down"; break;
+        case AccidentalType::SHARP2_ARROW_UP: s = "double-sharp-up"; break;
+        case AccidentalType::FLAT2_ARROW_DOWN: s = "flat-flat-down"; break;
+        case AccidentalType::FLAT2_ARROW_UP: s = "flat-flat-up"; break;
 
-        case AccidentalType::ARROW_DOWN: s = u"arrow-down"; break;
-        case AccidentalType::ARROW_UP: s = u"arrow-up"; break;
+        case AccidentalType::ARROW_DOWN: s = "arrow-down"; break;
+        case AccidentalType::ARROW_UP: s = "arrow-up"; break;
 
-        case AccidentalType::SHARP3: s = u"triple-sharp"; break;
-        case AccidentalType::FLAT3: s = u"triple-flat"; break;
+        case AccidentalType::SHARP3: s = "triple-sharp"; break;
+        case AccidentalType::FLAT3: s = "triple-flat"; break;
 
-        case AccidentalType::SHARP_SLASH3: s = u"slash-quarter-sharp"; break;
-        case AccidentalType::SHARP_SLASH2: s = u"slash-sharp"; break;
-        case AccidentalType::FLAT_SLASH: s = u"slash-flat"; break;
-        case AccidentalType::FLAT_SLASH2: s = u"double-slash-flat"; break;
+        case AccidentalType::SHARP_SLASH3: s = "slash-quarter-sharp"; break;
+        case AccidentalType::SHARP_SLASH2: s = "slash-sharp"; break;
+        case AccidentalType::FLAT_SLASH: s = "slash-flat"; break;
+        case AccidentalType::FLAT_SLASH2: s = "double-slash-flat"; break;
 
-        case AccidentalType::ONE_COMMA_SHARP: s = u"sharp-1"; break;
-        case AccidentalType::TWO_COMMA_SHARP: s = u"sharp-2"; break;
-        case AccidentalType::THREE_COMMA_SHARP: s = u"sharp-3"; break;
-        case AccidentalType::FIVE_COMMA_SHARP: s = u"sharp-5"; break;
-        case AccidentalType::ONE_COMMA_FLAT: s = u"flat-1"; break;
-        case AccidentalType::TWO_COMMA_FLAT: s = u"flat-2"; break;
-        case AccidentalType::THREE_COMMA_FLAT: s = u"flat-3"; break;
-        case AccidentalType::FOUR_COMMA_FLAT: s = u"flat-4"; break;
+        case AccidentalType::ONE_COMMA_SHARP: s = "sharp-1"; break;
+        case AccidentalType::TWO_COMMA_SHARP: s = "sharp-2"; break;
+        case AccidentalType::THREE_COMMA_SHARP: s = "sharp-3"; break;
+        case AccidentalType::FIVE_COMMA_SHARP: s = "sharp-5"; break;
+        case AccidentalType::ONE_COMMA_FLAT: s = "flat-1"; break;
+        case AccidentalType::TWO_COMMA_FLAT: s = "flat-2"; break;
+        case AccidentalType::THREE_COMMA_FLAT: s = "flat-3"; break;
+        case AccidentalType::FOUR_COMMA_FLAT: s = "flat-4"; break;
 
-        case AccidentalType::SORI: s = u"sori"; break;
-        case AccidentalType::KORON: s = u"koron"; break;
-        default: s = u"other";
+        case AccidentalType::SORI: s = "sori"; break;
+        case AccidentalType::KORON: s = "koron"; break;
+        default: s = "other";
     }
     return s;
 }
 
 static const muse::FlatMap<muse::String, AccidentalType> smufl_accidental_types{
-    {u"accidentalDoubleFlatOneArrowDown", AccidentalType::DOUBLE_FLAT_ONE_ARROW_DOWN},
-    {u"accidentalFlatOneArrowDown", AccidentalType::FLAT_ONE_ARROW_DOWN},
-    {u"accidentalNaturalOneArrowDown", AccidentalType::NATURAL_ONE_ARROW_DOWN},
-    {u"accidentalSharpOneArrowDown", AccidentalType::SHARP_ONE_ARROW_DOWN},
-    {u"accidentalDoubleSharpOneArrowDown", AccidentalType::DOUBLE_SHARP_ONE_ARROW_DOWN},
-    {u"accidentalDoubleFlatOneArrowUp", AccidentalType::DOUBLE_FLAT_ONE_ARROW_UP},
-    {u"accidentalFlatOneArrowUp", AccidentalType::FLAT_ONE_ARROW_UP},
-    {u"accidentalNaturalOneArrowUp", AccidentalType::NATURAL_ONE_ARROW_UP},
-    {u"accidentalSharpOneArrowUp", AccidentalType::SHARP_ONE_ARROW_UP},
-    {u"accidentalDoubleSharpOneArrowUp", AccidentalType::DOUBLE_SHARP_ONE_ARROW_UP},
-    {u"accidentalDoubleFlatTwoArrowsDown", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_DOWN},
-    {u"accidentalFlatTwoArrowsDown", AccidentalType::FLAT_TWO_ARROWS_DOWN},
-    {u"accidentalNaturalTwoArrowsDown", AccidentalType::NATURAL_TWO_ARROWS_DOWN},
-    {u"accidentalSharpTwoArrowsDown", AccidentalType::SHARP_TWO_ARROWS_DOWN},
-    {u"accidentalDoubleSharpTwoArrowsDown", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_DOWN},
-    {u"accidentalDoubleFlatTwoArrowsUp", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_UP},
-    {u"accidentalFlatTwoArrowsUp", AccidentalType::FLAT_TWO_ARROWS_UP},
-    {u"accidentalNaturalTwoArrowsUp", AccidentalType::NATURAL_TWO_ARROWS_UP},
-    {u"accidentalSharpTwoArrowsUp", AccidentalType::SHARP_TWO_ARROWS_UP},
-    {u"accidentalDoubleSharpTwoArrowsUp", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_UP},
-    {u"accidentalDoubleFlatThreeArrowsDown", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_DOWN},
-    {u"accidentalFlatThreeArrowsDown", AccidentalType::FLAT_THREE_ARROWS_DOWN},
-    {u"accidentalNaturalThreeArrowsDown", AccidentalType::NATURAL_THREE_ARROWS_DOWN},
-    {u"accidentalSharpThreeArrowsDown", AccidentalType::SHARP_THREE_ARROWS_DOWN},
-    {u"accidentalDoubleSharpThreeArrowsDown", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_DOWN},
-    {u"accidentalDoubleFlatThreeArrowsUp", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_UP},
-    {u"accidentalFlatThreeArrowsUp", AccidentalType::FLAT_THREE_ARROWS_UP},
-    {u"accidentalNaturalThreeArrowsUp", AccidentalType::NATURAL_THREE_ARROWS_UP},
-    {u"accidentalSharpThreeArrowsUp", AccidentalType::SHARP_THREE_ARROWS_UP},
-    {u"accidentalDoubleSharpThreeArrowsUp", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_UP},
-    {u"accidentalLowerOneSeptimalComma", AccidentalType::LOWER_ONE_SEPTIMAL_COMMA},
-    {u"accidentalRaiseOneSeptimalComma", AccidentalType::RAISE_ONE_SEPTIMAL_COMMA},
-    {u"accidentalLowerTwoSeptimalCommas", AccidentalType::LOWER_TWO_SEPTIMAL_COMMAS},
-    {u"accidentalRaiseTwoSeptimalCommas", AccidentalType::RAISE_TWO_SEPTIMAL_COMMAS},
-    {u"accidentalLowerOneUndecimalQuartertone", AccidentalType::LOWER_ONE_UNDECIMAL_QUARTERTONE},
-    {u"accidentalRaiseOneUndecimalQuartertone", AccidentalType::RAISE_ONE_UNDECIMAL_QUARTERTONE},
-    {u"accidentalLowerOneTridecimalQuartertone", AccidentalType::LOWER_ONE_TRIDECIMAL_QUARTERTONE},
-    {u"accidentalRaiseOneTridecimalQuartertone", AccidentalType::RAISE_ONE_TRIDECIMAL_QUARTERTONE},
-    {u"accidentalDoubleFlatEqualTempered", AccidentalType::DOUBLE_FLAT_EQUAL_TEMPERED},
-    {u"accidentalFlatEqualTempered", AccidentalType::FLAT_EQUAL_TEMPERED},
-    {u"accidentalNaturalEqualTempered", AccidentalType::NATURAL_EQUAL_TEMPERED},
-    {u"accidentalSharpEqualTempered", AccidentalType::SHARP_EQUAL_TEMPERED},
-    {u"accidentalDoubleSharpEqualTempered", AccidentalType::DOUBLE_SHARP_EQUAL_TEMPERED},
-    {u"accidentalQuarterFlatEqualTempered", AccidentalType::QUARTER_FLAT_EQUAL_TEMPERED},
-    {u"accidentalQuarterSharpEqualTempered", AccidentalType::QUARTER_SHARP_EQUAL_TEMPERED}};
+    {"accidentalDoubleFlatOneArrowDown", AccidentalType::DOUBLE_FLAT_ONE_ARROW_DOWN},
+    {"accidentalFlatOneArrowDown", AccidentalType::FLAT_ONE_ARROW_DOWN},
+    {"accidentalNaturalOneArrowDown", AccidentalType::NATURAL_ONE_ARROW_DOWN},
+    {"accidentalSharpOneArrowDown", AccidentalType::SHARP_ONE_ARROW_DOWN},
+    {"accidentalDoubleSharpOneArrowDown", AccidentalType::DOUBLE_SHARP_ONE_ARROW_DOWN},
+    {"accidentalDoubleFlatOneArrowUp", AccidentalType::DOUBLE_FLAT_ONE_ARROW_UP},
+    {"accidentalFlatOneArrowUp", AccidentalType::FLAT_ONE_ARROW_UP},
+    {"accidentalNaturalOneArrowUp", AccidentalType::NATURAL_ONE_ARROW_UP},
+    {"accidentalSharpOneArrowUp", AccidentalType::SHARP_ONE_ARROW_UP},
+    {"accidentalDoubleSharpOneArrowUp", AccidentalType::DOUBLE_SHARP_ONE_ARROW_UP},
+    {"accidentalDoubleFlatTwoArrowsDown", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_DOWN},
+    {"accidentalFlatTwoArrowsDown", AccidentalType::FLAT_TWO_ARROWS_DOWN},
+    {"accidentalNaturalTwoArrowsDown", AccidentalType::NATURAL_TWO_ARROWS_DOWN},
+    {"accidentalSharpTwoArrowsDown", AccidentalType::SHARP_TWO_ARROWS_DOWN},
+    {"accidentalDoubleSharpTwoArrowsDown", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_DOWN},
+    {"accidentalDoubleFlatTwoArrowsUp", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_UP},
+    {"accidentalFlatTwoArrowsUp", AccidentalType::FLAT_TWO_ARROWS_UP},
+    {"accidentalNaturalTwoArrowsUp", AccidentalType::NATURAL_TWO_ARROWS_UP},
+    {"accidentalSharpTwoArrowsUp", AccidentalType::SHARP_TWO_ARROWS_UP},
+    {"accidentalDoubleSharpTwoArrowsUp", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_UP},
+    {"accidentalDoubleFlatThreeArrowsDown", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_DOWN},
+    {"accidentalFlatThreeArrowsDown", AccidentalType::FLAT_THREE_ARROWS_DOWN},
+    {"accidentalNaturalThreeArrowsDown", AccidentalType::NATURAL_THREE_ARROWS_DOWN},
+    {"accidentalSharpThreeArrowsDown", AccidentalType::SHARP_THREE_ARROWS_DOWN},
+    {"accidentalDoubleSharpThreeArrowsDown", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_DOWN},
+    {"accidentalDoubleFlatThreeArrowsUp", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_UP},
+    {"accidentalFlatThreeArrowsUp", AccidentalType::FLAT_THREE_ARROWS_UP},
+    {"accidentalNaturalThreeArrowsUp", AccidentalType::NATURAL_THREE_ARROWS_UP},
+    {"accidentalSharpThreeArrowsUp", AccidentalType::SHARP_THREE_ARROWS_UP},
+    {"accidentalDoubleSharpThreeArrowsUp", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_UP},
+    {"accidentalLowerOneSeptimalComma", AccidentalType::LOWER_ONE_SEPTIMAL_COMMA},
+    {"accidentalRaiseOneSeptimalComma", AccidentalType::RAISE_ONE_SEPTIMAL_COMMA},
+    {"accidentalLowerTwoSeptimalCommas", AccidentalType::LOWER_TWO_SEPTIMAL_COMMAS},
+    {"accidentalRaiseTwoSeptimalCommas", AccidentalType::RAISE_TWO_SEPTIMAL_COMMAS},
+    {"accidentalLowerOneUndecimalQuartertone", AccidentalType::LOWER_ONE_UNDECIMAL_QUARTERTONE},
+    {"accidentalRaiseOneUndecimalQuartertone", AccidentalType::RAISE_ONE_UNDECIMAL_QUARTERTONE},
+    {"accidentalLowerOneTridecimalQuartertone", AccidentalType::LOWER_ONE_TRIDECIMAL_QUARTERTONE},
+    {"accidentalRaiseOneTridecimalQuartertone", AccidentalType::RAISE_ONE_TRIDECIMAL_QUARTERTONE},
+    {"accidentalDoubleFlatEqualTempered", AccidentalType::DOUBLE_FLAT_EQUAL_TEMPERED},
+    {"accidentalFlatEqualTempered", AccidentalType::FLAT_EQUAL_TEMPERED},
+    {"accidentalNaturalEqualTempered", AccidentalType::NATURAL_EQUAL_TEMPERED},
+    {"accidentalSharpEqualTempered", AccidentalType::SHARP_EQUAL_TEMPERED},
+    {"accidentalDoubleSharpEqualTempered", AccidentalType::DOUBLE_SHARP_EQUAL_TEMPERED},
+    {"accidentalQuarterFlatEqualTempered", AccidentalType::QUARTER_FLAT_EQUAL_TEMPERED},
+    {"accidentalQuarterSharpEqualTempered", AccidentalType::QUARTER_SHARP_EQUAL_TEMPERED}};
 
 //---------------------------------------------------------
 //   accidentalType2SmuflMusicXmlString
@@ -453,54 +453,54 @@ AccidentalType music_xml_string2accidental_type(const String mxml_name, const St
     static const auto map = [] {
         using Map = loia::HashMap<String, AccidentalType>;
         const Map::value_type entries[] = {
-            {u"sharp", AccidentalType::SHARP},
-            {u"natural", AccidentalType::NATURAL},
-            {u"flat", AccidentalType::FLAT},
-            {u"double-sharp", AccidentalType::SHARP2},
-            {u"sharp-sharp", AccidentalType::SHARP_SHARP},
+            {"sharp", AccidentalType::SHARP},
+            {"natural", AccidentalType::NATURAL},
+            {"flat", AccidentalType::FLAT},
+            {"double-sharp", AccidentalType::SHARP2},
+            {"sharp-sharp", AccidentalType::SHARP_SHARP},
             //{ u"double-flat", AccidentalType::FLAT2 }, // shouldn't harm, but doesn't exist in MusicXML
-            {u"flat-flat", AccidentalType::FLAT2},
-            {u"natural-sharp", AccidentalType::NATURAL_SHARP},
-            {u"natural-flat", AccidentalType::NATURAL_FLAT},
+            {"flat-flat", AccidentalType::FLAT2},
+            {"natural-sharp", AccidentalType::NATURAL_SHARP},
+            {"natural-flat", AccidentalType::NATURAL_FLAT},
 
-            {u"quarter-flat", AccidentalType::MIRRORED_FLAT},
-            {u"quarter-sharp", AccidentalType::SHARP_SLASH},
-            {u"three-quarters-flat", AccidentalType::MIRRORED_FLAT2},
-            {u"three-quarters-sharp", AccidentalType::SHARP_SLASH4},
+            {"quarter-flat", AccidentalType::MIRRORED_FLAT},
+            {"quarter-sharp", AccidentalType::SHARP_SLASH},
+            {"three-quarters-flat", AccidentalType::MIRRORED_FLAT2},
+            {"three-quarters-sharp", AccidentalType::SHARP_SLASH4},
 
-            {u"sharp-up", AccidentalType::SHARP_ARROW_UP},
-            {u"natural-down", AccidentalType::NATURAL_ARROW_DOWN},
-            {u"natural-up", AccidentalType::NATURAL_ARROW_UP},
-            {u"sharp-down", AccidentalType::SHARP_ARROW_DOWN},
-            {u"flat-down", AccidentalType::FLAT_ARROW_DOWN},
-            {u"flat-up", AccidentalType::FLAT_ARROW_UP},
-            {u"double-sharp-down", AccidentalType::SHARP2_ARROW_DOWN},
-            {u"double-sharp-up", AccidentalType::SHARP2_ARROW_UP},
-            {u"flat-flat-down", AccidentalType::FLAT2_ARROW_DOWN},
-            {u"flat-flat-up", AccidentalType::FLAT2_ARROW_UP},
+            {"sharp-up", AccidentalType::SHARP_ARROW_UP},
+            {"natural-down", AccidentalType::NATURAL_ARROW_DOWN},
+            {"natural-up", AccidentalType::NATURAL_ARROW_UP},
+            {"sharp-down", AccidentalType::SHARP_ARROW_DOWN},
+            {"flat-down", AccidentalType::FLAT_ARROW_DOWN},
+            {"flat-up", AccidentalType::FLAT_ARROW_UP},
+            {"double-sharp-down", AccidentalType::SHARP2_ARROW_DOWN},
+            {"double-sharp-up", AccidentalType::SHARP2_ARROW_UP},
+            {"flat-flat-down", AccidentalType::FLAT2_ARROW_DOWN},
+            {"flat-flat-up", AccidentalType::FLAT2_ARROW_UP},
 
-            {u"arrow-down", AccidentalType::ARROW_DOWN},
-            {u"arrow-up", AccidentalType::ARROW_UP},
+            {"arrow-down", AccidentalType::ARROW_DOWN},
+            {"arrow-up", AccidentalType::ARROW_UP},
 
-            {u"triple-sharp", AccidentalType::SHARP3},
-            {u"triple-flat", AccidentalType::FLAT3},
+            {"triple-sharp", AccidentalType::SHARP3},
+            {"triple-flat", AccidentalType::FLAT3},
 
-            {u"slash-quarter-sharp", AccidentalType::SHARP_SLASH3}, // MIRRORED_FLAT_SLASH }, ?
-            {u"slash-sharp", AccidentalType::SHARP_SLASH2},         // SHARP_SLASH }, ?
-            {u"slash-flat", AccidentalType::FLAT_SLASH},
-            {u"double-slash-flat", AccidentalType::FLAT_SLASH2},
+            {"slash-quarter-sharp", AccidentalType::SHARP_SLASH3}, // MIRRORED_FLAT_SLASH }, ?
+            {"slash-sharp", AccidentalType::SHARP_SLASH2},         // SHARP_SLASH }, ?
+            {"slash-flat", AccidentalType::FLAT_SLASH},
+            {"double-slash-flat", AccidentalType::FLAT_SLASH2},
 
-            {u"sharp-1", AccidentalType::ONE_COMMA_SHARP},
-            {u"sharp-2", AccidentalType::TWO_COMMA_SHARP},
-            {u"sharp-3", AccidentalType::THREE_COMMA_SHARP},
-            {u"sharp-5", AccidentalType::FIVE_COMMA_SHARP},
-            {u"flat-1", AccidentalType::ONE_COMMA_FLAT},
-            {u"flat-2", AccidentalType::TWO_COMMA_FLAT},
-            {u"flat-3", AccidentalType::THREE_COMMA_FLAT},
-            {u"flat-4", AccidentalType::FOUR_COMMA_FLAT},
+            {"sharp-1", AccidentalType::ONE_COMMA_SHARP},
+            {"sharp-2", AccidentalType::TWO_COMMA_SHARP},
+            {"sharp-3", AccidentalType::THREE_COMMA_SHARP},
+            {"sharp-5", AccidentalType::FIVE_COMMA_SHARP},
+            {"flat-1", AccidentalType::ONE_COMMA_FLAT},
+            {"flat-2", AccidentalType::TWO_COMMA_FLAT},
+            {"flat-3", AccidentalType::THREE_COMMA_FLAT},
+            {"flat-4", AccidentalType::FOUR_COMMA_FLAT},
 
-            {u"sori", AccidentalType::SORI},
-            {u"koron", AccidentalType::KORON},
+            {"sori", AccidentalType::SORI},
+            {"koron", AccidentalType::KORON},
         };
         return Map::from_span(entries);
     }();
@@ -529,9 +529,9 @@ String music_xml_accidental_text_to_char(const String mxml_name) {
     static const auto map = [] {
         using Map = loia::HashMap<String, String>;
         const Map::value_type entries[] = {
-            {u"sharp", u"♯"},
-            {u"natural", u"♮"},
-            {u"flat", u"♭"},
+            {"sharp", "♯"},
+            {"natural", "♮"},
+            {"flat", "♭"},
         };
         return Map::from_span(entries);
     }();
@@ -542,7 +542,7 @@ String music_xml_accidental_text_to_char(const String mxml_name) {
     } else {
         LOGD("musicXmlAccidentalTextToChar: unsupported accidental '%s'", muPrintable(mxml_name));
     }
-    return u"";
+    return "";
 }
 
 //---------------------------------------------------------

@@ -223,7 +223,7 @@ TEST(Checkpoint, StopsBeforeCompletingAnOversizedCapture) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     auto &master = engrave::harness::master_of(**document);
-    master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(48 * 1024, '&'));
+    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(48 * 1024, '&'));
     auto &state = engrave::DocumentAccess::impl(**document);
     const auto revision = (*document)->revision();
     state.checkpoint_byte_limit = 64 * 1024;
@@ -256,9 +256,9 @@ TEST(Checkpoint, LargeTextCaptureStopsOnLimitAndCancellation) {
     const auto id = *added->ops.front().created.front();
     const auto item = engrave::resolve(engrave::harness::master_of(**document), id);
     ASSERT_TRUE(item && item->object->is_text_base());
-    std::u16string text(2 * 1024 * 1024, u'a');
-    for (std::size_t i = 1023; i < text.size(); i += 1024) text[i] = u'\n';
-    mu::engraving::to_text_base(item->object)->set_xml_text(muse::String(std::u16string_view(text)));
+    loia::String text = loia::String::repeated('a', 2 * 1024 * 1024);
+    for (std::size_t i = 1023; i < text.size(); i += 1024) text[i] = '\n';
+    mu::engraving::to_text_base(item->object)->set_xml_text(muse::String(loia::move(text)));
 
     auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 64 * 1024;
@@ -343,7 +343,7 @@ TEST(Checkpoint, CompactXmlPreservesWhitespaceInPublicMscx) {
     ASSERT_TRUE(harmony && harmony->object->is_harmony());
     auto *symbol = mu::engraving::to_harmony(harmony->object);
     ASSERT_FALSE(symbol->chords().empty());
-    symbol->chords().front()->set_text_name(u"  chord  one\nchord  two  ");
+    symbol->chords().front()->set_text_name("  chord  one\nchord  two  ");
     const engrave::ExportOptions mscx{.format = engrave::Format::MSCX};
     const auto before = (*document)->export_score(mscx);
     ASSERT_TRUE(before);
@@ -431,12 +431,12 @@ TEST(Checkpoint, RestoresSnapshotAbovePublicImportLimit) {
         value = alphabet[random & 63];
     }
     auto &master = engrave::harness::master_of(**document);
-    master.meta_tags()[u"large metadata"] = muse::String::from_std_string(payload);
+    master.meta_tags()["large metadata"] = muse::String::from_std_string(payload);
     ASSERT_TRUE((*document)->checkpoint("large"));
     ASSERT_GT(engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot.bytes.size(), 8u * 1024 * 1024);
-    master.meta_tags()[u"large metadata"] = u"changed";
+    master.meta_tags()["large metadata"] = "changed";
     ASSERT_TRUE((*document)->restore_checkpoint("large"));
-    EXPECT_TRUE(engrave::harness::master_of(**document).meta_tags().at(u"large metadata").to_std_string() == payload);
+    EXPECT_TRUE(engrave::harness::master_of(**document).meta_tags().at("large metadata").to_std_string() == payload);
 }
 
 TEST(Edit, RepeatedKeySignatureKeepsRevisionAndSource) {
@@ -596,9 +596,9 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     const auto style = (*document)->edit(
         batch_of(SetStyle{loia::nullopt, "staffDistance", 9.25}, SetStyle{engrave::ScoreSel{excerpt_id}, "staffDistance", 11.75}));
     ASSERT_TRUE(style && !style->rejection);
-    master.set_mscore_version(u"4.6.3");
+    master.set_mscore_version("4.6.3");
     master.set_mscore_revision(170);
-    excerpt.set_mscore_version(u"4.7.0");
+    excerpt.set_mscore_version("4.7.0");
     excerpt.set_mscore_revision(195);
     master.restore_source_revisions(9, 4);
     mu::engraving::TempoTimeline timeline;
@@ -767,7 +767,7 @@ TEST(EditAtomic, RejectsSnapshotLargerThanZipEntryLimitBeforeWriting) {
     ASSERT_TRUE(outline);
     const auto measure_count = outline->measures.size();
     // The writer serializes each ampersand as five bytes of XML.
-    master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
     const auto revision = (*document)->revision();
     const auto source_revision = master.source_revision();
     const auto result = (*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
@@ -828,7 +828,7 @@ TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapsh
     }
 
     // Leaf delta edits succeed and roll back even when XML metadata exceeds the 64 MiB snapshot entry limit.
-    master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
     const auto committed = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}, SetStyle{loia::nullopt, "staffDistance", 12.0}), engrave::EditOptions{});
     ASSERT_TRUE(committed) << committed.error().message.c_str();
@@ -1043,7 +1043,7 @@ TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
     }
 
     // Exceeding the 64 MiB snapshot entry limit confirms every case uses EditDeltaLog, not RollbackSnapshot.
-    master.meta_tags()[u"large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
     for (const auto &c : cases) {
         const auto rejected =
             document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
@@ -1075,8 +1075,8 @@ TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
     mu::engraving::MscReader reader({.device = &in});
     ASSERT_TRUE(reader.open());
     EXPECT_EQ(reader.read_score_file(), master);
-    for (const auto *name : {u"one", u"two", u"three"}) EXPECT_EQ(reader.read_image_file(name).size(), entry_limit);
-    EXPECT_EQ(reader.read_image_file(u"last").size(), entry_limit - master.size());
+    for (const auto *name : {"one", "two", "three"}) EXPECT_EQ(reader.read_image_file(name).size(), entry_limit);
+    EXPECT_EQ(reader.read_image_file("last").size(), entry_limit - master.size());
     EXPECT_FALSE(reader.has_error());
     EXPECT_TRUE(reader.read_score_file().empty());
     EXPECT_TRUE(reader.has_error());

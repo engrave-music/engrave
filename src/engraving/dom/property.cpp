@@ -626,11 +626,11 @@ String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
         switch (value.type()) {
             case PType::POINT: {
                 const PointF p(value.value<PointF>());
-                return String(u"%1;%2").arg(String::number(p.x()), String::number(p.y()));
+                return String("%1;%2").arg(String::number(p.x()), String::number(p.y()));
             }
             case PType::SIZE: {
                 const SizeF s(value.value<SizeF>());
-                return String(u"%1x%2").arg(String::number(s.width()), String::number(s.height()));
+                return String("%1x%2").arg(String::number(s.width()), String::number(s.height()));
             }
             case PType::STRING: {
                 return value.value<String>();

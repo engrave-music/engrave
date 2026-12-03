@@ -112,9 +112,9 @@ static int read_staff_idx(XmlReader &e) {
 static TraitType trait_type_from_string(const String &str) {
     static const loia::HashMap<String, TraitType> types = [] {
         const loia::Pair<String, TraitType> vals[] = {
-            {u"transposition", TraitType::TRANSPOSITION},
-            {u"tuning", TraitType::TUNING},
-            {u"course", TraitType::COURSE},
+            {"transposition", TraitType::TRANSPOSITION},
+            {"tuning", TraitType::TUNING},
+            {"course", TraitType::COURSE},
         };
         return loia::HashMap<String, TraitType>::from_span(vals);
     }();
@@ -162,7 +162,7 @@ void InstrumentGroup::read(XmlReader &e) {
         }
     }
     if (id.is_empty()) {
-        id = name.to_lower().replace(u" ", u"-");
+        id = name.to_lower().replace(" ", "-");
     }
 
     for (const InstrumentTemplate *templ : instrument_templates) {
@@ -345,10 +345,10 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
         }
     }
     if (min_pitch_a != ::mu::engraving::min_pitch || max_pitch_a != ::mu::engraving::max_pitch) {
-        xml.tag("aPitchRange", String(u"%1-%2").arg(min_pitch_a).arg(max_pitch_a));
+        xml.tag("aPitchRange", String("%1-%2").arg(min_pitch_a).arg(max_pitch_a));
     }
     if (min_pitch_p != ::mu::engraving::min_pitch || max_pitch_p != ::mu::engraving::max_pitch) {
-        xml.tag("pPitchRange", String(u"%1-%2").arg(min_pitch_p).arg(max_pitch_p));
+        xml.tag("pPitchRange", String("%1-%2").arg(min_pitch_p).arg(max_pitch_p));
     }
     if (transpose.diatonic) {
         xml.tag("transposeDiatonic", transpose.diatonic);
@@ -399,7 +399,7 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
 //---------------------------------------------------------
 
 String translate_instrument_name(const String &instrument_id, const String &name_type, const String &text) {
-    String disambiguation = instrument_id + u' ' + name_type;
+    String disambiguation = instrument_id + ' ' + name_type;
     return muse::mtrc("engraving/instruments", text, disambiguation);
 }
 
@@ -413,14 +413,14 @@ void InstrumentTemplate::read(XmlReader &e) {
             sound_id = e.read_text();
         } else if (tag == "longName" || tag == "name") { // "name" is obsolete
             [[maybe_unused]] int pos = e.int_attribute("pos", 0);
-            instrument_name.set_long_name(translate_instrument_name(id, u"longName", e.read_text()));
+            instrument_name.set_long_name(translate_instrument_name(id, "longName", e.read_text()));
         } else if (tag == "shortName" || tag == "short-name") { // "short-name" is obsolete
             [[maybe_unused]] int pos = e.int_attribute("pos", 0);
-            instrument_name.set_short_name(translate_instrument_name(id, u"shortName", e.read_text()));
+            instrument_name.set_short_name(translate_instrument_name(id, "shortName", e.read_text()));
         } else if (tag == "trackName") {
-            track_name = translate_instrument_name(id, u"trackName", e.read_text());
+            track_name = translate_instrument_name(id, "trackName", e.read_text());
         } else if (tag == "description") {
-            description = translate_instrument_name(id, u"description", e.read_text());
+            description = translate_instrument_name(id, "description", e.read_text());
         } else if (tag == "extended") {
             extended = e.read_int();
         } else if (tag == "staves") {
@@ -471,10 +471,10 @@ void InstrumentTemplate::read(XmlReader &e) {
             transpose.diatonic = e.read_int();
         } else if (tag == "traitName") {
             trait.type = trait_type_from_string(e.attribute("type"));
-            String trait_name = translate_instrument_name(id, u"traitName", e.read_text());
-            trait.is_default = trait_name.contains(u'*');
-            trait.is_hidden_on_score = trait_name.contains(u'(') && trait_name.contains(u')');
-            trait.name = trait_name.remove(u'*').remove(u'(').remove(u')');
+            String trait_name = translate_instrument_name(id, "traitName", e.read_text());
+            trait.is_default = trait_name.contains('*');
+            trait.is_hidden_on_score = trait_name.contains('(') && trait_name.contains(')');
+            trait.name = trait_name.remove('*').remove('(').remove(')');
         } else if (tag == "StringData") {
             read::TRead::read(&string_data, e);
         } else if (tag == "drumset") {
@@ -580,7 +580,7 @@ void InstrumentTemplate::read(XmlReader &e) {
         description = instrument_name.short_name();
     }
     if (id.empty()) {
-        id = track_name.to_lower().replace(u' ', u'-');
+        id = track_name.to_lower().replace(' ', '-');
     }
 
     if (staff_count == 0) {
@@ -593,7 +593,7 @@ void InstrumentTemplate::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void InstrumentTemplate::set_pitch_range(const String &s, int &a, int &b) const {
-    StringList sl = s.split(u'-');
+    StringList sl = s.split('-');
     if (sl.size() != 2) {
         a = ::mu::engraving::min_pitch;
         b = ::mu::engraving::max_pitch;
@@ -712,15 +712,15 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     }
 
     if (music_xml_id.is_empty()) {
-        if (track_name.contains(u"drum", muse::CASE_INSENSITIVE)) {
-            music_xml_id = u"drum.group.set";
-        } else if (track_name == u"MusicXML Part" || track_name.contains(u"piano", muse::CASE_INSENSITIVE)) {
-            music_xml_id = u"keyboard.piano";
+        if (track_name.contains("drum", muse::CASE_INSENSITIVE)) {
+            music_xml_id = "drum.group.set";
+        } else if (track_name == "MusicXML Part" || track_name.contains("piano", muse::CASE_INSENSITIVE)) {
+            music_xml_id = "keyboard.piano";
         }
     } else {
         // Workaround for old generic instrument templates.
-        if ((music_xml_id == u"wind.reed.clarinet" || music_xml_id == u"brass.trumpet") && (trait_name == u"B♭" || transpose_key == 10)) {
-            music_xml_id.append(u".bflat");
+        if ((music_xml_id == "wind.reed.clarinet" || music_xml_id == "brass.trumpet") && (trait_name == "B♭" || transpose_key == 10)) {
+            music_xml_id.append(".bflat");
         }
     }
 
@@ -750,7 +750,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
 
     for (const InstrumentGroup *group : instrument_catalog().groups) {
         for (const InstrumentTemplate *templ : group->instrument_templates) {
-            if (templ->trait.name == u"[hide]") {
+            if (templ->trait.name == "[hide]") {
                 continue;
             }
 
@@ -874,26 +874,26 @@ const InstrumentTemplate *search_template_for_instr_name_list(const std::vector<
             const auto is_drumset = [&] {
                 for (size_t i = 0; i + 7 <= text.size(); ++i) {
                     auto tail = text.substr(i);
-                    if (!muse::textscan::starts_with_ignore_case(tail, u"drum")) {
+                    if (!muse::textscan::starts_with_ignore_case(tail, "drum")) {
                         continue;
                     }
-                    tail.remove_prefix(tail[4] == u' ' ? 5 : 4);
-                    if (muse::textscan::starts_with_ignore_case(tail, u"set") || muse::textscan::starts_with_ignore_case(tail, u"kit")) {
+                    tail.remove_prefix(tail[4] == ' ' ? 5 : 4);
+                    if (muse::textscan::starts_with_ignore_case(tail, "set") || muse::textscan::starts_with_ignore_case(tail, "kit")) {
                         return true;
                     }
                 }
                 return false;
             };
             if (is_drumset()) {
-                return search_template(u"drumset"); // Large Drum Kit
+                return search_template("drumset"); // Large Drum Kit
             }
 
-            if (name.contains(u"drum", muse::CASE_INSENSITIVE) || name.contains(u"percussion", muse::CASE_INSENSITIVE)) {
-                return search_template(u"percussion-synthesizer"); // General MIDI percussion
+            if (name.contains("drum", muse::CASE_INSENSITIVE) || name.contains("percussion", muse::CASE_INSENSITIVE)) {
+                return search_template("percussion-synthesizer"); // General MIDI percussion
             }
 
-            if (name.contains(u"piano", muse::CASE_INSENSITIVE)) {
-                return search_template(u"piano");
+            if (name.contains("piano", muse::CASE_INSENSITIVE)) {
+                return search_template("piano");
             }
         }
     }

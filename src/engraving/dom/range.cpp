@@ -529,7 +529,7 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
                         }
                     }
                 } else {
-                    ASSERT_X(String(u"premature end of measure list in track %1, rest %2/%3")
+                    ASSERT_X(String("premature end of measure list in track %1, rest %2/%3")
                                  .arg(track_)
                                  .arg(duration.numerator(), duration.denominator()));
                 }

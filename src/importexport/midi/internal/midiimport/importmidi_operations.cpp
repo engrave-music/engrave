@@ -35,9 +35,9 @@ static int read_bool_from_xml(muse::XmlStreamReader &xml) {
     xml.read_next();
 
     if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
-        if (xml.text() == u"true") {
+        if (xml.text() == "true") {
             value = 1;
-        } else if (xml.text() == u"false") {
+        } else if (xml.text() == "false") {
             value = 0;
         } else {
             LOGD() << "Load MIDI import operations from file: unknown" << name << "value";

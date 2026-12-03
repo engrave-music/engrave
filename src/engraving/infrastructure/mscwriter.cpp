@@ -107,14 +107,14 @@ bool MscWriter::add_file_data(const String &file_name, const ByteArray &data) {
     return true;
 }
 
-void MscWriter::write_style_file(const ByteArray &data) { add_file_data(u"score_style.mss", data); }
+void MscWriter::write_style_file(const ByteArray &data) { add_file_data("score_style.mss", data); }
 
 String MscWriter::main_file_name() const {
     if (!params_.main_file_name.is_empty()) {
         return params_.main_file_name;
     }
 
-    String name = u"score.mscx";
+    String name = "score.mscx";
     if (params_.file_path.empty()) {
         return name;
     }
@@ -124,26 +124,26 @@ String MscWriter::main_file_name() const {
         return name;
     }
 
-    return complete_base_name + u".mscx";
+    return complete_base_name + ".mscx";
 }
 
 void MscWriter::write_score_file(const ByteArray &data) { add_file_data(main_file_name(), data); }
 
 void MscWriter::add_excerpt_style_file(const String &excerpt_file_name, const ByteArray &data) {
-    String file_name = excerpt_file_name + u".mss";
-    add_file_data(u"Excerpts/" + excerpt_file_name + u"/" + file_name, data);
+    String file_name = excerpt_file_name + ".mss";
+    add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
 void MscWriter::add_excerpt_file(const String &excerpt_file_name, const ByteArray &data) {
-    String file_name = excerpt_file_name + u".mscx";
-    add_file_data(u"Excerpts/" + excerpt_file_name + u"/" + file_name, data);
+    String file_name = excerpt_file_name + ".mscx";
+    add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
-void MscWriter::write_chord_list_file(const ByteArray &data) { add_file_data(u"chordlist.xml", data); }
+void MscWriter::write_chord_list_file(const ByteArray &data) { add_file_data("chordlist.xml", data); }
 
-void MscWriter::add_image_file(const String &file_name, const ByteArray &data) { add_file_data(u"Pictures/" + file_name, data); }
+void MscWriter::add_image_file(const String &file_name, const ByteArray &data) { add_file_data("Pictures/" + file_name, data); }
 
-void MscWriter::write_automation_json_file(const muse::ByteArray &data) { add_file_data(u"automation.json", data); }
+void MscWriter::write_automation_json_file(const muse::ByteArray &data) { add_file_data("automation.json", data); }
 
 void MscWriter::write_meta() {
     if (meta_.is_written) {
@@ -171,7 +171,7 @@ void MscWriter::write_container(const std::vector<String> &paths) {
     xml.end_element();
     xml.flush();
 
-    add_file_data(u"META-INF/container.xml", data);
+    add_file_data("META-INF/container.xml", data);
 }
 
 bool MscWriter::Meta::contains(const String &file) const {

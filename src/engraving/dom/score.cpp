@@ -2287,7 +2287,7 @@ String Score::extract_lyrics() const {
         String lyric = l->plain_text().trimmed();
         LyricsSyllabic ls = l->syllabic();
         if (ls == LyricsSyllabic::SINGLE || ls == LyricsSyllabic::END) {
-            result += lyric + u" ";
+            result += lyric + " ";
         } else if (ls == LyricsSyllabic::BEGIN || ls == LyricsSyllabic::MIDDLE) {
             result += lyric;
         }

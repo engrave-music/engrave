@@ -140,9 +140,9 @@ muse::String read_chord_name(const MidiEvent &e) {
                 chord_type = read_chord_type(data[6]);
             }
             if (chord_root + chord_type == chord_name) {
-                chord_name += u"/" + chord_root;
+                chord_name += "/" + chord_root;
             } else {
-                chord_name += u"/" + chord_root + chord_type;
+                chord_name += "/" + chord_root + chord_type;
             }
         }
     }
@@ -160,7 +160,7 @@ muse::String find_chord_name(const std::vector<MidiNote> &notes, const loia::BTr
         muse::String chord_name;
         for (auto it = range.first; it != range.second; ++it) {
             if (it != range.first) {
-                chord_name += u"\n" + it->second;
+                chord_name += "\n" + it->second;
             } else {
                 chord_name += it->second;
             }

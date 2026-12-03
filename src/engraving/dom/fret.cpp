@@ -109,7 +109,7 @@ static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpe
     int root_tpc = convert_note(s, spelling_type, note_case, idx);
 
     int bass_tpc = Tpc::TPC_INVALID;
-    size_t slash = s.last_index_of(u'/');
+    size_t slash = s.last_index_of('/');
     if (slash != muse::nidx) {
         String bs = s.mid(slash + 1).simplified();
         s = s.mid(idx, slash - idx).simplified();
@@ -119,7 +119,7 @@ static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpe
         if (!tpc_is_valid(bass_tpc)) {
             // if what follows after slash is not (just) a TPC
             // then reassemble chord and try to parse with the slash
-            s = s + u"/" + bs;
+            s = s + "/" + bs;
         }
     } else {
         s = s.mid(idx);
@@ -487,10 +487,10 @@ String FretDiagram::pattern_from_diagram() const {
         const FretItem::Marker fret_marker = marker(i);
 
         if (fret_marker.mtype == FretMarkerType::CROSS) {
-            pattern_parts.push_back(u"X");
+            pattern_parts.push_back("X");
             continue;
         } else if (fret_marker.mtype == FretMarkerType::CIRCLE) {
-            pattern_parts.push_back(u"O");
+            pattern_parts.push_back("O");
             continue;
         }
 
@@ -514,26 +514,26 @@ String FretDiagram::pattern_from_diagram() const {
                 }
 
                 int actual_fret = dot.fret + offset;
-                Char type_char = u'O';
+                Char type_char = 'O';
 
                 switch (dot.dtype) {
-                    case FretDotType::NORMAL: type_char = u'O'; break;
-                    case FretDotType::CROSS: type_char = u'X'; break;
-                    case FretDotType::SQUARE: type_char = u'S'; break;
-                    case FretDotType::TRIANGLE: type_char = u'T'; break;
+                    case FretDotType::NORMAL: type_char = 'O'; break;
+                    case FretDotType::CROSS: type_char = 'X'; break;
+                    case FretDotType::SQUARE: type_char = 'S'; break;
+                    case FretDotType::TRIANGLE: type_char = 'T'; break;
                     default: break;
                 }
 
-                dot_descriptions.push_back(String::number(actual_fret) + u'-' + type_char);
+                dot_descriptions.push_back(String::number(actual_fret) + '-' + type_char);
             }
 
-            pattern_parts.push_back(u'[' + dot_descriptions.join(u",") + u']');
+            pattern_parts.push_back('[' + dot_descriptions.join(",") + ']');
         } else {
-            pattern_parts.push_back(u"-");
+            pattern_parts.push_back("-");
         }
     }
 
-    String pattern = pattern_parts.join(u"");
+    String pattern = pattern_parts.join("");
 
     const BarreMap &barres_value = barres();
     StringList barre_parts;
@@ -546,11 +546,11 @@ String FretDiagram::pattern_from_diagram() const {
         int start = b.start_string;
         int end = (b.end_string != -1) ? b.end_string : diagram_strings - 1;
 
-        barre_parts.push_back(u'B' + String::number(adjusted_fret) + u'[' + String::number(start) + u'-' + String::number(end) + u']');
+        barre_parts.push_back('B' + String::number(adjusted_fret) + '[' + String::number(start) + '-' + String::number(end) + ']');
     }
 
     if (!barre_parts.empty()) {
-        pattern += u';' + barre_parts.join(u";");
+        pattern += ';' + barre_parts.join(";");
     }
 
     return pattern;
@@ -925,8 +925,8 @@ void FretDiagram::read_harmony_to_diagram_file(loia::StrView file_path) const {
 
 Char FretItem::marker_to_char(FretMarkerType t) {
     switch (t) {
-        case FretMarkerType::CIRCLE: return Char(u'O');
-        case FretMarkerType::CROSS: return Char(u'X');
+        case FretMarkerType::CIRCLE: return Char('O');
+        case FretMarkerType::CROSS: return Char('X');
         case FretMarkerType::NONE:
         default: return Char();
     }

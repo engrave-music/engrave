@@ -122,7 +122,7 @@ void SegmentList::check() {
             case SegmentType::TIME_SIG_ANNOUNCE:
             case SegmentType::KEY_SIG_ANNOUNCE:
             case SegmentType::TIME_TICK: break;
-            default: ASSERT_X(String(u"SegmentList::check: invalid segment type: %1").arg(int(s->segment_type()))); break;
+            default: ASSERT_X(String("SegmentList::check: invalid segment type: %1").arg(int(s->segment_type()))); break;
         }
         Segment *ss = s->next();
         while (ss) {
@@ -145,7 +145,7 @@ void SegmentList::check() {
         ASSERT_X("SegmentList::check: last has next");
     }
     if (n != size_) {
-        ASSERT_X(String(u"SegmentList::check: counted %1 but _size is %d2").arg(n, size_));
+        ASSERT_X(String("SegmentList::check: counted %1 but _size is %d2").arg(n, size_));
         size_ = n;
     }
 }
@@ -203,7 +203,7 @@ void SegmentList::remove(Segment *e) {
         }
     }
     if (!found) {
-        ASSERT_X(String(u"segment %1 not in list").arg(String::from_ascii(e->sub_type_name())));
+        ASSERT_X(String("segment %1 not in list").arg(String::from_ascii(e->sub_type_name())));
     }
 #endif
     --size_;

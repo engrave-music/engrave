@@ -39,10 +39,10 @@ loia::Atomic<bool> s_context_active = false;
 // EngravingModule::onInit).
 void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProvider &engraving_fonts) {
     // Text
-    fdb.add_font(FontDataKey(u"Edwin", false, false), ":/fonts/edwin/Edwin-Roman.otf");
-    fdb.add_font(FontDataKey(u"Edwin", false, true), ":/fonts/edwin/Edwin-Italic.otf");
-    fdb.add_font(FontDataKey(u"Edwin", true, false), ":/fonts/edwin/Edwin-Bold.otf");
-    fdb.add_font(FontDataKey(u"Edwin", true, true), ":/fonts/edwin/Edwin-BdIta.otf");
+    fdb.add_font(FontDataKey("Edwin", false, false), ":/fonts/edwin/Edwin-Roman.otf");
+    fdb.add_font(FontDataKey("Edwin", false, true), ":/fonts/edwin/Edwin-Italic.otf");
+    fdb.add_font(FontDataKey("Edwin", true, false), ":/fonts/edwin/Edwin-Bold.otf");
+    fdb.add_font(FontDataKey("Edwin", true, true), ":/fonts/edwin/Edwin-BdIta.otf");
 
     // MusicSymbol[Text]
     auto add_music_font = [&](const std::string &name, const FontDataKey &font_data_key, loia::StrView file_path) {
@@ -50,64 +50,64 @@ void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProv
         engraving_fonts.add_internal_font(name, font_data_key.family().id().to_std_string(), file_path);
     };
 
-    add_music_font("Bravura", FontDataKey(u"Bravura"), ":/fonts/bravura/Bravura.otf");
-    fdb.add_font(FontDataKey(u"Bravura Text"), ":/fonts/bravura/BravuraText.otf");
-    add_music_font("Leland", FontDataKey(u"Leland"), ":/fonts/leland/Leland.otf");
-    fdb.add_font(FontDataKey(u"Leland Text"), ":/fonts/leland/LelandText.otf");
-    add_music_font("Emmentaler", FontDataKey(u"MScore"), ":/fonts/mscore/MScore.otf");
-    fdb.add_font(FontDataKey(u"MScore Text"), ":/fonts/mscore/MScoreText.otf");
-    add_music_font("Gonville", FontDataKey(u"Gootville"), ":/fonts/gootville/Gootville.otf");
-    fdb.add_font(FontDataKey(u"Gootville Text"), ":/fonts/gootville/GootvilleText.otf");
-    add_music_font("MuseJazz", FontDataKey(u"MuseJazz"), ":/fonts/musejazz/MuseJazz.otf");
-    fdb.add_font(FontDataKey(u"MuseJazz Text"), ":/fonts/musejazz/MuseJazzText.otf");
-    add_music_font("Petaluma", FontDataKey(u"Petaluma"), ":/fonts/petaluma/Petaluma.otf");
-    fdb.add_font(FontDataKey(u"Petaluma Text"), ":/fonts/petaluma/PetalumaText.otf");
-    add_music_font("Finale Maestro", FontDataKey(u"Finale Maestro"), ":/fonts/finalemaestro/FinaleMaestro.otf");
-    fdb.add_font(FontDataKey(u"Finale Maestro Text"), ":/fonts/finalemaestro/FinaleMaestroText.otf");
-    add_music_font("Finale Broadway", FontDataKey(u"Finale Broadway"), ":/fonts/finalebroadway/FinaleBroadway.otf");
-    fdb.add_font(FontDataKey(u"Finale Broadway Text"), ":/fonts/finalebroadway/FinaleBroadwayText.otf");
+    add_music_font("Bravura", FontDataKey("Bravura"), ":/fonts/bravura/Bravura.otf");
+    fdb.add_font(FontDataKey("Bravura Text"), ":/fonts/bravura/BravuraText.otf");
+    add_music_font("Leland", FontDataKey("Leland"), ":/fonts/leland/Leland.otf");
+    fdb.add_font(FontDataKey("Leland Text"), ":/fonts/leland/LelandText.otf");
+    add_music_font("Emmentaler", FontDataKey("MScore"), ":/fonts/mscore/MScore.otf");
+    fdb.add_font(FontDataKey("MScore Text"), ":/fonts/mscore/MScoreText.otf");
+    add_music_font("Gonville", FontDataKey("Gootville"), ":/fonts/gootville/Gootville.otf");
+    fdb.add_font(FontDataKey("Gootville Text"), ":/fonts/gootville/GootvilleText.otf");
+    add_music_font("MuseJazz", FontDataKey("MuseJazz"), ":/fonts/musejazz/MuseJazz.otf");
+    fdb.add_font(FontDataKey("MuseJazz Text"), ":/fonts/musejazz/MuseJazzText.otf");
+    add_music_font("Petaluma", FontDataKey("Petaluma"), ":/fonts/petaluma/Petaluma.otf");
+    fdb.add_font(FontDataKey("Petaluma Text"), ":/fonts/petaluma/PetalumaText.otf");
+    add_music_font("Finale Maestro", FontDataKey("Finale Maestro"), ":/fonts/finalemaestro/FinaleMaestro.otf");
+    fdb.add_font(FontDataKey("Finale Maestro Text"), ":/fonts/finalemaestro/FinaleMaestroText.otf");
+    add_music_font("Finale Broadway", FontDataKey("Finale Broadway"), ":/fonts/finalebroadway/FinaleBroadway.otf");
+    fdb.add_font(FontDataKey("Finale Broadway Text"), ":/fonts/finalebroadway/FinaleBroadwayText.otf");
 
     // Tabulature
-    fdb.add_font(FontDataKey(u"FreeSerif"), ":/fonts/FreeSerif.ttf");
-    fdb.add_font(FontDataKey(u"FreeSerif", true, false), ":/fonts/FreeSerifBold.ttf");
-    fdb.add_font(FontDataKey(u"FreeSerif", false, true), ":/fonts/FreeSerifItalic.ttf");
-    fdb.add_font(FontDataKey(u"FreeSerif", true, true), ":/fonts/FreeSerifBoldItalic.ttf");
-    fdb.add_font(FontDataKey(u"FreeSans"), ":/fonts/FreeSans.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabRenaiss"), ":/fonts/MuseScoreTabRenaiss.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabPhalese"), ":/fonts/MuseScoreTabPhalese.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabBonneuilDeVisee"), ":/fonts/MuseScoreTabBonneuilDeVisee.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabBonneuilGaultier"), ":/fonts/MuseScoreTabBonneuilGaultier.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabDowland"), ":/fonts/MuseScoreTabDowland.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabLuteDidactic"), ":/fonts/MuseScoreTabLuteDidactic.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabModern"), ":/fonts/MuseScoreTabModern.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabItalian"), ":/fonts/MuseScoreTabItalian.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabFrench"), ":/fonts/MuseScoreTabFrench.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabFrenchBaroqueHeadless"), ":/fonts/MuseScoreTabFrenchBaroqueHeadless.ttf");
-    fdb.add_font(FontDataKey(u"MuseScoreTabFrenchBaroque"), ":/fonts/MuseScoreTabFrenchBaroque.ttf");
+    fdb.add_font(FontDataKey("FreeSerif"), ":/fonts/FreeSerif.ttf");
+    fdb.add_font(FontDataKey("FreeSerif", true, false), ":/fonts/FreeSerifBold.ttf");
+    fdb.add_font(FontDataKey("FreeSerif", false, true), ":/fonts/FreeSerifItalic.ttf");
+    fdb.add_font(FontDataKey("FreeSerif", true, true), ":/fonts/FreeSerifBoldItalic.ttf");
+    fdb.add_font(FontDataKey("FreeSans"), ":/fonts/FreeSans.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabRenaiss"), ":/fonts/MuseScoreTabRenaiss.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabPhalese"), ":/fonts/MuseScoreTabPhalese.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabBonneuilDeVisee"), ":/fonts/MuseScoreTabBonneuilDeVisee.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabBonneuilGaultier"), ":/fonts/MuseScoreTabBonneuilGaultier.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabDowland"), ":/fonts/MuseScoreTabDowland.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabLuteDidactic"), ":/fonts/MuseScoreTabLuteDidactic.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabModern"), ":/fonts/MuseScoreTabModern.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabItalian"), ":/fonts/MuseScoreTabItalian.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabFrench"), ":/fonts/MuseScoreTabFrench.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabFrenchBaroqueHeadless"), ":/fonts/MuseScoreTabFrenchBaroqueHeadless.ttf");
+    fdb.add_font(FontDataKey("MuseScoreTabFrenchBaroque"), ":/fonts/MuseScoreTabFrenchBaroque.ttf");
 
     // Figured Bass
-    fdb.add_font(FontDataKey(u"MscoreBC"), ":/fonts/mscore-BC.ttf");
+    fdb.add_font(FontDataKey("MscoreBC"), ":/fonts/mscore-BC.ttf");
 
     // Roman Numeral Analysis
-    fdb.add_font(FontDataKey(u"Campania"), ":/fonts/campania/Campania.otf");
+    fdb.add_font(FontDataKey("Campania"), ":/fonts/campania/Campania.otf");
 
     // Defaults
-    fdb.set_default_font(Font::Type::UNKNOWN, FontDataKey(u"Edwin"));
-    fdb.set_default_font(Font::Type::TEXT, FontDataKey(u"Edwin"));
-    fdb.set_default_font(Font::Type::TABLATURE, FontDataKey(u"FreeSerif"));
-    fdb.set_default_font(Font::Type::MUSIC_SYMBOL_TEXT, FontDataKey(u"Bravura Text"));
-    fdb.set_default_font(Font::Type::MUSIC_SYMBOL, FontDataKey(u"Bravura"));
+    fdb.set_default_font(Font::Type::UNKNOWN, FontDataKey("Edwin"));
+    fdb.set_default_font(Font::Type::TEXT, FontDataKey("Edwin"));
+    fdb.set_default_font(Font::Type::TABLATURE, FontDataKey("FreeSerif"));
+    fdb.set_default_font(Font::Type::MUSIC_SYMBOL_TEXT, FontDataKey("Bravura Text"));
+    fdb.set_default_font(Font::Type::MUSIC_SYMBOL, FontDataKey("Bravura"));
     engraving_fonts.set_fallback_font("Bravura");
 
-    fdb.insert_substitution(u"Leland Text", u"Bravura Text");
-    fdb.insert_substitution(u"Bravura Text", u"Leland Text");
-    fdb.insert_substitution(u"MScore Text", u"Leland Text");
-    fdb.insert_substitution(u"Gootville Text", u"Leland Text");
-    fdb.insert_substitution(u"MuseJazz Text", u"Leland Text");
-    fdb.insert_substitution(u"Petaluma Text", u"MuseJazz Text");
-    fdb.insert_substitution(u"Finale Maestro Text", u"Leland Text");
-    fdb.insert_substitution(u"Finale Broadway Text", u"MuseJazz Text");
-    fdb.insert_substitution(u"ScoreFont", u"Leland Text"); // alias for current Musical Text Font
+    fdb.insert_substitution("Leland Text", "Bravura Text");
+    fdb.insert_substitution("Bravura Text", "Leland Text");
+    fdb.insert_substitution("MScore Text", "Leland Text");
+    fdb.insert_substitution("Gootville Text", "Leland Text");
+    fdb.insert_substitution("MuseJazz Text", "Leland Text");
+    fdb.insert_substitution("Petaluma Text", "MuseJazz Text");
+    fdb.insert_substitution("Finale Maestro Text", "Leland Text");
+    fdb.insert_substitution("Finale Broadway Text", "MuseJazz Text");
+    fdb.insert_substitution("ScoreFont", "Leland Text"); // alias for current Musical Text Font
 
     // Symbols
     Smufl::init();

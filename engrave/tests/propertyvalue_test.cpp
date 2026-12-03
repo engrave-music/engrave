@@ -140,21 +140,21 @@ TEST(PropertyValue, EveryEnumRetainsItsTag) {
 }
 
 TEST(StringValue, IndependentStorageAndMoves) {
-    String original(u"a long string beyond the short buffer");
-    char16_t &first = original[0];
+    String original("a long string beyond the short buffer");
+    char &first = original[0];
     String copy = original;
-    first = u'A';
-    EXPECT_EQ(copy, u"a long string beyond the short buffer");
+    first = 'A';
+    EXPECT_EQ(copy, "a long string beyond the short buffer");
     copy.append(copy);
-    EXPECT_EQ(original, u"A long string beyond the short buffer");
+    EXPECT_EQ(original, "A long string beyond the short buffer");
     EXPECT_EQ(copy.size(), 2 * original.size());
     String moved = std::move(copy);
-    copy = u"reused";
-    EXPECT_EQ(copy, u"reused");
+    copy = "reused";
+    EXPECT_EQ(copy, "reused");
     EXPECT_EQ(moved.size(), 2 * original.size());
     String empty;
-    empty.append(u'x');
-    EXPECT_EQ(empty, u"x");
+    empty.append('x');
+    EXPECT_EQ(empty, "x");
     std::printf("sizeof(String)=%zu sizeof(PropertyValue)=%zu\n", sizeof(String), sizeof(PropertyValue));
 }
 
@@ -177,47 +177,46 @@ TEST(StringValue, CharWideningAndAsciiNarrowingGuards) {
     EXPECT_FALSE(peace.is_punct());
     EXPECT_EQ(flat.to_lower(), flat);
     EXPECT_EQ(flat.to_upper(), flat);
-    EXPECT_EQ(String(u"B\u266D Trumpet").to_lower(), u"b\u266D trumpet");
-    EXPECT_EQ(String(u"b\u266D trumpet").to_upper(), u"B\u266D TRUMPET");
+    EXPECT_EQ(String("B\u266D Trumpet").to_lower(), "b\u266D trumpet");
+    EXPECT_EQ(String("b\u266D trumpet").to_upper(), "B\u266D TRUMPET");
 }
 
 TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
     constexpr char32_t g_clef = U'\U0001D11E';
     constexpr char32_t f_clef = U'\U0001D122';
 
-    // Construction, append, prepend emit UTF-16 surrogate pairs.
+    // Construction, append, prepend emit UTF-8 byte sequences.
     String s{muse::Char(g_clef)};
-    EXPECT_EQ(s.size(), 2u);
-    EXPECT_EQ(s[0], char16_t(0xD834));
-    EXPECT_EQ(s[1], char16_t(0xDD1E));
+    EXPECT_EQ(s.size(), 4u);
+    EXPECT_EQ(s.view(), loia::StrView("\xF0\x9D\x84\x9E", 4));
     EXPECT_EQ(s.to_std_u32_string(), std::u32string({g_clef}));
 
-    s.prepend(muse::Char(u'A'));
+    s.prepend(muse::Char('A'));
     s.append(muse::Char(f_clef));
-    s.append(muse::Char(u'Z'));
-    // Layout: [0]='A'(1), [1..2]=g_clef(2), [3..4]=f_clef(2), [5]='Z'(1)
-    EXPECT_EQ(s.size(), 6u);
+    s.append(muse::Char('Z'));
+    // Layout: [0]='A'(1), [1..4]=g_clef(4), [5..8]=f_clef(4), [9]='Z'(1)
+    EXPECT_EQ(s.size(), 10u);
     EXPECT_EQ(s.codepoint_count(), 4u);
-    EXPECT_EQ(s.codepoint_count(1, 4), 2u);
+    EXPECT_EQ(s.codepoint_count(1, 8), 2u);
     EXPECT_EQ(s.codepoint_count(1, 100), 3u);
-    EXPECT_EQ(s.codepoint_count(6, 5), 0u);
-    EXPECT_EQ(s.first_codepoint(), muse::Char(u'A'));
+    EXPECT_EQ(s.codepoint_count(10, 5), 0u);
+    EXPECT_EQ(s.first_codepoint(), muse::Char('A'));
     EXPECT_EQ(String(muse::Char(g_clef)).first_codepoint(), muse::Char(g_clef));
     EXPECT_EQ(String().first_codepoint(), muse::Char());
 
     EXPECT_EQ(s.offset_for_codepoint(0), 0u);
     EXPECT_EQ(s.offset_for_codepoint(1), 1u);
-    EXPECT_EQ(s.offset_for_codepoint(2), 3u);
-    EXPECT_EQ(s.offset_for_codepoint(3), 5u);
-    EXPECT_EQ(s.offset_for_codepoint(4), 6u);
-    EXPECT_EQ(s.offset_for_codepoint(99), 6u);
+    EXPECT_EQ(s.offset_for_codepoint(2), 5u);
+    EXPECT_EQ(s.offset_for_codepoint(3), 9u);
+    EXPECT_EQ(s.offset_for_codepoint(4), 10u);
+    EXPECT_EQ(s.offset_for_codepoint(99), 10u);
 
     // Forward iteration via codepoints() range.
     const muse::CodePointStep expected[] = {
         {U'A', 0, 1},
-        {g_clef, 1, 2},
-        {f_clef, 3, 2},
-        {U'Z', 5, 1},
+        {g_clef, 1, 4},
+        {f_clef, 5, 4},
+        {U'Z', 9, 1},
     };
     size_t idx = 0;
     for (const muse::CodePointStep step : s.codepoints()) {
@@ -225,7 +224,7 @@ TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
         EXPECT_EQ(step, expected[idx++]);
     }
     EXPECT_EQ(idx, 4u);
-    EXPECT_EQ(s.decode_at(6), (muse::CodePointStep{0, 6, 0}));
+    EXPECT_EQ(s.decode_at(10), (muse::CodePointStep{0, 10, 0}));
     EXPECT_EQ(s.decode_at(99), (muse::CodePointStep{0, 99, 0}));
 
     // Backward iteration via decode_before().
@@ -239,12 +238,12 @@ TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
     EXPECT_EQ(back_pos, 0u);
 
     // Search, split, replace, and first-occurrence-only remove with supplementary codepoints.
-    String dup = String(muse::Char(g_clef)) + u"-" + muse::Char(g_clef) + u"-" + muse::Char(g_clef);
+    String dup = String(muse::Char(g_clef)) + "-" + muse::Char(g_clef) + "-" + muse::Char(g_clef);
     EXPECT_TRUE(dup.contains(muse::Char(g_clef)));
     EXPECT_EQ(dup.count(muse::Char(g_clef)), 3);
     EXPECT_EQ(dup.index_of(muse::Char(g_clef)), 0u);
-    EXPECT_EQ(dup.index_of(muse::Char(g_clef), 1), 3u);
-    EXPECT_EQ(dup.last_index_of(muse::Char(g_clef)), 6u);
+    EXPECT_EQ(dup.index_of(muse::Char(g_clef), 1), 5u);
+    EXPECT_EQ(dup.last_index_of(muse::Char(g_clef)), 10u);
     EXPECT_EQ(dup.split(muse::Char(g_clef)).size(), 4u);
 
     String removed = dup;
@@ -252,27 +251,27 @@ TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
     EXPECT_EQ(removed.count(muse::Char(g_clef)), 2);
     EXPECT_EQ(removed.index_of(muse::Char(g_clef)), 1u);
 
-    String removed_bmp(u"a=b=c");
-    removed_bmp.remove(u'=');
-    EXPECT_EQ(removed_bmp, u"ab=c");
+    String removed_bmp("a=b=c");
     removed_bmp.remove('=');
-    EXPECT_EQ(removed_bmp, u"abc");
+    EXPECT_EQ(removed_bmp, "ab=c");
+    removed_bmp.remove('=');
+    EXPECT_EQ(removed_bmp, "abc");
 
     String replaced = dup;
     replaced.replace(muse::Char(g_clef), muse::Char(f_clef));
     EXPECT_EQ(replaced.count(muse::Char(g_clef)), 0);
     EXPECT_EQ(replaced.count(muse::Char(f_clef)), 3);
 
-    // textscan codepoint & UTF-16 prefix helpers.
+    // textscan codepoint & UTF-8 prefix helpers.
     EXPECT_TRUE(muse::textscan::is_musicxml_space(U'\u00A0'));
     EXPECT_FALSE(muse::textscan::is_musicxml_space(U'\U00010020'));
     EXPECT_TRUE(muse::textscan::is_line_break(U'\u2028'));
     EXPECT_TRUE(muse::textscan::is_line_break(U'\u2029'));
     EXPECT_FALSE(muse::textscan::is_line_break(U'\U0001000A'));
-    EXPECT_EQ(muse::textscan::consume_musicxml_space(u"\u00A0x"), 1u);
-    EXPECT_EQ(muse::textscan::consume_musicxml_space(u"x"), 0u);
-    EXPECT_EQ(muse::textscan::find_line_break(u"ab\u2028cd"), 2u);
-    EXPECT_EQ(muse::textscan::find_line_break(u"abcd"), std::u16string_view::npos);
+    EXPECT_EQ(muse::textscan::consume_musicxml_space("\u00A0x"), 2u);
+    EXPECT_EQ(muse::textscan::consume_musicxml_space("x"), 0u);
+    EXPECT_EQ(muse::textscan::find_line_break("ab\u2028cd"), 2u);
+    EXPECT_EQ(muse::textscan::find_line_break("abcd"), muse::nidx);
 }
 
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
@@ -305,57 +304,57 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
 
     TextBlock block;
     CharFormat format;
-    format.set_font_family(u"Edwin");
+    format.set_font_family("Edwin");
     format.set_font_size(12.0);
     format.set_bold(false);
 
     // Single-fragment inline state
-    block.append(format, u"Allegro");
+    block.append(format, "Allegro");
     ASSERT_EQ(block.fragments().size(), 1u);
     EXPECT_EQ(block.columns(), 7u);
 
     // Mid-fragment split with a different format forces SmallVector spill (1 -> 3 fragments)
     format.set_bold(true);
-    block.insert(3, format, u"XX");
+    block.insert(3, format, "XX");
     ASSERT_EQ(block.fragments().size(), 3u);
-    EXPECT_EQ(block.fragments()[0].text, u"All");
+    EXPECT_EQ(block.fragments()[0].text, "All");
     EXPECT_FALSE(block.fragments()[0].format.bold());
-    EXPECT_EQ(block.fragments()[1].text, u"XX");
+    EXPECT_EQ(block.fragments()[1].text, "XX");
     EXPECT_TRUE(block.fragments()[1].format.bold());
-    EXPECT_EQ(block.fragments()[2].text, u"egro");
+    EXPECT_EQ(block.fragments()[2].text, "egro");
     EXPECT_FALSE(block.fragments()[2].format.bold());
 
     // Middle change_format splits fragment 2 ("egro") into 3 fragments ("e", "gr", "o")
     block.change_format(FormatId::ITALIC, true, 6, 2);
     ASSERT_EQ(block.fragments().size(), 5u);
-    EXPECT_EQ(block.fragments()[2].text, u"e");
+    EXPECT_EQ(block.fragments()[2].text, "e");
     EXPECT_FALSE(block.fragments()[2].format.italic());
-    EXPECT_EQ(block.fragments()[3].text, u"gr");
+    EXPECT_EQ(block.fragments()[3].text, "gr");
     EXPECT_TRUE(block.fragments()[3].format.italic());
-    EXPECT_EQ(block.fragments()[4].text, u"o");
+    EXPECT_EQ(block.fragments()[4].text, "o");
     EXPECT_FALSE(block.fragments()[4].format.italic());
 
     // Left split on fragment 0 ("All" -> "A" bold + "ll" plain)
     block.change_format(FormatId::UNDERLINE, true, 0, 1);
     ASSERT_EQ(block.fragments().size(), 6u);
-    EXPECT_EQ(block.fragments()[0].text, u"A");
+    EXPECT_EQ(block.fragments()[0].text, "A");
     EXPECT_TRUE(block.fragments()[0].format.underline());
-    EXPECT_EQ(block.fragments()[1].text, u"ll");
+    EXPECT_EQ(block.fragments()[1].text, "ll");
     EXPECT_FALSE(block.fragments()[1].format.underline());
     EXPECT_EQ(block.columns(), 9u);
 }
 
 TEST(StringValue, NumberParsingAndFormattingBounds) {
     bool ok = false;
-    EXPECT_EQ(String(u"2147483647").to_int(&ok), loia::max_value<int>());
+    EXPECT_EQ(String("2147483647").to_int(&ok), loia::max_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"-2147483648").to_int(&ok), loia::min_value<int>());
+    EXPECT_EQ(String("-2147483648").to_int(&ok), loia::min_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"2147483648").to_int(&ok), 0);
+    EXPECT_EQ(String("2147483648").to_int(&ok), 0);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String(u"-2147483649").to_int(&ok), 0);
+    EXPECT_EQ(String("-2147483649").to_int(&ok), 0);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String(u"4294967296").to_int(&ok), 0);
+    EXPECT_EQ(String("4294967296").to_int(&ok), 0);
     EXPECT_FALSE(ok);
 
     EXPECT_EQ(muse::AsciiStringView("2147483647").to_int(&ok), loia::max_value<int>());
@@ -367,33 +366,33 @@ TEST(StringValue, NumberParsingAndFormattingBounds) {
     EXPECT_EQ(muse::AsciiStringView("-2147483649").to_int(&ok), 0);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(String(u"0").to_u_int(&ok), 0u);
+    EXPECT_EQ(String("0").to_u_int(&ok), 0u);
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"4294967295").to_u_int(&ok), loia::max_value<unsigned int>());
+    EXPECT_EQ(String("4294967295").to_u_int(&ok), loia::max_value<unsigned int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String(u"-1").to_u_int(&ok), 0u);
+    EXPECT_EQ(String("-1").to_u_int(&ok), 0u);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String(u"4294967296").to_u_int(&ok), 0u);
+    EXPECT_EQ(String("4294967296").to_u_int(&ok), 0u);
     EXPECT_FALSE(ok);
 
-    EXPECT_DOUBLE_EQ(String(u"0x1p2").to_double(&ok), 4.0);
+    EXPECT_DOUBLE_EQ(String("0x1p2").to_double(&ok), 4.0);
     EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(String(u"-0x1.8p1").to_double(&ok), -3.0);
+    EXPECT_DOUBLE_EQ(String("-0x1.8p1").to_double(&ok), -3.0);
     EXPECT_TRUE(ok);
     EXPECT_DOUBLE_EQ(muse::AsciiStringView("0x1p2").to_double(&ok), 4.0);
     EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(String(u"1e999").to_double(&ok), 0.0);
+    EXPECT_DOUBLE_EQ(String("1e999").to_double(&ok), 0.0);
     EXPECT_FALSE(ok);
-    EXPECT_DOUBLE_EQ(String(u"bad").to_double(&ok), 0.0);
+    EXPECT_DOUBLE_EQ(String("bad").to_double(&ok), 0.0);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(String::number(42), u"42");
-    EXPECT_EQ(String::number(255, 16), u"ff");
-    EXPECT_EQ(String::number(-1, 16), u"ffffffff");
-    EXPECT_EQ(String::number(5, 2), u"101");
-    EXPECT_EQ(String::number(35, 36), u"z");
+    EXPECT_EQ(String::number(42), "42");
+    EXPECT_EQ(String::number(255, 16), "ff");
+    EXPECT_EQ(String::number(-1, 16), "ffffffff");
+    EXPECT_EQ(String::number(5, 2), "101");
+    EXPECT_EQ(String::number(35, 36), "z");
 #ifdef NDEBUG
-    EXPECT_EQ(String::number(42, 1), u"42");
-    EXPECT_EQ(String::number(42, 99), u"42");
+    EXPECT_EQ(String::number(42, 1), "42");
+    EXPECT_EQ(String::number(42, 99), "42");
 #endif
 }

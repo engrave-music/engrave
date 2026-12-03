@@ -102,9 +102,9 @@ SynthesizerGroup SynthesizerState::group(const String &name) const {
 //---------------------------------------------------------
 
 bool SynthesizerState::is_default_synth_soundfont() {
-    SynthesizerGroup fluid = group(u"Fluid");
+    SynthesizerGroup fluid = group("Fluid");
     if (fluid.size() == 1) {
-        if (fluid.front().data == u"MS Basic.sf3") {
+        if (fluid.front().data == "MS Basic.sf3") {
             return true;
         }
     }
@@ -116,7 +116,7 @@ bool SynthesizerState::is_default_synth_soundfont() {
 //---------------------------------------------------------
 
 int SynthesizerState::cc_to_use() const {
-    SynthesizerGroup g = group(u"master");
+    SynthesizerGroup g = group("master");
 
     int method = 1;
     int cc = -1;
@@ -147,7 +147,7 @@ int SynthesizerState::cc_to_use() const {
 //---------------------------------------------------------
 
 int SynthesizerState::method() const {
-    SynthesizerGroup g = group(u"master");
+    SynthesizerGroup g = group("master");
 
     int method = -1;
 

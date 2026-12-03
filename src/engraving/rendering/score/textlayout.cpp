@@ -393,7 +393,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
 
 void TextLayout::substitute_music_font(Font &font, double size) {
     if (font.type() == Font::Type::MUSIC_SYMBOL) {
-        String text_font_id(font.family().id() + String(u" Text"));
+        String text_font_id(font.family().id() + String(" Text"));
         font.set_family(text_font_id, Font::Type::MUSIC_SYMBOL_TEXT);
         font.set_point_size_f(size);
     } else if (font.type() == Font::Type::MUSIC_SYMBOL_TEXT) {

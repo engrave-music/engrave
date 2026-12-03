@@ -110,9 +110,9 @@ int Articulation::canonical_subtype() const {
         return int(text_type_);
     }
     String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
-    if (s.ends_with(u"Below")) {
-        return int(SymNames::sym_id_by_name(s.left(s.size() - 5) + u"Above"));
-    } else if (s.ends_with(u"Turned")) {
+    if (s.ends_with("Below")) {
+        return int(SymNames::sym_id_by_name(s.left(s.size() - 5) + "Above"));
+    } else if (s.ends_with("Turned")) {
         return int(SymNames::sym_id_by_name(s.left(s.size() - 6)));
     }
 
@@ -130,14 +130,14 @@ void Articulation::set_up(bool val) {
     SymId placed_sym = sym_id_;
     bool dup = direction_ == DirectionV::AUTO ? val : direction_ == DirectionV::UP;
     String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
-    if (s.ends_with(!dup ? u"Above" : u"Below")) {
-        String s2 = s.left(s.size() - 5) + (dup ? u"Above" : u"Below");
+    if (s.ends_with(!dup ? "Above" : "Below")) {
+        String s2 = s.left(s.size() - 5) + (dup ? "Above" : "Below");
         placed_sym = SymNames::sym_id_by_name(s2);
-    } else if (s.ends_with(u"Turned")) {
+    } else if (s.ends_with("Turned")) {
         String s2 = dup ? s.left(s.size() - 6) : s;
         placed_sym = SymNames::sym_id_by_name(s2);
     } else if (!dup) {
-        String s2 = s + u"Turned";
+        String s2 = s + "Turned";
         SymId sym = SymNames::sym_id_by_name(s2);
         if (sym != SymId::NO_SYM) {
             placed_sym = sym;
@@ -348,51 +348,51 @@ String Articulation::sym_id2_articulation_name(SymId sym_id) {
         case SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE:
         case SymId::ARTIC_STACCATISSIMO_STROKE_BELOW:
         case SymId::ARTIC_STACCATISSIMO_WEDGE_ABOVE:
-        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return u"staccatissimo";
+        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return "staccatissimo";
 
         case SymId::ARTIC_STACCATO_ABOVE:
         case SymId::ARTIC_STACCATO_BELOW:
         case SymId::TREMOLO_DIVISI_DOTS2:
         case SymId::TREMOLO_DIVISI_DOTS3:
         case SymId::TREMOLO_DIVISI_DOTS4:
-        case SymId::TREMOLO_DIVISI_DOTS6: return u"staccato";
+        case SymId::TREMOLO_DIVISI_DOTS6: return "staccato";
 
         case SymId::ARTIC_ACCENT_STACCATO_ABOVE:
-        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return u"sforzatoStaccato";
+        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return "sforzatoStaccato";
 
         case SymId::ARTIC_MARCATO_STACCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return u"marcatoStaccato";
+        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return "marcatoStaccato";
 
         case SymId::ARTIC_TENUTO_STACCATO_ABOVE:
-        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return u"portato";
+        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return "portato";
 
         case SymId::ARTIC_TENUTO_ACCENT_ABOVE:
-        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return u"sforzatoTenuto";
+        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return "sforzatoTenuto";
 
         case SymId::ARTIC_MARCATO_TENUTO_ABOVE:
-        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return u"marcatoTenuto";
+        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return "marcatoTenuto";
 
         case SymId::ARTIC_TENUTO_ABOVE:
-        case SymId::ARTIC_TENUTO_BELOW: return u"tenuto";
+        case SymId::ARTIC_TENUTO_BELOW: return "tenuto";
 
         case SymId::ARTIC_MARCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_BELOW: return u"marcato";
+        case SymId::ARTIC_MARCATO_BELOW: return "marcato";
 
         case SymId::ARTIC_ACCENT_ABOVE:
-        case SymId::ARTIC_ACCENT_BELOW: return u"accent";
+        case SymId::ARTIC_ACCENT_BELOW: return "accent";
 
         case SymId::DYNAMIC_SFORZATO:
-        case SymId::DYNAMIC_SFORZANDO: return u"sforzato";
+        case SymId::DYNAMIC_SFORZANDO: return "sforzato";
 
-        case SymId::BRASS_MUTE_OPEN: return u"open";
+        case SymId::BRASS_MUTE_OPEN: return "open";
 
-        case SymId::BRASS_MUTE_CLOSED: return u"closed";
+        case SymId::BRASS_MUTE_CLOSED: return "closed";
 
-        case SymId::STRINGS_HARMONIC: return u"harmonic";
+        case SymId::STRINGS_HARMONIC: return "harmonic";
 
-        case SymId::ORNAMENT_MORDENT: return u"mordent";
+        case SymId::ORNAMENT_MORDENT: return "mordent";
 
-        default: return u"---";
+        default: return "---";
     }
 }
 

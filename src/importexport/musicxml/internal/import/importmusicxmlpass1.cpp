@@ -370,19 +370,19 @@ void MusicXmlParserPass1::add_error(const String &error) {
 }
 
 void MusicXmlParserPass1::set_exporter_software(String &exporter) {
-    if (exporter.contains(u"sibelius")) {
-        if (exporter.contains(u"dolet 6")) {
+    if (exporter.contains("sibelius")) {
+        if (exporter.contains("dolet 6")) {
             exporter_software_ = MusicXmlExporterSoftware::DOLET6;
-        } else if (exporter.contains(u"dolet 8")) {
+        } else if (exporter.contains("dolet 8")) {
             exporter_software_ = MusicXmlExporterSoftware::DOLET8;
         } else {
             exporter_software_ = MusicXmlExporterSoftware::SIBELIUS;
         }
-    } else if (exporter.contains(u"dorico")) {
+    } else if (exporter.contains("dorico")) {
         exporter_software_ = MusicXmlExporterSoftware::DORICO;
-    } else if (exporter.contains(u"finale")) {
+    } else if (exporter.contains("finale")) {
         exporter_software_ = MusicXmlExporterSoftware::FINALE;
-    } else if (exporter.contains(u"noteflight")) {
+    } else if (exporter.contains("noteflight")) {
         exporter_software_ = MusicXmlExporterSoftware::NOTEFLIGHT;
     }
 }
@@ -650,7 +650,7 @@ int MusicXmlParserPass1::octave_shift(const String &id, const staff_idx_t staff,
  */
 
 void MusicXmlParserPass1::skip_log_curr_elem() {
-    logger_->log_debug_info(String(u"skipping '%1'").arg(String::from_ascii(e_.name().ascii())), &e_);
+    logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e_.name().ascii())), &e_);
     e_.skip_current_element();
 }
 
@@ -696,7 +696,7 @@ static bool override_text_style_for_composer(const String &credit_string) {
     // HACK: check if the string is likely to contain composer credit, so the proper text style can be applied.
     // TODO: introduce a flag to decide if we want to do this or not.
     const auto text = credit_string.view();
-    const auto name_length = [](std::u16string_view name) -> size_t {
+    const auto name_length = [](loia::StrView name) -> size_t {
         if (name.empty() || !textscan::is_upper(name.front())) {
             return 0;
         }
@@ -711,8 +711,8 @@ static bool override_text_style_for_composer(const String &credit_string) {
         }
         return length > 1 ? length : 0;
     };
-    for (size_t pos = text.find(u"by"); pos != text.npos; pos = text.find(u"by", pos + 2)) {
-        auto names = text.substr(pos + 2);
+    for (auto pos = text.find("by"); pos; pos = text.find("by", *pos + 2)) {
+        auto names = text.substr(*pos + 2);
         if (names.empty() || !textscan::is_space(names.front())) {
             continue;
         }
@@ -805,9 +805,9 @@ static Align align_for_credit_words(const CreditWords *const w, const int page_w
 //---------------------------------------------------------
 
 static TextStyleType credit_word_type_to_tid(const String &type) {
-    if (type == u"composer") {
+    if (type == "composer") {
         return TextStyleType::COMPOSER;
-    } else if (type == u"lyricist") {
+    } else if (type == "lyricist") {
         return TextStyleType::LYRICIST;
     }
     /*
@@ -816,9 +816,9 @@ static TextStyleType credit_word_type_to_tid(const String &type) {
     else if (type == "rights")
           return TextStyleName::;
      */
-    else if (type == u"subtitle") {
+    else if (type == "subtitle") {
         return TextStyleType::SUBTITLE;
-    } else if (type == u"title") {
+    } else if (type == "title") {
         return TextStyleType::TITLE;
     } else {
         return TextStyleType::DEFAULT;
@@ -894,25 +894,25 @@ VBox *MusicXmlParserPass1::create_and_add_v_box_for_credit_words(Score *score, F
 // determine if specific types of credit words must be added: do not add copyright and page number,
 // as these typically conflict with MuseScore's style and/or layout
 
-static bool must_add_word_to_vbox(const String &credit_type) { return credit_type != u"rights" && credit_type != u"page number"; }
+static bool must_add_word_to_vbox(const String &credit_type) { return credit_type != "rights" && credit_type != "page number"; }
 
 //---------------------------------------------------------
 //   isLikelySubtitleText
 //---------------------------------------------------------
 
-static bool starts_with(std::u16string_view text, std::u16string_view prefix, bool case_insensitive) {
+static bool starts_with(loia::StrView text, loia::StrView prefix, bool case_insensitive) {
     return case_insensitive ? textscan::starts_with_ignore_case(text, prefix) : text.starts_with(prefix);
 }
 
-static bool starts_with_from(std::u16string_view text, bool case_insensitive) {
-    return starts_with(text, u"From", case_insensitive) || text.starts_with(u"from");
+static bool starts_with_from(loia::StrView text, bool case_insensitive) {
+    return starts_with(text, "From", case_insensitive) || text.starts_with("from");
 }
 
 bool is_likely_subtitle_text(const String &text, const bool case_insensitive) {
     const String trimmed = text.trimmed();
     const auto view = trimmed.view();
     if ((starts_with_from(view, case_insensitive) && view.size() > 4 && textscan::is_space(view[4])) ||
-        (starts_with(view, u"Theme from", case_insensitive) && view.size() > 10 && textscan::is_space(view[10]))) {
+        (starts_with(view, "Theme from", case_insensitive) && view.size() > 10 && textscan::is_space(view[10]))) {
         return true;
     }
 
@@ -920,9 +920,9 @@ bool is_likely_subtitle_text(const String &text, const bool case_insensitive) {
     bool found_from = false;
     for (const auto step : trimmed.codepoints()) {
         const auto tail = view.substr(step.pos);
-        if (starts_with(tail, u"Op", case_insensitive) || starts_with(tail, u"No", case_insensitive)) {
+        if (starts_with(tail, "Op", case_insensitive) || starts_with(tail, "No", case_insensitive)) {
             auto number = tail.substr(2);
-            if (number.starts_with(u'.')) {
+            if (number.starts_with('.')) {
                 number.remove_prefix(1);
             }
             if (!number.empty() && textscan::is_space(number.front())) {
@@ -949,13 +949,13 @@ bool is_likely_subtitle_text(const String &text, const bool case_insensitive) {
 bool is_likely_credit_text(const String &text, const bool case_insensitive) {
     const String trimmed = text.trimmed();
     auto tail = trimmed.view();
-    if (starts_with(tail, u"Traditional", case_insensitive) || starts_with(tail, u"Trad.", case_insensitive)) {
+    if (starts_with(tail, "Traditional", case_insensitive) || starts_with(tail, "Trad.", case_insensitive)) {
         return true;
     }
 
-    constexpr std::u16string_view prefixes[] = {u"Words", u"Music", u"Lyrics", u"Composed"};
+    constexpr loia::StrView prefixes[] = {"Words", "Music", "Lyrics", "Composed"};
     while (!tail.empty()) {
-        if (starts_with(tail, u"By", case_insensitive) || tail.starts_with(u"by")) {
+        if (starts_with(tail, "By", case_insensitive) || tail.starts_with("by")) {
             return tail.size() > 2 && textscan::is_space(tail[2]);
         }
         const auto prefix = std::ranges::find_if(prefixes, [&](auto p) { return starts_with(tail, p, case_insensitive); });
@@ -963,14 +963,14 @@ bool is_likely_credit_text(const String &text, const bool case_insensitive) {
             return false;
         }
         tail.remove_prefix(prefix->size());
-        if (tail.starts_with(u',')) {
+        if (tail.starts_with(',')) {
             tail.remove_prefix(1);
         }
         if (tail.empty() || !textscan::is_space(tail.front())) {
             return false;
         }
         tail.remove_prefix(1);
-        for (const std::u16string_view join : {u"and", u"&amp;", u"&"}) {
+        for (const loia::StrView join : {"and", "&amp;", "&"}) {
             if (tail.size() > join.size() && starts_with(tail, join, case_insensitive) && textscan::is_space(tail[join.size()])) {
                 tail.remove_prefix(join.size() + 1);
                 break;
@@ -981,7 +981,7 @@ bool is_likely_credit_text(const String &text, const bool case_insensitive) {
 }
 
 static bool is_likely_rights_text(const String &text) {
-    return text.contains(u"all rights reserved", CaseSensitivity::CASE_INSENSITIVE) || text.contains(u"\u00A9");
+    return text.contains("all rights reserved", CaseSensitivity::CASE_INSENSITIVE) || text.contains("\u00A9");
 }
 
 //---------------------------------------------------------
@@ -994,8 +994,8 @@ static bool is_likely_rights_text(const String &text) {
 static void infer_from_title(String &title, String &inferred_subtitle, String &inferred_credits) {
     StringList subtitle_lines;
     StringList credit_lines;
-    StringList title_lines = title.split(u'\n');
-    if (title.view().ends_with(u'\n')) {
+    StringList title_lines = title.split('\n');
+    if (title.view().ends_with('\n')) {
         title_lines.pop_back();
     }
     size_t nr_of_title_lines = title_lines.size();
@@ -1012,9 +1012,9 @@ static void infer_from_title(String &title, String &inferred_subtitle, String &i
             title_lines.erase(title_lines.begin() + i - 1);
         }
     }
-    title = title_lines.join(u"\n");
-    inferred_subtitle = subtitle_lines.join(u"\n");
-    inferred_credits = credit_lines.join(u"\n");
+    title = title_lines.join("\n");
+    inferred_subtitle = subtitle_lines.join("\n");
+    inferred_credits = credit_lines.join("\n");
 }
 
 static void resize_title_box(VBox *vbox) {
@@ -1094,9 +1094,9 @@ static VBox *add_credit_words(Score *score, const CreditWordsList &cr_words, con
                 vbox = MusicXmlParserPass1::create_and_add_v_box_for_credit_words(score, v_box_tick);
             }
             add_text2(vbox, score, w->words, tid, align);
-        } else if (w->type == u"rights" && score->meta_tag(u"copyright").empty()) {
+        } else if (w->type == "rights" && score->meta_tag("copyright").empty()) {
             // Add rights to footer, not a vbox
-            score->set_meta_tag(u"copyright", strip_formatting_tags(w->words));
+            score->set_meta_tag("copyright", strip_formatting_tags(w->words));
         }
     }
 
@@ -1121,26 +1121,26 @@ void MusicXmlParserPass1::create_default_header(Score *score) {
     String str_lyricist;
     String str_translator;
 
-    if (!(score->meta_tag(u"movementTitle").is_empty() && score->meta_tag(u"workTitle").is_empty())) {
-        str_title = score->meta_tag(u"movementTitle");
+    if (!(score->meta_tag("movementTitle").is_empty() && score->meta_tag("workTitle").is_empty())) {
+        str_title = score->meta_tag("movementTitle");
         if (str_title.is_empty()) {
-            str_title = score->meta_tag(u"workTitle");
+            str_title = score->meta_tag("workTitle");
         }
         infer_from_title(str_title, inferred_str_sub_title, inferred_str_composer);
     }
-    if (!(score->meta_tag(u"movementNumber").is_empty() && score->meta_tag(u"workNumber").is_empty())) {
-        str_sub_title = score->meta_tag(u"movementNumber");
+    if (!(score->meta_tag("movementNumber").is_empty() && score->meta_tag("workNumber").is_empty())) {
+        str_sub_title = score->meta_tag("movementNumber");
         if (str_sub_title.is_empty()) {
-            str_sub_title = score->meta_tag(u"workNumber");
+            str_sub_title = score->meta_tag("workNumber");
         }
     }
     if (!inferred_str_sub_title.is_empty()) {
         str_sub_title = inferred_str_sub_title;
         has_inferred_header_text_ = true;
     }
-    String meta_composer = score->meta_tag(u"composer");
-    String meta_lyricist = score->meta_tag(u"lyricist");
-    String meta_translator = score->meta_tag(u"translator");
+    String meta_composer = score->meta_tag("composer");
+    String meta_lyricist = score->meta_tag("lyricist");
+    String meta_translator = score->meta_tag("translator");
     if (!meta_composer.is_empty()) {
         str_composer = meta_composer;
     }
@@ -1149,7 +1149,7 @@ void MusicXmlParserPass1::create_default_header(Score *score) {
         has_inferred_header_text_ = true;
     }
     if (meta_lyricist.is_empty()) {
-        meta_lyricist = score->meta_tag(u"poet");
+        meta_lyricist = score->meta_tag("poet");
     }
     if (!meta_lyricist.is_empty()) {
         str_lyricist = meta_lyricist;
@@ -1267,7 +1267,7 @@ static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const std::vector
 
     if (it == score->sigmap()->end()) {
         // no valid timesig at tick = 0
-        logger->log_debug_info(u"no valid time signature at tick = 0");
+        logger->log_debug_info("no valid time signature at tick = 0");
         // use length of first measure instead time signature.
         // if there is no first measure, we probably don't care,
         // but set a default anyway.
@@ -1285,7 +1285,7 @@ static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const std::vector
  */
 
 Err MusicXmlParserPass1::parse(const ByteArray &data) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::parse device");
+    logger_->log_debug_trace("MusicXmlParserPass1::parse device");
     parts_.clear();
     e_.set_data(data);
     Err res = parse();
@@ -1314,7 +1314,7 @@ Err MusicXmlParserPass1::parse(const ByteArray &data) {
  */
 
 Err MusicXmlParserPass1::parse() {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::parse");
+    logger_->log_debug_trace("MusicXmlParserPass1::parse");
 
     bool found = false;
     while (e_.read_next_start_element()) {
@@ -1323,15 +1323,14 @@ Err MusicXmlParserPass1::parse() {
             score_partwise();
         } else {
             logger_->log_error(
-                String(u"this is not a MusicXML score-partwise file (top-level node '%1')").arg(String::from_ascii(e_.name().ascii())),
-                &e_);
+                String("this is not a MusicXML score-partwise file (top-level node '%1')").arg(String::from_ascii(e_.name().ascii())), &e_);
             e_.skip_current_element();
             return Err::FILE_BAD_FORMAT;
         }
     }
 
     if (!found) {
-        logger_->log_error(u"this is not a MusicXML score-partwise file, node <score-partwise> not found", &e_);
+        logger_->log_error("this is not a MusicXML score-partwise file, node <score-partwise> not found", &e_);
         if (!e_.error_string().is_empty()) {
             errors_ += error_string_with_location(e_.byte_offset(), e_.error_string()) + '\n';
         }
@@ -1387,7 +1386,7 @@ static bool is_redundant_bracket(Staff const *const staff, const BracketType bra
  */
 
 void MusicXmlParserPass1::score_partwise() {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::scorePartwise", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::scorePartwise", &e_);
 
     MusicXmlPartGroupList part_group_list;
 
@@ -1399,9 +1398,9 @@ void MusicXmlParserPass1::score_partwise() {
         } else if (e_.name() == "work") {
             while (e_.read_next_start_element()) {
                 if (e_.name() == "work-number") {
-                    score_->set_meta_tag(u"workNumber", e_.read_text());
+                    score_->set_meta_tag("workNumber", e_.read_text());
                 } else if (e_.name() == "work-title") {
-                    score_->set_meta_tag(u"workTitle", e_.read_text());
+                    score_->set_meta_tag("workTitle", e_.read_text());
                 } else {
                     skip_log_curr_elem();
                 }
@@ -1411,9 +1410,9 @@ void MusicXmlParserPass1::score_partwise() {
         } else if (e_.name() == "defaults") {
             defaults();
         } else if (e_.name() == "movement-number") {
-            score_->set_meta_tag(u"movementNumber", e_.read_text());
+            score_->set_meta_tag("movementNumber", e_.read_text());
         } else if (e_.name() == "movement-title") {
-            score_->set_meta_tag(u"movementTitle", e_.read_text());
+            score_->set_meta_tag("movementTitle", e_.read_text());
         } else if (e_.name() == "credit") {
             credit(credits_);
         } else {
@@ -1489,7 +1488,7 @@ void MusicXmlParserPass1::score_partwise() {
             }
         }
     }
-    add_error(check_at_end_element(e_, u"score-partwise"));
+    add_error(check_at_end_element(e_, "score-partwise"));
 }
 
 //---------------------------------------------------------
@@ -1502,7 +1501,7 @@ void MusicXmlParserPass1::score_partwise() {
  */
 
 void MusicXmlParserPass1::identification() {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::identification", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::identification", &e_);
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "creator") {
@@ -1510,12 +1509,12 @@ void MusicXmlParserPass1::identification() {
             String str_type = e_.attribute("type");
             score_->set_meta_tag(str_type, e_.read_text());
         } else if (e_.name() == "rights") {
-            score_->set_meta_tag(u"copyright", e_.read_text());
+            score_->set_meta_tag("copyright", e_.read_text());
         } else if (e_.name() == "encoding") {
             // TODO
             while (e_.read_next_start_element()) {
                 if (e_.name() == "encoder") {
-                    score_->set_meta_tag(u"encoder", e_.read_text());
+                    score_->set_meta_tag("encoder", e_.read_text());
                 } else if (e_.name() == "software") {
                     String exporter_string = e_.read_text().to_lower();
                     set_exporter_software(exporter_string);
@@ -1530,10 +1529,10 @@ void MusicXmlParserPass1::identification() {
             // _score->setMetaTag("encoding", _e.readText()); works with DOM but not with pull parser
             // temporarily fake the encoding tag (compliant with DOM parser) to help the autotester
             if (MScore::debug_mode) {
-                score_->set_meta_tag(u"encoding", u"MuseScore 0.7.02007-09-10");
+                score_->set_meta_tag("encoding", "MuseScore 0.7.02007-09-10");
             }
         } else if (e_.name() == "source") {
-            score_->set_meta_tag(u"source", e_.read_text());
+            score_->set_meta_tag("source", e_.read_text());
         } else if (e_.name() == "miscellaneous") {
             // store all miscellaneous information
             while (e_.read_next_start_element()) {
@@ -1593,9 +1592,9 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
         }
         if (max_match > 0) {
             // found a match, add sym to res and remove match from string in
-            res += u"<sym>";
+            res += "<sym>";
             res += String::from_ascii(sym.ascii());
-            res += u"</sym>";
+            res += "</sym>";
             in.remove(0, max_match);
         } else {
             const size_t length = in.decode_at(0).len;
@@ -1642,26 +1641,26 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
         bool ok = true;
         float size = font_size.to_float(&ok);
         if (ok) {
-            importedtext += String(u"<font size=\"%1\"/>").arg(size);
+            importedtext += String("<font size=\"%1\"/>").arg(size);
         }
     }
 
     bool need_use_default_font = configuration.need_use_default_font();
     if (!font_family.is_empty() && txt == syms && !need_use_default_font) {
         // add font family only if no <sym> replacement made
-        importedtext += String(u"<font face=\"%1\"/>").arg(font_family);
+        importedtext += String("<font face=\"%1\"/>").arg(font_family);
     }
-    if (font_weight == u"bold") {
-        importedtext += u"<b>";
+    if (font_weight == "bold") {
+        importedtext += "<b>";
     }
-    if (font_style == u"italic") {
-        importedtext += u"<i>";
+    if (font_style == "italic") {
+        importedtext += "<i>";
     }
     if (!underline.is_empty()) {
         bool ok = true;
         int lines = underline.to_int(&ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 underlines are imported as single underline
-            importedtext += u"<u>";
+            importedtext += "<u>";
         } else {
             underline.clear();
         }
@@ -1670,29 +1669,29 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
         bool ok = true;
         int lines = strike.to_int(&ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 strikes are imported as single strike
-            importedtext += u"<s>";
+            importedtext += "<s>";
         } else {
             underline.clear();
         }
     }
     if (txt == syms) {
-        txt.replace(String(u"\r"), String()); // convert Windows line break \r\n -> \n
+        txt.replace(String("\r"), String()); // convert Windows line break \r\n -> \n
         importedtext += txt.to_xml_escaped();
     } else {
         // <sym> replacement made, should be no need for line break or other conversions
         importedtext += syms;
     }
     if (!strike.empty()) {
-        importedtext += u"</s>";
+        importedtext += "</s>";
     }
     if (!underline.empty()) {
-        importedtext += u"</u>";
+        importedtext += "</u>";
     }
-    if (font_style == u"italic") {
-        importedtext += u"</i>";
+    if (font_style == "italic") {
+        importedtext += "</i>";
     }
-    if (font_weight == u"bold") {
-        importedtext += u"</b>";
+    if (font_weight == "bold") {
+        importedtext += "</b>";
     }
     //LOGD("importedtext '%s'", muPrintable(importedtext));
     return importedtext;
@@ -1708,7 +1707,7 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
  */
 
 void MusicXmlParserPass1::credit(CreditWordsList &credits) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::credit", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::credit", &e_);
 
     const int page = e_.int_attribute("page"); // ignoring errors implies incorrect conversion defaults to the first page
     // multiple credit-words elements may be present,
@@ -1743,13 +1742,13 @@ void MusicXmlParserPass1::credit(CreditWordsList &credits) {
             // e.g. Finale v26.3 for Mac.
             String type = e_.read_text();
             crtypes.push_back(type);
-            has_rights = has_rights || type == u"rights";
+            has_rights = has_rights || type == "rights";
         } else {
             skip_log_curr_elem();
         }
     }
     if (!has_rights && is_likely_rights_text(crwords)) {
-        crtypes.push_back(u"rights");
+        crtypes.push_back("rights");
     }
     if (!crwords.empty()) {
         // as the meaning of multiple credit-types is undocumented,
@@ -1876,7 +1875,7 @@ static double scale_text(const String &str, const Sid font_face_sid, const doubl
     const double page_printable_width = style.style_v(Sid::PAGE_PRINTABLE_WIDTH).value<double>() * ::mu::engraving::dpi;
 
     double longest_line = 0.0;
-    for (const String &line : str.split(u"\n")) {
+    for (const String &line : str.split("\n")) {
         const double text_width = fm.bounding_rect(line).width();
         longest_line = std::max(longest_line, text_width);
     }
@@ -1885,7 +1884,7 @@ static double scale_text(const String &str, const Sid font_face_sid, const doubl
 }
 
 static void scale_copyright_text(Score *score) {
-    String copyright = score->meta_tag(u"copyright");
+    String copyright = score->meta_tag("copyright");
     if (copyright.empty()) {
         return;
     }
@@ -1900,7 +1899,7 @@ static void scale_copyright_text(Score *score) {
 }
 
 static void scale_title(Score *score, Text *t) {
-    String title = score->meta_tag(u"workTitle");
+    String title = score->meta_tag("workTitle");
     if (title.empty()) {
         return;
     }
@@ -2065,49 +2064,49 @@ void MusicXmlParserPass1::defaults() {
 //---------------------------------------------------------
 
 void MusicXmlParserPass1::set_style(const String &type, const double val) {
-    if (type == u"light barline") {
+    if (type == "light barline") {
         score_->style().set(Sid::BAR_WIDTH, Spatium(val / 10));
-    } else if (type == u"heavy barline") {
+    } else if (type == "heavy barline") {
         score_->style().set(Sid::END_BAR_WIDTH, Spatium(val / 10));
-    } else if (type == u"beam") {
+    } else if (type == "beam") {
         score_->style().set(Sid::BEAM_WIDTH, Spatium(val / 10));
-    } else if (type == u"bracket") {
+    } else if (type == "bracket") {
         score_->style().set(Sid::BRACKET_WIDTH, Spatium(val / 10));
-    } else if (type == u"dashes") {
+    } else if (type == "dashes") {
         score_->style().set(Sid::LYRICS_DASH_LINE_THICKNESS, Spatium(val / 10));
-    } else if (type == u"enclosure") {
+    } else if (type == "enclosure") {
         score_->style().set(Sid::STAFF_TEXT_FRAME_WIDTH, Spatium(val / 10));
-    } else if (type == u"ending") {
+    } else if (type == "ending") {
         score_->style().set(Sid::VOLTA_LINE_WIDTH, Spatium(val / 10));
-    } else if (type == u"extend") {
+    } else if (type == "extend") {
         score_->style().set(Sid::LYRICS_LINE_THICKNESS, Spatium(val / 10));
-    } else if (type == u"leger") {
+    } else if (type == "leger") {
         score_->style().set(Sid::LEDGER_LINE_WIDTH, Spatium(val / 10));
-    } else if (type == u"pedal") {
+    } else if (type == "pedal") {
         score_->style().set(Sid::PEDAL_LINE_WIDTH, Spatium(val / 10));
     } else if (type == "octave shift") {
         score_->style().set(Sid::OTTAVA_LINE_WIDTH, Spatium(val / 10));
-    } else if (type == u"staff") {
+    } else if (type == "staff") {
         score_->style().set(Sid::STAFF_LINE_WIDTH, Spatium(val / 10));
-    } else if (type == u"stem") {
+    } else if (type == "stem") {
         score_->style().set(Sid::STEM_WIDTH, Spatium(val / 10));
-    } else if (type == u"tuplet bracket") {
+    } else if (type == "tuplet bracket") {
         score_->style().set(Sid::TUPLET_BRACKET_WIDTH, Spatium(val / 10));
-    } else if (type == u"wedge") {
+    } else if (type == "wedge") {
         score_->style().set(Sid::HAIRPIN_LINE_WIDTH, Spatium(val / 10));
-    } else if (type == u"slur middle") {
+    } else if (type == "slur middle") {
         score_->style().set(Sid::SLUR_MID_WIDTH, Spatium(val / 10));
-    } else if (type == u"slur tip") {
+    } else if (type == "slur tip") {
         score_->style().set(Sid::SLUR_END_WIDTH, Spatium(val / 10));
-    } else if (type == u"tie middle") {
+    } else if (type == "tie middle") {
         score_->style().set(Sid::TIE_MID_WIDTH, Spatium(val / 10));
-    } else if (type == u"tie tip") {
+    } else if (type == "tie tip") {
         score_->style().set(Sid::TIE_END_WIDTH, Spatium(val / 10));
-    } else if ((type == u"cue")) {
+    } else if ((type == "cue")) {
         score_->style().set(Sid::SMALL_NOTE_MAG, val / 100);
-    } else if ((type == u"grace")) {
+    } else if ((type == "grace")) {
         score_->style().set(Sid::GRACE_NOTE_MAG, val / 100);
-    } else if ((type == u"grace-cue")) {
+    } else if ((type == "grace-cue")) {
         // not supported
     }
 }
@@ -2125,7 +2124,7 @@ void MusicXmlParserPass1::set_style(const String &type, const double val) {
  */
 
 void MusicXmlParserPass1::page_layout(PageFormat &pf, const double conversion) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::pageLayout", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::pageLayout", &e_);
 
     double odd_right_margin = 0.0;
     double even_right_margin = 0.0;
@@ -2135,7 +2134,7 @@ void MusicXmlParserPass1::page_layout(PageFormat &pf, const double conversion) {
         if (e_.name() == "page-margins") {
             String type = e_.attribute("type");
             if (type.empty()) {
-                type = u"both";
+                type = "both";
             }
             double lm = 0.0, rm = 0.0, tm = 0.0, bm = 0.0;
             while (e_.read_next_start_element()) {
@@ -2195,7 +2194,7 @@ void MusicXmlParserPass1::page_layout(PageFormat &pf, const double conversion) {
  */
 
 void MusicXmlParserPass1::part_list(MusicXmlPartGroupList &part_group_list) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::partList", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::partList", &e_);
 
     int score_parts = 0; // number of score-parts read sofar
     MusicXmlPartGroupMap part_groups;
@@ -2249,15 +2248,15 @@ static void part_group_start(MusicXmlPartGroupMap &pgs, int n, int p, const Stri
     BracketType bracket_type = BracketType::NO_BRACKET;
     if (s.empty()) {
         // ignore (handle as NO_BRACKET)
-    } else if (s == u"none") {
+    } else if (s == "none") {
         // already set to NO_BRACKET
-    } else if (s == u"brace") {
+    } else if (s == "brace") {
         bracket_type = BracketType::BRACE;
-    } else if (s == u"bracket") {
+    } else if (s == "bracket") {
         bracket_type = BracketType::NORMAL;
-    } else if (s == u"line") {
+    } else if (s == "line") {
         bracket_type = BracketType::LINE;
-    } else if (s == u"square") {
+    } else if (s == "square") {
         bracket_type = BracketType::SQUARE;
     } else {
         LOGD("part-group symbol=%s not supported", muPrintable(s));
@@ -2304,7 +2303,7 @@ static void part_group_stop(MusicXmlPartGroupMap &pgs, int n, int p, MusicXmlPar
 
 void MusicXmlParserPass1::part_group(const int score_parts, MusicXmlPartGroupList &part_group_list, MusicXmlPartGroupMap &part_groups,
                                      String &cur_part_group_name) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::partGroup", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::partGroup", &e_);
     bool barline_span = true;
     int number = e_.int_attribute("number");
     if (number > 0) {
@@ -2339,7 +2338,7 @@ void MusicXmlParserPass1::part_group(const int score_parts, MusicXmlPartGroupLis
     } else if (type == "stop") {
         part_group_stop(part_groups, number, score_parts, part_group_list);
     } else {
-        logger_->log_error(String(u"part-group type '%1' not supported").arg(type), &e_);
+        logger_->log_error(String("part-group type '%1' not supported").arg(type), &e_);
     }
 }
 
@@ -2355,11 +2354,11 @@ void MusicXmlParserPass1::part_group(const int score_parts, MusicXmlPartGroupLis
  */
 
 void MusicXmlParserPass1::score_part(const String &cur_part_group_name) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::scorePart", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::scorePart", &e_);
     String id = e_.attribute("id").trimmed();
 
     if (muse::contains(parts_, id)) {
-        logger_->log_error(String(u"duplicate part id '%1'").arg(id), &e_);
+        logger_->log_error(String("duplicate part id '%1'").arg(id), &e_);
         skip_log_curr_elem();
         return;
     } else {
@@ -2458,7 +2457,7 @@ void MusicXmlParserPass1::score_part(const String &cur_part_group_name) {
  */
 
 void MusicXmlParserPass1::score_instrument(const String &part_id, const String &cur_part_group_name) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::scoreInstrument", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::scoreInstrument", &e_);
     String instr_id = e_.attribute("id");
 
     while (e_.read_next_start_element()) {
@@ -2523,7 +2522,7 @@ void MusicXmlParserPass1::score_instrument(const String &part_id, const String &
  */
 
 void MusicXmlParserPass1::midi_instrument(const String &part_id) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::midiInstrument", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::midiInstrument", &e_);
     String instr_id = e_.attribute("id");
 
     while (e_.read_next_start_element()) {
@@ -2532,10 +2531,10 @@ void MusicXmlParserPass1::midi_instrument(const String &part_id) {
         } else if (e_.name() == "midi-channel") {
             int channel = e_.read_int();
             if (channel < 1) {
-                logger_->log_error(String(u"incorrect midi-channel: %1").arg(channel), &e_);
+                logger_->log_error(String("incorrect midi-channel: %1").arg(channel), &e_);
                 channel = 1;
             } else if (channel > 16) {
-                logger_->log_error(String(u"incorrect midi-channel: %1").arg(channel), &e_);
+                logger_->log_error(String("incorrect midi-channel: %1").arg(channel), &e_);
                 channel = 16;
             }
             if (muse::contains(instruments_.at(part_id), instr_id)) {
@@ -2546,10 +2545,10 @@ void MusicXmlParserPass1::midi_instrument(const String &part_id) {
             // Bug fix for Cubase 6.5.5 which generates <midi-program>0</midi-program>
             // Check program number range
             if (program < 1) {
-                logger_->log_error(String(u"incorrect midi-program: %1").arg(program), &e_);
+                logger_->log_error(String("incorrect midi-program: %1").arg(program), &e_);
                 program = 1;
             } else if (program > 128) {
-                logger_->log_error(String(u"incorrect midi-program: %1").arg(program), &e_);
+                logger_->log_error(String("incorrect midi-program: %1").arg(program), &e_);
                 program = 128;
             }
             if (muse::contains(instruments_.at(part_id), instr_id)) {
@@ -2566,7 +2565,7 @@ void MusicXmlParserPass1::midi_instrument(const String &part_id) {
                     instruments_[part_id][instr_id].midi_volume = static_cast<int>((vol / 100) * 127);
                 }
             } else {
-                logger_->log_error(String(u"incorrect midi-volume: %1").arg(vol), &e_);
+                logger_->log_error(String("incorrect midi-volume: %1").arg(vol), &e_);
             }
         } else if (e_.name() == "pan") {
             double pan = e_.read_double();
@@ -2575,7 +2574,7 @@ void MusicXmlParserPass1::midi_instrument(const String &part_id) {
                     instruments_[part_id][instr_id].midi_pan = static_cast<int>(((pan + 90) / 180) * 127);
                 }
             } else {
-                logger_->log_error(String(u"incorrect midi-volume: %g1").arg(pan), &e_);
+                logger_->log_error(String("incorrect midi-volume: %g1").arg(pan), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -2619,11 +2618,11 @@ static void set_number_of_staves_for_part(Part *const part, const size_t staves)
  */
 
 void MusicXmlParserPass1::part() {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::part", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::part", &e_);
     const String id = e_.attribute("id").trimmed();
 
     if (!muse::contains(parts_, id)) {
-        logger_->log_error(String(u"cannot find part '%1'").arg(id), &e_);
+        logger_->log_error(String("cannot find part '%1'").arg(id), &e_);
         skip_log_curr_elem();
         return;
     }
@@ -2693,7 +2692,7 @@ static Fraction measure_duration_as_fraction(const Fraction length, const int ts
 
 void MusicXmlParserPass1::measure(const String &part_id, const Fraction c_time, Fraction &mdur, VoiceOverlapDetector &vod,
                                   const int measure_nr) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::measure", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::measure", &e_);
     String number = e_.attribute("number");
 
     Fraction m_time; // current time stamp within measure
@@ -2740,7 +2739,7 @@ void MusicXmlParserPass1::measure(const String &part_id, const Fraction c_time, 
                 if (dura <= m_time) {
                     m_time -= dura;
                 } else {
-                    logger_->log_error(u"backup beyond measure start", &e_);
+                    logger_->log_error("backup beyond measure start", &e_);
                     m_time.set(0, 1);
                 }
             }
@@ -2799,10 +2798,10 @@ void MusicXmlParserPass1::measure(const String &part_id, const Fraction c_time, 
         // in that case, round down (rounding errors have possibly occurred),
         // otherwise, round up
         if ((divs_ > 0) && ((m_dura - round_down) < Fraction(1, 4 * divs_))) {
-            logger_->log_error(String(u"rounding down measure duration %1 to %2").arg(m_dura.to_string(), round_down.to_string()), &e_);
+            logger_->log_error(String("rounding down measure duration %1 to %2").arg(m_dura.to_string(), round_down.to_string()), &e_);
             corrected_length = round_down;
         } else {
-            logger_->log_error(String(u"rounding up measure duration %1 to %2").arg(m_dura.to_string(), round_up.to_string()), &e_);
+            logger_->log_error(String("rounding up measure duration %1 to %2").arg(m_dura.to_string(), round_up.to_string()), &e_);
             corrected_length = round_up;
         }
         m_dura = corrected_length;
@@ -2826,7 +2825,7 @@ void MusicXmlParserPass1::measure(const String &part_id, const Fraction c_time, 
      */
     parts_[part_id].add_measure_number_and_duration(number, mdur);
 
-    add_error(check_at_end_element(e_, u"measure"));
+    add_error(check_at_end_element(e_, "measure"));
 }
 
 //---------------------------------------------------------
@@ -2834,14 +2833,14 @@ void MusicXmlParserPass1::measure(const String &part_id, const Fraction c_time, 
 //---------------------------------------------------------
 
 void MusicXmlParserPass1::print(const int measure_nr) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::print", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::print", &e_);
 
     const String new_page = e_.attribute("new-page");
     const String new_system = e_.attribute("new-system");
-    if (new_page == u"yes") {
+    if (new_page == "yes") {
         page_start_measure_nrs_.insert(measure_nr);
     }
-    if (new_system == u"yes") {
+    if (new_system == "yes") {
         system_start_measure_nrs_.insert(measure_nr);
     }
 
@@ -2857,7 +2856,7 @@ void MusicXmlParserPass1::print(const int measure_nr) {
  */
 
 void MusicXmlParserPass1::attributes(const String &part_id, const Fraction c_time) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::attributes", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::attributes", &e_);
 
     int staves = 0;
     loia::BTreeSet<int> hidden_staves;
@@ -2888,11 +2887,11 @@ void MusicXmlParserPass1::attributes(const String &part_id, const Fraction c_tim
     }
 
     if (staves - static_cast<int>(hidden_staves.size()) > ::mu::engraving::max_staves) {
-        logger_->log_error(u"staves exceed MAX_STAVES, even when discarding hidden staves", &e_);
+        logger_->log_error("staves exceed MAX_STAVES, even when discarding hidden staves", &e_);
         return;
     } else if (staves > ::mu::engraving::max_staves && static_cast<int>(hidden_staves.size()) > 0 &&
                parts_[part_id].staff_number_to_index().size() == 0) {
-        logger_->log_error(u"staves exceed MAX_STAVES, but hidden staves can be discarded", &e_);
+        logger_->log_error("staves exceed MAX_STAVES, but hidden staves can be discarded", &e_);
         // Some scores have parts with many staves (~10), but most are hidden
         // When this occurs, we can discard hidden staves
         // and store a mapping between staffNumber and staffIndex.
@@ -2900,7 +2899,7 @@ void MusicXmlParserPass1::attributes(const String &part_id, const Fraction c_tim
         size_t staff_index = 0;
         for (; staff_number <= staves; ++staff_number) {
             if (hidden_staves.find(staff_number) != hidden_staves.end()) {
-                logger_->log_error(String(u"removing hidden staff %1").arg(staff_number), &e_);
+                logger_->log_error(String("removing hidden staff %1").arg(staff_number), &e_);
                 continue;
             }
             parts_[part_id].insert_staff_number_to_index(staff_number, static_cast<int>(staff_index));
@@ -2935,7 +2934,7 @@ void MusicXmlParserPass1::attributes(const String &part_id, const Fraction c_tim
  */
 
 void MusicXmlParserPass1::clef(const String & /* partId */) {
-    logger_->log_debug_trace(u"MusicXmlParserPass1::clef", &e_);
+    logger_->log_debug_trace("MusicXmlParserPass1::clef", &e_);
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "line") {
@@ -2972,19 +2971,19 @@ static bool determine_time_sig(MusicXmlLogger *logger, const XmlStreamReader *co
     } else if (time_symbol == "common") {
         st = TimeSigType::FOUR_FOUR;
     } else if (!time_symbol.is_empty() && time_symbol != "normal") {
-        logger->log_error(String(u"time symbol '%1' not recognized").arg(time_symbol), xmlreader);
+        logger->log_error(String("time symbol '%1' not recognized").arg(time_symbol), xmlreader);
         return false;
     }
 
     btp = beat_type.to_int();
-    StringList list = beats.split(u'+');
+    StringList list = beats.split('+');
     for (size_t i = 0; i < list.size(); i++) {
         bts += list.at(i).to_int();
     }
 
     // determine if bts and btp are valid
     if (bts <= 0 || btp <= 0) {
-        logger->log_error(String(u"beats=%1 and/or beat-type=%2 not recognized").arg(beats, beat_type), xmlreader);
+        logger->log_error(String("beats=%1 and/or beat-type=%2 not recognized").arg(beats, beat_type), xmlreader);
         return false;
     }
 
@@ -3071,7 +3070,7 @@ void MusicXmlParserPass1::transpose(const String &part_id, const Fraction &tick)
 void MusicXmlParserPass1::divisions() {
     divs_ = e_.read_int();
     if (!(divs_ > 0)) {
-        logger_->log_error(u"illegal divisions", &e_);
+        logger_->log_error("illegal divisions", &e_);
     }
 }
 
@@ -3103,7 +3102,7 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
             if (0 <= staff && staff < nstaves) {
                 //LOGD("direction staff %d", staff + 1);
             } else {
-                logger_->log_error(String(u"invalid staff %1").arg(str_staff), &e_);
+                logger_->log_error(String("invalid staff %1").arg(str_staff), &e_);
                 staff = 0;
             }
         } else {
@@ -3120,7 +3119,7 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
                 parts_[part_id].add_octave_shift(staff, prev_desc.size, prev_desc.time);
                 parts_[part_id].add_octave_shift(staff, -prev_desc.size, desc.time);
             } else {
-                logger_->log_error(u"double octave-shift stop", &e_);
+                logger_->log_error("double octave-shift stop", &e_);
             }
             muse::remove(octave_shifts_, desc.num);
         } else {
@@ -3137,7 +3136,7 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
                 parts_[part_id].add_octave_shift(staff, desc.size, desc.time);
                 parts_[part_id].add_octave_shift(staff, -desc.size, prev_desc.time);
             } else {
-                logger_->log_error(u"double octave-shift start", &e_);
+                logger_->log_error("double octave-shift start", &e_);
             }
             muse::remove(octave_shifts_, desc.num);
         } else {
@@ -3163,7 +3162,7 @@ void MusicXmlParserPass1::direction_type(const Fraction c_time, std::vector<Musi
             if (!number.empty()) {
                 n = number.to_int();
                 if (n <= 0) {
-                    logger_->log_error(String(u"invalid number %1").arg(number), &e_);
+                    logger_->log_error(String("invalid number %1").arg(number), &e_);
                 } else {
                     n--; // make zero-based
                 }
@@ -3182,7 +3181,7 @@ void MusicXmlParserPass1::direction_type(const Fraction c_time, std::vector<Musi
                     stops.push_back(os_desc);
                 }
             } else {
-                logger_->log_error(String(u"invalid octave-shift number %1").arg(number), &e_);
+                logger_->log_error(String("invalid octave-shift number %1").arg(number), &e_);
             }
             e_.skip_current_element();
         } else {
@@ -3207,18 +3206,18 @@ void MusicXmlParserPass1::handle_octave_shift(const Fraction &c_time, const Stri
     }
 
     if (!c_time.is_valid() || c_time < Fraction(0, 1)) {
-        logger_->log_error(u"invalid current time", &e_);
+        logger_->log_error("invalid current time", &e_);
     }
 
-    if (type == u"up") {
+    if (type == "up") {
         tp = MusicXmlOctaveShiftDesc::Type::UP;
-    } else if (type == u"down") {
+    } else if (type == "down") {
         tp = MusicXmlOctaveShiftDesc::Type::DOWN;
         sz *= -1;
-    } else if (type == u"stop") {
+    } else if (type == "stop") {
         tp = MusicXmlOctaveShiftDesc::Type::STOP;
     } else {
-        logger_->log_error(String(u"invalid octave-shift type '%1'").arg(type), &e_);
+        logger_->log_error(String("invalid octave-shift type '%1'").arg(type), &e_);
         return;
     }
 
@@ -3243,12 +3242,12 @@ void MusicXmlParserPass1::notations(MusicXmlStartStop &tuplet_start_stop) {
             // ignore possible children (currently not supported)
             e_.skip_current_element();
 
-            if (tuplet_type == u"start") {
+            if (tuplet_type == "start") {
                 tuplet_start_stop = MusicXmlStartStop::START;
-            } else if (tuplet_type == u"stop") {
+            } else if (tuplet_type == "stop") {
                 tuplet_start_stop = MusicXmlStartStop::STOP;
-            } else if (!tuplet_type.empty() && tuplet_type != u"start" && tuplet_type != u"stop") {
-                logger_->log_error(String(u"unknown tuplet type '%1'").arg(tuplet_type), &e_);
+            } else if (!tuplet_type.empty() && tuplet_type != "start" && tuplet_type != "stop") {
+                logger_->log_error(String("unknown tuplet type '%1'").arg(tuplet_type), &e_);
             }
         } else {
             e_.skip_current_element(); // skip but don't log
@@ -3302,7 +3301,7 @@ void MusicXmlParserPass1::note(const String &part_id, const Fraction &s_time, Fr
     int staff = 0;
     //int step = 0;
     String type;
-    String voice = u"1";
+    String voice = "1";
     String instr_id;
     MusicXmlStartStop tuplet_start_stop{MusicXmlStartStop::NONE};
 
@@ -3349,7 +3348,7 @@ void MusicXmlParserPass1::note(const String &part_id, const Fraction &s_time, Fr
             Part *part = muse::value(part_map_, part_id);
             IF_ASSERT_FAILED(part) { continue; }
             if (!ok || staff < 0 || staff >= int(part->nstaves())) {
-                logger_->log_error(String(u"illegal or hidden staff '%1'").arg(str_staff), &e_);
+                logger_->log_error(String("illegal or hidden staff '%1'").arg(str_staff), &e_);
             }
         } else if (e_.name() == "stem") {
             e_.skip_current_element(); // skip but don't log
@@ -3417,7 +3416,7 @@ void MusicXmlParserPass1::note(const String &part_id, const Fraction &s_time, Fr
         vod.add_note((s_time + missing_prev).ticks(), (s_time + missing_prev + dura).ticks(), voice_int, staff);
     }
 
-    add_error(check_at_end_element(e_, u"note"));
+    add_error(check_at_end_element(e_, "note"));
 }
 
 //---------------------------------------------------------
@@ -3482,7 +3481,7 @@ Fraction MusicXmlParserPass1::calc_ticks(const int &int_ticks, const int &input_
                 if (std::abs(dura.ticks() % seen_denominator_ticks) <= max_diff_) {
                     Fraction rounded_dura = Fraction(std::round(dura.ticks() / double(seen_denominator_ticks)), seen_denominator);
                     rounded_dura.reduce();
-                    logger_->log_error(String(u"calculated duration (%1) assumed to be a rounding error by proximity to (%2)")
+                    logger_->log_error(String("calculated duration (%1) assumed to be a rounding error by proximity to (%2)")
                                            .arg(dura.to_string(), rounded_dura.to_string()));
                     insert_adjusted_duration(dura, rounded_dura);
                     dura = rounded_dura;
@@ -3491,7 +3490,7 @@ Fraction MusicXmlParserPass1::calc_ticks(const int &int_ticks, const int &input_
             }
         }
     } else {
-        logger_->log_error(u"illegal or uninitialized divisions", xml_reader);
+        logger_->log_error("illegal or uninitialized divisions", xml_reader);
     }
 
     return dura;
@@ -3507,7 +3506,7 @@ Fraction MusicXmlParserPass1::calc_ticks(const int &int_ticks, const int &input_
 
 void MusicXmlParserPass1::duration(Fraction &dura, muse::XmlStreamReader &e) {
     DO_ASSERT(e.is_start_element() && e.name() == "duration");
-    logger_->log_debug_trace(u"MusicXmlParserPass1::duration", &e);
+    logger_->log_debug_trace("MusicXmlParserPass1::duration", &e);
 
     dura.set(0, 0); // invalid unless set correctly
     int int_dura = e.read_int();
@@ -3590,7 +3589,7 @@ void MusicXmlParserPass1::time_modification(Fraction &time_mod) {
         time_mod.set(int_normal, int_actual);
     } else {
         time_mod.set(1, 1);
-        logger_->log_error(String(u"illegal time-modification: actual-notes %1 normal-notes %2").arg(str_actual, str_normal), &e_);
+        logger_->log_error(String("illegal time-modification: actual-notes %1 normal-notes %2").arg(str_actual, str_normal), &e_);
     }
 }
 

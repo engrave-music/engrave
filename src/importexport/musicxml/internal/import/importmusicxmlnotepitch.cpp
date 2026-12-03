@@ -92,7 +92,7 @@ void MusicXmlNotePitch::display_step_octave(muse::XmlStreamReader &e) {
     while (e.read_next_start_element()) {
         if (e.name() == "display-step") {
             const String step = e.read_text();
-            int pos = static_cast<int>(String(u"CDEFGAB").index_of(step));
+            int pos = static_cast<int>(String("CDEFGAB").index_of(step));
             if (step.size() == 1 && pos >= 0 && pos < 7) {
                 display_step_ = pos;
             } else {
@@ -135,7 +135,7 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
             bool ok;
             alter_ = MusicXmlSupport::string_to_int(alter, &ok);
             if (!ok || alter_ < -3 || alter_ > 3) {
-                logger_->log_error(String(u"invalid alter '%1'").arg(alter), &e);
+                logger_->log_error(String("invalid alter '%1'").arg(alter), &e);
                 bool ok2;
                 const double altervalue = alter.to_double(&ok2);
                 if (ok2 && (std::abs(altervalue) < 2.0) && (acc_type_ == AccidentalType::NONE)) {
@@ -154,16 +154,16 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
             bool ok;
             octave_ = oct.to_int(&ok);
             if (!ok || octave_ < 0 || octave_ > 9) {
-                logger_->log_error(String(u"invalid octave '%1'").arg(oct), &e);
+                logger_->log_error(String("invalid octave '%1'").arg(oct), &e);
                 octave_ = -1;
             }
         } else if (e.name() == "step") {
             const String step = e.read_text();
-            const size_t pos = String(u"CDEFGAB").index_of(step);
+            const size_t pos = String("CDEFGAB").index_of(step);
             if (step.size() == 1 && pos < 7) {
                 step_ = int(pos);
             } else {
-                logger_->log_error(String(u"invalid step '%1'").arg(step), &e);
+                logger_->log_error(String("invalid step '%1'").arg(step), &e);
             }
         } else {
             // TODO skipLogCurrElem();

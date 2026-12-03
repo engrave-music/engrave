@@ -618,7 +618,7 @@ json semantic_dump(MasterScore *score) {
     out.set("schema", 1);
     loia::JsonObject meta;
     for (const auto &[name, value] : score->meta_tags()) {
-        if (name != u"creationDate" && name != u"platform") {
+        if (name != "creationDate" && name != "platform") {
             meta.set(str(name), str(value));
         }
     }

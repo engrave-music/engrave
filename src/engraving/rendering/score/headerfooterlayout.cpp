@@ -162,12 +162,12 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
         const Char c(step.cp);
         pos += step.len;
         if (c == '&') {
-            escaped += u"&amp;";
+            escaped += "&amp;";
             continue;
         } else if (c == '<' && pos < n) {
             const Char next(s.decode_at(pos).cp);
             if (next.is_space() || next.is_digit()) {
-                escaped += u"&lt;";
+                escaped += "&lt;";
                 continue;
             }
         }
@@ -289,7 +289,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         const int no = page->get_display_page_number();
                         if (no > 0) {
                             const String page_number_string = String::number(no);
-                            const CharFormat page_number_format = format_for_macro(ctx, String(u"$") + nc);
+                            const CharFormat page_number_format = format_for_macro(ctx, String("$") + nc);
                             append_formatted_string(new_fragments, page_number_string, default_format, page_number_format);
                         }
                     } break;
@@ -297,7 +297,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         ctx.mut_state().set_must_recompute_headers_footers(true);
                         const int no = static_cast<int>(page->score()->npages()) + page->score()->page_number_offset();
                         const String number_of_pages_string = String::number(no);
-                        const CharFormat page_number_format = format_for_macro(ctx, String(u"$") + nc);
+                        const CharFormat page_number_format = format_for_macro(ctx, String("$") + nc);
                         append_formatted_string(new_fragments, number_of_pages_string, default_format, page_number_format);
                     } break;
                     case 'i': // not on first page
@@ -305,7 +305,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                             break;
                         }
                         [[fallthrough]];
-                    case 'I': new_fragments.back().text += page->score()->meta_tag(u"partName"); break;
+                    case 'I': new_fragments.back().text += page->score()->meta_tag("partName"); break;
                     case 'f':
                         new_fragments.back().text += String::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
                         break;
@@ -319,7 +319,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     } break;
                     case 'd': new_fragments.back().text += muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE); break;
                     case 'D': {
-                        String creation_date = page->score()->meta_tag(u"creationDate");
+                        String creation_date = page->score()->meta_tag("creationDate");
                         if (creation_date.is_empty()) {
                             // Keep creation date unset for deterministic cross-platform header/footer rendering.
                             new_fragments.back().text += muse::Date().to_string(muse::DateFormat::ISO_DATE);
@@ -328,16 +328,16 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                                 muse::Date::from_string_iso_format(creation_date).to_string(muse::DateFormat::ISO_DATE);
                         }
                     } break;
-                    case 'm': new_fragments.back().text += String(u"HH:mm:ss"); break;
-                    case 'M': new_fragments.back().text += String(u"YYYY-MM-DD"); break;
+                    case 'm': new_fragments.back().text += String("HH:mm:ss"); break;
+                    case 'M': new_fragments.back().text += String("YYYY-MM-DD"); break;
                     case 'C': // only on first page
                         if (page->page_number()) {
                             break;
                         }
                         [[fallthrough]];
                     case 'c': {
-                        const String copyright_string = page->score()->meta_tag(u"copyright");
-                        const CharFormat copyright_format = format_for_macro(ctx, String(u"$") + nc);
+                        const String copyright_string = page->score()->meta_tag("copyright");
+                        const CharFormat copyright_format = format_for_macro(ctx, String("$") + nc);
                         append_formatted_string(new_fragments, copyright_string, default_format, copyright_format);
                     } break;
                     // Live macros describe source provenance, independent of edit/layout timing.
@@ -351,9 +351,9 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         const size_t colon_pos = s.index_of(':', pos);
                         if (colon_pos != muse::nidx) { // found ':' ?
                             const String tag = s.mid(pos, colon_pos - pos);
-                            if (tag == u"copyright") {
+                            if (tag == "copyright") {
                                 const String copyright_string = page->score()->meta_tag(tag);
-                                const CharFormat copyright_format = format_for_macro(ctx, String(u"$:" + tag + u":"));
+                                const CharFormat copyright_format = format_for_macro(ctx, String("$:" + tag + ":"));
                                 append_formatted_string(new_fragments, copyright_string, default_format, copyright_format);
                             } else {
                                 new_fragments.back().text += page->score()->meta_tag(tag);
@@ -451,7 +451,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
 }
 
 bool HeaderFooterLayout::contains_timestamp_macros(const String &text) {
-    return text.contains(u"$d") || text.contains(u"$D") || text.contains(u"$m") || text.contains(u"$M");
+    return text.contains("$d") || text.contains("$D") || text.contains("$m") || text.contains("$M");
 }
 
 bool HeaderFooterLayout::score_has_timestamp_headers_footers(const Score *score) {

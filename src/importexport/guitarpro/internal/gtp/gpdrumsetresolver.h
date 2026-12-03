@@ -16,7 +16,7 @@ struct GPDrum {
 
     GPDrum() {}
 
-    GPDrum(int32_t pitch, int32_t element, int32_t variation, const muse::String &name = u"drmkt")
+    GPDrum(int32_t pitch, int32_t element, int32_t variation, const muse::String &name = "drmkt")
         : pitch(pitch), element(element), variation(variation), name_value(name) {}
 };
 

@@ -463,7 +463,7 @@ TEST(MusicRead, LinkedAndGeneratedCopiesDoNotCreateEditableMarkings) {
     auto *staff_text = mu::engraving::to_engraving_item(staff->object);
     master.eid_register()->remove_item(staff_text);
     auto *generated = mu::engraving::to_text_base(staff_text->clone());
-    generated->set_plain_text(muse::String(u"layout copy"));
+    generated->set_plain_text(muse::String("layout copy"));
     generated->set_generated(true);
     mu::engraving::to_segment(staff_text->ownership_parent())->add(generated);
     loia::ignore = generated->assign_new_eid();

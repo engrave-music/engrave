@@ -185,7 +185,7 @@ mu::engraving::String mu::engraving::SharedPart::part_name() const {
     const String &transp = i->transposition();
     if (!transp.empty()) {
         //: For instrument transposition, e.g. Horn in F
-        full_name += u" " + muse::mtrc("engraving", "in") + u" " + transp;
+        full_name += " " + muse::mtrc("engraving", "in") + " " + transp;
     }
 
     int first_number = 10000;
@@ -201,7 +201,7 @@ mu::engraving::String mu::engraving::SharedPart::part_name() const {
         return full_name;
     }
 
-    full_name += u" " + String::number(first_number) + u"-" + String::number(last_number);
+    full_name += " " + String::number(first_number) + "-" + String::number(last_number);
 
     return full_name;
 }

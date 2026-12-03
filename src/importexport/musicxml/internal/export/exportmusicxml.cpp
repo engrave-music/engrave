@@ -390,7 +390,7 @@ private:
     int find_trill(const Trill *tl) const;
     void chord(Chord *chord, staff_idx_t staff, const std::vector<Lyrics *> &ll, bool use_drumset);
     void rest(Rest *chord, staff_idx_t staff, const std::vector<Lyrics *> &ll);
-    void clef(staff_idx_t staff, const ClefType ct, const String &extra_attributes = u"");
+    void clef(staff_idx_t staff, const ClefType ct, const String &extra_attributes = "");
     void timesig(const TimeSig *tsig, staff_idx_t staff);
     void keysig(const KeySig *ks, ClefType ct, staff_idx_t staff = 0);
     void barline_left(const Measure *const m, const track_idx_t track);
@@ -462,7 +462,7 @@ static std::string fractionToStdString(const Fraction &f) {
         return "<invalid>";
     }
     String res{f.to_string()};
-    res += String(u" (%1)").arg(String::number(f.ticks()));
+    res += String(" (%1)").arg(String::number(f.ticks()));
     return res.to_std_string();
 }
 
@@ -475,12 +475,12 @@ static std::string fractionToStdString(const Fraction &f) {
 #ifdef DEBUG_TICK
 static std::string durElemTicksToStdString(const DurationElement &d) {
     String res;
-    res += String(u" ticks %1").arg(d.ticks().to_string());
-    res += String(u" (%1)").arg(String::number(d.ticks().ticks()));
-    res += String(u" globalTicks %1").arg(d.global_ticks().to_string());
-    res += String(u" (%1)").arg(String::number(d.global_ticks().ticks()));
-    res += String(u" actualTicks %1").arg(d.actual_ticks().to_string());
-    res += String(u" (%1)").arg(String::number(d.actual_ticks().ticks()));
+    res += String(" ticks %1").arg(d.ticks().to_string());
+    res += String(" (%1)").arg(String::number(d.ticks().ticks()));
+    res += String(" globalTicks %1").arg(d.global_ticks().to_string());
+    res += String(" (%1)").arg(String::number(d.global_ticks().ticks()));
+    res += String(" actualTicks %1").arg(d.actual_ticks().to_string());
+    res += String(" (%1)").arg(String::number(d.actual_ticks().ticks()));
     return res.to_std_string();
 }
 
@@ -503,16 +503,16 @@ static String position_to_string(const PointF def, const PointF rel, const float
     // generate string representation
     String res;
     if (fabsf(default_x) > position_elipson) {
-        res += String(u" default-x=\"%1\"").arg(String::number(default_x, 2));
+        res += String(" default-x=\"%1\"").arg(String::number(default_x, 2));
     }
     if (fabsf(default_y) > position_elipson) {
-        res += String(u" default-y=\"%1\"").arg(String::number(default_y, 2));
+        res += String(" default-y=\"%1\"").arg(String::number(default_y, 2));
     }
     if (fabsf(relative_x) > position_elipson) {
-        res += String(u" relative-x=\"%1\"").arg(String::number(relative_x, 2));
+        res += String(" relative-x=\"%1\"").arg(String::number(relative_x, 2));
     }
     if (fabsf(relative_y) > position_elipson) {
-        res += String(u" relative-y=\"%1\"").arg(String::number(relative_y, 2));
+        res += String(" relative-y=\"%1\"").arg(String::number(relative_y, 2));
     }
 
     return res;
@@ -641,9 +641,9 @@ void Notations::close_container(XmlWriter &xml) {
 
 static String color2xml(const EngravingItem *el) {
     if (el->color() != el->configuration()->default_color()) {
-        return String(u" color=\"%1\"").arg(String::from_std_string(el->color().to_string()));
+        return String(" color=\"%1\"").arg(String::from_std_string(el->color().to_string()));
     } else if (el->is_s_line() && ((SLine *) el)->line_color() != el->configuration()->default_color()) {
-        return String(u" color=\"%1\"").arg(String::from_std_string(((SLine *) el)->line_color().to_string()));
+        return String(" color=\"%1\"").arg(String::from_std_string(((SLine *) el)->line_color().to_string()));
     } else {
         return String();
     }
@@ -661,8 +661,8 @@ static void add_color_attr(const EngravingItem *el, XmlWriter::Attributes &attrs
 
 static String frame2xml(const TextBase *el) {
     switch (el->frame_type()) {
-        case FrameType::CIRCLE: return u" enclosure=\"circle\"";
-        case FrameType::RECTANGLE: return u" enclosure=\"rectangle\"";
+        case FrameType::CIRCLE: return " enclosure=\"circle\"";
+        case FrameType::RECTANGLE: return " enclosure=\"rectangle\"";
         default: return String();
     }
 }
@@ -674,17 +674,17 @@ static String frame2xml(const TextBase *el) {
 static String font_style_to_xml(const FontStyle style, bool allow_underline = true) {
     String res;
     if (style & FontStyle::BOLD) {
-        res += u" font-weight=\"bold\"";
+        res += " font-weight=\"bold\"";
     }
     if (style & FontStyle::ITALIC) {
-        res += u" font-style=\"italic\"";
+        res += " font-style=\"italic\"";
     }
     if (allow_underline && style & FontStyle::UNDERLINE) {
-        res += u" underline=\"1\"";
+        res += " underline=\"1\"";
     }
     // at places where underline is not wanted (e.g. fingering, pluck), strike is not wanted too
     if (allow_underline && style & FontStyle::STRIKE) {
-        res += u" line-through=\"1\"";
+        res += " line-through=\"1\"";
     }
     return res;
 }
@@ -694,7 +694,7 @@ static String font_style_to_xml(const FontStyle style, bool allow_underline = tr
 //---------------------------------------------------------
 
 static String placement2xml(const EngravingItem *el) {
-    return String(u" placement=\"%1\"").arg(String::from_ascii(TConv::to_xml(el->placement()).ascii()));
+    return String(" placement=\"%1\"").arg(String::from_ascii(TConv::to_xml(el->placement()).ascii()));
 }
 
 //---------------------------------------------------------
@@ -713,17 +713,17 @@ static String slur_tie_line_style(const SlurTie *s) {
     String rest;
     switch (s->style_type()) {
         case SlurStyleType::DASHED:
-        case SlurStyleType::WIDE_DASHED: line_type = u"dashed"; break;
-        case SlurStyleType::DOTTED: line_type = u"dotted"; break;
+        case SlurStyleType::WIDE_DASHED: line_type = "dashed"; break;
+        case SlurStyleType::DOTTED: line_type = "dotted"; break;
         case SlurStyleType::SOLID:
         default: line_type.clear();
     }
     if (!line_type.is_empty()) {
-        rest = String(u" line-type=\"%1\"").arg(line_type);
+        rest = String(" line-type=\"%1\"").arg(line_type);
     }
     if (s->slur_direction() != engraving::DirectionV::AUTO) {
-        rest += String(u" orientation=\"%1\"").arg(s->up() ? u"over" : u"under");
-        rest += String(u" placement=\"%1\"").arg(s->up() ? u"above" : u"below");
+        rest += String(" orientation=\"%1\"").arg(s->up() ? "over" : "under");
+        rest += String(" placement=\"%1\"").arg(s->up() ? "above" : "below");
     }
     rest += color2xml(s);
     return rest;
@@ -741,14 +741,14 @@ static String slur_tie_bezier(const SlurTie *st, const bool start, bool export_l
             const SlurTieSegment *front = to_slur_tie_segment(st->front_segment());
             const PointF start_p = front->ups(Grip::START).pos();
             const PointF bezier_p = front->ups(Grip::BEZIER1).pos();
-            attribute_string += String(u" bezier-x=\"%1\"").arg(10 * (bezier_p.x() - start_p.x()) / spatium);
-            attribute_string += String(u" bezier-y=\"%1\"").arg(-10 * (bezier_p.y() - start_p.y()) / spatium);
+            attribute_string += String(" bezier-x=\"%1\"").arg(10 * (bezier_p.x() - start_p.x()) / spatium);
+            attribute_string += String(" bezier-y=\"%1\"").arg(-10 * (bezier_p.y() - start_p.y()) / spatium);
         } else {
             const SlurTieSegment *back = to_slur_tie_segment(st->back_segment());
             const PointF end_p = back->ups(Grip::END).pos();
             const PointF bezier_p = back->ups(Grip::BEZIER2).pos();
-            attribute_string += String(u" bezier-x=\"%1\"").arg(10 * (bezier_p.x() - end_p.x()) / spatium);
-            attribute_string += String(u" bezier-y=\"%1\"").arg(-10 * (bezier_p.y() - end_p.y()) / spatium);
+            attribute_string += String(" bezier-x=\"%1\"").arg(10 * (bezier_p.x() - end_p.x()) / spatium);
+            attribute_string += String(" bezier-y=\"%1\"").arg(-10 * (bezier_p.y() - end_p.y()) / spatium);
         }
     }
 
@@ -835,7 +835,7 @@ void SlurHandler::do_slurs(const ChordRest *chord_rest, Notations &notations, Xm
     for (int i = 0; i < 2; ++i) {
         // search for slur(s) starting or stopping at this chord
         for (const auto &it : chord_rest->score()->spanner()) {
-            String tag_name = u"slur";
+            String tag_name = "slur";
             auto sp = it.second;
             if (sp->generated() || !sp->is_slur()) {
                 continue;
@@ -843,7 +843,7 @@ void SlurHandler::do_slurs(const ChordRest *chord_rest, Notations &notations, Xm
             if (sp->is_hammer_on_pull_off() && !sp->spanner_segments().empty()) {
                 const HammerOnPullOffSegment *hopo_seg = to_hammer_on_pull_off_segment(sp->spanner_segments().front());
                 if (!hopo_seg->hopo_text().empty()) {
-                    tag_name = hopo_seg->hopo_text().front()->is_hammer_on() ? u"hammer-on" : u"pull-off";
+                    tag_name = hopo_seg->hopo_text().front()->is_hammer_on() ? "hammer-on" : "pull-off";
                 }
             }
             if (chord_rest == sp->start_element() || chord_rest == sp->end_element()) {
@@ -873,11 +873,11 @@ void SlurHandler::do_slurs(const ChordRest *chord_rest, Notations &notations, Xm
 
 void SlurHandler::do_slur_start(const Slur *s, Notations &notations, String tag_name, XmlWriter &xml) {
     // only slurs can hold line styles
-    const bool style = (tag_name == u"slur");
+    const bool style = (tag_name == "slur");
     // check if on slur list (i.e. stop already seen)
     int i = find_slur(s);
     // compose tag
-    tag_name += u" type=\"start\"";
+    tag_name += " type=\"start\"";
     tag_name += style ? slur_tie_line_style(s) : color2xml(s);
     tag_name += slur_tie_bezier(s, true, export_layout_);
 
@@ -886,7 +886,7 @@ void SlurHandler::do_slur_start(const Slur *s, Notations &notations, String tag_
         slur_[i] = 0;
         started_[i] = false;
         notations.tag(xml, s);
-        tag_name += String(u" number=\"%1\"").arg(i + 1);
+        tag_name += String(" number=\"%1\"").arg(i + 1);
         xml.tag_raw(tag_name);
     } else {
         // find free slot to store it
@@ -895,7 +895,7 @@ void SlurHandler::do_slur_start(const Slur *s, Notations &notations, String tag_
             slur_[i] = s;
             started_[i] = true;
             notations.tag(xml, s);
-            tag_name += String(u" number=\"%1\"").arg(i + 1);
+            tag_name += String(" number=\"%1\"").arg(i + 1);
             xml.tag_raw(tag_name);
         } else {
             LOGD("no free slur slot");
@@ -923,7 +923,7 @@ void SlurHandler::do_slur_stop(const Slur *s, Notations &notations, String tag_n
             slur_[i] = s;
             started_[i] = false;
             notations.tag(xml, s);
-            tag_name += String(u" type=\"stop\" number=\"%1\"").arg(i + 1);
+            tag_name += String(" type=\"stop\" number=\"%1\"").arg(i + 1);
             tag_name += slur_tie_bezier(s, false, export_layout_);
             xml.tag_raw(tag_name);
         } else {
@@ -934,7 +934,7 @@ void SlurHandler::do_slur_stop(const Slur *s, Notations &notations, String tag_n
         slur_[i] = 0;
         started_[i] = false;
         notations.tag(xml, s);
-        tag_name += String(u" type=\"stop\" number=\"%1\"").arg(i + 1);
+        tag_name += String(" type=\"stop\" number=\"%1\"").arg(i + 1);
         tag_name += slur_tie_bezier(s, false, export_layout_);
         xml.tag_raw(tag_name);
     }
@@ -956,14 +956,14 @@ static void glissando(const Glissando *gli, int number, bool start, Notations &n
     String tag_name;
     if (gli->glissando_type() == GlissandoType::STRAIGHT) {
         switch (gli->line_style()) {
-            case LineType::SOLID: tag_name = u"slide line-type=\"solid\""; break;
-            case LineType::DASHED: tag_name = u"slide line-type=\"dashed\""; break;
-            case LineType::DOTTED: tag_name = u"slide line-type=\"dotted\""; break;
+            case LineType::SOLID: tag_name = "slide line-type=\"solid\""; break;
+            case LineType::DASHED: tag_name = "slide line-type=\"dashed\""; break;
+            case LineType::DOTTED: tag_name = "slide line-type=\"dotted\""; break;
         }
     } else {
-        tag_name = u"glissando line-type=\"wavy\"";
+        tag_name = "glissando line-type=\"wavy\"";
     }
-    tag_name += String(u" number=\"%1\" type=\"%2\"").arg(number).arg(start ? u"start" : u"stop");
+    tag_name += String(" number=\"%1\" type=\"%2\"").arg(number).arg(start ? "start" : "stop");
     if (start) {
         tag_name += color2xml(gli);
         tag_name += ExportMusicXml::positioning_attributes(gli, start);
@@ -1299,16 +1299,16 @@ static void write_page_format(const MStyle &s, XmlWriter &xml, double conversion
     xml.tag("page-height", s.style_d(Sid::PAGE_HEIGHT) * conversion);
     xml.tag("page-width", s.style_d(Sid::PAGE_WIDTH) * conversion);
 
-    String type(u"both");
+    String type("both");
     if (s.style_b(Sid::PAGE_TWOSIDED)) {
-        type = u"even";
+        type = "even";
         xml.start_element("page-margins", {{"type", type}});
         xml.tag("left-margin", s.style_d(Sid::PAGE_EVEN_LEFT_MARGIN) * conversion);
         xml.tag("right-margin", s.style_d(Sid::PAGE_ODD_LEFT_MARGIN) * conversion);
         xml.tag("top-margin", s.style_d(Sid::PAGE_EVEN_TOP_MARGIN) * conversion);
         xml.tag("bottom-margin", s.style_d(Sid::PAGE_EVEN_BOTTOM_MARGIN) * conversion);
         xml.end_element();
-        type = u"odd";
+        type = "odd";
     }
     xml.start_element("page-margins", {{"type", type}});
     xml.tag("left-margin", s.style_d(Sid::PAGE_ODD_LEFT_MARGIN) * conversion);
@@ -1433,11 +1433,11 @@ static void credit_words(XmlWriter &xml, const MStyle &s, const page_idx_t page_
     if (!credit_type.empty()) {
         xml.tag("credit-type", credit_type);
     }
-    String attr = String(u" default-x=\"%1\"").arg(String::number(x, 2));
-    attr += String(u" default-y=\"%1\"").arg(String::number(y, 2));
-    attr += u" justify=\"" + just + u"\"";
-    attr += u" valign=\"" + val + u"\"";
-    MScoreTextToMusicXml mttm(u"credit-words", attr, def_fmt, mtf);
+    String attr = String(" default-x=\"%1\"").arg(String::number(x, 2));
+    attr += String(" default-y=\"%1\"").arg(String::number(y, 2));
+    attr += " justify=\"" + just + "\"";
+    attr += " valign=\"" + val + "\"";
+    MScoreTextToMusicXml mttm("credit-words", attr, def_fmt, mtf);
     mttm.write_text_fragments(words, xml);
     xml.end_element();
 }
@@ -1467,10 +1467,10 @@ static double parent_height(const EngravingItem *element) {
 static String tid_to_credit_type(const TextStyleType tid) {
     String res;
     switch (tid) {
-        case TextStyleType::COMPOSER: res = u"composer"; break;
-        case TextStyleType::LYRICIST: res = u"lyricist"; break;
-        case TextStyleType::SUBTITLE: res = u"subtitle"; break;
-        case TextStyleType::TITLE: res = u"title"; break;
+        case TextStyleType::COMPOSER: res = "composer"; break;
+        case TextStyleType::LYRICIST: res = "lyricist"; break;
+        case TextStyleType::SUBTITLE: res = "subtitle"; break;
+        case TextStyleType::TITLE: res = "title"; break;
         default: break;
     }
     return res;
@@ -1499,27 +1499,27 @@ static void text_as_credit_words(const ExportMusicXml *const exp_mxml, XmlWriter
     String val;
 
     if (al == AlignH::RIGHT) {
-        just = u"right";
+        just = "right";
         tx = w - rm;
     } else if (al == AlignH::HCENTER) {
-        just = u"center";
+        just = "center";
         // tx already set correctly
     } else {
-        just = u"left";
+        just = "left";
         tx = lm;
     }
 
     if (al == AlignV::BOTTOM) {
-        val = u"bottom";
+        val = "bottom";
         ty -= ph;
     } else if (al == AlignV::VCENTER) {
-        val = u"middle";
+        val = "middle";
         ty -= ph / 2;
     } else if (al == AlignV::BASELINE) {
-        val = u"baseline";
+        val = "baseline";
         ty -= ph / 2;
     } else {
-        val = u"top";
+        val = "top";
         // ty already set correctly
     }
 
@@ -1553,7 +1553,7 @@ void ExportMusicXml::credits(XmlWriter &xml) {
     // put copyright at the bottom center of every page
     // note: as the copyright metatag contains plain text, special XML characters must be escaped
     // determine page formatting
-    const String rights = score_->meta_tag(u"copyright");
+    const String rights = score_->meta_tag("copyright");
     if (!rights.is_empty()) {
         const MStyle &style = score_->style();
         const double bm = get_tenths_from_inches(style.style_d(Sid::PAGE_ODD_BOTTOM_MARGIN));
@@ -1571,7 +1571,7 @@ void ExportMusicXml::credits(XmlWriter &xml) {
         std::vector<TextFragment> list;
         list.push_back(std::move(f));
         for (page_idx_t page_idx = 0; page_idx < score_->npages(); ++page_idx) {
-            credit_words(xml, style, page_idx + 1, w / 2, bm, u"center", u"bottom", list, u"rights");
+            credit_words(xml, style, page_idx + 1, w / 2, bm, "center", "bottom", list, "rights");
         }
     }
 }
@@ -1737,25 +1737,25 @@ static void ending(XmlWriter &xml, Volta *v, bool left) {
     String type;
     for (int i : v->endings()) {
         if (!number.is_empty()) {
-            number += u", ";
+            number += ", ";
         }
         number += String::number(i);
     }
     if (left) {
-        type = u"start";
+        type = "start";
     } else {
         Volta::Type st = v->volta_type();
         switch (st) {
-            case Volta::Type::OPEN: type = u"discontinue"; break;
-            case Volta::Type::CLOSED: type = u"stop"; break;
+            case Volta::Type::OPEN: type = "discontinue"; break;
+            case Volta::Type::CLOSED: type = "stop"; break;
             default: LOGD("unknown volta subtype %d", int(st)); return;
         }
     }
-    String volta_xml = String(u"ending number=\"%1\" type=\"%2\"").arg(number, type);
+    String volta_xml = String("ending number=\"%1\" type=\"%2\"").arg(number, type);
     volta_xml += ExportMusicXml::positioning_attributes(v, left);
     if (left) {
         if (!v->visible()) {
-            volta_xml += u" print-object=\"no\"";
+            volta_xml += " print-object=\"no\"";
         }
         volta_xml += color2xml(v);
         xml.tag_raw(volta_xml, v->text().to_xml_escaped());
@@ -1777,7 +1777,7 @@ void ExportMusicXml::barline_left(const Measure *const m, const track_idx_t trac
     attr_.do_attr(xml_, false);
     xml_.start_element("barline", {{"location", "left"}});
     if (rs) {
-        xml_.tag("bar-style", String(u"heavy-light"));
+        xml_.tag("bar-style", String("heavy-light"));
     }
     if (volta) {
         ending(xml_, volta, true);
@@ -1801,9 +1801,9 @@ static String short_barline_style(const BarLine *bl) {
         if (bl->span_to() < 0) {
             // lowest point of barline above lowest staff line
             if (bl->span_from() < 0) {
-                return u"tick"; // highest point of barline above highest staff line
+                return "tick"; // highest point of barline above highest staff line
             } else {
-                return u"short"; // highest point of barline below highest staff line
+                return "short"; // highest point of barline below highest staff line
             }
         }
     }
@@ -1819,16 +1819,16 @@ static String normal_barline_style(const BarLine *bl) {
     const BarLineType bst = bl->bar_line_type();
 
     switch (bst) {
-        case BarLineType::NORMAL: return u"regular";
-        case BarLineType::DOUBLE: return u"light-light";
-        case BarLineType::REVERSE_END: return u"heavy-light";
-        case BarLineType::BROKEN: return u"dashed";
-        case BarLineType::DOTTED: return u"dotted";
+        case BarLineType::NORMAL: return "regular";
+        case BarLineType::DOUBLE: return "light-light";
+        case BarLineType::REVERSE_END: return "heavy-light";
+        case BarLineType::BROKEN: return "dashed";
+        case BarLineType::DOTTED: return "dotted";
         case BarLineType::END:
         case BarLineType::END_REPEAT:
-        case BarLineType::END_START_REPEAT: return u"light-heavy";
-        case BarLineType::HEAVY: return u"heavy";
-        case BarLineType::DOUBLE_HEAVY: return u"heavy-heavy";
+        case BarLineType::END_START_REPEAT: return "light-heavy";
+        case BarLineType::HEAVY: return "heavy";
+        case BarLineType::DOUBLE_HEAVY: return "heavy-heavy";
         default: LOGD("bar subtype %d not supported", int(bst));
     }
 
@@ -1845,7 +1845,7 @@ void ExportMusicXml::barline_middle(const BarLine *bl) {
     String normal_style = normal_barline_style(bl);
     String bar_style;
     if (!vis) {
-        bar_style = u"none";
+        bar_style = "none";
     } else if (!short_style.empty()) {
         bar_style = short_style;
     } else {
@@ -1874,10 +1874,10 @@ String ExportMusicXml::fermata_position(const Fermata *const fermata) {
         const double rel_y = -1 * spatiu_m2_tenths * fermata->offset().y() / spatium;
 
         if (std::abs(def_y) >= epsilon_value) {
-            res += String(u" default-y=\"%1\"").arg(String::number(def_y, 2));
+            res += String(" default-y=\"%1\"").arg(String::number(def_y, 2));
         }
         if (std::abs(rel_y) >= epsilon_value) {
-            res += String(u" relative-y=\"%1\"").arg(String::number(rel_y, 2));
+            res += String(" relative-y=\"%1\"").arg(String::number(rel_y, 2));
         }
     }
 
@@ -1889,8 +1889,8 @@ String ExportMusicXml::fermata_position(const Fermata *const fermata) {
 //---------------------------------------------------------
 
 static void fermata(const Fermata *const a, XmlWriter &xml) {
-    String tag_name = u"fermata";
-    tag_name += String(u" type=\"%1\"").arg(a->placement() == PlacementV::ABOVE ? u"upright" : u"inverted");
+    String tag_name = "fermata";
+    tag_name += String(" type=\"%1\"").arg(a->placement() == PlacementV::ABOVE ? "upright" : "inverted");
     tag_name += ExportMusicXml::fermata_position(a);
     tag_name += color2xml(a);
     SymId id = a->sym_id();
@@ -1969,18 +1969,18 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
         color = color2xml(bl);
         if (bst == BarLineType::NORMAL && !bl->span_staff()) {
             if (bl->span_from() == ::mu::engraving::barline_span_tic_k1_from && bl->span_to() == ::mu::engraving::barline_span_tic_k1_to) {
-                special = u"tick";
+                special = "tick";
             }
             if (bl->span_from() == ::mu::engraving::barline_span_tic_k2_from && bl->span_to() == ::mu::engraving::barline_span_tic_k2_to) {
-                special = u"tick";
+                special = "tick";
             }
             if (bl->span_from() == ::mu::engraving::barline_span_shor_t1_from &&
                 bl->span_to() == ::mu::engraving::barline_span_shor_t1_to) {
-                special = u"short";
+                special = "short";
             }
             if (bl->span_from() == ::mu::engraving::barline_span_shor_t2_from &&
                 bl->span_to() == ::mu::engraving::barline_span_shor_t2_from) {
-                special = u"short";
+                special = "short";
             }
         }
     }
@@ -1994,7 +1994,7 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
     }
 
     xml_.start_element("barline", {{"location", "right"}});
-    String tag_name = u"bar-style";
+    String tag_name = "bar-style";
     tag_name += color;
     if (need_bar_style) {
         if (!visible) {
@@ -2298,7 +2298,7 @@ void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
             xml_.tag("key-alter", acc_sym_id2alter(ksym.sym));
             XmlWriter::Attributes accidental_attrs;
             String s = acc_sym_id2_music_xml_string(ksym.sym);
-            if (s == u"other") {
+            if (s == "other") {
                 accidental_attrs = {{"smufl", acc_sym_id2_smufl_music_xml_string(ksym.sym)}};
             }
             xml_.tag("key-accidental", accidental_attrs, s);
@@ -2384,9 +2384,9 @@ static const MusicXmlClefInfo find_clef_info_by_type(const ClefType &v) {
 void ExportMusicXml::clef(staff_idx_t staff, const ClefType ct, const String &extra_attributes) {
     clefDebug("ExportMusicXml::clef(staff %zu, clef %hhd)", staff, ct);
 
-    String tag_name = u"clef";
+    String tag_name = "clef";
     if (staff) {
-        tag_name += String(u" number=\"%1\"").arg(static_cast<int>(staff));
+        tag_name += String(" number=\"%1\"").arg(static_cast<int>(staff));
     }
     tag_name += extra_attributes;
     attr_.do_attr(xml_, true);
@@ -2564,22 +2564,22 @@ static void tuplet_actual_and_normal(const Tuplet *const t, XmlWriter &xml) {
 
 static void tuplet_start(const Tuplet *const t, const int number, const bool need_actual_and_normal, Notations &notations, XmlWriter &xml) {
     notations.tag(xml, t);
-    String tuplet_tag = u"tuplet type=\"start\"";
+    String tuplet_tag = "tuplet type=\"start\"";
     if (!is_simple_tuplet(t)) {
-        tuplet_tag += String(u" number=\"%1\"").arg(number);
+        tuplet_tag += String(" number=\"%1\"").arg(number);
     }
-    tuplet_tag += u" bracket=";
-    tuplet_tag += t->has_bracket() ? u"\"yes\"" : u"\"no\"";
+    tuplet_tag += " bracket=";
+    tuplet_tag += t->has_bracket() ? "\"yes\"" : "\"no\"";
     if (t->number_type() == TupletNumberType::SHOW_RELATION) {
-        tuplet_tag += u" show-number=\"both\"";
+        tuplet_tag += " show-number=\"both\"";
     } else if (t->number_type() == TupletNumberType::NO_TEXT) {
-        tuplet_tag += u" show-number=\"none\"";
+        tuplet_tag += " show-number=\"none\"";
     }
     if (t->direction() != engraving::DirectionV::AUTO) {
         if (t->direction() == engraving::DirectionV::UP) {
-            tuplet_tag += u" placement=\"above\"";
+            tuplet_tag += " placement=\"above\"";
         } else if (t->direction() == engraving::DirectionV::DOWN) {
-            tuplet_tag += u" placement=\"below\"";
+            tuplet_tag += " placement=\"below\"";
         }
     }
     if (need_actual_and_normal) {
@@ -2715,18 +2715,18 @@ static void write_display_name(XmlWriter &xml, const String &part_name) {
 static void wavy_line_start(const Trill *tr, const int number, Notations &notations, XmlWriter &xml) {
     notations.tag(xml, tr, "ornaments");
     switch (tr->trill_type()) {
-        case TrillType::TRILL_LINE: xml.tag_raw(u"trill-mark" + color2xml(tr)); break;
-        case TrillType::UPPRALL_LINE: xml.tag_raw(u"other-ornament smufl=\"ornamentBottomLeftConcaveStroke\"" + color2xml(tr)); break;
-        case TrillType::DOWNPRALL_LINE: xml.tag_raw(u"other-ornament smufl=\"ornamentLeftVerticalStroke\"" + color2xml(tr)); break;
+        case TrillType::TRILL_LINE: xml.tag_raw("trill-mark" + color2xml(tr)); break;
+        case TrillType::UPPRALL_LINE: xml.tag_raw("other-ornament smufl=\"ornamentBottomLeftConcaveStroke\"" + color2xml(tr)); break;
+        case TrillType::DOWNPRALL_LINE: xml.tag_raw("other-ornament smufl=\"ornamentLeftVerticalStroke\"" + color2xml(tr)); break;
         case TrillType::PRALLPRALL_LINE:
         default: break;
     }
-    String tag_name = u"wavy-line type=\"start\"";
-    tag_name += String(u" number=\"%1\"").arg(number + 1);
+    String tag_name = "wavy-line type=\"start\"";
+    tag_name += String(" number=\"%1\"").arg(number + 1);
     tag_name += color2xml(tr);
     tag_name += ExportMusicXml::positioning_attributes(tr, true);
     xml.tag_raw(tag_name);
-    write_accidental(xml, u"accidental-mark", tr->accidental());
+    write_accidental(xml, "accidental-mark", tr->accidental());
 }
 
 //---------------------------------------------------------
@@ -2735,7 +2735,7 @@ static void wavy_line_start(const Trill *tr, const int number, Notations &notati
 
 static void wavy_line_stop(const Trill *tr, const int number, Notations &notations, XmlWriter &xml) {
     notations.tag(xml, tr, "ornaments");
-    String trill_xml = String(u"wavy-line type=\"stop\" number=\"%1\"").arg(number + 1);
+    String trill_xml = String("wavy-line type=\"stop\" number=\"%1\"").arg(number + 1);
     trill_xml += ExportMusicXml::positioning_attributes(tr, false);
     xml.tag_raw(trill_xml);
 }
@@ -2809,10 +2809,10 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
 
         if (chord->tremolo_chord_type() == TremoloChordType::TREMOLO_SINGLE) {
             if (st == TremoloType::BUZZ_ROLL) {
-                type = u"unmeasured";
+                type = "unmeasured";
                 count = 0;
             } else {
-                type = u"single";
+                type = "single";
                 switch (st) {
                     case TremoloType::R8: count = 1; break;
                     case TremoloType::R16: count = 2; break;
@@ -2824,7 +2824,7 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
                 }
             }
         } else if (chord->tremolo_chord_type() == TremoloChordType::TREMOLO_FIRST_CHORD) {
-            type = u"start";
+            type = "start";
             switch (st) {
                 case TremoloType::C8: count = 1; break;
                 case TremoloType::C16: count = 2; break;
@@ -2835,7 +2835,7 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
                 default: LOGD("unknown tremolo double %d", int(st)); break;
             }
         } else if (chord->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
-            type = u"stop";
+            type = "stop";
             switch (st) {
                 case TremoloType::C8: count = 1; break;
                 case TremoloType::C16: count = 2; break;
@@ -2849,10 +2849,10 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
             LOGD("unknown tremolo subtype %d", int(st));
         }
 
-        if (!type.empty() && ((count > 0 && type != u"unmeasured") || (count == 0 && type == u"unmeasured"))) {
+        if (!type.empty() && ((count > 0 && type != "unmeasured") || (count == 0 && type == "unmeasured"))) {
             notations.tag(xml, tr, "ornaments");
             XmlWriter::Attributes attrs = {{"type", type}};
-            if (type != u"stop") {
+            if (type != "stop") {
                 add_color_attr(tr, attrs);
             }
             xml.tag("tremolo", attrs, count);
@@ -2881,41 +2881,41 @@ static void fermatas(const std::vector<EngravingItem *> &cra, XmlWriter &xml, No
 static std::vector<String> sym_id_to_artic(const SymId sid) {
     switch (sid) {
         case SymId::ARTIC_ACCENT_ABOVE:
-        case SymId::ARTIC_ACCENT_BELOW: return {u"accent"};
+        case SymId::ARTIC_ACCENT_BELOW: return {"accent"};
         case SymId::ARTIC_STACCATO_ABOVE:
-        case SymId::ARTIC_STACCATO_BELOW: return {u"staccato"};
+        case SymId::ARTIC_STACCATO_BELOW: return {"staccato"};
         case SymId::ARTIC_STACCATISSIMO_ABOVE:
         case SymId::ARTIC_STACCATISSIMO_BELOW:
         case SymId::ARTIC_STACCATISSIMO_WEDGE_ABOVE:
-        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return {u"staccatissimo"};
+        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return {"staccatissimo"};
         case SymId::ARTIC_TENUTO_ABOVE:
-        case SymId::ARTIC_TENUTO_BELOW: return {u"tenuto"};
+        case SymId::ARTIC_TENUTO_BELOW: return {"tenuto"};
         case SymId::ARTIC_MARCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_BELOW: return {u"strong-accent"};
+        case SymId::ARTIC_MARCATO_BELOW: return {"strong-accent"};
         case SymId::ARTIC_TENUTO_STACCATO_ABOVE:
-        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return {u"detached-legato"};
+        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return {"detached-legato"};
         case SymId::ARTIC_SOFT_ACCENT_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_BELOW: return {u"soft-accent"};
+        case SymId::ARTIC_SOFT_ACCENT_BELOW: return {"soft-accent"};
         case SymId::ARTIC_SOFT_ACCENT_STACCATO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_STACCATO_BELOW: return {u"soft-accent", u"staccato"};
+        case SymId::ARTIC_SOFT_ACCENT_STACCATO_BELOW: return {"soft-accent", "staccato"};
         case SymId::ARTIC_SOFT_ACCENT_TENUTO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_TENUTO_BELOW: return {u"soft-accent", u"tenuto"};
+        case SymId::ARTIC_SOFT_ACCENT_TENUTO_BELOW: return {"soft-accent", "tenuto"};
         case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_BELOW: return {u"soft-accent", u"detached-legato"};
+        case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_BELOW: return {"soft-accent", "detached-legato"};
         case SymId::ARTIC_STRESS_ABOVE:
-        case SymId::ARTIC_STRESS_BELOW: return {u"stress"};
+        case SymId::ARTIC_STRESS_BELOW: return {"stress"};
         case SymId::ARTIC_UNSTRESS_ABOVE:
-        case SymId::ARTIC_UNSTRESS_BELOW: return {u"unstress"};
+        case SymId::ARTIC_UNSTRESS_BELOW: return {"unstress"};
         case SymId::ARTIC_ACCENT_STACCATO_ABOVE:
-        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return {u"accent", u"staccato"};
+        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return {"accent", "staccato"};
         case SymId::ARTIC_MARCATO_STACCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return {u"strong-accent", u"staccato"};
+        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return {"strong-accent", "staccato"};
         case SymId::ARTIC_MARCATO_TENUTO_ABOVE:
-        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return {u"strong-accent", u"tenuto"};
+        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return {"strong-accent", "tenuto"};
         case SymId::ARTIC_TENUTO_ACCENT_ABOVE:
-        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return {u"tenuto", u"accent"};
+        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return {"tenuto", "accent"};
         case SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE:
-        case SymId::ARTIC_STACCATISSIMO_STROKE_BELOW: return {u"spiccato"};
+        case SymId::ARTIC_STACCATISSIMO_STROKE_BELOW: return {"spiccato"};
         default: return {}; // nothing
     }
 }
@@ -2926,31 +2926,31 @@ static std::vector<String> sym_id_to_artic(const SymId sid) {
 
 static String sym_id_to_ornam(const SymId sid) {
     switch (sid) {
-        case SymId::ORNAMENT_TRILL: return u"trill-mark";
-        case SymId::ORNAMENT_TURN: return u"turn";
-        case SymId::ORNAMENT_TURN_INVERTED: return u"inverted-turn";
-        case SymId::ORNAMENT_TURN_SLASH: return u"turn slash=\"yes\"";
-        case SymId::ORNAMENT_TURN_UP: return u"vertical-turn";
-        case SymId::ORNAMENT_TURN_UP_S: return u"inverted-vertical-turn";
-        case SymId::ORNAMENT_MORDENT: return u"mordent";
-        case SymId::ORNAMENT_SHORT_TRILL: return u"inverted-mordent";
-        case SymId::ORNAMENT_TREMBLEMENT: return u"inverted-mordent long=\"yes\"";
-        case SymId::ORNAMENT_PRALL_MORDENT: return u"mordent long=\"yes\"";
-        case SymId::ORNAMENT_UP_PRALL: return u"inverted-mordent long=\"yes\" approach=\"below\"";
-        case SymId::ORNAMENT_PRECOMP_MORDENT_UPPER_PREFIX: return u"inverted-mordent long=\"yes\" approach=\"above\"";
-        case SymId::ORNAMENT_UP_MORDENT: return u"mordent long=\"yes\" approach=\"below\"";
-        case SymId::ORNAMENT_DOWN_MORDENT: return u"mordent long=\"yes\" approach=\"above\"";
-        case SymId::ORNAMENT_PRALL_DOWN: return u"inverted-mordent long=\"yes\" departure=\"below\"";
-        case SymId::ORNAMENT_PRALL_UP: return u"inverted-mordent long=\"yes\" departure=\"above\"";
+        case SymId::ORNAMENT_TRILL: return "trill-mark";
+        case SymId::ORNAMENT_TURN: return "turn";
+        case SymId::ORNAMENT_TURN_INVERTED: return "inverted-turn";
+        case SymId::ORNAMENT_TURN_SLASH: return "turn slash=\"yes\"";
+        case SymId::ORNAMENT_TURN_UP: return "vertical-turn";
+        case SymId::ORNAMENT_TURN_UP_S: return "inverted-vertical-turn";
+        case SymId::ORNAMENT_MORDENT: return "mordent";
+        case SymId::ORNAMENT_SHORT_TRILL: return "inverted-mordent";
+        case SymId::ORNAMENT_TREMBLEMENT: return "inverted-mordent long=\"yes\"";
+        case SymId::ORNAMENT_PRALL_MORDENT: return "mordent long=\"yes\"";
+        case SymId::ORNAMENT_UP_PRALL: return "inverted-mordent long=\"yes\" approach=\"below\"";
+        case SymId::ORNAMENT_PRECOMP_MORDENT_UPPER_PREFIX: return "inverted-mordent long=\"yes\" approach=\"above\"";
+        case SymId::ORNAMENT_UP_MORDENT: return "mordent long=\"yes\" approach=\"below\"";
+        case SymId::ORNAMENT_DOWN_MORDENT: return "mordent long=\"yes\" approach=\"above\"";
+        case SymId::ORNAMENT_PRALL_DOWN: return "inverted-mordent long=\"yes\" departure=\"below\"";
+        case SymId::ORNAMENT_PRALL_UP: return "inverted-mordent long=\"yes\" departure=\"above\"";
         case SymId::ORNAMENT_LINE_PRALL:
             // MusicXML 3.0 did not distinguish between downprall and lineprall
-            return u"inverted-mordent long=\"yes\" approach=\"above\"";
-        case SymId::ORNAMENT_HAYDN: return u"haydn";
-        case SymId::ORNAMENT_PRECOMP_SLIDE: return u"schleifer";
+            return "inverted-mordent long=\"yes\" approach=\"above\"";
+        case SymId::ORNAMENT_HAYDN: return "haydn";
+        case SymId::ORNAMENT_PRECOMP_SLIDE: return "schleifer";
         default:
             // use other-ornament
             const AsciiStringView name = SymNames::name_for_sym_id(sid);
-            return String(u"other-ornament smufl=\"%1\"").arg(String::from_ascii(name.ascii()));
+            return String("other-ornament smufl=\"%1\"").arg(String::from_ascii(name.ascii()));
     }
 }
 
@@ -2960,64 +2960,64 @@ static String sym_id_to_ornam(const SymId sid) {
 
 static String sym_id_to_techn(const SymId sid) {
     switch (sid) {
-        case SymId::STRINGS_UP_BOW: return u"up-bow";
-        case SymId::STRINGS_DOWN_BOW: return u"down-bow";
-        case SymId::STRINGS_HARMONIC: return u"harmonic";
+        case SymId::STRINGS_UP_BOW: return "up-bow";
+        case SymId::STRINGS_DOWN_BOW: return "down-bow";
+        case SymId::STRINGS_HARMONIC: return "harmonic";
         case SymId::STRINGS_THUMB_POSITION:
-        case SymId::STRINGS_THUMB_POSITION_TURNED: return u"thumb-position";
+        case SymId::STRINGS_THUMB_POSITION_TURNED: return "thumb-position";
         case SymId::DOUBLE_TONGUE_ABOVE:
-        case SymId::DOUBLE_TONGUE_BELOW: return u"double-tongue";
+        case SymId::DOUBLE_TONGUE_BELOW: return "double-tongue";
         case SymId::TRIPLE_TONGUE_ABOVE:
-        case SymId::TRIPLE_TONGUE_BELOW: return u"triple-tongue";
-        case SymId::BRASS_MUTE_CLOSED: return u"stopped";
+        case SymId::TRIPLE_TONGUE_BELOW: return "triple-tongue";
+        case SymId::BRASS_MUTE_CLOSED: return "stopped";
         case SymId::PLUCKED_SNAP_PIZZICATO_ABOVE:
-        case SymId::PLUCKED_SNAP_PIZZICATO_BELOW: return u"snap-pizzicato";
-        case SymId::GUITAR_LEFT_HAND_TAPPING: return u"tap hand=\"left\"";
-        case SymId::GUITAR_RIGHT_HAND_TAPPING: return u"tap hand=\"right\"";
+        case SymId::PLUCKED_SNAP_PIZZICATO_BELOW: return "snap-pizzicato";
+        case SymId::GUITAR_LEFT_HAND_TAPPING: return "tap hand=\"left\"";
+        case SymId::GUITAR_RIGHT_HAND_TAPPING: return "tap hand=\"right\"";
         case SymId::KEYBOARD_PEDAL_HEEL1:
         case SymId::KEYBOARD_PEDAL_HEEL2:
-        case SymId::KEYBOARD_PEDAL_HEEL3: return u"heel";
+        case SymId::KEYBOARD_PEDAL_HEEL3: return "heel";
         case SymId::KEYBOARD_PEDAL_TOE1:
-        case SymId::KEYBOARD_PEDAL_TOE2: return u"toe";
-        case SymId::PLUCKED_WITH_FINGERNAILS: return u"fingernails";
-        case SymId::BRASS_BEND: return u"brass-bend";
-        case SymId::BRASS_FLIP: return u"brass-flip";
-        case SymId::BRASS_SMEAR: return u"smear";
-        case SymId::BRASS_MUTE_OPEN: return u"open";
-        case SymId::BRASS_MUTE_HALF_CLOSED: return u"half-muted";
+        case SymId::KEYBOARD_PEDAL_TOE2: return "toe";
+        case SymId::PLUCKED_WITH_FINGERNAILS: return "fingernails";
+        case SymId::BRASS_BEND: return "brass-bend";
+        case SymId::BRASS_FLIP: return "brass-flip";
+        case SymId::BRASS_SMEAR: return "smear";
+        case SymId::BRASS_MUTE_OPEN: return "open";
+        case SymId::BRASS_MUTE_HALF_CLOSED: return "half-muted";
         case SymId::BRASS_HARMON_MUTE_CLOSED:
         case SymId::BRASS_HARMON_MUTE_STEM_HALF_LEFT:
         case SymId::BRASS_HARMON_MUTE_STEM_HALF_RIGHT:
-        case SymId::BRASS_HARMON_MUTE_STEM_OPEN: return u"harmon-mute";
+        case SymId::BRASS_HARMON_MUTE_STEM_OPEN: return "harmon-mute";
         case SymId::WIND_CLOSED_HOLE:
         case SymId::WIND_HALF_CLOSED_HOLE1:
         case SymId::WIND_HALF_CLOSED_HOLE2:
         case SymId::WIND_HALF_CLOSED_HOLE3:
-        case SymId::WIND_OPEN_HOLE: return u"hole";
-        case SymId::GUITAR_GOLPE: return u"golpe";
-        case SymId::HANDBELLS_BELLTREE: return u"belltree";
-        case SymId::HANDBELLS_DAMP3: return u"damp";
-        case SymId::HANDBELLS_ECHO1: return u"echo";
-        case SymId::HANDBELLS_GYRO: return u"gyro";
-        case SymId::HANDBELLS_HAND_MARTELLATO: return u"hand martellato";
-        case SymId::HANDBELLS_MALLET_LFT: return u"mallet lift";
+        case SymId::WIND_OPEN_HOLE: return "hole";
+        case SymId::GUITAR_GOLPE: return "golpe";
+        case SymId::HANDBELLS_BELLTREE: return "belltree";
+        case SymId::HANDBELLS_DAMP3: return "damp";
+        case SymId::HANDBELLS_ECHO1: return "echo";
+        case SymId::HANDBELLS_GYRO: return "gyro";
+        case SymId::HANDBELLS_HAND_MARTELLATO: return "hand martellato";
+        case SymId::HANDBELLS_MALLET_LFT: return "mallet lift";
         case SymId::HANDBELLS_MALLET_BELL_SUSPENDED:
-            return String(u"stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
-        case SymId::HANDBELLS_MALLET_BELL_ON_TABLE: return u"mallet table";
-        case SymId::HANDBELLS_MARTELLATO: return u"martellato";
-        case SymId::HANDBELLS_MARTELLATO_LIFT: return u"martellato lift";
-        case SymId::HANDBELLS_MUTED_MARTELLATO: return u"muted martellato";
-        case SymId::HANDBELLS_PLUCK_LIFT: return u"pluck lift";
-        case SymId::HANDBELLS_SWING: return u"swing";
+            return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+        case SymId::HANDBELLS_MALLET_BELL_ON_TABLE: return "mallet table";
+        case SymId::HANDBELLS_MARTELLATO: return "martellato";
+        case SymId::HANDBELLS_MARTELLATO_LIFT: return "martellato lift";
+        case SymId::HANDBELLS_MUTED_MARTELLATO: return "muted martellato";
+        case SymId::HANDBELLS_PLUCK_LIFT: return "pluck lift";
+        case SymId::HANDBELLS_SWING: return "swing";
         case SymId::GUITAR_CLOSE_PEDAL:
         case SymId::PICT_OPEN_RIM_SHOT:
-            return String(u"stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+            return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
         case SymId::GUITAR_HALF_OPEN_PEDAL:
         case SymId::PICT_HALF_OPEN1:
         case SymId::PICT_HALF_OPEN2:
-            return String(u"half-muted smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+            return String("half-muted smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
         case SymId::GUITAR_OPEN_PEDAL:
-        case SymId::PICT_OPEN: return String(u"open smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+        case SymId::PICT_OPEN: return String("open smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
         default: return String(); // nothing
     }
 }
@@ -3032,19 +3032,19 @@ static void write_chord_lines(const Chord *const chord, XmlWriter &xml, Notation
             const ChordLine *cl = to_chord_line(e);
             String subtype;
             switch (cl->chord_line_type()) {
-                case ChordLineType::FALL: subtype = u"falloff"; break;
-                case ChordLineType::DOIT: subtype = u"doit"; break;
-                case ChordLineType::PLOP: subtype = u"plop"; break;
-                case ChordLineType::SCOOP: subtype = u"scoop"; break;
+                case ChordLineType::FALL: subtype = "falloff"; break;
+                case ChordLineType::DOIT: subtype = "doit"; break;
+                case ChordLineType::PLOP: subtype = "plop"; break;
+                case ChordLineType::SCOOP: subtype = "scoop"; break;
                 default: LOGD("unknown ChordLine subtype %d", int(cl->chord_line_type()));
             }
             if (!subtype.empty()) {
                 subtype += color2xml(cl);
                 if (cl->is_straight()) {
-                    subtype += u" line-shape=\"straight\"";
+                    subtype += " line-shape=\"straight\"";
                 }
                 if (cl->is_wavy()) {
-                    subtype += u" line-type=\"wavy\"";
+                    subtype += " line-type=\"wavy\"";
                 }
                 notations.tag(xml, cl, "articulations");
                 xml.tag_raw(subtype);
@@ -3064,33 +3064,33 @@ static void write_breath_mark(const Breath *const breath, XmlWriter &xml, Notati
 
         notations.tag(xml, breath, "articulations");
         if (breath->is_caesura()) {
-            tag_name = u"caesura";
+            tag_name = "caesura";
             switch (breath->sym_id()) {
-                case SymId::CAESURA_CURVED: type = u"curved"; break;
-                case SymId::CAESURA_SHORT: type = u"short"; break;
-                case SymId::CAESURA_THICK: type = u"thick"; break;
+                case SymId::CAESURA_CURVED: type = "curved"; break;
+                case SymId::CAESURA_SHORT: type = "short"; break;
+                case SymId::CAESURA_THICK: type = "thick"; break;
                 case SymId::CAESURA_SINGLE_STROKE:
-                case SymId::CHANT_CAESURA: type = u"single"; break;
+                case SymId::CHANT_CAESURA: type = "single"; break;
                 case SymId::CAESURA:
                 default:; //type = u"normal"; // is correct too, but see below
             }
         } else {
-            tag_name = u"breath-mark";
+            tag_name = "breath-mark";
             switch (breath->sym_id()) {
-                case SymId::BREATH_MARK_TICK: type = u"tick"; break;
-                case SymId::BREATH_MARK_UPBOW: type = u"upbow"; break;
-                case SymId::BREATH_MARK_SALZEDO: type = u"salzedo"; break;
+                case SymId::BREATH_MARK_TICK: type = "tick"; break;
+                case SymId::BREATH_MARK_UPBOW: type = "upbow"; break;
+                case SymId::BREATH_MARK_SALZEDO: type = "salzedo"; break;
                 case SymId::BREATH_MARK_COMMA:
-                default: type = u"comma";
+                default: type = "comma";
             }
         }
         tag_name += color2xml(breath);
         tag_name += ExportMusicXml::positioning_attributes(breath);
         if (breath->placement() == PlacementV::BELOW) {
-            tag_name += u" placement=\"below\"";
+            tag_name += " placement=\"below\"";
         } else if (mu3_compat) {
             // MuseScore versions prior to 4.3 otherwise default to below on import
-            tag_name += u" placement=\"above\"";
+            tag_name += " placement=\"above\"";
         }
 
         if (breath->is_caesura() && (type.is_empty() || mu3_compat)) {
@@ -3125,17 +3125,17 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         std::vector<String> mxml_artics = sym_id_to_artic(sid);
 
         for (String mxml_artic : mxml_artics) {
-            if (mxml_artic == u"strong-accent") {
+            if (mxml_artic == "strong-accent") {
                 if (a->up()) {
-                    mxml_artic += u" type=\"up\"";
+                    mxml_artic += " type=\"up\"";
                 } else {
-                    mxml_artic += u" type=\"down\"";
+                    mxml_artic += " type=\"down\"";
                 }
             } else if (a->anchor() != ArticulationAnchor::AUTO) {
                 if (a->anchor() == ArticulationAnchor::TOP) {
-                    mxml_artic += u" placement=\"above\"";
+                    mxml_artic += " placement=\"above\"";
                 } else {
-                    mxml_artic += u" placement=\"below\"";
+                    mxml_artic += " placement=\"below\"";
                 }
             }
             mxml_artic += color2xml(a);
@@ -3162,17 +3162,17 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
 
         String placement;
         if (!ornam->is_styled(Pid::ARTICULATION_ANCHOR) && ornam->anchor() != ArticulationAnchor::AUTO) {
-            placement = (ornam->anchor() == ArticulationAnchor::BOTTOM ? u"below" : u"above");
+            placement = (ornam->anchor() == ArticulationAnchor::BOTTOM ? "below" : "above");
         }
         if (!placement.empty()) {
-            mxml_ornam += String(u" placement=\"%1\"").arg(placement);
+            mxml_ornam += String(" placement=\"%1\"").arg(placement);
         }
         mxml_ornam += color2xml(ornam);
 
         notations.tag(xml_, ornam, "ornaments");
         xml_.tag_raw(mxml_ornam);
         for (const Accidental *accidental : ornam->accidentals_above_and_below()) {
-            write_accidental(xml_, u"accidental-mark", accidental);
+            write_accidental(xml_, "accidental-mark", accidental);
         }
     }
     tremolo_single_start_stop(chord, notations, xml_);
@@ -3186,9 +3186,9 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         String direction;
 
         if (!a->is_styled(Pid::ARTICULATION_ANCHOR) && a->anchor() != ArticulationAnchor::AUTO) {
-            placement = (a->anchor() == ArticulationAnchor::BOTTOM) ? u"below" : u"above";
+            placement = (a->anchor() == ArticulationAnchor::BOTTOM) ? "below" : "above";
         } else if (!a->is_styled(Pid::DIRECTION) && a->direction() != DirectionV::AUTO) {
-            direction = (a->direction() == DirectionV::DOWN) ? u"down" : u"up";
+            direction = (a->direction() == DirectionV::DOWN) ? "down" : "up";
         }
         /* For future use if/when implemented font details for articulation
         if (!a->isStyled(Pid::FONT_FACE))
@@ -3205,7 +3205,7 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
             mxml_techn += color2xml(a);
             mxml_techn += ExportMusicXml::positioning_attributes(a);
             if (!placement.empty()) {
-                mxml_techn += String(u" placement=\"%1\"").arg(placement);
+                mxml_techn += String(" placement=\"%1\"").arg(placement);
             }
             if (sid == SymId::STRINGS_HARMONIC) {
                 xml_.start_element_raw(mxml_techn);
@@ -3214,37 +3214,37 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
             } else if (sid == SymId::HANDBELLS_MALLET_BELL_SUSPENDED) {
                 // special case for mallet bell suspended
                 xml_.tag_raw(mxml_techn);
-            } else if (String::from_ascii(SymNames::name_for_sym_id(sid).ascii()).starts_with(u"handbells")) {
-                String handbell = u"handbell";
+            } else if (String::from_ascii(SymNames::name_for_sym_id(sid).ascii()).starts_with("handbells")) {
+                String handbell = "handbell";
                 handbell += color2xml(a);
                 handbell += ExportMusicXml::positioning_attributes(a);
                 if (!placement.empty()) {
-                    handbell += String(u" placement=\"%1\"").arg(placement);
+                    handbell += String(" placement=\"%1\"").arg(placement);
                 }
                 xml_.tag_raw(handbell, sym_id_to_techn(sid));
-            } else if (mxml_techn.starts_with(u"harmon")) {
+            } else if (mxml_techn.starts_with("harmon")) {
                 xml_.start_element_raw(mxml_techn);
                 XmlWriter::Attributes location = {};
                 String harmon_closed_value;
                 switch (sid) {
-                    case SymId::BRASS_HARMON_MUTE_CLOSED: harmon_closed_value = u"yes"; break;
-                    case SymId::BRASS_HARMON_MUTE_STEM_OPEN: harmon_closed_value = u"no"; break;
+                    case SymId::BRASS_HARMON_MUTE_CLOSED: harmon_closed_value = "yes"; break;
+                    case SymId::BRASS_HARMON_MUTE_STEM_OPEN: harmon_closed_value = "no"; break;
                     default:
-                        harmon_closed_value = u"half";
+                        harmon_closed_value = "half";
                         location = {{"location", (sid == SymId::BRASS_HARMON_MUTE_STEM_HALF_LEFT) ? "left" : "right"}};
                         break;
                 }
                 xml_.tag("harmon-closed", location, harmon_closed_value);
                 xml_.end_element();
-            } else if (mxml_techn.starts_with(u"hole")) {
+            } else if (mxml_techn.starts_with("hole")) {
                 xml_.start_element_raw(mxml_techn);
                 XmlWriter::Attributes location = {};
                 String hole_closed_value;
                 switch (sid) {
-                    case SymId::WIND_CLOSED_HOLE: hole_closed_value = u"yes"; break;
-                    case SymId::WIND_OPEN_HOLE: hole_closed_value = u"no"; break;
+                    case SymId::WIND_CLOSED_HOLE: hole_closed_value = "yes"; break;
+                    case SymId::WIND_OPEN_HOLE: hole_closed_value = "no"; break;
                     default:
-                        hole_closed_value = u"half";
+                        hole_closed_value = "half";
                         location = {{"location", (sid == SymId::WIND_HALF_CLOSED_HOLE1) ? "right" : "bottom"}};
                         break;
                 }
@@ -3256,14 +3256,14 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         } else if (a->is_tapping()) {
             const Tapping *tap = to_tapping(a);
             notations.tag(xml_, a, "technical");
-            mxml_techn = u"tap";
+            mxml_techn = "tap";
             if (tap->hand() != TappingHand::INVALID) {
-                mxml_techn += String(u" hand=\"%1\"").arg(String::from_ascii(TConv::to_xml(tap->hand()).ascii()));
+                mxml_techn += String(" hand=\"%1\"").arg(String::from_ascii(TConv::to_xml(tap->hand()).ascii()));
             }
             mxml_techn += color2xml(a);
             mxml_techn += ExportMusicXml::positioning_attributes(a);
             if (!placement.empty()) {
-                mxml_techn += String(u" placement=\"%1\"").arg(placement);
+                mxml_techn += String(" placement=\"%1\"").arg(placement);
             }
             xml_.tag_raw(mxml_techn);
         }
@@ -3275,19 +3275,19 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         const AsciiStringView artic_text = TConv::to_xml(a->text_type());
         if (sym_id_to_artic(sid).empty() && sym_id_to_techn(sid).empty() && !a->is_ornament() && !a->is_tapping() &&
             !is_laissez_vibrer(sid)) {
-            String other_artic = u"other-articulation";
+            String other_artic = "other-articulation";
             other_artic += color2xml(a);
             other_artic += ExportMusicXml::positioning_attributes(a);
             if (a->anchor() != ArticulationAnchor::AUTO) {
                 if (a->anchor() == ArticulationAnchor::TOP) {
-                    other_artic += u" placement=\"above\"";
+                    other_artic += " placement=\"above\"";
                 } else {
-                    other_artic += u" placement=\"below\"";
+                    other_artic += " placement=\"below\"";
                 }
             }
             AsciiStringView artic_glyph = SymNames::name_for_sym_id(sid);
             if (!artic_glyph.empty()) {
-                other_artic += String(u" smufl=\"%1\"").arg(String::from_ascii(artic_glyph.ascii()));
+                other_artic += String(" smufl=\"%1\"").arg(String::from_ascii(artic_glyph.ascii()));
             }
             if (!artic_glyph.empty() || !artic_text.empty()) {
                 notations.tag(xml_, a, "articulations");
@@ -3331,26 +3331,26 @@ static void arpeggiate(Arpeggio *arp, bool front, bool back, XmlWriter &xml, Not
     switch (arp->arpeggio_type()) {
         case ArpeggioType::NORMAL:
             notations.tag(xml, arp);
-            tag_name = u"arpeggiate number=\"" + String::number(arp_no) + u"\"";
+            tag_name = "arpeggiate number=\"" + String::number(arp_no) + "\"";
             break;
         case ArpeggioType::UP:          // fall through
         case ArpeggioType::UP_STRAIGHT: // not supported by MusicXML, export as normal arpeggio
             notations.tag(xml, arp);
-            tag_name = u"arpeggiate direction=\"up\" number=\"" + String::number(arp_no) + u"\"";
+            tag_name = "arpeggiate direction=\"up\" number=\"" + String::number(arp_no) + "\"";
             break;
         case ArpeggioType::DOWN:          // fall through
         case ArpeggioType::DOWN_STRAIGHT: // not supported by MusicXML, export as normal arpeggio
             notations.tag(xml, arp);
-            tag_name = u"arpeggiate direction=\"down\" number=\"" + String::number(arp_no) + u"\"";
+            tag_name = "arpeggiate direction=\"down\" number=\"" + String::number(arp_no) + "\"";
             break;
         case ArpeggioType::BRACKET:
             if (front) {
                 notations.tag(xml, arp);
-                tag_name = u"non-arpeggiate type=\"bottom\" number=\"" + String::number(arp_no) + u"\"";
+                tag_name = "non-arpeggiate type=\"bottom\" number=\"" + String::number(arp_no) + "\"";
             }
             if (back) {
                 notations.tag(xml, arp);
-                tag_name = u"non-arpeggiate type=\"top\" number=\"" + String::number(arp_no) + u"\"";
+                tag_name = "non-arpeggiate type=\"top\" number=\"" + String::number(arp_no) + "\"";
             }
             break;
         default: LOGD("unknown arpeggio subtype %d", int(arp->arpeggio_type())); break;
@@ -3409,15 +3409,15 @@ static String beam_fan_attribute(const Beam *const b) {
 
     String fan;
     if ((b->grow_right() - b->grow_left() > epsilon)) {
-        fan = u"accel";
+        fan = "accel";
     }
 
     if ((b->grow_left() - b->grow_right() > epsilon)) {
-        fan = u"rit";
+        fan = "rit";
     }
 
     if (!fan.empty()) {
-        return String(u" fan=\"%1\"").arg(fan);
+        return String(" fan=\"%1\"").arg(fan);
     }
 
     return String();
@@ -3466,22 +3466,22 @@ static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
         // TODO: correctly handle Beam::Mode::AUTO
         // when equivalent to BEGIN32 or BEGIN64
         if ((blp < i && bln >= i) || (bmc == BeamMode::BEGIN16 && i > 1) || (bmc == BeamMode::BEGIN32 && i > 2)) {
-            text = u"begin";
+            text = "begin";
         } else if (blp < i && bln < i) {
             if (bln > 0) {
-                text = u"forward hook";
+                text = "forward hook";
             } else if (blp > 0) {
-                text = u"backward hook";
+                text = "backward hook";
             }
         } else if ((blp >= i && bln < i) || (bmn == BeamMode::BEGIN16 && i > 1) || (bmn == BeamMode::BEGIN32 && i > 2)) {
-            text = u"end";
+            text = "end";
         } else if (blp >= i && bln >= i) {
-            text = u"continue";
+            text = "continue";
         }
         if (!text.empty()) {
-            String tag = u"beam";
-            tag += String(u" number=\"%1\"").arg(i);
-            if (text == u"begin") {
+            String tag = "beam";
+            tag += String(" number=\"%1\"").arg(i);
+            if (text == "begin") {
                 tag += beam_fan_attribute(b);
                 tag += color2xml(b);
             }
@@ -3494,7 +3494,7 @@ static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
 //   instrId
 //---------------------------------------------------------
 
-static String instr_id(size_t part_nr, int instr_nr) { return String(u"id=\"P%1-I%2\"").arg(part_nr).arg(instr_nr); }
+static String instr_id(size_t part_nr, int instr_nr) { return String("id=\"P%1-I%2\"").arg(part_nr).arg(instr_nr); }
 
 //---------------------------------------------------------
 //   isNoteheadParenthesis
@@ -3510,7 +3510,7 @@ static bool is_notehead_parenthesis(const Symbol *symbol) {
 //---------------------------------------------------------
 
 static void write_notehead(XmlWriter &xml, const Note *const note) {
-    String notehead_tagname = u"notehead";
+    String notehead_tagname = "notehead";
     std::string_view notehead_value;
     if (!color2xml(note).empty()) {
         notehead_tagname += color2xml(note);
@@ -3519,13 +3519,13 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
     const auto *paren_group = note->chord()->layout_parenthesis_group(note);
     if (note->get_property(Pid::HAS_PARENTHESES).value<ParenthesesMode>() != ParenthesesMode::NONE ||
         (paren_group && paren_group->info.generated())) {
-        notehead_tagname += u" parentheses=\"yes\"";
+        notehead_tagname += " parentheses=\"yes\"";
         notehead_value = "normal";
     }
     if (note->head_type() == NoteHeadType::HEAD_QUARTER) {
-        notehead_tagname += u" filled=\"yes\"";
+        notehead_tagname += " filled=\"yes\"";
     } else if ((note->head_type() == NoteHeadType::HEAD_HALF) || (note->head_type() == NoteHeadType::HEAD_WHOLE)) {
-        notehead_tagname += u" filled=\"no\"";
+        notehead_tagname += " filled=\"no\"";
     }
     if (!note->display_visible() && (!note->staff_type() || !note->staff_type()->is_tab_staff())) {
         // The notehead is invisible but other parts of the note might
@@ -3593,7 +3593,7 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
         notehead_value = "so";
     } else if (note->head_group() != NoteHeadGroup::HEAD_NORMAL) {
         AsciiStringView notehead_name = SymNames::name_for_sym_id(note->note_head());
-        notehead_tagname += String(u" smufl=\"%1\"").arg(String::from_ascii(notehead_name.ascii()));
+        notehead_tagname += String(" smufl=\"%1\"").arg(String::from_ascii(notehead_name.ascii()));
         notehead_value = "other";
     } else if (note->head_type() != NoteHeadType::HEAD_AUTO) {
         notehead_value = "normal";
@@ -3689,10 +3689,10 @@ static void write_fingering(XmlWriter &xml, Notations &notations, const Note *co
                 attr += placement2xml(e);
             }
             if (!f->is_styled(Pid::FONT_FACE)) {
-                attr += String(u" font-family=\"%1\"").arg(f->get_property(Pid::FONT_FACE).value<String>());
+                attr += String(" font-family=\"%1\"").arg(f->get_property(Pid::FONT_FACE).value<String>());
             }
             if (!f->is_styled(Pid::FONT_SIZE)) {
-                attr += String(u" font-size=\"%1\"").arg(f->get_property(Pid::FONT_SIZE).to_real());
+                attr += String(" font-size=\"%1\"").arg(f->get_property(Pid::FONT_SIZE).to_real());
             }
             if (!f->is_styled(Pid::FONT_STYLE)) {
                 attr += font_style_to_xml(static_cast<FontStyle>(f->get_property(Pid::FONT_STYLE).to_int()), false);
@@ -3701,26 +3701,26 @@ static void write_fingering(XmlWriter &xml, Notations &notations, const Note *co
             attr += ExportMusicXml::positioning_attributes(f);
 
             if (f->text_style_type() == TextStyleType::RH_GUITAR_FINGERING) {
-                xml.tag_raw(u"pluck" + attr, t);
+                xml.tag_raw("pluck" + attr, t);
             } else if (f->text_style_type() == TextStyleType::LH_GUITAR_FINGERING) {
-                xml.tag_raw(u"fingering" + attr, t);
+                xml.tag_raw("fingering" + attr, t);
             } else if (f->text_style_type() == TextStyleType::FINGERING) {
                 // for generic fingering, try to detect plucking
                 // (backwards compatibility with MuseScore 1.x)
                 // p, i, m, a, c represent the plucking finger
                 if (t == "p" || t == "i" || t == "m" || t == "a" || t == "c") {
-                    xml.tag_raw(u"pluck" + attr, t);
+                    xml.tag_raw("pluck" + attr, t);
                 } else {
-                    xml.tag_raw(u"fingering" + attr, t);
+                    xml.tag_raw("fingering" + attr, t);
                 }
             } else if (f->text_style_type() == TextStyleType::STRING_NUMBER) {
                 bool ok;
                 int i = t.to_int(&ok);
                 if (ok) {
                     if (i == 0) {
-                        xml.tag_raw(u"open-string" + attr);
+                        xml.tag_raw("open-string" + attr);
                     } else if (i > 0) {
-                        xml.tag_raw(u"string" + attr, t);
+                        xml.tag_raw("string" + attr, t);
                     }
                 }
                 if (!ok || i < 0) {
@@ -3907,8 +3907,8 @@ String ExportMusicXml::element_position(const ExportMusicXml *const exp_mxml, co
         double note_x = exp_mxml->get_tenths_from_dots(elm->page_pos().x());
         double note_y = page_height - exp_mxml->get_tenths_from_dots(elm->page_pos().y());
 
-        res += String(u" default-x=\"%1\"").arg(String::number(note_x - measure_x, 2));
-        res += String(u" default-y=\"%1\"").arg(String::number(note_y - measure_y, 2));
+        res += String(" default-x=\"%1\"").arg(String::number(note_x - measure_x, 2));
+        res += String(" default-y=\"%1\"").arg(String::number(note_y - measure_y, 2));
     }
 
     return res;
@@ -3950,13 +3950,13 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
 
     for (Note *note : nl) {
         attr_.do_attr(xml_, false);
-        String note_tag = u"note";
+        String note_tag = "note";
 
         note_tag += element_position(this, note);
 
         int velo = note->user_velocity();
         if (velo != 0) {
-            note_tag += String(u" dynamics=\"%1\"").arg(String::number(velo * 100.0 / 90.0, 2));
+            note_tag += String(" dynamics=\"%1\"").arg(String::number(velo * 100.0 / 90.0, 2));
         }
 
         xml_.start_element_raw(note_tag);
@@ -3994,10 +3994,10 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
         // instrument for multi-instrument or unpitched parts
         if (!use_drumset) {
             if (instr_map_.size() > 1 && inst_nr >= 0) {
-                xml_.tag_raw(String(u"instrument %1").arg(instr_id(part_nr + 1, inst_nr + 1)));
+                xml_.tag_raw(String("instrument %1").arg(instr_id(part_nr + 1, inst_nr + 1)));
             }
         } else {
-            xml_.tag_raw(String(u"instrument %1").arg(instr_id(part_nr + 1, note->pitch() + 1)));
+            xml_.tag_raw(String("instrument %1").arg(instr_id(part_nr + 1, note->pitch() + 1)));
         }
 
         // voice
@@ -4013,25 +4013,25 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
         const int dots = write_type(xml_, note);
         for (uint32_t ordinal = 0; ordinal < uint32_t(dots); ++ordinal) {
             const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
-            String dot_tag = u"dot";
+            String dot_tag = "dot";
             if (const auto *visibility = note->authored_overrides.find(key, Pid::VISIBLE); visibility && !visibility->value.to_bool())
-                dot_tag += u" print-object=\"no\"";
+                dot_tag += " print-object=\"no\"";
             if (note->user_dot_position() != engraving::DirectionV::AUTO) {
                 if (note->user_dot_position() == engraving::DirectionV::UP) {
-                    dot_tag += u" placement=\"above\"";
+                    dot_tag += " placement=\"above\"";
                 } else {
-                    dot_tag += u" placement=\"below\"";
+                    dot_tag += " placement=\"below\"";
                 }
             }
             if (const auto *color = note->authored_overrides.find(key, Pid::COLOR)) {
                 if (color->value.value<Color>() != note->configuration()->default_color())
-                    dot_tag += String(u" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    dot_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
             }
             if (const auto *dot = ordinal < note->dots().size() ? note->dots()[ordinal] : nullptr) dot_tag += element_position(this, dot);
             xml_.tag_raw(dot_tag);
         }
         if (note->staff() && !note->staff()->is_tab_staff(Fraction(0, 1))) {
-            write_accidental(xml_, u"accidental", note->accidental());
+            write_accidental(xml_, "accidental", note->accidental());
         }
         write_time_modification(xml_, note->chord()->tuplet(), tremolo_correction(note));
 
@@ -4040,10 +4040,10 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
         if (chord->no_stem() || chord->measure()->stemless(chord->staff_idx()) || (stem_visible && !stem_visible->value.to_bool())) {
             xml_.tag("stem", "none");
         } else if (chord->should_have_stem()) {
-            String stem_tag = u"stem";
+            String stem_tag = "stem";
             if (const auto *color = chord->authored_overrides.find({AuthoredChildRole::STEM}, Pid::COLOR))
                 if (color->value.value<Color>() != chord->configuration()->default_color())
-                    stem_tag += String(u" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    stem_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
             xml_.tag_raw(stem_tag, note->chord()->up() ? "up" : "down");
         }
 
@@ -4070,14 +4070,14 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
         if (laissez_vib) {
             notations.tag(xml_, laissez_vib);
             String rest = slur_tie_line_style(laissez_vib);
-            xml_.tag_raw(String(u"tied type=\"let-ring\"%1").arg(rest));
+            xml_.tag_raw(String("tied type=\"let-ring\"%1").arg(rest));
         }
 
         const Tie *tie_for = note->tie_for();
         if (tie_for && !laissez_vib) {
             notations.tag(xml_, tie_for);
             String rest = slur_tie_line_style(tie_for);
-            xml_.tag_raw(String(u"tied type=\"start\"%1").arg(rest));
+            xml_.tag_raw(String("tied type=\"start\"%1").arg(rest));
         }
 
         if (note == nl.front()) {
@@ -4156,12 +4156,12 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
 #endif
     attr_.do_attr(xml_, false);
 
-    String note_tag = u"note";
+    String note_tag = "note";
     note_tag += color2xml(rest);
     note_tag += element_position(this, rest);
     if (!rest->visible() || (rest->staff() && rest->staff()->staff_type(rest->tick())->is_tab_staff() &&
                              !rest->staff()->staff_type(rest->tick())->show_rests())) {
-        note_tag += u" print-object=\"no\"";
+        note_tag += " print-object=\"no\"";
     }
     xml_.start_element_raw(note_tag);
 
@@ -4193,10 +4193,10 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
                << stp << " (" << char(table2[stp]) << oct << ")";
     }
 
-    String rest_tag = u"rest";
+    String rest_tag = "rest";
     const TDuration d = rest->duration_type();
     if (d.is_measure()) {
-        rest_tag += u" measure=\"yes\"";
+        rest_tag += " measure=\"yes\"";
     }
     // Either <rest/>
     // or <rest><display-step>F</display-step><display-octave>5</display-octave></rest>
@@ -4237,12 +4237,12 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
         }
         for (uint32_t ordinal = 0; ordinal < uint32_t(rest->dots()); ++ordinal) {
             const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
-            String dot_tag = u"dot";
+            String dot_tag = "dot";
             if (const auto *visibility = rest->authored_overrides.find(key, Pid::VISIBLE); visibility && !visibility->value.to_bool())
-                dot_tag += u" print-object=\"no\"";
+                dot_tag += " print-object=\"no\"";
             if (const auto *color = rest->authored_overrides.find(key, Pid::COLOR)) {
                 if (color->value.value<Color>() != rest->configuration()->default_color())
-                    dot_tag += String(u" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    dot_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
             }
             if (const auto *dot = rest->dot(ordinal)) dot_tag += element_position(this, dot);
             xml_.tag_raw(dot_tag);
@@ -4290,11 +4290,11 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
 
 static void direction_tag(const MusicXmlConfiguration &configuration, XmlWriter &xml, Attributes &attr, EngravingItem const *const el = 0) {
     attr.do_attr(xml, false);
-    String tag_name = u"direction";
+    String tag_name = "direction";
     if (el) {
         tag_name += placement2xml(el);
         if (el->system_flag() && !configuration.export_mu3_compat()) {
-            tag_name += u" system=\"only-top\"";
+            tag_name += " system=\"only-top\"";
         }
     }
     xml.start_element_raw(tag_name);
@@ -4322,15 +4322,15 @@ static void part_group_start(XmlWriter &xml, int number, const BracketItem *cons
     xml.start_element("part-group", {{"type", "start"}, {"number", number}});
     String br;
     switch (bracket->bracket_type()) {
-        case BracketType::NO_BRACKET: br = u"none"; break;
-        case BracketType::NORMAL: br = u"bracket"; break;
-        case BracketType::BRACE: br = u"brace"; break;
-        case BracketType::LINE: br = u"line"; break;
-        case BracketType::SQUARE: br = u"square"; break;
+        case BracketType::NO_BRACKET: br = "none"; break;
+        case BracketType::NORMAL: br = "bracket"; break;
+        case BracketType::BRACE: br = "brace"; break;
+        case BracketType::LINE: br = "line"; break;
+        case BracketType::SQUARE: br = "square"; break;
         default: LOGD("bracket subtype %d not understood", int(bracket->bracket_type()));
     }
     if (!br.empty()) {
-        String tag = u"group-symbol";
+        String tag = "group-symbol";
         tag += color2xml(bracket);
         xml.tag_raw(tag, br);
     }
@@ -4346,17 +4346,17 @@ static void part_group_start(XmlWriter &xml, int number, const BracketItem *cons
 //---------------------------------------------------------
 //   findMetronome
 //---------------------------------------------------------
-static loia::Optional<std::u16string_view> after_metronome_equals(std::u16string_view text) {
+static loia::Optional<loia::StrView> after_metronome_equals(loia::StrView text) {
     text = muse::textscan::trim_ascii_start(text);
-    if (text.empty() || text.front() != u'=') {
+    if (text.empty() || text.front() != '=') {
         return loia::nullopt;
     }
     return muse::textscan::trim_ascii_start(text.substr(1));
 }
 
-static size_t metronome_number_length(std::u16string_view text) {
+static size_t metronome_number_length(loia::StrView text) {
     size_t length = muse::textscan::digit_count(text);
-    if (length > 0 && length + 1 < text.size() && (text[length] == u',' || text[length] == u'.') &&
+    if (length > 0 && length + 1 < text.size() && (text[length] == ',' || text[length] == '.') &&
         muse::textscan::is_digit(text[length + 1])) {
         length += 1 + muse::textscan::digit_count(text.substr(length + 1));
     }
@@ -4455,17 +4455,17 @@ static void words_metronome(XmlWriter &xml, const MStyle &s, TextBase const *con
         if (words_left.size() > 0) {
             xml.start_element("direction-type");
             String attr = ExportMusicXml::positioning_attributes(text);
-            MScoreTextToMusicXml mttm(u"words", attr, def_fmt, mtf);
+            MScoreTextToMusicXml mttm("words", attr, def_fmt, mtf);
             mttm.write_text_fragments(words_left, xml);
             xml.end_element();
         }
 
         xml.start_element("direction-type");
-        String tag_name = String(u"metronome parentheses=\"%1\"").arg(has_paren ? u"yes" : u"no");
+        String tag_name = String("metronome parentheses=\"%1\"").arg(has_paren ? "yes" : "no");
         tag_name += color2xml(text);
         tag_name += ExportMusicXml::positioning_attributes(text);
         if (!text->visible()) {
-            tag_name += u" print-object=\"no\"";
+            tag_name += " print-object=\"no\"";
         }
         xml.start_element_raw(tag_name);
         int len1 = 0;
@@ -4487,7 +4487,7 @@ static void words_metronome(XmlWriter &xml, const MStyle &s, TextBase const *con
         if (words_right.size() > 0) {
             xml.start_element("direction-type");
             String attr = ExportMusicXml::positioning_attributes(text);
-            MScoreTextToMusicXml mttm(u"words", attr, def_fmt, mtf);
+            MScoreTextToMusicXml mttm("words", attr, def_fmt, mtf);
             mttm.write_text_fragments(words_right, xml);
             xml.end_element();
         }
@@ -4497,7 +4497,7 @@ static void words_metronome(XmlWriter &xml, const MStyle &s, TextBase const *con
         attr += frame2xml(text);
         attr += color2xml(text);
         attr += ExportMusicXml::positioning_attributes(text);
-        MScoreTextToMusicXml mttm(u"words", attr, def_fmt, mtf);
+        MScoreTextToMusicXml mttm("words", attr, def_fmt, mtf);
         //LOGD("words('%s')", muPrintable(text->text()));
         mttm.write_text_fragments(text->fragment_list(), xml);
         xml.end_element();
@@ -4648,60 +4648,60 @@ static void get_image_info(const ImageStoreItem *isi, String &source, String &ty
     source = String::from_std_string(isi->hash_name());
     String suffix = String::from_std_string(isi->type()).to_lower();
 
-    if (suffix == u"svg" || suffix == u"svgz") {
-        type = u"image/svg+xml";
-    } else if (suffix == u"png") {
-        type = u"image/png";
-    } else if (suffix == u"jpg" || suffix == u"jpeg") {
-        type = u"image/jpeg";
-    } else if (suffix == u"gif") {
-        type = u"image/gif";
-    } else if (suffix == u"bmp") {
-        type = u"image/bmp";
-    } else if (suffix == u"tif" || suffix == u"tiff") {
-        type = u"image/tiff";
+    if (suffix == "svg" || suffix == "svgz") {
+        type = "image/svg+xml";
+    } else if (suffix == "png") {
+        type = "image/png";
+    } else if (suffix == "jpg" || suffix == "jpeg") {
+        type = "image/jpeg";
+    } else if (suffix == "gif") {
+        type = "image/gif";
+    } else if (suffix == "bmp") {
+        type = "image/bmp";
+    } else if (suffix == "tif" || suffix == "tiff") {
+        type = "image/tiff";
     }
 
     if (type.is_empty()) {
         const ByteArray &ba = isi->buffer();
         if (ba.size() >= 4) {
             if (ba.at(0) == 0x89 && ba.at(1) == 0x50 && ba.at(2) == 0x4E && ba.at(3) == 0x47) {
-                type = u"image/png";
+                type = "image/png";
                 if (suffix.is_empty()) {
-                    source += u".png";
+                    source += ".png";
                 }
             } else if (ba.at(0) == 0xFF && ba.at(1) == 0xD8 && ba.at(2) == 0xFF) {
-                type = u"image/jpeg";
+                type = "image/jpeg";
                 if (suffix.is_empty()) {
-                    source += u".jpg";
+                    source += ".jpg";
                 }
             } else if (ba.at(0) == 0x47 && ba.at(1) == 0x49 && ba.at(2) == 0x46 && ba.at(3) == 0x38) {
-                type = u"image/gif";
+                type = "image/gif";
                 if (suffix.is_empty()) {
-                    source += u".gif";
+                    source += ".gif";
                 }
             } else if (ba.at(0) == 0x42 && ba.at(1) == 0x4D) {
-                type = u"image/bmp";
+                type = "image/bmp";
                 if (suffix.is_empty()) {
-                    source += u".bmp";
+                    source += ".bmp";
                 }
             } else if ((ba.at(0) == 0x49 && ba.at(1) == 0x49 && ba.at(2) == 0x2A && ba.at(3) == 0x00) ||
                        (ba.at(0) == 0x4D && ba.at(1) == 0x4D && ba.at(2) == 0x00 && ba.at(3) == 0x2A)) {
-                type = u"image/tiff";
+                type = "image/tiff";
                 if (suffix.is_empty()) {
-                    source += u".tif";
+                    source += ".tif";
                 }
             } else if (ba.at(0) == 0x3C && (ba.at(1) == 0x3F || ba.at(1) == 0x73)) {
-                type = u"image/svg+xml";
+                type = "image/svg+xml";
                 if (suffix.is_empty()) {
-                    source += u".svg";
+                    source += ".svg";
                 }
             }
         }
     }
 
     if (type.is_empty()) {
-        type = u"application/octet-stream";
+        type = "application/octet-stream";
     }
 }
 
@@ -4723,8 +4723,8 @@ void ExportMusicXml::image(const Image *const img, staff_idx_t staff) {
     get_image_info(isi, source, type);
 
     if (is_mxl_) {
-        String img_tag = u"image source=\"" + XmlWriter::xml_string(source) + u"\"";
-        img_tag += u" type=\"" + XmlWriter::xml_string(type) + u"\"";
+        String img_tag = "image source=\"" + XmlWriter::xml_string(source) + "\"";
+        img_tag += " type=\"" + XmlWriter::xml_string(type) + "\"";
 
         double width = img->image_width();
         double height = img->image_height();
@@ -4736,13 +4736,13 @@ void ExportMusicXml::image(const Image *const img, staff_idx_t staff) {
             }
         }
 
-        img_tag += u" height=\"" + String::number(height * 10.0, 2) + u"\"";
-        img_tag += u" width=\"" + String::number(width * 10.0, 2) + u"\"";
+        img_tag += " height=\"" + String::number(height * 10.0, 2) + "\"";
+        img_tag += " width=\"" + String::number(width * 10.0, 2) + "\"";
         img_tag += positioning_attributes(img);
 
         xml_.tag_raw(img_tag);
     } else {
-        String other_tag = u"other-direction";
+        String other_tag = "other-direction";
         other_tag += positioning_attributes(img);
         xml_.tag_raw(other_tag, XmlWriter::xml_string(source));
     }
@@ -4808,8 +4808,8 @@ void ExportMusicXml::tbox_text_as_words(TextBase const *const text, const staff_
     String attr;
     attr += frame2xml(text);
     attr += ExportMusicXml::positioning_attributes_for_tbox_text(relative_position, text->spatium());
-    attr += u" valign=\"top\"";
-    MScoreTextToMusicXml mttm(u"words", attr, def_fmt, mtf);
+    attr += " valign=\"top\"";
+    MScoreTextToMusicXml mttm("words", attr, def_fmt, mtf);
     mttm.write_text_fragments(text->fragment_list(), xml_);
     xml_.end_element();
     direction_e_tag(xml_, staff);
@@ -4830,10 +4830,10 @@ void ExportMusicXml::rehearsal(RehearsalMark const *const rmk, staff_idx_t staff
     xml_.start_element("direction-type");
     String attr;
     if (rmk->circle()) {
-        attr = u" enclosure=\"circle\"";
+        attr = " enclosure=\"circle\"";
     } else if (!rmk->has_frame()) {
         // special default case
-        attr = u" enclosure=\"none\"";
+        attr = " enclosure=\"none\"";
     }
     attr += color2xml(rmk);
     attr += positioning_attributes(rmk);
@@ -4842,9 +4842,9 @@ void ExportMusicXml::rehearsal(RehearsalMark const *const rmk, staff_idx_t staff
             case AlignH::LEFT:
                 // default in MusicXML
                 break;
-            case AlignH::HCENTER: attr += u" justify=\"center\""; break;
-            case AlignH::RIGHT: attr += u" justify=\"right\""; break;
-            case AlignH::JUSTIFY: attr += u" justify=\"justify\""; break;
+            case AlignH::HCENTER: attr += " justify=\"center\""; break;
+            case AlignH::RIGHT: attr += " justify=\"right\""; break;
+            case AlignH::JUSTIFY: attr += " justify=\"justify\""; break;
         }
     }
     // set the default words format
@@ -4852,7 +4852,7 @@ void ExportMusicXml::rehearsal(RehearsalMark const *const rmk, staff_idx_t staff
     const String mtf = style.style_st(Sid::MUSICAL_TEXT_FONT);
     const CharFormat def_fmt = format_for_words(style);
     // write formatted
-    MScoreTextToMusicXml mttm(u"rehearsal", attr, def_fmt, mtf);
+    MScoreTextToMusicXml mttm("rehearsal", attr, def_fmt, mtf);
     mttm.write_text_fragments(rmk->fragment_list(), xml_);
     xml_.end_element();
     const int offset = calculate_time_delta_in_divisions(rmk->tick(), tick(), div_);
@@ -4873,7 +4873,7 @@ void ExportMusicXml::harp_pedals(HarpPedalDiagram const *const hpd, staff_idx_t 
     add_color_attr(hpd, harp_pedal_attrs);
     if (hpd->is_diagram()) {
         xml_.start_element("harp-pedals", harp_pedal_attrs);
-        const std::vector<String> pedal_steps = {u"D", u"C", u"B", u"E", u"F", u"G", u"A"};
+        const std::vector<String> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
         for (size_t idx = 0; idx < pedal_steps.size(); idx++) {
             xml_.start_element("pedal-tuning");
             xml_.tag("pedal-step", pedal_steps.at(idx));
@@ -4972,10 +4972,10 @@ static void write_hairpin_text(XmlWriter &xml, const TextLineBase *const tlb, bo
         if (dynamic_position == muse::nidx || dynamic_position > 0) {
             // text remaining and either no dynamic of not at front of text
             xml.start_element("direction-type");
-            String tag = u"words";
+            String tag = "words";
             tag +=
-                String(u" font-family=\"%1\"").arg(tlb->get_property(is_start ? Pid::BEGIN_FONT_FACE : Pid::END_FONT_FACE).value<String>());
-            tag += String(u" font-size=\"%1\"").arg(tlb->get_property(is_start ? Pid::BEGIN_FONT_SIZE : Pid::END_FONT_SIZE).to_real());
+                String(" font-family=\"%1\"").arg(tlb->get_property(is_start ? Pid::BEGIN_FONT_FACE : Pid::END_FONT_FACE).value<String>());
+            tag += String(" font-size=\"%1\"").arg(tlb->get_property(is_start ? Pid::BEGIN_FONT_SIZE : Pid::END_FONT_SIZE).to_real());
             tag += font_style_to_xml(
                 static_cast<FontStyle>(tlb->get_property(is_start ? Pid::BEGIN_FONT_STYLE : Pid::END_FONT_STYLE).to_int()));
             tag += color2xml(tlb);
@@ -4992,7 +4992,7 @@ static void write_hairpin_text(XmlWriter &xml, const TextLineBase *const tlb, bo
         if (dynamic_position == 0) {
             // dynamic at front of text
             xml.start_element("direction-type");
-            String tag = u"dynamics";
+            String tag = "dynamics";
             tag += color2xml(tlb);
             tag += ExportMusicXml::positioning_attributes(tlb, is_start);
             xml.start_element_raw(tag);
@@ -5057,55 +5057,55 @@ void ExportMusicXml::hairpin(Hairpin const *const hp, staff_idx_t staff, const F
         if (hp->line_visible()) {
             if (is_start) {
                 xml_.start_element("direction-type");
-                String tag = u"dashes type=\"start\"";
-                tag += String(u" number=\"%1\"").arg(n + 1);
+                String tag = "dashes type=\"start\"";
+                tag += String(" number=\"%1\"").arg(n + 1);
                 tag += color2xml(hp);
                 tag += positioning_attributes(hp, is_start);
                 xml_.tag_raw(tag);
                 xml_.end_element();
             } else {
                 xml_.start_element("direction-type");
-                xml_.tag_raw(String(u"dashes type=\"stop\" number=\"%1\"").arg(n + 1));
+                xml_.tag_raw(String("dashes type=\"stop\" number=\"%1\"").arg(n + 1));
                 xml_.end_element();
             }
         }
     } else {
         xml_.start_element("direction-type");
-        String tag = u"wedge type=";
+        String tag = "wedge type=";
         if (is_start) {
             if (hp->hairpin_type() == HairpinType::CRESC_HAIRPIN) {
-                tag += u"\"crescendo\"";
+                tag += "\"crescendo\"";
                 if (hp->hairpin_circled_tip()) {
-                    tag += u" niente=\"yes\"";
+                    tag += " niente=\"yes\"";
                 }
             } else {
-                tag += u"\"diminuendo\"";
+                tag += "\"diminuendo\"";
             }
             tag += color2xml(hp);
             tag += positioning_attributes(hp, is_start);
             switch (hp->line_style()) {
-                case LineType::DASHED: tag += u" line-type=\"dashed\""; break;
-                case LineType::DOTTED: tag += u" line-type=\"dotted\""; break;
+                case LineType::DASHED: tag += " line-type=\"dashed\""; break;
+                case LineType::DOTTED: tag += " line-type=\"dotted\""; break;
                 case LineType::SOLID:
                 default: break;
             }
             if (configuration()->export_layout() && (hp->line_style() == LineType::DASHED)) {
-                tag += String(u" dash-length=\"%1\"").arg(String::number(hp->dash_line_len() * 10, 2));
-                tag += String(u" space-length=\"%1\"").arg(String::number(hp->dash_gap_len() * 10, 2));
+                tag += String(" dash-length=\"%1\"").arg(String::number(hp->dash_line_len() * 10, 2));
+                tag += String(" space-length=\"%1\"").arg(String::number(hp->dash_gap_len() * 10, 2));
             }
             if (configuration()->export_layout() && hp->hairpin_type() == HairpinType::CRESC_HAIRPIN) {
-                tag += String(u" spread=\"%1\"").arg(String::number(hp->hairpin_height().val() * 10, 2));
+                tag += String(" spread=\"%1\"").arg(String::number(hp->hairpin_height().val() * 10, 2));
             }
         } else {
-            tag += u"\"stop\"";
+            tag += "\"stop\"";
             if (hp->hairpin_circled_tip() && hp->hairpin_type() == HairpinType::DIM_HAIRPIN) {
-                tag += u" niente=\"yes\"";
+                tag += " niente=\"yes\"";
             }
             if (configuration()->export_layout() && hp->hairpin_type() == HairpinType::DIM_HAIRPIN) {
-                tag += String(u" spread=\"%1\"").arg(String::number(hp->hairpin_height().val() * 10, 2));
+                tag += String(" spread=\"%1\"").arg(String::number(hp->hairpin_height().val() * 10, 2));
             }
         }
-        tag += String(u" number=\"%1\"").arg(n + 1);
+        tag += String(" number=\"%1\"").arg(n + 1);
         xml_.tag_raw(tag);
         xml_.end_element();
     }
@@ -5159,41 +5159,41 @@ void ExportMusicXml::ottava(Ottava const *const ot, staff_idx_t staff, const Fra
         String tp;
         switch (st) {
             case OttavaType::OTTAVA_8VA:
-                sz = u"8";
-                tp = u"down";
+                sz = "8";
+                tp = "down";
                 break;
             case OttavaType::OTTAVA_15MA:
-                sz = u"15";
-                tp = u"down";
+                sz = "15";
+                tp = "down";
                 break;
             case OttavaType::OTTAVA_22MA:
-                sz = u"22";
-                tp = u"down";
+                sz = "22";
+                tp = "down";
                 break;
             case OttavaType::OTTAVA_8VB:
-                sz = u"8";
-                tp = u"up";
+                sz = "8";
+                tp = "up";
                 break;
             case OttavaType::OTTAVA_15MB:
-                sz = u"15";
-                tp = u"up";
+                sz = "15";
+                tp = "up";
                 break;
             case OttavaType::OTTAVA_22MB:
-                sz = u"22";
-                tp = u"up";
+                sz = "22";
+                tp = "up";
                 break;
             default: LOGD("ottava subtype %d not understood", int(st));
         }
         if (!sz.empty() && !tp.empty()) {
-            octave_shift_xml = String(u"octave-shift type=\"%1\" size=\"%2\" number=\"%3\"").arg(tp, sz).arg(n + 1);
+            octave_shift_xml = String("octave-shift type=\"%1\" size=\"%2\" number=\"%3\"").arg(tp, sz).arg(n + 1);
         }
     } else {
         if (st == OttavaType::OTTAVA_8VA || st == OttavaType::OTTAVA_8VB) {
-            octave_shift_xml = String(u"octave-shift type=\"stop\" size=\"8\" number=\"%1\"").arg(n + 1);
+            octave_shift_xml = String("octave-shift type=\"stop\" size=\"8\" number=\"%1\"").arg(n + 1);
         } else if (st == OttavaType::OTTAVA_15MA || st == OttavaType::OTTAVA_15MB) {
-            octave_shift_xml = String(u"octave-shift type=\"stop\" size=\"15\" number=\"%1\"").arg(n + 1);
+            octave_shift_xml = String("octave-shift type=\"stop\" size=\"15\" number=\"%1\"").arg(n + 1);
         } else if (st == OttavaType::OTTAVA_22MA || st == OttavaType::OTTAVA_22MB) {
-            octave_shift_xml = String(u"octave-shift type=\"stop\" size=\"22\" number=\"%1\"").arg(n + 1);
+            octave_shift_xml = String("octave-shift type=\"stop\" size=\"22\" number=\"%1\"").arg(n + 1);
         } else {
             LOGD("ottava subtype %d not understood", int(st));
         }
@@ -5230,27 +5230,27 @@ void ExportMusicXml::pedal(Pedal const *const pd, staff_idx_t staff, const Fract
     String pedal_type;
     String pedal_xml;
     String sign_text;
-    String line_text = pd->line_visible() ? u" line=\"yes\"" : u" line=\"no\"";
+    String line_text = pd->line_visible() ? " line=\"yes\"" : " line=\"no\"";
     if (pd->tick() == tick) {
         switch (pd->begin_hook_type()) {
-            case HookType::HOOK_45: pedal_type = u"change"; break;
-            case HookType::NONE: pedal_type = (pd->line_visible() && pd->begin_text().is_empty()) ? u"resume" : u"start"; break;
-            default: pedal_type = u"start";
+            case HookType::HOOK_45: pedal_type = "change"; break;
+            case HookType::NONE: pedal_type = (pd->line_visible() && pd->begin_text().is_empty()) ? "resume" : "start"; break;
+            default: pedal_type = "start";
         }
-        sign_text = pd->begin_text().is_empty() ? u" sign=\"no\"" : u" sign=\"yes\"";
-        if (pd->begin_text() == u"<sym>keyboardPedalSost</sym>" || pd->begin_text() == u"<sym>keyboardPedalS</sym>") {
-            pedal_type = u"sostenuto";
+        sign_text = pd->begin_text().is_empty() ? " sign=\"no\"" : " sign=\"yes\"";
+        if (pd->begin_text() == "<sym>keyboardPedalSost</sym>" || pd->begin_text() == "<sym>keyboardPedalS</sym>") {
+            pedal_type = "sostenuto";
         }
     } else {
         switch (pd->end_hook_type()) {
-            case HookType::NONE: pedal_type = (pd->line_visible() && pd->end_text().is_empty()) ? u"discontinue" : u"stop"; break;
-            default: pedal_type = u"stop";
+            case HookType::NONE: pedal_type = (pd->line_visible() && pd->end_text().is_empty()) ? "discontinue" : "stop"; break;
+            default: pedal_type = "stop";
         }
         // "change" type is handled only on the beginning of pedal lines
 
-        sign_text = pd->end_text().is_empty() ? u" sign=\"no\"" : u" sign=\"yes\"";
+        sign_text = pd->end_text().is_empty() ? " sign=\"no\"" : " sign=\"yes\"";
     }
-    pedal_xml = String(u"pedal type=\"%1\"").arg(pedal_type);
+    pedal_xml = String("pedal type=\"%1\"").arg(pedal_type);
     pedal_xml += line_text;
     pedal_xml += sign_text;
     pedal_xml += color2xml(pd);
@@ -5335,41 +5335,41 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
         if (!is_dashes) {
             String line_type;
             switch (tl->line_style()) {
-                case LineType::SOLID: line_type = u"solid"; break;
-                case LineType::DASHED: line_type = u"dashed"; break;
-                case LineType::DOTTED: line_type = u"dotted"; break;
+                case LineType::SOLID: line_type = "solid"; break;
+                case LineType::DASHED: line_type = "dashed"; break;
+                case LineType::DOTTED: line_type = "dotted"; break;
             }
-            rest += String(u" line-type=\"%1\"").arg(line_type);
+            rest += String(" line-type=\"%1\"").arg(line_type);
         }
         hook_type = tl->begin_hook_type();
         hook_height = tl->begin_hook_height().val();
         if (!tl->segments_empty()) {
             p = tl->front_segment()->offset();
         }
-        type = u"start";
+        type = "start";
     } else {
         hook_type = tl->end_hook_type();
         hook_height = tl->end_hook_height().val();
         if (!tl->segments_empty()) {
             p = (to_line_segment(tl->back_segment()))->user_off2();
         }
-        type = u"stop";
+        type = "stop";
     }
 
     String line_end;
     switch (hook_type) {
         case HookType::HOOK_90:
-            line_end = (tl->placement() == PlacementV::BELOW) ? u"up" : u"down";
-            rest += String(u" end-length=\"%1\"").arg(std::abs(hook_height * 10));
+            line_end = (tl->placement() == PlacementV::BELOW) ? "up" : "down";
+            rest += String(" end-length=\"%1\"").arg(std::abs(hook_height * 10));
             break;
         case HookType::HOOK_90T:
-            line_end = u"both";
-            rest += String(u" end-length=\"%1\"").arg(std::abs(hook_height * 20));
+            line_end = "both";
+            rest += String(" end-length=\"%1\"").arg(std::abs(hook_height * 20));
             break;
         case HookType::ARROW:
-        case HookType::ARROW_FILLED: line_end = u"arrow"; break;
-        case HookType::NONE: line_end = u"none"; break;
-        default: line_end = u"none"; LOGD("HookType %d not supported", int(hook_type));
+        case HookType::ARROW_FILLED: line_end = "arrow"; break;
+        case HookType::NONE: line_end = "none"; break;
+        default: line_end = "none"; LOGD("HookType %d not supported", int(hook_type));
     }
 
     rest += color2xml(tl);
@@ -5388,7 +5388,7 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
         if (is_dashes) {
             xml_.tag("dashes", {{"type", type}, {"number", n + 1}});
         } else {
-            xml_.tag_raw(String(u"bracket type=\"%1\" number=\"%2\" line-end=\"%3\"%4").arg(type, String::number(n + 1), line_end, rest));
+            xml_.tag_raw(String("bracket type=\"%1\" number=\"%2\" line-end=\"%3\"%4").arg(type, String::number(n + 1), line_end, rest));
         }
         xml_.end_element();
     }
@@ -5411,36 +5411,36 @@ static void write_words_and_symbols_xml(mu::engraving::XmlWriter &xml, const mu:
                                         const mu::engraving::String &attrs) {
     // Write symbols as separate elements, the rest as words.
     const auto text = words.view();
-    constexpr std::u16string_view open = u"<sym>";
-    constexpr std::u16string_view close = u"</sym>";
+    constexpr loia::StrView open = "<sym>";
+    constexpr loia::StrView close = "</sym>";
     size_t last_pos = 0;
-    size_t pos = text.find(open);
-    while (pos != text.npos) {
-        const size_t name_pos = pos + open.size();
-        const size_t end = text.find_first_of(u"<>", name_pos);
-        if (end == text.npos) {
+    auto pos = text.find(open);
+    while (pos) {
+        const size_t name_pos = *pos + open.size();
+        const auto end = text.find_first_of("<>", name_pos);
+        if (!end) {
             break;
         }
-        if (end == name_pos || !text.substr(end).starts_with(close)) {
-            pos = text.find(open, end);
+        if (*end == name_pos || !text.substr(*end).starts_with(close)) {
+            pos = text.find(open, *end);
             continue;
         }
 
-        const String before = String(text.substr(last_pos, pos - last_pos)).trimmed();
+        const String before = String(text.substr(last_pos, *pos - last_pos)).trimmed();
         if (!before.empty()) {
-            xml.tag_raw(u"words" + attrs, before);
+            xml.tag_raw("words" + attrs, before);
         }
-        const String name = String(text.substr(name_pos, end - name_pos)).trimmed();
+        const String name = String(text.substr(name_pos, *end - name_pos)).trimmed();
         if (!name.empty()) {
-            xml.tag_raw(u"symbol" + attrs, name);
+            xml.tag_raw("symbol" + attrs, name);
         }
-        last_pos = end + close.size();
+        last_pos = *end + close.size();
         pos = text.find(open, last_pos);
     }
     if (last_pos == 0) {
-        xml.tag_raw(u"words" + attrs, words);
+        xml.tag_raw("words" + attrs, words);
     } else if (const String after = String(text.substr(last_pos)).trimmed(); !after.empty()) {
-        xml.tag_raw(u"words" + attrs, after);
+        xml.tag_raw("words" + attrs, after);
     }
 }
 
@@ -5459,7 +5459,7 @@ inline loia::BTreeSet<String> &operator<<(loia::BTreeSet<String> &s, const T &v)
 }
 
 static String single_dynamic_smufl(const String &text) {
-    if (!text.starts_with(u"<sym>") || !text.ends_with(u"</sym>")) {
+    if (!text.starts_with("<sym>") || !text.ends_with("</sym>")) {
         return {};
     }
     const String name = text.mid(5, text.size() - 11);
@@ -5477,7 +5477,7 @@ static void write_dynamic_other_text(XmlWriter &xml, const String &value) {
         return;
     }
     const bool whitespace = value.trimmed().empty();
-    if (!whitespace && !value.contains(u'\r')) {
+    if (!whitespace && !value.contains('\r')) {
         xml.tag("other-dynamics", value);
         return;
     }
@@ -5485,9 +5485,9 @@ static void write_dynamic_other_text(XmlWriter &xml, const String &value) {
     // prevent XML end-of-line normalization from changing carriage returns.
     String raw;
     for (const auto step : value.codepoints()) {
-        raw += whitespace || step.cp == U'\r' ? String(u"&#%1;").arg(static_cast<int>(step.cp)) : String::to_xml_escaped(Char(step.cp));
+        raw += whitespace || step.cp == U'\r' ? String("&#%1;").arg(static_cast<int>(step.cp)) : String::to_xml_escaped(Char(step.cp));
     }
-    xml.write_xml(u"other-dynamics", raw);
+    xml.write_xml("other-dynamics", raw);
 }
 
 // Preserve named SMuFL symbols in grouped dynamics, including plain text around
@@ -5496,17 +5496,17 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
     const String text = source->xml_text();
     static const auto letter_symbols = [] {
         using Map = loia::HashMap<String, String>;
-        const Map::value_type entries[] = {{u"dynamicPiano", u"p"},       {u"dynamicMezzo", u"m"},     {u"dynamicForte", u"f"},
-                                           {u"dynamicRinforzando", u"r"}, {u"dynamicSforzando", u"s"}, {u"dynamicZ", u"z"},
-                                           {u"dynamicNiente", u"n"}};
+        const Map::value_type entries[] = {{"dynamicPiano", "p"},       {"dynamicMezzo", "m"},     {"dynamicForte", "f"},
+                                           {"dynamicRinforzando", "r"}, {"dynamicSforzando", "s"}, {"dynamicZ", "z"},
+                                           {"dynamicNiente", "n"}};
         return Map::from_span(entries);
     }();
     std::vector<std::pair<String, bool>> parts;
     bool has_named_symbol = false;
     size_t cursor = 0;
     while (cursor < text.size()) {
-        if (text.mid(cursor, 5) == u"<sym>") {
-            const size_t end = text.index_of(u"</sym>", cursor + 5);
+        if (text.mid(cursor, 5) == "<sym>") {
+            const size_t end = text.index_of("</sym>", cursor + 5);
             if (end == muse::nidx) {
                 return false;
             }
@@ -5518,16 +5518,16 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
             parts.emplace_back(name, true);
             cursor = end + 6;
         } else {
-            const size_t next = text.index_of(u"<sym>", cursor);
+            const size_t next = text.index_of("<sym>", cursor);
             const String literal = text.mid(cursor, next == muse::nidx ? muse::nidx : next - cursor);
-            if (literal.contains(u'<') || literal.contains(u'>')) {
+            if (literal.contains('<') || literal.contains('>')) {
                 return false;
             }
             // Sentinels keep whitespace-only fragments from being discarded by
             // the generic XML reader while entities are decoded.
             String encoded_literal = literal;
-            encoded_literal.replace(u"\r", u"&#13;");
-            XmlStreamReader reader((String(u"<text>X") + encoded_literal + u"X</text>").to_utf8());
+            encoded_literal.replace("\r", "&#13;");
+            XmlStreamReader reader((String("<text>X") + encoded_literal + "X</text>").to_utf8());
             String decoded;
             while (!reader.at_end()) {
                 reader.read_next();
@@ -5557,7 +5557,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
             continue;
         }
         has_whitespace_part = has_whitespace_part || (!part.empty() && part.trimmed().empty());
-        if (part.contains(u'<') || part.contains(u'>')) {
+        if (part.contains('<') || part.contains('>')) {
             safe_to_probe = false;
             continue;
         }
@@ -5592,7 +5592,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
                 has_text = has_text || (!is_symbol && !part.empty());
                 if (is_symbol) {
                     symbol_runs += !previous_symbol;
-                    glyphs += u"<sym>" + part + u"</sym>";
+                    glyphs += "<sym>" + part + "</sym>";
                     combined += letter_symbols.at(part);
                 } else {
                     combined += part;
@@ -5611,7 +5611,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
                         candidate += TextBase::plain_to_xml_text(combined);
                         j = candidate_end;
                     } else {
-                        candidate += parts[j].second ? u"<sym>" + parts[j].first + u"</sym>" : TextBase::plain_to_xml_text(parts[j].first);
+                        candidate += parts[j].second ? "<sym>" + parts[j].first + "</sym>" : TextBase::plain_to_xml_text(parts[j].first);
                         ++j;
                     }
                 }
@@ -5640,10 +5640,10 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
         if (!symbol) {
             write_dynamic_other_text(xml, value);
         } else if (!muse::contains(letter_symbols, value)) {
-            xml.tag_raw(u"other-dynamics smufl=\"" + value + u"\"");
+            xml.tag_raw("other-dynamics smufl=\"" + value + "\"");
         } else {
             const String &letter = letter_symbols.at(value);
-            if (letter == u"p" || letter == u"f" || letter == u"n") {
+            if (letter == "p" || letter == "f" || letter == "n") {
                 xml.tag_raw(letter);
             } else {
                 xml.tag("other-dynamics", letter);
@@ -5657,9 +5657,9 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
 void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
     static const auto valid_music_xml_dynamics = [] {
         using Set = loia::HashSet<String>;
-        const Set::value_type entries[] = {u"p",    u"pp",    u"ppp",    u"pppp", u"ppppp", u"pppppp", u"f",   u"ff",   u"fff",
-                                           u"ffff", u"fffff", u"ffffff", u"mp",   u"mf",    u"sf",     u"sfp", u"sfpp", u"fp",
-                                           u"rf",   u"rfz",   u"sfz",    u"sffz", u"fz",    u"n",      u"pf",  u"sfzp"};
+        const Set::value_type entries[] = {"p",    "pp",    "ppp",    "pppp", "ppppp", "pppppp", "f",   "ff",   "fff",
+                                           "ffff", "fffff", "ffffff", "mp",   "mf",    "sf",     "sfp", "sfpp", "fp",
+                                           "rf",   "rfz",   "sfz",    "sffz", "fz",    "n",      "pf",  "sfzp"};
         return Set::from_span(entries);
     }();
 
@@ -5667,7 +5667,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
 
     xml_.start_element("direction-type");
 
-    String tag_name = u"dynamics";
+    String tag_name = "dynamics";
     tag_name += frame2xml(dyn);
     tag_name += color2xml(dyn);
     tag_name += positioning_attributes(dyn);
@@ -5677,17 +5677,17 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
 
     if (muse::contains(valid_music_xml_dynamics, dyn_type_name) && !has_custom_text) {
         xml_.tag_raw(dyn_type_name);
-    } else if (!has_custom_text && (dyn_type_name == u"m" || dyn_type_name == u"r" || dyn_type_name == u"s" || dyn_type_name == u"z")) {
+    } else if (!has_custom_text && (dyn_type_name == "m" || dyn_type_name == "r" || dyn_type_name == "s" || dyn_type_name == "z")) {
         xml_.tag("other-dynamics", dyn_type_name);
     } else if (const String smufl = single_dynamic_smufl(dyn->xml_text()); !smufl.empty()) {
-        xml_.tag_raw(u"other-dynamics smufl=\"" + smufl + u"\"");
+        xml_.tag_raw("other-dynamics smufl=\"" + smufl + "\"");
     } else if (write_grouped_dynamic_smufl(xml_, dyn)) {
         // Already written as a single MusicXML dynamics container.
     } else if (!dyn_type_name.empty()) {
         static const auto map = [] {
             using Map = loia::HashMap<char32_t, Char>;
-            const Map::value_type entries[] = {{0xE520, u'p'}, {0xE521, u'm'}, {0xE522, u'f'}, {0xE523, u'r'},
-                                               {0xE524, u's'}, {0xE525, u'z'}, {0xE526, u'n'}};
+            const Map::value_type entries[] = {{0xE520, 'p'}, {0xE521, 'm'}, {0xE522, 'f'}, {0xE523, 'r'},
+                                               {0xE524, 's'}, {0xE525, 'z'}, {0xE526, 'n'}};
             return Map::from_span(entries);
         }();
 
@@ -5752,7 +5752,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
     }
 
     if (dyn->velocity() > 0) {
-        xml_.tag_raw(String(u"sound dynamics=\"%1\"").arg(String::number(dyn->velocity() * 100.0 / 90.0, 2)));
+        xml_.tag_raw(String("sound dynamics=\"%1\"").arg(String::number(dyn->velocity() * 100.0 / 90.0, 2)));
     }
 
     xml_.end_element();
@@ -5766,23 +5766,23 @@ void ExportMusicXml::lyrics(const std::vector<Lyrics *> &ll, const track_idx_t t
     for (const Lyrics *l : ll) {
         if (l && !l->xml_text().is_empty()) {
             if ((l)->track() == trk) {
-                String lyric_xml = String(u"lyric number=\"%1\"").arg((l)->verse() + 1);
+                String lyric_xml = String("lyric number=\"%1\"").arg((l)->verse() + 1);
                 lyric_xml += color2xml(l);
                 lyric_xml += positioning_attributes(l);
                 if (!l->visible()) {
-                    lyric_xml += u" print-object=\"no\"";
+                    lyric_xml += " print-object=\"no\"";
                 }
                 if (l->place_above()) {
-                    lyric_xml += u" placement=\"above\"";
+                    lyric_xml += " placement=\"above\"";
                 }
                 xml_.start_element_raw(lyric_xml);
                 LyricsSyllabic syl = (l)->syllabic();
                 String s;
                 switch (syl) {
-                    case LyricsSyllabic::SINGLE: s = u"single"; break;
-                    case LyricsSyllabic::BEGIN: s = u"begin"; break;
-                    case LyricsSyllabic::END: s = u"end"; break;
-                    case LyricsSyllabic::MIDDLE: s = u"middle"; break;
+                    case LyricsSyllabic::SINGLE: s = "single"; break;
+                    case LyricsSyllabic::BEGIN: s = "begin"; break;
+                    case LyricsSyllabic::END: s = "end"; break;
+                    case LyricsSyllabic::MIDDLE: s = "middle"; break;
                     default: LOGD("unknown syllabic %d", int(syl));
                 }
                 xml_.tag("syllabic", s);
@@ -5793,7 +5793,7 @@ void ExportMusicXml::lyrics(const std::vector<Lyrics *> &ll, const track_idx_t t
                 def_fmt.set_font_family(score_->style().style_st(l->is_even() ? Sid::LYRICS_EVEN_FONT_FACE : Sid::LYRICS_ODD_FONT_FACE));
                 def_fmt.set_font_size(score_->style().style_d(l->is_even() ? Sid::LYRICS_EVEN_FONT_SIZE : Sid::LYRICS_ODD_FONT_SIZE));
                 // write formatted
-                MScoreTextToMusicXml mttm(u"text", attr, def_fmt, mtf);
+                MScoreTextToMusicXml mttm("text", attr, def_fmt, mtf);
                 mttm.write_text_fragments(l->fragment_list(), xml_);
                 if (l->ticks().is_not_zero()) {
                     xml_.tag("extend");
@@ -5818,41 +5818,41 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
     bool is_dal_segno = false;
     if (jtp == JumpType::DC) {
         if (jp->xml_text().empty()) {
-            words = u"D.C.";
+            words = "D.C.";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DC_AL_FINE) {
         if (jp->xml_text().empty()) {
-            words = u"D.C. al Fine";
+            words = "D.C. al Fine";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DC_AL_CODA) {
         if (jp->xml_text().empty()) {
-            words = u"D.C. al Coda";
+            words = "D.C. al Coda";
         } else {
             words = jp->xml_text();
         }
         is_da_capo = true;
     } else if (jtp == JumpType::DS_AL_CODA) {
         if (jp->xml_text().empty()) {
-            words = u"D.S. al Coda";
+            words = "D.S. al Coda";
         } else {
             words = jp->xml_text();
         }
         is_dal_segno = true;
     } else if (jtp == JumpType::DS_AL_FINE) {
         if (jp->xml_text().empty()) {
-            words = u"D.S. al Fine";
+            words = "D.S. al Fine";
         } else {
             words = jp->xml_text();
         }
         is_dal_segno = true;
     } else if (jtp == JumpType::DS) {
-        words = u"D.S.";
+        words = "D.S.";
         is_dal_segno = true;
     } else {
         words = jp->xml_text();
@@ -5864,12 +5864,12 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
     }
 
     if (is_da_capo) {
-        sound = u"dacapo=\"yes\"";
+        sound = "dacapo=\"yes\"";
     } else if (is_dal_segno) {
         if (jp->xml_text().empty()) {
-            sound = u"dalsegno=\"1\"";
+            sound = "dalsegno=\"1\"";
         } else {
-            sound = u"dalsegno=\"" + jp->jump_to() + u"\"";
+            sound = "dalsegno=\"" + jp->jump_to() + "\"";
         }
     }
 
@@ -5881,12 +5881,12 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
         write_words_and_symbols_xml(xml, words, attrs);
         xml.end_element();
         if (!sound.empty()) {
-            xml.tag_raw(u"sound " + sound);
+            xml.tag_raw("sound " + sound);
         }
         xml.end_element();
     } else if (!sound.empty()) {
         if (!sound.empty()) {
-            xml.tag_raw(u"sound " + sound);
+            xml.tag_raw("sound " + sound);
         }
     }
 }
@@ -5955,43 +5955,43 @@ static void direction_marker(XmlWriter &xml, const Marker *const m, const std::v
     String sound;
 
     switch (mtp) {
-        case MarkerType::VARCODA: smufl = u"codaSquare"; [[fallthrough]];
+        case MarkerType::VARCODA: smufl = "codaSquare"; [[fallthrough]];
         case MarkerType::CODA:
         case MarkerType::CODETTA:
-            type = u"coda";
+            type = "coda";
             if (m->label().empty()) {
-                sound = u"coda=\"1\"";
+                sound = "coda=\"1\"";
             } else {
-                sound = u"coda=\"" + m->label() + u"\"";
+                sound = "coda=\"" + m->label() + "\"";
             }
             break;
-        case MarkerType::VARSEGNO: smufl = u"segnoSerpent1"; [[fallthrough]];
+        case MarkerType::VARSEGNO: smufl = "segnoSerpent1"; [[fallthrough]];
         case MarkerType::SEGNO:
-            type = u"segno";
+            type = "segno";
             if (m->label().empty()) {
-                sound = u"segno=\"1\"";
+                sound = "segno=\"1\"";
             } else {
-                sound = u"segno=\"" + m->label() + u"\"";
+                sound = "segno=\"" + m->label() + "\"";
             }
             break;
         case MarkerType::FINE:
             words = m->xml_text();
-            sound = u"fine=\"yes\"";
+            sound = "fine=\"yes\"";
             break;
         case MarkerType::TOCODA:
         case MarkerType::TOCODASYM:
         case MarkerType::DA_CODA:
         case MarkerType::DA_DBLCODA: {
             if (m->xml_text().empty()) {
-                words = u"To Coda";
+                words = "To Coda";
             } else {
                 words = m->xml_text();
             }
             const String coda_label = find_coda_label(jumps, m->label());
             if (coda_label.empty()) {
-                sound = u"tocoda=\"1\"";
+                sound = "tocoda=\"1\"";
             } else {
-                sound = u"tocoda=\"" + coda_label + u"\"";
+                sound = "tocoda=\"" + coda_label + "\"";
             }
             break;
         }
@@ -6004,7 +6004,7 @@ static void direction_marker(XmlWriter &xml, const Marker *const m, const std::v
         String attrs = color2xml(m);
         attrs += ExportMusicXml::positioning_attributes(m);
         if (!smufl.empty()) {
-            attrs += String(u" smufl=\"%1\"").arg(smufl);
+            attrs += String(" smufl=\"%1\"").arg(smufl);
         }
         if (!type.empty()) {
             xml.tag_raw(type + attrs);
@@ -6014,11 +6014,11 @@ static void direction_marker(XmlWriter &xml, const Marker *const m, const std::v
         }
         xml.end_element();
         if (!sound.empty()) {
-            xml.tag_raw(String(u"sound ") + sound);
+            xml.tag_raw(String("sound ") + sound);
         }
         xml.end_element();
     } else if (!sound.empty()) {
-        xml.tag_raw(String(u"sound ") + sound);
+        xml.tag_raw(String("sound ") + sound);
     }
 }
 
@@ -6144,8 +6144,8 @@ void ExportMusicXml::repeat_at_measure_stop(const Measure *const m, track_idx_t 
 //---------------------------------------------------------
 
 void ExportMusicXml::work(const MeasureBase * /*measure*/) {
-    const String work_title = score_->meta_tag(u"workTitle");
-    const String work_number = score_->meta_tag(u"workNumber");
+    const String work_title = score_->meta_tag("workTitle");
+    const String work_number = score_->meta_tag("workNumber");
     if (!(work_title.is_empty() && work_number.is_empty())) {
         xml_.start_element("work");
         if (!work_number.is_empty()) {
@@ -6156,11 +6156,11 @@ void ExportMusicXml::work(const MeasureBase * /*measure*/) {
         }
         xml_.end_element();
     }
-    if (!score_->meta_tag(u"movementNumber").is_empty()) {
-        xml_.tag("movement-number", score_->meta_tag(u"movementNumber"));
+    if (!score_->meta_tag("movementNumber").is_empty()) {
+        xml_.tag("movement-number", score_->meta_tag("movementNumber"));
     }
-    if (!score_->meta_tag(u"movementTitle").is_empty()) {
-        xml_.tag("movement-title", score_->meta_tag(u"movementTitle"));
+    if (!score_->meta_tag("movementTitle").is_empty()) {
+        xml_.tag("movement-title", score_->meta_tag("movementTitle"));
     }
 }
 
@@ -6220,12 +6220,12 @@ static void measure_style(XmlWriter &xml, Attributes &attr, const Measure *const
     if (m != mm_r1 && m == mm_r1->mm_rest_first()) {
         attr.do_attr(xml, true);
         xml.start_element("measure-style");
-        String multi_rest_tag = u"multiple-rest";
+        String multi_rest_tag = "multiple-rest";
         if (m->score()->style().style_b(Sid::OLD_STYLE_MULTI_MEASURE_RESTS)) {
             if (mm_r1->mm_rest_count() <= m->score()->style().style_i(Sid::MM_REST_OLD_STYLE_MAX_MEASURES)) {
-                multi_rest_tag += u" use-symbols=\"yes\"";
+                multi_rest_tag += " use-symbols=\"yes\"";
             } else {
-                multi_rest_tag += u" use-symbols=\"no\"";
+                multi_rest_tag += " use-symbols=\"no\"";
             }
         }
         xml.tag_raw(multi_rest_tag, mm_r1->mm_rest_count());
@@ -6401,14 +6401,14 @@ static void harmonies(ExportMusicXml *exp, track_idx_t track, Segment *seg) {
 static String modifier2_music_xml(FiguredBassItem::Modifier prefix) {
     switch (prefix) {
         case FiguredBassItem::Modifier::NONE: return String();
-        case FiguredBassItem::Modifier::DOUBLEFLAT: return u"flat-flat";
-        case FiguredBassItem::Modifier::FLAT: return u"flat";
-        case FiguredBassItem::Modifier::NATURAL: return u"natural";
-        case FiguredBassItem::Modifier::SHARP: return u"sharp";
-        case FiguredBassItem::Modifier::DOUBLESHARP: return u"double-sharp";
-        case FiguredBassItem::Modifier::CROSS: return u"cross";
-        case FiguredBassItem::Modifier::BACKSLASH: return u"backslash";
-        case FiguredBassItem::Modifier::SLASH: return u"slash";
+        case FiguredBassItem::Modifier::DOUBLEFLAT: return "flat-flat";
+        case FiguredBassItem::Modifier::FLAT: return "flat";
+        case FiguredBassItem::Modifier::NATURAL: return "natural";
+        case FiguredBassItem::Modifier::SHARP: return "sharp";
+        case FiguredBassItem::Modifier::DOUBLESHARP: return "double-sharp";
+        case FiguredBassItem::Modifier::CROSS: return "cross";
+        case FiguredBassItem::Modifier::BACKSLASH: return "backslash";
+        case FiguredBassItem::Modifier::SLASH: return "slash";
         case FiguredBassItem::Modifier::NUMOF: return String(); // prevent gcc "‘FBINumOfAccid’ not handled in switch" warning
     }
     return String();
@@ -6814,7 +6814,7 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
     // the creator types commonly found in MusicXML
     auto meta_tag_names = [] {
         using Set = loia::BTreeSet<String>;
-        const Set::value_type entries[] = {u"arranger", u"composer", u"lyricist", u"poet", u"translator"};
+        const Set::value_type entries[] = {"arranger", "composer", "lyricist", "poet", "translator"};
         return Set::from_span(entries);
     }();
     for (const String &type : meta_tag_names) {
@@ -6824,24 +6824,24 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
         }
     }
 
-    if (!score->meta_tag(u"copyright").is_empty()) {
-        xml.tag("rights", score->meta_tag(u"copyright"));
-        meta_tag_names.emplace(u"copyright");
+    if (!score->meta_tag("copyright").is_empty()) {
+        xml.tag("rights", score->meta_tag("copyright"));
+        meta_tag_names.emplace("copyright");
     }
 
     xml.start_element("encoding");
 
-    String encoder = score->meta_tag(u"encoder");
+    String encoder = score->meta_tag("encoder");
     if (!encoder.empty()) {
         xml.tag("encoder", encoder);
     }
 
     if (MScore::debug_mode) {
-        xml.tag("software", String(u"MuseScore 0.7.0"));
-        xml.tag("encoding-date", String(u"2007-09-10"));
+        xml.tag("software", String("MuseScore 0.7.0"));
+        xml.tag("encoding-date", String("2007-09-10"));
     } else {
         // Keep the MuseScore producer identifier in the interchange format.
-        xml.tag("software", String(u"MuseScore Studio ") + String::from_ascii(muse::appinfo::version_string()));
+        xml.tag("software", String("MuseScore Studio ") + String::from_ascii(muse::appinfo::version_string()));
         xml.tag("encoding-date", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE));
     }
 
@@ -6862,14 +6862,14 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
 
     xml.end_element();
 
-    if (!score->meta_tag(u"source").is_empty()) {
-        xml.tag("source", score->meta_tag(u"source"));
-        meta_tag_names.emplace(u"source");
+    if (!score->meta_tag("source").is_empty()) {
+        xml.tag("source", score->meta_tag("source"));
+        meta_tag_names.emplace("source");
     }
 
     if (!MScore::debug_mode) {
         // do not write miscellaneous in debug mode
-        for (const auto *name : {u"workTitle", u"workNumber", u"movementTitle", u"movementNumber", u"originalFormat"}) {
+        for (const auto *name : {"workTitle", "workNumber", "movementTitle", "movementNumber", "originalFormat"}) {
             meta_tag_names.emplace(name);
         }
         xml.start_element("miscellaneous");
@@ -6908,7 +6908,7 @@ static int find_part_group_number(std::array<int, ::mu::iex::musicxml::max_part_
 
 static void score_instrument(XmlWriter &xml, const size_t part_nr, const int instr_nr, const String &instr_name,
                              const Instrument *instr = nullptr) {
-    xml.start_element_raw(String(u"score-instrument %1").arg(instr_id(part_nr, instr_nr)));
+    xml.start_element_raw(String("score-instrument %1").arg(instr_id(part_nr, instr_nr)));
     xml.tag("instrument-name", instr_name);
     if (instr && !instr->music_xml_id().is_empty() && !MScore::test_mode) {
         xml.tag("instrument-sound", instr->music_xml_id());
@@ -6922,7 +6922,7 @@ static void score_instrument(XmlWriter &xml, const size_t part_nr, const int ins
 
 static void midi_instrument(XmlWriter &xml, const size_t part_nr, const int instr_nr, const Instrument *instr, const Score *score,
                             const int unpitched = 0) {
-    xml.start_element_raw(String(u"midi-instrument %1").arg(instr_id(part_nr, instr_nr)));
+    xml.start_element_raw(String("midi-instrument %1").arg(instr_id(part_nr, instr_nr)));
     int midi_channel = score->master_score()->midi_channel(instr->channel(0)->channel());
     if (midi_channel >= 0 && midi_channel < 16) {
         xml.tag("midi-channel", midi_channel + 1);
@@ -7201,23 +7201,23 @@ void ExportMusicXml::export_default_clef(const Part *const part, const Measure *
                     switch (part->staff(i)->staff_type(Fraction(0, 1))->group()) {
                         case StaffGroup::TAB:
                             ct = ClefType::TAB;
-                            stafftype = u"tab";
+                            stafftype = "tab";
                             break;
                         case StaffGroup::STANDARD:
                             ct = ClefType::G;
-                            stafftype = u"std";
+                            stafftype = "std";
                             break;
                         case StaffGroup::JIANPU:
                             ct = ClefType::G;
-                            stafftype = u"jianpu";
+                            stafftype = "jianpu";
                             break;
                         case StaffGroup::PERCUSSION:
                             ct = ClefType::PERC;
-                            stafftype = u"perc";
+                            stafftype = "perc";
                             break;
                     }
                     LOGD("no clef found in first measure track %zu (stafftype %s)", track, muPrintable(stafftype));
-                    clef(sstaff, ct, u" print-object=\"no\"");
+                    clef(sstaff, ct, " print-object=\"no\"");
                 }
             }
         }
@@ -7292,7 +7292,7 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
                     clefDebug("exportxml: clef exported");
                     String clef_attr = color2xml(cle);
                     if (!cle->visible() || (cle->staff() && !cle->staff()->staff_type(cle->tick())->gen_clef())) {
-                        clef_attr += u" print-object=\"no\"";
+                        clef_attr += " print-object=\"no\"";
                     }
                     clef(sstaff, cle->display_clef_type(), clef_attr);
                 } else {
@@ -7422,7 +7422,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
             }
         }
 
-        xml.start_element_raw(String(u"score-part id=\"P%1\"").arg(idx + 1));
+        xml.start_element_raw(String("score-part id=\"P%1\"").arg(idx + 1));
         init_instr_map(instr_map, part->instruments(), score);
         XmlWriter::Attributes long_instrument_attributes;
         XmlWriter::Attributes short_instrument_attributes;
@@ -7443,8 +7443,8 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
             long_instrument_attributes.push_back({"color", String::from_std_string(long_instrument_color.to_string())});
         }
         xml.tag("part-name", long_instrument_attributes,
-                MScoreTextToMusicXml::to_plain_text(part_name).replace(u"♭", u"b").replace(u"♯", u"#"));
-        if (part_name.contains(u"♭") || part_name.contains(u"♯")) {
+                MScoreTextToMusicXml::to_plain_text(part_name).replace("♭", "b").replace("♯", "#"));
+        if (part_name.contains("♭") || part_name.contains("♯")) {
             xml.start_element("part-name-display", long_instrument_attributes);
             write_display_name(xml, part_name);
             xml.end_element();
@@ -7454,8 +7454,8 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
                 short_instrument_attributes.push_back({"color", String::from_std_string(short_instrument_color.to_string())});
             }
             xml.tag("part-abbreviation", short_instrument_attributes,
-                    MScoreTextToMusicXml::to_plain_text(part->short_name()).replace(u"♭", u"b").replace(u"♯", u"#"));
-            if (part->short_name().contains(u"♭") || part->short_name().contains(u"♯")) {
+                    MScoreTextToMusicXml::to_plain_text(part->short_name()).replace("♭", "b").replace("♯", "#"));
+            if (part->short_name().contains("♭") || part->short_name().contains("♯")) {
                 xml.start_element("part-abbreviation-display", short_instrument_attributes);
                 write_display_name(xml, part->short_name());
                 xml.end_element();
@@ -7471,7 +7471,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
                 if (di.notehead != NoteHeadGroup::HEAD_INVALID) {
                     score_instrument(xml, idx + 1, i + 1, di.name);
                 } else if (muse::contains(pitches, i)) {
-                    score_instrument(xml, idx + 1, i + 1, String(u"Instrument %1").arg(i + 1));
+                    score_instrument(xml, idx + 1, i + 1, String("Instrument %1").arg(i + 1));
                 }
             }
             int midi_port = part->midi_port() + 1;
@@ -7500,9 +7500,9 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
                     midi_port = score->master_score()->midi_mapping(ii->second->channel(0)->channel())->port() + 1;
                 }
                 if (midi_port >= 1 && midi_port <= 16) {
-                    xml.tag_raw(String(u"midi-device %1 port=\"%2\"").arg(instr_id(idx + 1, inst_nr + 1)).arg(midi_port), "");
+                    xml.tag_raw(String("midi-device %1 port=\"%2\"").arg(instr_id(idx + 1, inst_nr + 1)).arg(midi_port), "");
                 } else {
-                    xml.tag_raw(String(u"midi-device %1").arg(instr_id(idx + 1, inst_nr + 1)), "");
+                    xml.tag_raw(String("midi-device %1").arg(instr_id(idx + 1, inst_nr + 1)), "");
                 }
                 midi_instrument(xml, idx + 1, inst_nr + 1, rim.at(inst_nr), score);
             }
@@ -7548,14 +7548,14 @@ void ExportMusicXml::write_element(EngravingItem *el, const Measure *m, staff_id
         const Clef *cle = to_clef(el);
         const Fraction ti = cle->segment()->tick();
         const String visible =
-            (!cle->visible() || (cle->staff() && !cle->staff()->staff_type(cle->tick())->gen_clef())) ? u" print-object=\"no\"" : String();
+            (!cle->visible() || (cle->staff() && !cle->staff()->staff_type(cle->tick())->gen_clef())) ? " print-object=\"no\"" : String();
         clefDebug("exportxml: clef in measure ti=%d ct=%d gen=%d", ti, int(cle->clef_type()), el->generated());
         if (el->generated()) {
             clefDebug("exportxml: generated clef not exported");
         } else if (!el->generated() && tick_is_in_middle_of_measure(ti, m)) {
             clef(sstaff, cle->display_clef_type(), color2xml(cle) + visible);
         } else if (!el->generated() && (ti == m->tick()) && (cle->segment()->segment_type() != SegmentType::HEADER_CLEF)) {
-            clef(sstaff, cle->display_clef_type(), color2xml(cle) + visible + String(u" after-barline=\"yes\""));
+            clef(sstaff, cle->display_clef_type(), color2xml(cle) + visible + String(" after-barline=\"yes\""));
         } else {
             clefDebug("exportxml: clef not exported");
         }
@@ -7654,12 +7654,12 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
             xml.tag("staff-lines", st->lines(Fraction(0, 1)));
             if (needs_line_details) {
                 for (int line_idx = 0; line_idx < st->lines(Fraction(0, 1)); ++line_idx) {
-                    String ld = String(u"line-detail line=\"%1\"").arg(line_idx + 1);
+                    String ld = String("line-detail line=\"%1\"").arg(line_idx + 1);
                     if (line_color != part->score()->configuration()->default_color()) {
-                        ld += String(u" color=\"%1\"").arg(String::from_std_string(line_color.to_string()));
+                        ld += String(" color=\"%1\"").arg(String::from_std_string(line_color.to_string()));
                     }
                     if (invis) {
-                        ld += u" print-object=\"no\"";
+                        ld += " print-object=\"no\"";
                     }
                     xml.tag_raw(ld);
                 }
@@ -7734,11 +7734,11 @@ void ExportMusicXml::write_instrument_change(const InstrumentChange *instr_chang
 
     xml_.start_element("sound");
     if (!instr->music_xml_id().empty()) {
-        xml_.start_element_raw(String(u"instrument-change %1").arg(instr_id(static_cast<int>(part_nr) + 1, inst_nr + 1)));
+        xml_.start_element_raw(String("instrument-change %1").arg(instr_id(static_cast<int>(part_nr) + 1, inst_nr + 1)));
         xml_.tag("instrument-sound", instr->music_xml_id());
         xml_.end_element();
     } else {
-        xml_.tag_raw(String(u"instrument-change %1").arg(instr_id(static_cast<int>(part_nr) + 1, inst_nr + 1)));
+        xml_.tag_raw(String("instrument-change %1").arg(instr_id(static_cast<int>(part_nr) + 1, inst_nr + 1)));
     }
     xml_.end_element();
 }
@@ -7833,14 +7833,14 @@ void MeasureNumberStateHandler::update_for_measure(const Measure *const m) {
     // update measure numbers and cache result
     measure_number_offset_ = m->measure_number_offset();
     measure_number_ += measure_number_offset_;
-    cached_attributes_ = u" number=";
+    cached_attributes_ = " number=";
     if ((irregular_measure_number_ + measure_number_) == 2 && m->exclude_from_numbering()) {
-        cached_attributes_ += u"\"0\" implicit=\"yes\"";
+        cached_attributes_ += "\"0\" implicit=\"yes\"";
         pickup_measure_number_++;
     } else if (m->exclude_from_numbering()) {
-        cached_attributes_ += String(u"\"X%1\" implicit=\"yes\"").arg(irregular_measure_number_++);
+        cached_attributes_ += String("\"X%1\" implicit=\"yes\"").arg(irregular_measure_number_++);
     } else {
-        cached_attributes_ += String(u"\"%1\"").arg(measure_number_++);
+        cached_attributes_ += String("\"%1\"").arg(measure_number_++);
     }
 }
 
@@ -8155,14 +8155,14 @@ void ExportMusicXml::write_measure(const Measure *const m, const int part_index,
     const Measure *end_measure = mm_rest->is_mm_rest() && mm_rest->mm_rest_last() == m ? mm_rest : m;
 
     // pickup and other irregular measures need special care
-    String measure_tag = u"measure";
+    String measure_tag = "measure";
     mnsh.update_for_measure(m);
     measure_tag += mnsh.measure_number();
     const bool is_first_actual_measure = mnsh.is_first_actual_measure();
 
     if (configuration()->export_layout()) {
         measure_tag +=
-            String(u" width=\"%1\"").arg(String::number(m->ldata()->bbox().width() / ::mu::engraving::dpmm / millimeters_ * tenths_, 2));
+            String(" width=\"%1\"").arg(String::number(m->ldata()->bbox().width() / ::mu::engraving::dpmm / millimeters_ * tenths_, 2));
     }
 
     xml_.start_element_raw(measure_tag);
@@ -8282,8 +8282,8 @@ bool ExportMusicXml::should_write_page_no(const Page *page) {
     auto macro_print_page_no = [&](Sid sid) -> bool {
         String text = style.style_st(sid);
         const auto view = text.view();
-        for (auto pos = view.find(u'$'); pos != view.npos && pos + 1 < view.size(); pos = view.find(u'$', pos + 1)) {
-            const char16_t c = view[pos + 1];
+        for (auto pos = view.find('$'); pos && *pos + 1 < view.size(); pos = view.find('$', *pos + 1)) {
+            const char c = view[*pos + 1];
             if ((c == 'P') || (c == 'p' && page->page_number() > 0) ||
                 (c == 'N' && (page->page_number() + score_->page_number_offset() > 0 || score_->npages() > 1))) {
                 return true;
@@ -8337,7 +8337,7 @@ void ExportMusicXml::write_parts() {
         const Part *part = parts.at(part_index);
         gh_.reset(); // reset glissando handler state for each part
         tick_ = {0, 1};
-        xml_.start_element_raw(String(u"part id=\"P%1\"").arg(part_index + 1));
+        xml_.start_element_raw(String("part id=\"P%1\"").arg(part_index + 1));
 
         trill_start_.clear();
         trill_stop_.clear();
@@ -8437,7 +8437,7 @@ void ExportMusicXml::write(muse::io::IODevice *dev) {
     xml_.set_device(dev);
     xml_.start_document();
     xml_.write_doctype(
-        u"score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"");
+        "score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\"");
 
     xml_.start_element("score-partwise", {{"version", "4.0"}});
 
@@ -8546,7 +8546,7 @@ bool save_mxl(Score *score, IODevice *device, const MusicXmlConfiguration &confi
     muse::ZipWriter zip(device);
 
     //anonymized filename since we don't know the actual one here
-    String fn = u"score.xml";
+    String fn = "score.xml";
     write_mxl_archive(score, zip, fn, configuration);
     zip.close();
 
@@ -8558,7 +8558,7 @@ bool save_mxl(Score *score, const String &name, const MusicXmlConfiguration &con
     muse::ZipWriter zip(&out_buf);
 
     const loia::String path = name.to_loia_string();
-    String fn = String::from_utf8(loia::path::stem(path)) + u".xml";
+    String fn = String::from_utf8(loia::path::stem(path)) + ".xml";
     write_mxl_archive(score, zip, fn, configuration);
     zip.close();
 
@@ -8696,20 +8696,20 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
             const String xml_kind = harmony_xml_kind(info);
 
             if (!xml_kind.is_empty()) {
-                String s = u"kind";
+                String s = "kind";
                 String kind_text = harmony_xml_text(info);
                 if (!harmony_xml_text(info).empty()) {
-                    s += u" text=\"" + kind_text + u"\"";
+                    s += " text=\"" + kind_text + "\"";
                 }
-                if (harmony_xml_symbols(info) == u"yes") {
-                    s += u" use-symbols=\"yes\"";
+                if (harmony_xml_symbols(info) == "yes") {
+                    s += " use-symbols=\"yes\"";
                 }
-                if (harmony_xml_parens(info) == u"yes") {
-                    s += u" parentheses-degrees=\"yes\"";
+                if (harmony_xml_parens(info) == "yes") {
+                    s += " parentheses-degrees=\"yes\"";
                 }
                 if (score_->style().style_b(Sid::VERTICALLY_STACK_MODIFIERS)) {
-                    s += h->get_property(Pid::HARMONY_DO_NOT_STACK_MODIFIERS).to_bool() ? u" stack-degrees=\"no\"" :
-                                                                                          u" stack-degrees=\"yes\"";
+                    s +=
+                        h->get_property(Pid::HARMONY_DO_NOT_STACK_MODIFIERS).to_bool() ? " stack-degrees=\"no\"" : " stack-degrees=\"yes\"";
                 }
                 xml_.tag_raw(s, xml_kind);
 
@@ -8728,7 +8728,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                 StringList l = harmony_xml_degrees(info);
                 for (const String &tag : l) {
                     String degree_text;
-                    if (xml_kind.starts_with(u"suspended") && tag.starts_with(u"add") && tag.at(3).is_digit() && !kind_text.is_empty() &&
+                    if (xml_kind.starts_with("suspended") && tag.starts_with("add") && tag.at(3).is_digit() && !kind_text.is_empty() &&
                         kind_text.at(0).is_digit()) {
                         // hack to correct text for suspended chords whose kind text has degree information baked in
                         // (required by some other applications)
@@ -8739,7 +8739,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                         }
                         int kind_extension = kind_text_extension.to_int();
                         if (tag_degree <= kind_extension && (tag_degree & 1) && (kind_extension & 1)) {
-                            degree_text = u" text=\"\"";
+                            degree_text = " text=\"\"";
                         }
                     }
                     xml_.start_element("degree");
@@ -8752,13 +8752,13 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                         alter = -1;
                         ++idx;
                     }
-                    xml_.tag_raw(String(u"degree-value%1").arg(degree_text), tag.mid(idx));
+                    xml_.tag_raw(String("degree-value%1").arg(degree_text), tag.mid(idx));
                     xml_.tag("degree-alter", alter); // finale insists on this even if 0
-                    if (tag.starts_with(u"add")) {
-                        xml_.tag_raw(String(u"degree-type%1").arg(degree_text), "add");
-                    } else if (tag.starts_with(u"sub")) {
+                    if (tag.starts_with("add")) {
+                        xml_.tag_raw(String("degree-type%1").arg(degree_text), "add");
+                    } else if (tag.starts_with("sub")) {
                         xml_.tag("degree-type", "subtract");
-                    } else if (tag.starts_with(u"alt")) {
+                    } else if (tag.starts_with("alt")) {
                         xml_.tag("degree-type", "alter");
                     }
                     xml_.end_element();
@@ -8813,23 +8813,23 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                 }
                 xml_.start_element("numeral");
                 xml_.tag("numeral-root", function_text);
-                if (alter == u"b") {
+                if (alter == "b") {
                     xml_.tag("numeral-alter", "-1");
-                } else if (alter == u"#") {
+                } else if (alter == "#") {
                     xml_.tag("numeral-alter", "1");
                 }
                 xml_.end_element();
                 if (!xml_kind.is_empty()) {
-                    String s = u"kind";
+                    String s = "kind";
                     String kind_text = harmony_xml_text(info);
                     if (!harmony_xml_text(info).empty()) {
-                        s += u" text=\"" + kind_text + u"\"";
+                        s += " text=\"" + kind_text + "\"";
                     }
                     if (harmony_xml_symbols(info) == "yes") {
-                        s += u" use-symbols=\"yes\"";
+                        s += " use-symbols=\"yes\"";
                     }
                     if (harmony_xml_parens(info) == "yes") {
-                        s += u" parentheses-degrees=\"yes\"";
+                        s += " parentheses-degrees=\"yes\"";
                     }
                     xml_.tag_raw(s, xml_kind);
                 } else {
@@ -8840,20 +8840,20 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
             case HarmonyType::ROMAN: {
                 int alter = 0;
                 const auto text = text_name.view();
-                constexpr std::u16string_view roman = u"ivIV";
-                const size_t start = text.find_first_of(roman);
-                if (start != text.npos) {
+                constexpr loia::StrView roman = "ivIV";
+                const auto start = text.find_first_of(roman);
+                if (start) {
                     xml_.start_element("numeral");
-                    if (start > 0 && text[start - 1] == u'b') {
+                    if (*start > 0 && text[*start - 1] == 'b') {
                         alter = -1;
-                    } else if (start > 0 && text[start - 1] == u'#') {
+                    } else if (*start > 0 && text[*start - 1] == '#') {
                         alter = 1;
                     }
-                    const size_t end = std::min(text.find_first_not_of(roman, start), text.size());
-                    const String number_str(text.substr(start, end - start));
+                    const size_t end = text.find_first_not_of(roman, *start).value_or(text.size());
+                    const String number_str(text.substr(*start, end - *start));
                     size_t harmony = 1;
-                    if (number_str.contains(u"v", CaseSensitivity::CASE_INSENSITIVE)) {
-                        if (number_str.starts_with(u"i", CaseSensitivity::CASE_INSENSITIVE)) {
+                    if (number_str.contains("v", CaseSensitivity::CASE_INSENSITIVE)) {
+                        if (number_str.starts_with("i", CaseSensitivity::CASE_INSENSITIVE)) {
                             harmony = 4;
                         } else {
                             harmony = 4 + number_str.size();
@@ -8869,9 +8869,9 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                     // simple check for major or minor
                     xml_.tag("kind", number_str.at(0).is_upper() ? "major" : "minor");
                     // infer inversion from ending digits
-                    if (text_name.ends_with(u"64")) {
+                    if (text_name.ends_with("64")) {
                         xml_.tag("inversion", 2);
-                    } else if (text_name.ends_with(u"6")) {
+                    } else if (text_name.ends_with("6")) {
                         xml_.tag("inversion", 1);
                     }
                     break;

@@ -234,10 +234,10 @@ public:
     // A very small fraction, corresponds to 1 MIDI tick
     static constexpr Fraction eps() noexcept { return Fraction(1, Constants::division * 4); }
 
-    muse::String to_string() const { return muse::String(u"%1/%2").arg(numerator_, denominator_); }
+    muse::String to_string() const { return muse::String("%1/%2").arg(numerator_, denominator_); }
 
     static Fraction from_string(const muse::String &str, bool *ok = nullptr) {
-        const size_t i = str.index_of(u'/');
+        const size_t i = str.index_of('/');
         if (i == muse::nidx) {
             return Fraction(str.to_int(ok), 1);
         }

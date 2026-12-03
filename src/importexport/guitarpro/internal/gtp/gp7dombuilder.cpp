@@ -130,12 +130,12 @@ GPTrack::SoundAutomation GP67DomBuilder::read_track_automation(pugi::xml_node au
     GPTrack::SoundAutomation result;
 
     String type = xml_text(automation_node.child("Type"));
-    if (type != u"Sound") {
+    if (type != "Sound") {
         return result;
     }
 
     result.type = type;
-    result.linear = xml_text(automation_node.child("Linear")) == u"true";
+    result.linear = xml_text(automation_node.child("Linear")) == "true";
     result.bar = xml_text(automation_node.child("Bar")).to_int();
     result.value = xml_text(automation_node.child("Value"));
     result.position = xml_text(automation_node.child("Position")).to_float();

@@ -78,8 +78,8 @@ bool MMRestRange::set_property(Pid id, const PropertyValue &val) {
 
 void MMRestRange::set_xml_text(const String &s) {
     switch (bracket_type()) {
-        case MMRestRangeBracketType::BRACKETS: TextBase::set_xml_text(u"[" + s + u"]"); break;
-        case MMRestRangeBracketType::PARENTHESES: TextBase::set_xml_text(u"(" + s + u")"); break;
+        case MMRestRangeBracketType::BRACKETS: TextBase::set_xml_text("[" + s + "]"); break;
+        case MMRestRangeBracketType::PARENTHESES: TextBase::set_xml_text("(" + s + ")"); break;
         case MMRestRangeBracketType::NONE:
         default: TextBase::set_xml_text(s); break;
     }

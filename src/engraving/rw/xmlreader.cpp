@@ -158,11 +158,11 @@ double XmlReader::read_double(double min, double max) {
 
 void XmlReader::html_to_string(int level, String *s) {
     bool self_closing = no_children();
-    *s += u'<' + String::from_ascii(name().ascii());
+    *s += '<' + String::from_ascii(name().ascii());
     for (const Attribute &a : attributes()) {
-        *s += u' ' + String::from_ascii(a.name.ascii()) + u"=\"" + a.value + u'\"';
+        *s += ' ' + String::from_ascii(a.name.ascii()) + "=\"" + a.value + '\"';
     }
-    *s += self_closing ? u"/>" : u">";
+    *s += self_closing ? "/>" : ">";
     ++level;
     for (;;) {
         XmlStreamReader::TokenType t = read_next();
@@ -170,7 +170,7 @@ void XmlReader::html_to_string(int level, String *s) {
             case XmlStreamReader::START_ELEMENT: html_to_string(level, s); break;
             case XmlStreamReader::END_ELEMENT:
                 if (!self_closing) {
-                    *s += u"</" + String::from_ascii(name().ascii()) + u'>';
+                    *s += "</" + String::from_ascii(name().ascii()) + '>';
                 }
                 --level;
                 return;

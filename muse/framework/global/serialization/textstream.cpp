@@ -127,14 +127,7 @@ TextStream &TextStream::operator<<(const ByteArray &b) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const String &s) {
-    if (auto *budget = io::active_write_budget; budget && budget->archive_entry && s.size() > 4096 &&
-                                                (!budget->entry_size(s.size()) || !budget->charge(static_cast<uint64_t>(s.size()) * 3)))
-        throw io::WriteBudgetStop{};
-    ByteArray b = s.to_utf8();
-    write(reinterpret_cast<const char *>(b.const_data()), b.size());
-    return *this;
-}
+TextStream &TextStream::operator<<(const String &s) { return operator<<(s.view()); }
 
 void TextStream::write(const char *ch, size_t len) {
     auto *budget = io::active_write_budget;

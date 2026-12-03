@@ -245,7 +245,7 @@ EngravingResult<void> Score::sanity_check_local() {
         return {};
     }
 
-    return make_error(Err::FILE_CORRUPTED, errors.join(u"\n"));
+    return make_error(Err::FILE_CORRUPTED, errors.join("\n"));
 }
 
 //---------------------------------------------------------

@@ -51,7 +51,7 @@ namespace mu::engraving {
 static const char *fallback_symbol_font = "Bravura";
 static const char *fallback_symboltext_font = "Bravura Text";
 
-const String TextBase::undefined_font_family = String(u"Undefined");
+const String TextBase::undefined_font_family = String("Undefined");
 const double TextBase::undefined_font_size = -1.0;
 
 bool CharFormat::operator==(const CharFormat &cf) const {
@@ -74,7 +74,7 @@ void TextBase::init_base_format() {
 
 CharFormat TextBase::fragments_format() const {
     const String source_text = xml_text();
-    if (!source_text.is_empty() && !source_text.contains(u"<") && !source_text.contains(u"&")) {
+    if (!source_text.is_empty() && !source_text.contains("<") && !source_text.contains("&")) {
         return base_format_;
     }
 
@@ -336,7 +336,7 @@ void TextBlock::append(const CharFormat &format, const String &s) {
 // Preserve per-line formatting (most importantly font size) on empty lines.
 void TextBlock::insert_empty_fragment_if_needed(const CharFormat &format) {
     if (fragments_.size() == 0 || fragments_.front().text.is_empty()) {
-        fragments_.insert(fragments_.begin(), TextFragment(format, u""));
+        fragments_.insert(fragments_.begin(), TextFragment(format, ""));
     }
 }
 
@@ -456,7 +456,7 @@ static String to_symbol_xml(Char c, const TextBase *t) {
     if (sym_id == SymId::NO_SYM) {
         sym_id = t->score()->engraving_fonts()->fallback_font()->from_code(c.unicode());
     }
-    return u"<sym>" + String::from_ascii(SymNames::name_for_sym_id(sym_id).ascii()) + u"</sym>";
+    return "<sym>" + String::from_ascii(SymNames::name_for_sym_id(sym_id).ascii()) + "</sym>";
 }
 
 static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *text, bool source_only) {
@@ -465,8 +465,8 @@ static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *
         for (const muse::CodePointStep step : fragment.text.codepoints()) {
             const char32_t code = step.cp;
             if (code >= source_symbol_base && code <= source_symbol_base + static_cast<char32_t>(SymId::LAST_SYM)) {
-                result += u"<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base)).ascii()) +
-                          u"</sym>";
+                result += "<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base)).ascii()) +
+                          "</sym>";
             } else {
                 result += XmlWriter::xml_string(String::from_ucs4(code));
             }
@@ -604,7 +604,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                                                                   score()->engraving_fonts()->fallback_font()->sym_code(id);
                             }
                         }
-                        format.set_font_family(u"ScoreText");
+                        format.set_font_family("ScoreText");
                         append_character(code);
                         format = fmt;
                     } else {
@@ -664,12 +664,12 @@ bool TextBase::prepare_format(const String &token, CharFormat &format) const {
         format.set_valign(VerticalAlignment::ALIGN_SUPER_SCRIPT);
     } else if (token == "/sup") {
         format.set_valign(VerticalAlignment::ALIGN_NORMAL);
-    } else if (token.starts_with(u"font ")) {
+    } else if (token.starts_with("font ")) {
         String remainder = token.mid(5);
-        if (remainder.starts_with(u"size=\"")) {
+        if (remainder.starts_with("size=\"")) {
             format.set_font_size(parse_num_property(remainder.mid(6)));
             return true;
-        } else if (remainder.starts_with(u"face=\"")) {
+        } else if (remainder.starts_with("face=\"")) {
             String face = parse_string_property(remainder.mid(6));
             face = un_escape(face);
             format.set_font_family(face);
@@ -747,7 +747,7 @@ void TextBase::set_output_format(FormatId id, const FormatValue &value) {
         bool changed = false;
         for (auto &block : blocks.blocks) {
             for (const auto &fragment : block.fragments()) {
-                if (id == FormatId::FONT_FAMILY && fragment.format.font_family() == u"ScoreText") continue;
+                if (id == FormatId::FONT_FAMILY && fragment.format.font_family() == "ScoreText") continue;
                 changed |= fragment.format.format_value(id) != value;
             }
             block.change_format(id, value, 0, static_cast<int>(block.columns()));
@@ -769,26 +769,26 @@ public:
     XmlNesting(String *s) { s_value = s; }
 
     void push_token(const String &t) {
-        *s_value += u"<";
+        *s_value += "<";
         *s_value += t;
-        *s_value += u">";
+        *s_value += ">";
         push(t);
     }
 
-    void push_b() { push_token(u"b"); }
+    void push_b() { push_token("b"); }
 
-    void push_i() { push_token(u"i"); }
+    void push_i() { push_token("i"); }
 
-    void push_u() { push_token(u"u"); }
+    void push_u() { push_token("u"); }
 
-    void push_s() { push_token(u"s"); }
+    void push_s() { push_token("s"); }
 
     String pop_token() {
         String s = top();
         pop();
-        *s_value += u"</";
+        *s_value += "</";
         *s_value += s;
-        *s_value += u">";
+        *s_value += ">";
         return s;
     }
 
@@ -902,10 +902,10 @@ String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
             }
 
             if (format.font_size() != fmt.font_size()) {
-                text += String(u"<font size=\"%1\"/>").arg(format.font_size());
+                text += String("<font size=\"%1\"/>").arg(format.font_size());
             }
             if (format.font_family() != "ScoreText" && format.font_family() != fmt.font_family()) {
-                text += String(u"<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
+                text += String("<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
             }
 
             VerticalAlignment va = format.valign();
@@ -915,12 +915,12 @@ String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
                     case VerticalAlignment::ALIGN_NORMAL:
                         xml_nesting.pop_token(cva == VerticalAlignment::ALIGN_SUPER_SCRIPT ? "sup" : "sub");
                         break;
-                    case VerticalAlignment::ALIGN_SUPER_SCRIPT: xml_nesting.push_token(u"sup"); break;
-                    case VerticalAlignment::ALIGN_SUB_SCRIPT: xml_nesting.push_token(u"sub"); break;
+                    case VerticalAlignment::ALIGN_SUPER_SCRIPT: xml_nesting.push_token("sup"); break;
+                    case VerticalAlignment::ALIGN_SUB_SCRIPT: xml_nesting.push_token("sub"); break;
                     case VerticalAlignment::ALIGN_UNDEFINED: break;
                 }
             }
-            if (format.font_family() == u"ScoreText") {
+            if (format.font_family() == "ScoreText") {
                 text += symbol_fragment_xml(f, this, source_only);
             } else {
                 text += XmlWriter::xml_string(f.text);
@@ -953,17 +953,17 @@ void TextBase::set_xml_text(const String &s) {
 
 void TextBase::check_custom_formatting(const String &s) {
     // Import records source formatting flags; parsing/reading never changes them.
-    const String face_tag = u"<font face=\"";
+    const String face_tag = "<font face=\"";
     for (size_t pos = s.index_of(face_tag); pos != muse::nidx; pos = s.index_of(face_tag, pos + face_tag.size())) {
         if (un_escape(parse_string_property(s.mid(pos + face_tag.size()))) != property_default(Pid::FONT_FACE).value<String>()) {
             set_property_flags(Pid::FONT_FACE, PropertyFlags::UNSTYLED);
             break;
         }
     }
-    if (s.contains(u"<font size")) {
+    if (s.contains("<font size")) {
         set_property_flags(Pid::FONT_SIZE, PropertyFlags::UNSTYLED);
     }
-    if (s.contains(u"<b>") || s.contains(u"<i>") || s.contains(u"<u>") || s.contains(u"<s>")) {
+    if (s.contains("<b>") || s.contains("<i>") || s.contains("<u>") || s.contains("<s>")) {
         set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
     }
 }
@@ -1001,7 +1001,7 @@ std::vector<TextFragment> TextBase::fragment_list() const {
             res.push_back(f);
             if (block.eol()) {
                 // simply append a newline
-                res.back().text += u"\n";
+                res.back().text += "\n";
             }
         }
     }
@@ -1057,20 +1057,20 @@ const String &TextBase::xml_text(String &generated) const {
 }
 
 String TextBase::un_escape(String s) {
-    s.replace(u"&lt;", u"<");
-    s.replace(u"&gt;", u">");
-    s.replace(u"&amp;", u"&");
-    s.replace(u"&apos;", u"'");
-    s.replace(u"&quot;", u"\"");
+    s.replace("&lt;", "<");
+    s.replace("&gt;", ">");
+    s.replace("&amp;", "&");
+    s.replace("&apos;", "'");
+    s.replace("&quot;", "\"");
     return s;
 }
 
 String TextBase::escape(String s) {
-    s.replace(u"<", u"&lt;");
-    s.replace(u">", u"&gt;");
-    s.replace(u"&", u"&amp;");
-    s.replace(u"'", u"&apos;");
-    s.replace(u"\"", u"&quot;");
+    s.replace("<", "&lt;");
+    s.replace(">", "&gt;");
+    s.replace("&", "&amp;");
+    s.replace("'", "&apos;");
+    s.replace("\"", "&quot;");
     return s;
 }
 
@@ -1488,10 +1488,10 @@ String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_fac
             }
 
             if (!remove_size && (format.font_size() != fmt.font_size())) {
-                txt += String(u"<font size=\"%1\"/>").arg(format.font_size());
+                txt += String("<font size=\"%1\"/>").arg(format.font_size());
             }
             if (!remove_face && (format.font_family() != fmt.font_family())) {
-                txt += String(u"<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
+                txt += String("<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
             }
 
             VerticalAlignment va = format.valign();
@@ -1501,12 +1501,12 @@ String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_fac
                     case VerticalAlignment::ALIGN_NORMAL:
                         xml_nesting.pop_token(cva == VerticalAlignment::ALIGN_SUPER_SCRIPT ? "sup" : "sub");
                         break;
-                    case VerticalAlignment::ALIGN_SUPER_SCRIPT: xml_nesting.push_token(u"sup"); break;
-                    case VerticalAlignment::ALIGN_SUB_SCRIPT: xml_nesting.push_token(u"sub"); break;
+                    case VerticalAlignment::ALIGN_SUPER_SCRIPT: xml_nesting.push_token("sup"); break;
+                    case VerticalAlignment::ALIGN_SUB_SCRIPT: xml_nesting.push_token("sub"); break;
                     case VerticalAlignment::ALIGN_UNDEFINED: break;
                 }
             }
-            if (format.font_family() == u"ScoreText") {
+            if (format.font_family() == "ScoreText") {
                 txt += symbol_fragment_xml(f, this, true);
             } else {
                 txt += XmlWriter::xml_string(f.text);

@@ -546,19 +546,19 @@ SymId Note::note_head(int direction, NoteHeadGroup group, NoteHeadType t, int tp
         }
     } else if (scheme == NoteHeadScheme::HEAD_SOLFEGE_FIXED) {
         Char step_name = tpc2step_name(tpc);
-        if (step_name == u'C') {
+        if (step_name == 'C') {
             group = NoteHeadGroup::HEAD_DO_NAME;
-        } else if (step_name == u'D') {
+        } else if (step_name == 'D') {
             group = NoteHeadGroup::HEAD_RE_NAME;
-        } else if (step_name == u'E') {
+        } else if (step_name == 'E') {
             group = NoteHeadGroup::HEAD_MI_NAME;
-        } else if (step_name == u'F') {
+        } else if (step_name == 'F') {
             group = NoteHeadGroup::HEAD_FA_NAME;
-        } else if (step_name == u'G') {
+        } else if (step_name == 'G') {
             group = NoteHeadGroup::HEAD_SOL_NAME;
-        } else if (step_name == u'A') {
+        } else if (step_name == 'A') {
             group = NoteHeadGroup::HEAD_LA_NAME;
-        } else if (step_name == u'B') {
+        } else if (step_name == 'B') {
             group = NoteHeadGroup::HEAD_SI_NAME;
         }
     }

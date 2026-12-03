@@ -650,11 +650,11 @@ loia::Optional<loia::String> hook_token(mu::engraving::HookType hook) {
 
 loia::Optional<loia::String> line_text(const Spanner &source, muse::String text) {
     if (text.empty()) return loia::nullopt;
-    if (!text.contains(u'<')) return TextBase::un_escape(loia::move(text)).to_loia_string();
+    if (!text.contains('<')) return TextBase::un_escape(loia::move(text)).to_loia_string();
     // The engine's text parser handles formatting and escapes. Spell out the
     // pedal glyphs so they also read correctly without the engraving font.
-    text.replace(u"<sym>keyboardPedalPed</sym>", u"Ped.");
-    text.replace(u"<sym>keyboardPedalUp</sym>", u"*");
+    text.replace("<sym>keyboardPedalPed</sym>", "Ped.");
+    text.replace("<sym>keyboardPedalUp</sym>", "*");
     mu::engraving::Text formatted(source.score()->dummy());
     formatted.set_xml_text(text);
     loia::String plain = formatted.plain_text().to_loia_string();

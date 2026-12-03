@@ -331,7 +331,7 @@ void StaffType::set_jianpu_metrics() {
         return;
     }
     FontMetrics fm(jianpu_font_);
-    jianpu_box_h_ = fm.tight_bounding_rect(u"01234567").height();
+    jianpu_box_h_ = fm.tight_bounding_rect("01234567").height();
 }
 
 void StaffType::set_fret_preset_idx(size_t idx) {
@@ -355,7 +355,7 @@ void StaffType::set_fret_preset(const String &name) {
     String loc_name = name;
     // convert old names for two built-in fonts which have changed of name
     if (name == "MuseScore Tab Late Renaiss") {
-        loc_name = u"MuseScore Phalèse";
+        loc_name = "MuseScore Phalèse";
     }
     size_t idx = 0;
     for (idx = 0; idx < fret_fonts_.size(); idx++) {
@@ -544,7 +544,7 @@ void StaffType::set_fret_font_size(double val) {
 //    construct the text string for a given fret / duration
 //---------------------------------------------------------
 
-static const String unknown_fret = String(u"?");
+static const String unknown_fret = String("?");
 
 String StaffType::fret_string(int fret, int string, bool dead_note) const {
     if (fret == ::mu::engraving::invalid_fret_index) {
@@ -710,7 +710,7 @@ TablatureFretFont::TablatureFretFont() {
 
     for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
         for (size_t j = 0; j < i; j++) {
-            slash_char[i].append(u"/");
+            slash_char[i].append("/");
         }
     }
 }
@@ -739,7 +739,7 @@ static TablatureFretFont make_muse_score_fret_font_preset(const String &family, 
     f.family = family;
     f.display_name = display_name;
     f.def_size = 10.0;
-    f.display_digit[10] = String(u"X");
+    f.display_digit[10] = String("X");
     for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; ++i) {
         f.slash_char[i] = String(Char(static_cast<char32_t>(U'A' + i)));
     }
@@ -766,22 +766,22 @@ void StaffType::init_tab_fonts() {
     // saved scores reference a preset by displayName (<460) or by
     // positional index (>=460)
     fret_fonts_ = {
-        make_fret_font_preset(u"FreeSans", u"MuseScore Tab Sans"),
-        make_fret_font_preset(u"FreeSerif", u"MuseScore Tab Serif"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabRenaiss", u"MuseScore Tab Renaiss"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabPhalese", u"MuseScore Phalèse"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabBonneuilDeVisee", u"MuseScore Bonneuil-de Visée"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabBonneuilGaultier", u"MuseScore Bonneuil-Gaultier"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabDowland", u"MuseScore Dowland"),
-        make_muse_score_fret_font_preset(u"MuseScoreTabLuteDidactic", u"MuseScore Lute Didactic"),
+        make_fret_font_preset("FreeSans", "MuseScore Tab Sans"),
+        make_fret_font_preset("FreeSerif", "MuseScore Tab Serif"),
+        make_muse_score_fret_font_preset("MuseScoreTabRenaiss", "MuseScore Tab Renaiss"),
+        make_muse_score_fret_font_preset("MuseScoreTabPhalese", "MuseScore Phalèse"),
+        make_muse_score_fret_font_preset("MuseScoreTabBonneuilDeVisee", "MuseScore Bonneuil-de Visée"),
+        make_muse_score_fret_font_preset("MuseScoreTabBonneuilGaultier", "MuseScore Bonneuil-Gaultier"),
+        make_muse_score_fret_font_preset("MuseScoreTabDowland", "MuseScore Dowland"),
+        make_muse_score_fret_font_preset("MuseScoreTabLuteDidactic", "MuseScore Lute Didactic"),
     };
 
     duration_fonts_ = {
-        make_duration_font_preset(u"MuseScoreTabModern", u"MuseScore Tab Modern", 0.5_sp, 3.0_sp, 0.1_sp, DurationType::V_QUARTER),
-        make_duration_font_preset(u"MuseScoreTabItalian", u"MuseScore Tab Italian", 0.15_sp, 1.75_sp, 0.15_sp, DurationType::V_WHOLE),
-        make_duration_font_preset(u"MuseScoreTabFrench", u"MuseScore Tab French", 0.30_sp, 3.125_sp, 0.21_sp, DurationType::V_QUARTER),
-        make_duration_font_preset(u"MuseScoreTabFrenchBaroqueHeadless", u"MuseScore French Baroque (headless)"),
-        make_duration_font_preset(u"MuseScoreTabFrenchBaroque", u"MuseScore French Baroque"),
+        make_duration_font_preset("MuseScoreTabModern", "MuseScore Tab Modern", 0.5_sp, 3.0_sp, 0.1_sp, DurationType::V_QUARTER),
+        make_duration_font_preset("MuseScoreTabItalian", "MuseScore Tab Italian", 0.15_sp, 1.75_sp, 0.15_sp, DurationType::V_WHOLE),
+        make_duration_font_preset("MuseScoreTabFrench", "MuseScore Tab French", 0.30_sp, 3.125_sp, 0.21_sp, DurationType::V_QUARTER),
+        make_duration_font_preset("MuseScoreTabFrenchBaroqueHeadless", "MuseScore French Baroque (headless)"),
+        make_duration_font_preset("MuseScoreTabFrenchBaroque", "MuseScore French Baroque"),
     };
 }
 
@@ -910,71 +910,71 @@ void StaffType::init_staff_types(const Color &default_color) {
 
         //                 group            staff type,               lin stpOff dist clef   bars stemless time  invis     color       duration font       genDur textStyle fret font                               duration symbol repeat       thru    minim style                  onLin  rests  stmDn  stmThr upsDn  sTFing nums  bkTied
         StaffType(StaffGroup::TAB, StaffTypes::TAB_6SIMPLE, 6, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_6COMMON, 6, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
-        StaffType(StaffGroup::TAB, StaffTypes::TAB_6FULL, 6, 0, 1.5, true, true, false, true, false, default_color, u"MuseScore Tab Modern",
-                  false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
+        StaffType(StaffGroup::TAB, StaffTypes::TAB_6FULL, 6, 0, 1.5, true, true, false, true, false, default_color, "MuseScore Tab Modern",
+                  false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
                   true, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_4SIMPLE, 4, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_4COMMON, 4, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
-        StaffType(StaffGroup::TAB, StaffTypes::TAB_4FULL, 4, 0, 1.5, true, true, false, true, false, default_color, u"MuseScore Tab Modern",
-                  false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
+        StaffType(StaffGroup::TAB, StaffTypes::TAB_4FULL, 4, 0, 1.5, true, true, false, true, false, default_color, "MuseScore Tab Modern",
+                  false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
                   true, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_5SIMPLE, 5, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_5COMMON, 5, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
-        StaffType(StaffGroup::TAB, StaffTypes::TAB_5FULL, 5, 0, 1.5, true, true, false, true, false, default_color, u"MuseScore Tab Modern",
-                  false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
+        StaffType(StaffGroup::TAB, StaffTypes::TAB_5FULL, 5, 0, 1.5, true, true, false, true, false, default_color, "MuseScore Tab Modern",
+                  false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::SLASHED, true, true, true,
                   true, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_UKULELE, 4, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_BALALAJKA, 3, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_DULCIMER, 3, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, true, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_ITALIAN, 6, 0, 1.5, false, true, true, true, false, default_color,
-                  u"MuseScore Tab Italian", true, false, u"MuseScore Tab Renaiss", TablatureSymbolRepeat::NEVER, true,
+                  "MuseScore Tab Italian", true, false, "MuseScore Tab Renaiss", TablatureSymbolRepeat::NEVER, true,
                   TablatureMinimStyle::NONE, true, true, false, false, true, false, true, false),
-        StaffType(StaffGroup::TAB, StaffTypes::TAB_FRENCH, 6, 0, 1.5, false, true, true, true, false, default_color,
-                  u"MuseScore Tab French", true, false, u"MuseScore Tab Renaiss", TablatureSymbolRepeat::NEVER, true,
-                  TablatureMinimStyle::NONE, false, false, false, false, false, false, false, false),
+        StaffType(StaffGroup::TAB, StaffTypes::TAB_FRENCH, 6, 0, 1.5, false, true, true, true, false, default_color, "MuseScore Tab French",
+                  true, false, "MuseScore Tab Renaiss", TablatureSymbolRepeat::NEVER, true, TablatureMinimStyle::NONE, false, false, false,
+                  false, false, false, false, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_7COMMON, 7, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_8COMMON, 8, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_9COMMON, 9, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_10COMMON, 10, 0, 1.5, true, true, false, true, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
                   TablatureMinimStyle::SHORTER, true, true, true, false, false, true, true, true),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_7SIMPLE, 7, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_8SIMPLE, 8, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_9SIMPLE, 9, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
         StaffType(StaffGroup::TAB, StaffTypes::TAB_10SIMPLE, 10, 0, 1.5, true, true, true, false, false, default_color,
-                  u"MuseScore Tab Modern", false, true, u"MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false,
-                  TablatureMinimStyle::NONE, true, false, true, false, false, false, true, false),
+                  "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
+                  true, false, true, false, false, false, true, false),
 
         StaffType(StaffGroup::JIANPU, StaffTypes::JIANPU, 0, 0, 1, true, true, false, true, true, true, false, default_color),
     };

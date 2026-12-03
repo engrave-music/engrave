@@ -73,25 +73,25 @@ MasterScore::MasterScore(const EngravingServices &services, std::weak_ptr<engrav
     set_master_score(this);
 
 #if defined(_WIN32)
-    meta_tags().insert({u"platform", u"Microsoft Windows"});
+    meta_tags().insert({"platform", "Microsoft Windows"});
 #elif defined(__APPLE__)
-    meta_tags().insert({u"platform", u"Apple Macintosh"});
+    meta_tags().insert({"platform", "Apple Macintosh"});
 #elif defined(__linux__)
-    meta_tags().insert({u"platform", u"Linux"});
+    meta_tags().insert({"platform", "Linux"});
 #else
-    meta_tags().insert({u"platform", u"Unknown"});
+    meta_tags().insert({"platform", "Unknown"});
 #endif
-    meta_tags().insert({u"movementNumber", u""});
-    meta_tags().insert({u"movementTitle", u""});
-    meta_tags().insert({u"workNumber", u""});
-    meta_tags().insert({u"workTitle", u""});
-    meta_tags().insert({u"arranger", u""});
-    meta_tags().insert({u"composer", u""});
-    meta_tags().insert({u"lyricist", u""});
-    meta_tags().insert({u"translator", u""});
-    meta_tags().insert({u"source", u""});
-    meta_tags().insert({u"copyright", u""});
-    meta_tags().insert({u"creationDate", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE)});
+    meta_tags().insert({"movementNumber", ""});
+    meta_tags().insert({"movementTitle", ""});
+    meta_tags().insert({"workNumber", ""});
+    meta_tags().insert({"workTitle", ""});
+    meta_tags().insert({"arranger", ""});
+    meta_tags().insert({"composer", ""});
+    meta_tags().insert({"lyricist", ""});
+    meta_tags().insert({"translator", ""});
+    meta_tags().insert({"source", ""});
+    meta_tags().insert({"copyright", ""});
+    meta_tags().insert({"creationDate", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE)});
 }
 
 MasterScore::MasterScore(const EngravingServices &services, const MStyle &s, std::weak_ptr<engraving::EngravingProject> project)
@@ -444,7 +444,7 @@ void MasterScore::set_playback_score(Score *score) {
 
 void MasterScore::update_expressive(Synthesizer *synth) {
     SynthesizerState s = synthesizer_state();
-    SynthesizerGroup g = s.group(u"master");
+    SynthesizerGroup g = s.group("master");
 
     int method = 1;
     for (const IdValue &id_val : g) {
@@ -464,7 +464,7 @@ void MasterScore::update_expressive(Synthesizer *synth, bool expressive, bool fo
 
     if (!force) {
         SynthesizerState s = synthesizer_state();
-        SynthesizerGroup g = s.group(u"master");
+        SynthesizerGroup g = s.group("master");
 
         for (const IdValue &id_val : g) {
             if (id_val.id == 4) {

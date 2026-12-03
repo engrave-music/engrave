@@ -136,9 +136,9 @@ struct PlaybackSetupData {
         String result;
 
         if (!sub_categories.empty()) {
-            result = String(u"%1.%2.%3").arg(sound_category_to_string(category)).arg(id).arg(sub_categories.join(u":"));
+            result = String("%1.%2.%3").arg(sound_category_to_string(category)).arg(id).arg(sub_categories.join(":"));
         } else {
-            result = String(u"%1.%2").arg(sound_category_to_string(category)).arg(id);
+            result = String("%1.%2").arg(sound_category_to_string(category)).arg(id);
         }
 
         return result;
@@ -149,7 +149,7 @@ struct PlaybackSetupData {
             return PlaybackSetupData();
         }
 
-        StringList sub_str_list = str.split(u".");
+        StringList sub_str_list = str.split(".");
 
         if (sub_str_list.size() < 2) {
             return PlaybackSetupData();
@@ -157,7 +157,7 @@ struct PlaybackSetupData {
 
         StringList sub_categories;
         if (sub_str_list.size() == 3) {
-            sub_categories = sub_str_list.at(2).split(u":");
+            sub_categories = sub_str_list.at(2).split(":");
         }
 
         PlaybackSetupData result = {sub_str_list.at(1), sound_category_from_string(sub_str_list.at(0)), loia::move(sub_categories)};
@@ -171,7 +171,7 @@ inline const PlaybackSetupData &generic_setup_data() {
     return data;
 }
 
-inline const String generic_setup_data_string(u"last.last.last");
+inline const String generic_setup_data_string("last.last.last");
 } // namespace muse::mpe
 
 #endif // MUSE_MPE_PLAYBACKSETUPDATA_H

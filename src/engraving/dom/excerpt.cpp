@@ -124,7 +124,7 @@ void Excerpt::write_name_to_meta_tags() {
     if (Score *score = excerpt_score()) {
         if (Text *name_item = score->get_text(mu::engraving::TextStyleType::INSTRUMENT_EXCERPT)) {
             name_item->set_plain_text(name_);
-            score->set_meta_tag(u"partName", name_);
+            score->set_meta_tag("partName", name_);
         }
     }
 }
@@ -149,7 +149,7 @@ void Excerpt::update_file_name(size_t index) {
     if (index == muse::nidx) {
         file_name_ = escaped_name;
     } else {
-        file_name_ = String(u"%1_%2").arg(String::number(index), escaped_name);
+        file_name_ = String("%1_%2").arg(String::number(index), escaped_name);
     }
 }
 
@@ -359,7 +359,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
             title_frame_score->add(txt);
         }
 
-        score->set_meta_tag(u"partName", part_label);
+        score->set_meta_tag("partName", part_label);
     }
 
     // Establish note/anchor semantics before transposition without display state.

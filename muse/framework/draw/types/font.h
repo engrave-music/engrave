@@ -31,7 +31,7 @@ struct Font {
 
         FontFamily(const String &id) : id_(id.to_lower()) {}
 
-        FontFamily(const char16_t *id) : FontFamily(String(id)) {}
+        FontFamily(const char *id) : FontFamily(String(id)) {}
 
         FontFamily(const std::string &id) : FontFamily(String::from_std_string(id)) {}
 

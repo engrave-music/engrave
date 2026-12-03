@@ -972,7 +972,7 @@ void Segment::add(EngravingItem *el) {
             set_empty(false);
             break;
 
-        default: ASSERT_X(String(u"Segment::add() unknown %1").arg(String::from_ascii(el->type_name()))); return;
+        default: ASSERT_X(String("Segment::add() unknown %1").arg(String::from_ascii(el->type_name()))); return;
     }
 
     if (inserted) source_child_added(*this, el);
@@ -1096,7 +1096,7 @@ void Segment::remove(EngravingItem *el) {
 
         case ElementType::BREATH: elist_[track] = 0; break;
 
-        default: ASSERT_X(String(u"Segment::remove() unknown %1").arg(String::from_ascii(el->type_name()))); return;
+        default: ASSERT_X(String("Segment::remove() unknown %1").arg(String::from_ascii(el->type_name()))); return;
     }
     trigger_layout();
     check_empty();

@@ -1994,7 +1994,7 @@ void TDraw::draw(const Rest *item, Painter *painter) {
         Font f(staff_type->jianpu_font());
         f.set_point_size_f(f.point_size_f() * item->mag_s());
         painter->set_font(f);
-        painter->draw_text(PointF(ldata->jianpu_digit_box.x(), height * .5), String(u"0"));
+        painter->draw_text(PointF(ldata->jianpu_digit_box.x(), height * .5), String("0"));
         return;
     }
 

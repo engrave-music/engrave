@@ -181,7 +181,7 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
         EXPECT_EQ(harmony->harmony_type(), HarmonyType::NASHVILLE);
         EXPECT_EQ(harmony->chords().front()->root_tpc(), 14);
         EXPECT_TRUE(harmony->is_realizable());
-        EXPECT_EQ(harmony->display_name(), u"1");
+        EXPECT_EQ(harmony->display_name(), "1");
         expect_no_layout(master);
         const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
@@ -191,7 +191,7 @@ TEST(NativeSave, S13HarmonyCreationParsesTypeBeforeText) {
         ASSERT_TRUE(found);
         EXPECT_EQ(to_harmony(found->object)->chords().front()->root_tpc(), 14);
         EXPECT_EQ(to_harmony(found->object)->harmony_type(), HarmonyType::NASHVILLE);
-        EXPECT_EQ(to_harmony(found->object)->display_name(), u"1");
+        EXPECT_EQ(to_harmony(found->object)->display_name(), "1");
         expect_no_layout(master_of(**reopened));
     }
 }

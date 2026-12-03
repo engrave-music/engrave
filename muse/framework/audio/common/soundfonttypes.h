@@ -122,8 +122,8 @@ struct SoundFontMeta {
 
 using SoundFontsMap = FlatMap<SoundFontUri, SoundFontMeta>;
 
-inline const String soundfont_name_attribute(u"soundFontName");
-inline const String preset_name_attribute(u"presetName");
-inline const String preset_bank_attribute(u"presetBank");
-inline const String preset_program_attribute(u"presetProgram");
+inline const String soundfont_name_attribute("soundFontName");
+inline const String preset_name_attribute("presetName");
+inline const String preset_bank_attribute("presetBank");
+inline const String preset_program_attribute("presetProgram");
 } // namespace muse::audio::synth

@@ -225,7 +225,7 @@ String tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case,
     String s;
     String acc;
     tpc2name(tpc, note_spelling, note_case, s, acc, explicit_accidental, full);
-    return s + (explicit_accidental ? u" " : u"") + acc;
+    return s + (explicit_accidental ? " " : "") + acc;
 }
 
 //---------------------------------------------------------
@@ -242,12 +242,12 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
                 acc = muse::mtrc("engraving", full ? "triple flat" : "triple ♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                 switch (tpc) {
-                    case TPC_A_BBB: acc = u"sasas"; break;
-                    case TPC_E_BBB: acc = u"seses"; break;
-                    default: acc = u"eseses";
+                    case TPC_A_BBB: acc = "sasas"; break;
+                    case TPC_E_BBB: acc = "seses"; break;
+                    default: acc = "eseses";
                 }
             } else {
-                acc = u"bbb";
+                acc = "bbb";
             }
             break;
         case AccidentalVal::FLAT2:
@@ -255,48 +255,48 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
                 acc = muse::mtrc("engraving", full ? "double flat" : "double ♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                 switch (tpc) {
-                    case TPC_A_BB: acc = u"sas"; break;
-                    case TPC_E_BB: acc = u"ses"; break;
-                    default: acc = u"eses";
+                    case TPC_A_BB: acc = "sas"; break;
+                    case TPC_E_BB: acc = "ses"; break;
+                    default: acc = "eses";
                 }
             } else {
-                acc = u"bb";
+                acc = "bb";
             }
             break;
         case AccidentalVal::FLAT:
             if (explicit_accidental) {
                 acc = muse::mtrc("engraving", full ? "flat" : "♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
-                acc = (tpc == TPC_A_B || tpc == TPC_E_B) ? u"s" : u"es";
+                acc = (tpc == TPC_A_B || tpc == TPC_E_B) ? "s" : "es";
             } else {
-                acc = u"b";
+                acc = "b";
             }
             break;
-        case AccidentalVal::NATURAL: acc = u""; break;
+        case AccidentalVal::NATURAL: acc = ""; break;
         case AccidentalVal::SHARP:
             if (explicit_accidental) {
                 acc = muse::mtrc("engraving", full ? "sharp" : "♯");
             } else {
-                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"is" : u"#";
+                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? "is" : "#";
             }
             break;
         case AccidentalVal::SHARP2:
             if (explicit_accidental) {
                 acc = muse::mtrc("engraving", full ? "double sharp" : "double ♯");
             } else {
-                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"isis" : u"##";
+                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? "isis" : "##";
             }
             break;
         case AccidentalVal::SHARP3:
             if (explicit_accidental) {
                 acc = muse::mtrc("engraving", full ? "triple sharp" : "triple ♯");
             } else {
-                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"isisis" : u"###";
+                acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? "isisis" : "###";
             }
             break;
         default:
             LOGD("tpc2name(%d): acc %d", tpc, static_cast<int>(acc_val));
-            acc = u"";
+            acc = "";
             break;
     }
 }
@@ -308,7 +308,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
 void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, String &s, AccidentalVal &acc) {
     const char names[] = "FCGDAEB";
     const char gnames[] = "FCGDAEH";
-    const String snames[] = {u"Fa", u"Do", u"Sol", u"Re", u"La", u"Mi", u"Si"};
+    const String snames[] = {"Fa", "Do", "Sol", "Re", "La", "Mi", "Si"};
 
     acc = tpc2alter(tpc);
     int idx = (tpc - Tpc::TPC_MIN) % ::mu::engraving::tpc_delta_semitone;
@@ -317,7 +317,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
         case NoteSpellingType::GERMAN_PURE:
             s = String(Char::from_ascii(gnames[idx]));
             if (s == "H" && acc == AccidentalVal::FLAT) {
-                s = u"B";
+                s = "B";
                 if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                     acc = AccidentalVal::NATURAL;
                 }
@@ -326,8 +326,8 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
         case NoteSpellingType::SOLFEGGIO: s = snames[idx]; break;
         case NoteSpellingType::FRENCH:
             s = snames[idx];
-            if (s == u"Re") {
-                s = u"Ré";
+            if (s == "Re") {
+                s = "Ré";
             }
             break;
         default: s = String(Char::from_ascii(names[idx])); break;
@@ -346,15 +346,15 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
 //---------------------------------------------------------
 
 Char tpc2step_name(int tpc) {
-    static const String names = u"FCGDAEB";
+    static const String names = "FCGDAEB";
     return names.at((tpc - Tpc::TPC_MIN) % 7);
 }
 
 String tpc_user_name(int tpc, int pitch, bool explicit_accidental, bool full) {
     String pitch_str = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, explicit_accidental, full);
     if (!explicit_accidental) {
-        pitch_str.replace(u"b", u"♭");
-        pitch_str.replace(u"#", u"♯");
+        pitch_str.replace("b", "♭");
+        pitch_str.replace("#", "♯");
     }
 
     const String octave_str = String::number(((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1);
@@ -487,7 +487,7 @@ int jianpu_tonic_tpc(Key relative_major_key, KeyMode mode) {
 }
 
 JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
-    static const String step_names = u"1234567";
+    static const String step_names = "1234567";
 
     tpc = clamp_enharmonic(tpc);
     tonic_tpc = clamp_enharmonic(tonic_tpc);
@@ -503,7 +503,7 @@ JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
 
     JianpuSpelling spelling;
     spelling.step_name = String(step_names.at(jianpu_degree));
-    const Char accidental = alteration < 0 ? Char(u'b') : Char(u'#');
+    const Char accidental = alteration < 0 ? Char('b') : Char('#');
     for (int i = 0; i < std::abs(alteration); ++i) {
         spelling.accidental.append(accidental);
     }
@@ -547,8 +547,8 @@ JianpuKeyMapping jianpu_key_mapping(const KeySigEvent &ks) {
 
 String jianpu_accidental_mark(const String &acc_name) {
     String mark = acc_name;
-    mark.replace(u"b", u"♭");
-    mark.replace(u"#", u"♯");
+    mark.replace("b", "♭");
+    mark.replace("#", "♯");
     return mark;
 }
 
@@ -558,7 +558,7 @@ String jianpu_key_label(const KeySigEvent &ks) {
     const JianpuKeyMapping mapping = jianpu_key_mapping(ks);
     const int degree = jianpu_mode_degree_offset(mapping.mode) + 1;
     const String tonic_name = jianpu_accidental_mark(tpc2name(mapping.tonic_tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO));
-    return String(u"%1=%2").arg(String::number(degree), tonic_name);
+    return String("%1=%2").arg(String::number(degree), tonic_name);
 }
 
 //---------------------------------------------------------
@@ -587,8 +587,8 @@ int abs_step2pitch_by_key(int step, Key key) {
 //---------------------------------------------------------
 
 int tpc2degree(int tpc, Key key) {
-    static const String names(u"CDEFGAB");
-    static const String scales(u"CGDAEBFCGDAEBFC");
+    static const String names("CDEFGAB");
+    static const String scales("CGDAEBFCGDAEBFC");
     Char scale = scales.at(int(key) + 7);
     Char step_name = tpc2step_name(tpc);
     return (names.index_of(step_name) - names.index_of(scale) + 28) % 7;
@@ -634,7 +634,7 @@ void tpc2_function(int tpc, Key key, String &acc_name, String &step_name) {
         return;
     }
     int step = tpc2degree(tpc, key);
-    static const String step_names = u"1234567";
+    static const String step_names = "1234567";
     assert(step < (int) step_names.size());
     step_name = step_names.at(step);
 
@@ -643,7 +643,7 @@ void tpc2_function(int tpc, Key key, String &acc_name, String &step_name) {
     acc_name = String();
     bool flat = alter < 0;
     for (int i = 0; i < accidental_no; i++) {
-        acc_name.append(flat ? u"b" : u"#");
+        acc_name.append(flat ? "b" : "#");
     }
 }
 
@@ -684,16 +684,16 @@ int function2_tpc(const String &s, Key key, size_t &idx) {
 
         step = num.at(0).digit_value();
         idx = num_len;
-        if (acc.starts_with(u"bb")) {
+        if (acc.starts_with("bb")) {
             alter = -2;
             idx += 2;
-        } else if (acc.starts_with(u"b")) {
+        } else if (acc.starts_with("b")) {
             alter = -1;
             idx += 1;
-        } else if (acc.starts_with(u"#")) {
+        } else if (acc.starts_with("#")) {
             alter = 1;
             idx += 1;
-        } else if (acc.starts_with(u"##")) {
+        } else if (acc.starts_with("##")) {
             alter = 2;
             idx += 2;
         }
@@ -733,10 +733,10 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
         case NoteSpellingType::SOLFEGGIO:
         case NoteSpellingType::FRENCH:
             use_solfeggio = true;
-            if (s.starts_with(u"sol", muse::CASE_INSENSITIVE)) {
+            if (s.starts_with("sol", muse::CASE_INSENSITIVE)) {
                 acci = 3;
-            } else if (s.starts_with(u"ré", muse::CASE_INSENSITIVE)) {
-                acci = String(u"ré").size();
+            } else if (s.starts_with("ré", muse::CASE_INSENSITIVE)) {
+                acci = String("ré").size();
             } else {
                 acci = 2;
             }
@@ -751,37 +751,37 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     size_t n = s.size();
     String acc = n > acci ? s.mid(acci) : String();
     if (!acc.empty()) {
-        if (acc.starts_with(u"bb")) {
+        if (acc.starts_with("bb")) {
             alter = -2;
             idx += 2;
-        } else if (acc.starts_with(u"b")) {
+        } else if (acc.starts_with("b")) {
             alter = -1;
             idx += 1;
-        } else if (use_german && acc.starts_with(u"eses")) {
+        } else if (use_german && acc.starts_with("eses")) {
             alter = -2;
             idx += 4;
-        } else if (use_german && (acc.starts_with(u"ses") || acc.starts_with(u"sas"))) {
+        } else if (use_german && (acc.starts_with("ses") || acc.starts_with("sas"))) {
             alter = -2;
             idx += 3;
-        } else if (use_german && acc.starts_with(u"es")) {
+        } else if (use_german && acc.starts_with("es")) {
             alter = -1;
             idx += 2;
-        } else if (use_german && acc.starts_with(u"s") && !acc.starts_with(u"su")) {
+        } else if (use_german && acc.starts_with("s") && !acc.starts_with("su")) {
             alter = -1;
             idx += 1;
-        } else if (acc.starts_with(u"##")) {
+        } else if (acc.starts_with("##")) {
             alter = 2;
             idx += 2;
-        } else if (acc.starts_with(u"x")) {
+        } else if (acc.starts_with("x")) {
             alter = 2;
             idx += 1;
-        } else if (acc.starts_with(u"#")) {
+        } else if (acc.starts_with("#")) {
             alter = 1;
             idx += 1;
-        } else if (use_german && acc.starts_with(u"isis")) {
+        } else if (use_german && acc.starts_with("isis")) {
             alter = 2;
             idx += 4;
-        } else if (use_german && acc.starts_with(u"is")) {
+        } else if (use_german && acc.starts_with("is")) {
             alter = 1;
             idx += 2;
         }
@@ -813,19 +813,19 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
         if (Char(second.cp).is_upper()) {
             note_case = NoteCaseType::UPPER;
         }
-        if (s.starts_with(u"do", muse::CASE_INSENSITIVE)) {
+        if (s.starts_with("do", muse::CASE_INSENSITIVE)) {
             r = 0;
-        } else if (s.starts_with(u"re", muse::CASE_INSENSITIVE) || s.starts_with(u"ré", muse::CASE_INSENSITIVE)) {
+        } else if (s.starts_with("re", muse::CASE_INSENSITIVE) || s.starts_with("ré", muse::CASE_INSENSITIVE)) {
             r = 1;
-        } else if (s.starts_with(u"mi", muse::CASE_INSENSITIVE)) {
+        } else if (s.starts_with("mi", muse::CASE_INSENSITIVE)) {
             r = 2;
-        } else if (s.starts_with(u"fa", muse::CASE_INSENSITIVE)) {
+        } else if (s.starts_with("fa", muse::CASE_INSENSITIVE)) {
             r = 3;
-        } else if (s.starts_with(u"so", muse::CASE_INSENSITIVE)) { // sol, but only check first 2 characters
+        } else if (s.starts_with("so", muse::CASE_INSENSITIVE)) { // sol, but only check first 2 characters
             r = 4;
-        } else if (s.starts_with(u"la", muse::CASE_INSENSITIVE)) {
+        } else if (s.starts_with("la", muse::CASE_INSENSITIVE)) {
             r = 5;
-        } else if (s.starts_with(u"si", muse::CASE_INSENSITIVE)) {
+        } else if (s.starts_with("si", muse::CASE_INSENSITIVE)) {
             r = 6;
         } else {
             return Tpc::TPC_INVALID;

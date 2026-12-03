@@ -80,7 +80,7 @@ public:
 
 private:
     MarkerType marker_type_ = MarkerType::FINE;
-    String label_ = u"fine"; ///< referenced from Jump() element
+    String label_ = "fine"; ///< referenced from Jump() element
 
     bool center_on_symbol_ = true;
 };

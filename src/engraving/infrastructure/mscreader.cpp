@@ -92,10 +92,10 @@ bool MscReader::file_exists(const String &file_name) const { return reader()->fi
 ByteArray MscReader::file_data(const String &file_name) const { return reader()->file_data(file_name); }
 
 ByteArray MscReader::read_style_file() const {
-    if (!file_exists(u"score_style.mss")) {
+    if (!file_exists("score_style.mss")) {
         return ByteArray();
     }
-    return file_data(u"score_style.mss");
+    return file_data("score_style.mss");
 }
 
 String MscReader::main_file_name() const {
@@ -103,7 +103,7 @@ String MscReader::main_file_name() const {
         return params_.main_file_name;
     }
 
-    String name = u"score.mscx";
+    String name = "score.mscx";
     if (params_.file_path.empty()) {
         return name;
     }
@@ -113,7 +113,7 @@ String MscReader::main_file_name() const {
         return name;
     }
 
-    return complete_base_name + u".mscx";
+    return complete_base_name + ".mscx";
 }
 
 ByteArray MscReader::read_score_file() const {
@@ -123,7 +123,7 @@ ByteArray MscReader::read_score_file() const {
         StringList files = reader()->file_list();
         for (const String &name : files) {
             // mscx file in the root dir
-            if (!name.contains(u'/') && name.ends_with(u".mscx", muse::CASE_INSENSITIVE)) {
+            if (!name.contains('/') && name.ends_with(".mscx", muse::CASE_INSENSITIVE)) {
                 if (name != mscx_file_name) return file_data(name);
                 break;
             }
@@ -142,7 +142,7 @@ std::vector<String> MscReader::excerpt_file_names() const {
     std::vector<String> names;
     StringList files = reader()->file_list();
     for (const String &file_path : files) {
-        if (file_path.starts_with(u"Excerpts/") && file_path.ends_with(u".mscx", muse::CASE_INSENSITIVE)) {
+        if (file_path.starts_with("Excerpts/") && file_path.ends_with(".mscx", muse::CASE_INSENSITIVE)) {
             names.push_back(String::from_utf8(loia::path::stem(file_path.to_loia_string())));
         }
     }
@@ -150,23 +150,23 @@ std::vector<String> MscReader::excerpt_file_names() const {
 }
 
 ByteArray MscReader::read_excerpt_style_file(const String &excerpt_file_name) const {
-    String file_name = excerpt_file_name + u".mss";
-    return file_data(u"Excerpts/" + excerpt_file_name + u"/" + file_name);
+    String file_name = excerpt_file_name + ".mss";
+    return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
 ByteArray MscReader::read_excerpt_file(const String &excerpt_file_name) const {
-    String file_name = excerpt_file_name + u".mscx";
-    return file_data(u"Excerpts/" + excerpt_file_name + u"/" + file_name);
+    String file_name = excerpt_file_name + ".mscx";
+    return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
 ByteArray MscReader::read_chord_list_file() const {
-    if (!file_exists(u"chordlist.xml")) {
+    if (!file_exists("chordlist.xml")) {
         return ByteArray();
     }
-    return file_data(u"chordlist.xml");
+    return file_data("chordlist.xml");
 }
 
-ByteArray MscReader::read_image_file(const String &file_name) const { return file_data(u"Pictures/" + file_name); }
+ByteArray MscReader::read_image_file(const String &file_name) const { return file_data("Pictures/" + file_name); }
 
 std::vector<String> MscReader::image_file_names() const {
     if (!reader()->is_container()) {
@@ -177,7 +177,7 @@ std::vector<String> MscReader::image_file_names() const {
     std::vector<String> names;
     StringList files = reader()->file_list();
     for (const String &file_path : files) {
-        if (file_path.starts_with(u"Pictures/")) {
+        if (file_path.starts_with("Pictures/")) {
             names.push_back(String::from_utf8(loia::path::filename(file_path.to_loia_string())));
         }
     }
@@ -185,11 +185,11 @@ std::vector<String> MscReader::image_file_names() const {
 }
 
 muse::ByteArray MscReader::read_automation_json_file() const {
-    if (!file_exists(u"automation.json")) {
+    if (!file_exists("automation.json")) {
         return ByteArray();
     }
 
-    return file_data(u"automation.json");
+    return file_data("automation.json");
 }
 
 static EngravingResult<void> open_read_device(IODevice *&device, std::unique_ptr<IODevice> &owned_device, loia::StrView file_path) {

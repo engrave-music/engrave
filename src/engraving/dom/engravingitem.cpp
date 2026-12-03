@@ -823,8 +823,8 @@ void EngravingItem::remove(EngravingItem *e) {
             break;
         }
         default:
-            ASSERT_X(String(u"EngravingItem: cannot remove %1 from %2")
-                         .arg(String::from_ascii(e->type_name()), String::from_ascii(type_name())));
+            ASSERT_X(
+                String("EngravingItem: cannot remove %1 from %2").arg(String::from_ascii(e->type_name()), String::from_ascii(type_name())));
     }
 }
 

@@ -313,12 +313,12 @@ String FiguredBassItem::normalized_text() const {
 
     if (prefix_ != Modifier::NONE) {
         switch (prefix_) {
-            case Modifier::FLAT: str.append(u'b'); break;
-            case Modifier::NATURAL: str.append(u'h'); break;
-            case Modifier::SHARP: str.append(u'#'); break;
-            case Modifier::CROSS: str.append(u'+'); break;
-            case Modifier::DOUBLEFLAT: str.append(u"bb"); break;
-            case Modifier::DOUBLESHARP: str.append(u"##"); break;
+            case Modifier::FLAT: str.append('b'); break;
+            case Modifier::NATURAL: str.append('h'); break;
+            case Modifier::SHARP: str.append('#'); break;
+            case Modifier::CROSS: str.append('+'); break;
+            case Modifier::DOUBLEFLAT: str.append("bb"); break;
+            case Modifier::DOUBLESHARP: str.append("##"); break;
             default: break;
         }
     }
@@ -339,14 +339,14 @@ String FiguredBassItem::normalized_text() const {
     // suffix
     if (suffix_ != Modifier::NONE) {
         switch (suffix_) {
-            case Modifier::FLAT: str.append(u'b'); break;
-            case Modifier::NATURAL: str.append(u'h'); break;
-            case Modifier::SHARP: str.append(u'#'); break;
-            case Modifier::CROSS: str.append(u'+'); break;
-            case Modifier::BACKSLASH: str.append(u'\\'); break;
-            case Modifier::SLASH: str.append(u'/'); break;
-            case Modifier::DOUBLEFLAT: str.append(u"bb"); break;
-            case Modifier::DOUBLESHARP: str.append(u"##"); break;
+            case Modifier::FLAT: str.append('b'); break;
+            case Modifier::NATURAL: str.append('h'); break;
+            case Modifier::SHARP: str.append('#'); break;
+            case Modifier::CROSS: str.append('+'); break;
+            case Modifier::BACKSLASH: str.append('\\'); break;
+            case Modifier::SLASH: str.append('/'); break;
+            case Modifier::DOUBLEFLAT: str.append("bb"); break;
+            case Modifier::DOUBLESHARP: str.append("##"); break;
             default: break;
         }
     }
@@ -528,7 +528,7 @@ void FiguredBass::regenerate_text() {
     }
 
     // split text into lines and create an item for each line
-    StringList list = txt.split(u'\n', muse::SKIP_EMPTY_PARTS);
+    StringList list = txt.split('\n', muse::SKIP_EMPTY_PARTS);
     clear_items();
     String normalized_text;
     int idx = 0;

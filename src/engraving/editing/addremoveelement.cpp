@@ -61,9 +61,9 @@ static void undo_add_tuplet(DurationElement *cr) {
 
 void mu::engraving::validate_element_add(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(), String(u"Generated item %1 passed to AddElement").arg(String::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(), String("Generated item %1 passed to AddElement").arg(String::from_ascii(e->type_name())));
     DO_ASSERT_X(e->parent()->score() == e->score(),
-                String(u"Item %1 is in a different score to its parent %2")
+                String("Item %1 is in a different score to its parent %2")
                     .arg(String::from_ascii(e->type_name()), String::from_ascii(e->parent()->type_name())));
 }
 
@@ -142,7 +142,7 @@ static void remove_note(const Note *note) {
 
 void mu::engraving::prepare_element_removal(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(), String(u"Generated item %1 passed to RemoveElement").arg(String::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(), String("Generated item %1 passed to RemoveElement").arg(String::from_ascii(e->type_name())));
     auto *element = e;
 
     Score *score = element->score();

@@ -182,7 +182,7 @@ TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
     EXPECT_EQ(device.pos(), device.size());
     ASSERT_TRUE(xml.read_next_start_element());
     EXPECT_EQ(xml.name(), "root");
-    EXPECT_EQ(xml.read_text(), muse::String(u"value"));
+    EXPECT_EQ(xml.read_text(), muse::String("value"));
     EXPECT_EQ(bytes, expected);
 }
 

@@ -31,7 +31,7 @@ inline AudioResourceMeta make_reverb_meta() {
     meta.id = ::muse::audio::muse_reverb_id;
     meta.type = ::muse::audio::native_effect_type_name;
     meta.vendor = "Muse";
-    meta.attributes.emplace(::muse::audio::has_native_editor_support_attribute, u"true");
+    meta.attributes.emplace(::muse::audio::has_native_editor_support_attribute, "true");
 
     return meta;
 }
@@ -49,7 +49,7 @@ inline String audio_resource_type_to_string(const muse::audioplugins::PluginType
 
 inline String audio_source_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
-        return params.resource_meta.attribute_val(u"museName");
+        return params.resource_meta.attribute_val("museName");
     }
 
     if (is_resource_type(params.resource_meta, AudioResourceType::FLUID_SOUNDFONT)) {
@@ -69,7 +69,7 @@ inline String audio_source_name(const AudioInputParams &params) {
 
 inline String audio_source_pack_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
-        return params.resource_meta.attribute_val(u"musePack");
+        return params.resource_meta.attribute_val("musePack");
     }
 
     return String();
@@ -77,7 +77,7 @@ inline String audio_source_pack_name(const AudioInputParams &params) {
 
 inline String audio_source_category_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
-        return params.resource_meta.attribute_val(u"museCategory");
+        return params.resource_meta.attribute_val("museCategory");
     }
 
     if (is_resource_type(params.resource_meta, AudioResourceType::FLUID_SOUNDFONT)) {
@@ -102,5 +102,5 @@ inline AudioFxCategories audio_fx_categories_from_string(const String &str) {
     return result;
 }
 
-inline bool is_online_audio_resource(const AudioResourceMeta &meta) { return bool_attribute(meta, u"isOnline"); }
+inline bool is_online_audio_resource(const AudioResourceMeta &meta) { return bool_attribute(meta, "isOnline"); }
 } // namespace muse::audio

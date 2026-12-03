@@ -67,9 +67,9 @@ TempoText::TempoText(DummyParentOr<Segment> parent)
 
 void TempoText::set_tempo_text_type(TempoTextType ttt) { tempo_text_type_ = ttt; }
 
-static std::u16string_view tempo_number(std::u16string_view text) {
+static loia::StrView tempo_number(loia::StrView text) {
     size_t size = muse::textscan::digit_count(text);
-    if (size != 0 && size < text.size() && text[size] == u'.') {
+    if (size != 0 && size < text.size() && text[size] == '.') {
         size += 1 + muse::textscan::digit_count(text.substr(size + 1));
     }
     return text.substr(0, size);
@@ -78,8 +78,8 @@ static std::u16string_view tempo_number(std::u16string_view text) {
 double TempoText::tempo_bpm() const {
     const String xml = xml_text();
     const auto text = xml.view();
-    for (auto eq = text.find(u'='); eq != text.npos; eq = text.find(u'=', eq + 1)) {
-        const auto number = tempo_number(muse::textscan::trim_ascii_start(text.substr(eq + 1)));
+    for (auto eq = text.find('='); eq; eq = text.find('=', *eq + 1)) {
+        const auto number = tempo_number(muse::textscan::trim_ascii_start(text.substr(*eq + 1)));
         if (!number.empty()) {
             return String(number).to_double();
         }
@@ -92,17 +92,17 @@ double TempoText::tempo_bpm() const {
 //---------------------------------------------------------
 
 struct TempoPattern {
-    static constexpr std::u16string_view dot_glyph = u"\uECB7";
+    static constexpr loia::StrView dot_glyph = "\uECB7";
 
-    std::u16string_view glyph;
+    loia::StrView glyph;
     double factor;
     TDuration duration;
 
-    TempoPattern(std::u16string_view glyph, double factor, DurationType type, int dots = 0) : glyph(glyph), factor(factor), duration(type) {
+    TempoPattern(loia::StrView glyph, double factor, DurationType type, int dots = 0) : glyph(glyph), factor(factor), duration(type) {
         duration.set_dots(dots);
     }
 
-    size_t match(std::u16string_view text) const {
+    size_t match(loia::StrView text) const {
         if (!text.starts_with(glyph)) {
             return 0;
         }
@@ -121,28 +121,28 @@ struct TempoPattern {
 
 // Dotted patterns precede undotted patterns so a match includes the dots.
 static const TempoPattern tempo_patterns[] = {
-    TempoPattern(u"\uECA5", 1.75 / 60.0, DurationType::V_QUARTER, 2), // double dotted 1/4
-    TempoPattern(u"\uECA5", 1.5 / 60.0, DurationType::V_QUARTER, 1),  // dotted 1/4
-    TempoPattern(u"\uECA5", 1.0 / 60.0, DurationType::V_QUARTER),     // 1/4
-    TempoPattern(u"\uECA3", 1.75 / 30.0, DurationType::V_HALF, 2),    // double dotted 1/2
-    TempoPattern(u"\uECA3", 1.5 / 30.0, DurationType::V_HALF, 1),     // dotted 1/2
-    TempoPattern(u"\uECA3", 1.0 / 30.0, DurationType::V_HALF),        // 1/2
-    TempoPattern(u"\uECA7", 1.75 / 120.0, DurationType::V_EIGHTH, 2), // double dotted 1/8
-    TempoPattern(u"\uECA7", 1.5 / 120.0, DurationType::V_EIGHTH, 1),  // dotted 1/8
-    TempoPattern(u"\uECA7", 1.0 / 120.0, DurationType::V_EIGHTH),     // 1/8
-    TempoPattern(u"\uECA2", 1.5 / 15.0, DurationType::V_WHOLE, 1),    // dotted whole
-    TempoPattern(u"\uECA2", 1.0 / 15.0, DurationType::V_WHOLE),       // whole
-    TempoPattern(u"\uECA9", 1.5 / 240.0, DurationType::V_16TH, 1),    // dotted 1/16
-    TempoPattern(u"\uECA9", 1.0 / 240.0, DurationType::V_16TH),       // 1/16
-    TempoPattern(u"\uECAB", 1.5 / 480.0, DurationType::V_32ND, 1),    // dotted 1/32
-    TempoPattern(u"\uECAB", 1.0 / 480.0, DurationType::V_32ND),       // 1/32
-    TempoPattern(u"\uECA1", 1.0 / 7.5, DurationType::V_BREVE),        // longa
-    TempoPattern(u"\uECA0", 1.0 / 7.5, DurationType::V_BREVE),        // double whole
-    TempoPattern(u"\uECAD", 1.0 / 960.0, DurationType::V_64TH),       // 1/64
-    TempoPattern(u"\uECAF", 1.0 / 1920.0, DurationType::V_128TH),     // 1/128
-    TempoPattern(u"\uECB1", 1.0 / 3840.0, DurationType::V_256TH),     // 1/256
-    TempoPattern(u"\uECB3", 1.0 / 7680.0, DurationType::V_512TH),     // 1/512
-    TempoPattern(u"\uECB5", 1.0 / 15360.0, DurationType::V_1024TH),   // 1/1024
+    TempoPattern("\uECA5", 1.75 / 60.0, DurationType::V_QUARTER, 2), // double dotted 1/4
+    TempoPattern("\uECA5", 1.5 / 60.0, DurationType::V_QUARTER, 1),  // dotted 1/4
+    TempoPattern("\uECA5", 1.0 / 60.0, DurationType::V_QUARTER),     // 1/4
+    TempoPattern("\uECA3", 1.75 / 30.0, DurationType::V_HALF, 2),    // double dotted 1/2
+    TempoPattern("\uECA3", 1.5 / 30.0, DurationType::V_HALF, 1),     // dotted 1/2
+    TempoPattern("\uECA3", 1.0 / 30.0, DurationType::V_HALF),        // 1/2
+    TempoPattern("\uECA7", 1.75 / 120.0, DurationType::V_EIGHTH, 2), // double dotted 1/8
+    TempoPattern("\uECA7", 1.5 / 120.0, DurationType::V_EIGHTH, 1),  // dotted 1/8
+    TempoPattern("\uECA7", 1.0 / 120.0, DurationType::V_EIGHTH),     // 1/8
+    TempoPattern("\uECA2", 1.5 / 15.0, DurationType::V_WHOLE, 1),    // dotted whole
+    TempoPattern("\uECA2", 1.0 / 15.0, DurationType::V_WHOLE),       // whole
+    TempoPattern("\uECA9", 1.5 / 240.0, DurationType::V_16TH, 1),    // dotted 1/16
+    TempoPattern("\uECA9", 1.0 / 240.0, DurationType::V_16TH),       // 1/16
+    TempoPattern("\uECAB", 1.5 / 480.0, DurationType::V_32ND, 1),    // dotted 1/32
+    TempoPattern("\uECAB", 1.0 / 480.0, DurationType::V_32ND),       // 1/32
+    TempoPattern("\uECA1", 1.0 / 7.5, DurationType::V_BREVE),        // longa
+    TempoPattern("\uECA0", 1.0 / 7.5, DurationType::V_BREVE),        // double whole
+    TempoPattern("\uECAD", 1.0 / 960.0, DurationType::V_64TH),       // 1/64
+    TempoPattern("\uECAF", 1.0 / 1920.0, DurationType::V_128TH),     // 1/128
+    TempoPattern("\uECB1", 1.0 / 3840.0, DurationType::V_256TH),     // 1/256
+    TempoPattern("\uECB3", 1.0 / 7680.0, DurationType::V_512TH),     // 1/512
+    TempoPattern("\uECB5", 1.0 / 15360.0, DurationType::V_1024TH),   // 1/1024
 };
 
 //---------------------------------------------------------
@@ -152,15 +152,15 @@ static const TempoPattern tempo_patterns[] = {
 //    set len to the match length and dur to the duration value
 //---------------------------------------------------------
 
-int TempoText::find_tempo_duration(std::u16string_view text, int &len, TDuration &dur) {
+int TempoText::find_tempo_duration(loia::StrView text, int &len, TDuration &dur) {
     len = 0;
     dur = TDuration();
     for (const auto &pattern : tempo_patterns) {
-        for (auto pos = text.find(pattern.glyph); pos != text.npos; pos = text.find(pattern.glyph, pos + pattern.glyph.size())) {
-            if (const size_t size = pattern.match(text.substr(pos))) {
+        for (auto pos = text.find(pattern.glyph); pos; pos = text.find(pattern.glyph, *pos + pattern.glyph.size())) {
+            if (const size_t size = pattern.match(text.substr(*pos))) {
                 len = static_cast<int>(size);
                 dur = pattern.duration;
-                return static_cast<int>(pos);
+                return static_cast<int>(*pos);
             }
         }
     }
@@ -177,35 +177,35 @@ TDuration TempoText::duration() const {
 }
 
 struct TempoMarkup {
-    std::u16string_view text;
+    loia::StrView text;
     TDuration duration;
 
-    TempoMarkup(std::u16string_view text, DurationType type, int dots = 0) : text(text), duration(type) { duration.set_dots(dots); }
+    TempoMarkup(loia::StrView text, DurationType type, int dots = 0) : text(text), duration(type) { duration.set_dots(dots); }
 };
 
 static const TempoMarkup tempo_markups[] = {
-    {u"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 2},
-    {u"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 1},
-    {u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-    {u"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 2},
-    {u"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 1},
-    {u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
-    {u"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 2},
-    {u"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 1},
-    {u"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
-    {u"<sym>metNoteWhole</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_WHOLE, 1},
-    {u"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
-    {u"<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_16TH, 1},
-    {u"<sym>metNote16thUp</sym>", DurationType::V_16TH},
-    {u"<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_32ND, 1},
-    {u"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
-    {u"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
-    {u"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
-    {u"<sym>metNote64thUp</sym>", DurationType::V_64TH},
-    {u"<sym>metNote128thUp</sym>", DurationType::V_128TH},
-    {u"<sym>metNote256thUp</sym>", DurationType::V_256TH},
-    {u"<sym>metNote512thUp</sym>", DurationType::V_512TH},
-    {u"<sym>metNote1024thUp</sym>", DurationType::V_1024TH},
+    {"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 2},
+    {"<sym>metNoteQuarterUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_QUARTER, 1},
+    {"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
+    {"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 2},
+    {"<sym>metNoteHalfUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_HALF, 1},
+    {"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
+    {"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 2},
+    {"<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_EIGHTH, 1},
+    {"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
+    {"<sym>metNoteWhole</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_WHOLE, 1},
+    {"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
+    {"<sym>metNote16thUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_16TH, 1},
+    {"<sym>metNote16thUp</sym>", DurationType::V_16TH},
+    {"<sym>metNote32ndUp</sym><sym>space</sym><sym>metAugmentationDot</sym>", DurationType::V_32ND, 1},
+    {"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
+    {"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
+    {"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
+    {"<sym>metNote64thUp</sym>", DurationType::V_64TH},
+    {"<sym>metNote128thUp</sym>", DurationType::V_128TH},
+    {"<sym>metNote256thUp</sym>", DurationType::V_256TH},
+    {"<sym>metNote512thUp</sym>", DurationType::V_512TH},
+    {"<sym>metNote1024thUp</sym>", DurationType::V_1024TH},
 };
 
 //---------------------------------------------------------
@@ -256,24 +256,24 @@ void TempoText::undo_change_property(Pid id, const PropertyValue &v, PropertyFla
 
 void TempoText::update_tempo() {
     String s = plain_text();
-    s.replace(u",", u".");
-    s.replace(u"<sym>space</sym>", u" ");
-    s.replace(u"≒", u"=");
-    s.replace(u"≈", u"=");
-    s.replace(u"~", u"=");
-    s.replace(u"ca.", u"");
-    s.replace(u"c.", u"");
-    s.replace(u"approx.", u"");
+    s.replace(",", ".");
+    s.replace("<sym>space</sym>", " ");
+    s.replace("≒", "=");
+    s.replace("≈", "=");
+    s.replace("~", "=");
+    s.replace("ca.", "");
+    s.replace("c.", "");
+    s.replace("approx.", "");
     const auto text = s.view();
     for (const TempoPattern &left : tempo_patterns) {
         const TempoPattern *relative_right = std::end(tempo_patterns);
-        for (auto pos = text.find(left.glyph); pos != text.npos; pos = text.find(left.glyph, pos + left.glyph.size())) {
-            const size_t length = left.match(text.substr(pos));
+        for (auto pos = text.find(left.glyph); pos; pos = text.find(left.glyph, *pos + left.glyph.size())) {
+            const size_t length = left.match(text.substr(*pos));
             if (length == 0) {
                 continue;
             }
-            auto right = muse::textscan::trim_ascii_start(text.substr(pos + length));
-            if (right.empty() || right.front() != u'=') {
+            auto right = muse::textscan::trim_ascii_start(text.substr(*pos + length));
+            if (right.empty() || right.front() != '=') {
                 continue;
             }
             right = muse::textscan::trim_ascii_start(right.substr(1));

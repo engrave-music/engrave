@@ -98,7 +98,7 @@ void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrum
         kit_component.staff_position = staff_position;
         String name = drumset->name(pitch);
         if (name.is_empty()) {
-            name = String(u"Percussion note");
+            name = String("Percussion note");
         }
         kit_component.name = name.to_loia_string();
 
@@ -657,7 +657,7 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec
     bool got_suffix{};
     for (const TextFragment &fragment : dynamic->fragment_list()) {
         const CharFormat &format = fragment.format;
-        if (format.font_family() == u"ScoreText") {
+        if (format.font_family() == "ScoreText") {
             if (got_suffix) {
                 // Can't encode a dynamic with multiple glyph sequences separated by text.
                 // Clear everything so a partial reading cannot be mistaken for a whole one.
@@ -701,10 +701,10 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
     bool saw_increase{};
     bool saw_decrease{};
     auto check_relative = [&](const String &value) {
-        if (value == u"piu" || value == u"più") {
+        if (value == "piu" || value == "più") {
             saw_increase = true;
         }
-        if (value == u"menos" || value == u"meno") {
+        if (value == "menos" || value == "meno") {
             saw_decrease = true;
         }
     };

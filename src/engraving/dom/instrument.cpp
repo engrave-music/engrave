@@ -131,8 +131,8 @@ void Instrument::clear_channels() {
 String Instrument::recognize_music_xml_id() const {
     // Return a MusicXML "Sound ID", which is essentially an instrument ID.
     // See https://github.com/w3c/musicxml/blob/gh-pages/schema/sounds.xml
-    static const String default_music_xml_id(u"keyboard.piano");
-    static const String default_music_xml_percussion_id(u"drum.group"); // our General MIDI Percussion
+    static const String default_music_xml_id("keyboard.piano");
+    static const String default_music_xml_percussion_id("drum.group"); // our General MIDI Percussion
 
     std::vector<String> name_list;
     name_list.reserve(3);
@@ -172,31 +172,31 @@ String Instrument::recognize_id() const {
 
     // In these cases, the best and/or most generic match is already known,
     // and we don't want to risk returning something else.
-    if (music_xml_id_ == u"drum.group") {
-        return u"percussion-synthesizer"; // General MIDI Percussion (most generic kit)
-    } else if (music_xml_id_ == u"drum.group.set") {
-        return u"drumset"; // Large Drum Kit (most generic drum kit)
-    } else if (music_xml_id_.starts_with(u"mdl.")) {
+    if (music_xml_id_ == "drum.group") {
+        return "percussion-synthesizer"; // General MIDI Percussion (most generic kit)
+    } else if (music_xml_id_ == "drum.group.set") {
+        return "drumset"; // Large Drum Kit (most generic drum kit)
+    } else if (music_xml_id_.starts_with("mdl.")) {
         // Use fixed mapping for MDL1 instruments to ensure we get the
         // marching versions (e.g. "marching-snare" and not "snare-drum").
         // See https://github.com/musescore/mdl/blob/master/resources/instruments/mdl_1_3_0.xml
-        if (music_xml_id_ == u"mdl.drum.snare-drum") {
-            return u"marching-snare";
-        } else if (music_xml_id_ == u"mdl.drum.tenor-drum") {
-            return u"marching-tenor-drums";
-        } else if (music_xml_id_ == u"mdl.drum.bass-drum") {
-            return u"marching-bass-drums";
-        } else if (music_xml_id_ == u"mdl.metal.cymbal.crash") {
-            return u"marching-cymbals";
-        } else if (music_xml_id_ == u"mdl.drum.group.set") {
-            return u"drumset";
+        if (music_xml_id_ == "mdl.drum.snare-drum") {
+            return "marching-snare";
+        } else if (music_xml_id_ == "mdl.drum.tenor-drum") {
+            return "marching-tenor-drums";
+        } else if (music_xml_id_ == "mdl.drum.bass-drum") {
+            return "marching-bass-drums";
+        } else if (music_xml_id_ == "mdl.metal.cymbal.crash") {
+            return "marching-cymbals";
+        } else if (music_xml_id_ == "mdl.drum.group.set") {
+            return "drumset";
         }
     }
 
     // Several instruments have MusicXML ID "strings.group". Let's use the
     // value of controller 32 of the "arco" channel to distinguish them.
-    const String arco = String(u"arco");
-    const bool group_hack = music_xml_id_ == String(u"strings.group");
+    const String arco = String("arco");
+    const bool group_hack = music_xml_id_ == String("strings.group");
     const int idxref = channel_idx(arco);
     const int val32ref = (idxref < 0) ? -1 : channel(idxref)->bank();
 
@@ -248,9 +248,9 @@ String Instrument::recognize_id() const {
         return fallback;
     }
 
-    return use_drumset_ ? u"percussion-synthesizer" // General MIDI Percussion (most generic kit)
+    return use_drumset_ ? "percussion-synthesizer" // General MIDI Percussion (most generic kit)
                           :
-                          u"piano";
+                          "piano";
 }
 
 int Instrument::recognize_midi_program() const {
@@ -292,7 +292,7 @@ InstrChannel::InstrChannel() {
     for (int i = 0; i < int(A::INIT_COUNT); ++i) {
         init_.push_back(MidiCoreEvent());
     }
-    synti_ = u"Fluid"; // default synthesizer
+    synti_ = "Fluid"; // default synthesizer
     channel_ = -1;
     program_ = -1;
     bank_ = 0;
@@ -645,13 +645,13 @@ void Instrument::switch_expressive(MasterScore *score, Synthesizer *synth, bool 
 
 bool Instrument::is_vocal_instrument() const {
     String instrument_family = family();
-    return instrument_family == u"voices" || instrument_family == u"voice-groups";
+    return instrument_family == "voices" || instrument_family == "voice-groups";
 }
 
 bool Instrument::is_normally_multi_stave_instrument() const {
     String instrument_family = family();
-    return instrument_family == u"keyboards" || instrument_family == u"organs" || instrument_family == u"keyboard-percussion" ||
-           instrument_family == u"harps" || instrument_family == u"accordions";
+    return instrument_family == "keyboards" || instrument_family == "organs" || instrument_family == "keyboard-percussion" ||
+           instrument_family == "harps" || instrument_family == "accordions";
 }
 
 GlissandoStyle Instrument::glissando_style() const { return glissando_style_; }
@@ -715,7 +715,7 @@ bool Instrument::operator!=(const Instrument &i) const { return !(*this == i); }
 bool Instrument::is_different_instrument(const Instrument &i) const { return this->operator!=(i); }
 
 String Instrument::family() const {
-    static const String no_family = u"-";
+    static const String no_family = "-";
 
     if (family_cache_.empty()) {
         auto search = search_template_index_for_id(id_);
@@ -731,7 +731,7 @@ String Instrument::family() const {
 }
 
 String Instrument::group() const {
-    static const String no_group = u"-";
+    static const String no_group = "-";
 
     if (group_cache_.empty()) {
         auto search = search_template_index_for_id(id_);
@@ -971,7 +971,7 @@ InstrChannel *Instrument::playback_channel(int idx, MasterScore *score) { return
 //---------------------------------------------------------
 
 bool Instrument::get_single_note_dynamics_from_template() const {
-    String template_name = track_name().to_lower().replace(u" ", u"-").replace(u"♭", u"b");
+    String template_name = track_name().to_lower().replace(" ", "-").replace("♭", "b");
     const InstrumentTemplate *tp = search_template(template_name);
     if (tp) {
         return tp->single_note_dynamics;

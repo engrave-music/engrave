@@ -983,7 +983,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     String dynamic_text = mnx_dynamic.prefix ? String::from_utf8(*mnx_dynamic.prefix) : String();
     auto append_glyph = [&](loia::StrView glyph_name) {
         if (!glyph_name.empty()) {
-            dynamic_text += u"<sym>" + String::from_utf8(glyph_name) + u"</sym>";
+            dynamic_text += "<sym>" + String::from_utf8(glyph_name) + "</sym>";
         }
     };
     // Prefer glyphs over value. MNX can now spell out every dynamic MuseScore has a type for,
@@ -992,14 +992,14 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     // the value. Only when they are absent do we spell the dynamic out ourselves.
     if (mnx_dynamic.glyphs && !mnx_dynamic.glyphs->empty()) {
         if (!dynamic_text.empty()) {
-            dynamic_text += u" ";
+            dynamic_text += " ";
         }
         for (const auto &glyph : *mnx_dynamic.glyphs) {
             append_glyph(glyph);
         }
     } else if (mnx_dynamic.value || residual_value) {
         if (!dynamic_text.empty()) {
-            dynamic_text += u" ";
+            dynamic_text += " ";
         }
         auto append_value_glyphs = [&](loia::Optional<model::DynamicValue> val) {
             if (val) {
@@ -1023,7 +1023,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
 
     if (mnx_dynamic.suffix) {
         if (!dynamic_text.empty()) {
-            dynamic_text += u" ";
+            dynamic_text += " ";
         }
         dynamic_text += String::from_utf8(*mnx_dynamic.suffix);
     }

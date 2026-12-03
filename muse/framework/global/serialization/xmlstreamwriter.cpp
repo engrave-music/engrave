@@ -23,9 +23,9 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
-#include <utf8.h>
 
 #include "global/io/writebudget.h"
 #include "global/log.h"
@@ -35,9 +35,10 @@ using namespace std::literals;
 using namespace muse;
 
 namespace {
-size_t utf16_chunk_size(std::u16string_view text) {
-    size_t count = loia::min<size_t>(text.size(), 4096);
-    if (count < text.size() && text[count] >= 0xdc00 && text[count] <= 0xdfff) --count;
+size_t utf8_chunk_size(loia::StrView text) {
+    if (text.size() <= 4096) return text.size();
+    size_t count = 4096;
+    while (count > 4093 && (static_cast<unsigned char>(text[count]) & 0xc0) == 0x80) --count;
     return count;
 }
 } // namespace
@@ -89,11 +90,13 @@ std::string XmlStreamWriter::escape_code_point(const char32_t c) {
             if ((c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D)) {
                 return std::string();
             }
-            return utf8::utf32to8(std::u32string_view(&c, 1));
+            char bytes[4];
+            const auto count = loia::utf8::encode(loia::utf8::is_scalar(c) ? c : U'\uFFFD', bytes);
+            return std::string(bytes, count);
     }
 }
 
-std::string XmlStreamWriter::escape_string(const std::string_view str, bool compact) {
+std::string XmlStreamWriter::escape_string(const loia::StrView str, bool compact) {
     // XML escaping can expand one input byte to six output bytes. Account for
     // that temporary before constructing it, and poll inside a large value.
     auto *budget = io::active_write_budget;
@@ -102,31 +105,33 @@ std::string XmlStreamWriter::escape_string(const std::string_view str, bool comp
         const auto amount = str.size() > max / 6 ? max : static_cast<std::uint64_t>(str.size()) * 6;
         if (!budget->charge(amount)) throw io::WriteBudgetStop{};
     }
-    std::string escaped{};
-    auto it = str.begin();
-    auto next_poll = it;
-    while (it != str.end()) {
-        if (it >= next_poll) {
+    std::string escaped;
+    size_t next_poll = 0;
+    for (size_t pos = 0; pos < str.size();) {
+        if (pos >= next_poll) {
             if (budget && !budget->poll()) throw io::WriteBudgetStop{};
-            next_poll = it + loia::min<std::ptrdiff_t>(4093, str.end() - it);
+            next_poll = pos + 4093;
         }
-        const char32_t c = utf8::next(it, str.end());
-        if (compact && c >= U' ' && c < 0x80 && c != U'<' && c != U'>' && c != U'&' && c != U'"')
+        const auto step = loia::utf8::decode_next(str, pos);
+        const char32_t c = step.cp;
+        if (step.valid && step.len > 1) {
+            escaped.append(str.data() + pos, step.len);
+        } else if (compact && c >= U' ' && c < 0x80 && c != U'<' && c != U'>' && c != U'&' && c != U'"') {
             escaped.push_back(static_cast<char>(c));
-        else
+        } else {
             escaped += escape_code_point(c);
+        }
+        pos += step.len;
     }
 
     return escaped;
 }
 
-void XmlStreamWriter::write_escaped(std::string_view value) {
+void XmlStreamWriter::write_escaped(loia::StrView value) {
     const bool compact = !impl_->indent;
     if (const auto *budget = io::active_write_budget; budget && budget->archive_entry) {
         while (value.size() > 4096) {
-            std::size_t length = 4096;
-            // Keep a multibyte code point in the next chunk if it straddles the boundary.
-            while (length > 4093 && (static_cast<unsigned char>(value[length]) & 0xc0) == 0x80) --length;
+            const size_t length = utf8_chunk_size(value);
             impl_->stream << escape_string(value.substr(0, length), compact);
             value.remove_prefix(length);
         }
@@ -146,24 +151,12 @@ void XmlStreamWriter::write_value(const Value &v) {
         case 5: impl_->stream << int64_t{loia::get<signed long long>(v)}; break;
         case 6: impl_->stream << uint64_t{loia::get<unsigned long long>(v)}; break;
         case 7: impl_->stream << loia::get<double>(v); break;
-        case 8: write_escaped(AsciiStringView(loia::get<const char *>(v))); break;
+        case 8: write_escaped(loia::get<const char *>(v)); break;
         case 9: write_escaped(loia::get<std::string_view>(v)); break;
         case 10: {
             const auto &value = loia::get<String>(v);
-            if (const auto *budget = io::active_write_budget; budget && budget->archive_entry && value.size() > 4096) {
-                auto text = value.view();
-                std::string utf8;
-                while (!text.empty()) {
-                    impl_->stream.require_entry_space(text.size());
-                    const auto count = utf16_chunk_size(text);
-                    utf8.clear();
-                    UtfCodec::utf16to8(text.substr(0, count), utf8);
-                    write_escaped(utf8);
-                    text.remove_prefix(count);
-                }
-            } else {
-                write_escaped(value.to_std_string());
-            }
+            if (value.size() > 4096) impl_->stream.require_entry_space(value.size());
+            write_escaped(value.view());
             break;
         }
         default:
@@ -267,8 +260,7 @@ void XmlStreamWriter::element_string_raw(const String &name_with_attributes, con
     }
 }
 
-void XmlStreamWriter::element_text_raw(const String &name, std::u16string_view body, bool line_breaks) {
-    // Every code unit contributes at least one UTF-8 byte after control replacement.
+void XmlStreamWriter::element_text_raw(const String &name, loia::StrView body, bool line_breaks) {
     impl_->stream.require_entry_space(body.size());
     impl_->put_level();
     impl_->stream << '<' << name;
@@ -277,21 +269,18 @@ void XmlStreamWriter::element_text_raw(const String &name, std::u16string_view b
         return;
     }
     impl_->stream << '>';
-    std::u16string chunk;
-    std::string utf8;
+    loia::String chunk;
     while (!body.empty()) {
         impl_->stream.require_entry_space(body.size());
-        const auto count = utf16_chunk_size(body);
+        const size_t count = utf8_chunk_size(body);
         chunk.clear();
-        for (char16_t ch : body.substr(0, count)) {
-            if (line_breaks && ch == u'\n')
-                chunk += u"<br/>";
+        for (char ch : body.substr(0, count)) {
+            if (line_breaks && ch == '\n')
+                chunk += "<br/>";
             else
-                chunk += ch < 0x20 && ch != u'\t' && ch != u'\n' && ch != u'\r' ? u'?' : ch;
+                chunk.push_back(static_cast<unsigned char>(ch) < 0x20 && ch != '\t' && ch != '\n' && ch != '\r' ? '?' : ch);
         }
-        utf8.clear();
-        UtfCodec::utf16to8(chunk, utf8);
-        impl_->stream << std::string_view(utf8);
+        impl_->stream << chunk.view();
         body.remove_prefix(count);
     }
     impl_->stream << "</" << name << ">\n";

@@ -555,22 +555,22 @@ void HarmonyLayout::kern_characters(const Harmony *item, const String &text, Har
     // Blank strings will apply the kerning no matter the following character
     // TODO - move this information to the XML file
     static const muse::FlatMap<loia::Pair<String, String>, double> kerned_characters{
-        {{u"A", u"\uE870"}, -0.4},      // dim
-        {{u"A", u"\uE871"}, -0.3},      // half-dim
-        {{u"\uE873", u"\uE870"}, -0.4}, // triangle - dim
-        {{u"\uE873", u"\uE871"}, -0.3}, // triangle - half-dim
-        {{u"A", u"/"}, 0.1},
+        {{"A", "\uE870"}, -0.4},      // dim
+        {{"A", "\uE871"}, -0.3},      // half-dim
+        {{"\uE873", "\uE870"}, -0.4}, // triangle - dim
+        {{"\uE873", "\uE871"}, -0.3}, // triangle - half-dim
+        {{"A", "/"}, 0.1},
 
-        {{u"A", u"\uE18E"}, -0.15},      // dim JAZZ
-        {{u"A", u"\uE18F"}, -0.15},      // half-dim JAZZ
-        {{u"\uE18A", u"\uE18E"}, -0.15}, // triangle - dim JAZZ
-        {{u"\uE18A", u"\uE18F"}, -0.15}, // triangle - half-dim JAZZ
+        {{"A", "\uE18E"}, -0.15},      // dim JAZZ
+        {{"A", "\uE18F"}, -0.15},      // half-dim JAZZ
+        {{"\uE18A", "\uE18E"}, -0.15}, // triangle - dim JAZZ
+        {{"\uE18A", "\uE18F"}, -0.15}, // triangle - half-dim JAZZ
 
-        {{u"\u266D", u""}, -0.15},  // b JAZZ
-        {{u"\u266E", u""}, -0.15},  // natural JAZZ
-        {{u"\u266F", u""}, -0.15},  // # JAZZ
-        {{u"\u1D12A", u""}, -0.15}, // ## JAZZ
-        {{u"\u1D12B", u""}, -0.15}, // bb JAZZ
+        {{"\u266D", ""}, -0.15},  // b JAZZ
+        {{"\u266E", ""}, -0.15},  // natural JAZZ
+        {{"\u266F", ""}, -0.15},  // # JAZZ
+        {{"\u1D12A", ""}, -0.15}, // ## JAZZ
+        {{"\u1D12B", ""}, -0.15}, // bb JAZZ
     };
 
     HarmonyRenderItem *prev_seg = harmony_ctx.render_item_list.back();

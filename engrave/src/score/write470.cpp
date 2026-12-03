@@ -736,7 +736,7 @@ void strip_neutral_masks(pugi::xml_node node, const Score &score) {
 
 void write_name(pugi::xml_node instrument, pugi::xml_node before, const char *tag, String name, int pos) {
     if (name.empty()) return;
-    name.replace(u"\n", u"<br/>");
+    name.replace("\n", "<br/>");
     const loia::String value = name.to_loia_string();
     auto legacy = instrument.insert_child_before(tag, before);
     if (pos) legacy.append_attribute("pos") = pos;
@@ -1447,7 +1447,7 @@ Result<ExportOutput> export_score(const music::EngineContext &context, const mus
         output.open(muse::io::IODevice::WRITE_ONLY);
         MscWriter::Params params;
         params.device = &output;
-        params.main_file_name = u"score.mscx";
+        params.main_file_name = "score.mscx";
         MscWriter archive(params);
         if (!archive.open()) throw std::runtime_error("could not open 4.70 archive writer");
         archive.write_score_file(xml_data);

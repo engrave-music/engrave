@@ -42,7 +42,7 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
 
-static const String playback_events_rendering_dir(u"playback/playbackeventsrenderer_data/");
+static const String playback_events_rendering_dir("playback/playbackeventsrenderer_data/");
 static constexpr duration_t quarter_note_duration = 500000;                               // duration in microseconds for 4/4 120BPM
 static constexpr duration_t quaver_note_duration = ::quarter_note_duration / 2;           // duration in microseconds for 4/4 120BPM
 static constexpr duration_t semi_quaver_note_duration = ::quaver_note_duration / 2;       // duration in microseconds for 4/4 120BPM
@@ -118,7 +118,7 @@ protected:
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_TenutoAccent) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_tenuto_accent/tenuto_accent.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tenuto_accent/tenuto_accent.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -167,7 +167,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_TenutoAccent) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_NoArticulations) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_no_articulations/no_articulations.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_no_articulations/no_articulations.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -215,7 +215,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_NoArticulations) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Modern) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_trill_default_tempo/single_note_trill_default_tempo.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_trill_default_tempo/single_note_trill_default_tempo.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -272,7 +272,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Modern) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Unexpandable_Trill) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_unexpandable_trill/single_note_unexpandable_trill.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_unexpandable_trill/single_note_unexpandable_trill.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -309,7 +309,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Unexpandable_Trill) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Baroque) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_trill_baroque/single_note_trill_baroque.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_trill_baroque/single_note_trill_baroque.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -377,7 +377,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Baroque) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Regular) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_regular_turn/single_note_regular_turn.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_regular_turn/single_note_regular_turn.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -443,7 +443,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Regular) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_inverted_turn/single_note_inverted_turn.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_inverted_turn/single_note_inverted_turn.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -511,7 +511,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted_Slash_Variation) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       u"single_note_inverted_turn_slash_variation/single_note_inverted_turn_slash_variation.mscx");
+                                       "single_note_inverted_turn_slash_variation/single_note_inverted_turn_slash_variation.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -577,7 +577,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted_Slash_Vari
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Upper_Mordent) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_upper_mordent/single_note_upper_mordent.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_upper_mordent/single_note_upper_mordent.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -640,7 +640,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Upper_Mordent) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Lower_Mordent) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_lower_mordent/single_note_lower_mordent.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_lower_mordent/single_note_lower_mordent.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -703,7 +703,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Lower_Mordent) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Glissando) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"two_notes_discrete_glissando/two_notes_discrete_glissando.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "two_notes_discrete_glissando/two_notes_discrete_glissando.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -767,7 +767,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Glissando) {
 TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Continuous_Glissando) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"two_notes_continuous_glissando/two_notes_continuous_glissando.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "two_notes_continuous_glissando/two_notes_continuous_glissando.mscx");
 
     ASSERT_TRUE(score);
     ASSERT_EQ(score->repeat_list().size(), 2);
@@ -859,7 +859,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Continuous_Glissando) {
 TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Glissando_NoPlay) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       u"two_notes_continuous_glissando_no_play/two_notes_continuous_glissando_no_play.mscx");
+                                       "two_notes_continuous_glissando_no_play/two_notes_continuous_glissando_no_play.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -923,7 +923,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Glissando_NoPlay) {
 TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Harp_Glissando) {
     // [GIVEN]
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"TwoNotes_Discrete_Harp_Glissando/TwoNotes_Discrete_Harp_Glissando.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "TwoNotes_Discrete_Harp_Glissando/TwoNotes_Discrete_Harp_Glissando.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1034,7 +1034,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Harp_Glissando) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Glissando_on_tied_notes) {
     // [GIVEN]
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"glissando_on_tied_notes/glissando_on_tied_notes.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "glissando_on_tied_notes/glissando_on_tied_notes.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
     default_profile_->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
@@ -1160,7 +1160,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Glissando_on_tied_notes) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Acciaccatura) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_acciaccatura/single_note_acciaccatura.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_acciaccatura/single_note_acciaccatura.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1229,7 +1229,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Acciaccatura) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AcciaccaturaChord) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_acciaccatura_chord/single_note_acciaccatura_chord.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_acciaccatura_chord/single_note_acciaccatura_chord.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1299,7 +1299,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AcciaccaturaChord) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAcciaccatura) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_multi_acciaccatura/single_note_multi_acciaccatura.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_multi_acciaccatura/single_note_multi_acciaccatura.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1369,7 +1369,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAcciaccatura) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, GraceNoteWithTiedNotes) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"grace_note_with_tied_notes/grace_note_with_tied_notes.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "grace_note_with_tied_notes/grace_note_with_tied_notes.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1445,7 +1445,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, GraceNoteWithTiedNotes) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Appoggiatura_Post) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1510,7 +1510,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Appoggiatura_Post) {
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AppoggiaturaChord_Post) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       u"single_note_appoggiatura_chord_post/single_note_appoggiatura_chord_post.mscx");
+                                       "single_note_appoggiatura_chord_post/single_note_appoggiatura_chord_post.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1580,7 +1580,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AppoggiaturaChord_Post) 
 TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAppoggiatura_Post) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       u"single_note_multi_appoggiatura_post/single_note_multi_appoggiatura_post.mscx");
+                                       "single_note_multi_appoggiatura_post/single_note_multi_appoggiatura_post.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1652,7 +1652,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAppoggiatura_Post) 
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio/chord_arpeggio.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio/chord_arpeggio.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1720,7 +1720,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Grace) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_grace/chord_arpeggio_grace.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_grace/chord_arpeggio_grace.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1765,7 +1765,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Grace) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_up/chord_arpeggio_up.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_up/chord_arpeggio_up.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1836,7 +1836,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up) {
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up_TiedNotes) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_with_tied_notes/chord_arpeggio_with_tied_notes.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_with_tied_notes/chord_arpeggio_with_tied_notes.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1906,7 +1906,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up_TiedNotes) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Down) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_down/chord_arpeggio_down.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_down/chord_arpeggio_down.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -1975,7 +1975,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Down) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Down) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_straight_down/chord_arpeggio_straight_down.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_straight_down/chord_arpeggio_straight_down.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2044,7 +2044,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Down) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Up) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_straight_up/chord_arpeggio_straight_up.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_straight_up/chord_arpeggio_straight_up.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2114,7 +2114,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Up) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Bracket) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"chord_arpeggio_bracket/chord_arpeggio_bracket.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_bracket/chord_arpeggio_bracket.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2172,7 +2172,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Bracket) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"partially_tied_arpeggio.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partially_tied_arpeggio.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
@@ -2246,7 +2246,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_tremolo/single_note_tremolo.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo/single_note_tremolo.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2305,7 +2305,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo) {
 TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
@@ -2383,7 +2383,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote) {
 TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote_PlaybackDisabled) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Find the chord with tremolo and disable tremolo playback
@@ -2452,7 +2452,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote_Play
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"single_chord_tremolo/single_chord_tremolo.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_chord_tremolo/single_chord_tremolo.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2517,7 +2517,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo) {
 TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo_TiedNotes) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
     Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + u"single_chord_tremolo_tied_notes/single_chord_tremolo_tied_notes.mscx");
+        ScoreRW::read_score(::playback_events_rendering_dir + "single_chord_tremolo_tied_notes/single_chord_tremolo_tied_notes.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
     auto sustained_pattern = dummy_pattern_;
@@ -2609,7 +2609,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo_TiedNotes) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedTremolo) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"partially_tied_tremolo.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partially_tied_tremolo.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
@@ -2717,7 +2717,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedTremolo) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Two_Chords_Tremolo) {
     // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"two_chords_tremolo/two_chords_tremolo.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "two_chords_tremolo/two_chords_tremolo.mscx");
 
     Measure *first_measure = score->first_measure();
     ASSERT_TRUE(first_measure);
@@ -2785,7 +2785,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Two_Chords_Tremolo) {
  * https://github.com/musescore/MuseScore/issues/21289
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Pauses) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"pauses/pauses.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "pauses/pauses.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
     default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
@@ -2870,7 +2870,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Pauses) {
  *  https://github.com/musescore/MuseScore/issues/27661
  */
 TEST_F(EngravingPlaybackEventsRendererTests, TiedNotesAndRepeats) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"tied_notes_and_repeats.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "tied_notes_and_repeats.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
@@ -2975,7 +2975,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TiedNotesAndRepeats) {
  * @details Checks whether we correctly calculate the duration of partially tied notes
  */
 TEST_F(EngravingPlaybackEventsRendererTests, PartialTie) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"partial_tie.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partial_tie.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
     default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
@@ -3084,7 +3084,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartialTie) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, TrillLine_TiedNotes) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"trill_line_on_tied_notes.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "trill_line_on_tied_notes.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
     default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
@@ -3179,7 +3179,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TrillLine_TiedNotes) {
  */
 TEST_F(EngravingPlaybackEventsRendererTests, Trill_TiedNotes) {
     // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"trill_on_tied_notes.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "trill_on_tied_notes.mscx");
 
     ASSERT_TRUE(score);
     ASSERT_EQ(score->repeat_list().size(), 2);
@@ -3276,7 +3276,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Trill_TiedNotes) {
 }
 
 TEST_F(EngravingPlaybackEventsRendererTests, CountIn) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"count_in.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "count_in.mscx");
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
@@ -3416,7 +3416,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, CountIn) {
 
 TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
     // [GIVEN] Score with LV & Damp techniques
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + u"handbells_let_vibrate.mscx");
+    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "handbells_let_vibrate.mscx");
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 1);
 

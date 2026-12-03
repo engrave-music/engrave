@@ -156,9 +156,9 @@ TextLine::TextLine(DummyParentOr<EngravingItem> parent, bool system) : TextLineB
 
     init_style();
 
-    set_begin_text(u"");
-    set_continue_text(u"");
-    set_end_text(u"");
+    set_begin_text("");
+    set_continue_text("");
+    set_end_text("");
     set_begin_text_offset(PointF(0, 0));
     set_continue_text_offset(PointF(0, 0));
     set_end_text_offset(PointF(0, 0));

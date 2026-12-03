@@ -200,7 +200,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
                 return invalid_input("Embedded score images are not yet supported by the native backend");
         }
         if (scan.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MusicXML");
-        if (iex::musicxml::import_music_xmlfrom_buffer(project->master_score(), u"input.musicxml", data, context.music_xml()) !=
+        if (iex::musicxml::import_music_xmlfrom_buffer(project->master_score(), "input.musicxml", data, context.music_xml()) !=
             engraving::Err::NO_ERROR)
             return invalid_input("MusicXML import failed");
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
@@ -231,7 +231,7 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
 engrave::Result<engraving::MscMemoryArchive> capture_memory_snapshot(const ScoreProject &project) {
     engraving::MscMemoryArchive archive;
     engraving::MscWriter::Params params;
-    params.main_file_name = u"score.mscx";
+    params.main_file_name = "score.mscx";
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscWriter writer(params);
@@ -250,7 +250,7 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
-    params.main_file_name = u"score.mscx";
+    params.main_file_name = "score.mscx";
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscReader reader(params);
@@ -303,7 +303,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
     } else if (format == "mscz") {
         engraving::MscWriter::Params params;
         params.device = &buffer;
-        params.main_file_name = u"score.mscx";
+        params.main_file_name = "score.mscx";
         params.compress = options.compress;
         engraving::MscWriter writer(params);
         check(writer.open());

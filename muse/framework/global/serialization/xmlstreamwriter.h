@@ -60,6 +60,9 @@ struct XmlStreamWriter {
 
     void start_element(const std::string_view &name, const Attributes &attrs = {});
     void start_element(const String &name, const Attributes &attrs = {});
+
+    void start_element(const char *name, const Attributes &attrs = {}) { start_element(std::string_view(name), attrs); }
+
     void end_element();
 
     void element(const std::string_view &name, const Attributes &attrs = {});               // <element attr="value" />
@@ -69,17 +72,17 @@ struct XmlStreamWriter {
     void comment(const String &text);
 
     static std::string escape_code_point(char32_t);
-    static std::string escape_string(std::string_view, bool compact = false);
+    static std::string escape_string(loia::StrView, bool compact = false);
 
 protected:
     void start_element_raw(const String &name);
     void element_raw(const String &name_with_attributes, const Value &body);
     void element_string_raw(const String &name_with_attributes, const String &body);
-    void element_text_raw(const String &name, std::u16string_view body, bool line_breaks);
+    void element_text_raw(const String &name, loia::StrView body, bool line_breaks);
 
 private:
 
-    void write_escaped(std::string_view value);
+    void write_escaped(loia::StrView value);
     void write_value(const Value &v);
 
     struct Impl;

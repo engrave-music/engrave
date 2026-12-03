@@ -182,16 +182,16 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     const MStyle &style = ctx.conf().style();
 
     String number_string = (item->number_type() == TupletNumberType::SHOW_NUMBER) ?
-                               String(u"%1").arg(item->ratio().numerator()) :
-                               String(u"%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
+                               String("%1").arg(item->ratio().numerator()) :
+                               String("%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
     if (style.style_b(Sid::TUPLET_USE_SYMBOLS)) {
         String smufl_num;
         for (const muse::CodePointStep step : number_string.codepoints()) {
-            smufl_num.append(u"<sym>tuplet");
+            smufl_num.append("<sym>tuplet");
             smufl_num.append(Char(step.cp));
-            smufl_num.append(u"</sym>");
+            smufl_num.append("</sym>");
         }
-        smufl_num.replace(String(u":"), String(u"Colon"));
+        smufl_num.replace(String(":"), String("Colon"));
         item->number()->set_xml_text(smufl_num);
     } else {
         item->number()->set_xml_text(number_string);

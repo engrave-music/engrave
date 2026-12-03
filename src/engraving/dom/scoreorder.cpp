@@ -34,8 +34,8 @@
 using namespace mu;
 
 namespace mu::engraving {
-static const String soloists_id(u"<soloists>");
-static const String unsorted_id(u"<unsorted>");
+static const String soloists_id("<soloists>");
+static const String unsorted_id("<unsorted>");
 
 //---------------------------------------------------------
 //   clone
@@ -190,7 +190,7 @@ bool ScoreOrder::is_valid() const { return !id.empty(); }
 //   isCustom
 //---------------------------------------------------------
 
-bool ScoreOrder::is_custom() const { return id == String(u"custom"); }
+bool ScoreOrder::is_custom() const { return id == String("custom"); }
 
 //---------------------------------------------------------
 //   getName
@@ -206,17 +206,17 @@ TranslatableString ScoreOrder::get_name() const {
 
 String ScoreOrder::get_family_name(const InstrumentTemplate *instr_template, bool soloist) const {
     if (!instr_template) {
-        return String(u"<unsorted>");
+        return String("<unsorted>");
     }
 
     if (soloist) {
-        return String(u"<soloists>");
+        return String("<soloists>");
     } else if (muse::contains(instrument_map, instr_template->id)) {
         return instrument_map.at(instr_template->id).id;
     } else if (instr_template->family) {
         return instr_template->family->id;
     }
-    return String(u"<unsorted>");
+    return String("<unsorted>");
 }
 
 //---------------------------------------------------------
@@ -240,7 +240,7 @@ ScoreGroup ScoreOrder::new_unsorted_group(const String group, const String secti
 //---------------------------------------------------------
 
 ScoreGroup ScoreOrder::get_group(const String family, const String instrument_group) const {
-    static const String unsorted_value = String(u"<unsorted>");
+    static const String unsorted_value = String("<unsorted>");
 
     ScoreGroup unsorted_score_group;
     for (const ScoreGroup &sg : groups) {
@@ -270,8 +270,8 @@ ScoreGroup ScoreOrder::get_group(const String family, const String instrument_gr
 //---------------------------------------------------------
 
 int ScoreOrder::instrument_sorting_index(const String &instrument_id, bool is_soloist) const {
-    static const String soloists_group(u"<soloists>");
-    static const String unsorted_group(u"<unsorted>");
+    static const String soloists_group("<soloists>");
+    static const String unsorted_group("<unsorted>");
 
     enum class Priority : unsigned char { UNDEFINED, UNSORTED, UNSORTED_GROUP, FAMILY, SOLOIST };
 
@@ -519,7 +519,7 @@ void ScoreOrder::write(XmlWriter &xml) const {
         xml.end_element();
     }
 
-    String section{u""};
+    String section{""};
     for (const ScoreGroup &sg : groups) {
         if (sg.section != section) {
             if (!section.is_empty()) {

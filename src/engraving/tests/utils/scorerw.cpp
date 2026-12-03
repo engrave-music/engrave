@@ -75,7 +75,7 @@ Err load_mscz_or_mscx(MasterScore *score, loia::StrView path) {
 } // namespace
 
 MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, ImportFunc import_func) {
-    const loia::String path = (is_absolute_path ? name : root_path() + u"/" + name).to_loia_string();
+    const loia::String path = (is_absolute_path ? name : root_path() + "/" + name).to_loia_string();
     MasterScore *score = new MasterScore(services(), DefaultStyle::base_style());
     score->set_file_path(path);
     const auto suffix = suffix_lower(path);

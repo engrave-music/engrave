@@ -49,9 +49,9 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
             break;
         }
     }
-    String s = u"A";
-    String s1 = before ? before->xml_text() : u"";
-    String s2 = after ? after->xml_text() : u"";
+    String s = "A";
+    String s1 = before ? before->xml_text() : "";
+    String s2 = after ? after->xml_text() : "";
     if (s1.is_empty()) {
         return s;
     }
@@ -68,10 +68,10 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
                 const Char ch1(s1.decode_at(step0.len).cp);
                 s = String(ch0) + Char::from_ascii(ch1.to_ascii() + 1); // BB, BC, CC
             } else {
-                s = s1 + u'1'; // B, B1, C
+                s = s1 + '1'; // B, B1, C
             }
         } else {
-            s = s1 + u'A'; // 2, 2A, 3
+            s = s1 + 'A'; // 2, 2A, 3
         }
     }
     return s;
@@ -87,7 +87,7 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
 
 String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current) {
     String previous_text = previous->xml_text();
-    String fallback = current ? current->xml_text() : previous_text + u"'";
+    String fallback = current ? current->xml_text() : previous_text + "'";
 
     const size_t cp_count = previous_text.codepoint_count();
     const auto step0 = previous_text.decode_at(0);
@@ -96,9 +96,9 @@ String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous
     if (cp_count == 1 && ch0.is_letter()) {
         // single letter sequence
         if (previous_text == "Z") {
-            return u"AA";
+            return "AA";
         } else if (previous_text == "z") {
-            return u"aa";
+            return "aa";
         } else {
             return String(Char::from_ascii(ch0.to_ascii() + 1));
         }

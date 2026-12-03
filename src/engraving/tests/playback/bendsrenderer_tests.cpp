@@ -47,7 +47,7 @@ static constexpr track_idx_t dives_track = staff2track(2);
 struct EngravingBendsRendererTests : ::testing::Test {
 protected:
     static void SetUpTestSuite() {
-        s_score = ScoreRW::read_score(u"playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx");
+        s_score = ScoreRW::read_score("playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx");
 
         ASSERT_TRUE(s_score);
         ASSERT_EQ(s_score->parts().size(), 2);

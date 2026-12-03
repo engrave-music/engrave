@@ -1797,12 +1797,12 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     ldata->sym_id = item->sym_id();
     String name = String::from_ascii(SymNames::name_for_sym_id(item->sym_id()).ascii());
     if (item->place_above()) {
-        if (name.ends_with(u"Below")) {
-            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + u"Above");
+        if (name.ends_with("Below")) {
+            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + "Above");
         }
     } else {
-        if (name.ends_with(u"Above")) {
-            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + u"Below");
+        if (name.ends_with("Above")) {
+            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + "Below");
         }
     }
 
@@ -3510,7 +3510,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
                 }
                 if (place_in_series % ctx.conf().style_i(Sid::MR_NUMBER_EVERY_X_MEASURES) == 0) {
                     if (ctx.conf().style_b(Sid::MR_NUMBER_SERIES_WITH_PARENTHESES)) {
-                        ldata->set_number_sym(String(u"(%1)").arg(place_in_series));
+                        ldata->set_number_sym(String("(%1)").arg(place_in_series));
                     } else {
                         ldata->set_number_sym(place_in_series);
                     }
@@ -3708,18 +3708,18 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
         const StaffType *tab = st->staff_type_for_element(item);
         // not complete but we need systems to be laid out to add parenthesis
         if (item->fixed()) {
-            ldata->fret_string = u"/";
+            ldata->fret_string = "/";
         } else {
             ldata->fret_string = tab->fret_string(std::fabs(item->fret()), item->string(), item->dead_note());
 
             if (item->negative_fret_used() && !item->dead_note()) {
-                ldata->fret_string = u"-" + item->fret_string();
+                ldata->fret_string = "-" + item->fret_string();
             }
 
             if (item->display_fret() == Note::DisplayFretOption::ARTIFICIAL_HARMONIC) {
-                ldata->fret_string = String(u"%1 <%2>").arg(item->fret_string(), String::number(item->harmonic_fret()));
+                ldata->fret_string = String("%1 <%2>").arg(item->fret_string(), String::number(item->harmonic_fret()));
             } else if (item->display_fret() == Note::DisplayFretOption::NATURAL_HARMONIC) {
-                ldata->fret_string = String(u"<%1>").arg(String::number(item->harmonic_fret()));
+                ldata->fret_string = String("<%1>").arg(String::number(item->harmonic_fret()));
             }
         }
 
@@ -5333,7 +5333,7 @@ void TLayout::layout_text_line_base_segment(TextLineBaseSegment *item, LayoutCon
         item->end_text()->set_color(tl->line_color());
         layout_text(item->end_text(), item->end_text()->mutldata());
     } else {
-        item->end_text()->set_xml_text(u"");
+        item->end_text()->set_xml_text("");
     }
 
     if (!item->text_line_base()->text_size_spatium_dependent()) {

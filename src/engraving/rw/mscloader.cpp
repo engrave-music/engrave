@@ -126,7 +126,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     // Read score
     {
         ByteArray score_data = msc_reader.read_score_file();
-        if (msc_reader.has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP score data");
+        if (msc_reader.has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP score data"));
         String doc_name = String::from_utf8(loia::path::filename(master_score->file_path()));
 
         XmlReader xml(score_data);
@@ -142,7 +142,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
             ByteArray excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
             ByteArray excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);
             if (msc_reader.has_error() || excerpt_data.empty())
-                return make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read excerpt " + excerpt_file_name);
+                return make_error(Err::FILE_CRITICALLY_CORRUPTED, "cannot read excerpt " + excerpt_file_name);
 
             Score *part_score = master_score->create_score();
 
@@ -179,7 +179,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
             if (ex->name().empty()) {
                 // If no excerpt name tag was found while reading, try the "partName" meta tag
-                const String name_from_meta = part_score->meta_tag(u"partName");
+                const String name_from_meta = part_score->meta_tag("partName");
 
                 if (name_from_meta.empty()) {
                     // If that's also empty, fall back to the filename
@@ -200,7 +200,8 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     // Read automation
     {
         ByteArray ba = msc_reader.read_automation_json_file();
-        if (msc_reader.has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP automation data");
+        if (msc_reader.has_error())
+            return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP automation data"));
         AutomationDataPtr automation_data = std::make_shared<AutomationData>();
         AutomationRW::read(*automation_data, ba);
         master_score->set_automation_data(automation_data);
@@ -213,7 +214,7 @@ EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const String version = e.attribute("version");
-            const StringList sl = version.split(u'.');
+            const StringList sl = version.split('.');
             if (sl.size() < 2) return make_error(Err::FILE_BAD_FORMAT);
             score->set_msc_version(sl[0].to_int() * 100 + sl[1].to_int());
             if (score->msc_version() < 460) {

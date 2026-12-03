@@ -35,5 +35,3 @@ String mtrc(const char *context, const String &key, const String &disambiguation
 } // namespace muse
 
 #define MUSE_TRANSLATE_NOOP(ctx, msg) msg
-
-#define MUSE_TRANSLATE_NOOP_U16(ctx, msg) u##msg

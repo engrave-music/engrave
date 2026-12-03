@@ -37,7 +37,7 @@ using namespace mu::engraving;
 using namespace muse::mpe;
 using namespace muse;
 
-static const muse::String playback_context_test_files_dir(u"playback/playbackcontext_data/");
+static const muse::String playback_context_test_files_dir("playback/playbackcontext_data/");
 
 static constexpr int ticks_step = 480;
 
@@ -66,7 +66,7 @@ struct EngravingPlaybackContextTests : ::testing::Test {};
 //! https://github.com/musescore/MuseScore/issues/23940
 TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
     // [GIVEN] Score with hairpins and repeats
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/hairpins_and_repeats.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/hairpins_and_repeats.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -124,7 +124,7 @@ TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
 TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     // [GIVEN] Score with 5 measures and 2 instruments. There is a measure repeat on the last 2 measures of the 1st instrument
     // (so the previous 2 measures will be repeated)
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/dynamics_and_measure_repeats.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_and_measure_repeats.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
@@ -192,7 +192,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
 
 TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
     // [GIVEN]
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/dynamics_on_voices.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_on_voices.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -271,7 +271,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
 //! See: https://github.com/musescore/MuseScore/issues/23596
 TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
     // [GIVEN]
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/dynamics_overlap.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_overlap.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -313,7 +313,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
 
 TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
     // [GIVEN]
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/dynamics_niente.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_niente.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -362,7 +362,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
 
 TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
     // [GIVEN]
-    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + u"dynamics/dynamics_compound.mscx");
+    MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_compound.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -424,7 +424,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
 
 TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
     // [GIVEN] Score with playing technique annotations
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"play_techniques/play_tech_annotations.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_tech_annotations.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -514,7 +514,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
 TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
     // [GIVEN] Score with 5 measures. The 1st measure is repeated. There also is a measure repeat on the last 2 measures
     // (so the previous 2 measures will be repeated)
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"play_techniques/play_techniques_measure_repeats.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_techniques_measure_repeats.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -561,7 +561,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
 
 TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
     // [GIVEN] Score (piano with 2 staves) with sound flags
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"sound_flags/sound_flags.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -583,21 +583,21 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
     const layer_idx_t second_staff_layer = static_cast<layer_idx_t>(staff2track(1));
 
     TextArticulationEvent sul_tasto1_staff, sul_tasto2_staff;
-    sul_tasto1_staff.text = u"Sul Tasto";
+    sul_tasto1_staff.text = "Sul Tasto";
     sul_tasto1_staff.layer_idx = 0;
     sul_tasto2_staff.text = sul_tasto1_staff.text;
     sul_tasto2_staff.layer_idx = second_staff_layer;
 
     TextArticulationEvent bartok; // "apply to all staves" is OFF (apply to 1st staff)
-    bartok.text = u"bartok";
+    bartok.text = "bartok";
     bartok.layer_idx = 0;
 
     TextArticulationEvent pizz; // "apply to all staves" is ON (apply to 2nd staff)
-    pizz.text = u"pizzicato";
+    pizz.text = "pizzicato";
     pizz.layer_idx = second_staff_layer;
 
     TextArticulationEvent espressivo; // "apply to all staves" is OFF (apply to 1st staff)
-    espressivo.text = u"Espressivo";
+    espressivo.text = "Espressivo";
     espressivo.layer_idx = second_staff_layer;
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
@@ -657,7 +657,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
 TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
     // [GIVEN] Score with 5 measures. There is a measure repeat on the last 2 measures
     // (so the previous 2 measures will be repeated)
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"sound_flags/sound_flags_measure_repeats.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags_measure_repeats.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
@@ -672,8 +672,8 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
 
     // [THEN] The actual text articulations match the expectation
     TextArticulationEvent espressivo, bartok;
-    espressivo.text = u"Espressivo";
-    bartok.text = u"bartok";
+    espressivo.text = "Espressivo";
+    bartok.text = "bartok";
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
         {timestamp_from_ticks(score, 1920), {espressivo}}, // 2nd measure
@@ -696,7 +696,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
  */
 TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     // [GIVEN] Score (violin + brass) with sound flags & playing techniques
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"sound_flags/cancel_playing_technique.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/cancel_playing_technique.mscx");
 
     const std::vector<Part *> &parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
@@ -733,7 +733,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     ordinary.layer_idx = 0;
 
     TextArticulationEvent bartok;
-    bartok.text = u"bartok";
+    bartok.text = "bartok";
     bartok.layer_idx = 0;
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
@@ -773,7 +773,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     ordinary.layer_idx = second_staff_layer;
 
     TextArticulationEvent mute;
-    mute.text = u"mute";
+    mute.text = "mute";
     mute.layer_idx = second_staff_layer;
 
     expected_articulations = {
@@ -789,7 +789,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
 
 TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
     // Score with two verses
-    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + u"lyrics_multiverses.mscx");
+    Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "lyrics_multiverses.mscx");
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 1);
 
@@ -812,27 +812,27 @@ TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
 
     const muse::FlatMap<timestamp_t, SyllableEventList> expected_events{
         // 1st verse
-        {0, {make_syllable(u"Wal", true)}},
-        {250000, {make_syllable(u"king")}},
-        {500000, {make_syllable(u"a", true)}},
-        {750000, {make_syllable(u"round")}},
-        {1000000, {make_syllable(u"in")}},
-        {1250000, {make_syllable(u"the")}},
-        {1500000, {make_syllable(u"park")}},
+        {0, {make_syllable("Wal", true)}},
+        {250000, {make_syllable("king")}},
+        {500000, {make_syllable("a", true)}},
+        {750000, {make_syllable("round")}},
+        {1000000, {make_syllable("in")}},
+        {1250000, {make_syllable("the")}},
+        {1500000, {make_syllable("park")}},
 
         // 2nd verse
-        {2000000, {make_syllable(u"Should")}},
-        {2500000, {make_syllable(u"feel")}},
-        {3000000, {make_syllable(u"like")}},
-        {3500000, {make_syllable(u"work")}},
+        {2000000, {make_syllable("Should")}},
+        {2500000, {make_syllable("feel")}},
+        {3000000, {make_syllable("like")}},
+        {3500000, {make_syllable("work")}},
 
         // 1st verse
-        {4000000, {make_syllable(u"Hello")}},
-        {4500000, {make_syllable(u"world")}},
+        {4000000, {make_syllable("Hello")}},
+        {4500000, {make_syllable("world")}},
 
         // 1st verse (repeated)
-        {6000000, {make_syllable(u"Hello")}},
-        {6500000, {make_syllable(u"world")}},
+        {6000000, {make_syllable("Hello")}},
+        {6500000, {make_syllable("world")}},
     };
 
     const muse::FlatMap<timestamp_t, SyllableEventList> actual_events = ctx.syllables(track_range.start_track, track_range.end_track);

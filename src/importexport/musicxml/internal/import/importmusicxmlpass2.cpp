@@ -482,7 +482,7 @@ static void set_staff_type_percussion(Part *part, Drumset *drumset) {
 struct TranspositionSpan {
     size_t start;
     size_t end;
-    std::u16string_view pitch;
+    loia::StrView pitch;
 };
 
 static loia::Optional<TranspositionSpan> find_transposition(const String &name, size_t from, bool accidental_required) {
@@ -494,7 +494,7 @@ static loia::Optional<TranspositionSpan> find_transposition(const String &name, 
             continue;
         }
         const size_t pitch = space_before ? cursor : step.pos;
-        if (pitch == name.size() || name[pitch] < u'A' || name[pitch] > u'F') {
+        if (pitch == name.size() || name[pitch] < 'A' || name[pitch] > 'F') {
             continue;
         }
         size_t end = pitch + 1;
@@ -514,8 +514,8 @@ static loia::Optional<TranspositionSpan> find_transposition(const String &name, 
 
 std::pair<String, String> process_instr_name(const String &name) {
     String normalized = name;
-    normalized.replace(u"♭", u"b").replace(u"♯", u"#");
-    normalized.replace(u"Sax", u"Saxophone").replace(u"Bari", u"Baritone");
+    normalized.replace("♭", "b").replace("♯", "#");
+    normalized.replace("Sax", "Saxophone").replace("Bari", "Baritone");
 
     String trait;
     String without_pitch;
@@ -533,25 +533,25 @@ std::pair<String, String> process_instr_name(const String &name) {
     const auto view = without_pitch.view();
     for (size_t i = 0; i < view.size();) {
         const auto step = without_pitch.decode_at(i);
-        if (textscan::is_musicxml_space(step.cp) && view.substr(i + step.len).starts_with(u"in")) {
+        if (textscan::is_musicxml_space(step.cp) && view.substr(i + step.len).starts_with("in")) {
             i += step.len + 2;
-        } else if (view[i] == u'/') {
-            i = std::min(view.find_first_of(u"\r\n", i), view.size());
-        } else if (view[i] == u'.') {
+        } else if (view[i] == '/') {
+            i = view.find_first_of("\r\n", i).value_or(view.size());
+        } else if (view[i] == '.') {
             ++i;
         } else {
-            const size_t digit = i + (view[i] == u'(');
+            const size_t digit = i + (view[i] == '(');
             if (digit == view.size() || !textscan::is_digit(view[digit])) {
                 cleaned += Char(step.cp);
                 i += step.len;
                 continue;
             }
             i = digit + 1;
-            if (i < view.size() && view[i] == u',') {
+            if (i < view.size() && view[i] == ',') {
                 ++i;
                 i += textscan::consume_musicxml_space(view.substr(i));
             }
-            if (i < view.size() && view[i] == u')') {
+            if (i < view.size() && view[i] == ')') {
                 ++i;
             }
         }
@@ -675,14 +675,14 @@ static void update_part_with_instrument_change(Part *const part, const MusicXmlI
 
 static void set_percussion_instrument(MusicXmlInstrument &mxml_instr, const String &part_name) {
     // If there are multiple unpitched instruments we should set the part's instrument to drumkit or percussion
-    if (part_name.contains(u"drumset", CaseSensitivity::CASE_INSENSITIVE) ||
-        part_name.contains(u"drumkit", CaseSensitivity::CASE_INSENSITIVE)) {
+    if (part_name.contains("drumset", CaseSensitivity::CASE_INSENSITIVE) ||
+        part_name.contains("drumkit", CaseSensitivity::CASE_INSENSITIVE)) {
         mxml_instr = MusicXmlInstrument();
-        mxml_instr.name = u"Drum Kit";
-    } else if (part_name.contains(u"percussion", CaseSensitivity::CASE_INSENSITIVE)) {
+        mxml_instr.name = "Drum Kit";
+    } else if (part_name.contains("percussion", CaseSensitivity::CASE_INSENSITIVE)) {
         mxml_instr = MusicXmlInstrument();
-        mxml_instr.name = u"Percussion";
-        mxml_instr.sound = u"drum.group.set";
+        mxml_instr.name = "Percussion";
+        mxml_instr.sound = "drum.group.set";
     }
 }
 
@@ -757,10 +757,10 @@ static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *
                 Segment *const segment = m->get_segment(SegmentType::CHORD_REST, tick);
 
                 if (!segment) {
-                    logger->log_error(String(u"segment for instrument change at tick %1 not found").arg(tick.ticks()), xmlreader);
+                    logger->log_error(String("segment for instrument change at tick %1 not found").arg(tick.ticks()), xmlreader);
                 } else if (!muse::contains(instruments, instr_id)) {
                     logger->log_error(
-                        String(u"changed instrument '%1' at tick %2 not found in part '%3'").arg(instr_id).arg(tick.ticks()).arg(part_id),
+                        String("changed instrument '%1' at tick %2 not found in part '%3'").arg(instr_id).arg(tick.ticks()).arg(part_id),
                         xmlreader);
                 } else {
                     MusicXmlInstrument mxml_instr = muse::value(instruments, instr_id);
@@ -804,8 +804,8 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
     }
 
     if (is_dolet) {
-        map.emplace(u"$", SymId::SEGNO);
-        map.emplace(u"Ø", SymId::CODA);
+        map.emplace("$", SymId::SEGNO);
+        map.emplace("Ø", SymId::CODA);
     }
 
     // then look for matches
@@ -826,9 +826,9 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
         }
         if (max_match > 0) {
             // found a match, add sym to res and remove match from string in
-            res += u"<sym>";
+            res += "<sym>";
             res += String::from_ascii(sym.ascii());
-            res += u"</sym>";
+            res += "</sym>";
             in.remove(0, max_match);
         } else {
             const size_t length = in.decode_at(0).len;
@@ -870,26 +870,26 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
         bool ok = true;
         float size = font_size.to_float(&ok);
         if (ok) {
-            importedtext += String(u"<font size=\"%1\"/>").arg(size);
+            importedtext += String("<font size=\"%1\"/>").arg(size);
         }
     }
 
     bool need_use_default_font = configuration.need_use_default_font();
     if (!font_family.empty() && txt == syms && !need_use_default_font) {
         // add font family only if no <sym> replacement made
-        importedtext += String(u"<font face=\"%1\"/>").arg(font_family);
+        importedtext += String("<font face=\"%1\"/>").arg(font_family);
     }
-    if (font_weight == u"bold") {
-        importedtext += u"<b>";
+    if (font_weight == "bold") {
+        importedtext += "<b>";
     }
-    if (font_style == u"italic") {
-        importedtext += u"<i>";
+    if (font_style == "italic") {
+        importedtext += "<i>";
     }
     if (!underline.empty()) {
         bool ok = true;
         int lines = underline.to_int(&ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 underlines are imported as single underline
-            importedtext += u"<u>";
+            importedtext += "<u>";
         } else {
             underline.clear();
         }
@@ -898,29 +898,29 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
         bool ok = true;
         int lines = strike.to_int(&ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 strikes are imported as single strike
-            importedtext += u"<s>";
+            importedtext += "<s>";
         } else {
             strike.clear();
         }
     }
     if (txt == syms) {
-        txt.replace(String(u"\r"), String()); // convert Windows line break \r\n -> \n
+        txt.replace(String("\r"), String()); // convert Windows line break \r\n -> \n
         importedtext += txt.to_xml_escaped();
     } else {
         // <sym> replacement made, should be no need for line break or other conversions
         importedtext += syms;
     }
     if (!strike.empty()) {
-        importedtext += u"</s>";
+        importedtext += "</s>";
     }
     if (!underline.empty()) {
-        importedtext += u"</u>";
+        importedtext += "</u>";
     }
-    if (font_style == u"italic") {
-        importedtext += u"</i>";
+    if (font_style == "italic") {
+        importedtext += "</i>";
     }
-    if (font_weight == u"bold") {
-        importedtext += u"</b>";
+    if (font_weight == "bold") {
+        importedtext += "</b>";
     }
     //LOGD("importedtext '%s'", muPrintable(importedtext));
     return importedtext;
@@ -987,13 +987,13 @@ static String dynamic_letters_to_xml(const String &text) {
     String result;
     for (size_t i = 0; i < text.size(); ++i) {
         switch (text.at(i).unicode()) {
-            case u'p': result += u"<sym>dynamicPiano</sym>"; break;
-            case u'm': result += u"<sym>dynamicMezzo</sym>"; break;
-            case u'f': result += u"<sym>dynamicForte</sym>"; break;
-            case u'r': result += u"<sym>dynamicRinforzando</sym>"; break;
-            case u's': result += u"<sym>dynamicSforzando</sym>"; break;
-            case u'z': result += u"<sym>dynamicZ</sym>"; break;
-            case u'n': result += u"<sym>dynamicNiente</sym>"; break;
+            case 'p': result += "<sym>dynamicPiano</sym>"; break;
+            case 'm': result += "<sym>dynamicMezzo</sym>"; break;
+            case 'f': result += "<sym>dynamicForte</sym>"; break;
+            case 'r': result += "<sym>dynamicRinforzando</sym>"; break;
+            case 's': result += "<sym>dynamicSforzando</sym>"; break;
+            case 'z': result += "<sym>dynamicZ</sym>"; break;
+            case 'n': result += "<sym>dynamicNiente</sym>"; break;
             default: return {};
         }
     }
@@ -1007,8 +1007,8 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
     std::vector<std::pair<String, size_t>> open_tags;
     size_t scan = 0;
     while (scan < value.size()) {
-        const size_t begin = value.index_of(u'<', scan);
-        const size_t end = begin == muse::nidx ? muse::nidx : value.index_of(u'>', begin + 1);
+        const size_t begin = value.index_of('<', scan);
+        const size_t end = begin == muse::nidx ? muse::nidx : value.index_of('>', begin + 1);
         if (end == muse::nidx) {
             break;
         }
@@ -1074,10 +1074,10 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
             const String canonical = id == SymId::NO_SYM ? String() : String::from_ascii(SymNames::name_for_sym_id(id).ascii());
             // The generated standard block ends before engine/font extensions.
             if (!smufl.empty() && id != SymId::NO_SYM && id < SymId::NOTEHEAD_DOUBLE_WHOLE_ALT && canonical == smufl) {
-                result.text += u"<sym>" + canonical + u"</sym>";
+                result.text += "<sym>" + canonical + "</sym>";
             } else {
                 if (!smufl.empty() && logger) {
-                    logger->log_error(String(u"Unsupported dynamics SMuFL name '%1'; using literal text").arg(smufl), &e);
+                    logger->log_error(String("Unsupported dynamics SMuFL name '%1'; using literal text").arg(smufl), &e);
                 }
                 const String symbols = dynamic_letters_to_xml(value);
                 if (smufl.empty() && !symbols.empty()) {
@@ -1116,7 +1116,7 @@ static String dynamic_literal_marker_prefix(const String &text) {
     while (used.contains(nonce)) {
         ++nonce;
     }
-    return String(u"~LITERAL_%1_").arg(nonce);
+    return String("~LITERAL_%1_").arg(nonce);
 }
 
 static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &entry) {
@@ -1131,7 +1131,7 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
     for (size_t i = 0; i < entry.protected_literal_ranges.size(); ++i) {
         const auto [start, length] = entry.protected_literal_ranges[i];
         classification_text += entry.text.mid(cursor, start - cursor);
-        const String marker = marker_prefix + String::number(i) + u"~";
+        const String marker = marker_prefix + String::number(i) + "~";
         classification_text += marker;
         protected_literals.emplace_back(marker, entry.text.mid(start, length));
         cursor = start + length;
@@ -1160,13 +1160,13 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
         dynamic->set_xml_text(valid ? restored : entry.text);
     }
     color_item(dynamic, entry.color);
-    if (entry.enclosure == u"circle") {
+    if (entry.enclosure == "circle") {
         dynamic->set_frame_type(FrameType::CIRCLE);
         dynamic->set_property_flags(Pid::FRAME_TYPE, PropertyFlags::UNSTYLED);
-    } else if (entry.enclosure == u"none") {
+    } else if (entry.enclosure == "none") {
         dynamic->set_frame_type(FrameType::NO_FRAME);
         dynamic->set_property_flags(Pid::FRAME_TYPE, PropertyFlags::UNSTYLED);
-    } else if (entry.enclosure == u"rectangle") {
+    } else if (entry.enclosure == "rectangle") {
         dynamic->set_frame_type(FrameType::RECTANGLE);
         dynamic->set_frame_round(0_sp);
         dynamic->set_property_flags(Pid::FRAME_TYPE, PropertyFlags::UNSTYLED);
@@ -1186,7 +1186,7 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
 static void add_lyric(MusicXmlLogger *logger, const XmlStreamReader *const xmlreader, ChordRest *cr, Lyrics *l, int lyric_no,
                       MusicXmlLyricsExtend &extended_lyrics) {
     if (lyric_no > ::mu::iex::musicxml::max_lyrics) {
-        logger->log_error(String(u"too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), xmlreader);
+        logger->log_error(String("too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), xmlreader);
         delete l;
     } else {
         l->set_verse(lyric_no);
@@ -1247,10 +1247,10 @@ void MusicXmlParserPass2::add_elem_offset(engraving::EngravingItem *el, engravin
 
     if (!placement.empty()) {
         if (el->has_voice_assignment_properties()) {
-            el->set_property(Pid::DIRECTION, placement == u"above" ? DirectionV::UP : DirectionV::DOWN);
+            el->set_property(Pid::DIRECTION, placement == "above" ? DirectionV::UP : DirectionV::DOWN);
             el->set_property_flags(Pid::DIRECTION, PropertyFlags::UNSTYLED);
         } else {
-            el->set_placement(placement == u"above" ? PlacementV::ABOVE : PlacementV::BELOW);
+            el->set_placement(placement == "above" ? PlacementV::ABOVE : PlacementV::BELOW);
             el->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
             if (!el->is_sticking()) {
                 el->reset_property(Pid::OFFSET);
@@ -1449,8 +1449,8 @@ static void set_element_property_flags(EngravingObject *element, const Pid prope
 
 static void add_articulation_to_chord(const Notation &notation, ChordRest *cr) {
     const SymId artic_sym = notation.sym_id();
-    const String dir = notation.attribute(u"type");
-    const String place = notation.attribute(u"placement");
+    const String dir = notation.attribute("type");
+    const String place = notation.attribute("placement");
     Articulation *na = Factory::create_articulation(cr);
     if (artic_sym != SymId::NO_SYM) {
         na->set_sym_id(artic_sym);
@@ -1459,7 +1459,7 @@ static void add_articulation_to_chord(const Notation &notation, ChordRest *cr) {
         na->set_text_type(TConv::from_xml(notation.text().to_ascii().const_char(), ArticulationTextType::NO_TEXT));
     }
     na->set_visible(notation.visible());
-    color_item(na, Color::from_string(notation.attribute(u"color")));
+    color_item(na, Color::from_string(notation.attribute("color")));
 
     if (dir == "up" || dir == "down") {
         na->set_up(dir == "up");
@@ -1494,13 +1494,13 @@ static void add_articulation_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_fermata_to_chord(const Notation &notation, ChordRest *cr) {
     const SymId artic_sym = notation.sym_id();
-    const String direction = notation.attribute(u"type");
+    const String direction = notation.attribute("type");
     Segment *seg = cr->segment();
     Fermata *fermata = Factory::create_fermata(parent_or_dummy(seg, cr->score()->dummy()));
     fermata->set_sym_id_and_time_stretch(artic_sym);
     fermata->set_track(cr->track());
     fermata->set_visible(notation.visible());
-    color_item(fermata, Color::from_string(notation.attribute(u"color")));
+    color_item(fermata, Color::from_string(notation.attribute("color")));
     if (!direction.empty()) {
         fermata->set_placement(direction == "inverted" ? PlacementV::BELOW : PlacementV::ABOVE);
         fermata->reset_property(Pid::OFFSET);
@@ -1525,22 +1525,22 @@ static void add_fermata_to_chord(const Notation &notation, ChordRest *cr) {
  */
 
 static void add_tap_to_chord(const Notation &notation, ChordRest *cr) {
-    const String place = notation.attribute(u"placement");
-    const TappingHand hand = notation.attribute(u"hand") == u"right" ? TappingHand::RIGHT : TappingHand::LEFT;
+    const String place = notation.attribute("placement");
+    const TappingHand hand = notation.attribute("hand") == "right" ? TappingHand::RIGHT : TappingHand::LEFT;
 
     Tapping *tap = Factory::create_tapping(cr);
     tap->set_track(cr->track());
     tap->set_hand(hand);
-    if (place == u"above") {
+    if (place == "above") {
         tap->set_anchor(ArticulationAnchor::TOP);
         tap->set_property_flags(Pid::ARTICULATION_ANCHOR, PropertyFlags::UNSTYLED);
-    } else if (place == u"below") {
+    } else if (place == "below") {
         tap->set_anchor(ArticulationAnchor::BOTTOM);
         tap->set_property_flags(Pid::ARTICULATION_ANCHOR, PropertyFlags::UNSTYLED);
     } else {
         tap->set_anchor(ArticulationAnchor::AUTO);
     }
-    color_item(tap, Color::from_string(notation.attribute(u"color")));
+    color_item(tap, Color::from_string(notation.attribute("color")));
     cr->add(tap);
 }
 
@@ -1554,9 +1554,9 @@ static void add_tap_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
     const String name = notation.name();
-    const String attr_long = notation.attribute(u"long");
-    const String attr_appr = notation.attribute(u"approach");
-    const String attr_dep = notation.attribute(u"departure");
+    const String attr_long = notation.attribute("long");
+    const String attr_appr = notation.attribute("approach");
+    const String attr_dep = notation.attribute("departure");
     SymId artic_sym = SymId::NO_SYM; // legal but impossible ArticulationType value here indicating "not found"
     if (name == "inverted-mordent") {
         if ((attr_long.empty() || attr_long == "no") && attr_appr.empty() && attr_dep.empty()) {
@@ -1584,18 +1584,18 @@ static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
         }
     }
     if (artic_sym != SymId::NO_SYM) {
-        const String place = notation.attribute(u"placement");
+        const String place = notation.attribute("placement");
         Ornament *mordent = Factory::create_ornament(cr);
         mordent->set_sym_id(artic_sym);
-        if (place == u"above") {
+        if (place == "above") {
             mordent->set_anchor(ArticulationAnchor::TOP);
-        } else if (place == u"below") {
+        } else if (place == "below") {
             mordent->set_anchor(ArticulationAnchor::BOTTOM);
         } else {
             mordent->set_anchor(ArticulationAnchor::AUTO);
         }
         mordent->set_visible(notation.visible());
-        color_item(mordent, Color::from_string(notation.attribute(u"color")));
+        color_item(mordent, Color::from_string(notation.attribute("color")));
         cr->add(mordent);
     } else {
         LOGD("unknown ornament: name '%s' long '%s' approach '%s' departure '%s'", muPrintable(name), muPrintable(attr_long),
@@ -1613,22 +1613,22 @@ static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_turn_to_chord(const Notation &notation, ChordRest *cr) {
     SymId turn_sym = notation.sym_id();
-    const String place = notation.attribute(u"placement");
-    if (notation.attribute(u"slash") == "yes") {
+    const String place = notation.attribute("placement");
+    if (notation.attribute("slash") == "yes") {
         // TODO: currently this is the only available SMuFL turn with a slash
         turn_sym = SymId::ORNAMENT_TURN_SLASH;
     }
     Ornament *turn = Factory::create_ornament(cr);
     turn->set_sym_id(turn_sym);
-    if (place == u"above") {
+    if (place == "above") {
         turn->set_anchor(ArticulationAnchor::TOP);
-    } else if (place == u"below") {
+    } else if (place == "below") {
         turn->set_anchor(ArticulationAnchor::BOTTOM);
     } else {
         turn->set_anchor(ArticulationAnchor::AUTO);
     }
     turn->set_visible(notation.visible());
-    color_item(turn, Color::from_string(notation.attribute(u"color")));
+    color_item(turn, Color::from_string(notation.attribute("color")));
     cr->add(turn);
 }
 
@@ -1642,7 +1642,7 @@ static void add_turn_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr) {
     const String name = notation.name();
-    const String symname = notation.attribute(u"smufl");
+    const String symname = notation.attribute("smufl");
     SymId sym = SymId::NO_SYM; // legal but impossible ArticulationType value here indicating "not found"
     sym = SymNames::sym_id_by_name(symname);
 
@@ -1650,7 +1650,7 @@ static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr)
         Ornament *ornam = Factory::create_ornament(cr);
         ornam->set_sym_id(sym);
         ornam->set_visible(notation.visible());
-        color_item(ornam, Color::from_string(notation.attribute(u"color")));
+        color_item(ornam, Color::from_string(notation.attribute("color")));
         cr->add(ornam);
     } else {
         LOGD("unknown ornament: name '%s': '%s'.", muPrintable(name), muPrintable(symname));
@@ -1677,56 +1677,56 @@ static bool convert_articulation_to_sym_id(const String &mxml_name, SymId &id) {
     static const auto map = [] {
         using Map = loia::HashMap<String, SymId>;
         const Map::value_type entries[] = {// ornaments
-                                           {u"delayed-turn", SymId::ORNAMENT_TURN},
-                                           {u"inverted-turn", SymId::ORNAMENT_TURN_INVERTED},
-                                           {u"vertical-turn", SymId::ORNAMENT_TURN_UP},
-                                           {u"inverted-vertical-turn", SymId::ORNAMENT_TURN_UP_S},
-                                           {u"turn", SymId::ORNAMENT_TURN},
-                                           {u"shake", SymId::ORNAMENT_TREMBLEMENT_COUPERIN},
-                                           {u"schleifer", SymId::ORNAMENT_PRECOMP_SLIDE},
-                                           {u"haydn", SymId::ORNAMENT_HAYDN},
+                                           {"delayed-turn", SymId::ORNAMENT_TURN},
+                                           {"inverted-turn", SymId::ORNAMENT_TURN_INVERTED},
+                                           {"vertical-turn", SymId::ORNAMENT_TURN_UP},
+                                           {"inverted-vertical-turn", SymId::ORNAMENT_TURN_UP_S},
+                                           {"turn", SymId::ORNAMENT_TURN},
+                                           {"shake", SymId::ORNAMENT_TREMBLEMENT_COUPERIN},
+                                           {"schleifer", SymId::ORNAMENT_PRECOMP_SLIDE},
+                                           {"haydn", SymId::ORNAMENT_HAYDN},
                                            // articulations
-                                           {u"accent", SymId::ARTIC_ACCENT_ABOVE},
-                                           {u"strong-accent", SymId::ARTIC_MARCATO_ABOVE},
-                                           {u"staccato", SymId::ARTIC_STACCATO_ABOVE},
-                                           {u"tenuto", SymId::ARTIC_TENUTO_ABOVE},
-                                           {u"detached-legato", SymId::ARTIC_TENUTO_STACCATO_ABOVE},
-                                           {u"staccatissimo", SymId::ARTIC_STACCATISSIMO_ABOVE},
-                                           {u"spiccato", SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE},
-                                           {u"stress", SymId::ARTIC_STRESS_ABOVE},
-                                           {u"unstress", SymId::ARTIC_UNSTRESS_ABOVE},
-                                           {u"soft-accent", SymId::ARTIC_SOFT_ACCENT_ABOVE},
+                                           {"accent", SymId::ARTIC_ACCENT_ABOVE},
+                                           {"strong-accent", SymId::ARTIC_MARCATO_ABOVE},
+                                           {"staccato", SymId::ARTIC_STACCATO_ABOVE},
+                                           {"tenuto", SymId::ARTIC_TENUTO_ABOVE},
+                                           {"detached-legato", SymId::ARTIC_TENUTO_STACCATO_ABOVE},
+                                           {"staccatissimo", SymId::ARTIC_STACCATISSIMO_ABOVE},
+                                           {"spiccato", SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE},
+                                           {"stress", SymId::ARTIC_STRESS_ABOVE},
+                                           {"unstress", SymId::ARTIC_UNSTRESS_ABOVE},
+                                           {"soft-accent", SymId::ARTIC_SOFT_ACCENT_ABOVE},
                                            // technical
-                                           {u"up-bow", SymId::STRINGS_UP_BOW},
-                                           {u"down-bow", SymId::STRINGS_DOWN_BOW},
-                                           {u"open-string", SymId::BRASS_MUTE_OPEN},
-                                           {u"thumb-position", SymId::STRINGS_THUMB_POSITION},
-                                           {u"double-tongue", SymId::DOUBLE_TONGUE_ABOVE},
-                                           {u"triple-tongue", SymId::TRIPLE_TONGUE_ABOVE},
-                                           {u"stopped", SymId::BRASS_MUTE_CLOSED},
-                                           {u"snap-pizzicato", SymId::PLUCKED_SNAP_PIZZICATO_ABOVE},
-                                           {u"heel", SymId::KEYBOARD_PEDAL_HEEL1},
-                                           {u"toe", SymId::KEYBOARD_PEDAL_TOE2},
-                                           {u"fingernails", SymId::PLUCKED_WITH_FINGERNAILS},
-                                           {u"brass-bend", SymId::BRASS_BEND},
-                                           {u"flip", SymId::BRASS_FLIP},
-                                           {u"smear", SymId::BRASS_SMEAR},
-                                           {u"open", SymId::BRASS_MUTE_OPEN},
-                                           {u"half-muted", SymId::BRASS_MUTE_HALF_CLOSED}, // ignoring the smufl attribute
-                                           {u"golpe", SymId::GUITAR_GOLPE},
+                                           {"up-bow", SymId::STRINGS_UP_BOW},
+                                           {"down-bow", SymId::STRINGS_DOWN_BOW},
+                                           {"open-string", SymId::BRASS_MUTE_OPEN},
+                                           {"thumb-position", SymId::STRINGS_THUMB_POSITION},
+                                           {"double-tongue", SymId::DOUBLE_TONGUE_ABOVE},
+                                           {"triple-tongue", SymId::TRIPLE_TONGUE_ABOVE},
+                                           {"stopped", SymId::BRASS_MUTE_CLOSED},
+                                           {"snap-pizzicato", SymId::PLUCKED_SNAP_PIZZICATO_ABOVE},
+                                           {"heel", SymId::KEYBOARD_PEDAL_HEEL1},
+                                           {"toe", SymId::KEYBOARD_PEDAL_TOE2},
+                                           {"fingernails", SymId::PLUCKED_WITH_FINGERNAILS},
+                                           {"brass-bend", SymId::BRASS_BEND},
+                                           {"flip", SymId::BRASS_FLIP},
+                                           {"smear", SymId::BRASS_SMEAR},
+                                           {"open", SymId::BRASS_MUTE_OPEN},
+                                           {"half-muted", SymId::BRASS_MUTE_HALF_CLOSED}, // ignoring the smufl attribute
+                                           {"golpe", SymId::GUITAR_GOLPE},
 
-                                           {u"belltree", SymId::HANDBELLS_BELLTREE},
-                                           {u"damp", SymId::HANDBELLS_DAMP3},
-                                           {u"echo", SymId::HANDBELLS_ECHO1},
-                                           {u"gyro", SymId::HANDBELLS_GYRO},
-                                           {u"hand martellato", SymId::HANDBELLS_HAND_MARTELLATO},
-                                           {u"mallet lift", SymId::HANDBELLS_MALLET_LFT},
-                                           {u"mallet table", SymId::HANDBELLS_MALLET_BELL_ON_TABLE},
-                                           {u"martellato", SymId::HANDBELLS_MARTELLATO},
-                                           {u"martellato lift", SymId::HANDBELLS_MARTELLATO_LIFT},
-                                           {u"muted martellato", SymId::HANDBELLS_MUTED_MARTELLATO},
-                                           {u"pluck lift", SymId::HANDBELLS_PLUCK_LIFT},
-                                           {u"swing", SymId::HANDBELLS_SWING}};
+                                           {"belltree", SymId::HANDBELLS_BELLTREE},
+                                           {"damp", SymId::HANDBELLS_DAMP3},
+                                           {"echo", SymId::HANDBELLS_ECHO1},
+                                           {"gyro", SymId::HANDBELLS_GYRO},
+                                           {"hand martellato", SymId::HANDBELLS_HAND_MARTELLATO},
+                                           {"mallet lift", SymId::HANDBELLS_MALLET_LFT},
+                                           {"mallet table", SymId::HANDBELLS_MALLET_BELL_ON_TABLE},
+                                           {"martellato", SymId::HANDBELLS_MARTELLATO},
+                                           {"martellato lift", SymId::HANDBELLS_MARTELLATO_LIFT},
+                                           {"muted martellato", SymId::HANDBELLS_MUTED_MARTELLATO},
+                                           {"pluck lift", SymId::HANDBELLS_PLUCK_LIFT},
+                                           {"swing", SymId::HANDBELLS_SWING}};
         return Map::from_span(entries);
     }();
 
@@ -1753,14 +1753,14 @@ static SymId convert_fermata_to_sym_id(const String &mxml_name) {
     static const auto map = [] {
         using Map = loia::HashMap<String, SymId>;
         const Map::value_type entries[] = {
-            {u"normal", SymId::FERMATA_ABOVE},
-            {u"angled", SymId::FERMATA_SHORT_ABOVE},
-            {u"square", SymId::FERMATA_LONG_ABOVE},
-            {u"double-angled", SymId::FERMATA_VERY_SHORT_ABOVE},
-            {u"double-square", SymId::FERMATA_VERY_LONG_ABOVE},
-            {u"double-dot", SymId::FERMATA_LONG_HENZE_ABOVE},
-            {u"half-curve", SymId::FERMATA_SHORT_HENZE_ABOVE},
-            {u"curlew", SymId::CURLEW_SIGN},
+            {"normal", SymId::FERMATA_ABOVE},
+            {"angled", SymId::FERMATA_SHORT_ABOVE},
+            {"square", SymId::FERMATA_LONG_ABOVE},
+            {"double-angled", SymId::FERMATA_VERY_SHORT_ABOVE},
+            {"double-square", SymId::FERMATA_VERY_LONG_ABOVE},
+            {"double-dot", SymId::FERMATA_LONG_HENZE_ABOVE},
+            {"half-curve", SymId::FERMATA_SHORT_HENZE_ABOVE},
+            {"curlew", SymId::CURLEW_SIGN},
         };
         return Map::from_span(entries);
     }();
@@ -1785,24 +1785,24 @@ static NoteHeadGroup convert_notehead(String mxml_name) {
     // map MusicXML notehead name to a MuseScore headgroup
     static const auto map = [] {
         using Map = loia::HashMap<String, NoteHeadGroup>;
-        const Map::value_type entries[] = {{u"slash", NoteHeadGroup::HEAD_SLASH},
-                                           {u"triangle", NoteHeadGroup::HEAD_TRIANGLE_UP},
-                                           {u"diamond", NoteHeadGroup::HEAD_DIAMOND},
-                                           {u"cross", NoteHeadGroup::HEAD_PLUS},
-                                           {u"x", NoteHeadGroup::HEAD_CROSS},
-                                           {u"circle-x", NoteHeadGroup::HEAD_XCIRCLE},
-                                           {u"inverted triangle", NoteHeadGroup::HEAD_TRIANGLE_DOWN},
-                                           {u"slashed", NoteHeadGroup::HEAD_SLASHED1},
-                                           {u"back slashed", NoteHeadGroup::HEAD_SLASHED2},
-                                           {u"normal", NoteHeadGroup::HEAD_NORMAL},
-                                           {u"do", NoteHeadGroup::HEAD_DO},
-                                           {u"re", NoteHeadGroup::HEAD_RE},
-                                           {u"mi", NoteHeadGroup::HEAD_MI},
-                                           {u"fa", NoteHeadGroup::HEAD_FA},
-                                           {u"fa up", NoteHeadGroup::HEAD_FA},
-                                           {u"so", NoteHeadGroup::HEAD_SOL},
-                                           {u"la", NoteHeadGroup::HEAD_LA},
-                                           {u"ti", NoteHeadGroup::HEAD_TI}};
+        const Map::value_type entries[] = {{"slash", NoteHeadGroup::HEAD_SLASH},
+                                           {"triangle", NoteHeadGroup::HEAD_TRIANGLE_UP},
+                                           {"diamond", NoteHeadGroup::HEAD_DIAMOND},
+                                           {"cross", NoteHeadGroup::HEAD_PLUS},
+                                           {"x", NoteHeadGroup::HEAD_CROSS},
+                                           {"circle-x", NoteHeadGroup::HEAD_XCIRCLE},
+                                           {"inverted triangle", NoteHeadGroup::HEAD_TRIANGLE_DOWN},
+                                           {"slashed", NoteHeadGroup::HEAD_SLASHED1},
+                                           {"back slashed", NoteHeadGroup::HEAD_SLASHED2},
+                                           {"normal", NoteHeadGroup::HEAD_NORMAL},
+                                           {"do", NoteHeadGroup::HEAD_DO},
+                                           {"re", NoteHeadGroup::HEAD_RE},
+                                           {"mi", NoteHeadGroup::HEAD_MI},
+                                           {"fa", NoteHeadGroup::HEAD_FA},
+                                           {"fa up", NoteHeadGroup::HEAD_FA},
+                                           {"so", NoteHeadGroup::HEAD_SOL},
+                                           {"la", NoteHeadGroup::HEAD_LA},
+                                           {"ti", NoteHeadGroup::HEAD_TI}};
         return Map::from_span(entries);
     }();
 
@@ -1841,15 +1841,15 @@ static void add_text_to_note(int64_t byte_offset, String txt, String placement, 
                 t->set_property_flags(Pid::FONT_SIZE, PropertyFlags::UNSTYLED);
             }
             if (!font_weight.empty()) {
-                t->set_bold(font_weight == u"bold");
+                t->set_bold(font_weight == "bold");
                 t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
             }
             if (!font_style.empty()) {
-                t->set_italic(font_style == u"italic");
+                t->set_italic(font_style == "italic");
                 t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
             }
             if (!placement.empty()) {
-                t->set_placement(placement == u"below" ? PlacementV::BELOW : PlacementV::ABOVE);
+                t->set_placement(placement == "below" ? PlacementV::BELOW : PlacementV::ABOVE);
                 t->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
                 t->reset_property(Pid::OFFSET);
             }
@@ -1858,7 +1858,7 @@ static void add_text_to_note(int64_t byte_offset, String txt, String placement, 
             note->add(t);
         }
     } else {
-        LOGD("%s", muPrintable(String(u"Error at byte offset %1: no note for text").arg(byte_offset))); // TODO
+        LOGD("%s", muPrintable(String("Error at byte offset %1: no note for text").arg(byte_offset))); // TODO
     }
 }
 
@@ -1873,12 +1873,12 @@ static void add_text_to_note(int64_t byte_offset, String txt, String placement, 
  */
 
 static void set_s_line_placement(SLine *sli, const String &placement) {
-    if (placement == u"above" || placement == u"below") {
+    if (placement == "above" || placement == "below") {
         if (sli->has_voice_assignment_properties()) {
-            sli->set_property(Pid::DIRECTION, placement == u"above" ? DirectionV::UP : DirectionV::DOWN);
+            sli->set_property(Pid::DIRECTION, placement == "above" ? DirectionV::UP : DirectionV::DOWN);
             sli->set_property_flags(Pid::DIRECTION, PropertyFlags::UNSTYLED);
         } else {
-            sli->set_placement(placement == u"above" ? PlacementV::ABOVE : PlacementV::BELOW);
+            sli->set_placement(placement == "above" ? PlacementV::ABOVE : PlacementV::BELOW);
             sli->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
             sli->reset_property(Pid::OFFSET);
         }
@@ -1932,7 +1932,7 @@ MusicXmlParserPass2::MusicXmlParserPass2(Score *score, MusicXmlParserPass1 &pass
 void MusicXmlParserPass2::add_error(const String &error) {
     if (!error.empty()) {
         logger_->log_error(error, &e_);
-        errors_ += error_string_with_location(e_.byte_offset(), error) + u'\n';
+        errors_ += error_string_with_location(e_.byte_offset(), error) + '\n';
     }
 }
 
@@ -2077,9 +2077,9 @@ static void find_incomplete_spanners_in_stack(const String &spanner_type, Spanne
 
 SpannerSet MusicXmlParserPass2::find_incomplete_spanners_at_part_end() {
     SpannerSet res;
-    find_incomplete_spanners_in_stack(u"bracket", brackets_, res);
-    find_incomplete_spanners_in_stack(u"wedge", hairpins_, res);
-    find_incomplete_spanners_in_stack(u"octave-shift", ottavas_, res);
+    find_incomplete_spanners_in_stack("bracket", brackets_, res);
+    find_incomplete_spanners_in_stack("wedge", hairpins_, res);
+    find_incomplete_spanners_in_stack("octave-shift", ottavas_, res);
     if (pedal_.sp) {
         LOGD("pedal not terminated at end of part");
         res.insert(pedal_.sp);
@@ -2139,7 +2139,7 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
 
 static bool is_likely_incorrect_part_name(const String &part_name) {
     const auto text = part_name.view();
-    return text.size() > 1 && text.front() == u'P' && std::ranges::all_of(text.substr(1), textscan::is_digit);
+    return text.size() > 1 && text.front() == 'P' && std::ranges::all_of(text.substr(1), textscan::is_digit);
 }
 
 //---------------------------------------------------------
@@ -2236,14 +2236,14 @@ Err MusicXmlParserPass2::parse() {
             found = true;
             score_partwise();
         } else {
-            logger_->log_error(u"this is not a MusicXML score-partwise file", &e_);
+            logger_->log_error("this is not a MusicXML score-partwise file", &e_);
             e_.skip_current_element();
             return Err::FILE_BAD_FORMAT;
         }
     }
 
     if (!found) {
-        logger_->log_error(u"this is not a MusicXML score-partwise file", &e_);
+        logger_->log_error("this is not a MusicXML score-partwise file", &e_);
         return Err::FILE_BAD_FORMAT;
     }
 
@@ -2265,10 +2265,10 @@ static std::unique_ptr<BarLine> create_barline(const Score *score, const track_i
     barline->set_bar_line_type(type);
     barline->set_span_staff(span_staff);
     barline->set_visible(visible);
-    if (bar_style == u"tick") {
+    if (bar_style == "tick") {
         barline->set_span_from(::mu::engraving::barline_span_tic_k1_from);
         barline->set_span_to(::mu::engraving::barline_span_tic_k1_to);
-    } else if (bar_style == u"short") {
+    } else if (bar_style == "short") {
         barline->set_span_from(::mu::engraving::barline_span_shor_t1_from);
         barline->set_span_to(::mu::engraving::barline_span_shor_t1_to);
     }
@@ -2319,11 +2319,11 @@ void MusicXmlParserPass2::score_partwise() {
     if (lm && lm->end_bar_line_type() & BarLineType::NORMAL) {
         for (staff_idx_t staffidx = 0; staffidx < score_->nstaves(); ++staffidx) {
             const Staff *staff = score_->staff(staffidx);
-            auto b = create_barline(score_, staffidx * ::mu::engraving::voices, BarLineType::NORMAL, true, u"", staff->bar_line_span());
+            auto b = create_barline(score_, staffidx * ::mu::engraving::voices, BarLineType::NORMAL, true, "", staff->bar_line_span());
             add_barline_to_measure(lm, lm->end_tick(), std::move(b));
         }
     }
-    add_error(check_at_end_element(e_, u"score-partwise"));
+    add_error(check_at_end_element(e_, "score-partwise"));
 
     for (const auto &[_, sys_el] : sys_elements_) {
         score_->undo_add_element(sys_el);
@@ -2409,7 +2409,7 @@ static String replace_part_name_accidentals(const String &part_name) {
     }
 
     String replacement = part_name.mid(match->start, match->end - match->start);
-    replacement.replace(u"b", u"♭").replace(u"¯", u"♭").replace(u"#", u"♯");
+    replacement.replace("b", "♭").replace("¯", "♭").replace("#", "♯");
     String result;
     size_t copied = 0;
     do {
@@ -2434,7 +2434,7 @@ void MusicXmlParserPass2::part() {
     const String id = e_.attribute("id");
 
     if (!pass1_.has_part(id)) {
-        logger_->log_error(String(u"MusicXmlParserPass2::part cannot find part '%1'").arg(id), &e_);
+        logger_->log_error(String("MusicXmlParserPass2::part cannot find part '%1'").arg(id), &e_);
         skip_log_curr_elem();
         return;
     }
@@ -2454,16 +2454,16 @@ void MusicXmlParserPass2::part() {
     if (!is_likely_incorrect_part_name(part_name)) {
         part->set_long_name_all(part_name);
     } else {
-        part->set_long_name_all(u"");
+        part->set_long_name_all("");
     }
     if (!mxml_part.get_abbr().empty()) {
         part->set_plain_short_name_all(mxml_part.get_abbr());
         if (inconsistent_visibility) {
             // TODO: improve logic to set visibility of part names
-            part->set_long_name_all(u"");
+            part->set_long_name_all("");
         }
     } else {
-        part->set_plain_short_name_all(u"");
+        part->set_plain_short_name_all("");
     }
 
     if (pass1_.nparts() == 1 && mxml_part.get_print_name() && mxml_part.get_print_abbr()) {
@@ -2488,7 +2488,7 @@ void MusicXmlParserPass2::part() {
             if (t.is_valid()) {
                 measure(id, t);
             } else {
-                logger_->log_error(String(u"no valid start time for measure %1").arg(nr + 1), &e_);
+                logger_->log_error(String("no valid start time for measure %1").arg(nr + 1), &e_);
                 e_.skip_current_element();
             }
             ++nr;
@@ -2638,7 +2638,7 @@ void MusicXmlParserPass2::part() {
 
     part->set_show(show_part);
 
-    add_error(check_at_end_element(e_, u"part"));
+    add_error(check_at_end_element(e_, "part"));
 }
 
 //---------------------------------------------------------
@@ -2695,8 +2695,8 @@ static void handle_beam_and_stem_dir(ChordRest *cr, const BeamMode bm, const Dir
         beam->set_track(cr->track());
         beam->set_direction(sd);
         color_item(beam, beam_color);
-        if (!fan.empty() && fan != u"none") {
-            beam->set_as_feathered(fan == u"rit");
+        if (!fan.empty() && fan != "none") {
+            beam->set_as_feathered(fan == "rit");
         }
     }
     // add ChordRest to beam
@@ -2921,7 +2921,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
 
     Measure *measure = find_measure(score_, time);
     if (!measure) {
-        logger_->log_error(String(u"measure at tick %1 not found!").arg(time.ticks()), &e_);
+        logger_->log_error(String("measure at tick %1 not found!").arg(time.ticks()), &e_);
         skip_log_curr_elem();
         return;
     }
@@ -2966,7 +2966,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
     GraceChordList gcl;                         // grace chords collected sofar
     size_t gac = 0;                             // grace after count in the grace chord list
     Beams beams;                                // Current beam for each voice in the current part
-    String cv = u"1";                           // current voice for chords, default is 1
+    String cv = "1";                            // current voice for chords, default is 1
     FiguredBassList fbl;                        // List of figured bass elements under a single note
     MusicXmlTupletStates tuplet_states;         // Tuplet state for each voice in the current part
     Tuplets tuplets;                            // Current tuplet for each voice in the current part
@@ -3010,12 +3010,12 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
                     double tpo = tempo_string.to_double() / 60;
                     TempoText *t = Factory::create_tempo_text(score_->dummy());
                     t->set_xml_text(
-                        String(u"%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER)), tempo_string));
+                        String("%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER)), tempo_string));
                     t->set_visible(false);
                     t->set_tempo(tpo);
                     t->set_follow_text(true);
 
-                    add_elem_offset(t, pass1_.track_for_part(part_id), u"above", measure, tick);
+                    add_elem_offset(t, pass1_.track_for_part(part_id), "above", measure, tick);
                 }
                 tempo_string.clear();
             }
@@ -3069,13 +3069,13 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
                 if (dura <= m_time) {
                     m_time -= dura;
                 } else {
-                    logger_->log_error(u"backup beyond measure start", &e_);
+                    logger_->log_error("backup beyond measure start", &e_);
                     m_time.set(0, 1);
                 }
                 // check if the tick position is smaller than the minimum division resolution
                 // (possibly caused by rounding errors) and in that case set position to 0
                 if (m_time.is_not_zero() && (divs_ > 0) && (m_time < Fraction(1, 4 * divs_))) {
-                    logger_->log_error(u"backup to a fractional tick smaller than the minimum division", &e_);
+                    logger_->log_error("backup to a fractional tick smaller than the minimum division", &e_);
                     m_time.set(0, 1);
                 }
             }
@@ -3200,7 +3200,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
 
     set_measure_repeats(score_rel_staff, measure);
 
-    add_error(check_at_end_element(e_, u"measure"));
+    add_error(check_at_end_element(e_, "measure"));
 }
 
 //---------------------------------------------------------
@@ -3332,7 +3332,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
     if (!str_number.empty()) {
         n = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_number.to_int());
         if (n < 0 || n >= int(staves)) {
-            logger_->log_error(String(u"invalid staff-details number %1 (may be hidden)").arg(str_number), &e_);
+            logger_->log_error(String("invalid staff-details number %1 (may be hidden)").arg(str_number), &e_);
             n = 0;
         }
     }
@@ -3364,7 +3364,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             measure->set_staff_visible(staff_idx, true);
         }
     } else {
-        logger_->log_error(String(u"print-object should be \"yes\" or \"no\""));
+        logger_->log_error(String("print-object should be \"yes\" or \"no\""));
     }
 
     int staff_lines = 0;
@@ -3376,14 +3376,14 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             if (0 < staff_lines) {
                 string_data.string_list() = std::vector<InstrString>(staff_lines);
             } else {
-                logger_->log_error(String(u"illegal staff-lines %1").arg(staff_lines), &e_);
+                logger_->log_error(String("illegal staff-lines %1").arg(staff_lines), &e_);
             }
         } else if (e_.name() == "line-detail") {
             const Color color = Color::from_string(e_.attribute("color"));
             if (color.is_valid()) {
                 score_->staff(staff_idx)->staff_type(Fraction(0, 1))->set_color(color);
             }
-            if (e_.attribute("print-object") == u"no") {
+            if (e_.attribute("print-object") == "no") {
                 score_->staff(staff_idx)->staff_type(Fraction(0, 1))->set_invisible(true);
             }
             e_.skip_current_element();
@@ -3414,7 +3414,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             i->set_string_data(string_data);
         }
     } else if (string_data.strings() > 0) {
-        logger_->log_error(u"trying to change string data for non-TAB staff (not supported)", &e_);
+        logger_->log_error("trying to change string data for non-TAB staff (not supported)", &e_);
     }
 }
 
@@ -3431,7 +3431,7 @@ void MusicXmlParserPass2::staff_tuning(StringData *t) {
 
     // ignore <staff-tuning> if not a TAB staff
     if (!t) {
-        logger_->log_error(u"<staff-tuning> on non-TAB staff", &e_);
+        logger_->log_error("<staff-tuning> on non-TAB staff", &e_);
         skip_log_curr_elem();
         return;
     }
@@ -3447,11 +3447,11 @@ void MusicXmlParserPass2::staff_tuning(StringData *t) {
             octave = e_.read_int();
         } else if (e_.name() == "tuning-step") {
             String str_step = e_.read_text();
-            int pos = static_cast<int>(String(u"CDEFGAB").index_of(str_step));
+            int pos = static_cast<int>(String("CDEFGAB").index_of(str_step));
             if (str_step.size() == 1 && pos >= 0 && pos < 7) {
                 step = pos;
             } else {
-                logger_->log_error(String(u"invalid step '%1'").arg(str_step), &e_);
+                logger_->log_error(String("invalid step '%1'").arg(str_step), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -3463,7 +3463,7 @@ void MusicXmlParserPass2::staff_tuning(StringData *t) {
         if (pitch >= 0) {
             t->string_list()[line - 1].pitch = pitch;
         } else {
-            logger_->log_error(String(u"invalid string %1 tuning step/alter/oct %2/%3/%4").arg(line).arg(step).arg(alter).arg(octave), &e_);
+            logger_->log_error(String("invalid string %1 tuning step/alter/oct %2/%3/%4").arg(line).arg(step).arg(alter).arg(octave), &e_);
         }
     }
 }
@@ -3489,7 +3489,7 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
     if (!staff_number_string.empty()) {
         int staff_number = staff_number_string.to_int();
         if (staff_number < 1 || staff_number > static_cast<int>(nstaves_)) {
-            logger_->log_error(String(u"measure-style staff number can only be int from 1 to _nstaves."));
+            logger_->log_error(String("measure-style staff number can only be int from 1 to _nstaves."));
         }
         --staff_number; // convert to 0-based
         end_staff = start_staff = staff_number;
@@ -3503,12 +3503,12 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
                 score_->style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
                 measure->set_break_multi_measure_rest(true);
             } else {
-                logger_->log_error(String(u"multiple-rest %1 not supported").arg(multiple_rest), &e_);
+                logger_->log_error(String("multiple-rest %1 not supported").arg(multiple_rest), &e_);
             }
         } else if (e_.name() == "measure-repeat") {
             String start_stop = e_.attribute("type");
             // note: possible "slashes" attribute is either redundant with numMeasures or not supported by MuseScore, so ignored either way
-            if (start_stop == u"start") {
+            if (start_stop == "start") {
                 int num_measures = e_.read_int();
                 for (int i = start_staff; i <= end_staff; i++) {
                     measure_repeat_num_measures_[i] = num_measures;
@@ -3525,8 +3525,7 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
         } else if (e_.name() == "slash") {
             String type = e_.attribute("type");
             String stems = e_.attribute("use-stems");
-            measure_style_slash_ =
-                type == u"start" ? (stems == u"yes" ? MusicXmlSlash::RHYTHM : MusicXmlSlash::SLASH) : MusicXmlSlash::NONE;
+            measure_style_slash_ = type == "start" ? (stems == "yes" ? MusicXmlSlash::RHYTHM : MusicXmlSlash::SLASH) : MusicXmlSlash::NONE;
             e_.skip_current_element();
         } else {
             skip_log_curr_elem();
@@ -3543,14 +3542,14 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
 
 static void prevent_negative_tick(const Fraction &tick, Fraction &offset, MusicXmlLogger *logger) {
     if (tick + offset < Fraction(0, 1)) {
-        logger->log_error(String(u"illegal offset %1 at tick %2").arg(offset.ticks()).arg(tick.ticks()));
+        logger->log_error(String("illegal offset %1 at tick %2").arg(offset.ticks()).arg(tick.ticks()));
         offset = -tick;
     }
 }
 
 String MusicXmlParserDirection::placement() const {
     if (placement_.empty() && has_total_y()) {
-        return total_y() < 0 ? u"above" : u"below";
+        return total_y() < 0 ? "above" : "below";
     } else {
         return placement_;
     }
@@ -3558,25 +3557,25 @@ String MusicXmlParserDirection::placement() const {
 
 static GradualTempoChangeType get_tempo_change_type_from_string(String txt) {
     txt = txt.to_lower();
-    if (txt.contains(u"accel")) {
+    if (txt.contains("accel")) {
         return GradualTempoChangeType::ACCELERANDO;
-    } else if (txt.contains(u"allarg")) {
+    } else if (txt.contains("allarg")) {
         return GradualTempoChangeType::ALLARGANDO;
-    } else if (txt == u"calando") {
+    } else if (txt == "calando") {
         return GradualTempoChangeType::CALANDO;
-    } else if (txt.contains(u"lent")) {
+    } else if (txt.contains("lent")) {
         return GradualTempoChangeType::LENTANDO;
-    } else if (txt == u"morendo") {
+    } else if (txt == "morendo") {
         return GradualTempoChangeType::MORENDO;
-    } else if (txt == u"precipitando") {
+    } else if (txt == "precipitando") {
         return GradualTempoChangeType::PRECIPITANDO;
-    } else if (txt.contains(u"rall")) {
+    } else if (txt.contains("rall")) {
         return GradualTempoChangeType::RALLENTANDO;
-    } else if (txt.contains(u"rit")) {
+    } else if (txt.contains("rit")) {
         return GradualTempoChangeType::RITARDANDO;
-    } else if (txt.contains(u"smorz")) {
+    } else if (txt.contains("smorz")) {
         return GradualTempoChangeType::SMORZANDO;
-    } else if (txt == u"stringendo") {
+    } else if (txt == "stringendo") {
         return GradualTempoChangeType::STRINGENDO;
     } else {
         return GradualTempoChangeType::UNDEFINED;
@@ -3677,16 +3676,16 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         Text *inferred_text = add_text_to_header(TextStyleType::COMPOSER);
         if (inferred_text) {
             pass1_.set_has_inferred_header_text(true);
-            hide_redundant_header_text(inferred_text, {u"lyricist", u"composer", u"poet"});
+            hide_redundant_header_text(inferred_text, {"lyricist", "composer", "poet"});
         }
     } else if (is_likely_subtitle(tick)) {
         Text *inferred_text = add_text_to_header(TextStyleType::SUBTITLE);
         if (inferred_text) {
             pass1_.set_has_inferred_header_text(true);
-            if (score_->meta_tag(u"source").is_empty()) {
-                score_->set_meta_tag(u"source", inferred_text->plain_text());
+            if (score_->meta_tag("source").is_empty()) {
+                score_->set_meta_tag("source", inferred_text->plain_text());
             }
-            hide_redundant_header_text(inferred_text, {u"source"});
+            hide_redundant_header_text(inferred_text, {"source"});
         }
     } else if (is_likely_legally_downloaded(tick)) {
         // Ignore (TBD: print to footer?)
@@ -3714,7 +3713,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         GradualTempoChange *tempo_line = Factory::create_gradual_tempo_change(score_->dummy());
         tempo_line->set_tempo_change_type(gtc);
         tempo_line->set_begin_text(simplified_text);
-        tempo_line->set_continue_text(u"");
+        tempo_line->set_continue_text("");
         inferred_tempo_line_start_ = tempo_line;
     } else if (is_likely_sticking()) {
         Sticking *sticking = Factory::create_sticking(score_->dummy());
@@ -3742,7 +3741,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 tpo_sound_ /= 60;
                 t = Factory::create_tempo_text(score_->dummy());
                 const String raw_words_text = strip_formatting_tags(words_text_);
-                String sep = !metro_text_.empty() && !raw_words_text.empty() && raw_words_text.back() != ' ' ? u" " : String();
+                String sep = !metro_text_.empty() && !raw_words_text.empty() && raw_words_text.back() != ' ' ? " " : String();
                 t->set_xml_text(words_text_ + sep + metro_text_);
                 ((TempoText *) t)->set_tempo(tpo_sound_);
                 if (t->plain_text().contains('=')) {
@@ -3759,7 +3758,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 } else {
                     technique = get_playing_technique();
                 }
-                is_expression_text = words_text_.contains(u"<i>") && metro_text_.empty() && placement() == u"below";
+                is_expression_text = words_text_.contains("<i>") && metro_text_.empty() && placement() == "below";
                 if (is_expression_text) {
                     t = Factory::create_expression(score_->dummy());
                 } else if (system_direction_) {
@@ -3772,8 +3771,8 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 t->set_xml_text(words_text_ + metro_text_);
             } else {
                 t = Factory::create_rehearsal_mark(score_->dummy());
-                if (!rehearsal_text_.contains(u"<b>")) {
-                    rehearsal_text_ = u"<b></b>" + rehearsal_text_; // explicitly turn bold off
+                if (!rehearsal_text_.contains("<b>")) {
+                    rehearsal_text_ = "<b></b>" + rehearsal_text_; // explicitly turn bold off
                 }
                 t->set_xml_text(rehearsal_text_);
                 if (!has_default_y_) {
@@ -3797,9 +3796,9 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             color_item(t, color_);
 
             if (configuration()->import_layout()) {
-                if (justify_ == u"right") {
+                if (justify_ == "right") {
                     t->set_align(AlignH::RIGHT);
-                } else if (justify_ == u"center") {
+                } else if (justify_ == "center") {
                     t->set_align(AlignH::HCENTER);
                 } else {
                     t->set_align(AlignH::LEFT);
@@ -3819,16 +3818,16 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             // Case-based defaults
             if (words_placement.empty()) {
                 if (is_vocal_staff) {
-                    words_placement = u"above";
+                    words_placement = "above";
                 } else if (is_expression_text) {
-                    words_placement = u"below";
+                    words_placement = "below";
                 }
             }
 
             String fingering_str = strip_formatting_tags(words_text_);
             fingering_str.remove(Char(U'\u00A0'));
             if (is_likely_fingering(fingering_str)) {
-                logger_->log_debug_info(String(u"Inferring fingering: %1").arg(fingering_str));
+                logger_->log_debug_info(String("Inferring fingering: %1").arg(fingering_str));
                 t->set_xml_text(fingering_str);
                 MusicXmlInferredFingering *inferred_fingering = new MusicXmlInferredFingering(
                     total_y(), t, fingering_str, track_, placement(), measure, tick + offset_, configuration()->need_use_default_font());
@@ -3853,7 +3852,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             double tpo = tpo_sound_ / 60;
             TempoText *t = Factory::create_tempo_text(score_->dummy());
             t->set_xml_text(
-                String(u"%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER))).arg(tpo_sound_));
+                String("%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER))).arg(tpo_sound_));
             t->set_visible(false);
             t->set_tempo(tpo);
             t->set_follow_text(true);
@@ -3883,7 +3882,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 first_dyn = dynamic;
             } else if (it == dynamics_list_.end() - 1 && first_dyn) {
                 // append hyphen and this dynamic to first
-                first_dyn->set_xml_text(first_dyn->xml_text() + u"<sym>dynamicCombinedSeparatorHyphen</sym>" + dynamic->xml_text());
+                first_dyn->set_xml_text(first_dyn->xml_text() + "<sym>dynamicCombinedSeparatorHyphen</sym>" + dynamic->xml_text());
                 delete dynamic;
                 continue;
             }
@@ -3896,7 +3895,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         String dynamics_placement = it->placement;
         // Case-based defaults
         if (dynamics_placement.empty()) {
-            dynamics_placement = is_vocal_staff ? u"above" : u"below";
+            dynamics_placement = is_vocal_staff ? "above" : "below";
         }
 
         const InferredHairpinsStack &hairpins = pass2_.get_inferred_hairpins();
@@ -3928,7 +3927,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
     for (MusicXmlSpannerDesc desc : stops) {
         MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({desc.tp, desc.nr});
         if (spdesc.is_stopped) {
-            logger_->log_error(u"spanner already stopped", &e_);
+            logger_->log_error("spanner already stopped", &e_);
             delete desc.sp;
         } else {
             if (spdesc.is_started) {
@@ -3960,16 +3959,16 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
     for (MusicXmlSpannerDesc desc : starts) {
         MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({desc.tp, desc.nr});
         if (spdesc.is_started) {
-            logger_->log_error(u"spanner already started", &e_);
+            logger_->log_error("spanner already started", &e_);
             delete desc.sp;
         } else {
             String spanner_placement = placement();
             // Case-based defaults
             if (spanner_placement.empty()) {
                 if (desc.sp->is_hairpin()) {
-                    spanner_placement = is_vocal_staff ? u"above" : u"below";
+                    spanner_placement = is_vocal_staff ? "above" : "below";
                 } else {
-                    spanner_placement = total_y() < 0 ? u"above" : u"below";
+                    spanner_placement = total_y() < 0 ? "above" : "below";
                 }
             }
             desc.sp->set_visible(visible_);
@@ -4012,7 +4011,7 @@ bool MusicXmlParserDirection::is_lyric_bracket() const {
         return false;
     }
 
-    if (!(words_text_.front() == u'}' || words_text_.back() == u'{')) {
+    if (!(words_text_.front() == '}' || words_text_.back() == '{')) {
         return false;
     }
 
@@ -4035,12 +4034,12 @@ bool MusicXmlParserDirection::is_likely_legally_downloaded(const Fraction &tick)
         return false;
     }
 
-    constexpr std::u16string_view prefix = u"This music has been legally downloaded.";
+    constexpr loia::StrView prefix = "This music has been legally downloaded.";
     const auto text = words_text_.view();
-    for (auto pos = text.find(prefix); pos != text.npos; pos = text.find(prefix, pos + prefix.size())) {
-        const auto tail = text.substr(pos + prefix.size());
+    for (auto pos = text.find(prefix); pos; pos = text.find(prefix, *pos + prefix.size())) {
+        const auto tail = text.substr(*pos + prefix.size());
         const size_t space = textscan::consume_musicxml_space(tail);
-        if (space && tail.substr(space).starts_with(u"Do not photocopy.")) {
+        if (space && tail.substr(space).starts_with("Do not photocopy.")) {
             return true;
         }
     }
@@ -4048,16 +4047,16 @@ bool MusicXmlParserDirection::is_likely_legally_downloaded(const Fraction &tick)
 }
 
 bool MusicXmlParserDirection::is_likely_tempo_text(const track_idx_t track) const {
-    if (!configuration()->infer_text_type() || words_text_.contains(u"<i>") || words_text_.contains(u"“") || words_text_.contains(u"”") ||
-        placement() == u"below" || track2staff(track) || words_text_.empty() || swing_.second) {
+    if (!configuration()->infer_text_type() || words_text_.contains("<i>") || words_text_.contains("“") || words_text_.contains("”") ||
+        placement() == "below" || track2staff(track) || words_text_.empty() || swing_.second) {
         return false;
     }
 
     const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
     static const std::array<String, 29> tempo_strs = {
-        u"adag",  u"alleg",  u"andant", u"a tempo",  u"ballad", u"brisk",        u"determination", u"dolce",      u"expressive", u"fast",
-        u"free",  u"gently", u"grave",  u"larg",     u"lento",  u"stesso tempo", u"lively",        u"maestoso",   u"moderat",    u"mosso",
-        u"prest", u"rubato", u"slow",   u"straight", u"tango",  u"tempo i",      u"tenderly",      u"triumphant", u"vivace"};
+        "adag",  "alleg",  "andant", "a tempo",  "ballad", "brisk",        "determination", "dolce",      "expressive", "fast",
+        "free",  "gently", "grave",  "larg",     "lento",  "stesso tempo", "lively",        "maestoso",   "moderat",    "mosso",
+        "prest", "rubato", "slow",   "straight", "tango",  "tempo i",      "tenderly",      "triumphant", "vivace"};
 
     for (const String &str : tempo_strs) {
         if (plain_text.contains(str, CaseSensitivity::CASE_INSENSITIVE)) {
@@ -4073,8 +4072,8 @@ void MusicXmlParserDirection::handle_fraction() {
     }
 
     String raw_words_text = strip_formatting_tags(words_text_).simplified();
-    static const std::array<String, 18> fracs{u"1/4", u"1/2", u"3/4", u"1/7", u"1/9", u"1/10", u"1/3", u"2/3", u"1/5",
-                                              u"2/5", u"3/5", u"4/5", u"1/6", u"5/6", u"1/8",  u"3/8", u"5/8", u"7/8"};
+    static const std::array<String, 18> fracs{"1/4", "1/2", "3/4", "1/7", "1/9", "1/10", "1/3", "2/3", "1/5",
+                                              "2/5", "3/5", "4/5", "1/6", "5/6", "1/8",  "3/8", "5/8", "7/8"};
 
     for (size_t n = 0; n < fracs.size(); n++) {
         if (raw_words_text.contains(fracs.at(n))) {
@@ -4087,13 +4086,13 @@ void MusicXmlParserDirection::handle_fraction() {
 }
 
 bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) const {
-    if (!configuration()->infer_text_type() || words_text_.contains(u"“") || words_text_.contains(u"”") || placement() == u"below" ||
+    if (!configuration()->infer_text_type() || words_text_.contains("“") || words_text_.contains("”") || placement() == "below" ||
         track2staff(track) != 0 || words_text_.empty()) {
         return false;
     }
 
     const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
-    constexpr std::u16string_view keywords[] = {u"accel", u"faster", u"mosso", u"rit", u"rubato", u"slower", u"stretto"};
+    constexpr loia::StrView keywords[] = {"accel", "faster", "mosso", "rit", "rubato", "slower", "stretto"};
     const auto text = plain_text.view();
     bool word_start = true;
     for (const auto step : plain_text.codepoints()) {
@@ -4165,7 +4164,7 @@ void MusicXmlParserDirection::direction_type(std::vector<MusicXmlSpannerDesc> &s
         if (!number.empty()) {
             n = number.to_int();
             if (n <= 0) {
-                logger_->log_error(String(u"invalid number %1").arg(number), &e_);
+                logger_->log_error(String("invalid number %1").arg(number), &e_);
             } else {
                 n--; // make zero-based
             }
@@ -4187,7 +4186,7 @@ void MusicXmlParserDirection::direction_type(std::vector<MusicXmlSpannerDesc> &s
         } else if (e_.name() == "rehearsal") {
             enclosure_ = e_.attribute("enclosure");
             if (enclosure_.empty()) {
-                enclosure_ = u"square"; // note different default
+                enclosure_ = "square"; // note different default
             }
             rehearsal_text_ += xmlpass2::next_part_of_formatted_string(e_, *configuration(), *score_->engraving_fonts(), pass1_.dolet());
         } else if (e_.name() == "harp-pedals") {
@@ -4207,32 +4206,32 @@ void MusicXmlParserDirection::direction_type(std::vector<MusicXmlSpannerDesc> &s
         } else if (e_.name() == "coda") {
             const String smufl = e_.attribute("smufl");
             if (!smufl.empty()) {
-                words_text_ += u"<sym>" + smufl + u"</sym>";
+                words_text_ += "<sym>" + smufl + "</sym>";
             } else {
-                words_text_ += u"<sym>coda</sym>";
+                words_text_ += "<sym>coda</sym>";
             }
             e_.skip_current_element();
         } else if (e_.name() == "segno") {
             const String smufl = e_.attribute("smufl");
             if (!smufl.empty()) {
-                words_text_ += u"<sym>" + smufl + u"</sym>";
+                words_text_ += "<sym>" + smufl + "</sym>";
             } else {
-                words_text_ += u"<sym>segno</sym>";
+                words_text_ += "<sym>segno</sym>";
             }
             e_.skip_current_element();
         } else if (e_.name() == "eyeglasses") {
-            words_text_ += u"<sym>miscEyeglasses</sym>";
+            words_text_ += "<sym>miscEyeglasses</sym>";
             e_.skip_current_element();
         } else if (e_.name() == "symbol") {
             const String smufl = e_.read_text();
             if (!smufl.empty()) {
-                words_text_ += u"<sym>" + smufl + u"</sym>";
+                words_text_ += "<sym>" + smufl + "</sym>";
             }
         } else if (e_.name() == "string-mute") {
-            if (type == u"on") {
-                words_text_ += u"<sym>stringsMuteOn</sym>";
-            } else if (type == u"off") {
-                words_text_ += u"<sym>stringsMuteOff</sym>";
+            if (type == "on") {
+                words_text_ += "<sym>stringsMuteOn</sym>";
+            } else if (type == "off") {
+                words_text_ += "<sym>stringsMuteOff</sym>";
             }
             e_.skip_current_element();
         } else if (e_.name() == "other-direction") {
@@ -4262,10 +4261,10 @@ void MusicXmlParserDirection::sound() {
     dyna_velocity_ = e_.attribute("dynamics");
 
     const String pizz = e_.attribute("pizzicato");
-    if (pizz == u"yes") {
-        play_ = u"pizzicato";
-    } else if (pizz == u"no") {
-        play_ = u"natural";
+    if (pizz == "yes") {
+        play_ = "pizzicato";
+    } else if (pizz == "no") {
+        play_ = "natural";
     }
 
     while (e_.read_next_start_element()) {
@@ -4291,7 +4290,7 @@ void MusicXmlParserDirection::play() {
     while (e_.read_next_start_element()) {
         if (e_.name() == "mute") {
             const String muted = e_.read_text();
-            play_ = (muted == u"off") ? u"open" : u"mute";
+            play_ = (muted == "off") ? "open" : "mute";
         } else if (e_.name() == "other-play") {
             play_ = e_.attribute("type");
             e_.skip_current_element();
@@ -4323,9 +4322,9 @@ void MusicXmlParserDirection::swing() {
             swing_numerator = e_.read_text().to_int();
         } else if (e_.name() == "swing-type") {
             const String swing_type = e_.read_text();
-            if (swing_type == u"eighth") {
+            if (swing_type == "eighth") {
                 swing_unit = Constants::division / 2;
-            } else if (swing_type == u"16th") {
+            } else if (swing_type == "16th") {
                 swing_unit = Constants::division / 4;
             }
         } else if (e_.name() == "swing-style") {
@@ -4367,7 +4366,7 @@ void MusicXmlParserDirection::dynamics() {
  */
 
 void MusicXmlParserDirection::harp_pedal() {
-    const std::vector<String> pedal_steps = {u"D", u"C", u"B", u"E", u"F", u"G", u"A"};
+    const std::vector<String> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
     const Color color = Color::from_string(e_.attribute("color"));
 
     HarpPedalDiagram *hpd = Factory::create_harp_pedal_diagram(score_->dummy());
@@ -4416,20 +4415,20 @@ void MusicXmlParserDirection::other_direction() {
         // TODO: Add more symbols from Sibelius
         loia::HashMap<String, String> other_direction_strings;
         if (pass1_.dolet()) {
-            other_direction_strings.emplace(u"To Coda", u"To Coda");
-            other_direction_strings.emplace(u"Segno", u"<sym>segno</sym>");
-            other_direction_strings.emplace(u"CODA", u"CODA");
+            other_direction_strings.emplace("To Coda", "To Coda");
+            other_direction_strings.emplace("Segno", "<sym>segno</sym>");
+            other_direction_strings.emplace("CODA", "CODA");
         }
         static const auto other_direction_syms = [] {
             using Map = loia::HashMap<String, SymId>;
-            const Map::value_type entries[] = {{String(u"Rhythm dot"), SymId::AUGMENTATION_DOT},
-                                               {String(u"Whole rest"), SymId::REST_WHOLE},
-                                               {String(u"l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
-                                               {String(u"8vb"), SymId::OTTAVA_BASSA_VB},
-                                               {String(u"Treble clef"), SymId::G_CLEF},
-                                               {String(u"Bass clef"), SymId::F_CLEF},
-                                               {String(u"Caesura"), SymId::CAESURA},
-                                               {String(u"Thick caesura"), SymId::CAESURA_THICK}};
+            const Map::value_type entries[] = {{String("Rhythm dot"), SymId::AUGMENTATION_DOT},
+                                               {String("Whole rest"), SymId::REST_WHOLE},
+                                               {String("l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
+                                               {String("8vb"), SymId::OTTAVA_BASSA_VB},
+                                               {String("Treble clef"), SymId::G_CLEF},
+                                               {String("Bass clef"), SymId::F_CLEF},
+                                               {String("Caesura"), SymId::CAESURA},
+                                               {String("Thick caesura"), SymId::CAESURA_THICK}};
             return Map::from_span(entries);
         }();
         String t = e_.read_text();
@@ -4448,15 +4447,15 @@ void MusicXmlParserDirection::other_direction() {
 
 static String get_marker_id(const String &words) {
     const auto text = words.view();
-    const size_t first = text.find(u'i');
-    if (first == text.npos) {
+    const auto first = text.find('i');
+    if (!first) {
         return {};
     }
-    const size_t end = std::min(text.find_first_not_of(u'i', first), text.size());
-    return String(text.substr(first, std::min<size_t>(end - first, 3)));
+    const size_t end = text.find_first_not_of('i', *first).value_or(text.size());
+    return String(text.substr(*first, std::min<size_t>(end - *first, 3)));
 }
 
-static bool consume_prefix(std::u16string_view &text, std::u16string_view prefix) {
+static bool consume_prefix(loia::StrView &text, loia::StrView prefix) {
     if (!text.starts_with(prefix)) {
         return false;
     }
@@ -4464,127 +4463,127 @@ static bool consume_prefix(std::u16string_view &text, std::u16string_view prefix
     return true;
 }
 
-static bool is_repeat_number(std::u16string_view text) { return text.size() <= 3 && text.find_first_not_of(u'i') == text.npos; }
+static bool is_repeat_number(loia::StrView text) { return text.size() <= 3 && !text.find_first_not_of('i'); }
 
-static std::u16string_view skip_musicxml_spaces(std::u16string_view text) {
+static loia::StrView skip_musicxml_spaces(loia::StrView text) {
     while (const size_t space = textscan::consume_musicxml_space(text)) {
         text.remove_prefix(space);
     }
     return text;
 }
 
-static bool is_parenthesized(std::u16string_view text) {
-    return text.starts_with(u'(') && text.ends_with(u')') && textscan::find_line_break(text) == text.npos;
+static bool is_parenthesized(loia::StrView text) {
+    return text.starts_with('(') && text.ends_with(')') && textscan::find_line_break(text) == muse::nidx;
 }
 
-static RepeatDirection parse_da_capo(std::u16string_view text) {
-    const bool full = consume_prefix(text, u"capo");
-    if (!full && !consume_prefix(text, u"c")) {
+static RepeatDirection parse_da_capo(loia::StrView text) {
+    const bool full = consume_prefix(text, "capo");
+    if (!full && !consume_prefix(text, "c")) {
         return {};
     }
     if (!full) {
-        consume_prefix(text, u".");
+        consume_prefix(text, ".");
     }
     if (text.empty()) {
-        return {u"daCapo", {}, {}, {}};
+        return {"daCapo", {}, {}, {}};
     }
-    if (!consume_prefix(text, u" ") && full) {
+    if (!consume_prefix(text, " ") && full) {
         return {};
     }
-    if (text == u"al fine") {
-        return {u"daCapoAlFine", {}, {}, {}};
+    if (text == "al fine") {
+        return {"daCapoAlFine", {}, {}, {}};
     }
-    if (consume_prefix(text, u"al coda")) {
-        consume_prefix(text, u" ");
+    if (consume_prefix(text, "al coda")) {
+        consume_prefix(text, " ");
         if (is_repeat_number(text)) {
-            return {u"daCapoAlCoda", {}, {}, text};
+            return {"daCapoAlCoda", {}, {}, text};
         }
     }
     return {};
 }
 
-static RepeatDirection parse_dal_segno(std::u16string_view text, bool allow_space_before_parenthesis) {
+static RepeatDirection parse_dal_segno(loia::StrView text, bool allow_space_before_parenthesis) {
     const auto original = text;
-    const bool full = consume_prefix(text, u"segno");
+    const bool full = consume_prefix(text, "segno");
     bool full_with_dot = false;
     if (full) {
-        full_with_dot = consume_prefix(text, u".");
-    } else if (consume_prefix(text, u"s")) {
-        consume_prefix(text, u".");
-        consume_prefix(text, u"s");
-        consume_prefix(text, u".");
+        full_with_dot = consume_prefix(text, ".");
+    } else if (consume_prefix(text, "s")) {
+        consume_prefix(text, ".");
+        consume_prefix(text, "s");
+        consume_prefix(text, ".");
     } else {
         return {};
     }
     const auto segno = original.substr(0, original.size() - text.size());
 
-    if (text.ends_with(u" al fine")) {
+    if (text.ends_with(" al fine")) {
         text.remove_suffix(8);
-        consume_prefix(text, u" ");
-        const size_t length = std::min(text.find_first_not_of(u'i'), text.size());
+        consume_prefix(text, " ");
+        const size_t length = text.find_first_not_of('i').value_or(text.size());
         const auto number = text.substr(0, length);
         text.remove_prefix(length);
-        consume_prefix(text, u" ");
+        consume_prefix(text, " ");
         if (is_repeat_number(number) && (text.empty() || is_parenthesized(text))) {
-            return {u"dalSegnoAlFine", segno, number, {}};
+            return {"dalSegnoAlFine", segno, number, {}};
         }
         return {};
     }
 
-    constexpr std::u16string_view coda_suffix = u" al coda";
-    if (const size_t suffix = text.rfind(coda_suffix); suffix != text.npos) {
-        auto coda_number = text.substr(suffix + coda_suffix.size());
-        consume_prefix(coda_number, u" ");
+    constexpr loia::StrView coda_suffix = " al coda";
+    if (const auto suffix = text.rfind(coda_suffix); suffix) {
+        auto coda_number = text.substr(*suffix + coda_suffix.size());
+        consume_prefix(coda_number, " ");
         if (!is_repeat_number(coda_number)) {
             return {};
         }
 
-        text = text.substr(0, suffix);
-        consume_prefix(text, u" ");
-        const size_t length = std::min(text.find_first_not_of(u'i'), text.size());
+        text = text.substr(0, *suffix);
+        consume_prefix(text, " ");
+        const size_t length = text.find_first_not_of('i').value_or(text.size());
         const auto segno_number = text.substr(0, length);
         text.remove_prefix(length);
         if (allow_space_before_parenthesis) {
-            consume_prefix(text, u" ");
+            consume_prefix(text, " ");
         }
         if (is_repeat_number(segno_number) && (text.empty() || is_parenthesized(text))) {
-            return {u"dalSegnoAlCoda", segno, segno_number, coda_number};
+            return {"dalSegnoAlCoda", segno, segno_number, coda_number};
         }
         return {};
     }
 
-    consume_prefix(text, u" ");
-    return !full_with_dot && is_repeat_number(text) ? RepeatDirection{u"dalSegno", segno, text, {}} : RepeatDirection{};
+    consume_prefix(text, " ");
+    return !full_with_dot && is_repeat_number(text) ? RepeatDirection{"dalSegno", segno, text, {}} : RepeatDirection{};
 }
 
-RepeatDirection parse_repeat_direction(std::u16string_view text, bool allow_space_before_parenthesis) {
-    if (consume_prefix(text, u"da ")) {
+RepeatDirection parse_repeat_direction(loia::StrView text, bool allow_space_before_parenthesis) {
+    if (consume_prefix(text, "da ")) {
         return parse_da_capo(text);
     }
-    if (consume_prefix(text, u"dal ") || consume_prefix(text, u"del ")) {
+    if (consume_prefix(text, "dal ") || consume_prefix(text, "del ")) {
         return parse_dal_segno(text, allow_space_before_parenthesis);
     }
-    if (consume_prefix(text, u"d")) {
-        consume_prefix(text, u".");
-        consume_prefix(text, u" ");
+    if (consume_prefix(text, "d")) {
+        consume_prefix(text, ".");
+        consume_prefix(text, " ");
         if (auto repeat = parse_da_capo(text); !repeat.type.empty()) {
             return repeat;
         }
         return parse_dal_segno(text, allow_space_before_parenthesis);
     }
-    if (text == u"fine") {
-        return {u"fine", {}, {}, {}};
+    if (text == "fine") {
+        return {"fine", {}, {}, {}};
     }
 
-    for (const std::u16string_view marker : {u"segno", u"to coda", u"coda"}) {
+    for (const loia::StrView marker : {"segno", "to coda", "coda"}) {
         auto tail = text;
         if (!consume_prefix(tail, marker)) {
             continue;
         }
-        consume_prefix(tail, marker == u"segno" ? u" segno" : u" coda");
-        consume_prefix(tail, u" ");
+        consume_prefix(tail, marker == "segno" ? " segno" : " coda");
+        consume_prefix(tail, " ");
         if (is_repeat_number(tail)) {
-            return {marker == u"to coda" ? u"toCoda" : marker, {}, {}, tail};
+            return {marker == "to coda" ? "toCoda" : marker, {}, {}, tail};
         }
     }
     return {};
@@ -4596,13 +4595,13 @@ String MusicXmlParserDirection::match_repeat(const String &plain_words) const {
 
 static void add_symbols_to_coda(String &words_string, const String &coda_id) {
     // Append correct number of symbols to coda text
-    if (!words_string.contains(u"<sym>coda</sym>")) {
-        String end = u"\n";
+    if (!words_string.contains("<sym>coda</sym>")) {
+        String end = "\n";
         if (coda_id.size() > 0) {
             end.append(coda_id);
-            end.replace(u"i", u"<sym>coda</sym>");
+            end.replace("i", "<sym>coda</sym>");
         } else {
-            end.append(u"<sym>coda</sym>");
+            end.append("<sym>coda</sym>");
         }
         words_string.append(end);
     }
@@ -4614,9 +4613,9 @@ static void add_symbols_to_coda(String &words_string, const String &coda_id) {
 
 bool matches_fingering(const String &fingering) {
     auto text = skip_musicxml_spaces(fingering.view());
-    constexpr std::u16string_view symbols = u"012345pimac";
-    const auto consume_dash = [](std::u16string_view &line) { return consume_prefix(line, u"-") || consume_prefix(line, u"–"); };
-    const auto line_length = [&](std::u16string_view line) -> size_t {
+    constexpr loia::StrView symbols = "012345pimac";
+    const auto consume_dash = [](loia::StrView &line) { return consume_prefix(line, "-") || consume_prefix(line, "–"); };
+    const auto line_length = [&](loia::StrView line) -> size_t {
         const size_t size = line.size();
         consume_dash(line);
         line.remove_prefix(textscan::consume_musicxml_space(line));
@@ -4636,7 +4635,7 @@ bool matches_fingering(const String &fingering) {
         return false;
     }
     text.remove_prefix(length);
-    while (text.starts_with(u'\n') && (length = line_length(text.substr(1))) != 0) {
+    while (text.starts_with('\n') && (length = line_length(text.substr(1))) != 0) {
         text.remove_prefix(length + 1);
     }
     return skip_musicxml_spaces(text).empty();
@@ -4655,7 +4654,7 @@ MusicXmlInferredFingering::MusicXmlInferredFingering(double total_y, EngravingIt
                                                      String placement, Measure *measure, Fraction tick, bool need_use_default_font)
     : total_y_(total_y), element_(element), text_(text), track_(track), placement_(placement), measure_(measure), tick_(tick),
       need_use_default_font_(need_use_default_font) {
-    fingerings_ = text_.simplified().split(u" ");
+    fingerings_ = text_.simplified().split(" ");
 }
 
 //---------------------------------------------------------
@@ -4720,7 +4719,7 @@ void MusicXmlInferredFingering::add_to_notes(std::vector<Note *> &notes) const {
     assert(notes.size() >= fingerings_.size());
     for (size_t i = 0; i < fingerings_.size(); ++i) {
         // Fingerings in reverse order
-        add_text_to_note(-1, fingerings_[fingerings_.size() - 1 - i], placement_, u"", -1, u"", u"", true, Color::black,
+        add_text_to_note(-1, fingerings_[fingerings_.size() - 1 - i], placement_, "", -1, "", "", true, Color::black,
                          TextStyleType::FINGERING, notes[i]->score(), notes[i], need_use_default_font_);
     }
 }
@@ -4749,8 +4748,8 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     if (pass1_.exporter_software() == MusicXmlExporterSoftware::FINALE) {
         static const auto finale_dynamic_subs = [] {
             using Map = loia::HashMap<String, String>;
-            const Map::value_type entries[] = {{u"π", u"pp"}, {u"P", u"mp"},  {u"F", u"mf"}, {u"ƒ", u"ff"}, {u"Ï", u"fff"},
-                                               {u"S", u"sf"}, {u"ß", u"sfz"}, {u"Z", u"fz"}, {u"Í", u"fp"}};
+            const Map::value_type entries[] = {{"π", "pp"}, {"P", "mp"},  {"F", "mf"}, {"ƒ", "ff"}, {"Ï", "fff"},
+                                               {"S", "sf"}, {"ß", "sfz"}, {"Z", "fz"}, {"Í", "fp"}};
             return Map::from_span(entries);
         }();
         if (const auto it = finale_dynamic_subs.find(simplified_text); it != finale_dynamic_subs.end()) {
@@ -4758,7 +4757,7 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
         }
     }
     // We don't want to count a single 'm', 'r', 's' or 'z' as a whole dynamic
-    const bool single_char_dynamic = simplified_text.size() == 1 && std::u16string_view(u"mrsz").contains(simplified_text.view());
+    const bool single_char_dynamic = simplified_text.size() == 1 && loia::StrView("mrsz").contains(simplified_text.view());
     // try to find a dynamic - xml representation or
     // if found add to dynamics list and set text to blank string
     if (!single_char_dynamic && TConv::dynamic_valid(simplified_text.to_std_string())) {
@@ -4782,8 +4781,8 @@ void MusicXmlParserDirection::text_to_cresc_line(String &text) {
         return;
     }
     String simplified_text = MScoreTextToMusicXml::to_plain_text(text).simplified();
-    bool cresc = simplified_text.contains(u"cresc");
-    bool dim = simplified_text.contains(u"dim");
+    bool cresc = simplified_text.contains("cresc");
+    bool dim = simplified_text.contains("dim");
     if (!cresc && !dim) {
         return;
     }
@@ -4794,7 +4793,7 @@ void MusicXmlParserDirection::text_to_cresc_line(String &text) {
 
     line->set_hairpin_type(cresc ? HairpinType::CRESC_LINE : HairpinType::DIM_LINE);
     line->set_begin_text(simplified_text);
-    line->set_continue_text(u"");
+    line->set_continue_text("");
     line->set_property(Pid::LINE_VISIBLE, false);
     inferred_hairpin_start_ = line;
 }
@@ -4809,7 +4808,7 @@ void MusicXmlParserDirection::add_inferred_hairpin(const Fraction &tick, const b
 
     String spanner_placement = placement_;
     if (placement_.empty()) {
-        spanner_placement = is_vocal_staff ? u"above" : u"below";
+        spanner_placement = is_vocal_staff ? "above" : "below";
     }
     set_s_line_placement(inferred_hairpin_start_, spanner_placement);
 
@@ -4840,11 +4839,11 @@ static String find_detached_repeat_number(const Measure *measure, const track_id
         EngravingItem *el = dir->element();
         if (dir->track() == track && dir->tick() == tick && dir->placement() == placement && el->is_text_base()) {
             const String text = to_text_base(el)->plain_text();
-            if (!text.empty() && text.size() <= 3 && text.view().find_first_not_of(u"iI") == std::u16string_view::npos) {
+            if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                 directions.erase(it);
                 delete el;
                 delete dir;
-                return u" " + text;
+                return " " + text;
             }
         }
     }
@@ -4852,12 +4851,12 @@ static String find_detached_repeat_number(const Measure *measure, const track_id
     Segment *s = measure->find_segment(SegmentType::CHORD_REST, tick);
     if (s) {
         for (EngravingItem *el : s->annotations()) {
-            if (el->tick() == tick && el->track() == track && el->place_above() == (placement == u"above") && el->is_text_base()) {
+            if (el->tick() == tick && el->track() == track && el->place_above() == (placement == "above") && el->is_text_base()) {
                 const String text = to_text_base(el)->plain_text();
-                if (!text.empty() && text.size() <= 3 && text.view().find_first_not_of(u"iI") == std::u16string_view::npos) {
+                if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                     s->remove_annotation(el);
                     delete el;
-                    return u" " + text;
+                    return " " + text;
                 }
             }
         }
@@ -4879,39 +4878,39 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
     const String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_.to_lower().simplified());
     const String words_repeat = match_repeat(plain_words);
     if (!snd_coda_.empty()) {
-        repeat = u"coda";
+        repeat = "coda";
     } else if (!snd_dacapo_.empty()) {
         // the accompanying words may refine the jump type (e.g. "D.C. al Fine")
-        repeat = words_repeat.starts_with(u"daCapo") ? words_repeat : u"daCapo";
+        repeat = words_repeat.starts_with("daCapo") ? words_repeat : "daCapo";
     } else if (!snd_dalsegno_.empty()) {
-        repeat = words_repeat.starts_with(u"dalSegno") ? words_repeat : u"dalSegno";
+        repeat = words_repeat.starts_with("dalSegno") ? words_repeat : "dalSegno";
     } else if (!snd_fine_.empty()) {
-        repeat = u"fine";
+        repeat = "fine";
     } else if (!snd_segno_.empty()) {
-        repeat = u"segno";
+        repeat = "segno";
     } else if (!snd_to_coda_.empty()) {
-        repeat = u"toCoda";
+        repeat = "toCoda";
     } else if (configuration()->infer_text_type()) {
         repeat = words_repeat;
     }
     // Check if repeat number has become detached
-    if (repeat == u"coda" || repeat == u"segno") {
+    if (repeat == "coda" || repeat == "segno") {
         words_text_ += find_detached_repeat_number(measure, track_, tick, placement(), delayed_directions);
     }
 
     // Check if coda is numbered by checking numerals after 'coda' or 'segno'
-    if (repeat == u"daCapoAlCoda" || repeat == u"toCoda" || repeat == u"coda") {
+    if (repeat == "daCapoAlCoda" || repeat == "toCoda" || repeat == "coda") {
         coda_id_ = get_marker_id(plain_words);
-    } else if (repeat == u"dalSegnoAlFine" || repeat == u"segno" || repeat == u"dalSegno") {
+    } else if (repeat == "dalSegnoAlFine" || repeat == "segno" || repeat == "dalSegno") {
         segno_id_ = get_marker_id(plain_words);
-    } else if (repeat == u"dalSegnoAlCoda") {
+    } else if (repeat == "dalSegnoAlCoda") {
         const auto parts = parse_repeat_direction(plain_words.view(), false);
-        if (parts.type == u"dalSegnoAlCoda") {
+        if (parts.type == "dalSegnoAlCoda") {
             segno_id_ = String(parts.segno_number);
             coda_id_ = String(parts.coda_number);
             if (segno_id_.empty()) {
                 for (const auto c : parts.segno_name) {
-                    if (c == u's') {
+                    if (c == 's') {
                         segno_id_ += 'i';
                     }
                 }
@@ -4921,27 +4920,27 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
 
     if (!repeat.empty()) {
         TextBase *tb = nullptr;
-        if (coda_id_ == u"i") {
+        if (coda_id_ == "i") {
             coda_id_.clear();
         }
-        if (segno_id_ == u"i") {
+        if (segno_id_ == "i") {
             segno_id_.clear();
         }
         words_text_ = TextBase::un_escape(words_text_);
-        if ((repeat == u"coda" || repeat == u"toCoda") && measure_has_coda) {
+        if ((repeat == "coda" || repeat == "toCoda") && measure_has_coda) {
             // If there is already a coda in the bar, discard this marker
             words_text_.clear();
             return;
         } else if ((tb = find_jump(repeat)) || (tb = find_marker(repeat))) {
             if (tb->is_marker()) {
-                if (repeat == u"segno") {
+                if (repeat == "segno") {
                     if (Marker *prev_segno = muse::value(segnos, tick.ticks(), nullptr)) {
                         // If there is another segno at this tick, combine their text and increase the label
                         // eg. two segno symbols will have the label 'segnoii'
-                        if (prev_segno->xml_text().contains(u"<sym>segno</sym>") && words_text_.contains(u"<sym>segno</sym>")) {
-                            prev_segno->set_xml_text(prev_segno->xml_text() + u" " + words_text_);
+                        if (prev_segno->xml_text().contains("<sym>segno</sym>") && words_text_.contains("<sym>segno</sym>")) {
+                            prev_segno->set_xml_text(prev_segno->xml_text() + " " + words_text_);
                             words_text_.clear();
-                            const int segno_count = prev_segno->xml_text().count(u"<sym>segno</sym>");
+                            const int segno_count = prev_segno->xml_text().count("<sym>segno</sym>");
                             const String label = String::from_std_string(std::string(segno_count, 'i'));
                             prev_segno->set_label(prev_segno->label() + label);
 
@@ -4951,7 +4950,7 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
                         segnos.emplace(tick.ticks(), to_marker(tb));
                     }
                 } else {
-                    if (repeat == u"coda" || repeat == u"toCoda") {
+                    if (repeat == "coda" || repeat == "toCoda") {
                         measure_has_coda = true;
                         add_symbols_to_coda(words_text_, coda_id_);
                     }
@@ -4989,22 +4988,22 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
 
 Marker *MusicXmlParserDirection::find_marker(const String &repeat) const {
     Marker *m = nullptr;
-    if (repeat == u"segno") {
+    if (repeat == "segno") {
         m = Factory::create_marker(score_->dummy());
         // note: Marker::read() also contains code to set text style based on type
         // avoid duplicated code
         // apparently this MUST be after setTextStyle
         m->set_marker_type(MarkerType::SEGNO);
         m->set_label(m->property_default(Pid::LABEL).value<String>() + segno_id_);
-    } else if (repeat == u"coda") {
+    } else if (repeat == "coda") {
         m = Factory::create_marker(score_->dummy());
         m->set_marker_type(MarkerType::CODA);
         m->set_label(m->property_default(Pid::LABEL).value<String>() + coda_id_);
-    } else if (repeat == u"fine") {
+    } else if (repeat == "fine") {
         m = Factory::create_marker(score_->dummy(), TextStyleType::REPEAT_RIGHT);
         m->set_marker_type(MarkerType::FINE);
         m->reset_property(Pid::LABEL);
-    } else if (repeat == u"toCoda") {
+    } else if (repeat == "toCoda") {
         m = Factory::create_marker(score_->dummy(), TextStyleType::REPEAT_RIGHT);
         m->set_marker_type(MarkerType::TOCODA);
         m->set_label(m->property_default(Pid::LABEL).value<String>() + coda_id_);
@@ -5014,28 +5013,28 @@ Marker *MusicXmlParserDirection::find_marker(const String &repeat) const {
 
 Jump *MusicXmlParserDirection::find_jump(const String &repeat) const {
     Jump *jp = nullptr;
-    if (repeat == u"daCapo") {
+    if (repeat == "daCapo") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DC);
-    } else if (repeat == u"daCapoAlCoda") {
+    } else if (repeat == "daCapoAlCoda") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DC_AL_CODA);
         jp->set_play_until(jp->play_until() + coda_id_);
         jp->set_continue_at(jp->continue_at() + coda_id_);
-    } else if (repeat == u"daCapoAlFine") {
+    } else if (repeat == "daCapoAlFine") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DC_AL_FINE);
-    } else if (repeat == u"dalSegno") {
+    } else if (repeat == "dalSegno") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DS);
         jp->set_jump_to(jp->jump_to() + segno_id_);
-    } else if (repeat == u"dalSegnoAlCoda") {
+    } else if (repeat == "dalSegnoAlCoda") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DS_AL_CODA);
         jp->set_jump_to(jp->jump_to() + segno_id_);
         jp->set_play_until(jp->play_until() + coda_id_);
         jp->set_continue_at(jp->continue_at() + coda_id_);
-    } else if (repeat == u"dalSegnoAlFine") {
+    } else if (repeat == "dalSegnoAlFine") {
         jp = Factory::create_jump(score_->dummy());
         jp->set_jump_type(JumpType::DS_AL_FINE);
         jp->set_jump_to(jp->jump_to() + segno_id_);
@@ -5053,46 +5052,45 @@ void MusicXmlParserDirection::handle_nmi_cmi(Measure *measure, const Fraction &t
     if (!configuration()->infer_text_type()) {
         return;
     }
-    if (!words_text_.contains(u"NmiCmi")) {
+    if (!words_text_.contains("NmiCmi")) {
         return;
     }
     Harmony *ha = new Harmony(score_->dummy());
     HarmonyInfo *info = new HarmonyInfo(score_);
     info->set_root_tpc(Tpc::TPC_INVALID);
     info->set_id(-1);
-    info->set_text_name(u"N.C.");
+    info->set_text_name("N.C.");
     ha->set_track(track_);
     ha->add_chord(info);
-    MusicXmlDelayedDirectionElement *delayed_direction =
-        new MusicXmlDelayedDirectionElement(total_y(), ha, track_, u"above", measure, tick);
+    MusicXmlDelayedDirectionElement *delayed_direction = new MusicXmlDelayedDirectionElement(total_y(), ha, track_, "above", measure, tick);
     delayed_directions.push_back(delayed_direction);
-    words_text_.replace(u"NmiCmi", u"N.C.");
+    words_text_.replace("NmiCmi", "N.C.");
 }
 
-static bool is_likely_chord_name(std::u16string_view text) {
-    if (text.empty() || !std::u16string_view(u"abcdefg").contains(text.front())) {
+static bool is_likely_chord_name(loia::StrView text) {
+    if (text.empty() || !loia::StrView("abcdefg").contains(text.front())) {
         return false;
     }
     text.remove_prefix(1);
     const auto consume_accidental = [&] {
-        return consume_prefix(text, u"#") || consume_prefix(text, u"b") || consume_prefix(text, u"♯") || consume_prefix(text, u"♭");
+        return consume_prefix(text, "#") || consume_prefix(text, "b") || consume_prefix(text, "♯") || consume_prefix(text, "♭");
     };
     if (consume_accidental()) {
-        consume_prefix(text, u"\x03");
+        consume_prefix(text, "\x03");
     }
-    if (!consume_prefix(text, u"maj") && !consume_prefix(text, u"min")) {
-        consume_prefix(text, u"m");
+    if (!consume_prefix(text, "maj") && !consume_prefix(text, "min")) {
+        consume_prefix(text, "m");
     }
-    if (!text.empty() && std::u16string_view(u"769").contains(text.front())) {
+    if (!text.empty() && loia::StrView("769").contains(text.front())) {
         text.remove_prefix(1);
     }
-    if (consume_prefix(text, u"add")) {
+    if (consume_prefix(text, "add")) {
         consume_accidental();
-        if (!consume_prefix(text, u"11")) {
-            consume_prefix(text, u"9");
+        if (!consume_prefix(text, "11")) {
+            consume_prefix(text, "9");
         }
-    } else if (consume_prefix(text, u"sus")) {
-        if (!text.empty() && (text.front() == u'2' || text.front() == u'4')) {
+    } else if (consume_prefix(text, "sus")) {
+        if (!text.empty() && (text.front() == '2' || text.front() == '4')) {
             text.remove_prefix(1);
         }
     }
@@ -5112,7 +5110,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
     Harmony *ha = Factory::create_harmony(score_->dummy());
     ha->set_harmony(words_text_);
     ha->set_track(track_);
-    ha->set_placement(placement() == u"above" ? PlacementV::ABOVE : PlacementV::BELOW);
+    ha->set_placement(placement() == "above" ? PlacementV::ABOVE : PlacementV::BELOW);
     ha->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
     ha->reset_property(Pid::OFFSET);
     ha->set_visible(visible_);
@@ -5143,30 +5141,30 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
 
 loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const String &font_family) {
     struct TempoNote {
-        std::u16string_view glyph;
-        std::u16string_view symbol;
+        loia::StrView glyph;
+        loia::StrView symbol;
         DurationType duration;
     };
 
     static constexpr TempoNote sibelius_notes[] = {
-        {u"y", u"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
-        {u"x", u"<sym>metNote16thUp</sym>", DurationType::V_16TH},
-        {u"e", u"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
-        {u"q", u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-        {u"h", u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
-        {u"w", u"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
-        {u"V", u"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
-        {u"W", u"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
+        {"y", "<sym>metNote32ndUp</sym>", DurationType::V_32ND},
+        {"x", "<sym>metNote16thUp</sym>", DurationType::V_16TH},
+        {"e", "<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
+        {"q", "<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
+        {"h", "<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
+        {"w", "<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
+        {"V", "<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
+        {"W", "<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
     };
     static constexpr TempoNote met_times_notes[] = {
-        {u"Œ", u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-        {u"Ó", u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
+        {"Œ", "<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
+        {"Ó", "<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
     };
 
     std::span<const TempoNote> notes;
     if (sibelius) {
         notes = sibelius_notes;
-    } else if (font_family == u"MetTimes Plain") {
+    } else if (font_family == "MetTimes Plain") {
         notes = met_times_notes;
     } else {
         return loia::nullopt;
@@ -5174,20 +5172,20 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
 
     const String plain = MScoreTextToMusicXml::to_plain_text(words.simplified());
     const auto text = plain.view();
-    const auto last_digit = text.find_last_of(u"0123456789");
-    if (last_digit == text.npos) {
+    const auto last_digit = text.find_last_of("0123456789");
+    if (!last_digit) {
         return loia::nullopt;
     }
 
     loia::Optional<double> tempo;
     String result;
     size_t copied = 0;
-    for (size_t line = 0; line < last_digit;) {
+    for (size_t line = 0; line < *last_digit;) {
         const size_t line_length = textscan::find_line_break(text.substr(line));
-        const size_t line_end = line_length == text.npos ? text.size() : line + line_length;
+        const size_t line_end = line_length == muse::nidx ? text.size() : line + line_length;
 
         // Prefer the rightmost complete equation on the first matching line.
-        for (size_t cursor = std::min(line_end, last_digit); cursor > line;) {
+        for (size_t cursor = std::min(line_end, *last_digit); cursor > line;) {
             const auto step = plain.decode_before(cursor);
             const size_t pos = step.pos;
             cursor = pos;
@@ -5195,10 +5193,10 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
             if (note == notes.end()) {
                 continue;
             }
-            const bool dotted = text.substr(pos + note->glyph.size()).starts_with(u'.');
+            const bool dotted = text.substr(pos + note->glyph.size()).starts_with('.');
             const size_t after_note = pos + note->glyph.size() + dotted;
             auto rhs = skip_musicxml_spaces(text.substr(after_note, line_end - after_note));
-            if (!consume_prefix(rhs, u"=")) {
+            if (!consume_prefix(rhs, "=")) {
                 continue;
             }
             const auto digit = std::ranges::find_if(rhs, textscan::is_digit);
@@ -5220,7 +5218,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
             result += plain.mid(copied, pos - copied);
             result += String(note->symbol);
             if (dotted) {
-                result.append(u"<sym>space</sym><sym>metAugmentationDot</sym>");
+                result.append("<sym>space</sym><sym>metAugmentationDot</sym>");
             }
             copied = after_note;
             break;
@@ -5242,7 +5240,7 @@ void MusicXmlParserDirection::handle_tempo(String &words_string) {
     }
 }
 
-static bool is_sticking_text(std::u16string_view text) { return !text.empty() && text.find_first_not_of(u"lrbLRB") == text.npos; }
+static bool is_sticking_text(loia::StrView text) { return !text.empty() && !text.find_first_not_of("lrbLRB"); }
 
 bool MusicXmlParserDirection::is_likely_sticking() {
     if (!configuration()->infer_text_type()) {
@@ -5261,7 +5259,7 @@ bool MusicXmlParserDirection::is_likely_dynamic_range() const {
     const String raw_words_text = strip_formatting_tags(words_text_.simplified()).simplified();
 
     // If there are two dynamics and a hyphen in a single direction node, this is most likely something like "mp-f"
-    return (raw_words_text == u"-" || raw_words_text == u"—") && dynamics_list_.size() == 2;
+    return (raw_words_text == "-" || raw_words_text == "—") && dynamics_list_.size() == 2;
 }
 
 PlayingTechniqueType infer_playing_technique(const String &words_text) {
@@ -5276,21 +5274,21 @@ PlayingTechniqueType infer_playing_technique(const String &words_text) {
 
     // Ordered longest-first so specific phrases match before their substrings
     // (e.g. "without mute" before "mute", "con sord" before "ord")
-    static constexpr auto text_to_play_technique_type = std::to_array<std::pair<std::u16string_view, PlayingTechniqueType>>({
-        {u"palm mute", PlayingTechniqueType::UNDEFINED}, {u"palmmute", PlayingTechniqueType::UNDEFINED},
-        {u"without mute", PlayingTechniqueType::OPEN},   {u"distortion", PlayingTechniqueType::DISTORTION},
-        {u"senza sord", PlayingTechniqueType::OPEN},     {u"harmonics", PlayingTechniqueType::HARMONICS},
-        {u"overdrive", PlayingTechniqueType::OVERDRIVE}, {u"sul pont", PlayingTechniqueType::SUL_PONTICELLO},
-        {u"sul tast", PlayingTechniqueType::SUL_TASTO},  {u"con sord", PlayingTechniqueType::MUTE},
-        {u"detache", PlayingTechniqueType::DETACHE},     {u"martele", PlayingTechniqueType::MARTELE},
-        {u"natural", PlayingTechniqueType::NATURAL},     {u"no mute", PlayingTechniqueType::OPEN},
-        {u"unmuted", PlayingTechniqueType::OPEN},        {u"vibrato", PlayingTechniqueType::VIBRATO},
-        {u"legato", PlayingTechniqueType::LEGATO},       {u"normal", PlayingTechniqueType::NATURAL},
-        {u"legno", PlayingTechniqueType::COL_LEGNO},     {u"open", PlayingTechniqueType::OPEN},
-        {u"arco", PlayingTechniqueType::NATURAL},        {u"jazz", PlayingTechniqueType::JAZZ_TONE},
-        {u"mute", PlayingTechniqueType::MUTE},           {u"pizz", PlayingTechniqueType::PIZZICATO},
-        {u"sord", PlayingTechniqueType::MUTE},           {u"trem", PlayingTechniqueType::TREMOLO},
-        {u"ord", PlayingTechniqueType::NATURAL},
+    static constexpr auto text_to_play_technique_type = std::to_array<std::pair<loia::StrView, PlayingTechniqueType>>({
+        {"palm mute", PlayingTechniqueType::UNDEFINED}, {"palmmute", PlayingTechniqueType::UNDEFINED},
+        {"without mute", PlayingTechniqueType::OPEN},   {"distortion", PlayingTechniqueType::DISTORTION},
+        {"senza sord", PlayingTechniqueType::OPEN},     {"harmonics", PlayingTechniqueType::HARMONICS},
+        {"overdrive", PlayingTechniqueType::OVERDRIVE}, {"sul pont", PlayingTechniqueType::SUL_PONTICELLO},
+        {"sul tast", PlayingTechniqueType::SUL_TASTO},  {"con sord", PlayingTechniqueType::MUTE},
+        {"detache", PlayingTechniqueType::DETACHE},     {"martele", PlayingTechniqueType::MARTELE},
+        {"natural", PlayingTechniqueType::NATURAL},     {"no mute", PlayingTechniqueType::OPEN},
+        {"unmuted", PlayingTechniqueType::OPEN},        {"vibrato", PlayingTechniqueType::VIBRATO},
+        {"legato", PlayingTechniqueType::LEGATO},       {"normal", PlayingTechniqueType::NATURAL},
+        {"legno", PlayingTechniqueType::COL_LEGNO},     {"open", PlayingTechniqueType::OPEN},
+        {"arco", PlayingTechniqueType::NATURAL},        {"jazz", PlayingTechniqueType::JAZZ_TONE},
+        {"mute", PlayingTechniqueType::MUTE},           {"pizz", PlayingTechniqueType::PIZZICATO},
+        {"sord", PlayingTechniqueType::MUTE},           {"trem", PlayingTechniqueType::TREMOLO},
+        {"ord", PlayingTechniqueType::NATURAL},
     });
 
     const auto view = plain_words.view();
@@ -5320,7 +5318,7 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
     String without_to;
     const auto text = words_text_.view();
     for (size_t i = 0; i < text.size();) {
-        if (textscan::starts_with_ignore_case(text.substr(i), u"to ")) {
+        if (textscan::starts_with_ignore_case(text.substr(i), "to ")) {
             i += 3;
         } else {
             const auto step = words_text_.decode_at(i);
@@ -5331,13 +5329,13 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
     String without_parentheses;
     const auto view = without_to.view();
     for (size_t line = 0; line < view.size();) {
-        const size_t end = std::min(view.find_first_of(u"\r\n", line), view.size());
+        const size_t end = view.find_first_of("\r\n", line).value_or(view.size());
         const auto part = view.substr(line, end - line);
-        const size_t open = part.find(u'(');
-        const size_t close = part.rfind(u')');
-        if (open != part.npos && close != part.npos && open < close) {
-            without_parentheses += String(part.substr(0, open));
-            without_parentheses += String(part.substr(close + 1));
+        const auto open = part.find('(');
+        const auto close = part.rfind(')');
+        if (open && close && *open < *close) {
+            without_parentheses += String(part.substr(0, *open));
+            without_parentheses += String(part.substr(*close + 1));
         } else {
             without_parentheses += String(part);
         }
@@ -5351,11 +5349,11 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
     const InstrumentTemplate *it = search_template_for_instr_name_list({plain_words}, true, false);
 
     // Ignore marching percussion, as these won't map correctly to the standard drumkit
-    if (it && it->family_id() != u"batterie") {
+    if (it && it->family_id() != "batterie") {
         int pitch = it->use_drumset && it->drumset ? it->drumset->next_pitch(0) : 0;
 
         // Text under the staff will be for voice 2 and 4 even if it's in voice 1
-        track_idx_t track = placement() == u"below" && !(track_ & 1) ? track_ + 1 : track_;
+        track_idx_t track = placement() == "below" && !(track_ & 1) ? track_ + 1 : track_;
 
         InferredPercInstr instr = InferredPercInstr(pitch, track, it->id, tick);
         pass2_.add_inferred_perc_instr(instr);
@@ -5381,7 +5379,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
     if (type == "start") {
         if (spanner_exists(starts, number, element_type)) {
             logger_->log_error(
-                String(u"%1 with number %2 already started").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
+                String("%1 with number %2 already started").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5394,7 +5392,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
             trill->set_trill_type(TrillType::PRALLPRALL_LINE);
 
             if (!line_end.empty() && line_end != "none") {
-                logger_->log_error(String(u"line-end not supported for line-type \"wavy\""));
+                logger_->log_error(String("line-end not supported for line-type \"wavy\""));
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
@@ -5439,7 +5437,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
                 text_line->set_line_style(LineType::DOTTED);
                 text_line->set_property_flags(Pid::LINE_STYLE, PropertyFlags::UNSTYLED);
             } else if (line_type != "wavy") {
-                logger_->log_error(String(u"unsupported line-type: %1").arg(String::from_ascii(line_type.ascii())), &e_);
+                logger_->log_error(String("unsupported line-type: %1").arg(String::from_ascii(line_type.ascii())), &e_);
             }
             color_item(text_line, Color::from_string(e_.ascii_attribute("color").ascii()));
         }
@@ -5448,7 +5446,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
     } else if (type == "stop") {
         if (spanner_exists(stops, number, element_type)) {
             logger_->log_error(
-                String(u"%1 with number %2 already stopped").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
+                String("%1 with number %2 already stopped").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5458,7 +5456,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
                 sline = new Trill(score_->dummy());
             }
             if (!line_end.empty() && line_end != "none") {
-                logger_->log_error(String(u"line-end not supported for line-type \"wavy\""));
+                logger_->log_error(String("line-end not supported for line-type \"wavy\""));
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
@@ -5501,9 +5499,9 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
 void MusicXmlParserDirection::dashes(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
                                      std::vector<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
-    if (type == u"start") {
+    if (type == "start") {
         if (spanner_exists(starts, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String(u"hairpin with number %1 already started").arg(number), &e_);
+            logger_->log_error(String("hairpin with number %1 already started").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5530,9 +5528,9 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, std::
         // because they both use ElementType::TEXTLINE
         // use MusicXML specific type instead
         starts.push_back(MusicXmlSpannerDesc(b, ElementType::TEXTLINE, number));
-    } else if (type == u"stop") {
+    } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String(u"hairpin with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(String("hairpin with number %1 already stopped").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5553,20 +5551,20 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, std::
 void MusicXmlParserDirection::octave_shift(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
                                            std::vector<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::OTTAVA, number});
-    if (type == u"up" || type == u"down") {
+    if (type == "up" || type == "down") {
         if (spanner_exists(starts, number, ElementType::OTTAVA)) {
-            logger_->log_error(String(u"ottava with number %1 already started").arg(number), &e_);
+            logger_->log_error(String("ottava with number %1 already started").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
         int ottavasize = e_.int_attribute("size");
         if (!(ottavasize == 8 || ottavasize == 15 || ottavasize == 22)) {
-            logger_->log_error(String(u"unknown octave-shift size %1").arg(ottavasize), &e_);
+            logger_->log_error(String("unknown octave-shift size %1").arg(ottavasize), &e_);
         } else {
             Ottava *o = spdesc.is_stopped ? to_ottava(spdesc.sp) : Factory::create_ottava(score_->dummy());
 
-            if (type == u"down") {
-                placement_ = placement_.empty() ? u"above" : placement_;
+            if (type == "down") {
+                placement_ = placement_.empty() ? "above" : placement_;
                 if (ottavasize == 8) {
                     o->set_ottava_type(OttavaType::OTTAVA_8VA);
                 } else if (ottavasize == 15) {
@@ -5574,8 +5572,8 @@ void MusicXmlParserDirection::octave_shift(const String &type, const int number,
                 } else if (ottavasize == 22) {
                     o->set_ottava_type(OttavaType::OTTAVA_22MA);
                 }
-            } else if (type == u"up") {
-                placement_ = placement_.empty() ? u"below" : placement_;
+            } else if (type == "up") {
+                placement_ = placement_.empty() ? "below" : placement_;
                 if (ottavasize == 8) {
                     o->set_ottava_type(OttavaType::OTTAVA_8VB);
                 } else if (ottavasize == 15) {
@@ -5589,9 +5587,9 @@ void MusicXmlParserDirection::octave_shift(const String &type, const int number,
 
             starts.push_back(MusicXmlSpannerDesc(o, ElementType::OTTAVA, number));
         }
-    } else if (type == u"stop") {
+    } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::OTTAVA)) {
-            logger_->log_error(String(u"ottava with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(String("ottava with number %1 already stopped").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5621,13 +5619,13 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
     bool override_default_sign = true; // TODO: set this flag based on the exporting software
     if (sign.empty()) {
         if (line != "yes" || (override_default_sign && type == "start")) {
-            sign = u"yes"; // MusicXML 2.0 compatibility
+            sign = "yes"; // MusicXML 2.0 compatibility
         } else if (line == "yes") {
-            sign = u"no"; // MusicXML 2.0 compatibility
+            sign = "no"; // MusicXML 2.0 compatibility
         }
     }
     MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::PEDAL, number});
-    if (type == u"start" || type == u"resume" || type == u"sostenuto") {
+    if (type == "start" || type == "resume" || type == "sostenuto") {
         if (spdesc.is_started && !spdesc.is_stopped) {
             // Previous pedal unterminated
             // if previous pedal was a change, create a new change instead of a new pedal start
@@ -5640,10 +5638,10 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
                 } else {
                     p->set_line_visible(false);
                 }
-                if (sign == u"no") {
-                    p->set_begin_text(u"");
-                    p->set_continue_text(u"");
-                    p->set_end_text(u"");
+                if (sign == "no") {
+                    p->set_begin_text("");
+                    p->set_continue_text("");
+                    p->set_end_text("");
                 }
                 color_item(p, color);
                 starts.push_back(MusicXmlSpannerDesc(p, ElementType::PEDAL, number));
@@ -5662,30 +5660,30 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
         } else {
             p->set_line_visible(false);
         }
-        if (!p->line_visible() || sign == u"yes") {
+        if (!p->line_visible() || sign == "yes") {
             p->set_begin_text(score_->style().style_st(Sid::PEDAL_TEXT));
             p->set_continue_text(score_->style().style_st(Sid::PEDAL_CONTINUE_TEXT));
             if (type == "sostenuto") {
-                p->set_begin_text(u"<sym>keyboardPedalSost</sym>");
-                p->set_continue_text(u"<sym>keyboardPedalParensLeft</sym><sym>keyboardPedalSost</sym><sym>keyboardPedalParensRight</sym>");
+                p->set_begin_text("<sym>keyboardPedalSost</sym>");
+                p->set_continue_text("<sym>keyboardPedalParensLeft</sym><sym>keyboardPedalSost</sym><sym>keyboardPedalParensRight</sym>");
             }
         } else {
-            p->set_begin_text(u"");
-            p->set_continue_text(u"");
+            p->set_begin_text("");
+            p->set_continue_text("");
             p->set_begin_hook_type(type == "resume" ? HookType::NONE : HookType::HOOK_90);
         }
         p->set_end_hook_type(HookType::NONE);
         color_item(p, color);
         starts.push_back(MusicXmlSpannerDesc(p, ElementType::PEDAL, number));
-    } else if (type == u"stop" || type == u"discontinue") {
+    } else if (type == "stop" || type == "discontinue") {
         Pedal *p = spdesc.is_started ? to_pedal(spdesc.sp) : Factory::create_pedal(score_->dummy());
         if (line == "yes") {
             p->set_line_visible(true);
         } else if (line == "no") {
             p->set_line_visible(false);
         }
-        if ((!p->line_visible() || sign == u"yes") && p->end_hook_type() == HookType::NONE) {
-            p->set_end_text(u"<sym>keyboardPedalUp</sym>");
+        if ((!p->line_visible() || sign == "yes") && p->end_hook_type() == HookType::NONE) {
+            p->set_end_text("<sym>keyboardPedalUp</sym>");
         } else {
             p->set_end_hook_type(type == "discontinue" ? HookType::NONE : HookType::HOOK_90);
         }
@@ -5703,7 +5701,7 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
             }
             stops.push_back(MusicXmlSpannerDesc(p, ElementType::PEDAL, number));
         } else {
-            logger_->log_error(String(u"\"change\" type pedal created without existing pedal"), &e_);
+            logger_->log_error(String("\"change\" type pedal created without existing pedal"), &e_);
         }
         // then start a new one
         Pedal *p = Factory::create_pedal(score_->dummy());
@@ -5714,9 +5712,9 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
         } else {
             p->set_line_visible(false);
         }
-        if (sign == u"no") {
-            p->set_begin_text(u"");
-            p->set_continue_text(u"");
+        if (sign == "no") {
+            p->set_begin_text("");
+            p->set_continue_text("");
         }
         color_item(p, color);
         starts.push_back(MusicXmlSpannerDesc(p, ElementType::PEDAL, number));
@@ -5743,7 +5741,7 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, std::v
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
     if (type == "crescendo" || type == "diminuendo") {
         if (spanner_exists(starts, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String(u"hairpin with number %1 already started").arg(number), &e_);
+            logger_->log_error(String("hairpin with number %1 already started").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5767,7 +5765,7 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, std::v
         starts.push_back(MusicXmlSpannerDesc(h, ElementType::HAIRPIN, number));
     } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String(u"hairpin with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(String("hairpin with number %1 already stopped").arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5785,11 +5783,11 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, std::v
 //---------------------------------------------------------
 
 String MusicXmlExtendedSpannerDesc::to_string() const {
-    String sp_str = sp ? String::from_std_string(sp->eid().to_std_string()) : u"null";
-    return String(u"sp %1 tp %2 tick2 %3 track2 %4 %5 %6")
+    String sp_str = sp ? String::from_std_string(sp->eid().to_std_string()) : "null";
+    return String("sp %1 tp %2 tick2 %3 track2 %4 %5 %6")
         .arg(sp_str, tick2.to_string())
         .arg(static_cast<int>(track2))
-        .arg(is_started ? u"started" : u"", is_stopped ? u"stopped" : u"");
+        .arg(is_started ? "started" : "", is_stopped ? "stopped" : "");
 }
 
 //---------------------------------------------------------
@@ -5815,7 +5813,7 @@ MusicXmlExtendedSpannerDesc &MusicXmlParserPass2::get_spanner(const MusicXmlSpan
     } else if ((d.tp == ElementType::TEXTLINE || d.tp == ElementType::TRILL) && 0 <= d.nr && d.nr < ::mu::iex::musicxml::max_number_level) {
         return brackets_[d.nr];
     }
-    logger_->log_error(String(u"invalid number %1").arg(d.nr + 1), &e_);
+    logger_->log_error(String("invalid number %1").arg(d.nr + 1), &e_);
     return dummy_new_music_xml_spanner_desc_;
 }
 
@@ -5873,7 +5871,7 @@ String MusicXmlParserDirection::metronome(double &r) {
     bool parenth = e_.ascii_attribute("parentheses") == "yes";
 
     if (parenth) {
-        tempo_text += u"(";
+        tempo_text += "(";
     }
 
     TDuration dur1;
@@ -5910,10 +5908,10 @@ String MusicXmlParserDirection::metronome(double &r) {
         tempo_text += TempoText::duration2tempo_text_string(dur1);
     }
     if (dur2.is_valid()) {
-        tempo_text += u" = ";
+        tempo_text += " = ";
         tempo_text += TempoText::duration2tempo_text_string(dur2);
     } else if (!per_minute.empty()) {
-        tempo_text += u" = ";
+        tempo_text += " = ";
         tempo_text += per_minute;
     }
     if (dur1.is_valid() && !dur2.is_valid() && !per_minute.empty()) {
@@ -5926,7 +5924,7 @@ String MusicXmlParserDirection::metronome(double &r) {
     }
 
     if (parenth) {
-        tempo_text += u")";
+        tempo_text += ")";
     }
 
     return tempo_text;
@@ -5942,43 +5940,43 @@ static bool determine_bar_line_type(const String &bar_style, const String &repea
     type = BarLineType::NORMAL;
     visible = true;
 
-    if (bar_style == u"light-heavy" && repeat == u"backward") {
+    if (bar_style == "light-heavy" && repeat == "backward") {
         type = BarLineType::END_REPEAT;
-    } else if (bar_style == u"heavy-light" && repeat == u"forward") {
+    } else if (bar_style == "heavy-light" && repeat == "forward") {
         type = BarLineType::START_REPEAT;
-    } else if (bar_style == u"light-heavy" && repeat == u"forward" && exporter == MusicXmlExporterSoftware::NOTEFLIGHT) {
+    } else if (bar_style == "light-heavy" && repeat == "forward" && exporter == MusicXmlExporterSoftware::NOTEFLIGHT) {
         type = BarLineType::START_REPEAT;
-    } else if (bar_style == u"light-heavy" && repeat.empty()) {
+    } else if (bar_style == "light-heavy" && repeat.empty()) {
         type = BarLineType::END;
-    } else if (bar_style == u"heavy-light" && repeat.empty()) {
+    } else if (bar_style == "heavy-light" && repeat.empty()) {
         type = BarLineType::REVERSE_END;
-    } else if (bar_style == u"regular") {
+    } else if (bar_style == "regular") {
         type = BarLineType::NORMAL;
-    } else if (bar_style == u"dashed") {
+    } else if (bar_style == "dashed") {
         type = BarLineType::BROKEN;
-    } else if (bar_style == u"dotted") {
+    } else if (bar_style == "dotted") {
         type = BarLineType::DOTTED;
-    } else if (bar_style == u"light-light") {
+    } else if (bar_style == "light-light") {
         type = BarLineType::DOUBLE;
         /*
         } else if (barStyle == "heavy-light") {
          ;
          */
-    } else if (bar_style == u"heavy-heavy") {
+    } else if (bar_style == "heavy-heavy") {
         type = BarLineType::DOUBLE_HEAVY;
-    } else if (bar_style == u"heavy") {
+    } else if (bar_style == "heavy") {
         type = BarLineType::HEAVY;
-    } else if (bar_style == u"none") {
+    } else if (bar_style == "none") {
         visible = false;
     } else if (bar_style.empty()) {
-        if (repeat == u"backward") {
+        if (repeat == "backward") {
             type = BarLineType::END_REPEAT;
-        } else if (repeat == u"forward") {
+        } else if (repeat == "forward") {
             type = BarLineType::START_REPEAT;
         } else {
             return false;
         }
-    } else if ((bar_style == u"tick") || (bar_style == u"short")) {
+    } else if ((bar_style == "tick") || (bar_style == "short")) {
         // handled later (as normal barline with different parameters)
     } else {
         LOGD("unsupported bar type <%s>", muPrintable(bar_style)); // TODO
@@ -6047,14 +6045,14 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             const AsciiStringView segno_symbol = e_.ascii_attribute("smufl");
             Measure *marked_measure = (loc == "right") ? measure->next_measure() : measure;
             if (marked_measure == nullptr) {
-                logger_->log_error(u"coda or segno marker cannot be placed at the end of the score", &e_);
+                logger_->log_error("coda or segno marker cannot be placed at the end of the score", &e_);
                 e_.skip_current_element();
                 continue;
             }
             Marker *m = Factory::create_marker(marked_measure);
             m->set_marker_type(MarkerType::SEGNO);
             if (!segno_symbol.empty()) {
-                m->set_xml_text(u"<sym>" + String::from_ascii(segno_symbol.ascii()) + u"</sym>");
+                m->set_xml_text("<sym>" + String::from_ascii(segno_symbol.ascii()) + "</sym>");
             }
             if (!segno_label.empty()) {
                 m->set_label(segno_label);
@@ -6062,21 +6060,21 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             if (segno_color.is_valid()) {
                 color_item(m, segno_color);
             }
-            add_elem_offset(m, 0, u"above", marked_measure, marked_measure->tick());
+            add_elem_offset(m, 0, "above", marked_measure, marked_measure->tick());
             e_.skip_current_element();
         } else if (e_.name() == "coda") {
             const Color coda_color = Color::from_string(e_.ascii_attribute("color").ascii());
             const AsciiStringView coda_symbol = e_.ascii_attribute("smufl");
             Measure *marked_measure = (loc == "right") ? measure->next_measure() : measure;
             if (marked_measure == nullptr) {
-                logger_->log_error(u"coda or segno marker cannot be placed at the end of the score", &e_);
+                logger_->log_error("coda or segno marker cannot be placed at the end of the score", &e_);
                 e_.skip_current_element();
                 continue;
             }
             Marker *m = Factory::create_marker(marked_measure);
             m->set_marker_type(MarkerType::CODA);
             if (!coda_symbol.empty()) {
-                m->set_xml_text(u"<sym>" + String::from_ascii(coda_symbol.ascii()) + u"</sym>");
+                m->set_xml_text("<sym>" + String::from_ascii(coda_symbol.ascii()) + "</sym>");
             }
             if (!coda_label.empty()) {
                 m->set_label(coda_label);
@@ -6084,7 +6082,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             if (coda_color.is_valid()) {
                 color_item(m, coda_color);
             }
-            add_elem_offset(m, 0, u"above", marked_measure, marked_measure->tick());
+            add_elem_offset(m, 0, "above", marked_measure, marked_measure->tick());
             e_.skip_current_element();
         } else if (e_.name() == "fermata") {
             const Color fermata_color = Color::from_string(e_.ascii_attribute("color").ascii());
@@ -6102,7 +6100,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             fermata->set_track(track);
             segment->add(fermata);
             color_item(fermata, fermata_color);
-            if (fermata_type == u"inverted") {
+            if (fermata_type == "inverted") {
                 fermata->set_placement(PlacementV::BELOW);
                 fermata->reset_property(Pid::OFFSET);
             } else if (fermata_type.empty()) {
@@ -6186,11 +6184,11 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
                                     const String &text, const bool print) {
     if (!(number.empty() && type.empty())) {
         if (number.empty()) {
-            logger_->log_error(u"empty ending number", &e_);
+            logger_->log_error("empty ending number", &e_);
         } else if (type.empty()) {
-            logger_->log_error(u"empty ending type", &e_);
+            logger_->log_error("empty ending type", &e_);
         } else {
-            StringList sl = number.split(u',', SKIP_EMPTY_PARTS);
+            StringList sl = number.split(',', SKIP_EMPTY_PARTS);
             std::vector<int> i_ending_numbers;
             bool unsupported = false;
             for (const String &s : sl) {
@@ -6203,13 +6201,13 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
             }
 
             if (unsupported) {
-                logger_->log_error(String(u"unsupported ending number '%1'").arg(number), &e_);
+                logger_->log_error(String("unsupported ending number '%1'").arg(number), &e_);
             } else {
                 // Ignore if it is hidden and redundant
                 Volta *redundant_volta = find_redundant_volta(pass1_.track_for_part(part_id), measure);
                 if (!print && redundant_volta) {
-                    logger_->log_debug_info(u"Ignoring redundant hidden Volta", &e_);
-                } else if (type == u"start") {
+                    logger_->log_debug_info("Ignoring redundant hidden Volta", &e_);
+                } else if (type == "start") {
                     Volta *volta = Factory::create_volta(score_->dummy());
                     volta->set_track(pass1_.track_for_part(part_id));
                     volta->set_text(text.empty() ? number : text);
@@ -6221,26 +6219,26 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
                     last_volta_ = volta;
                     volta->set_visible(print);
                     color_item(volta, color);
-                } else if (type == u"stop") {
+                } else if (type == "stop") {
                     if (last_volta_) {
                         last_volta_->set_volta_type(Volta::Type::CLOSED);
                         last_volta_->set_tick2(measure->tick() + measure->ticks());
                         // Assume print-object was handled at the start
                         last_volta_ = 0;
                     } else if (!redundant_volta) {
-                        logger_->log_error(u"ending stop without start", &e_);
+                        logger_->log_error("ending stop without start", &e_);
                     }
-                } else if (type == u"discontinue") {
+                } else if (type == "discontinue") {
                     if (last_volta_) {
                         last_volta_->set_volta_type(Volta::Type::OPEN);
                         last_volta_->set_tick2(measure->tick() + measure->ticks());
                         // Assume print-object was handled at the start
                         last_volta_ = 0;
                     } else if (!redundant_volta) {
-                        logger_->log_error(u"ending discontinue without start", &e_);
+                        logger_->log_error("ending discontinue without start", &e_);
                     }
                 } else {
-                    logger_->log_error(String(u"unsupported ending type '%1'").arg(type), &e_);
+                    logger_->log_error(String("unsupported ending type '%1'").arg(type), &e_);
                 }
 
                 // Delete any hidden redundant voltas before
@@ -6274,14 +6272,14 @@ static void add_sym_to_sig(KeySigEvent &sig, const String &step, const String &a
         d = alter.to_double(&ok);
         AccidentalType acc_tp_alter = ok ? microtonal_guess(d) : AccidentalType::NONE;
         String s = accidental_type2_music_xml_string(acc_tp_alter);
-        if (s == u"other") {
+        if (s == "other") {
             s = accidental_type2_smufl_music_xml_string(acc_tp_alter);
         }
         id = music_xml_string2acc_sym_id(s);
     }
 
     if (step.size() == 1 && id != SymId::NO_SYM) {
-        const String table = u"CDEFGAB";
+        const String table = "CDEFGAB";
         if (table.contains(step)) {
             CustDef cd;
             cd.degree = int(table.index_of(step));
@@ -6365,7 +6363,7 @@ void MusicXmlParserPass2::key(const String &part_id, Measure *measure, const Fra
         keyno = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_keyno.to_int());
         if (keyno < 0) {
             // conversion error (-1), assume staff 0
-            logger_->log_error(String(u"invalid key number '%1'").arg(str_keyno), &e_);
+            logger_->log_error(String("invalid key number '%1'").arg(str_keyno), &e_);
             keyno = 0;
         }
     }
@@ -6466,42 +6464,42 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
     //some software (Primus) don't include line and assume some default
     // it's permitted by MusicXML 2.0 XSD
     if (line == -1) {
-        if (c == u"G") {
+        if (c == "G") {
             line = 2;
-        } else if (c == u"F") {
+        } else if (c == "F") {
             line = 4;
-        } else if (c == u"C") {
+        } else if (c == "C") {
             line = 3;
         }
     }
 
-    if (c == u"G" && i == 0 && line == 2) {
+    if (c == "G" && i == 0 && line == 2) {
         clef = ClefType::G;
-    } else if (c == u"G" && i == 1 && line == 2) {
+    } else if (c == "G" && i == 1 && line == 2) {
         clef = ClefType::G8_VA;
-    } else if (c == u"G" && i == 2 && line == 2) {
+    } else if (c == "G" && i == 2 && line == 2) {
         clef = ClefType::G15_MA;
-    } else if (c == u"G" && i == -1 && line == 2) {
+    } else if (c == "G" && i == -1 && line == 2) {
         clef = ClefType::G8_VB;
-    } else if (c == u"G" && i == -2 && line == 2) {
+    } else if (c == "G" && i == -2 && line == 2) {
         clef = ClefType::G15_MB;
-    } else if (c == u"G" && i == 0 && line == 1) {
+    } else if (c == "G" && i == 0 && line == 1) {
         clef = ClefType::G_1;
-    } else if (c == u"F" && i == 0 && line == 3) {
+    } else if (c == "F" && i == 0 && line == 3) {
         clef = ClefType::F_B;
-    } else if (c == u"F" && i == 0 && line == 4) {
+    } else if (c == "F" && i == 0 && line == 4) {
         clef = ClefType::F;
-    } else if (c == u"F" && i == 1 && line == 4) {
+    } else if (c == "F" && i == 1 && line == 4) {
         clef = ClefType::F_8VA;
-    } else if (c == u"F" && i == 2 && line == 4) {
+    } else if (c == "F" && i == 2 && line == 4) {
         clef = ClefType::F_15MA;
-    } else if (c == u"F" && i == -1 && line == 4) {
+    } else if (c == "F" && i == -1 && line == 4) {
         clef = ClefType::F8_VB;
-    } else if (c == u"F" && i == -2 && line == 4) {
+    } else if (c == "F" && i == -2 && line == 4) {
         clef = ClefType::F15_MB;
-    } else if (c == u"F" && i == 0 && line == 5) {
+    } else if (c == "F" && i == 0 && line == 5) {
         clef = ClefType::F_C;
-    } else if (c == u"C") {
+    } else if (c == "C") {
         if (line == 5) {
             clef = ClefType::C5;
         } else if (line == 4) {
@@ -6517,12 +6515,12 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
         } else if (line == 1) {
             clef = ClefType::C1;
         }
-    } else if (c == u"percussion") {
+    } else if (c == "percussion") {
         clef = ClefType::PERC;
         if (has_drumset_) {
             st = StaffTypes::PERC_DEFAULT;
         }
-    } else if (c == u"TAB") {
+    } else if (c == "TAB") {
         clef = ClefType::TAB;
         st = StaffTypes::TAB_DEFAULT;
     } else {
@@ -6543,7 +6541,7 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
         // conversion error (0) or other issue, assume staff 1
         // Also for Cubase 6.5.5 which generates clef number="2" in a single staff part
         // Same fix is required in pass 1 and pass 2
-        logger_->log_error(String(u"invalid clef number '%1'").arg(str_clefno), &e_);
+        logger_->log_error(String("invalid clef number '%1'").arg(str_clefno), &e_);
         clefno = 0;
     }
 
@@ -6601,19 +6599,19 @@ static bool determine_time_sig(const String &beats, const String &beat_type, con
     bts = 0; // the beats (max 4 separated by "+") as integer
     btp = 0; // beat-type as integer
     // determine if timesig is valid
-    if (time_symbol == u"cut") {
+    if (time_symbol == "cut") {
         st = TimeSigType::ALLA_BREVE;
-    } else if (time_symbol == u"common") {
+    } else if (time_symbol == "common") {
         st = TimeSigType::FOUR_FOUR;
-    } else if (time_symbol == u"single-number") {
+    } else if (time_symbol == "single-number") {
         // let pass
-    } else if (!time_symbol.empty() && time_symbol != u"normal") {
+    } else if (!time_symbol.empty() && time_symbol != "normal") {
         LOGD("determineTimeSig: time symbol <%s> not recognized", muPrintable(time_symbol)); // TODO
         return false;
     }
 
     btp = beat_type.to_int();
-    StringList list = beats.split(u'+');
+    StringList list = beats.split('+');
     for (size_t i = 0; i < list.size(); i++) {
         bts += list.at(i).to_int();
     }
@@ -6669,10 +6667,10 @@ void MusicXmlParserPass2::time(const String &part_id, Measure *measure, const Fr
                 timesig->set_track(track);
                 timesig->set_sig(fraction_t_sig, st);
                 // handle simple compound and single time signatures
-                if (beats.contains(Char(u'+'))) {
+                if (beats.contains(Char('+'))) {
                     timesig->set_numerator_string(beats);
                     timesig->set_denominator_string(beat_type);
-                } else if (time_symbol == u"single-number") {
+                } else if (time_symbol == "single-number") {
                     timesig->set_numerator_string(beats);
                 }
                 s->add(timesig);
@@ -6700,7 +6698,7 @@ void MusicXmlParserPass2::time(const String &part_id, Measure *measure, const Fr
 void MusicXmlParserPass2::divisions() {
     divs_ = e_.read_int();
     if (!(divs_ > 0)) {
-        logger_->log_error(u"illegal divisions", &e_);
+        logger_->log_error("illegal divisions", &e_);
     }
 }
 
@@ -6725,7 +6723,7 @@ static bool is_whole_measure_rest(const String &type, const Fraction rest_durati
         return false;
     }
 
-    return (type.empty() && rest_duration == measure_duration) || (type == u"whole" && rest_duration == measure_duration);
+    return (type.empty() && rest_duration == measure_duration) || (type == "whole" && rest_duration == measure_duration);
 }
 
 //---------------------------------------------------------
@@ -6894,9 +6892,9 @@ static void handle_smallness(bool cue_or_small, Note *note, Chord *c) {
  */
 
 static void set_note_head(Note *note, const String &notehead_filled) {
-    if (notehead_filled == u"no") {
+    if (notehead_filled == "no") {
         note->set_head_type(NoteHeadType::HEAD_HALF);
-    } else if (notehead_filled == u"yes") {
+    } else if (notehead_filled == "yes") {
         note->set_head_type(NoteHeadType::HEAD_QUARTER);
     }
 }
@@ -6911,18 +6909,18 @@ static void set_note_head(Note *note, const String &notehead_filled) {
 
 static BeamMode compute_beam_mode(const loia::HashMap<int, String> &beam_types) {
     // Start with uniquely-handled beam modes
-    if (muse::value(beam_types, 1) == u"continue" && muse::value(beam_types, 2) == u"begin") {
+    if (muse::value(beam_types, 1) == "continue" && muse::value(beam_types, 2) == "begin") {
         return BeamMode::BEGIN16;
-    } else if (muse::value(beam_types, 1) == u"continue" && muse::value(beam_types, 2) == u"continue" &&
-               muse::value(beam_types, 3) == u"begin") {
+    } else if (muse::value(beam_types, 1) == "continue" && muse::value(beam_types, 2) == "continue" &&
+               muse::value(beam_types, 3) == "begin") {
         return BeamMode::BEGIN32;
     }
     // Generic beam modes are naive to all except the first beam
-    else if (muse::value(beam_types, 1) == u"begin") {
+    else if (muse::value(beam_types, 1) == "begin") {
         return BeamMode::BEGIN;
-    } else if (muse::value(beam_types, 1) == u"continue") {
+    } else if (muse::value(beam_types, 1) == "continue") {
         return BeamMode::MID;
-    } else if (muse::value(beam_types, 1) == u"end") {
+    } else if (muse::value(beam_types, 1) == "end") {
         return BeamMode::END;
     } else {
         // backward-hook, forward-hook, and other unknown combinations
@@ -6969,7 +6967,7 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
     if (tremolo_nr) {
         //LOGD("tremolo %d type '%s' ticks %d tremStart %p", tremoloNr, muPrintable(tremoloType), ticks, _tremStart);
         if (tremolo_nr >= 1 && tremolo_nr <= 6) {
-            if (tremolo_type.empty() || tremolo_type == u"single") {
+            if (tremolo_type.empty() || tremolo_type == "single") {
                 TremoloType type = TremoloType::INVALID_TREMOLO;
                 switch (tremolo_nr) {
                     case 1: type = TremoloType::R8; break;
@@ -6986,16 +6984,16 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
                     color_item(tremolo, color);
                     cr->add(tremolo);
                 }
-            } else if (tremolo_type == u"start") {
+            } else if (tremolo_type == "start") {
                 if (trem_start) {
-                    logger->log_error(u"MusicXml::import: double tremolo start", xmlreader);
+                    logger->log_error("MusicXml::import: double tremolo start", xmlreader);
                 }
                 trem_start = to_chord(cr);
                 // timeMod takes into account also the factor 2 of a two-note tremolo
                 if (time_mod.is_valid() && ((time_mod.denominator() % 2) == 0)) {
                     time_mod.set_denominator(time_mod.denominator() / 2);
                 }
-            } else if (tremolo_type == u"stop") {
+            } else if (tremolo_type == "stop") {
                 if (trem_start) {
                     TremoloType type = TremoloType::INVALID_TREMOLO;
                     switch (tremolo_nr) {
@@ -7026,21 +7024,21 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
                         time_mod.set_denominator(time_mod.denominator() / 2);
                     }
                 } else {
-                    logger->log_error(u"MusicXml::import: double tremolo stop w/o start", xmlreader);
+                    logger->log_error("MusicXml::import: double tremolo stop w/o start", xmlreader);
                 }
                 trem_start = nullptr;
             }
         } else {
-            logger->log_error(String(u"unknown tremolo type %1").arg(tremolo_nr), xmlreader);
+            logger->log_error(String("unknown tremolo type %1").arg(tremolo_nr), xmlreader);
         }
-    } else if (tremolo_nr == 0 && (tremolo_type == u"unmeasured" || tremolo_type.empty() || smufl == u"buzzRoll")) {
+    } else if (tremolo_nr == 0 && (tremolo_type == "unmeasured" || tremolo_type.empty() || smufl == "buzzRoll")) {
         // Out of all the SMuFL unmeasured tremolos, we only support 'buzzRoll'
         TremoloSingleChord *tremolo = Factory::create_tremolo_single_chord(mu::engraving::to_chord(cr));
         tremolo->set_tremolo_type(TremoloType::BUZZ_ROLL);
         color_item(tremolo, color);
         cr->add(tremolo);
-    } else if (!smufl.empty() && smufl != u"buzzRoll") {
-        logger->log_error(String(u"MusicXml::import: only buzzRoll glyph is supported for unmeasured tremolos"), xmlreader);
+    } else if (!smufl.empty() && smufl != "buzzRoll") {
+        logger->log_error(String("MusicXml::import: only buzzRoll glyph is supported for unmeasured tremolos"), xmlreader);
     }
 }
 
@@ -7169,7 +7167,7 @@ void MusicXmlParserPass2::xml_set_drumset_pitch(Note *note, const Chord *chord, 
             }
         }
 
-        ds->drum(new_pitch) = DrumInstrument(u"drum", head_group, line, stem_dir, static_cast<int>(chord->voice()));
+        ds->drum(new_pitch) = DrumInstrument("drum", head_group, line, stem_dir, static_cast<int>(chord->voice()));
     } else if (stem_dir == DirectionV::AUTO) {
         if (ds->voice(new_pitch) != static_cast<int>(chord->voice())) {
             stem_dir = chord->voice() & 1 ? DirectionV::DOWN : DirectionV::UP;
@@ -7299,10 +7297,10 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
                 }
             }
             if (notehead_text.size() == 1) {
-                const bool is_german = notehead_text == u"H" || (notehead_text == u"B" && mnp.alter());
+                const bool is_german = notehead_text == "H" || (notehead_text == "B" && mnp.alter());
                 head_scheme = is_german ? NoteHeadScheme::HEAD_PITCHNAME_GERMAN : NoteHeadScheme::HEAD_PITCHNAME;
             } else {
-                const std::vector<String> names = {u"Do", u"Re", u"Mi", u"Fa", u"Sol", u"La", u"Si"};
+                const std::vector<String> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
                 const bool is_fixed = names.at(mnp.step()) == notehead_text;
                 head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
             }
@@ -7345,7 +7343,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
     // Assume voice 1 if voice is empty (legal in a single voice part)
     if (voice.empty()) {
-        voice = u"1";
+        voice = "1";
     }
 
     // Define currBeam based on currentVoice to handle multi-voice beaming (and instantiate if not already)
@@ -7376,8 +7374,8 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
     int voice_int = pass1_.voice_to_int(voice);
     if (!pass1_.determine_staff_move_voice(part_id, staff, voice_int, ms_move, ms_track, ms_voice)) {
-        logger_->log_debug_info(String(u"could not map staff %1 voice '%2'").arg(staff + 1).arg(voice), &e_);
-        add_error(check_at_end_element(e_, u"note"));
+        logger_->log_debug_info(String("could not map staff %1 voice '%2'").arg(staff + 1).arg(voice), &e_);
+        add_error(check_at_end_element(e_, "note"));
         return 0;
     }
 
@@ -7590,8 +7588,8 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
         // if no tie added yet, convert the "tie" into "tied" and add it.
         if (note && !note->tie_for() && !note->tie_back() && !tie_type.empty()) {
-            Notation notation = Notation(u"tied");
-            const String type2 = u"type";
+            Notation notation = Notation("tied");
+            const String type2 = "type";
             notation.add_attribute(type2, tie_type);
             add_tie(notation, note, cr->track(), ties_, unstarted_tie_notes_, unended_tie_notes_, logger_, &e_,
                     configuration()->import_layout());
@@ -7695,7 +7693,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
         dura.set(0, 1);
     }
 
-    add_error(check_at_end_element(e_, u"note"));
+    add_error(check_at_end_element(e_, "note"));
 
     return note;
 }
@@ -7736,7 +7734,7 @@ void MusicXmlParserPass2::note_print_spacing_no(Fraction &dura) {
         dura.set(0, 1);
     }
 
-    add_error(check_at_end_element(e_, u"note"));
+    add_error(check_at_end_element(e_, "note"));
 }
 
 //---------------------------------------------------------
@@ -7753,29 +7751,29 @@ void MusicXmlParserPass2::duration(Fraction &dura) {
     if (element_text.to_int() > 0) {
         dura = pass1_.calc_ticks(element_text.to_int(), divs_, &e_);
     } else {
-        logger_->log_error(String(u"illegal duration %1").arg(dura.to_string()), &e_);
+        logger_->log_error(String("illegal duration %1").arg(dura.to_string()), &e_);
     }
     //LOGD("duration %s valid %d", muPrintable(dura.print()), dura.isValid());
 }
 
 static FiguredBassItem::Modifier music_xml2_modifier(const String prefix) {
-    if (prefix == u"sharp") {
+    if (prefix == "sharp") {
         return FiguredBassItem::Modifier::SHARP;
-    } else if (prefix == u"flat") {
+    } else if (prefix == "flat") {
         return FiguredBassItem::Modifier::FLAT;
-    } else if (prefix == u"natural") {
+    } else if (prefix == "natural") {
         return FiguredBassItem::Modifier::NATURAL;
-    } else if (prefix == u"double-sharp") {
+    } else if (prefix == "double-sharp") {
         return FiguredBassItem::Modifier::DOUBLESHARP;
-    } else if (prefix == u"flat-flat") {
+    } else if (prefix == "flat-flat") {
         return FiguredBassItem::Modifier::DOUBLEFLAT;
-    } else if (prefix == u"sharp-sharp") {
+    } else if (prefix == "sharp-sharp") {
         return FiguredBassItem::Modifier::DOUBLESHARP;
-    } else if (prefix == u"cross") {
+    } else if (prefix == "cross") {
         return FiguredBassItem::Modifier::CROSS;
-    } else if (prefix == u"backslash") {
+    } else if (prefix == "backslash") {
         return FiguredBassItem::Modifier::BACKSLASH;
-    } else if (prefix == u"slash") {
+    } else if (prefix == "slash") {
         return FiguredBassItem::Modifier::SLASH;
     } else {
         return FiguredBassItem::Modifier::NONE;
@@ -7816,7 +7814,7 @@ FiguredBassItem *MusicXmlParserPass2::figure(const int idx, const bool paren, Fi
                 fgi->set_digit(i_val);
                 color_item(fgi, color);
             } else {
-                logger_->log_error(String(u"incorrect figure-number '%1'").arg(val), &e_);
+                logger_->log_error(String("incorrect figure-number '%1'").arg(val), &e_);
             }
         } else if (e_.name() == "prefix") {
             fgi->set_prefix(music_xml2_modifier(e_.read_text()));
@@ -7945,7 +7943,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
             if (ok && val > 0) {
                 fd->set_fret_offset(val - 1);
             } else {
-                logger_->log_error(String(u"FretDiagram::readMusicXml: illegal first-fret %1").arg(val), &e_);
+                logger_->log_error(String("FretDiagram::readMusicXml: illegal first-fret %1").arg(val), &e_);
             }
         } else if (e_.name() == "frame-frets") {
             int val = e_.read_int();
@@ -7955,7 +7953,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_property_flags(Pid::FRET_FRETS, PropertyFlags::UNSTYLED);
                 }
             } else {
-                logger_->log_error(String(u"FretDiagram::readMusicXml: illegal frame-fret %1").arg(val), &e_);
+                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-fret %1").arg(val), &e_);
             }
         } else if (e_.name() == "frame-note") {
             int fret = -1;
@@ -7975,14 +7973,14 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     } else if (t == "stop") {
                         b_ends[fret] = actual_string;
                     } else {
-                        logger_->log_error(String(u"FretDiagram::readMusicXml: illegal frame-note barre type %1").arg(t), &e_);
+                        logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-note barre type %1").arg(t), &e_);
                     }
                     skip_log_curr_elem();
                 } else {
                     skip_log_curr_elem();
                 }
             }
-            logger_->log_debug_info(String(u"FretDiagram::readMusicXml string %1 fret %2").arg(string).arg(fret), &e_);
+            logger_->log_debug_info(String("FretDiagram::readMusicXml string %1 fret %2").arg(string).arg(fret), &e_);
 
             if (string > 0) {
                 if (fret == 0) {
@@ -7994,7 +7992,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_dot(actual_string, fret - fd->fret_offset(), true);
                 }
             } else {
-                logger_->log_error(String(u"FretDiagram::readMusicXml: illegal frame-note string %1").arg(string), &e_);
+                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-note string %1").arg(string), &e_);
             }
         } else if (e_.name() == "frame-strings") {
             int val = e_.read_int();
@@ -8006,7 +8004,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_marker(i, FretMarkerType::CROSS);
                 }
             } else {
-                logger_->log_error(String(u"FretDiagram::readMusicXml: illegal frame-strings %1").arg(val), &e_);
+                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-strings %1").arg(val), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -8119,8 +8117,8 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 } else if (e_.name() == "numeral-alter") {
                     const int alter = e_.read_text().to_int();
                     switch (alter) {
-                        case -1: set_harmony_root_tpc_from_function(info, ha, u"b" + harmony_xml_function(info, ha, key), key); break;
-                        case 1: set_harmony_root_tpc_from_function(info, ha, u"#" + harmony_xml_function(info, ha, key), key); break;
+                        case -1: set_harmony_root_tpc_from_function(info, ha, "b" + harmony_xml_function(info, ha, key), key); break;
+                        case 1: set_harmony_root_tpc_from_function(info, ha, "#" + harmony_xml_function(info, ha, key), key); break;
                         default: break;
                     }
                 } else {
@@ -8141,9 +8139,9 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
         } else if (e_.name() == "inversion") {
             const int inversion = e_.read_text().to_int();
             switch (inversion) {
-                case 1: inversion_text = u"6"; break;
-                case 2: inversion_text = u"64"; break;
-                default: inversion_text = u""; break;
+                case 1: inversion_text = "6"; break;
+                case 2: inversion_text = "64"; break;
+                default: inversion_text = ""; break;
             }
         } else if (e_.name() == "bass") {
             String step;
@@ -8177,8 +8175,8 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 }
             }
             if (degree_value <= 0 || degree_value > 13 || degree_alter < -2 || degree_alter > 2 ||
-                (degree_type != u"add" && degree_type != u"alter" && degree_type != u"subtract")) {
-                logger_->log_error(String(u"incorrect degree: degreeValue=%1 degreeAlter=%2 degreeType=%3")
+                (degree_type != "add" && degree_type != "alter" && degree_type != "subtract")) {
+                logger_->log_error(String("incorrect degree: degreeValue=%1 degreeAlter=%2 degreeType=%3")
                                        .arg(degree_value)
                                        .arg(degree_alter)
                                        .arg(degree_type),
@@ -8206,7 +8204,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
             if (staff_idx >= 0 && staff_idx < int(nstaves)) {
                 track += staff_idx * ::mu::engraving::voices;
             } else {
-                logger_->log_error(String(u"invalid staff %1").arg(str_staff), &e_);
+                logger_->log_error(String("invalid staff %1").arg(str_staff), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -8228,7 +8226,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
     ha->add_chord(info);
 
     ha->set_visible(print_object);
-    if (placement == u"below") {
+    if (placement == "below") {
         ha->set_placement(PlacementV::BELOW);
         ha->reset_property(Pid::OFFSET);
     }
@@ -8356,9 +8354,9 @@ void MusicXmlParserLyric::read_elision(String &formatted_text) {
     if (!text.empty()) {
         formatted_text += text;
     } else if (!smufl.empty()) {
-        formatted_text += u"<sym>" + smufl + u"</sym>";
+        formatted_text += "<sym>" + smufl + "</sym>";
     } else {
-        formatted_text += u"<sym>lyricsElision</sym>";
+        formatted_text += "<sym>lyricsElision</sym>";
     }
 }
 
@@ -8414,13 +8412,13 @@ void MusicXmlParserLyric::parse(bool visibility) {
 
     const int lyric_no = lyric_number_handler_.get_lyric_no(lyric_number);
     if (lyric_no < 0) {
-        logger_->log_error(u"invalid lyrics number (<0)", &e_);
+        logger_->log_error("invalid lyrics number (<0)", &e_);
         return;
     } else if (lyric_no > ::mu::iex::musicxml::max_lyrics) {
-        logger_->log_error(String(u"too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), &e_);
+        logger_->log_error(String("too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), &e_);
         return;
     } else if (muse::contains(numbered_lyrics_, lyric_no)) {
-        logger_->log_error(String(u"duplicate lyrics number (%1)").arg(lyric_number), &e_);
+        logger_->log_error(String("duplicate lyrics number (%1)").arg(lyric_number), &e_);
         return;
     }
 
@@ -8466,7 +8464,7 @@ void MusicXmlParserLyric::parse(bool visibility) {
 
 String MusicXmlParserLyric::placement() const {
     if (placement_ == "" && has_total_y()) {
-        return total_y() < 0 ? u"above" : u"below";
+        return total_y() < 0 ? "above" : "below";
     } else {
         return placement_;
     }
@@ -8489,16 +8487,16 @@ bool MusicXmlParserLyric::is_likely_sticking(const String &text, const LyricsSyl
  */
 
 void MusicXmlParserNotations::slur() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"notations");
+    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "notations");
     notation.set_visible(visible_);
     notations_.push_back(notation);
 
     // any grace note containing a slur stop means
     // last note of a grace after set has been found
     // -> remember slur stop
-    if (notation.attribute(u"type") == u"stop") {
+    if (notation.attribute("type") == "stop") {
         slur_stop_ = true;
-    } else if (notation.attribute(u"type") == u"start") {
+    } else if (notation.attribute("type") == "start") {
         slur_start_ = true;
     }
 
@@ -8511,11 +8509,11 @@ void MusicXmlParserNotations::slur() {
 
 static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, Note *note, const Fraction &tick, MusicXmlLogger *logger,
                      const XmlStreamReader *const xmlreader, bool import_layout) {
-    int slur_no = notation.attribute(u"number").to_int();
+    int slur_no = notation.attribute("number").to_int();
     if (slur_no > 0) {
         slur_no--;
     }
-    const String slur_type = notation.attribute(u"type");
+    const String slur_type = notation.attribute("type");
 
     const track_idx_t track = cr->track();
     Score *score = cr->score();
@@ -8526,10 +8524,10 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
     // which caused a MuseScore crash
     // Similar issues happen with Sibelius 7.1.3 (direct export)
 
-    if (slur_type == u"start") {
+    if (slur_type == "start") {
         if (slurs[slur_no].is_start()) {
             // slur start when slur already started: report error
-            logger->log_error(String(u"ignoring duplicate slur start"), xmlreader);
+            logger->log_error(String("ignoring duplicate slur start"), xmlreader);
         } else if (slurs[slur_no].is_stop()) {
             // slur start when slur already stopped: wrap up
             Slur *new_slur = slurs[slur_no].slur();
@@ -8545,7 +8543,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             }
             const Fraction tick2 = new_slur->end_element()->tick();
             if (tick2 < tick) {
-                logger->log_error(String(u"slur end is before slur start"), xmlreader);
+                logger->log_error(String("slur end is before slur start"), xmlreader);
                 delete new_slur;
                 return;
             }
@@ -8558,34 +8556,34 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             // slur start for new slur: init
             Slur *new_slur = notation.name() == "slur" ? Factory::create_slur(score->dummy()) :
                                                          to_slur(Factory::create_hammer_on_pull_off(score->dummy()));
-            const String line_type = notation.attribute(u"line-type");
-            if (line_type == u"dashed") {
+            const String line_type = notation.attribute("line-type");
+            if (line_type == "dashed") {
                 new_slur->set_style_type(SlurStyleType::DASHED);
-            } else if (line_type == u"dotted") {
+            } else if (line_type == "dotted") {
                 new_slur->set_style_type(SlurStyleType::DOTTED);
-            } else if (line_type == u"solid" || line_type.empty()) {
+            } else if (line_type == "solid" || line_type.empty()) {
                 new_slur->set_style_type(SlurStyleType::SOLID);
             }
             new_slur->set_visible(notation.visible());
-            color_item(new_slur, Color::from_string(notation.attribute(u"color")));
+            color_item(new_slur, Color::from_string(notation.attribute("color")));
             new_slur->set_tick(tick);
             new_slur->set_start_element(cr);
             if (import_layout) {
-                const String orientation = notation.attribute(u"orientation");
-                const String placement = notation.attribute(u"placement");
-                if (orientation == u"over" || placement == u"above") {
+                const String orientation = notation.attribute("orientation");
+                const String placement = notation.attribute("placement");
+                if (orientation == "over" || placement == "above") {
                     new_slur->set_slur_direction(DirectionV::UP);
-                } else if (orientation == u"under" || placement == u"below") {
+                } else if (orientation == "under" || placement == "below") {
                     new_slur->set_slur_direction(DirectionV::DOWN);
                 } else if (!orientation.empty() || !placement.empty()) {
-                    logger->log_error(String(u"unknown slur orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                    logger->log_error(String("unknown slur orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
                 }
             }
             new_slur->set_track(track);
             new_slur->set_track2(track);
             slurs[slur_no].start(new_slur);
         }
-    } else if (slur_type == u"stop") {
+    } else if (slur_type == "stop") {
         if (slurs[slur_no].is_start()) {
             // slur stop when slur already started: wrap up
             Slur *new_slur = slurs[slur_no].slur();
@@ -8608,7 +8606,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             score->add_element(new_slur);
         } else if (slurs[slur_no].is_stop()) {
             // slur stop when slur already stopped: report error
-            logger->log_error(String(u"ignoring duplicate slur stop"), xmlreader);
+            logger->log_error(String("ignoring duplicate slur stop"), xmlreader);
         } else {
             // slur stop for new slur: init
             Slur *new_slur = Factory::create_slur(score->dummy());
@@ -8621,7 +8619,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
     } else if (slur_type == "continue") {
         // ignore
     } else {
-        logger->log_error(String(u"unknown slur type %1").arg(slur_type), xmlreader);
+        logger->log_error(String("unknown slur type %1").arg(slur_type), xmlreader);
     }
 }
 
@@ -8634,17 +8632,17 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
  */
 
 void MusicXmlParserNotations::tied() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"notations");
+    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "notations");
     notation.set_visible(visible_);
     // Make sure "stops" get processed before "starts"
-    if (notation.attribute(u"type") == u"stop") {
+    if (notation.attribute("type") == "stop") {
         notations_.insert(notations_.begin(), notation);
     } else {
         notations_.push_back(notation);
     }
-    String tied_type = notation.attribute(u"type");
-    if (tied_type != u"start" && tied_type != u"stop" && tied_type != u"let-ring") {
-        logger_->log_error(String(u"unknown tied type %1").arg(tied_type), &e_);
+    String tied_type = notation.attribute("type");
+    if (tied_type != "start" && tied_type != "stop" && tied_type != "let-ring") {
+        logger_->log_error(String("unknown tied type %1").arg(tied_type), &e_);
     }
 
     e_.skip_current_element(); // skip but don't log
@@ -8683,16 +8681,15 @@ void MusicXmlParserNotations::articulations() {
         SymId id{SymId::NO_SYM};
         if (convert_articulation_to_sym_id(String::from_ascii(e_.name().ascii()), id)) {
             if (e_.name() == "detached-legato") {
-                Notation artic =
-                    Notation::notation_with_attributes(u"tenuto", e_.attributes(), u"articulations", SymId::ARTIC_TENUTO_ABOVE);
+                Notation artic = Notation::notation_with_attributes("tenuto", e_.attributes(), "articulations", SymId::ARTIC_TENUTO_ABOVE);
                 artic.set_visible(visible_);
                 notations_.push_back(artic);
-                artic = Notation::notation_with_attributes(u"staccato", e_.attributes(), u"articulations", SymId::ARTIC_STACCATO_ABOVE);
+                artic = Notation::notation_with_attributes("staccato", e_.attributes(), "articulations", SymId::ARTIC_STACCATO_ABOVE);
                 artic.set_visible(visible_);
                 notations_.push_back(artic);
             } else {
                 Notation artic =
-                    Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"articulations", id);
+                    Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "articulations", id);
                 artic.set_visible(visible_);
                 notations_.push_back(artic);
             }
@@ -8711,7 +8708,7 @@ void MusicXmlParserNotations::articulations() {
                 // Use comma as the default symbol
                 breath = SymId::BREATH_MARK_COMMA;
             }
-            Notation notation = Notation::notation_with_attributes(u"breath", attributes, u"articulations", breath);
+            Notation notation = Notation::notation_with_attributes("breath", attributes, "articulations", breath);
             notation.set_visible(visible_);
             notations_.push_back(notation);
         } else if (e_.name() == "caesura") {
@@ -8729,11 +8726,11 @@ void MusicXmlParserNotations::articulations() {
             } else { // Use as the default symbol
                 caesura = SymId::CAESURA;
             }
-            Notation notation = Notation::notation_with_attributes(u"breath", attributes, u"articulations", caesura);
+            Notation notation = Notation::notation_with_attributes("breath", attributes, "articulations", caesura);
             notation.set_visible(visible_);
             notations_.push_back(notation);
         } else if (e_.name() == "doit" || e_.name() == "falloff" || e_.name() == "plop" || e_.name() == "scoop") {
-            Notation artic = Notation::notation_with_attributes(u"chord-line", e_.attributes(), u"articulations");
+            Notation artic = Notation::notation_with_attributes("chord-line", e_.attributes(), "articulations");
             artic.set_sub_type(String::from_ascii(e_.name().ascii()));
             artic.set_visible(visible_);
             notations_.push_back(artic);
@@ -8742,7 +8739,7 @@ void MusicXmlParserNotations::articulations() {
             const String smufl = e_.attribute("smufl");
             SymId sid = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
             Notation artic =
-                Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"articulations", sid);
+                Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "articulations", sid);
             const String artic_text = e_.read_text();
             artic.set_text(artic_text);
 
@@ -8770,8 +8767,7 @@ void MusicXmlParserNotations::ornaments() {
     while (e_.read_next_start_element()) {
         SymId id{SymId::NO_SYM};
         if (convert_articulation_to_sym_id(String::from_ascii(e_.name().ascii()), id)) {
-            Notation notation =
-                Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"ornaments", id);
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "ornaments", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8788,12 +8784,12 @@ void MusicXmlParserNotations::ornaments() {
             // any grace note containing a wavy-line stop means
             // last note of a grace after set has been found
             // remember wavy-line stop
-            if (wavy_line_type_ == u"stop") {
+            if (wavy_line_type_ == "stop") {
                 wavy_line_stop_ = true;
             }
             // check for start and stop on same note
-            if (wavy_line_type_was_start && wavy_line_type_ == u"stop") {
-                wavy_line_type_ = u"startstop";
+            if (wavy_line_type_was_start && wavy_line_type_ == "stop") {
+                wavy_line_type_ = "startstop";
             }
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "tremolo") {
@@ -8805,7 +8801,7 @@ void MusicXmlParserNotations::ornaments() {
         } else if (e_.name() == "inverted-mordent" || e_.name() == "mordent") {
             mordent_normal_or_inverted();
         } else if (e_.name() == "other-ornament") {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"ornaments");
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "ornaments");
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8817,7 +8813,7 @@ void MusicXmlParserNotations::ornaments() {
     // note that mscore wavy line already implicitly includes a trillsym
     // so don't add an additional one
     if (trill_mark && wavy_line_type_ != "start" && wavy_line_type_ != "startstop") {
-        Notation ornament = Notation::notation_with_attributes(u"trill-mark", e_.attributes(), u"ornaments", SymId::ORNAMENT_TRILL);
+        Notation ornament = Notation::notation_with_attributes("trill-mark", e_.attributes(), "ornaments", SymId::ORNAMENT_TRILL);
         ornament.set_visible(visible_);
         notations_.push_back(ornament);
     }
@@ -8837,19 +8833,17 @@ void MusicXmlParserNotations::technical() {
         const String smufl = e_.attribute("smufl");
         if (!smufl.empty()) {
             id = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
-            Notation notation =
-                Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"technical", id);
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element();
         } else if (convert_articulation_to_sym_id(String::from_ascii(e_.name().ascii()), id)) {
-            Notation notation =
-                Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"technical", id);
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "fingering" || e_.name() == "fret" || e_.name() == "pluck" || e_.name() == "string" || e_.name() == "tap") {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"technical");
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "technical");
             notation.set_text(e_.read_text());
             notation.set_visible(visible_);
             notations_.push_back(notation);
@@ -8858,7 +8852,7 @@ void MusicXmlParserNotations::technical() {
         } else if (e_.name() == "handbell") {
             const std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
             convert_articulation_to_sym_id(e_.read_text(), id);
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), attributes, u"technical", id);
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), attributes, "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
         } else if (e_.name() == "harmon-mute") {
@@ -8866,8 +8860,8 @@ void MusicXmlParserNotations::technical() {
         } else if (e_.name() == "hole") {
             hole();
         } else if (e_.name() == "tap") {
-            id = (e_.attribute("hand") == u"left") ? SymId::GUITAR_LEFT_HAND_TAPPING : SymId::GUITAR_RIGHT_HAND_TAPPING;
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"technical");
+            id = (e_.attribute("hand") == "left") ? SymId::GUITAR_LEFT_HAND_TAPPING : SymId::GUITAR_RIGHT_HAND_TAPPING;
+            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "technical");
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8883,11 +8877,11 @@ void MusicXmlParserNotations::other_technical() {
     const Color color = Color::from_string(e_.attribute("color"));
     const String text = e_.read_text();
 
-    if (text == u"z") {
+    if (text == "z") {
         // Buzz roll
         has_tremolo_ = true;
         tremolo_nr_ = 0;
-        tremolo_type_ = u"unmeasured";
+        tremolo_type_ = "unmeasured";
         tremolo_color_ = color;
     }
 }
@@ -8902,7 +8896,7 @@ void MusicXmlParserNotations::other_technical() {
 
 void MusicXmlParserNotations::harmonic() {
     Notation notation =
-        Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"technical", SymId::STRINGS_HARMONIC);
+        Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "technical", SymId::STRINGS_HARMONIC);
 
     while (e_.read_next_start_element()) {
         String name = String::from_ascii(e_.name().ascii());
@@ -8911,7 +8905,7 @@ void MusicXmlParserNotations::harmonic() {
             notation.set_visible(visible_);
             e_.skip_current_element();     // skip but don't log
         } else if (name == "artificial") { // TODO: add artificial harmonic when supported by MuseScore
-            logger_->log_error(String(u"unsupported harmonic type/pitch '%1'").arg(name), &e_);
+            logger_->log_error(String("unsupported harmonic type/pitch '%1'").arg(name), &e_);
             notation.set_sym_id(SymId::NO_SYM);
             e_.skip_current_element();
         } else {
@@ -8948,7 +8942,7 @@ void MusicXmlParserNotations::harmon_mute() {
                 } else if (location == "right") {
                     mute = SymId::BRASS_HARMON_MUTE_STEM_HALF_RIGHT;
                 } else {
-                    logger_->log_error(String(u"unsupported harmon-closed location '%1'").arg(location), &e_);
+                    logger_->log_error(String("unsupported harmon-closed location '%1'").arg(location), &e_);
                     mute = SymId::BRASS_HARMON_MUTE_STEM_HALF_LEFT;
                 }
             }
@@ -8956,7 +8950,7 @@ void MusicXmlParserNotations::harmon_mute() {
             e_.skip_current_element();
         }
     }
-    Notation notation = Notation::notation_with_attributes(u"harmon-closed", attributes, u"technical", mute);
+    Notation notation = Notation::notation_with_attributes("harmon-closed", attributes, "technical", mute);
     notation.set_visible(visible_);
     notations_.push_back(notation);
 }
@@ -8986,7 +8980,7 @@ void MusicXmlParserNotations::hole() {
                 } else if (location == "right") {
                     hole = SymId::WIND_HALF_CLOSED_HOLE1;
                 } else {
-                    logger_->log_error(String(u"unsupported hole-closed location '%1'").arg(location), &e_);
+                    logger_->log_error(String("unsupported hole-closed location '%1'").arg(location), &e_);
                     hole = SymId::WIND_HALF_CLOSED_HOLE3;
                 }
             }
@@ -8994,7 +8988,7 @@ void MusicXmlParserNotations::hole() {
             e_.skip_current_element();
         }
     }
-    Notation notation = Notation::notation_with_attributes(u"hole-closed", attributes, u"technical", hole);
+    Notation notation = Notation::notation_with_attributes("hole-closed", attributes, "technical", hole);
     notation.set_visible(visible_);
     notations_.push_back(notation);
 }
@@ -9004,25 +8998,25 @@ void MusicXmlParserNotations::hole() {
 //---------------------------------------------------------
 
 void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note) {
-    const String placement = notation.attribute(u"placement");
-    const String font_weight = notation.attribute(u"font-weight");
-    const double font_size = notation.attribute(u"font-size").to_double();
-    const String font_style = notation.attribute(u"font-style");
-    const String font_family = notation.attribute(u"font-family");
-    const Color color = Color::from_string(notation.attribute(u"color"));
-    if (notation.name() == u"fingering") {
+    const String placement = notation.attribute("placement");
+    const String font_weight = notation.attribute("font-weight");
+    const double font_size = notation.attribute("font-size").to_double();
+    const String font_style = notation.attribute("font-style");
+    const String font_family = notation.attribute("font-family");
+    const Color color = Color::from_string(notation.attribute("color"));
+    if (notation.name() == "fingering") {
         // TODO: distinguish between keyboards (style TextStyleName::FINGERING)
         // and (plucked) strings (style TextStyleName::LH_GUITAR_FINGERING)
         add_text_to_note(e_.byte_offset(), notation.text(), placement, font_weight, font_size, font_style, font_family, notation.visible(),
                          color, TextStyleType::FINGERING, score_, note, pass2_.configuration()->need_use_default_font());
-    } else if (notation.name() == u"fret") {
+    } else if (notation.name() == "fret") {
         int fret = notation.text().to_int();
         if (note) {
             if (note->staff()->is_tab_staff(Fraction(0, 1))) {
                 note->set_fret(fret);
             }
         } else {
-            logger_->log_error(u"no note for fret", &e_);
+            logger_->log_error("no note for fret", &e_);
         }
     } else if (notation.name() == "pluck") {
         add_text_to_note(e_.byte_offset(), notation.text(), placement, font_weight, font_size, font_style, font_family, notation.visible(),
@@ -9037,13 +9031,13 @@ void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note
                                  pass2_.configuration()->need_use_default_font());
             }
         } else {
-            logger_->log_error(u"no note for string", &e_);
+            logger_->log_error("no note for string", &e_);
         }
-    } else if (notation.name() == u"tap") {
+    } else if (notation.name() == "tap") {
         if (note) {
             add_tap_to_chord(notation, note->chord());
         } else {
-            logger_->log_error(u"no note for tap", &e_);
+            logger_->log_error("no note for tap", &e_);
         }
     }
 }
@@ -9051,7 +9045,7 @@ void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note
 void MusicXmlParserNotations::arpeggio() {
     arpeggio_type_ = e_.attribute("direction");
     if (arpeggio_type_.empty()) {
-        arpeggio_type_ = u"none";
+        arpeggio_type_ = "none";
     }
     arpeggio_no_ = e_.int_attribute("number");
     if (arpeggio_no_ == 0) {
@@ -9071,7 +9065,7 @@ void MusicXmlParserNotations::arpeggio() {
  */
 
 void MusicXmlParserNotations::mordent_normal_or_inverted() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"ornaments");
+    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "ornaments");
     notation.set_text(e_.read_text());
     notation.set_visible(visible_);
     notations_.push_back(notation);
@@ -9087,7 +9081,7 @@ void MusicXmlParserNotations::mordent_normal_or_inverted() {
  */
 
 void MusicXmlParserNotations::glissando_slide() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"notations");
+    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "notations");
     notation.set_text(e_.read_text());
     notations_.push_back(notation);
 }
@@ -9098,40 +9092,40 @@ void MusicXmlParserNotations::glissando_slide() {
 
 static void add_glissando_slide(const Notation &notation, Note *note, Glissando *glissandi[::mu::iex::musicxml::max_number_level][2],
                                 MusicXmlSpannerMap &spanners, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader) {
-    int glissando_number = notation.attribute(u"number").to_int();
+    int glissando_number = notation.attribute("number").to_int();
     if (glissando_number > 0) {
         glissando_number--;
     }
-    const String glissando_type = notation.attribute(u"type");
-    const bool glissando_tag = notation.name() != u"slide";
-    const String line_type = notation.attribute(u"line-type");
+    const String glissando_type = notation.attribute("type");
+    const bool glissando_tag = notation.name() != "slide";
+    const String line_type = notation.attribute("line-type");
     Glissando *&gliss = glissandi[glissando_number][glissando_tag];
 
     const Fraction tick = note->tick();
     const track_idx_t track = note->track();
 
-    if (glissando_type == u"start") {
+    if (glissando_type == "start") {
         const String glissando_text = notation.text();
         if (gliss) {
-            logger->log_error(String(u"overlapping glissando/slide number %1").arg(glissando_number + 1), xmlreader);
+            logger->log_error(String("overlapping glissando/slide number %1").arg(glissando_number + 1), xmlreader);
         } else if (!note) {
-            logger->log_error(String(u"no note for glissando/slide number %1 start").arg(glissando_number + 1), xmlreader);
+            logger->log_error(String("no note for glissando/slide number %1 start").arg(glissando_number + 1), xmlreader);
         } else {
             gliss = Factory::create_glissando(note);
             gliss->set_start_element(note);
             gliss->set_tick(tick);
             gliss->set_track(track);
             gliss->set_visible(notation.visible());
-            color_item(gliss, Color::from_string(notation.attribute(u"color")));
-            if (line_type == u"dashed") {
+            color_item(gliss, Color::from_string(notation.attribute("color")));
+            if (line_type == "dashed") {
                 gliss->set_line_style(LineType::DASHED);
-            } else if (line_type == u"dotted") {
+            } else if (line_type == "dotted") {
                 gliss->set_line_style(LineType::DOTTED);
-            } else if (line_type == u"solid" || line_type.empty()) {
+            } else if (line_type == "solid" || line_type.empty()) {
                 gliss->set_line_style(LineType::SOLID);
             }
             gliss->set_text(glissando_text);
-            gliss->set_glissando_type(glissando_tag || (line_type == u"wavy") ? GlissandoType::WAVY : GlissandoType::STRAIGHT);
+            gliss->set_glissando_type(glissando_tag || (line_type == "wavy") ? GlissandoType::WAVY : GlissandoType::STRAIGHT);
             const GlissandoStyle instrument_style = note->part()->instrument(tick)->glissando_style();
             if (instrument_style != gliss->glissando_style()) {
                 gliss->set_glissando_style(instrument_style);
@@ -9141,11 +9135,11 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
             spanners[gliss] = std::pair<int, int>(tick.ticks(), -1);
             // LOGD("glissando/slide=%p inserted at first tick %d", gliss, tick);
         }
-    } else if (glissando_type == u"stop") {
+    } else if (glissando_type == "stop") {
         if (!gliss) {
-            logger->log_error(String(u"glissando/slide number %1 stop without start").arg(glissando_number + 1), xmlreader);
+            logger->log_error(String("glissando/slide number %1 stop without start").arg(glissando_number + 1), xmlreader);
         } else if (!note) {
-            logger->log_error(String(u"no note for glissando/slide number %1 stop").arg(glissando_number + 1), xmlreader);
+            logger->log_error(String("no note for glissando/slide number %1 stop").arg(glissando_number + 1), xmlreader);
         } else if (gliss->tick() == tick) {
             // A gliss starting and ending on the same tick is a fall
             ChordLine *cl = Factory::create_chord_line(note->chord());
@@ -9160,7 +9154,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
         } else {
             // Remove glissandos longer than 16 beats
             if ((tick + note->chord()->ticks()) - gliss->tick() >= Fraction(4, 1)) {
-                logger->log_error(String(u"glissando/slide number %1 too long (%2)")
+                logger->log_error(String("glissando/slide number %1 too long (%2)")
                                       .arg(glissando_number + 1, ((tick + note->chord()->ticks()) - gliss->tick()).ticks()),
                                   xmlreader);
                 spanners.erase(gliss);
@@ -9174,7 +9168,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
             gliss = nullptr;
         }
     } else {
-        logger->log_error(String(u"unknown glissando/slide type %1").arg(glissando_type), xmlreader);
+        logger->log_error(String("unknown glissando/slide type %1").arg(glissando_type), xmlreader);
     }
 }
 
@@ -9190,7 +9184,7 @@ static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, 
         delayed_arps.emplace(cr->tick().ticks(), delayed_arp);
     } else {
         // Retrieve stored arpeggio to add to this chord
-        DelayedArpeggio delayed_arp = muse::value(delayed_arps, cr->tick().ticks(), DelayedArpeggio(u"", 0));
+        DelayedArpeggio delayed_arp = muse::value(delayed_arps, cr->tick().ticks(), DelayedArpeggio("", 0));
         if (!delayed_arp.arpeggio_type_.empty()) {
             arpeggio_type = delayed_arp.arpeggio_type_;
             arpeggio_no = delayed_arp.arpeggio_no_;
@@ -9248,18 +9242,18 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
                     const XmlStreamReader *const xmlreader, bool import_layout) {
     IF_ASSERT_FAILED(note) { return; }
 
-    const String type = notation.attribute(u"type");
-    const String orientation = notation.attribute(u"orientation");
-    const String placement = notation.attribute(u"placement");
-    const String line_type = notation.attribute(u"line-type");
+    const String type = notation.attribute("type");
+    const String orientation = notation.attribute("orientation");
+    const String placement = notation.attribute("placement");
+    const String line_type = notation.attribute("line-type");
 
     TieLocation loc = TieLocation(note->pitch(), note->track());
 
     if (type.empty()) {
         // ignore, nothing to do
-    } else if (type == u"start") {
+    } else if (type == "start") {
         if (Tie *active_tie = muse::value(ties, loc, nullptr)) {
-            logger->log_error(String(u"Tie already active"), xmlreader);
+            logger->log_error(String("Tie already active"), xmlreader);
             unended_tie_notes.push_back(active_tie->start_note());
             ties.erase(loc);
         }
@@ -9269,23 +9263,23 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
         curr_tie->set_start_note(note);
         curr_tie->set_track(track);
         curr_tie->set_visible(notation.visible());
-        color_item(curr_tie, Color::from_string(notation.attribute(u"color")));
+        color_item(curr_tie, Color::from_string(notation.attribute("color")));
 
         if (import_layout) {
-            if (orientation == u"over" || placement == u"above") {
+            if (orientation == "over" || placement == "above") {
                 curr_tie->set_slur_direction(DirectionV::UP);
-            } else if (orientation == u"under" || placement == u"below") {
+            } else if (orientation == "under" || placement == "below") {
                 curr_tie->set_slur_direction(DirectionV::DOWN);
             } else if (!orientation.empty() || !placement.empty()) {
-                logger->log_error(String(u"unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                logger->log_error(String("unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
             }
         }
 
-        if (line_type == u"dashed") {
+        if (line_type == "dashed") {
             curr_tie->set_style_type(SlurStyleType::DASHED);
-        } else if (line_type == u"dotted") {
+        } else if (line_type == "dotted") {
             curr_tie->set_style_type(SlurStyleType::DOTTED);
-        } else if (line_type == u"solid" || line_type.empty()) {
+        } else if (line_type == "solid" || line_type.empty()) {
             curr_tie->set_style_type(SlurStyleType::SOLID);
         }
         curr_tie = nullptr;
@@ -9301,41 +9295,41 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
                 curr_tie->set_end_note(note);
                 note->set_tie_back(curr_tie);
             } else {
-                logger->log_error(String(u"Intervening note in voice"), xmlreader);
+                logger->log_error(String("Intervening note in voice"), xmlreader);
                 unstarted_tie_notes.push_back(note);
                 unended_tie_notes.push_back(curr_tie->start_note());
             }
             ties.erase(loc);
         } else {
             unstarted_tie_notes.push_back(note);
-            logger->log_error(String(u"Non-started tie terminated. No-op."), xmlreader);
+            logger->log_error(String("Non-started tie terminated. No-op."), xmlreader);
         }
     } else if (type == "let-ring") {
         LaissezVib *lv_tie = Factory::create_laissez_vib(note);
         lv_tie->set_visible(notation.visible());
-        color_item(lv_tie, Color::from_string(notation.attribute(u"color")));
+        color_item(lv_tie, Color::from_string(notation.attribute("color")));
 
         if (import_layout) {
-            if (orientation == u"over" || placement == u"above") {
+            if (orientation == "over" || placement == "above") {
                 lv_tie->set_slur_direction(DirectionV::UP);
-            } else if (orientation == u"under" || placement == u"below") {
+            } else if (orientation == "under" || placement == "below") {
                 lv_tie->set_slur_direction(DirectionV::DOWN);
             } else if (!orientation.empty() || !placement.empty()) {
-                logger->log_error(String(u"unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                logger->log_error(String("unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
             }
         }
 
-        if (line_type == u"dashed") {
+        if (line_type == "dashed") {
             lv_tie->set_style_type(SlurStyleType::DASHED);
-        } else if (line_type == u"dotted") {
+        } else if (line_type == "dotted") {
             lv_tie->set_style_type(SlurStyleType::DOTTED);
-        } else if (line_type == u"solid" || line_type.empty()) {
+        } else if (line_type == "solid" || line_type.empty()) {
             lv_tie->set_style_type(SlurStyleType::SOLID);
         }
 
         note->score()->undo_add_element(lv_tie);
     } else {
-        logger->log_error(String(u"unknown tied type %1").arg(type), xmlreader);
+        logger->log_error(String("unknown tied type %1").arg(type), xmlreader);
     }
 }
 
@@ -9350,9 +9344,9 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
         const Fraction ticks = cr->ticks();
         const track_idx_t track = cr->track();
         Trill *&trill = trills[wavy_line_no];
-        if (wavy_line_type == u"start" || wavy_line_type == u"startstop") {
+        if (wavy_line_type == "start" || wavy_line_type == "startstop") {
             if (trill) {
-                logger->log_error(String(u"overlapping wavy-line number %1").arg(wavy_line_no + 1), xmlreader);
+                logger->log_error(String("overlapping wavy-line number %1").arg(wavy_line_no + 1), xmlreader);
             } else {
                 trill = Factory::create_trill(cr->score()->dummy());
                 trill->set_track(track);
@@ -9361,26 +9355,26 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
                 trill->set_ornament(Factory::create_ornament(cr));
                 trill->ornament()->set_anchor(ArticulationAnchor::AUTO);
 
-                if (wavy_line_type == u"start") {
+                if (wavy_line_type == "start") {
                     spanners[trill] = std::pair<int, int>(tick.ticks(), -1);
                     // LOGD("trill=%p inserted at first tick %d", trill, tick);
                 }
-                if (wavy_line_type == u"startstop") {
+                if (wavy_line_type == "startstop") {
                     spanners[trill] = std::pair<int, int>(tick.ticks(), tick.ticks() + ticks.ticks());
                     trill = nullptr;
                     // LOGD("trill=%p inserted at first tick %d second tick %d", trill, tick, tick);
                 }
             }
-        } else if (wavy_line_type == u"stop") {
+        } else if (wavy_line_type == "stop") {
             if (!trill) {
-                logger->log_error(String(u"wavy-line number %1 stop without start").arg(wavy_line_no + 1), xmlreader);
+                logger->log_error(String("wavy-line number %1 stop without start").arg(wavy_line_no + 1), xmlreader);
             } else {
                 spanners[trill].second = tick.ticks() + ticks.ticks();
                 // LOGD("trill=%p second tick %d", trill, tick);
                 trill = nullptr;
             }
         } else {
-            logger->log_error(String(u"unknown wavy-line type %1").arg(wavy_line_type), xmlreader);
+            logger->log_error(String("unknown wavy-line type %1").arg(wavy_line_type), xmlreader);
         }
     }
 }
@@ -9391,7 +9385,7 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
 
 static void add_breath(const Notation &notation, ChordRest *cr) {
     const SymId breath = notation.sym_id();
-    const String placement = notation.attribute(u"placement");
+    const String placement = notation.attribute("placement");
 
     Segment *const seg = cr->measure()->get_segment(SegmentType::BREATH, cr->tick() + cr->ticks());
     Breath *const b = Factory::create_breath(seg);
@@ -9399,9 +9393,9 @@ static void add_breath(const Notation &notation, ChordRest *cr) {
     b->set_track(cr->track());
     b->set_sym_id(breath);
     b->set_visible(notation.visible());
-    b->set_placement(placement == u"below" ? PlacementV::BELOW : PlacementV::ABOVE);
+    b->set_placement(placement == "below" ? PlacementV::BELOW : PlacementV::ABOVE);
     b->set_property_flags(Pid::PLACEMENT, PropertyFlags::UNSTYLED);
-    color_item(b, Color::from_string(notation.attribute(u"color")));
+    color_item(b, Color::from_string(notation.attribute("color")));
     seg->add(b);
 }
 
@@ -9411,33 +9405,33 @@ static void add_breath(const Notation &notation, ChordRest *cr) {
 
 static void add_chord_line(const Notation &notation, Note *note, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader) {
     const String chord_line_type = notation.sub_type();
-    const String line_type = notation.attribute(u"line-type");
-    const String line_shape = notation.attribute(u"line-shape");
+    const String line_type = notation.attribute("line-type");
+    const String line_shape = notation.attribute("line-shape");
     if (!chord_line_type.empty()) {
         if (note) {
             ChordLine *const chordline = Factory::create_chord_line(note->chord());
-            if (chord_line_type == u"falloff") {
+            if (chord_line_type == "falloff") {
                 chordline->set_chord_line_type(ChordLineType::FALL);
-            } else if (chord_line_type == u"doit") {
+            } else if (chord_line_type == "doit") {
                 chordline->set_chord_line_type(ChordLineType::DOIT);
-            } else if (chord_line_type == u"plop") {
+            } else if (chord_line_type == "plop") {
                 chordline->set_chord_line_type(ChordLineType::PLOP);
-            } else if (chord_line_type == u"scoop") {
+            } else if (chord_line_type == "scoop") {
                 chordline->set_chord_line_type(ChordLineType::SCOOP);
             }
-            if (line_shape == u"straight") {
+            if (line_shape == "straight") {
                 chordline->set_straight(true);
             }
-            if (line_type == u"wavy") {
+            if (line_type == "wavy") {
                 chordline->set_wavy(true);
-            } else if (!line_type.empty() && line_type != u"solid") {
-                logger->log_error(String(u"unsupported line-type: %1").arg(line_type), xmlreader);
+            } else if (!line_type.empty() && line_type != "solid") {
+                logger->log_error(String("unsupported line-type: %1").arg(line_type), xmlreader);
             }
             chordline->set_visible(notation.visible());
-            color_item(chordline, Color::from_string(notation.attribute(u"color")));
+            color_item(chordline, Color::from_string(notation.attribute("color")));
             note->chord()->add(chordline);
         } else {
-            logger->log_error(String(u"no note for %1").arg(chord_line_type), xmlreader);
+            logger->log_error(String("no note for %1").arg(chord_line_type), xmlreader);
         }
     }
 }
@@ -9482,14 +9476,14 @@ String Notation::print() const {
     String res = name_;
 
     for (auto const &pair : attributes_) {
-        res += u" ";
+        res += " ";
         res += pair.first;
-        res += u" ";
+        res += " ";
         res += pair.second;
     }
 
     if (!text_.empty()) {
-        res += u" ";
+        res += " ";
         res += text_;
     }
     return res;
@@ -9555,7 +9549,7 @@ void MusicXmlParserNotations::parse() {
             slur();
         } else if (e_.name() == "non-arpeggiate") {
             arpeggio_color_ = Color::from_string(e_.attribute("color"));
-            arpeggio_type_ = u"non-arpeggiate";
+            arpeggio_type_ = "non-arpeggiate";
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "ornaments") {
             ornaments();
@@ -9584,7 +9578,7 @@ void MusicXmlParserNotations::parse() {
           }
      */
 
-    add_error(check_at_end_element(e_, u"notations"));
+    add_error(check_at_end_element(e_, "notations"));
 }
 
 //---------------------------------------------------------
@@ -9593,28 +9587,28 @@ void MusicXmlParserNotations::parse() {
 
 void MusicXmlParserNotations::add_notation(const Notation &notation, ChordRest *const cr, Note *const note) {
     if (notation.sym_id() != SymId::NO_SYM) {
-        if (notation.name() == u"breath") {
+        if (notation.name() == "breath") {
             add_breath(notation, cr);
-        } else if (notation.name() == u"fermata") {
+        } else if (notation.name() == "fermata") {
             add_fermata_to_chord(notation, cr);
 
             // Terminate tempo line
             const InferredTempoLineStack &lines = pass2_.get_inferred_tempo_line();
             terminate_inferred_line(std::vector<TextLineBase *>(lines.begin(), lines.end()), cr->tick(), cr->track(),
                                     pass2_.configuration()->infer_text_type());
-        } else if (notation.parent() == u"ornaments") {
+        } else if (notation.parent() == "ornaments") {
             add_turn_to_chord(notation, cr);
         } else {
             add_articulation_to_chord(notation, cr);
         }
-    } else if (notation.parent() == u"ornaments") {
-        if (notation.name() == u"mordent" || notation.name() == u"inverted-mordent") {
+    } else if (notation.parent() == "ornaments") {
+        if (notation.name() == "mordent" || notation.name() == "inverted-mordent") {
             add_mordent_to_chord(notation, cr);
-        } else if (notation.name() == u"other-ornament") {
+        } else if (notation.name() == "other-ornament") {
             add_other_ornament_to_chord(notation, cr);
         }
-    } else if (notation.parent() == u"articulations") {
-        if (note && notation.name() == u"chord-line") {
+    } else if (notation.parent() == "articulations") {
+        if (note && notation.name() == "chord-line") {
             add_chord_line(notation, note, logger_, &e_);
         }
     } else {
@@ -9678,15 +9672,15 @@ void MusicXmlParserPass2::stem(DirectionV &sd, bool &nost) {
 
     String s = e_.read_text();
 
-    if (s == u"up") {
+    if (s == "up") {
         sd = DirectionV::UP;
-    } else if (s == u"down") {
+    } else if (s == "down") {
         sd = DirectionV::DOWN;
-    } else if (s == u"none") {
+    } else if (s == "none") {
         nost = true;
-    } else if (s == u"double") {
+    } else if (s == "double") {
     } else {
-        logger_->log_error(String(u"unknown stem direction %1").arg(s), &e_);
+        logger_->log_error(String("unknown stem direction %1").arg(s), &e_);
     }
 }
 
@@ -9700,7 +9694,7 @@ void MusicXmlParserPass2::stem(DirectionV &sd, bool &nost) {
  */
 
 void MusicXmlParserNotations::fermata() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"notations");
+    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "notations");
     const String fermata_text = e_.read_text();
 
     notation.set_sym_id(convert_fermata_to_sym_id(fermata_text));
@@ -9726,39 +9720,39 @@ void MusicXmlParserNotations::tuplet() {
     // ignore possible children (currently not supported)
     e_.skip_current_element();
 
-    if (tuplet_type == u"start") {
+    if (tuplet_type == "start") {
         tuplet_desc_.type = MusicXmlStartStop::START;
-    } else if (tuplet_type == u"stop") {
+    } else if (tuplet_type == "stop") {
         tuplet_desc_.type = MusicXmlStartStop::STOP;
-    } else if (!tuplet_type.empty() && tuplet_type != u"start" && tuplet_type != u"stop") {
-        logger_->log_error(String(u"unknown tuplet type '%1'").arg(tuplet_type), &e_);
+    } else if (!tuplet_type.empty() && tuplet_type != "start" && tuplet_type != "stop") {
+        logger_->log_error(String("unknown tuplet type '%1'").arg(tuplet_type), &e_);
     }
 
     // set bracket, leave at default if unspecified
-    if (tuplet_bracket == u"yes") {
+    if (tuplet_bracket == "yes") {
         tuplet_desc_.bracket = TupletBracketType::SHOW_BRACKET;
-    } else if (tuplet_bracket == u"no") {
+    } else if (tuplet_bracket == "no") {
         tuplet_desc_.bracket = TupletBracketType::SHOW_NO_BRACKET;
     }
 
     // set number, default is "actual" (=NumberType::SHOW_NUMBER)
-    if (tuplet_show_number == u"both") {
+    if (tuplet_show_number == "both") {
         tuplet_desc_.shownumber = TupletNumberType::SHOW_RELATION;
-    } else if (tuplet_show_number == u"none") {
+    } else if (tuplet_show_number == "none") {
         tuplet_desc_.shownumber = TupletNumberType::NO_TEXT;
     } else {
         tuplet_desc_.shownumber = TupletNumberType::SHOW_NUMBER;
     }
 
     // set number and bracket placement
-    if (tuplet_placement == u"above") {
+    if (tuplet_placement == "above") {
         tuplet_desc_.direction = DirectionV::UP;
-    } else if (tuplet_placement == u"below") {
+    } else if (tuplet_placement == "below") {
         tuplet_desc_.direction = DirectionV::DOWN;
     } else if (tuplet_placement.empty()) {
         // ignore
     } else {
-        logger_->log_error(String(u"unknown tuplet placement: %1").arg(tuplet_placement), &e_);
+        logger_->log_error(String("unknown tuplet placement: %1").arg(tuplet_placement), &e_);
     }
 }
 
@@ -9768,7 +9762,7 @@ void MusicXmlParserNotations::other_notation() {
 
     if (!smufl.empty()) {
         SymId id = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
-        Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), u"notations", id);
+        Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name().ascii()), e_.attributes(), "notations", id);
         notation.set_visible(visible_);
         notations_.push_back(notation);
         e_.skip_current_element();

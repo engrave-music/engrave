@@ -682,7 +682,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, std::
 
                 if (false && n.slide) {
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text(String(u"SLIDE %1").arg(n.slide));
+                    st->set_xml_text(String("SLIDE %1").arg(n.slide));
                     st->set_track(staff * ::mu::engraving::voices);
                     chord->notes().front()->add(st);
                 }
@@ -725,7 +725,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, std::
                     score->add_element(slur);
 
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text(u"H");
+                    st->set_xml_text("H");
                     st->set_track(staff * ::mu::engraving::voices);
                     cr1->notes().front()->add(st);
                 }
@@ -835,7 +835,7 @@ void PowerTab::add_to_score(PtSection &sec) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = new TempoText(segment);
         tt->set_tempo(double(sec.tempo) / 60.0f);
-        tt->set_xml_text(String(u"<sym>metNoteQuarterUp</sym> = %1").arg(sec.tempo));
+        tt->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(sec.tempo));
         tt->set_track(0);
         segment->add(tt);
     }

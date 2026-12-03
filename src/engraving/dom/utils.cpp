@@ -313,8 +313,8 @@ int line2pitch(int line, ClefType clef, Key key) {
     return clamp_pitch(pitch);
 }
 
-static const char16_t *val_sharp[] = {u"c", u"c♯", u"d", u"d♯", u"e", u"f", u"f♯", u"g", u"g♯", u"a", u"a♯", u"b"};
-static const char16_t *val_flat[] = {u"c", u"d♭", u"d", u"e♭", u"e", u"f", u"g♭", u"g", u"a♭", u"a", u"b♭", u"b"};
+static const char *val_sharp[] = {"c", "c♯", "d", "d♯", "e", "f", "f♯", "g", "g♯", "a", "a♯", "b"};
+static const char *val_flat[] = {"c", "d♭", "d", "e♭", "e", "f", "g♭", "g", "a♭", "a", "b♭", "b"};
 
 /*!
  * Returns the string representation of the given pitch.
@@ -330,7 +330,7 @@ static const char16_t *val_flat[] = {u"c", u"d♭", u"d", u"e♭", u"e", u"f", u
  */
 String pitch2string(int v, bool use_flats) {
     if (!pitch_is_valid(v)) {
-        return String(u"----");
+        return String("----");
     }
     int octave = (v / ::mu::engraving::pitch_delta_octave) - 1;
     String o;
@@ -355,7 +355,7 @@ String pitch2string(int v, bool use_flats) {
  *  The pitch number of the note.
  */
 int string2pitch(const String &s) {
-    if (s == String(u"----")) {
+    if (s == String("----")) {
         return ::mu::engraving::invalid_pitch;
     }
 
@@ -364,7 +364,7 @@ int string2pitch(const String &s) {
         return -1;
     }
 
-    const bool negative = s.contains(u'-');
+    const bool negative = s.contains('-');
     const int octave = Char(last.cp).digit_value() * (negative ? -1 : 1);
     if (octave < -1 || octave > 9) {
         return -1;
@@ -1186,7 +1186,7 @@ String format_unique_excerpt_name(const String &base_name, const StringList &all
     int num = 0;
 
     while (all_excerpt_lower_names.contains(result.to_lower())) {
-        result = base_name + String(u" (%1)").arg(++num);
+        result = base_name + String(" (%1)").arg(++num);
     }
 
     return result;
@@ -1208,19 +1208,19 @@ String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
 
     if (use_fractions) {
         switch (std::abs(quarts)) {
-            case 1: string += u"\u00BC"; break;
-            case 2: string += u"\u00BD"; break;
-            case 3: string += u"\u00BE"; break;
+            case 1: string += "\u00BC"; break;
+            case 2: string += "\u00BD"; break;
+            case 3: string += "\u00BE"; break;
             default: break;
         }
     } else {
         if (!string.empty() && quarts != 0) {
-            string += u" ";
+            string += " ";
         }
         switch (std::abs(quarts)) {
-            case 1: string += u"1/4"; break;
-            case 2: string += u"1/2"; break;
-            case 3: string += u"3/4"; break;
+            case 1: string += "1/4"; break;
+            case 2: string += "1/2"; break;
+            case 3: string += "3/4"; break;
             default: break;
         }
     }
@@ -1720,15 +1720,15 @@ muse::String escape_file_name(const muse::String &input_fn) {
     fn = fn.simplified();
     fn = fn.replace(' ', '_');
     fn = fn.replace('\n', '_');
-    fn = fn.replace(Char(U'\u00e4'), u"ae"); // &auml;
-    fn = fn.replace(Char(U'\u00f6'), u"oe"); // &ouml;
-    fn = fn.replace(Char(U'\u00fc'), u"ue"); // &uuml;
-    fn = fn.replace(Char(U'\u00df'), u"ss"); // &szlig;
-    fn = fn.replace(Char(U'\u00c4'), u"Ae"); // &Auml;
-    fn = fn.replace(Char(U'\u00d6'), u"Oe"); // &Ouml;
-    fn = fn.replace(Char(U'\u00dc'), u"Ue"); // &Uuml;
-    fn = fn.replace(Char(U'\u266d'), u"b");  // musical flat sign, happen in instrument names, so can happen in part (file) names
-    fn = fn.replace(Char(U'\u266f'), u"#");  // musical sharp sign, can happen in titles, so can happen in score (file) names
+    fn = fn.replace(Char(U'\u00e4'), "ae"); // &auml;
+    fn = fn.replace(Char(U'\u00f6'), "oe"); // &ouml;
+    fn = fn.replace(Char(U'\u00fc'), "ue"); // &uuml;
+    fn = fn.replace(Char(U'\u00df'), "ss"); // &szlig;
+    fn = fn.replace(Char(U'\u00c4'), "Ae"); // &Auml;
+    fn = fn.replace(Char(U'\u00d6'), "Oe"); // &Ouml;
+    fn = fn.replace(Char(U'\u00dc'), "Ue"); // &Uuml;
+    fn = fn.replace(Char(U'\u266d'), "b");  // musical flat sign, happen in instrument names, so can happen in part (file) names
+    fn = fn.replace(Char(U'\u266f'), "#");  // musical sharp sign, can happen in titles, so can happen in score (file) names
     // FAT/NTFS special chars
     fn = fn.replace('<', '_')
              .replace('>', '_')

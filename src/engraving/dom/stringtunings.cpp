@@ -185,10 +185,10 @@ void StringTunings::trigger_layout() const {
 String StringTunings::generate_text() const {
     const StringData *string_data = this->string_data();
     if (!string_data || string_data->is_null()) {
-        return u"";
+        return "";
     }
 
-    auto guitar_string_symbol = [](int i) { return String(u"<sym>guitarString") + String::number(i) + u"</sym>"; };
+    auto guitar_string_symbol = [](int i) { return String("<sym>guitarString") + String::number(i) + "</sym>"; };
 
     const std::vector<InstrString> &string_list = string_data->string_list();
     std::vector<String> visible_string_list;
@@ -213,12 +213,12 @@ String StringTunings::generate_text() const {
             }
 
             visible_string_list.emplace_back(
-                String(guitar_string_symbol(i + 1) + u" \u2013 " + String(Char(step0.cp)).to_upper() + accidental) + u"  ");
+                String(guitar_string_symbol(i + 1) + " \u2013 " + String(Char(step0.cp)).to_upper() + accidental) + "  ");
         }
     }
 
     if (visible_string_list.empty()) {
-        return u"";
+        return "";
     }
 
     size_t column_count = 0;
@@ -239,9 +239,9 @@ String StringTunings::generate_text() const {
             if (index < visible_string_list.size()) {
                 result += visible_string_list[index];
             }
-            result += u"\t";
+            result += "\t";
         }
-        result += u"\n";
+        result += "\n";
     }
 
     return result;

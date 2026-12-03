@@ -173,7 +173,7 @@ String Harmony::harmony_name() const {
     String name;
 
     if (left_paren()) {
-        name = u"(";
+        name = "(";
     }
 
     for (size_t i = 0; i < chords_.size(); i++) {
@@ -182,7 +182,7 @@ String Harmony::harmony_name() const {
         String s, r, e, b;
 
         if (i != 0) {
-            name += u"|";
+            name += "|";
         }
 
         if (harmony_type_ == HarmonyType::STANDARD && tpc_is_valid(info->root_tpc())) {
@@ -197,7 +197,7 @@ String Harmony::harmony_name() const {
         if (!info->text_name().empty()) {
             e = info->text_name();
             if (harmony_type_ != HarmonyType::ROMAN) {
-                e.remove(u'=');
+                e.remove('=');
             }
         } else if (!degree_list_.empty()) {
             hc.add(degree_list_);
@@ -217,13 +217,13 @@ String Harmony::harmony_name() const {
             } else {
                 // not in table, fallback to using HChord.name()
                 r = hc.name(info->root_tpc());
-                e = u"";
+                e = "";
             }
         }
 
         if (tpc_is_valid(info->bass_tpc())) {
             NoteSpellingType spelling = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
-            b = u"/" + tpc2name(info->bass_tpc(), spelling, bass_case_);
+            b = "/" + tpc2name(info->bass_tpc(), spelling, bass_case_);
         }
 
         s += r + e + b;
@@ -232,7 +232,7 @@ String Harmony::harmony_name() const {
     }
 
     if (right_paren()) {
-        name += u")";
+        name += ")";
     }
 
     return name;
@@ -537,7 +537,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
     }
     info->set_root_tpc(r);
     info->set_bass_tpc(Tpc::TPC_INVALID);
-    size_t slash = s.last_index_of(u'/');
+    size_t slash = s.last_index_of('/');
     if (slash != muse::nidx) {
         String bs = s.mid(slash + 1).simplified();
         s = s.mid(idx, slash - idx).simplified();
@@ -554,7 +554,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
         if (!tpc_is_valid(info->bass_tpc())) {
             // if what follows after slash is not (just) a TPC
             // then reassemble chord and try to parse with the slash
-            s = s + u"/" + bs;
+            s = s + "/" + bs;
         }
     } else {
         s = s.mid(idx); // don't simplify; keep leading space before extension if present
@@ -707,14 +707,14 @@ String HDegree::text() const {
     String degree;
     switch (type_) {
         case HDegreeType::UNDEF: break;
-        case HDegreeType::ADD: degree = u"add"; break;
-        case HDegreeType::ALTER: degree = u"alt"; break;
-        case HDegreeType::SUBTRACT: degree = u"sub"; break;
+        case HDegreeType::ADD: degree = "add"; break;
+        case HDegreeType::ALTER: degree = "alt"; break;
+        case HDegreeType::SUBTRACT: degree = "sub"; break;
     }
 
     switch (alter_) {
-        case -1: degree += u"b"; break;
-        case 1: degree += u"#"; break;
+        case -1: degree += "b"; break;
+        case 1: degree += "#"; break;
         default: break;
     }
     String s = String::number(value_);

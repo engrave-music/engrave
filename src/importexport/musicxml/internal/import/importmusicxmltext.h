@@ -11,14 +11,14 @@
 namespace mu::iex::musicxml {
 
 struct RepeatDirection {
-    std::u16string_view type;
-    std::u16string_view segno_name;
-    std::u16string_view segno_number;
-    std::u16string_view coda_number;
+    loia::StrView type;
+    loia::StrView segno_name;
+    loia::StrView segno_number;
+    loia::StrView coda_number;
 };
 
 // Numeral extraction historically requires a parenthesis to follow immediately.
-RepeatDirection parse_repeat_direction(std::u16string_view text, bool allow_space_before_parenthesis = true);
+RepeatDirection parse_repeat_direction(loia::StrView text, bool allow_space_before_parenthesis = true);
 bool matches_fingering(const muse::String &fingering);
 std::pair<muse::String, muse::String> process_instr_name(const muse::String &name);
 loia::Optional<double> substitute_tempo_note(muse::String &words, bool sibelius, const muse::String &font_family);

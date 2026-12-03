@@ -202,7 +202,7 @@ static String attribute(bool needed, bool value, String true_string, String fals
         res = value ? true_string : false_string;
     }
     if (!res.empty()) {
-        res = u" " + res;
+        res = " " + res;
     }
     return res;
 }
@@ -219,14 +219,14 @@ String MScoreTextToMusicXml::update_format() {
         new_format.set_font_family(musical_text_font);
     }
     String res;
-    res += attribute(new_format.bold() != old_format.bold(), new_format.bold(), u"font-weight=\"bold\"", u"font-weight=\"normal\"");
-    res += attribute(new_format.italic() != old_format.italic(), new_format.italic(), u"font-style=\"italic\"", u"font-style=\"normal\"");
-    res += attribute(new_format.underline() != old_format.underline(), new_format.underline(), u"underline=\"1\"", u"underline=\"0\"");
-    res += attribute(new_format.strike() != old_format.strike(), new_format.strike(), u"line-through=\"1\"", u"line-though=\"0\"");
-    res += attribute(new_format.font_family() != old_format.font_family(), true,
-                     String(u"font-family=\"%1\"").arg(new_format.font_family()), u"");
+    res += attribute(new_format.bold() != old_format.bold(), new_format.bold(), "font-weight=\"bold\"", "font-weight=\"normal\"");
+    res += attribute(new_format.italic() != old_format.italic(), new_format.italic(), "font-style=\"italic\"", "font-style=\"normal\"");
+    res += attribute(new_format.underline() != old_format.underline(), new_format.underline(), "underline=\"1\"", "underline=\"0\"");
+    res += attribute(new_format.strike() != old_format.strike(), new_format.strike(), "line-through=\"1\"", "line-though=\"0\"");
+    res += attribute(new_format.font_family() != old_format.font_family(), true, String("font-family=\"%1\"").arg(new_format.font_family()),
+                     "");
     bool need_size = new_format.font_size() < 0.99 * old_format.font_size() || new_format.font_size() > 1.01 * old_format.font_size();
-    res += attribute(need_size, true, String(u"font-size=\"%1\"").arg(new_format.font_size()), u"");
+    res += attribute(need_size, true, String("font-size=\"%1\"").arg(new_format.font_size()), "");
     //LOGD("updateFormat() res '%s'", muPrintable(res));
     old_format = new_format;
     return res;

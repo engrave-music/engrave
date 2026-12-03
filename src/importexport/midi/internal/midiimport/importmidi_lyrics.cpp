@@ -179,8 +179,8 @@ void add_title_to_score(Score *score, const muse::String &string, int text_count
 
 muse::String remove_slashes(const muse::String &text) {
     muse::String new_text = text;
-    new_text = new_text.replace(u"/", u"");
-    new_text = new_text.replace(u"\\", u"");
+    new_text = new_text.replace("/", "");
+    new_text = new_text.replace("\\", "");
     return new_text;
 }
 

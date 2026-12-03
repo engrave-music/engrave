@@ -195,7 +195,7 @@ TEST(Jianpu, DigitsAndOctavesFollowTheTonicAndMode) {
     EXPECT_EQ(a_minor, Tpc::TPC_A);
     EXPECT_EQ(spelled(Tpc::TPC_A, a_minor, KeyMode::MINOR), "6");
     EXPECT_EQ(spelled(Tpc::TPC_C, a_minor, KeyMode::MINOR), "1");
-    EXPECT_EQ(jianpu_accidental_mark(u"#b"), u"♯♭");
+    EXPECT_EQ(jianpu_accidental_mark("#b"), "♯♭");
 
     EXPECT_EQ(pitch2_jianpu_octave(58, Tpc::TPC_B_B, c_dorian, KeyMode::DORIAN), 0);
     EXPECT_EQ(pitch2_jianpu_octave(60, Tpc::TPC_C, c_dorian, KeyMode::DORIAN), 0);
@@ -262,9 +262,9 @@ TEST(Jianpu, KeySignatureNumberingMapsTheTonicAndLabel) {
     EXPECT_EQ(TConv::from_xml("jianpu_number", TextStyleType::DEFAULT), TextStyleType::JIANPU_NUMBER);
     EXPECT_EQ(StaffType::get_default_preset(StaffGroup::JIANPU)->type(), StaffTypes::JIANPU);
     // The Jianpu group leaves the older defaults alone.
-    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::TAB)->xml_name(), u"tab6StrSimple");
-    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::PERCUSSION)->xml_name(), u"perc5Line");
-    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::STANDARD)->xml_name(), u"stdNormal");
+    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::TAB)->xml_name(), "tab6StrSimple");
+    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::PERCUSSION)->xml_name(), "perc5Line");
+    EXPECT_EQ(StaffType::get_default_preset(StaffGroup::STANDARD)->xml_name(), "stdNormal");
 
     // A linked staff keeps its own numbering, as it may be a staff of another type.
     for (Pid pid : {Pid::JIANPU_NUMBERING, Pid::JIANPU_TONIC_KEY, Pid::JIANPU_TONIC_MODE}) EXPECT_FALSE(property_link_same_score(pid));
@@ -339,7 +339,7 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
 
     const StaffType *type = master.staff(0)->staff_type(Fraction(0, 1));
     EXPECT_EQ(type->group(), StaffGroup::JIANPU);
-    EXPECT_EQ(type->jianpu_font().family(), muse::draw::Font::FontFamily(u"FreeSans"));
+    EXPECT_EQ(type->jianpu_font().family(), muse::draw::Font::FontFamily("FreeSans"));
     EXPECT_GT(type->jianpu_box_h(), 0.0);
 
     int chords = 0, rests = 0, lined = 0, dotted = 0, beamed = 0;
@@ -354,7 +354,7 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
                 // The fixture's half rest is "0 -": one augmentation line after the zero.
                 const size_t lines = rest->duration_type().type() == DurationType::V_HALF ? 1 : 0;
                 ASSERT_EQ(rest->jianpu_duration_lines().size(), lines);
-                const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(muse::String(u"0"));
+                const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(muse::String("0"));
                 EXPECT_DOUBLE_EQ(rest->ldata()->jianpu_digit_box.width(), zero_width);
                 for (const JianpuDurationLine *line : rest->jianpu_duration_lines()) {
                     ++lined;
@@ -564,12 +564,12 @@ TEST(Jianpu, SvgDrawsTheFreeSansDigitsAndRests) {
     ASSERT_TRUE(document);
     // The default Jianpu face is a bundled font, not the tablature fallback (FreeSerif).
     const auto &fonts = engrave::DocumentAccess::context(**document).fonts_database();
-    EXPECT_EQ(fonts.actual_font(muse::draw::FontDataKey(u"FreeSans"), muse::draw::Font::Type::TABLATURE).family(),
-              muse::draw::Font::FontFamily(u"FreeSans"));
+    EXPECT_EQ(fonts.actual_font(muse::draw::FontDataKey("FreeSans"), muse::draw::Font::Type::TABLATURE).family(),
+              muse::draw::Font::FontFamily("FreeSans"));
     const auto *type = master_of(**document).staff(0)->staff_type(Fraction(0, 1));
     muse::draw::Font serif(type->jianpu_font());
-    serif.set_family(u"FreeSerif", muse::draw::Font::Type::TABLATURE);
-    EXPECT_NE(muse::draw::FontMetrics(serif).tight_bounding_rect(u"01234567").height(), type->jianpu_box_h());
+    serif.set_family("FreeSerif", muse::draw::Font::Type::TABLATURE);
+    EXPECT_NE(muse::draw::FontMetrics(serif).tight_bounding_rect("01234567").height(), type->jianpu_box_h());
 
     const auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(svg) << svg.error().message.c_str();
@@ -655,7 +655,7 @@ TEST(Jianpu, RestDotsFollowTheDrawnZeroOnAScaledStaff) {
     // TDraw draws the zero in the staff's Jianpu font at mag_s.
     muse::draw::Font font(master.staff(0)->staff_type_for_element(r)->jianpu_font());
     font.set_point_size_f(font.point_size_f() * r->mag_s());
-    const double zero_width = muse::draw::FontMetrics(font).width(muse::String(u"0"));
+    const double zero_width = muse::draw::FontMetrics(font).width(muse::String("0"));
     EXPECT_DOUBLE_EQ(r->ldata()->jianpu_digit_box.width(), zero_width);
     ASSERT_EQ(r->dot_list().size(), 1u);
     EXPECT_DOUBLE_EQ(r->dot_list().front()->pos().x(), zero_width + master.style().style_absolute(Sid::DOT_NOTE_DISTANCE) * r->mag());
@@ -1306,12 +1306,12 @@ TEST(Jianpu, ATieWithoutAStartNoteKeepsTheAccidental) {
     render(**document);
     Note *start = to_chord(chord_rest_at(master, {0, 1}))->up_note();
     Note *end = to_chord(chord_rest_at(master, {1, 2}))->up_note();
-    ASSERT_EQ(end->ldata()->jianpu_accidental, u"♯");
+    ASSERT_EQ(end->ldata()->jianpu_accidental, "♯");
     std::unique_ptr<Tie> tie(Factory::create_tie(end));
     end->set_tie_back(tie.get());
     tie->set_note_span(nullptr, end);
     rendering::score::TLayout::layout_note(end, end->mutldata());
-    EXPECT_EQ(end->ldata()->jianpu_accidental, u"♯");
+    EXPECT_EQ(end->ldata()->jianpu_accidental, "♯");
     tie->set_note_span(start, end);
     rendering::score::TLayout::layout_note(end, end->mutldata());
     EXPECT_TRUE(end->ldata()->jianpu_accidental.is_empty()) << "tied from the same spelling";
@@ -1334,7 +1334,7 @@ TEST(Jianpu, AccidentalsTakeTheirSpaceBeforeTheDigit) {
         const Note::LayoutData *ldata = note->ldata();
         if (!ldata->jianpu_accidental.is_empty()) {
             ++sharps;
-            EXPECT_EQ(ldata->jianpu_accidental, u"♯");
+            EXPECT_EQ(ldata->jianpu_accidental, "♯");
             const RectF accidental = ldata->jianpu_accidental_box;
             ASSERT_TRUE(accidental.is_valid());
             EXPECT_LE(accidental.right(), ldata->jianpu_digit_baseline.x());

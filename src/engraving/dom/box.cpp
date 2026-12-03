@@ -54,7 +54,7 @@ static const ElementStyle box_style{
 
 static const ElementStyle h_box_style{};
 
-static const String fret_box_diagrams_separator = u",";
+static const String fret_box_diagrams_separator = ",";
 
 Box::Box(const ElementType &type, Score *parent) : MeasureBase(type, parent) {}
 
@@ -238,7 +238,7 @@ void Box::manage_exclusion_from_parts(bool exclude) {
                     txt->set_plain_text(part_label);
                     new_frame->add(txt);
 
-                    score->set_meta_tag(u"partName", part_label);
+                    score->set_meta_tag("partName", part_label);
                 }
             }
 

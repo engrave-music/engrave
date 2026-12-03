@@ -21,9 +21,9 @@
  */
 #pragma once
 
+#include <compare>
 #include <cstddef>
 #include <cstring>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,7 +31,7 @@
 #include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
-#include <loia/string.h>
+#include <loia/utf8.h>
 
 #include "bytearray.h"
 #include "containers.h"
@@ -89,7 +89,9 @@ struct Char {
 
     constexpr Char(char32_t c) noexcept : ch_(c) {}
 
-    constexpr Char(char16_t c) noexcept : ch_(c) {}
+    constexpr Char(unsigned char c) noexcept : ch_(c) {}
+
+    Char(char16_t) = delete;
 
     constexpr Char(char c) noexcept : ch_(static_cast<unsigned char>(c)) {}
 
@@ -103,10 +105,6 @@ struct Char {
 
     constexpr bool operator!=(char32_t c) const noexcept { return ch_ != c; }
 
-    constexpr bool operator==(char16_t c) const noexcept { return ch_ == static_cast<char32_t>(c); }
-
-    constexpr bool operator!=(char16_t c) const noexcept { return ch_ != static_cast<char32_t>(c); }
-
     constexpr bool operator==(char c) const noexcept { return ch_ == static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator!=(char c) const noexcept { return ch_ != static_cast<char32_t>(static_cast<unsigned char>(c)); }
@@ -119,15 +117,11 @@ struct Char {
 
     constexpr bool operator>(char32_t c) const noexcept { return ch_ > c; }
 
-    constexpr bool operator>(char16_t c) const noexcept { return ch_ > static_cast<char32_t>(c); }
-
     constexpr bool operator>(char c) const noexcept { return ch_ > static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator<(Char c) const noexcept { return ch_ < c.ch_; }
 
     constexpr bool operator<(char32_t c) const noexcept { return ch_ < c; }
-
-    constexpr bool operator<(char16_t c) const noexcept { return ch_ < static_cast<char32_t>(c); }
 
     constexpr bool operator<(char c) const noexcept { return ch_ < static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
@@ -135,15 +129,11 @@ struct Char {
 
     constexpr bool operator>=(char32_t c) const noexcept { return ch_ >= c; }
 
-    constexpr bool operator>=(char16_t c) const noexcept { return ch_ >= static_cast<char32_t>(c); }
-
     constexpr bool operator>=(char c) const noexcept { return ch_ >= static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator<=(Char c) const noexcept { return ch_ <= c.ch_; }
 
     constexpr bool operator<=(char32_t c) const noexcept { return ch_ <= c; }
-
-    constexpr bool operator<=(char16_t c) const noexcept { return ch_ <= static_cast<char32_t>(c); }
 
     constexpr bool operator<=(char c) const noexcept { return ch_ <= static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
@@ -223,6 +213,10 @@ struct CodePointStep {
     size_t pos = 0;
     size_t len = 0;
 
+    constexpr CodePointStep(char32_t cp = 0, size_t pos = 0, size_t len = 0) noexcept : cp(cp), pos(pos), len(len) {}
+
+    constexpr CodePointStep(loia::utf8::Codepoint step) noexcept : CodePointStep(step.cp, step.pos, step.len) {}
+
     constexpr bool operator==(const CodePointStep &) const noexcept = default;
 };
 
@@ -234,14 +228,12 @@ struct UtfCodec {
         UTF_16BE,
     };
 
-    static Encoding xml_encoding(std::string_view data) noexcept;
+    static Encoding xml_encoding(loia::StrView data) noexcept;
 
-    static Encoding xml_encoding(const ByteArray &data) noexcept { return xml_encoding(std::string_view(data.const_char(), data.size())); }
+    static Encoding xml_encoding(const ByteArray &data) noexcept { return xml_encoding(loia::StrView(data.const_char(), data.size())); }
 
-    static void utf8to16(std::string_view src, std::u16string &dst);
-    static void utf16to8(std::u16string_view src, std::string &dst);
-    static void utf8to32(std::string_view src, std::u32string &dst);
-    static void utf32to8(std::u32string_view src, std::string &dst);
+    static loia::String utf16le_to_utf8(loia::StrView data) noexcept;
+    static loia::String utf16be_to_utf8(loia::StrView data) noexcept;
     static void replace_invalid(std::string_view src, std::string &dst);
     static bool is_valid_utf8(const std::string_view &src);
 };
@@ -252,140 +244,90 @@ struct AsciiStringView;
 struct String {
     using CodePointStep = muse::CodePointStep;
 
-    struct CodePointIterator {
-        using difference_type = std::ptrdiff_t;
-        using value_type = CodePointStep;
-        using iterator_category = std::forward_iterator_tag;
+    String() noexcept = default;
+    String(const String &) noexcept = default;
+    String(String &&) noexcept = default;
+    String &operator=(const String &) noexcept = default;
+    String &operator=(String &&) noexcept = default;
+    ~String() noexcept = default;
 
-        constexpr CodePointIterator() noexcept = default;
+    String(const char *str) noexcept : data_(str) {}
 
-        constexpr CodePointIterator(const String *str, size_t offset) noexcept : str_(str), offset_(offset) {}
+    explicit String(loia::StrView str) noexcept : data_(str) {}
 
-        CodePointStep operator*() const noexcept { return str_->decode_at(offset_); }
+    explicit String(loia::String &&str) noexcept : data_(loia::move(str)) {}
 
-        CodePointIterator &operator++() noexcept {
-            offset_ += str_->decode_at(offset_).len;
-            return *this;
-        }
+    String(const Char &ch) noexcept { loia::utf8::append(data_, ch.unicode()); }
 
-        CodePointIterator operator++(int) noexcept {
-            CodePointIterator copy = *this;
-            ++(*this);
-            return copy;
-        }
+    String &operator=(const char *str) noexcept {
+        data_ = str;
+        return *this;
+    }
 
-        constexpr bool operator==(const CodePointIterator &other) const noexcept { return offset_ == other.offset_ && str_ == other.str_; }
+    String &operator=(loia::StrView str) noexcept {
+        data_ = str;
+        return *this;
+    }
 
-        constexpr bool operator!=(const CodePointIterator &other) const noexcept { return !(*this == other); }
+    String &operator=(loia::String &&str) noexcept {
+        data_ = loia::move(str);
+        return *this;
+    }
 
-    private:
-        const String *str_ = nullptr;
-        size_t offset_ = 0;
-    };
+    String &operator=(Char ch) noexcept { return *this = String(ch); }
 
-    struct CodePointRange {
-        constexpr explicit CodePointRange(const String *str) noexcept : str_(str) {}
+    void reserve(size_t i) { data_.reserve(i); }
 
-        CodePointIterator begin() const noexcept { return CodePointIterator(str_, 0); }
+    bool operator==(const String &s) const noexcept { return view() == s.view(); }
 
-        CodePointIterator end() const noexcept { return CodePointIterator(str_, str_ ? str_->size() : 0); }
+    bool operator==(const char *s) const noexcept { return s && view() == s; }
 
-    private:
-        const String *str_ = nullptr;
-    };
+    template <class S>
+        requires loia::ConvertibleTo<const S &, loia::StrView>
+    bool operator==(const S &s) const noexcept {
+        return view() == loia::StrView(s);
+    }
 
-    String() noexcept;
-    String(const char16_t *str);
-    explicit String(std::u16string_view str);
-    String(const Char &ch);
-
-    String &operator=(const char16_t *str);
-    void reserve(size_t i);
-
-    inline bool operator==(const String &s) const noexcept { return const_str() == s.const_str(); }
-
-    inline bool operator!=(const String &s) const noexcept { return !operator==(s); }
+    bool operator==(Char ch) const noexcept { return *this == String(ch); }
 
     bool is_equal_ignore_case(const String &s) const noexcept;
 
-    bool operator==(const AsciiStringView &s) const;
+    auto operator<=>(Char ch) const noexcept { return view().compare(String(ch).view()) <=> 0; }
 
-    inline bool operator!=(const AsciiStringView &s) const { return !operator==(s); }
+    auto operator<=>(const String &s) const noexcept { return view().compare(s.view()) <=> 0; }
 
-    inline bool operator==(const char16_t *s) const { return const_str() == s; }
-
-    inline bool operator!=(const char16_t *s) const { return !operator==(s); }
-
-    bool operator==(const char *s) const;
-
-    inline bool operator!=(const char *s) const { return !operator==(s); }
-
-    inline bool operator<(const String &s) const noexcept { return const_str() < s.const_str(); }
-
-    inline bool operator>(const String &s) const noexcept { return const_str() > s.const_str(); }
-
-    inline bool operator<=(const String &s) const noexcept { return const_str() <= s.const_str(); }
-
-    inline bool operator>=(const String &s) const noexcept { return const_str() >= s.const_str(); }
-
-    inline String &operator+=(const String &s) { return append(s); }
-
-    String &operator+=(const char16_t *s);
-
-    inline String &operator+=(Char s) { return append(s); }
-
-    inline String &operator+=(char32_t s) { return append(Char(s)); }
-
-    inline String &operator+=(char16_t s) { return append(Char(s)); }
-
-    inline String &operator+=(char s) { return append(Char(s)); }
-
-    inline String operator+(const muse::String &s) const {
-        String t(*this);
-        t += s;
-        return t;
+    template <class S>
+        requires loia::ConvertibleTo<const S &, loia::StrView>
+    auto operator<=>(const S &s) const noexcept {
+        return view().compare(loia::StrView(s)) <=> 0;
     }
 
-    inline String operator+(const char16_t *s) const {
-        String t(*this);
-        t += s;
-        return t;
+    String &operator+=(loia::StrView s) { return append(s); }
+
+    String &operator+=(Char s) { return append(s); }
+
+    template <class S>
+        requires loia::ConvertibleTo<const S &, loia::StrView>
+    String operator+(const S &s) const {
+        String result(*this);
+        result += loia::StrView(s);
+        return result;
     }
 
-    inline String operator+(Char s) const {
-        String t(*this);
-        t += s;
-        return t;
+    String operator+(Char ch) const {
+        String result(*this);
+        result += ch;
+        return result;
     }
 
-    inline String operator+(char32_t s) const {
-        String t(*this);
-        t += s;
-        return t;
-    }
+    char operator[](size_t i) const noexcept { return data_[i]; }
 
-    inline String operator+(char16_t s) const {
-        String t(*this);
-        t += s;
-        return t;
-    }
-
-    inline String operator+(char s) const {
-        String t(*this);
-        t += s;
-        return t;
-    }
-
-    char16_t operator[](size_t i) const noexcept;
-    char16_t &operator[](size_t i) noexcept;
+    char &operator[](size_t i) noexcept { return data_[i]; }
 
     String &append(Char ch);
-    String &append(const String &s);
+    String &append(loia::StrView s);
     String &prepend(Char ch);
-    String &prepend(const String &s);
-
-    static String from_utf16_le(const ByteArray &data);
-    static String from_utf16_be(const ByteArray &data);
+    String &prepend(loia::StrView s);
 
     static String from_utf8(const char *str);
     static String from_utf8(loia::StrView str);
@@ -400,7 +342,15 @@ struct String {
     loia::String to_loia_string() const;
     std::u16string to_std_u16_string() const;
 
-    std::u16string_view view() const noexcept { return data_; }
+    loia::StrView view() const noexcept [[clang::lifetimebound]] { return data_.view(); }
+
+    operator loia::StrView() const noexcept [[clang::lifetimebound]] { return view(); }
+
+    const char *data() const noexcept [[clang::lifetimebound]] { return data_.data(); }
+
+    char *data() noexcept [[clang::lifetimebound]] { return data_.data(); }
+
+    const char *c_str() const noexcept [[clang::lifetimebound]] { return data_.c_str(); }
 
     static String from_ucs4(const char32_t *str, size_t size = muse::nidx);
     static String from_ucs4(char32_t chr);
@@ -425,7 +375,7 @@ struct String {
     size_t codepoint_count(size_t offset, size_t len) const noexcept;
     size_t offset_for_codepoint(size_t cp_index) const noexcept;
 
-    CodePointRange codepoints() const noexcept { return CodePointRange(this); }
+    loia::utf8::Codepoints codepoints() const noexcept [[clang::lifetimebound]] { return loia::utf8::codepoints(view()); }
 
     bool contains(const Char &ch) const;
     bool contains(const String &str, CaseSensitivity cs = CASE_SENSITIVE) const;
@@ -433,14 +383,13 @@ struct String {
     int count(const String &str) const;
     size_t index_of(const Char &ch, size_t from = 0) const;
     size_t index_of(const String &str, size_t from = 0) const;
-    size_t index_of(const char16_t *str, size_t from = 0) const;
+    size_t index_of(const char *str, size_t from = 0) const;
     size_t last_index_of(const Char &ch, size_t from = muse::nidx) const;
 
-    //! NOTE Now implemented only compare with ASCII
     bool starts_with(const String &str, CaseSensitivity cs = CASE_SENSITIVE) const;
-    bool starts_with(char16_t ch, CaseSensitivity cs = CASE_SENSITIVE) const;
+    bool starts_with(Char ch, CaseSensitivity cs = CASE_SENSITIVE) const;
     bool ends_with(const String &str, CaseSensitivity cs = CASE_SENSITIVE) const;
-    bool ends_with(char16_t ch, CaseSensitivity cs = CASE_SENSITIVE) const;
+    bool ends_with(Char ch, CaseSensitivity cs = CASE_SENSITIVE) const;
 
     StringList split(const Char &ch, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
     StringList split(const String &str, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
@@ -454,7 +403,7 @@ struct String {
 
     String &remove(char32_t ch) { return remove(Char(ch)); }
 
-    String &remove(char16_t ch) { return remove(Char(ch)); }
+    String &remove(char16_t) = delete;
 
     String &remove(char ch) { return remove(Char(ch)); }
 
@@ -500,7 +449,7 @@ struct String {
     String simplified() const;
     String to_xml_escaped() const;
     static String to_xml_escaped(const String &str);
-    static String to_xml_escaped(char16_t c);
+    static String to_xml_escaped(Char c);
     static String decode_xml_entities(const String &src);
 
     String to_lower() const;
@@ -516,14 +465,11 @@ struct String {
     static String number(size_t n);
     static String number(double n, int prec = 6);
 
-    inline size_t hash() const noexcept { return std::hash<std::u16string>{}(const_str()); }
+    size_t hash() const noexcept { return loia::hash_bytes(data(), size()); }
 
 private:
-    const std::u16string &const_str() const noexcept { return data_; }
-
-    void do_args(std::u16string &out, loia::Span<const std::u16string_view> args) const;
-
-    std::u16string data_;
+    void do_args(loia::String &out, loia::Span<const loia::StrView> args) const;
+    loia::String data_;
 };
 
 struct StringList : std::vector<String> {
@@ -617,16 +563,18 @@ private:
     const char *data_ = nullptr;
 };
 
-inline String operator+(char16_t s1, const String &s2) {
-    String t(s1);
-    t += s2;
-    return t;
+inline String operator+(Char ch, const String &s) {
+    String result(ch);
+    result += s;
+    return result;
 }
 
-inline String operator+(const char16_t *s1, const String &s2) {
-    String t(s1);
-    t += s2;
-    return t;
+template <class S>
+    requires(!loia::SameAs<S, String> && loia::ConvertibleTo<const S &, loia::StrView>)
+inline String operator+(const S &prefix, const String &s) {
+    String result{loia::StrView(prefix)};
+    result += s;
+    return result;
 }
 } // namespace muse
 
@@ -634,17 +582,9 @@ inline constexpr bool operator==(const char32_t c1, const muse::Char c2) noexcep
 
 inline constexpr bool operator!=(const char32_t c1, const muse::Char c2) noexcept { return c2 != c1; }
 
-inline constexpr bool operator==(const char16_t c1, const muse::Char c2) noexcept { return c2 == c1; }
-
-inline constexpr bool operator!=(const char16_t c1, const muse::Char c2) noexcept { return c2 != c1; }
-
 inline constexpr bool operator==(const char c1, const muse::Char c2) noexcept { return c2 == c1; }
 
 inline constexpr bool operator!=(const char c1, const muse::Char c2) noexcept { return c2 != c1; }
-
-inline bool operator==(const char16_t *s1, const muse::String &s2) { return s2 == s1; }
-
-inline bool operator!=(const char16_t *s1, const muse::String &s2) { return s2 != s1; }
 
 template <>
 struct std::hash<muse::String> {
@@ -653,18 +593,21 @@ struct std::hash<muse::String> {
 
 namespace loia {
 template <>
+struct IsTriviallyRelocatable<muse::String> : true_type {};
+
+template <>
 struct Hash<muse::String> {
     using is_avalanching = void;
 
     [[nodiscard]] u64 operator()(const muse::String &s) const noexcept {
         const auto v = s.view();
-        return hash_bytes(v.data(), v.size() * sizeof(char16_t));
+        return hash_bytes(v.data(), v.size());
     }
 };
 } // namespace loia
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::String &str) {
-    s << str.to_utf8().const_char();
+    s << str.view();
     return s;
 }
 
@@ -680,5 +623,5 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Asc
 }
 
 #ifndef muPrintable
-#define muPrintable(string) string.to_utf8().const_char()
+#define muPrintable(string) string.c_str()
 #endif

@@ -202,7 +202,7 @@ int RepeatList::utick2tick(int tick) const {
         return tick - (segment->utick - segment->tick);
     }
 
-    ASSERT_X(String(u"tick %1 not found in RepeatList").arg(tick));
+    ASSERT_X(String("tick %1 not found in RepeatList").arg(tick));
     return 0;
 }
 

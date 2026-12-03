@@ -754,12 +754,12 @@ String Part::part_name() const {
     const String &transp = i->transposition();
     if (!transp.empty()) {
         //: For instrument transposition, e.g. Horn in F
-        full_name += u" " + muse::mtrc("notation", "in") + u" " + transp;
+        full_name += " " + muse::mtrc("notation", "in") + " " + transp;
     }
 
     int n = number();
     if (n != 0) {
-        full_name += u" " + String::number(n);
+        full_name += " " + String::number(n);
     }
 
     return full_name;
