@@ -2,6 +2,7 @@
 #pragma once
 
 #include <loia/algo.h>
+#include <loia/io_error.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -11,7 +12,6 @@
 #include <loia/utility.h>
 
 #include "iodevice.h"
-#include "ioretcodes.h"
 #include <engrave/fs.h>
 
 namespace muse::io {
@@ -27,13 +27,13 @@ struct StreamingFileDevice final : IODevice {
 protected:
     bool do_open(OpenMode mode) override {
         if (mode != WRITE_ONLY) {
-            set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "audio output is write-only");
+            set_error(static_cast<int>(loia::IoErrorCode::Io), "audio output is write-only");
             return false;
         }
 
         auto opened = engrave::fs::File::open(path_, engrave::fs::OpenMode::WriteTruncate);
         if (!opened) {
-            set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot open audio output for writing");
+            set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot open audio output for writing");
             return false;
         }
         file_ = loia::move(*opened);
@@ -48,7 +48,7 @@ protected:
     void do_close() override {
         if (file_.is_open()) {
             if (auto closed = file_.close(); !closed) {
-                set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot finalize audio output");
+                set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot finalize audio output");
             }
         }
     }
@@ -78,7 +78,7 @@ protected:
             return 0;
         }
         if (!file_.is_open()) {
-            set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "invalid stream write");
+            set_error(static_cast<int>(loia::IoErrorCode::Io), "invalid stream write");
             return 0;
         }
 
@@ -86,7 +86,7 @@ protected:
         // so sequential writes avoid redundant seek syscalls.
         if (stream_pos_ != pos()) {
             if (auto sought = file_.seek(static_cast<loia::u64>(pos())); !sought) {
-                set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot seek output");
+                set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot seek output");
                 return 0;
             }
         }
@@ -97,7 +97,7 @@ protected:
             const size_t count = loia::min<size_t>(4096, len - offset);
             const loia::Span<const loia::u8> slice(data + offset, count);
             if (auto wrote = file_.write_all(slice); !wrote) {
-                set_error(static_cast<int>(io::Err::FS_WRITE_ERROR), "cannot write output");
+                set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot write output");
                 return 0;
             }
             offset += count;

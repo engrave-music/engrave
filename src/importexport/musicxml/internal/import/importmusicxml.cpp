@@ -22,12 +22,14 @@
 
 #include "importmusicxml.h"
 
+#include <loia/string.h>
+
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/types/types.h"
-#include "global/io/file.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipreader.h"
 #include "global/translation.h"
@@ -111,7 +113,7 @@ Extract rootfile from compressed MusicXML file \a qf, return true if OK and fals
 */
 
 static bool extract_rootfile(const String &name, ByteArray &data) {
-    ZipReader zip(name);
+    ZipReader zip(name.to_loia_string());
 
     ByteArray ba = zip.file_data("META-INF/container.xml");
 
@@ -175,22 +177,19 @@ Err import_music_xml(MasterScore *score, const String &name, bool force_mode, co
 
     //LOGD("importMusicXml(%p, %s)", score, muPrintable(name));
 
-    // open the MusicXML file
-    io::File xml_file(name);
-    if (!xml_file.exists()) {
+    const loia::String path = name.to_loia_string();
+    if (!io::file_system()->exists(path)) {
         return Err::FILE_NOT_FOUND;
     }
 
-    if (!xml_file.open(io::IODevice::READ_ONLY)) {
+    const auto data = io::file_system()->read_file(path);
+    if (!data) {
         LOGE() << "could not open MusicXML file: " << name;
         return Err::FILE_OPEN_ERROR;
     }
 
-    const ByteArray data = xml_file.read_all();
-    xml_file.close();
-
     // and import it
-    return do_validate_and_import(score, name, data, force_mode, configuration);
+    return do_validate_and_import(score, name, *data, force_mode, configuration);
 }
 
 //---------------------------------------------------------
@@ -205,7 +204,7 @@ Err import_music_xml(MasterScore *score, const String &name, bool force_mode, co
 Err import_compressed_music_xml(MasterScore *score, const String &name, bool force_mode, const MusicXmlConfiguration &configuration) {
     //LOGD("importCompressedMusicXml(%p, %s)", score, muPrintable(name));
 
-    if (!io::File::exists(name)) {
+    if (!io::file_system()->exists(name.to_loia_string())) {
         return Err::FILE_NOT_FOUND;
     }
 

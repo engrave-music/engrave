@@ -49,7 +49,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::read;
 using namespace mu::engraving::rw;
 
-muse::Ret Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *data) {
+EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *data) {
     ReadContext ctx(score, format_version_);
     if (data) {
         if (data->overridden_spatium.has_value()) {
@@ -75,9 +75,9 @@ muse::Ret Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *dat
         } else if (tag == "Score") {
             if (!read_score_tag(score, e, ctx)) {
                 if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
-                    return make_ret(Err::FILE_CRITICALLY_CORRUPTED, e.error_string());
+                    return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string()));
                 }
-                return make_ret(Err::FILE_BAD_FORMAT, e.error_string());
+                return loia::Unexpected(make_error(Err::FILE_BAD_FORMAT, e.error_string()));
             }
         } else if (tag == "museScore") {
             // pass
@@ -95,7 +95,7 @@ muse::Ret Reader::read_score_file(Score *score, XmlReader &e, ReadInOutData *dat
         ctx.clear_orphaned_connectors();
     }
 
-    return muse::make_ok();
+    return {};
 }
 
 bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {

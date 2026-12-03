@@ -21,10 +21,9 @@
  */
 #include "mscreader.h"
 
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/engravingerrors.h"
-#include "io/dir.h"
-#include "io/file.h"
-#include "io/fileinfo.h"
+#include "io/buffer.h"
 #include "log.h"
 #include "serialization/xmlstreamreader.h"
 #include "serialization/zipreader.h"
@@ -54,7 +53,7 @@ void MscReader::set_params(const Params &params) {
 
 const MscReader::Params &MscReader::params() const { return params_; }
 
-Ret MscReader::open() { return reader()->open(params_.device, params_.file_path); }
+EngravingResult<void> MscReader::open() { return reader()->open(params_.device, params_.file_path); }
 
 void MscReader::close() {
     if (reader_) {
@@ -109,7 +108,7 @@ String MscReader::main_file_name() const {
         return name;
     }
 
-    String complete_base_name = FileInfo(params_.file_path).complete_base_name();
+    String complete_base_name = String::from_utf8(loia::path::stem(params_.file_path));
     if (complete_base_name.is_empty()) {
         return name;
     }
@@ -144,7 +143,7 @@ std::vector<String> MscReader::excerpt_file_names() const {
     StringList files = reader()->file_list();
     for (const String &file_path : files) {
         if (file_path.starts_with(u"Excerpts/") && file_path.ends_with(u".mscx", muse::CASE_INSENSITIVE)) {
-            names.push_back(FileInfo(file_path).complete_base_name());
+            names.push_back(String::from_utf8(loia::path::stem(file_path.to_loia_string())));
         }
     }
     return names;
@@ -179,7 +178,7 @@ std::vector<String> MscReader::image_file_names() const {
     StringList files = reader()->file_list();
     for (const String &file_path : files) {
         if (file_path.starts_with(u"Pictures/")) {
-            names.push_back(FileInfo(file_path).file_name());
+            names.push_back(String::from_utf8(loia::path::filename(file_path.to_loia_string())));
         }
     }
     return names;
@@ -193,39 +192,30 @@ muse::ByteArray MscReader::read_automation_json_file() const {
     return file_data(u"automation.json");
 }
 
-// =======================================================================
-// Readers
-// =======================================================================
-
-MscReader::ZipFileReader::~ZipFileReader() {
-    delete zip_;
-    if (self_device_owner_) {
-        delete device_;
+static EngravingResult<void> open_read_device(IODevice *&device, std::unique_ptr<IODevice> &owned_device, loia::StrView file_path) {
+    if (!device) {
+        auto bytes = muse::io::file_system()->read_file(file_path);
+        if (!bytes) {
+            const auto code = bytes.error().code == loia::IoErrorCode::NotFound ? Err::FILE_NOT_FOUND : Err::FILE_OPEN_ERROR;
+            return loia::Unexpected(make_error(code, file_path));
+        }
+        owned_device = std::make_unique<Buffer>(loia::move(*bytes));
+        device = owned_device.get();
     }
+    if (!device->is_open() && !device->open(IODevice::READ_ONLY)) {
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
+    }
+    return {};
 }
 
-Ret MscReader::ZipFileReader::open(IODevice *device, const PathT &file_path) {
+MscReader::ZipFileReader::~ZipFileReader() { delete zip_; }
+
+EngravingResult<void> MscReader::ZipFileReader::open(IODevice *device, loia::StrView file_path) {
     device_ = device;
-    if (!device_) {
-        if (!FileInfo::exists(file_path)) {
-            LOGE() << "path does not exist: " << file_path;
-            return make_ret(Err::FILE_NOT_FOUND, file_path);
-        }
-
-        device_ = new File(file_path);
-        self_device_owner_ = true;
-    }
-
-    if (!device_->is_open()) {
-        if (!device_->open(IODevice::READ_ONLY)) {
-            LOGE() << "failed open file: " << file_path;
-            return make_ret(Err::FILE_OPEN_ERROR, file_path);
-        }
-    }
-
+    auto result = open_read_device(device_, owned_device_, file_path);
+    if (!result) return result;
     zip_ = new ZipReader(device_);
-
-    return true;
+    return {};
 }
 
 void MscReader::ZipFileReader::close() {
@@ -255,7 +245,7 @@ StringList MscReader::ZipFileReader::file_list() const {
 
     for (const ZipReader::FileInfo &fi : file_info_list) {
         if (fi.is_file) {
-            files << fi.file_path.to_string();
+            files << String::from_utf8(fi.file_path);
         }
     }
 
@@ -279,86 +269,65 @@ ByteArray MscReader::ZipFileReader::file_data(const String &file_name) const {
     return data;
 }
 
-Ret MscReader::DirReader::open(IODevice *device, const PathT &file_path) {
+EngravingResult<void> MscReader::DirReader::open(IODevice *device, loia::StrView file_path) {
     if (device) {
         MUSE_NOT_SUPPORTED;
-        return false;
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
     }
 
-    if (!FileInfo::exists(file_path)) {
+    if (!muse::io::file_system()->exists(file_path)) {
         LOGE() << "path does not exist: " << file_path;
-        return make_ret(Err::FILE_NOT_FOUND, file_path);
+        return loia::Unexpected(make_error(Err::FILE_NOT_FOUND, file_path));
     }
 
     root_path_ = container_path(file_path);
+    if (root_path_.empty()) return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
 
-    return muse::make_ok();
+    return {};
 }
 
 void MscReader::DirReader::close() {
     // noop
 }
 
-bool MscReader::DirReader::is_opened() const { return FileInfo::exists(root_path_); }
+bool MscReader::DirReader::is_opened() const { return !root_path_.empty() && muse::io::file_system()->exists(root_path_); }
 
 bool MscReader::DirReader::is_container() const {
     //! NOTE We will assume that if there is `/META-INF/container.xml` in the root directory,
     //! then we read from the container (a directory with a certain structure)
-    return FileInfo::exists(root_path_ + "/META-INF/container.xml");
+    return muse::io::file_system()->exists(loia::path::join(root_path_, "META-INF/container.xml"));
 }
 
 StringList MscReader::DirReader::file_list() const {
-    RetVal<io::paths_t> rv = Dir::scan_files(root_path_, {}, ScanMode::FILES_IN_CURRENT_DIR_AND_SUBDIRS);
-    if (!rv.ret) {
-        LOGE() << "failed scan dir: " << root_path_ << ", err: " << rv.ret.to_string();
-        return StringList();
+    auto paths = muse::io::file_system()->scan_files(root_path_);
+    if (!paths) {
+        LOGE() << "failed scan dir: " << root_path_ << ", err: " << paths.error().message;
+        return {};
     }
-
     StringList files;
-    for (const muse::io::PathT &p : rv.val) {
-        String file_path = p.to_string();
-        files << file_path.mid(root_path_.size() + 1);
+    for (const loia::String &p : *paths) {
+        files << String::from_utf8(loia::path::lexically_relative(p, root_path_));
     }
-
     return files;
 }
 
 bool MscReader::DirReader::file_exists(const String &file_name) const {
-    muse::io::PathT file_path = root_path_ + "/" + file_name;
-    return File::exists(file_path);
+    return muse::io::file_system()->exists(root_path_ + "/" + file_name.to_loia_string());
 }
 
 ByteArray MscReader::DirReader::file_data(const String &file_name) const {
-    muse::io::PathT file_path = root_path_ + "/" + file_name;
-    File file(file_path);
-    if (!file.open(IODevice::READ_ONLY)) {
-        LOGE() << "failed open file: " << file_path;
-        return ByteArray();
+    const auto path = root_path_ + "/" + file_name.to_loia_string();
+    auto bytes = muse::io::file_system()->read_file(path);
+    if (!bytes) {
+        LOGE() << "failed to read " << path << ": " << bytes.error().message;
+        return {};
     }
-
-    return file.read_all();
+    return loia::move(*bytes);
 }
 
-Ret MscReader::XmlFileReader::open(IODevice *device, const PathT &file_path) {
+EngravingResult<void> MscReader::XmlFileReader::open(IODevice *device, loia::StrView file_path) {
     device_ = device;
-    if (!device_) {
-        if (!FileInfo::exists(file_path)) {
-            LOGE() << "path does not exist: " << file_path;
-            return make_ret(Err::FILE_NOT_FOUND, file_path);
-        }
-
-        device_ = new File(file_path);
-        self_device_owner_ = true;
-    }
-
-    if (!device_->is_open()) {
-        if (!device_->open(IODevice::READ_ONLY)) {
-            LOGE() << "failed open file: " << file_path;
-            return make_ret(Err::FILE_OPEN_ERROR, file_path);
-        }
-    }
-
-    return muse::make_ok();
+    return open_read_device(device_, owned_device_, file_path);
 }
 
 void MscReader::XmlFileReader::close() {
@@ -463,10 +432,10 @@ ByteArray MscReader::XmlFileReader::file_data(const String &file_name) const {
     return ByteArray();
 }
 
-Ret MscReader::MemoryReader::open(IODevice *, const PathT &) {
-    IF_ASSERT_FAILED(archive_) { return make_ret(Ret::Code::INTERNAL_ERROR); }
+EngravingResult<void> MscReader::MemoryReader::open(IODevice *, loia::StrView) {
+    IF_ASSERT_FAILED(archive_) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
     opened_ = true;
-    return muse::make_ok();
+    return {};
 }
 
 void MscReader::MemoryReader::close() { opened_ = false; }

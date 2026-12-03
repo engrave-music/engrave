@@ -27,9 +27,11 @@
 #include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
+#include "../engravingerrors.h"
 #include "../infrastructure/eidregister.h"
-#include "global/io/path.h"
 #include "instrument.h"
 #include "score.h"
 
@@ -227,12 +229,12 @@ public:
 
     MeasureBase *insert_measure(MeasureBase *before_measure = nullptr, const InsertMeasureOptions &options = InsertMeasureOptions());
 
-    const muse::io::PathT &file_path() const;
-    void set_file_path(const muse::io::PathT &path);
+    const loia::String &file_path() const;
+    void set_file_path(loia::StrView path);
 
     String name() const override;
 
-    muse::Ret sanity_check();
+    EngravingResult<void> sanity_check();
 
 private:
     void update(bool reset_cmd_state, NormalizeMode mode = NormalizeMode::TRANSACTION);
@@ -285,6 +287,6 @@ private:
 
     // FIXME: Move to EngravingProject
     // We can't yet, because project_ is not set on every MasterScore
-    muse::io::PathT file_path_;
+    loia::String file_path_;
 };
 } // namespace mu::engraving

@@ -23,8 +23,6 @@
 
 #include <loia/optional.h>
 
-#include "io/path.h"
-
 namespace mu::iex::musicxml {
 struct MusicXmlConfiguration {
     enum class MusicXmlExportBreaksType { ALL, MANUAL, NO };

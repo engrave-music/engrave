@@ -27,10 +27,10 @@
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 
 #include "engravingfont.h"
 #include "global/io/iodevice.h"
-#include "global/io/path.h"
 
 namespace mu::engraving {
 struct EngravingFont;
@@ -41,9 +41,8 @@ struct EngravingFontsProvider {
 
     void deinit();
 
-    void add_internal_font(const std::string &name, const std::string &family, const muse::io::PathT &file_path);
-    void add_external_font(const std::string &name, const std::string &family, const muse::io::PathT &file_path,
-                           const muse::io::PathT &metadata_path);
+    void add_internal_font(const std::string &name, const std::string &family, loia::StrView file_path);
+    void add_external_font(const std::string &name, const std::string &family, loia::StrView file_path, loia::StrView metadata_path);
     void add_external_font(const std::string &name, const std::string &family, std::shared_ptr<muse::io::IODevice> font,
                            std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFontPtr font_by_name(const std::string &name) const;

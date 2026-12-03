@@ -1,72 +1,29 @@
 #pragma once
 
-#include <string>
-#include <vector>
-
-#include <loia/box.h>
-#include <loia/hash_map.h>
+#include <loia/expected.h>
+#include <loia/io_error.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/sync.h>
-#include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "global/types/bytearray.h"
-#include "global/types/datetime.h"
-#include "global/types/retval.h"
-#include "io/ioenums.h"
-#include "io/path.h"
 
 namespace muse::io {
-// Native, NativeFileSystem. Virtual ":/..." paths resolve under resourceRoot and
-// are read-only. The hidden attribute cannot be set portably, so setAttribute is a no-op.
+// Native filesystem with virtual ":/..." resource-root resolution. Paths under
+// the resource root are read-only.
 struct NativeFileSystem {
-    enum class Attribute { HIDDEN };
     explicit NativeFileSystem(loia::StrView resource_root);
     ~NativeFileSystem();
 
-    muse::Ret exists(const muse::io::PathT &path) const;
-    muse::Ret remove(const muse::io::PathT &path, bool only_if_empty = false);
-    muse::Ret clear(const muse::io::PathT &path);
-    muse::Ret copy(const muse::io::PathT &src, const muse::io::PathT &dst, bool replace = false);
-    muse::Ret move(const muse::io::PathT &src, const muse::io::PathT &dst, bool replace = false);
-
-    muse::Ret make_path(const muse::io::PathT &path) const;
-    muse::Ret make_link(const muse::io::PathT &target_path, const muse::io::PathT &link_path) const;
-
-    muse::io::EntryType entry_type(const muse::io::PathT &path) const;
-
-    muse::RetVal<loia::u64> file_size(const muse::io::PathT &path) const;
-    muse::RetVal<loia::u64> available_space(const muse::io::PathT &path) const;
-
-    muse::RetVal<muse::io::paths_t> scan_files(const muse::io::PathT &root_dir, const std::vector<std::string> &filters,
-                                               muse::io::ScanMode mode = muse::io::ScanMode::FILES_IN_CURRENT_DIR_AND_SUBDIRS) const;
-
-    void set_attribute(const muse::io::PathT &path, muse::io::NativeFileSystem::Attribute attribute) const;
-    bool set_permissions_allowed_for_all(const muse::io::PathT &path) const;
-
-    muse::RetVal<muse::ByteArray> read_file(const muse::io::PathT &file_path) const;
-    muse::Ret read_file(const muse::io::PathT &file_path, muse::ByteArray &data) const;
-    muse::Ret write_file(const muse::io::PathT &file_path, const muse::ByteArray &data);
-
-    muse::RetVal<muse::io::StreamId> open_stream(const muse::io::PathT &file_path, muse::io::OpenMode mode);
-    muse::Ret write_to_stream(muse::io::StreamId file_id, loia::Span<const loia::u8> data, loia::u64 offset = muse::io::stream_pos_current);
-    muse::Ret close_stream(muse::io::StreamId file_id);
-
-    muse::io::PathT canonical_file_path(const muse::io::PathT &file_path) const;
-    muse::io::PathT absolute_path(const muse::io::PathT &file_path) const;
-    muse::io::PathT absolute_file_path(const muse::io::PathT &file_path) const;
-    muse::io::PathT clean_path(const muse::io::PathT &file_path) const;
-    bool is_sym_link(const muse::io::PathT &file_path) const;
-    muse::io::PathT sym_link_target(const muse::io::PathT &file_path) const;
-    muse::io::PathT temporary_directory_path() const;
-    muse::DateTime birth_time(const muse::io::PathT &file_path) const;
-    muse::DateTime last_modified(const muse::io::PathT &file_path) const;
-    muse::Ret is_writable(const muse::io::PathT &file_path) const;
+    bool exists(loia::StrView path) const noexcept;
+    loia::IoResult<muse::ByteArray> read_file(loia::StrView file_path) const;
+    loia::IoResult<void> write_file(loia::StrView file_path, loia::Span<const loia::u8> data) const;
+    loia::IoResult<void> make_path(loia::StrView path) const;
+    loia::IoResult<void> remove(loia::StrView path) const;
+    loia::IoResult<loia::Vec<loia::String>> scan_files(loia::StrView root_dir) const;
 
 private:
-    struct Stream;
-
     struct Target {
         loia::String path;
         loia::String virtual_rel;
@@ -75,22 +32,13 @@ private:
         bool virtual_path = false;
     };
 
-    Target resolve(const muse::io::PathT &path) const;
-    bool is_inside_resource_root(loia::StrView path) const;
-    bool is_protected_path(loia::StrView path) const;
-    bool is_resource_ancestor(loia::StrView path) const;
-
-    struct StreamTable {
-        StreamTable();
-        ~StreamTable();
-
-        loia::HashMap<muse::io::StreamId, loia::Box<Stream>> map;
-        muse::io::StreamId next_id = 0;
-    };
+    Target resolve(loia::StrView path) const noexcept;
+    bool is_inside_resource_root(loia::StrView path) const noexcept;
+    bool is_protected_path(loia::StrView path) const noexcept;
+    bool is_resource_ancestor(loia::StrView path) const noexcept;
 
     loia::String resource_root_;
     bool has_resource_root_ = false;
-    mutable loia::Mutex<StreamTable> streams_;
 };
 
 NativeFileSystem *file_system();

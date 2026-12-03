@@ -21,7 +21,7 @@
  */
 #include "importmidi_operations.h"
 
-#include "io/file.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "log.h"
 #include "serialization/xmlstreamreader.h"
 
@@ -53,13 +53,13 @@ static void set_operations_from_file(const std::string &file_name, Opers &opers)
         return;
     }
 
-    muse::io::File file{muse::io::PathT(file_name)};
-    if (!file.open(muse::io::IODevice::READ_ONLY)) {
+    const auto data = muse::io::file_system()->read_file(file_name);
+    if (!data) {
         LOGD("Load MIDI import operations from file: cannot open input file");
         return;
     }
 
-    muse::XmlStreamReader xml(&file);
+    muse::XmlStreamReader xml(*data);
 
     while (!xml.at_end() && !xml.is_error()) {
         const auto token = xml.read_next();
@@ -265,7 +265,7 @@ int Data::current_track() const {
 }
 
 void Data::set_operations_file(const std::string &file_name) {
-    if (muse::io::File::exists(muse::io::PathT(file_name))) {
+    if (muse::io::file_system()->exists(file_name)) {
         midi_operations_file = file_name;
     }
 }

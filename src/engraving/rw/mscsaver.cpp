@@ -24,9 +24,9 @@
 #include "dom/excerpt.h"
 #include "dom/imageStore.h"
 #include "dom/masterscore.h"
+#include "dom/utils.h"
 #include "engraving/automation/internal/automationrw.h"
 #include "global/io/buffer.h"
-#include "global/io/path.h"
 #include "global/io/writebudget.h"
 #include "inoutdata.h"
 #include "log.h"
@@ -98,7 +98,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
                 ExcerptData data;
-                data.file_name = String(u"%1_%2").arg(String::number(excerpt_index), escape_file_name(excerpt->name()).to_string());
+                data.file_name = String(u"%1_%2").arg(String::number(excerpt_index), escape_file_name(excerpt->name()));
 
                 EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
                 part_score->style().write(&style_buf, transaction_snapshot);

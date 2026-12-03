@@ -27,11 +27,11 @@
 
 #include <loia/hash_map.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/vec.h>
 
 #include "draw/types/fontstypes.h"
 #include "global/io/iodevice.h"
-#include "global/io/path.h"
 
 namespace muse::draw {
 struct FontsDatabase {
@@ -41,7 +41,7 @@ struct FontsDatabase {
     void insert_substitution(const String &f1, const String &substitute_name);
     void remove_substitutions(const String &f1, loia::Span<const String> substitute_names);
 
-    int add_font(const FontDataKey &key, const io::PathT &path);
+    int add_font(const FontDataKey &key, loia::StrView path);
     int add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device);
     void remove_font(const FontDataKey &key);
 

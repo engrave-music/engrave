@@ -25,22 +25,23 @@
 #include <cstddef>
 
 #include <loia/dyn.h>
+#include <loia/expected.h>
+#include <loia/string.h>
 
 #include "audio/common/audiotypes.h"
-#include "global/types/ret.h"
 
 namespace muse::audio::encode {
 struct EncoderTrait {
     struct VTable {
         bool (*begin)(void *, samples_t);
         size_t (*encode)(void *, samples_t, const float *);
-        Ret (*end)(void *);
+        loia::Expected<void, loia::String> (*end)(void *);
 
         template <class T>
             requires requires(T &m, samples_t total_samples, samples_t samples_per_channel, const float *input) {
                 { m.begin(total_samples) } -> loia::ConvertibleTo<bool>;
                 { m.encode(samples_per_channel, input) } -> loia::ConvertibleTo<size_t>;
-                { m.end() } -> loia::ConvertibleTo<Ret>;
+                { m.end() } -> loia::ConvertibleTo<loia::Expected<void, loia::String>>;
             }
         static consteval VTable make() noexcept {
             return {
@@ -48,7 +49,7 @@ struct EncoderTrait {
                 [](void *p, samples_t samples_per_channel, const float *input) -> size_t {
                     return static_cast<T *>(p)->encode(samples_per_channel, input);
                 },
-                [](void *p) -> Ret { return static_cast<T *>(p)->end(); },
+                [](void *p) -> loia::Expected<void, loia::String> { return static_cast<T *>(p)->end(); },
             };
         }
     };
@@ -60,7 +61,7 @@ struct EncoderTrait {
             return self.vtable()->encode(self.data(), samples_per_channel, input);
         }
 
-        Ret end(this loia::DynMutable auto &&self) { return self.vtable()->end(self.data()); }
+        loia::Expected<void, loia::String> end(this loia::DynMutable auto &&self) { return self.vtable()->end(self.data()); }
     };
 };
 

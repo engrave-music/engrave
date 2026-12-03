@@ -34,8 +34,11 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/key.h"
@@ -51,7 +54,7 @@
 #include "engraving/playback/playbackwalk.h"
 #include "global/flatmap.h"
 #include "global/interpolation.h"
-#include "global/io/file.h"
+#include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "log.h"
 #include "mpe/automationpoint.h"
@@ -1141,11 +1144,12 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     return !midi_file_.write(device);
 }
 
-bool ExportMidi::write(const MidiPath &name, bool midi_expand_repeats, bool export_rp_ns) {
-    muse::io::File file(name);
-    if (!file.open(muse::io::IODevice::WRITE_ONLY)) {
+bool ExportMidi::write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns) {
+    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY);
+    if (!write(&buffer, midi_expand_repeats, export_rp_ns) || buffer.has_error()) {
         return false;
     }
-    return write(&file, midi_expand_repeats, export_rp_ns);
+    const muse::ByteArray &bytes = buffer.data();
+    return muse::io::file_system()->write_file(name, loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
 }
 } // namespace mu::iex::midi

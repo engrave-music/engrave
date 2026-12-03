@@ -24,10 +24,14 @@
 
 #include <stdexcept>
 
+#include <loia/path.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "global/containers.h"
 #include "global/io/buffer.h"
-#include "global/io/file.h"
-#include "global/io/fileinfo.h"
 #include "global/io/writebudget.h"
 #include "global/types/textscan.h"
 #include "log.h"
@@ -2184,30 +2188,32 @@ void ChordList::write(XmlWriter &xml) const {
 //---------------------------------------------------------
 
 bool ChordList::read(const String &name) {
-    //      LOGD("ChordList::read <%s>", muPrintable(name));
-    muse::io::PathT path;
-    FileInfo ftest(name);
-    if (ftest.is_absolute()) {
-        path = name;
-    } else {
-        path = u":/engraving/styles/" + name;
-    }
-
-    // default to chords_std.xml
-    if (!FileInfo::exists(path)) {
-        path = u":/engraving/styles/chords_std.xml";
-    }
-
     if (name.is_empty()) {
         return false;
     }
-    File f(path);
-    if (!f.open(IODevice::READ_ONLY)) {
-        LOGE() << "Cannot open chord description: " << f.file_path();
+
+    const loia::String name_utf8 = name.to_loia_string();
+    loia::String path;
+    if (loia::path::is_absolute(name_utf8) || name_utf8.view().starts_with(":/")) {
+        path = name_utf8;
+    } else {
+        path = ":/engraving/styles/";
+        path.append(name_utf8);
+    }
+
+    // default to chords_std.xml
+    if (!muse::io::file_system()->exists(path)) {
+        path = ":/engraving/styles/chords_std.xml";
+    }
+
+    auto data = muse::io::file_system()->read_file(path);
+    if (!data) {
+        LOGE() << "Cannot open chord description: " << path << ": " << data.error().message;
         return false;
     }
 
-    return read(&f);
+    auto buf = Buffer::opened(IODevice::READ_ONLY, loia::move(*data));
+    return read(&buf);
 }
 
 bool ChordList::read(IODevice *device) {
@@ -2230,21 +2236,19 @@ bool ChordList::read(IODevice *device) {
 //---------------------------------------------------------
 
 bool ChordList::write(const String &name) const {
-    FileInfo info(name);
-
-    if (info.suffix().is_empty()) {
-        String path = info.file_path();
-        path += u".xml";
-        info = FileInfo(path);
+    loia::String path = name.to_loia_string();
+    if (loia::path::extension(path).empty()) {
+        path.append(".xml");
     }
 
     auto out_buf = Buffer::opened(IODevice::WRITE_ONLY);
     write(&out_buf);
     out_buf.close();
 
-    Ret ret = File::write_file(info.file_path(), out_buf.data());
-    if (!ret) {
-        LOGE() << "failed to write chord list: " << ret.to_string();
+    const ByteArray &bytes = out_buf.data();
+    auto res = muse::io::file_system()->write_file(path, loia::Span<const loia::u8>(bytes.const_data(), bytes.size()));
+    if (!res) {
+        LOGE() << "failed to write chord list: " << res.error().message;
         return false;
     }
 

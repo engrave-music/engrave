@@ -28,8 +28,8 @@
 #include "bracket.h"
 #include "containers.h"
 #include "drumset.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "global/types/textscan.h"
-#include "io/file.h"
 #include "log.h"
 #include "rw/read/tread.h"
 #include "rw/write/twrite.h"
@@ -44,7 +44,6 @@
 #include "utils.h"
 
 using namespace mu;
-using namespace muse::io;
 using namespace mu::engraving;
 
 namespace mu::engraving {
@@ -618,14 +617,14 @@ InstrumentCatalog::~InstrumentCatalog() {
 //   loadInstrumentTemplates
 //---------------------------------------------------------
 
-bool load_instrument_templates(const muse::io::PathT &instr_templates_path) {
-    File qf(instr_templates_path);
-    if (!qf.open(IODevice::READ_ONLY)) {
-        LOGE() << "Could not load instrument templates from " << instr_templates_path;
+bool load_instrument_templates(loia::StrView instr_templates_path) {
+    auto data = muse::io::file_system()->read_file(instr_templates_path);
+    if (!data) {
+        LOGE() << "Could not load instrument templates from " << instr_templates_path << ": " << data.error().message;
         return false;
     }
 
-    XmlReader e(&qf);
+    XmlReader e(*data);
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             while (e.read_next_start_element()) {

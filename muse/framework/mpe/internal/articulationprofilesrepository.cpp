@@ -25,9 +25,12 @@
 #include <string>
 
 #include <loia/algo.h>
+#include <loia/io_error.h>
 #include <loia/json.h>
+#include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -38,12 +41,12 @@
 using namespace muse;
 using namespace muse::mpe;
 
-static const FlatMap<ArticulationFamily, io::PathT> default_articulation_profiles = {
-    {ArticulationFamily::KEYBOARDS, io::PathT(":/mpe/resources/general_keyboard_articulations_profile.json")},
-    {ArticulationFamily::STRINGS, io::PathT(":/mpe/resources/general_strings_articulations_profile.json")},
-    {ArticulationFamily::WINDS, io::PathT(":/mpe/resources/general_winds_articulations_profile.json")},
-    {ArticulationFamily::PERCUSSIONS, io::PathT(":/mpe/resources/general_percussion_articulations_profile.json")},
-    {ArticulationFamily::VOICES, io::PathT(":/mpe/resources/general_voice_articulations_profile.json")}};
+static const FlatMap<ArticulationFamily, loia::StrView> default_articulation_profiles = {
+    {ArticulationFamily::KEYBOARDS, ":/mpe/resources/general_keyboard_articulations_profile.json"},
+    {ArticulationFamily::STRINGS, ":/mpe/resources/general_strings_articulations_profile.json"},
+    {ArticulationFamily::WINDS, ":/mpe/resources/general_winds_articulations_profile.json"},
+    {ArticulationFamily::PERCUSSIONS, ":/mpe/resources/general_percussion_articulations_profile.json"},
+    {ArticulationFamily::VOICES, ":/mpe/resources/general_voice_articulations_profile.json"}};
 
 namespace {
 
@@ -143,15 +146,15 @@ ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const Ar
     return result;
 }
 
-ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(const io::PathT &path) const {
-    RetVal<ByteArray> file_reading = file_system()->read_file(path);
+ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(loia::StrView path) const {
+    loia::IoResult<ByteArray> file_reading = file_system()->read_file(path);
 
-    if (!file_reading.ret) {
+    if (!file_reading) {
         LOGE() << "Unable to read profile, path: " << path;
         return nullptr;
     }
 
-    const loia::StrView source(file_reading.val.const_char(), file_reading.val.size());
+    const loia::StrView source(file_reading->const_char(), file_reading->size());
     const auto parsed = loia::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << loia::format_json_error(parsed.error(), source).view();
@@ -169,7 +172,7 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(const io::P
     return result;
 }
 
-void ArticulationProfilesRepository::save_profile(const io::PathT &path, const ArticulationsProfilePtr profile_ptr) {
+void ArticulationProfilesRepository::save_profile(loia::StrView path, const ArticulationsProfilePtr profile_ptr) {
     IF_ASSERT_FAILED(profile_ptr) { return; }
 
     loia::Vec<loia::Pair<loia::String, const ArticulationPattern *>> patterns;
@@ -200,8 +203,9 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
 
     loia::String text = writer.take();
     text.push_back('\n');
-    const Ret result = file_system()->write_file(path, ByteArray(text.data(), text.size()));
+    const loia::IoResult<void> result =
+        file_system()->write_file(path, loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(text.data()), text.size()));
     if (!result) {
-        LOGE() << "Unable to write MPE Articulation Profile, err: " << result.to_string();
+        LOGE() << "Unable to write MPE Articulation Profile, err: " << result.error().message;
     }
 }

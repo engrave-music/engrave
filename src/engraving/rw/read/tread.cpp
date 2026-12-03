@@ -1426,7 +1426,7 @@ void TRead::read(Image *img, XmlReader &e, ReadContext &ctx) {
             loaded = img->load_from_store(e.read_text().to_std_string());
         } else if (tag == "linkPath") {
             if (img->configuration()->allow_reading_images_from_outside_mscz() && !loaded) {
-                loaded = img->load_from_file(e.read_text());
+                loaded = img->load_from_file(e.read_text().to_loia_string());
             } else {
                 e.skip_current_element();
             }

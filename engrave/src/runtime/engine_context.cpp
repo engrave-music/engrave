@@ -45,7 +45,7 @@ void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProv
     fdb.add_font(FontDataKey(u"Edwin", true, true), ":/fonts/edwin/Edwin-BdIta.otf");
 
     // MusicSymbol[Text]
-    auto add_music_font = [&](const std::string &name, const FontDataKey &font_data_key, const io::PathT &file_path) {
+    auto add_music_font = [&](const std::string &name, const FontDataKey &font_data_key, loia::StrView file_path) {
         fdb.add_font(FontDataKey(font_data_key), file_path);
         engraving_fonts.add_internal_font(name, font_data_key.family().id().to_std_string(), file_path);
     };

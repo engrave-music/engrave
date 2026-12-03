@@ -21,6 +21,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <loia/fs.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
@@ -48,7 +49,6 @@
 #include "engraving/dom/stem.h"
 #include "engraving/editing/editmeasurerepeat.h"
 #include "engraving/editing/transaction/transaction.h"
-#include "io/fileinfo.h"
 #include "utils/scorecomp.h"
 #include "utils/scorerw.h"
 #include "utils/testutils.h"
@@ -176,7 +176,7 @@ void EngravingPartsTests::test_part_creation(const String &test) {
     MasterScore *score = ScoreRW::read_score(::parts_data_dir + test + u".mscx");
     ASSERT_TRUE(score);
 
-    if (muse::io::FileInfo(ScoreRW::root_path() + u"/" + ::parts_data_dir + test + u"-ref.mscx").exists()) {
+    if (loia::fs::exists((ScoreRW::root_path() + u"/" + ::parts_data_dir + test + u"-ref.mscx").to_loia_string())) {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + u"-1.mscx", ::parts_data_dir + test + u"-ref.mscx"));
     } else {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + u"-1.mscx", ::parts_data_dir + test + u".mscx"));
@@ -184,7 +184,7 @@ void EngravingPartsTests::test_part_creation(const String &test) {
 
     TestUtils::create_parts(score, 2);
 
-    if (muse::io::FileInfo(ScoreRW::root_path() + u"/" + ::parts_data_dir + test + u"-parts-ref.mscx").exists()) {
+    if (loia::fs::exists((ScoreRW::root_path() + u"/" + ::parts_data_dir + test + u"-parts-ref.mscx").to_loia_string())) {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + u"-parts.mscx", ::parts_data_dir + test + u"-parts-ref.mscx"));
     } else {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + u"-parts.mscx", ::parts_data_dir + test + u"-parts.mscx"));

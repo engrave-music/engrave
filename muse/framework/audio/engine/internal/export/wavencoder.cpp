@@ -27,7 +27,6 @@
 #include <loia/limits.h>
 
 #include "../dsp/audiomathutils.h"
-#include "audio/common/audioerrors.h"
 #include "global/io/iodevice.h"
 #include "global/types/bytearray.h"
 #include "log.h"
@@ -179,8 +178,8 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
     return dst_device_->write(pcm_.data(), pcm_.size()) == pcm_.size() ? samples : 0;
 }
 
-Ret WavEncoder::end() {
-    if (header_written_ && !patch_header_sizes()) return make_ret(Err::ERROR_ENCODE, "WAV header finalization failed");
-    return make_ok();
+loia::Expected<void, loia::String> WavEncoder::end() {
+    if (header_written_ && !patch_header_sizes()) return loia::Unexpected(loia::String("WAV header finalization failed"));
+    return {};
 }
 } // namespace muse::audio::encode

@@ -25,10 +25,13 @@
 #include <stdexcept>
 
 #include <loia/fmt.h>
+#include <loia/fs.h>
+#include <loia/path.h>
 #include <loia/rng.h>
 #include <loia/string.h>
 
 #include "engrave/src/api/handles.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
 #include "engraving/infrastructure/mscreader.h"
@@ -39,9 +42,7 @@
 #include "engraving/style/defaultstyle.h"
 #include "engraving/types/constants.h"
 #include "global/io/buffer.h"
-#include "global/io/file.h"
 #include "log.h"
-#include <engrave/fs.h>
 
 using namespace mu;
 using namespace muse::io;
@@ -59,24 +60,25 @@ void ScoreRW::set_services(const EngravingServices *services) { services_ = serv
 const EngravingServices &ScoreRW::services() { return *services_; }
 
 namespace {
-Err load_mscz_or_mscx(MasterScore *score, const muse::io::PathT &path) {
+Err load_mscz_or_mscx(MasterScore *score, loia::StrView path) {
     MscReader::Params params;
     params.file_path = path;
-    params.mode = msc_io_mode_by_suffix(muse::io::suffix(path));
+    params.mode = msc_io_mode_by_suffix(suffix_lower(path));
 
     MscReader reader(params);
-    if (const muse::Ret opened = reader.open(); !opened) {
-        return static_cast<Err>(opened.code());
+    if (const auto opened = reader.open(); !opened) {
+        return opened.error().code;
     }
-    return static_cast<Err>(MscLoader().load_mscz(score, reader, nullptr, false).code());
+    const auto loaded = MscLoader().load_mscz(score, reader, nullptr, false);
+    return loaded ? Err::NO_ERROR : loaded.error().code;
 }
 } // namespace
 
 MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, ImportFunc import_func) {
-    muse::io::PathT path = is_absolute_path ? name : (root_path() + u"/" + name);
+    const loia::String path = (is_absolute_path ? name : root_path() + u"/" + name).to_loia_string();
     MasterScore *score = new MasterScore(services(), DefaultStyle::base_style());
     score->set_file_path(path);
-    std::string suffix = muse::io::suffix(path);
+    const auto suffix = suffix_lower(path);
 
     ScoreLoad sl;
     Err rv;
@@ -113,7 +115,7 @@ loia::String &scratch_dir() {
 
 String ScoreRW::scratch_path(const String &name) {
     const loia::String utf8_name = name.to_loia_string();
-    if (engrave::fs::is_absolute(utf8_name)) {
+    if (loia::path::is_absolute(utf8_name)) {
         return name;
     }
 
@@ -121,33 +123,33 @@ String ScoreRW::scratch_path(const String &name) {
     if (dir.empty()) {
         // Throws if no temp directory is available rather than falling back to the cwd. create_directory returns
         // false when the name already exists, so each process reserves a directory of its own.
-        const auto temp = engrave::fs::temp_directory_path();
+        const auto temp = loia::fs::temp_directory_path();
         if (!temp) throw std::runtime_error("ScoreRW: cannot resolve temp directory");
         loia::Xoshiro256 entropy =
             loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(static_cast<loia::u64>(reinterpret_cast<loia::usize>(&dir))));
         loia::String candidate;
         for (;;) {
-            candidate = engrave::fs::join(*temp, loia::format("engrave-score-rw-{}{}", entropy.next_u32(), entropy.next_u32()));
-            const auto created = engrave::fs::create_directory(candidate);
+            candidate = loia::path::join(*temp, loia::format("engrave-score-rw-{}{}", entropy.next_u32(), entropy.next_u32()));
+            const auto created = loia::fs::create_directory(candidate);
             if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch directory");
             if (*created) break;
         }
         dir = loia::move(candidate);
     }
 
-    const loia::String full = engrave::fs::join(dir, utf8_name);
-    const loia::StrView parent = engrave::fs::parent_path(full);
+    const loia::String full = loia::path::join(dir, utf8_name);
+    const loia::StrView parent = loia::path::parent(full);
     if (!parent.empty()) {
-        const auto created = engrave::fs::create_directories(parent);
+        const auto created = loia::fs::create_directories(parent);
         if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch parent directory");
     }
-    return String::from_utf8(engrave::fs::to_generic(full));
+    return String::from_utf8(loia::path::to_generic(full));
 }
 
 void ScoreRW::clear_scratch() {
     loia::String &dir = scratch_dir();
     if (!dir.empty()) {
-        loia::ignore = engrave::fs::remove_all(dir);
+        loia::ignore = loia::fs::remove_all(dir);
         dir.clear();
     }
 }
@@ -156,8 +158,8 @@ bool ScoreRW::save_score(Score *score, const String &name) { return save_source_
 
 bool ScoreRW::save_source_score(Score *score, const String &name) {
     engrave::assign_missing_ids(*score->master_score());
-    const String path = scratch_path(name);
-    File::remove(path);
+    const auto path = scratch_path(name).to_loia_string();
+    loia::ignore = loia::fs::remove(path);
 
     auto output = Buffer::opened(IODevice::WRITE_ONLY);
     if (!write::Writer().write_score(score, &output)) {
@@ -165,14 +167,13 @@ bool ScoreRW::save_source_score(Score *score, const String &name) {
     }
     output.close();
 
-    return File::write_file(path, output.data());
+    const auto &data = output.data();
+    return muse::io::file_system()->write_file(path, {data.const_data(), data.size()}).has_value();
 }
 
 bool ScoreRW::save_score(Score *score, const String &name, ExportFunc export_func) {
-    const String full_path = scratch_path(name);
-    File::remove(full_path);
-
-    muse::io::PathT path = full_path;
+    const auto path = scratch_path(name).to_loia_string();
+    loia::ignore = loia::fs::remove(path);
     Err rv = export_func(score, path);
 
     if (rv != Err::NO_ERROR) {
@@ -202,5 +203,7 @@ EngravingItem *ScoreRW::write_read_element(EngravingItem *element) {
 }
 
 bool ScoreRW::save_mime_data(muse::ByteArray mime_data, const String &save_name) {
-    return File::write_file(scratch_path(save_name), mime_data);
+    return muse::io::file_system()
+        ->write_file(scratch_path(save_name).to_loia_string(), {mime_data.const_data(), mime_data.size()})
+        .has_value();
 }

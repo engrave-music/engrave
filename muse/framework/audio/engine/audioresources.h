@@ -6,6 +6,7 @@
 
 #include <loia/box.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 
 #include "audio/common/audiotypes.h"
 #include "global/flatmap.h"
@@ -24,7 +25,7 @@ struct AudioResources {
     AudioResources &operator=(const AudioResources &) = delete;
 
     struct SoundFontResource {
-        io::PathT path;
+        loia::String path;
         loia::Optional<midi::Program> preset = loia::nullopt;
         AudioResourceMeta meta;
     };

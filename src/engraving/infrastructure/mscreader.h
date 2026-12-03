@@ -20,14 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include <memory>
 #include <utility>
 
 #include <loia/variant.h>
 
+#include "engraving/engravingerrors.h"
 #include "io/iodevice.h"
-#include "io/path.h"
 #include "mscio.h"
-#include "types/ret.h"
 #include "types/string.h"
 
 namespace muse {
@@ -39,7 +39,7 @@ struct MscReader {
 
     struct Params {
         muse::io::IODevice *device = nullptr;
-        muse::io::PathT file_path;
+        loia::String file_path;
         muse::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
         const MscMemoryArchive *memory = nullptr;
@@ -52,7 +52,7 @@ struct MscReader {
     void set_params(const Params &params);
     const Params &params() const;
 
-    muse::Ret open();
+    EngravingResult<void> open();
     void close();
     bool is_opened() const;
     bool is_container() const;
@@ -76,7 +76,7 @@ private:
 
     struct ZipFileReader {
         ~ZipFileReader();
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -86,12 +86,12 @@ private:
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
-        bool self_device_owner_ = false;
+        std::unique_ptr<muse::io::IODevice> owned_device_;
         muse::ZipReader *zip_ = nullptr;
     };
 
     struct DirReader {
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -99,11 +99,11 @@ private:
         bool file_exists(const muse::String &file_name) const;
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
-        muse::io::PathT root_path_;
+        loia::String root_path_;
     };
 
     struct XmlFileReader {
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -112,13 +112,13 @@ private:
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
-        bool self_device_owner_ = false;
+        std::unique_ptr<muse::io::IODevice> owned_device_;
     };
 
     struct MemoryReader {
         explicit MemoryReader(const MscMemoryArchive *archive) : archive_(archive) {}
 
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
@@ -134,8 +134,8 @@ private:
         template <typename T, typename... Args>
         explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
 
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path) {
-            return loia::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+            return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
         void close() {

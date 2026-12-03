@@ -21,7 +21,10 @@
  */
 #include "defaultstyle.h"
 
-#include "io/file.h"
+#include <loia/utility.h>
+
+#include "engrave/src/runtime/resource_filesystem.h"
+#include "global/io/buffer.h"
 #include "log.h"
 
 using namespace mu;
@@ -34,11 +37,11 @@ static const int legacy_msc_version_v3 = 301;
 static const int legacy_msc_version_v2 = 206;
 static const int legacy_msc_version_v1 = 114;
 
-static const String legacy_mss_v1_path(u":/engraving/styles/legacy-style-defaults-v1.mss");
-static const String legacy_mss_v2_path(u":/engraving/styles/legacy-style-defaults-v2.mss");
-static const String legacy_mss_v3_path(u":/engraving/styles/legacy-style-defaults-v3.mss");
-static const String legacy_mss_v302_path(u":/engraving/styles/legacy-style-defaults-v302.mss");
-static const String legacy_mss_v450_path(u":/engraving/styles/legacy-style-defaults-v450.mss");
+static constexpr loia::StrView legacy_mss_v1_path = ":/engraving/styles/legacy-style-defaults-v1.mss";
+static constexpr loia::StrView legacy_mss_v2_path = ":/engraving/styles/legacy-style-defaults-v2.mss";
+static constexpr loia::StrView legacy_mss_v3_path = ":/engraving/styles/legacy-style-defaults-v3.mss";
+static constexpr loia::StrView legacy_mss_v302_path = ":/engraving/styles/legacy-style-defaults-v302.mss";
+static constexpr loia::StrView legacy_mss_v450_path = ":/engraving/styles/legacy-style-defaults-v450.mss";
 
 DefaultStyle *DefaultStyle::instance() {
     static DefaultStyle s;
@@ -54,7 +57,7 @@ static void apply_page_size_to_style(MStyle *style, const SizeF &page_size) {
     style->set(Sid::PAGE_PRINTABLE_WIDTH, new_printable_width);
 }
 
-void DefaultStyle::init(const PathT &default_style_file_path, const PathT &part_style_file_path, const SizeF &default_page_size) {
+void DefaultStyle::init(loia::StrView default_style_file_path, loia::StrView part_style_file_path, const SizeF &default_page_size) {
     base_style_.precompute_values();
     default_style_ = MStyle();
     default_style_for_parts_.reset();
@@ -92,14 +95,15 @@ void DefaultStyle::init(const PathT &default_style_file_path, const PathT &part_
     }
 }
 
-bool DefaultStyle::do_load_style(MStyle *style, const PathT &file_path) {
-    File file(file_path);
-    if (!file.open(IODevice::READ_ONLY)) {
-        LOGE() << "failed load style: " << file_path;
+bool DefaultStyle::do_load_style(MStyle *style, loia::StrView file_path) {
+    auto data = muse::io::file_system()->read_file(file_path);
+    if (!data) {
+        LOGE() << "failed load style: " << file_path << ": " << data.error().message;
         return false;
     }
 
-    return style->read(&file);
+    auto buf = Buffer::opened(IODevice::READ_ONLY, loia::move(*data));
+    return style->read(&buf);
 }
 
 // Static
@@ -111,7 +115,7 @@ const MStyle &DefaultStyle::default_style() { return instance()->default_style_;
 const MStyle *DefaultStyle::default_style_for_parts() { return instance()->default_style_for_parts_.get(); }
 
 const MStyle &DefaultStyle::resolve_style_defaults(const int defaults_version) {
-    auto load = [](LegacyStyleCache &entry, const String &path) -> const MStyle & {
+    auto load = [](LegacyStyleCache &entry, loia::StrView path) -> const MStyle & {
         if (!entry.attempted) {
             entry.attempted = true;
             auto style = std::make_unique<MStyle>();

@@ -27,7 +27,6 @@
 #include "engraving/dom/measure.h"
 #include "engraving/dom/score.h"
 #include "global/log.h"
-#include "global/translation.h"
 #include "internal/shared/mnxtypesconv.h"
 
 using namespace mu::engraving;
@@ -119,7 +118,7 @@ loia::Optional<MnxChordTargetPosition> MnxExporter::mnx_chord_target_position(co
     return position;
 }
 
-muse::Ret MnxExporter::export_mnx() {
+loia::Expected<void, loia::String> MnxExporter::export_mnx() {
     LOGI() << "MNX export started: schema version=" << root_.mnx.version;
     if (export_beams_) {
         ensure(root_.mnx.support).use_beams = true;
@@ -127,14 +126,11 @@ muse::Ret MnxExporter::export_mnx() {
 
     create_global();
     if (!create_parts()) {
-        const String msg =
-            muse::TranslatableString("importexport/mnx",
-                                     "MNX export skipped because the score contains no exportable parts. (Tablature is not supported yet).")
-                .str;
-        return muse::make_ret(muse::Ret::Code::NOT_SUPPORTED, msg.to_std_string());
+        return loia::Unexpected(
+            loia::String("MNX export skipped because the score contains no exportable parts. (Tablature is not supported yet)."));
     }
     create_layout(exported_staves_, "full-score");
     /// @todo Creation of all layouts and scores, including excerpts. (Deferred to a future dev cycle.)
-    return muse::make_ok();
+    return {};
 }
 } // namespace mu::iex::mnxio

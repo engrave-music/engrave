@@ -24,14 +24,15 @@
 
 #include <memory>
 
-#include "global/io/path.h"
+#include <loia/str_view.h>
+
 #include "style.h"
 
 namespace mu::engraving {
 struct DefaultStyle {
     static DefaultStyle *instance();
 
-    void init(const muse::io::PathT &default_style_file_path, const muse::io::PathT &part_style_file_path, const SizeF &default_page_size);
+    void init(loia::StrView default_style_file_path, loia::StrView part_style_file_path, const SizeF &default_page_size);
 
     static const MStyle &base_style();
 
@@ -43,7 +44,7 @@ struct DefaultStyle {
 private:
     DefaultStyle() = default;
 
-    static bool do_load_style(MStyle *style, const muse::io::PathT &file_path);
+    static bool do_load_style(MStyle *style, loia::StrView file_path);
 
     struct LegacyStyleCache {
         std::unique_ptr<MStyle> style;

@@ -27,10 +27,12 @@
 #include <new>
 
 #include <loia/algo.h>
+#include <loia/path.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <zlib.h>
 
-#include "global/io/dir.h"
 #include "global/io/writebudget.h"
 #include "log.h"
 
@@ -48,6 +50,15 @@ typedef unsigned short int ushort;
 typedef unsigned int uint;
 
 namespace muse {
+static loia::String from_native_separators(loia::StrView path) {
+#if defined(_WIN32)
+    if (auto stripped = path.strip_prefix("\\\\?\\")) {
+        path = *stripped;
+    }
+#endif
+    return loia::path::to_generic(path);
+}
+
 static inline uint32_t read_u_int(const uint8_t *data) {
     return uint32_t(data[0]) | (uint32_t(data[1]) << 8) | (uint32_t(data[2]) << 16) | (uint32_t(data[3]) << 24);
 }
@@ -782,27 +793,24 @@ bool ZipContainer::Impl::write_to_device(const ByteArray &data) { return device-
 
 std::string ZipContainer::Impl::fix_file_path(const ByteArray &path) const {
     // fix the file path, if broken (convert separators, eat leading and trailing ones)
-    std::string fixed = Dir::from_native_separators(path.const_char()).to_std_string();
-    {
-        bool front_ok = false;
-        while (!fixed.empty() && !front_ok) {
-            if (fixed.front() == '/') {
-                fixed = fixed.substr(1);
-            } else if (fixed.rfind("./", 0) == 0) {
-                fixed = fixed.substr(2);
-            } else if (fixed.rfind("../", 0) == 0) {
-                fixed = fixed.substr(3);
-            } else {
-                front_ok = true;
-            }
+    const loia::String generic = from_native_separators(loia::StrView(path.const_char()));
+    loia::StrView fixed = generic.view();
+    for (;;) {
+        if (auto rest = fixed.strip_prefix('/')) {
+            fixed = *rest;
+        } else if (auto rest = fixed.strip_prefix("./")) {
+            fixed = *rest;
+        } else if (auto rest = fixed.strip_prefix("../")) {
+            fixed = *rest;
+        } else {
+            break;
         }
     }
-
     while (!fixed.empty() && fixed.back() == '/') {
-        fixed = fixed.substr(0, fixed.size() - 1);
+        fixed.remove_suffix(1);
     }
 
-    return fixed;
+    return std::string(fixed.data(), fixed.size());
 }
 
 ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) { assert(device); }
@@ -1026,13 +1034,15 @@ void ZipContainer::set_compression_policy(CompressionPolicy policy) { p->compres
 ZipContainer::CompressionPolicy ZipContainer::compression_policy() const { return p->compression_policy; }
 
 void ZipContainer::add_file(const std::string &input_file_name, const ByteArray &data) {
-    p->add_entry(Impl::FILE, Dir::from_native_separators(input_file_name).to_std_string(), data);
+    const loia::String normalized = from_native_separators(input_file_name);
+    p->add_entry(Impl::FILE, std::string(normalized.data(), normalized.size()), data);
 }
 
 void ZipContainer::add_directory(const std::string &dir_name) {
-    std::string name(Dir::from_native_separators(dir_name).to_std_string());
+    const loia::String normalized = from_native_separators(dir_name);
+    std::string name(normalized.data(), normalized.size());
     // separator is mandatory
-    if (name.back() != '/') {
+    if (name.empty() || name.back() != '/') {
         name.push_back('/');
     }
     p->add_entry(Impl::DIRECTORY, name, ByteArray());

@@ -24,11 +24,13 @@
 
 #include <cmath>
 
+#include <loia/fs.h>
+#include <loia/path.h>
+#include <loia/string.h>
+
 #include "draw/types/pixmap.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "imageStore.h"
-#include "io/file.h"
-#include "io/fileinfo.h"
-#include "io/path.h"
 #include "log.h"
 #include "masterscore.h"
 #include "mscore.h"
@@ -36,7 +38,6 @@
 #include "serialization/xmlstreamreader.h"
 
 using namespace mu;
-using namespace muse::io;
 using namespace muse::draw;
 using namespace mu::engraving;
 
@@ -183,6 +184,23 @@ double Image::image_height() const { return size().height(); }
 
 double Image::image_width() const { return size().width(); }
 
+static bool is_svg_path(loia::StrView path) noexcept {
+    loia::StrView ext = loia::path::extension(path);
+    if (!ext.empty() && ext[0] == '.') {
+        ext = ext.substr(1);
+    }
+    auto eq_icase = [](loia::StrView a, loia::StrView b) noexcept {
+        if (a.size() != b.size()) return false;
+        for (loia::usize i = 0; i < a.size(); ++i) {
+            char ca = a[i];
+            if (ca >= 'A' && ca <= 'Z') ca = static_cast<char>(ca - 'A' + 'a');
+            if (ca != b[i]) return false;
+        }
+        return true;
+    };
+    return eq_icase(ext, "svg") || eq_icase(ext, "svgz");
+}
+
 bool Image::load_from_store(const std::string &store_path) {
     if (store_path.empty()) {
         return false;
@@ -194,8 +212,7 @@ bool Image::load_from_store(const std::string &store_path) {
     }
     set_store_item(item);
     store_path_ = store_path;
-    std::string suffix = muse::io::suffix(store_path);
-    if (suffix == "svg" || suffix == "svgz") {
+    if (is_svg_path(store_path)) {
         set_image_type(ImageType::SVG);
     } else {
         set_image_type(ImageType::RASTER);
@@ -204,25 +221,34 @@ bool Image::load_from_store(const std::string &store_path) {
     return true;
 }
 
-bool Image::load_from_file(muse::io::PathT path) {
+bool Image::load_from_file(loia::StrView path) {
     if (path.empty()) {
         return false;
     }
 
-    if (FileInfo(path).is_relative()) {
-        path = muse::io::absolute_dirpath(master_score()->file_path()) + '/' + path;
+    loia::String resolved(path);
+    if (!loia::path::is_absolute(resolved) && !resolved.view().starts_with(":/")) {
+        const loia::String &score_path = master_score()->file_path();
+        if (!score_path.empty()) {
+            auto abs = loia::fs::absolute(score_path);
+            const loia::String normalized = loia::path::lexically_normal(abs ? loia::StrView(*abs) : loia::StrView(score_path));
+            resolved = loia::path::join(loia::path::parent(normalized), path);
+        } else {
+            auto cwd = loia::fs::current_path();
+            if (cwd) {
+                resolved = loia::path::join(*cwd, path);
+            }
+        }
     }
 
-    File f(path);
-    if (!f.open(IODevice::READ_ONLY)) {
-        LOGD() << "failed load file: " << path;
+    auto data = muse::io::file_system()->read_file(resolved);
+    if (!data) {
+        LOGD() << "failed load file: " << resolved << ": " << data.error().message;
         return false;
     }
-    muse::ByteArray ba = f.read_all();
-    f.close();
 
-    set_store_item(image_store().add(path.to_std_string(), ba));
-    if (path.has_suffix("svg") || path.has_suffix("svgz")) {
+    set_store_item(image_store().add(std::string(resolved.data(), resolved.size()), *data));
+    if (is_svg_path(resolved)) {
         set_image_type(ImageType::SVG);
     } else {
         set_image_type(ImageType::RASTER);
@@ -233,8 +259,7 @@ bool Image::load_from_file(muse::io::PathT path) {
 bool Image::load_from_data(const std::string &name, const muse::ByteArray &ba) {
     set_store_item(image_store().add(name, ba));
 
-    muse::io::PathT io_path(name);
-    if (io_path.has_suffix("svg") || io_path.has_suffix("svgz")) {
+    if (is_svg_path(name)) {
         set_image_type(ImageType::SVG);
     } else {
         set_image_type(ImageType::RASTER);

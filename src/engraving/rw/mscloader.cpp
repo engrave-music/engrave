@@ -23,6 +23,8 @@
 
 #include <memory>
 
+#include <loia/path.h>
+
 #include "../dom/excerpt.h"
 #include "../dom/imageStore.h"
 #include "../dom/masterscore.h"
@@ -34,7 +36,6 @@
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/internal/automationrw.h"
 #include "global/io/buffer.h"
-#include "global/io/path.h"
 #include "inoutdata.h"
 #include "log.h"
 #include "reader.h"
@@ -46,22 +47,25 @@ using namespace muse::io;
 using namespace mu::engraving;
 using namespace mu::engraving::rw;
 
-static Ret validate_reader_version(int version, bool ignore_version_error) {
+static EngravingResult<void> validate_reader_version(int version, bool ignore_version_error) {
     if (version < 460) {
-        return make_ret(Err::FILE_TOO_OLD);
+        return loia::Unexpected(make_error(Err::FILE_TOO_OLD));
     }
     if (!ignore_version_error && version > Constants::msc_version) {
-        return make_ret(Err::FILE_TOO_NEW);
+        return loia::Unexpected(make_error(Err::FILE_TOO_NEW));
     }
 
-    return muse::make_ok();
+    return {};
 }
 
-Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader, rw::ReadInOutData *in_out, bool ignore_version_error) {
+EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader, rw::ReadInOutData *in_out,
+                                           bool ignore_version_error) {
 
     using namespace mu::engraving;
 
-    IF_ASSERT_FAILED(msc_reader.is_opened()) { return make_ret(Err::FILE_OPEN_ERROR, msc_reader.params().file_path); }
+    IF_ASSERT_FAILED(msc_reader.is_opened()) {
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, msc_reader.params().file_path.view()));
+    }
 
     ScoreLoad sl;
 
@@ -119,13 +123,14 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
         in_out = &master_read_out_data;
     }
 
-    Ret ret = muse::make_ok();
+    EngravingResult<void> ret;
 
     // Read score
     {
         ByteArray score_data = msc_reader.read_score_file();
-        if (msc_reader.has_error()) return make_ret(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP score data");
-        String doc_name = io::filename(master_score->file_path()).to_string();
+        if (msc_reader.has_error())
+            return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP score data"));
+        String doc_name = String::from_utf8(loia::path::filename(master_score->file_path()));
 
         XmlReader xml(score_data);
         xml.set_doc_name(doc_name);
@@ -140,7 +145,7 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
             ByteArray excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
             ByteArray excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);
             if (msc_reader.has_error() || excerpt_data.empty())
-                return make_ret(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read excerpt " + excerpt_file_name);
+                return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read excerpt " + excerpt_file_name));
 
             Score *part_score = master_score->create_score();
 
@@ -171,7 +176,7 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
             if (!ret) {
                 break;
             }
-            if (xml.error() != XmlReader::NO_ERROR) return make_ret(Err::FILE_CRITICALLY_CORRUPTED, xml.error_string());
+            if (xml.error() != XmlReader::NO_ERROR) return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, xml.error_string()));
 
             Excerpt::link_measures(part_score, master_score);
 
@@ -198,7 +203,8 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
     // Read automation
     {
         ByteArray ba = msc_reader.read_automation_json_file();
-        if (msc_reader.has_error()) return make_ret(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP automation data");
+        if (msc_reader.has_error())
+            return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP automation data"));
         AutomationDataPtr automation_data = std::make_shared<AutomationData>();
         AutomationRW::read(*automation_data, ba);
         master_score->set_automation_data(automation_data);
@@ -207,25 +213,25 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
     return ret;
 }
 
-Ret MscLoader::read_master_score(MasterScore *score, XmlReader &e, bool ignore_version_error, ReadInOutData *out) {
+EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader &e, bool ignore_version_error, ReadInOutData *out) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const String version = e.attribute("version");
             const StringList sl = version.split(u'.');
-            if (sl.size() < 2) return make_ret(Err::FILE_BAD_FORMAT);
+            if (sl.size() < 2) return loia::Unexpected(make_error(Err::FILE_BAD_FORMAT));
             score->set_msc_version(sl[0].to_int() * 100 + sl[1].to_int());
             if (score->msc_version() < 460) {
-                return Ret(static_cast<int>(Err::FILE_TOO_OLD),
-                           "written by MuseScore " + version.to_std_string() + "; scores from before MuseScore 4.6 are not supported");
+                return loia::Unexpected(make_error(Err::FILE_TOO_OLD, "written by MuseScore " + version.to_loia_string() +
+                                                                          "; scores from before MuseScore 4.6 are not supported"));
             }
 
-            if (Ret ver_ret = validate_reader_version(score->msc_version(), ignore_version_error); !ver_ret) {
+            if (auto ver_ret = validate_reader_version(score->msc_version(), ignore_version_error); !ver_ret) {
                 return ver_ret;
             }
 
             score->check_chord_list();
 
-            Ret ret = Reader(score->msc_version()).read_score_file(score, e, out);
+            auto ret = Reader(score->msc_version()).read_score_file(score, e, out);
 
             score->set_excerpts_changed(false);
 
@@ -235,5 +241,5 @@ Ret MscLoader::read_master_score(MasterScore *score, XmlReader &e, bool ignore_v
         }
     }
 
-    return make_ret(Err::FILE_CRITICALLY_CORRUPTED, e.error_string());
+    return loia::Unexpected(make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string()));
 }

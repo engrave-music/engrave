@@ -131,7 +131,7 @@ loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_byte
     if (zip.has_error()) return entries;
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
-        const std::string name = info.file_path.to_std_string();
+        const std::string name(info.file_path.data(), info.file_path.size());
         const muse::ByteArray data = zip.file_data(name);
         entries[name] = std::string(data.const_char(), data.size());
     }

@@ -23,9 +23,14 @@
 #ifndef MU_ENGRAVING_ENGRAVINGERRORS_H
 #define MU_ENGRAVING_ENGRAVINGERRORS_H
 
-#include "io/path.h"
+#include <loia/expected.h>
+#include <loia/fmt.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+
 #include "translation.h"
-#include "types/ret.h"
+#include "types/string.h"
 
 namespace mu::engraving {
 enum class Err {
@@ -49,15 +54,29 @@ enum class Err {
     IGNORE_ERROR = 2012
 };
 
-inline muse::Ret make_ret(Err err, const muse::String &text) { return muse::Ret(static_cast<int>(err), text.to_std_string()); }
+struct EngravingError {
+    Err code = Err::UNKNOWN_ERROR;
+    loia::String message;
 
-inline muse::Ret make_ret(Err err, const muse::io::PathT &file_path = {}) {
+    loia::String to_string() const { return loia::format("[{}] {}", static_cast<int>(code), message); }
+};
+
+template <typename T = void>
+using EngravingResult = loia::Expected<T, EngravingError>;
+
+inline loia::Unexpected<EngravingError> make_error(Err err, loia::String text) {
+    return loia::Unexpected(EngravingError{err, loia::move(text)});
+}
+
+inline loia::Unexpected<EngravingError> make_error(Err err, const muse::String &text) { return make_error(err, text.to_loia_string()); }
+
+inline loia::Unexpected<EngravingError> make_error(Err err, loia::StrView file_path = {}) {
     muse::String text;
 
     switch (err) {
-        case Err::NO_ERROR: return muse::make_ok();
+        case Err::NO_ERROR: break;
         case Err::FILE_UNKNOWN_ERROR: text = muse::mtrc("engraving", "Unknown error"); break;
-        case Err::FILE_NOT_FOUND: text = muse::mtrc("engraving", "File “%1” not found").arg(file_path.to_string()); break;
+        case Err::FILE_NOT_FOUND: text = muse::mtrc("engraving", "File “%1” not found").arg(muse::String::from_utf8(file_path)); break;
         case Err::FILE_OPEN_ERROR: text = muse::mtrc("engraving", "File open error"); break;
         case Err::FILE_BAD_FORMAT: text = muse::mtrc("engraving", "Bad format"); break;
         case Err::FILE_UNKNOWN_TYPE: text = muse::mtrc("engraving", "Unknown filetype"); break;
@@ -68,9 +87,10 @@ inline muse::Ret make_ret(Err err, const muse::io::PathT &file_path = {}) {
                        .arg(u"https://musescore.org");
             break;
         case Err::FILE_OLD300_FORMAT: text = muse::mtrc("engraving", "This file was last saved in a development version of 3.0."); break;
-        case Err::FILE_CORRUPTED: text = muse::mtrc("engraving", "File “%1” is corrupted.").arg(file_path.to_string()); break;
+        case Err::FILE_CORRUPTED: text = muse::mtrc("engraving", "File “%1” is corrupted.").arg(muse::String::from_utf8(file_path)); break;
         case Err::FILE_CRITICALLY_CORRUPTED:
-            text = muse::mtrc("engraving", "File “%1” is critically corrupted and cannot be processed.").arg(file_path.to_string());
+            text = muse::mtrc("engraving", "File “%1” is critically corrupted and cannot be processed.")
+                       .arg(muse::String::from_utf8(file_path));
             break;
         case Err::UNDEFINED:
         case Err::UNKNOWN_ERROR:
@@ -78,7 +98,7 @@ inline muse::Ret make_ret(Err err, const muse::io::PathT &file_path = {}) {
         case Err::USER_ABORT: break;
     }
 
-    return muse::Ret(static_cast<int>(err), text.to_std_string());
+    return make_error(err, text);
 }
 } // namespace mu::engraving
 

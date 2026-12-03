@@ -26,14 +26,11 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
 
 #include "draw/types/font.h"
 #include "engravingitem.h"
 #include "global/flatmap.h"
-
-namespace muse::io {
-struct PathT;
-} // namespace muse::io
 
 namespace mu::engraving {
 struct Chord;
@@ -274,7 +271,7 @@ private:
     FretDiagram(DummyParentOr<Segment> parent);
     FretDiagram(const FretDiagram &);
 
-    void read_harmony_to_diagram_file(const muse::io::PathT &file_path) const;
+    void read_harmony_to_diagram_file(loia::StrView file_path) const;
 
     void init_default_values();
 

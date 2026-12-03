@@ -30,11 +30,11 @@
 #include "../editing/addremoveelement.h"
 #include "anchors.h"
 #include "chord.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
 #include "harmony.h"
-#include "io/file.h"
 #include "log.h"
 #include "measure.h"
 #include "note.h"
@@ -94,7 +94,7 @@ void FretDiagram::clear_harmony_caches() {
     s_diagram_pattern_to_harmonies_map.clear();
 }
 
-static const muse::io::PathT harmony_to_diagram_file_path(":/data/harmony_to_diagram.xml");
+static constexpr loia::StrView harmony_to_diagram_file_path = ":/data/harmony_to_diagram.xml";
 
 static int canonical_enharmonic_tpc(int tpc) {
     // Normalize to one canonical TPC per pitch class
@@ -889,15 +889,14 @@ bool FretDiagram::is_custom(const String &harmony_name_for_compare) const {
     return true;
 }
 
-void FretDiagram::read_harmony_to_diagram_file(const muse::io::PathT &file_path) const {
-
-    muse::io::File file(file_path);
-    if (!file.open()) {
-        LOGE() << file.error_string();
+void FretDiagram::read_harmony_to_diagram_file(loia::StrView file_path) const {
+    auto data = muse::io::file_system()->read_file(file_path);
+    if (!data) {
+        LOGE() << data.error().message;
         return;
     }
 
-    XmlReader reader(&file);
+    XmlReader reader(*data);
 
     auto harmony_to_diagram_map = rw::HarmonyToDiagramReader::read(reader);
 

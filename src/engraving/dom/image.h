@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/str_view.h>
+
 #include "bsymbol.h"
 #include "draw/types/pixmap.h"
 
@@ -29,10 +31,6 @@ namespace muse::draw {
 
 struct Pixmap;
 } // namespace muse::draw
-
-namespace muse::io {
-struct PathT;
-} // namespace muse::io
 
 namespace mu::engraving {
 struct ImageStoreItem;
@@ -55,7 +53,7 @@ public:
     Image *clone() const override { return new Image(*this); }
 
     bool load_from_store(const std::string &store_path);
-    bool load_from_file(muse::io::PathT path);
+    bool load_from_file(loia::StrView path);
     bool load_from_data(const std::string &suffix, const muse::ByteArray &);
 
     void init();

@@ -25,16 +25,16 @@
 
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "global/io/iodevice.h"
-#include "global/io/path.h"
-#include "global/types/ret.h"
 
 namespace muse {
 struct ZipReader {
 
     struct FileInfo {
-        io::PathT file_path;
+        loia::String file_path;
         bool is_dir = false;
         bool is_file = false;
         bool is_sym_link = false;
@@ -45,7 +45,7 @@ struct ZipReader {
 
     static bool starts_with_entry(const ByteArray &data, loia::Span<const uint8_t> name);
 
-    explicit ZipReader(const io::PathT &file_path);
+    explicit ZipReader(loia::StrView file_path);
     explicit ZipReader(io::IODevice *device);
     ~ZipReader();
 
@@ -63,11 +63,6 @@ struct ZipReader {
 private:
     struct Impl;
     loia::Box<Impl> impl_;
-    io::PathT file_path_;
-};
-
-struct ZipUnpack {
-
-    Ret unpack(const io::PathT &zip_path, const io::PathT &dir_path);
+    loia::String file_path_;
 };
 } // namespace muse

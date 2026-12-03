@@ -42,7 +42,7 @@ struct FlacEncoder {
 
     bool begin(samples_t total_samples_number);
     size_t encode(samples_t samples_per_channel, const float *input);
-    Ret end();
+    loia::Expected<void, loia::String> end();
 
 private:
     SoundTrackFormat format_;

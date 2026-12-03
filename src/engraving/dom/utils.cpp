@@ -1697,4 +1697,36 @@ int jianpu_residual_dots(DurationType type, int dots) {
     }
     return std::max(0, dots - dots_as_lines);
 }
+
+muse::String escape_file_name(const muse::String &input_fn) {
+    //
+    // special characters in filenames are a constant source
+    // of trouble, this replaces some of them common in german:
+    //
+    String fn = input_fn;
+    fn = fn.simplified();
+    fn = fn.replace(' ', '_');
+    fn = fn.replace('\n', '_');
+    fn = fn.replace(Char(0xe4), u"ae");  // &auml;
+    fn = fn.replace(Char(0xf6), u"oe");  // &ouml;
+    fn = fn.replace(Char(0xfc), u"ue");  // &uuml;
+    fn = fn.replace(Char(0xdf), u"ss");  // &szlig;
+    fn = fn.replace(Char(0xc4), u"Ae");  // &Auml;
+    fn = fn.replace(Char(0xd6), u"Oe");  // &Ouml;
+    fn = fn.replace(Char(0xdc), u"Ue");  // &Uuml;
+    fn = fn.replace(Char(0x266d), u"b"); // musical flat sign, happen in instrument names, so can happen in part (file) names
+    fn = fn.replace(Char(0x266f), u"#"); // musical sharp sign, can happen in titles, so can happen in score (file) names
+    // FAT/NTFS special chars
+    fn = fn.replace('<', '_')
+             .replace('>', '_')
+             .replace(':', '_')
+             .replace('"', '_')
+             .replace('/', '_')
+             .replace('\\', '_')
+             .replace('|', '_')
+             .replace('?', '_')
+             .replace('*', '_');
+
+    return fn;
+}
 } // namespace mu::engraving

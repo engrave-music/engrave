@@ -27,14 +27,13 @@
 #include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../../../offlinerendersettings.h"
 #include "../../midieventsink.h"
 #include "audio/common/timeposition.h"
 #include "fluidsequencer.h"
-#include "global/io/path.h"
-#include "global/types/ret.h"
 
 namespace muse::audio::engine {
 struct AudioResources;
@@ -69,9 +68,9 @@ struct FluidTrack {
 
     const AudioInputParams &params() const { return params_; }
 
-    Ret init(const OutputSpec &spec);
+    void init(const OutputSpec &spec);
 
-    Ret add_sound_fonts(loia::Span<const io::PathT> sfonts);
+    bool add_sound_fonts(loia::Span<const loia::String> sfonts);
     void set_preset(const loia::Optional<midi::Program> &preset);
 
     std::string name() const;
@@ -137,7 +136,7 @@ private:
     engine::MidiEventSink midi_event_sink_ = loia::nullopt;
 
     FluidSequencer sequencer_;
-    loia::FlatSet<io::PathT> sfont_paths_;
+    loia::FlatSet<loia::String> sfont_paths_;
     loia::Optional<midi::Program> preset_;
 
     KeyTuning tuning_;

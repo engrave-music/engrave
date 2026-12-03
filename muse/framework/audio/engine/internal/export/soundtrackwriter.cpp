@@ -37,7 +37,6 @@
 #include "../denormalguard.h"
 #include "../offlinecancellation.h"
 #include "../offlinetiming.h"
-#include "audio/common/audioerrors.h"
 #include "flacencoder.h"
 #include "global/pollwait.h"
 #include "log.h"
@@ -190,7 +189,7 @@ struct SoundTrackWriter::AsyncEncoder {
     // Valid after finish().
     Outcome outcome() const { return outcome_; }
 
-    const Ret &end_ret() const { return end_ret_; }
+    const loia::Expected<void, loia::String> &end_ret() const { return end_ret_; }
 
     std::exception_ptr error() const { return error_; }
 private:
@@ -233,7 +232,7 @@ private:
         OfflineCancellation cancellation(stopping);
         OfflineCancellation::EncodingScope phase;
         Outcome outcome = Outcome::ABORTED;
-        Ret end_ret;
+        loia::Expected<void, loia::String> end_ret;
         std::exception_ptr error;
         try {
             outcome = encode_all(end_ret);
@@ -252,7 +251,7 @@ private:
         progress_.signal();
     }
 
-    Outcome encode_all(Ret &end_ret) {
+    Outcome encode_all(loia::Expected<void, loia::String> &end_ret) {
         auto &timing = OfflineTiming::current();
         encode::AudioEncoder encoder;
         {
@@ -279,7 +278,7 @@ private:
                 if (stop_.load(loia::MemoryOrder::Relaxed)) return;
                 try {
                     OfflineTimer timer(timing.encode);
-                    (*encoder)->end();
+                    loia::ignore = (*encoder)->end();
                 } catch (...) {}
             };
 
@@ -322,7 +321,7 @@ private:
     loia::Array<Slot, k_slots> slots_;
     // Written once by the encoder thread before setting done, read after thread_.join().
     Outcome outcome_ = Outcome::ABORTED;
-    Ret end_ret_;
+    loia::Expected<void, loia::String> end_ret_;
     std::exception_ptr error_;
     double encode_seconds_ = 0, flush_seconds_ = 0;
     // Calling thread only.
@@ -381,20 +380,20 @@ void SoundTrackWriter::create_encoder() {
     }
 }
 
-Ret SoundTrackWriter::write() {
+loia::Expected<void, loia::String> SoundTrackWriter::write() {
 
-    if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
+    if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));
     if (!source_) {
-        return false;
+        return loia::Unexpected(loia::String("no audio source"));
     }
     if (encoder_stop_) {
-        if (loia::Optional<Ret> ret = write_async()) return loia::move(*ret);
+        if (loia::Optional<loia::Expected<void, loia::String>> ret = write_async()) return loia::move(*ret);
         // No encoder thread could start: encode here instead.
         encoder_stop_ = nullptr;
         create_encoder();
     }
     if (!encoder_ptr_) {
-        return false;
+        return loia::Unexpected(loia::String("failed to create encoder"));
     }
 
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
@@ -406,7 +405,7 @@ Ret SoundTrackWriter::write() {
         if (!is_aborted_ && !finalized) {
             try {
                 OfflineTimer timer(OfflineTiming::current().encode);
-                (*encoder_ptr_)->end();
+                loia::ignore = (*encoder_ptr_)->end();
             } catch (...) {}
         }
 
@@ -414,13 +413,13 @@ Ret SoundTrackWriter::write() {
     });
 
     SerialSink sink{*this};
-    Ret ret = write_streaming(sink);
-    if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
+    loia::Expected<void, loia::String> ret = write_streaming(sink);
+    if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));
     if (!is_aborted_) {
         finalized = true;
         OfflineTimer timer(OfflineTiming::current().encode);
         OfflineTimer flush_timer(OfflineTiming::current().flush);
-        Ret final_ret;
+        loia::Expected<void, loia::String> final_ret;
         if (!ret) {
             try {
                 final_ret = (*encoder_ptr_)->end();
@@ -430,14 +429,15 @@ Ret SoundTrackWriter::write() {
         } else {
             final_ret = (*encoder_ptr_)->end();
         }
-        if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
+        if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));
         // Encoding may already have failed; preserve that first error.
         if (ret && !final_ret) return final_ret;
     }
     return ret;
 }
 
-loia::Optional<Ret> SoundTrackWriter::write_async() {
+loia::Optional<loia::Expected<void, loia::String>> SoundTrackWriter::write_async() {
+    using WriteResult = loia::Expected<void, loia::String>;
     AsyncEncoder encoder(*this);
     if (!encoder.start()) return loia::nullopt;
 
@@ -448,13 +448,13 @@ loia::Optional<Ret> SoundTrackWriter::write_async() {
         is_aborted_ = false;
     });
 
-    const Ret ret = write_streaming(encoder);
+    WriteResult ret = write_streaming(encoder);
     encoder.finish(static_cast<bool>(ret));
-    if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
+    if (poll_cancellation()) return WriteResult(loia::Unexpected(loia::String("cancelled")));
     if (const std::exception_ptr error = encoder.error()) std::rethrow_exception(error);
     switch (encoder.outcome()) {
-        case AsyncEncoder::Outcome::NO_ENCODER: return Ret(false);
-        case AsyncEncoder::Outcome::ENCODE_FAILED: return make_ret(Err::ERROR_ENCODE);
+        case AsyncEncoder::Outcome::NO_ENCODER: return WriteResult(loia::Unexpected(loia::String("failed to create encoder")));
+        case AsyncEncoder::Outcome::ENCODE_FAILED: return WriteResult(loia::Unexpected(loia::String("audio encoding failed")));
         case AsyncEncoder::Outcome::END_FAILED: return encoder.end_ret();
         case AsyncEncoder::Outcome::ABORTED:
         case AsyncEncoder::Outcome::OK: break;
@@ -470,10 +470,10 @@ bool SoundTrackWriter::poll_cancellation() {
 void SoundTrackWriter::abort() { is_aborted_ = true; }
 
 template <class Sink>
-Ret SoundTrackWriter::write_streaming(Sink &sink) {
+loia::Expected<void, loia::String> SoundTrackWriter::write_streaming(Sink &sink) {
     if (total_samples_ == 0) {
         LOGI() << "No audio to export";
-        return make_ret(Err::NO_AUDIO_TO_EXPORT);
+        return loia::Unexpected(loia::String("no audio to export"));
     }
 
     samples_t frames_written = 0;
@@ -492,7 +492,9 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
 
             float *buffer = sink.acquire(phase.silent);
             // The encoder ended early; the caller reports its outcome.
-            if (!buffer) return poll_cancellation() ? make_ret(Ret::Code::CANCEL) : make_ret(Err::ERROR_ENCODE);
+            if (!buffer)
+                return poll_cancellation() ? loia::Unexpected(loia::String("cancelled")) :
+                                             loia::Unexpected(loia::String("audio encoding failed"));
 
             if (!phase.silent || loia::is_same_v<Sink, SerialSink>) {
                 //! NOTE The mixer mixes additively and relies on the caller to zero the output buffer
@@ -507,17 +509,17 @@ Ret SoundTrackWriter::write_streaming(Sink &sink) {
                 source_->process(buffer, chunk, next);
             }
 
-            if (poll_cancellation()) return make_ret(Ret::Code::CANCEL);
+            if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));
             if (!sink.commit(chunk, phase.silent, frames_written + chunk)) {
-                return make_ret(Err::ERROR_ENCODE);
+                return loia::Unexpected(loia::String("audio encoding failed"));
             }
             frames_written += chunk;
         }
     }
 
     if (is_aborted_) {
-        return make_ret(Ret::Code::CANCEL);
+        return loia::Unexpected(loia::String("cancelled"));
     }
 
-    return muse::make_ok();
+    return {};
 }

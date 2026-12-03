@@ -1100,7 +1100,7 @@ TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
         const std::string marker = "damaged excerpt payload";
         bool replaced = false;
         for (const auto &entry : entries) {
-            const auto name = entry.file_path.to_std_string();
+            const std::string name(entry.file_path.data(), entry.file_path.size());
             if (!replaced && name.starts_with("Excerpts/") && name.ends_with(".mscx")) {
                 writer.add_file(name, corrupt ? muse::ByteArray(marker.data(), marker.size()) : muse::ByteArray());
                 replaced = true;

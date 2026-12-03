@@ -28,11 +28,12 @@
 #include "dom/mscore.h"
 #include "draw/internal/fontprovider.h"
 #include "draw/painter.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/style/styletypes.h"
 #include "engravingfontsprovider.h"
 #include "global/flatmap.h"
-#include "io/file.h"
+#include "io/buffer.h"
 #include "log.h"
 #include "smufl.h"
 #include "types/symnames.h"
@@ -54,9 +55,11 @@ struct EngravingFont::Metadata {
 // =============================================
 
 EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                             const std::string &family, const PathT &file_path, const PathT &metadata_path)
-    : EngravingFont(font_provider, engraving_fonts, name, family, std::make_shared<File>(file_path),
-                    std::make_shared<File>(metadata_path)) {}
+                             const std::string &family, loia::StrView file_path, loia::StrView metadata_path)
+    : EngravingFont(font_provider, engraving_fonts, name, family, std::shared_ptr<IODevice>{}, std::shared_ptr<IODevice>{}) {
+    font_path_ = file_path;
+    metadata_path_ = metadata_path;
+}
 
 EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
                              const std::string &family, std::shared_ptr<IODevice> font, std::shared_ptr<IODevice> metadata)
@@ -68,6 +71,8 @@ EngravingFont::EngravingFont(const EngravingFont &other) : font_provider_(other.
     symbols_ = other.symbols_;
     name_ = other.name_;
     family_ = other.family_;
+    font_path_ = other.font_path_;
+    metadata_path_ = other.metadata_path_;
     font_device_ = other.font_device_;
     metadata_device_ = other.metadata_device_;
 }
@@ -88,11 +93,19 @@ double EngravingFont::text_enclosure_thickness() { return text_enclosure_thickne
 // Load
 // =============================================
 
+static std::shared_ptr<IODevice> read_font_device(loia::StrView path) {
+    if (path.empty()) return {};
+    auto bytes = muse::io::file_system()->read_file(path);
+    if (!bytes) return {};
+    return std::make_shared<Buffer>(loia::move(*bytes));
+}
+
 void EngravingFont::ensure_load() {
     if (loaded_) {
         return;
     }
 
+    if (!font_device_) font_device_ = read_font_device(font_path_);
     const String family = String::from_std_string(family_);
     if (!font_device_ || -1 == font_provider()->add_symbol_font(family, font_device_)) {
         LOGE() << "fatal error: cannot load font: " << name_;
@@ -115,6 +128,7 @@ void EngravingFont::ensure_load() {
         compute_metrics(sym, code);
     }
 
+    if (!metadata_device_) metadata_device_ = read_font_device(metadata_path_);
     if (!metadata_device_ || !metadata_device_->open(IODevice::READ_ONLY)) {
         LOGE() << "Failed to open glyph metadata of " << name_;
         return;

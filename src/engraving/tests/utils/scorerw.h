@@ -40,8 +40,8 @@ struct ScoreRW {
     static void set_services(const EngravingServices *services);
     static const EngravingServices &services();
 
-    using ImportFunc = Err (*)(MasterScore *score, const muse::io::PathT &path);
-    using ExportFunc = Err (*)(Score *score, const muse::io::PathT &path);
+    using ImportFunc = Err (*)(MasterScore *score, loia::StrView path);
+    using ExportFunc = Err (*)(Score *score, loia::StrView path);
 
     static MasterScore *read_score(const String &path, bool is_absolute_path = false, ImportFunc import_func = nullptr);
     // Save names are file names, not paths: a relative name resolves into a private

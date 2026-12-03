@@ -22,12 +22,14 @@
 
 #include "figuredbass.h"
 
+#include <loia/string.h>
+
 #include "chord.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
-#include "io/file.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -40,7 +42,6 @@
 #include "style/textstyle.h"
 
 using namespace mu;
-using namespace muse::io;
 using namespace mu::engraving;
 
 namespace mu::engraving {
@@ -860,21 +861,21 @@ bool FiguredBassFont::read(XmlReader &e) {
 //    resets everything and reads the built-in config file if fileName is null or empty
 
 bool FiguredBass::read_config_file(const String &file_name) {
-    String path;
+    loia::String path;
 
     if (file_name.is_empty()) { // defaults to built-in xml
-        path = u":/fonts/fonts_figuredbass.xml";
+        path = ":/fonts/fonts_figuredbass.xml";
         g_fb_fonts.clear();
     } else {
-        path = file_name;
+        path = file_name.to_loia_string();
     }
 
-    File fi(path);
-    if (!fi.open(IODevice::READ_ONLY)) {
-        LOGE() << "Cannot open figured bass description: " << fi.file_path();
+    auto data = muse::io::file_system()->read_file(path);
+    if (!data) {
+        LOGE() << "Cannot open figured bass description: " << path << ": " << data.error().message;
         return false;
     }
-    XmlReader e(&fi);
+    XmlReader e(*data);
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             // String version = e.attribute(String("version"));

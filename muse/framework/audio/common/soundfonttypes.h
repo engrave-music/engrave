@@ -23,34 +23,46 @@
 
 #include <string>
 
+#include <loia/fs.h>
+#include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
 #include "global/flatmap.h"
-#include "global/io/path.h"
+#include "global/types/string.h"
 #include "midi/miditypes.h"
 
 namespace muse::audio::synth {
 using SoundFontUri = loia::String;
-using SoundFontPath = io::PathT;
+using SoundFontPath = loia::String;
 
-inline bool is_sound_font(const io::PathT &file_path) {
-    std::string ext = io::suffix(file_path);
-    return ext == "sf2" || ext == "sf3";
+inline bool is_sound_font(loia::StrView file_path) {
+    loia::StrView ext = loia::path::extension(file_path);
+    if (!ext.empty() && ext[0] == '.') {
+        ext = ext.substr(1);
+    }
+    if (ext.size() != 3) {
+        return false;
+    }
+    auto ascii_lower = [](char c) -> char { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; };
+    return ascii_lower(ext[0]) == 's' && ascii_lower(ext[1]) == 'f' && (ext[2] == '2' || ext[2] == '3');
 }
 
-inline SoundFontUri soundfont_uri_from_local_file(const io::PathT &path) {
-    std::string absolute_path = io::absolute_file_path(path).to_std_string();
-    for (char &c : absolute_path) {
-        if (c == '\\') c = '/';
+inline SoundFontUri soundfont_uri_from_local_file(loia::StrView path) {
+    loia::String absolute_path;
+    if (!path.empty()) {
+        if (auto abs = loia::fs::absolute(path)) {
+            absolute_path = loia::path::lexically_normal(*abs);
+        }
     }
 
     static constexpr char k_hex[] = "0123456789ABCDEF";
     loia::String encoded;
     encoded.reserve(7 + absolute_path.size());
     encoded.append("file://");
-    for (const char c : absolute_path) {
+    for (const char raw_c : absolute_path) {
+        const char c = (raw_c == '\\') ? '/' : raw_c;
         const bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' ||
                           c == '~' || c == '/';
         if (!safe) {
@@ -65,7 +77,7 @@ inline SoundFontUri soundfont_uri_from_local_file(const io::PathT &path) {
     return encoded;
 }
 
-inline io::PathT soundfont_uri_to_local_file(loia::StrView uri) {
+inline loia::String soundfont_uri_to_local_file(loia::StrView uri) {
     static constexpr loia::StrView k_file_scheme = "file://";
     if (uri.starts_with(k_file_scheme)) {
         uri = uri.substr(k_file_scheme.size());
@@ -76,7 +88,7 @@ inline io::PathT soundfont_uri_to_local_file(loia::StrView uri) {
         if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
         return -1;
     };
-    std::string decoded;
+    loia::String decoded;
     decoded.reserve(uri.size());
     for (loia::usize i = 0; i < uri.size(); ++i) {
         if (uri[i] == '%' && i + 2 < uri.size()) {
@@ -90,7 +102,7 @@ inline io::PathT soundfont_uri_to_local_file(loia::StrView uri) {
         }
         decoded.push_back(uri[i]);
     }
-    return io::PathT(decoded);
+    return decoded;
 }
 
 struct SoundFontPreset {

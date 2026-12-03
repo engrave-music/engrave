@@ -23,6 +23,7 @@
 #include "fluidtracksource.h"
 
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 
 #include "log.h"
@@ -114,7 +115,7 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
     }
     auto track = loia::make_box<synth::FluidTrack>(selected, config_, sink_, resources_);
     track->init(spec);
-    track->add_sound_fonts(loia::Span<const io::PathT>(&found->second.path, 1));
+    track->add_sound_fonts(loia::Span<const loia::String>(&found->second.path, 1));
     track->set_preset(found->second.preset);
 
     // Publish only a fully initialized synth. A throwing setup leaves the track uninitialized.

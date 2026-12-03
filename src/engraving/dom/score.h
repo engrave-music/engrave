@@ -37,13 +37,13 @@
 
 #include "../automation/automationtypes_fwd.h"
 #include "../editing/cmd.h"
+#include "../engravingerrors.h"
 #include "../engravingservices.h"
 #include "../rendering/layoutoptions.h"
 #include "../style/pagestyle.h"
 #include "../style/style.h"
 #include "../types/constants.h"
 #include "chordlist.h"
-#include "global/types/ret.h"
 #include "mscore.h"
 #include "normalization/normalize.h"
 #include "noteval.h"
@@ -688,7 +688,7 @@ public:
 
     Measure *first_trailing_measure(ChordRest **cr = nullptr);
 
-    muse::Ret sanity_check_local();
+    EngravingResult<void> sanity_check_local();
 
     bool check_keys();
 

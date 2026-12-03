@@ -19,6 +19,7 @@
 #include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/btree.h>
+#include <loia/expected.h>
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/hash.h>
@@ -36,6 +37,5 @@
 
 #include "global/log.h"
 #include "global/types/bytearray.h"
-#include "global/types/ret.h"
 #include "global/types/string.h"
 #endif

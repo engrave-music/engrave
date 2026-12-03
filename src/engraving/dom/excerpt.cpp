@@ -144,7 +144,7 @@ void Excerpt::update_file_name(size_t index) {
         index = muse::index_of(master_score_->excerpts(), this);
     }
 
-    const String escaped_name = muse::io::escape_file_name(name_).to_string();
+    const String escaped_name = escape_file_name(name_);
 
     if (index == muse::nidx) {
         file_name_ = escaped_name;

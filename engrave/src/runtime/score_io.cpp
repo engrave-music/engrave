@@ -5,6 +5,7 @@
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 
 #include "engine_context.h"
@@ -19,6 +20,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
+#include "engraving/engravingerrors.h"
 #include "engraving/engravingproject.h"
 #include "engraving/rw/inoutdata.h"
 #include "engraving/rw/write/writer.h"
@@ -50,8 +52,8 @@ protected:
     }
 };
 
-void check(const Ret &result) {
-    if (!result) throw std::runtime_error(result.to_string());
+void check(const engraving::EngravingResult<> &result) {
+    if (!result) throw std::runtime_error(result.error().message.c_str());
 }
 
 loia::String bytes(const ByteArray &data) { return loia::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
@@ -73,10 +75,9 @@ loia::Unexpected<engrave::Error> invalid_input(loia::String message) {
     return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, loia::move(message)});
 }
 
-loia::Unexpected<engrave::Error> load_error(const Ret &loaded) {
-    if (loaded.code() == static_cast<int>(engraving::Err::FILE_TOO_OLD))
-        return loia::Unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, loia::String(loaded.to_string())});
-    return invalid_input(loia::String(loaded.to_string()));
+loia::Unexpected<engrave::Error> load_error(const engraving::EngravingError &error) {
+    if (error.code == engraving::Err::FILE_TOO_OLD) return loia::Unexpected(engrave::Error{engrave::ErrorCode::UNSUPPORTED, error.message});
+    return invalid_input(error.message);
 }
 
 engrave::Result<void> check_zip(ZipReader &zip) {
@@ -184,13 +185,13 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         params.device = &buffer;
         params.mode = engraving::MscIoMode::ZIP;
         engraving::MscReader reader(params);
-        if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
+        if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
         if (!transaction_snapshot && !reader.image_file_names().empty())
             return invalid_input("Embedded score images are not yet supported by the native backend");
         engraving::rw::ReadInOutData inout;
         inout.transaction_snapshot = transaction_snapshot;
         const auto loaded = project->load_mscz(reader, &inout, false);
-        if (!loaded) return load_error(loaded);
+        if (!loaded) return load_error(loaded.error());
     } else if (format == "musicxml" || format == "xml" || format == "mxl") {
         XmlStreamReader scan(data);
         while (!scan.at_end()) {
@@ -217,12 +218,12 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
-    params.file_path = io::PathT(std::string(mscx_path.data(), mscx_path.size()));
+    params.file_path = loia::String(mscx_path);
     params.mode = engraving::MscIoMode::DIR;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
+    if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
     engraving::rw::ReadInOutData inout;
-    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
+    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded.error());
     finish_load(*project);
     return project;
 }
@@ -253,10 +254,10 @@ engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context,
     params.mode = engraving::MscIoMode::MEMORY;
     params.memory = &archive;
     engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(loia::String(opened.to_string()));
+    if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
     engraving::rw::ReadInOutData inout;
     inout.transaction_snapshot = true;
-    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded);
+    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded.error());
     finish_load(*project);
     return project;
 }

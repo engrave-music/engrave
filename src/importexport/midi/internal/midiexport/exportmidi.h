@@ -23,8 +23,9 @@
 #ifndef EXPORTMIDI_H
 #define EXPORTMIDI_H
 
+#include <loia/str_view.h>
+
 #include "../midishared/midifile.h"
-#include "io/path.h"
 
 namespace muse::mpe {
 struct ArticulationProfilesRepository;
@@ -35,13 +36,11 @@ struct Score;
 } // namespace mu::engraving
 
 namespace mu::iex::midi {
-using MidiPath = muse::io::PathT;
-
 struct ExportMidi {
     explicit ExportMidi(engraving::Score *s, const muse::mpe::ArticulationProfilesRepository *profiles = nullptr)
         : score_(s), profiles_(profiles) {}
 
-    bool write(const MidiPath &name, bool midi_expand_repeats, bool export_rp_ns);
+    bool write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns);
     bool write(MidiIODevice *device, bool midi_expand_repeats, bool export_rp_ns);
 
 private:

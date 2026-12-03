@@ -11,8 +11,11 @@
 #include <vector>
 
 #include <loia/atomic.h>
+#include <loia/expected.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
 
@@ -43,10 +46,7 @@
 #include "flat_playback_capture.h"
 #include "global/flatmap.h"
 #include "global/io/iodevice.h"
-#include "global/io/ioretcodes.h"
-#include "global/io/path.h"
 #include "global/io/streamfile.h"
-#include "global/types/ret.h"
 #include "global/types/string.h"
 #include "log.h"
 #include "mpe/internal/articulationprofilesrepository.h"
@@ -310,7 +310,7 @@ bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, 
         return fail("no SoundFont was given (one .sf2 or .sf3 file is needed)");
     }
     for (const loia::String &path : soundfont_paths) {
-        if (path.empty() || !synth::is_sound_font(io::PathT(to_std_string(path)))) {
+        if (path.empty() || !synth::is_sound_font(path)) {
             return fail(loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", path));
         }
     }
@@ -328,10 +328,10 @@ bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, 
     FlatMap<std::string, std::string> names;
     for (const loia::String &path : soundfont_paths) {
         const std::string path_std = to_std_string(path);
-        const auto parsed = synth::FluidSoundFontParser::parse_sound_font(io::PathT(path_std));
-        if (!parsed.ret) return fail(loia::format("failed to load SoundFont '{}'", path));
-        const auto [it, inserted] = names.emplace(parsed.val.name, path_std);
-        if (!inserted && it->second != path_std) return fail(loia::format("SoundFonts have the same resource name: {}", parsed.val.name));
+        const auto parsed = synth::FluidSoundFontParser::parse_sound_font(path);
+        if (!parsed) return fail(loia::format("failed to load SoundFont '{}'", path));
+        const auto [it, inserted] = names.emplace(parsed->name, path_std);
+        if (!inserted && it->second != path_std) return fail(loia::format("SoundFonts have the same resource name: {}", parsed->name));
     }
     return true;
 }
@@ -374,7 +374,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     const auto uris = [](const std::vector<std::string> &paths) {
         loia::Vec<synth::SoundFontUri> result;
         result.reserve(paths.size());
-        for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(io::PathT(path)));
+        for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(path));
         return result;
     };
     // load_sound_fonts replaces the repository and notifies AudioResources, which
@@ -395,7 +395,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     std::string default_id, default_uri;
     for (loia::usize index = 0; index < soundfont_paths_std.size(); ++index) {
         const std::string &path = soundfont_paths_std[index];
-        const synth::SoundFontUri uri = synth::soundfont_uri_from_local_file(io::PathT(path));
+        const synth::SoundFontUri uri = synth::soundfont_uri_from_local_file(path);
         const synth::SoundFontsMap &soundfonts = repository->sound_fonts();
         auto it = soundfonts.find(uri);
         if (it == soundfonts.end()) {
@@ -734,7 +734,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         params.aux_sends = {AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true}};
 
         const std::string name = track_name(master_score, track_id);
-        RetVal2<TrackId, TrackParams> added;
+        loia::Expected<void, loia::String> added;
         try {
             added = session->add_track(name, events, params);
         } catch (const engine::StoreLimit &limit) {
@@ -742,8 +742,8 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
             return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit.message)));
         }
         if (poll()) return abort_setup();
-        if (!added.ret) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.ret.to_string()));
+        if (!added) {
+            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.error()));
         }
     }
 
@@ -768,14 +768,8 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     loia::Optional<OfflineTimer> aux_timer(loia::in_place, OfflineTiming::current().aux);
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
-    RetVal2<TrackId, TrackParams> reverb = session->add_aux_track(::music::k_reverb_track_name, reverb_params);
-    if (!reverb.ret) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack(reverb) failed: {}", reverb.ret.to_string()));
-    }
-    RetVal2<TrackId, TrackParams> aux2 = session->add_aux_track(::music::k_aux_track_name, TrackParams());
-    if (!aux2.ret) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack(aux 2) failed: {}", aux2.ret.to_string()));
-    }
+    session->add_aux_track(::music::k_reverb_track_name, reverb_params);
+    session->add_aux_track(::music::k_aux_track_name, TrackParams());
 
     aux_timer.reset();
     if (poll()) return abort_setup();
@@ -868,7 +862,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     // The writer owns the render loop: it sets the source to PlayingOffline,
     // renders in 4096-frame chunks, encodes them (on its encoder thread when
     // async) and reports the completed frame count after each one.
-    Ret write_ret;
+    loia::Expected<void, loia::String> write_ret;
     std::exception_ptr write_error;
     try {
         const ScopedDenormalGuard::RenderModePin render_fp_pin(denormal_guard);
@@ -935,11 +929,10 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
                             loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
             }
         }
-        // SoundTrackWriter returns Err::ErrorEncode when an encoder could not
-        // be created or stopped accepting data, e.g. the destination is not
-        // writable, and the bare Ret has no context. Name the format and path
-        // instead of reporting the raw code.
-        const std::string detail = device.has_error() ? device.error_string() : write_ret.to_string();
+        // SoundTrackWriter fails when an encoder could not be created or
+        // stopped accepting data, e.g. the destination is not writable, and
+        // its message has no context. Name the format and path as well.
+        const loia::StrView detail = device.has_error() ? loia::StrView(device.error_string()) : loia::StrView(write_ret.error());
         return fail(device.has_error() ? AudioRenderResult::Failure::IO : AudioRenderResult::Failure::ENGINE_FAILURE,
                     loia::format("{} encoder failed ({}): '{}'", audio_format_name(render.format), detail, output_path));
     }

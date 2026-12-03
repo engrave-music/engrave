@@ -51,7 +51,7 @@ struct Stream {
     Stream &operator<<(loia::StrView);
 
     // Exact match for byte strings (std::string, loia::String): a StrView conversion would be
-    // ambiguous with the implicit std::string constructors of io::PathT and AsciiStringView.
+    // ambiguous with the implicit std::string constructor of AsciiStringView.
     template <class S>
         requires requires(const S &s) {
             { s.data() } -> loia::SameAs<const char *>;

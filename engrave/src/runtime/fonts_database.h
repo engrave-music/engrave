@@ -7,6 +7,7 @@
 #include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -72,7 +73,7 @@ struct RuntimeFontsDatabase {
         return database_->remove_substitutions(f1, substitute_names);
     }
 
-    int add_font(const FontDataKey &key, const muse::io::PathT &path) { return database_->add_font(key, path); }
+    int add_font(const FontDataKey &key, loia::StrView path) { return database_->add_font(key, path); }
 
     int add_font(const FontDataKey &key, std::shared_ptr<muse::io::IODevice> device) { return database_->add_font(key, device); }
 

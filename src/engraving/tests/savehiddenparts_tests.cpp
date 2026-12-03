@@ -117,7 +117,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         EXPECT_TRUE(reader.open());
 
         MasterScore *score = new MasterScore(ScoreRW::services());
-        score->set_file_path(PathT());
+        score->set_file_path({});
         EXPECT_TRUE(MscLoader().load_mscz(score, reader, nullptr, /*ignoreVersionError*/ true));
         score->do_layout();
 

@@ -25,7 +25,6 @@
 #include <string>
 #include <vector>
 
-#include "io/path.h"
 #include "types/bytearray.h"
 #include "types/string.h"
 

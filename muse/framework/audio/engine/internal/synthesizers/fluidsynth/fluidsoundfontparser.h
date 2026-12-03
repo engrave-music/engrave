@@ -23,12 +23,15 @@
 #ifndef MUSE_AUDIO_FLUIDSOUNDFONTPARSER_H
 #define MUSE_AUDIO_FLUIDSOUNDFONTPARSER_H
 
+#include <loia/expected.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+
 #include "audio/common/soundfonttypes.h"
-#include "global/types/retval.h"
 
 namespace muse::audio::synth {
 struct FluidSoundFontParser {
-    static RetVal<SoundFontMeta> parse_sound_font(const SoundFontPath &path);
+    static loia::Expected<SoundFontMeta, loia::String> parse_sound_font(loia::StrView path);
 };
 } // namespace muse::audio::synth
 

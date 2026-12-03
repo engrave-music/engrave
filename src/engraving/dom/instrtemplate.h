@@ -24,10 +24,10 @@
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/str_view.h>
 
 #include "clef.h"
 #include "instrument.h"
-#include "io/path.h"
 #include "mscore.h"
 #include "stringdata.h"
 
@@ -180,7 +180,7 @@ struct InstrumentCatalog {
 };
 
 InstrumentCatalog &instrument_catalog();
-extern bool load_instrument_templates(const muse::io::PathT &instr_templates_path);
+extern bool load_instrument_templates(loia::StrView instr_templates_path);
 extern const InstrumentTemplate *combined_template_search(const Instrument &instrument);
 extern InstrumentIndex search_template_index_for_track_name(const String &track_name);
 extern InstrumentIndex search_template_index_for_id(const String &id);

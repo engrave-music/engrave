@@ -22,19 +22,22 @@
 #ifndef MU_ENGRAVING_MSCIO_H
 #define MU_ENGRAVING_MSCIO_H
 
-#include <string>
 #include <vector>
 
-#include "io/path.h"
+#include <loia/fs.h>
+#include <loia/path.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+
 #include "types/bytearray.h"
 #include "types/string.h"
 
 namespace mu::engraving {
 //! NOTE The main format is MuseScore, is a zip archive with a specific structure
-static const std::string mscz = "mscz";
+inline constexpr loia::StrView mscz = "mscz";
 
 //! NOTE This is the automatically generated backup file.
-static const std::string mscz_backup = "mscz~";
+inline constexpr loia::StrView mscz_backup = "mscz~";
 
 //! NOTE Before MuseScore 4, MuseScore could save data in one xml file (excluding binary) with `.mscx` extension.
 //! Starting from MuseScore 4, only the score domain model store to the `.mscx` file,
@@ -43,14 +46,14 @@ static const std::string mscz_backup = "mscz~";
 //! as a zip container will be created (i.e. an unpacked zip container)
 //! We can select `.mscx` to open, in this case it is now expected that it is in a folder
 //! in which there are also other data, structured as in a zip container.
-static const std::string mscx = "mscx";
+inline constexpr loia::StrView mscx = "mscx";
 
 //! NOTE For testing purposes and some workflows of work with score, there is a need to store all data in one text file.
 //! Therefore, a new file type has been introduced for this.
 //! This is a XML file that stores all files from the ZIP container by concatenation (excluding binaries)
-static const std::string mscs = "mscs";
+inline constexpr loia::StrView mscs = "mscs";
 
-inline bool is_muse_score_file(const std::string &suffix) {
+inline bool is_muse_score_file(loia::StrView suffix) {
     return suffix == ::mu::engraving::mscz || suffix == ::mu::engraving::mscx || suffix == ::mu::engraving::mscs ||
            suffix == ::mu::engraving::mscz_backup;
 }
@@ -72,7 +75,7 @@ struct MscMemoryArchive {
     }
 };
 
-inline MscIoMode msc_io_mode_by_suffix(const std::string &suffix) {
+inline MscIoMode msc_io_mode_by_suffix(loia::StrView suffix) {
     if (suffix == ::mu::engraving::mscz || suffix == ::mu::engraving::mscz_backup) {
         return MscIoMode::ZIP;
     } else if (suffix == ::mu::engraving::mscx) {
@@ -83,24 +86,21 @@ inline MscIoMode msc_io_mode_by_suffix(const std::string &suffix) {
     return MscIoMode::UNKNOWN;
 }
 
-inline muse::io::PathT container_path(const muse::io::PathT &path) {
-    if (muse::io::suffix(path) == ::mu::engraving::mscx) {
-        return muse::io::absolute_dirpath(path);
+inline loia::String suffix_lower(loia::StrView path) {
+    const auto extension = loia::path::extension(path);
+    if (extension.empty()) return {};
+    loia::String suffix(extension.substr(1));
+    for (char &c : suffix) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
     }
-
-    return path;
+    return suffix;
 }
 
-inline muse::io::PathT main_file_path(const muse::io::PathT &path) {
-    if (is_muse_score_file(muse::io::suffix(path))) {
-        return path;
-    }
-
-    return path.appending_component(muse::io::filename(path)).appending_suffix(::mu::engraving::mscx);
-}
-
-inline muse::io::PathT main_file_name(const muse::io::PathT &path) {
-    return muse::io::filename(path, !is_muse_score_file(muse::io::suffix(path))).appending_suffix(::mu::engraving::mscx);
+inline loia::String container_path(loia::StrView path) {
+    if (suffix_lower(path) != mscx) return loia::String(path);
+    const auto absolute = loia::fs::absolute(path);
+    if (!absolute) return {};
+    return loia::String(loia::path::parent(loia::path::lexically_normal(*absolute)));
 }
 } // namespace mu::engraving
 

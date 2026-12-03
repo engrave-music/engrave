@@ -28,6 +28,7 @@
 #include <loia/unique_fn.h>
 
 #include "audio/common/soundfonttypes.h"
+#include "global/types/bytearray.h"
 
 namespace muse::audio::synth {
 struct SoundFontRepository {

@@ -122,7 +122,7 @@ namespace {
 
 const muse::ZipReader::FileInfo *find_zip_entry(loia::Span<const muse::ZipReader::FileInfo> entries, loia::StrView name) {
     for (const auto &entry : entries) {
-        if (loia::StrView(entry.file_path.to_std_string()) == name) {
+        if (loia::StrView(entry.file_path) == name) {
             return &entry;
         }
     }
@@ -168,7 +168,7 @@ ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
 
         loia::Vec<loia::String> excerpt_names;
         for (const auto &entry : file_infos) {
-            const loia::String path(entry.file_path.to_std_string());
+            const loia::String &path = entry.file_path;
             if (path.starts_with("Excerpts/") && (path.ends_with(".mscx") || path.ends_with(".MSCX"))) {
                 const auto slash = path.find('/', 9);
                 if (slash) {
@@ -180,7 +180,7 @@ ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes) {
             }
         }
         for (const auto &entry : file_infos) {
-            const loia::String path(entry.file_path.to_std_string());
+            const loia::String &path = entry.file_path;
             if (path.starts_with("Excerpts/") && path.ends_with("/audiosettings.json")) {
                 loia::String name = path.substr(9, path.size() - 9 - 18);
                 if (!name.empty() && loia::find(excerpt_names.begin(), excerpt_names.end(), name) == excerpt_names.end()) {

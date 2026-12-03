@@ -27,7 +27,7 @@
 #include <loia/variant.h>
 
 #include "../types/types.h"
-#include "types/ret.h"
+#include "engraving/engravingerrors.h"
 #include "xmlreader.h"
 
 namespace mu::engraving {
@@ -59,7 +59,7 @@ struct ReadInOutData;
 struct Reader {
     explicit Reader(int format_version) : format_version_(format_version) {}
 
-    muse::Ret read_score_file(Score *score, XmlReader &xml, ReadInOutData *out);
+    EngravingResult<void> read_score_file(Score *score, XmlReader &xml, ReadInOutData *out);
 
     using Supported =
         loia::Variant<loia::Monostate, Accidental *, ChordRest *, Harmony *, Spanner *, StaffTypeChange *, Symbol *, Text *, Tuplet *>;

@@ -31,7 +31,6 @@
 
 #include "../dsp/audiomathutils.h"
 #include "../offlinecancellation.h"
-#include "audio/common/audioerrors.h"
 #include "global/io/iodevice.h"
 #include "log.h"
 
@@ -189,5 +188,8 @@ size_t FlacEncoder::encode(const samples_t samples_per_channel, const float *inp
     return static_cast<size_t>(samples_per_channel) * channels;
 }
 
-Ret FlacEncoder::end() { return flac_->stream.finish() ? make_ok() : make_ret(Err::ERROR_ENCODE, "FLAC finalization failed"); }
+loia::Expected<void, loia::String> FlacEncoder::end() {
+    if (!flac_->stream.finish()) return loia::Unexpected(loia::String("FLAC finalization failed"));
+    return {};
+}
 } // namespace muse::audio::encode

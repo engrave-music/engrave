@@ -59,7 +59,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
                 muse::ZipReader zip(&buffer);
                 loia::HashMap<std::string, std::string> result;
                 for (const auto &entry : zip.file_info_list()) {
-                    const auto name = entry.file_path.to_std_string();
+                    const std::string name(entry.file_path.data(), entry.file_path.size());
                     const auto data = zip.file_data(name);
                     if (!result.emplace(name, std::string(data.const_char(), data.size())).second)
                         throw std::runtime_error("Duplicate ZIP entry: " + name);

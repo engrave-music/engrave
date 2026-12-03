@@ -23,15 +23,16 @@
 #pragma once
 
 #include <loia/atomic.h>
+#include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "../offlinerendersession.h"
 #include "audio/common/audiotypes.h"
 #include "audioencoder.h"
-#include "global/types/ret.h"
 
 namespace muse::io {
 struct IODevice;
@@ -54,7 +55,7 @@ struct SoundTrackWriter {
         loia::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
-    Ret write();
+    loia::Expected<void, loia::String> write();
     void abort();
 
 
@@ -63,9 +64,9 @@ private:
     struct AsyncEncoder;
 
     template <class Sink>
-    Ret write_streaming(Sink &);
+    loia::Expected<void, loia::String> write_streaming(Sink &);
     // Empty when no encoder thread could start.
-    loia::Optional<Ret> write_async();
+    loia::Optional<loia::Expected<void, loia::String>> write_async();
     bool make_encoder(encode::AudioEncoder &) const;
     // Creates and begins the calling thread's encoder; leaves it empty on failure or cancellation.
     void create_encoder();

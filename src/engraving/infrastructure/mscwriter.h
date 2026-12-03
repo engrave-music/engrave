@@ -24,10 +24,9 @@
 
 #include <loia/variant.h>
 
+#include "engraving/engravingerrors.h"
 #include "io/iodevice.h"
-#include "io/path.h"
 #include "mscio.h"
-#include "types/ret.h"
 #include "types/string.h"
 
 namespace muse {
@@ -40,7 +39,7 @@ struct MscWriter {
 
     struct Params {
         muse::io::IODevice *device = nullptr;
-        muse::io::PathT file_path;
+        loia::String file_path;
         muse::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
         bool compress = true;
@@ -54,7 +53,7 @@ struct MscWriter {
     void set_params(const Params &params);
     const Params &params() const;
 
-    muse::Ret open();
+    EngravingResult<void> open();
     void close();
     bool is_opened() const;
     bool has_error() const;
@@ -73,7 +72,7 @@ private:
         explicit ZipFileWriter(bool compress) : compress_(compress) {}
 
         ~ZipFileWriter();
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
@@ -86,19 +85,19 @@ private:
     };
 
     struct DirWriter {
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
         bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
     private:
-        muse::io::PathT root_path_;
+        loia::String root_path_;
         bool has_error_ = false;
     };
 
     struct XmlFileWriter {
         ~XmlFileWriter();
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
@@ -111,7 +110,7 @@ private:
     struct MemoryWriter {
         explicit MemoryWriter(MscMemoryArchive *archive) : archive_(archive) {}
 
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool has_error() const;
@@ -133,8 +132,8 @@ private:
         template <typename T, typename... Args>
         explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
 
-        muse::Ret open(muse::io::IODevice *device, const muse::io::PathT &file_path) {
-            return loia::visit([&](auto &backend) -> muse::Ret { return backend.open(device, file_path); }, implementation);
+        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+            return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
         void close() {

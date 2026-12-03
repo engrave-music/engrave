@@ -21,14 +21,12 @@
  */
 #include "mscwriter.h"
 
+#include <algorithm>
 #include <exception>
 #include <vector>
 
-#include "containers.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "io/buffer.h"
-#include "io/dir.h"
-#include "io/file.h"
-#include "io/fileinfo.h"
 #include "io/writebudget.h"
 #include "log.h"
 #include "serialization/textstream.h"
@@ -58,7 +56,7 @@ void MscWriter::set_params(const Params &params) {
 
 const MscWriter::Params &MscWriter::params() const { return params_; }
 
-Ret MscWriter::open() { return writer()->open(params_.device, params_.file_path); }
+EngravingResult<void> MscWriter::open() { return writer()->open(params_.device, params_.file_path); }
 
 void MscWriter::close() {
     if (writer_) {
@@ -121,7 +119,7 @@ String MscWriter::main_file_name() const {
         return name;
     }
 
-    String complete_base_name = FileInfo(params_.file_path).complete_base_name();
+    String complete_base_name = String::from_utf8(loia::path::stem(params_.file_path));
     if (complete_base_name.is_empty()) {
         return name;
     }
@@ -195,20 +193,20 @@ void MscWriter::Meta::add_file(const String &file) {
 
 MscWriter::ZipFileWriter::~ZipFileWriter() { delete zip_; }
 
-Ret MscWriter::ZipFileWriter::open(io::IODevice *device, const PathT &) {
-    IF_ASSERT_FAILED(device) { return make_ret(Ret::Code::INTERNAL_ERROR); }
+EngravingResult<void> MscWriter::ZipFileWriter::open(io::IODevice *device, loia::StrView) {
+    IF_ASSERT_FAILED(device) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
     device_ = device;
 
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return make_ret(device_->error(), device_->error_string());
+            return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string())));
         }
     }
 
     zip_ = new ZipWriter(device_, compress_ ? ZipWriter::Compression::DEFLATE : ZipWriter::Compression::STORE);
 
-    return true;
+    return {};
 }
 
 void MscWriter::ZipFileWriter::close() {
@@ -237,60 +235,48 @@ bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, const Byte
     return true;
 }
 
-Ret MscWriter::DirWriter::open(io::IODevice *device, const muse::io::PathT &file_path) {
+EngravingResult<void> MscWriter::DirWriter::open(io::IODevice *device, loia::StrView file_path) {
     IF_ASSERT_FAILED(!device) {
         has_error_ = true;
-        return make_ret(Ret::Code::INTERNAL_ERROR);
+        return loia::Unexpected(make_error(Err::UNKNOWN_ERROR));
     }
 
-    if (file_path.empty()) {
-        LOGE() << "file path is empty";
+    auto root = container_path(file_path);
+    if (root.empty()) {
         has_error_ = true;
-        return false;
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, file_path));
     }
 
-    root_path_ = container_path(file_path);
-
-    Dir dir(root_path_);
-    Ret ret = dir.remove_recursively();
-    if (!ret) {
-        LOGE() << "failed clear dir: " << dir.absolute_path();
+    auto *fs = muse::io::file_system();
+    if (auto removed = fs->remove(root); !removed) {
         has_error_ = true;
-        return ret;
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::move(removed.error().message)));
     }
-
-    ret = dir.mkpath(dir.absolute_path());
-    if (!ret) {
-        LOGE() << "failed make path: " << dir.absolute_path();
+    if (auto created = fs->make_path(root); !created) {
         has_error_ = true;
-        return ret;
+        return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::move(created.error().message)));
     }
-
-    return true;
+    root_path_ = loia::move(root);
+    return {};
 }
 
 void MscWriter::DirWriter::close() {
     // noop
 }
 
-bool MscWriter::DirWriter::is_opened() const { return FileInfo::exists(root_path_); }
+bool MscWriter::DirWriter::is_opened() const { return !root_path_.empty() && muse::io::file_system()->exists(root_path_); }
 
 bool MscWriter::DirWriter::has_error() const { return has_error_; }
 
 bool MscWriter::DirWriter::add_file_data(const String &file_name, const ByteArray &data) {
-    muse::io::PathT file_path = root_path_ + "/" + file_name;
-
-    Dir file_dir(FileInfo(file_path).absolute_path());
-    if (!file_dir.exists()) {
-        if (!file_dir.mkpath(file_dir.absolute_path())) {
-            LOGE() << "failed make path: " << file_dir.absolute_path();
-            has_error_ = true;
-            return false;
-        }
+    const auto file_path = root_path_ + "/" + file_name.to_loia_string();
+    auto *fs = muse::io::file_system();
+    if (!fs->make_path(loia::path::parent(file_path))) {
+        LOGE() << "failed make path for " << file_path;
+        has_error_ = true;
+        return false;
     }
-
-    const Ret ret = File::write_file(file_path, data);
-    if (!ret) {
+    if (!fs->write_file(file_path, {data.const_data(), data.size()})) {
         LOGE() << "failed to write file: " << file_path;
         has_error_ = true;
         return false;
@@ -301,14 +287,14 @@ bool MscWriter::DirWriter::add_file_data(const String &file_name, const ByteArra
 
 MscWriter::XmlFileWriter::~XmlFileWriter() { delete stream_; }
 
-Ret MscWriter::XmlFileWriter::open(io::IODevice *device, const PathT &) {
-    IF_ASSERT_FAILED(device) { return make_ret(Ret::Code::INTERNAL_ERROR); }
+EngravingResult<void> MscWriter::XmlFileWriter::open(io::IODevice *device, loia::StrView) {
+    IF_ASSERT_FAILED(device) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
     device_ = device;
 
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return make_ret(device_->error(), device_->error_string());
+            return loia::Unexpected(make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string())));
         }
     }
 
@@ -318,7 +304,7 @@ Ret MscWriter::XmlFileWriter::open(io::IODevice *device, const PathT &) {
     *stream_ << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
     *stream_ << "<files>\n";
 
-    return true;
+    return {};
 }
 
 void MscWriter::XmlFileWriter::close() {
@@ -338,9 +324,8 @@ bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, const Byte
         return false;
     }
 
-    static const std::vector<String> supported_exts = {u"mscx", u"json", u"mss"};
-    String ext = FileInfo::suffix(file_name);
-    if (!muse::contains(supported_exts, ext)) {
+    const auto ext = suffix_lower(file_name.to_loia_string());
+    if (ext != "mscx" && ext != "json" && ext != "mss") {
         MUSE_NOT_SUPPORTED << file_name;
         return true; // not error
     }
@@ -355,11 +340,11 @@ bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, const Byte
     return true;
 }
 
-Ret MscWriter::MemoryWriter::open(io::IODevice *, const PathT &) {
-    IF_ASSERT_FAILED(archive_) { return make_ret(Ret::Code::INTERNAL_ERROR); }
+EngravingResult<void> MscWriter::MemoryWriter::open(io::IODevice *, loia::StrView) {
+    IF_ASSERT_FAILED(archive_) { return loia::Unexpected(make_error(Err::UNKNOWN_ERROR)); }
     archive_->entries.clear();
     opened_ = true;
-    return true;
+    return {};
 }
 
 void MscWriter::MemoryWriter::close() { opened_ = false; }

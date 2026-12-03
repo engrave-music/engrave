@@ -31,8 +31,8 @@
 #include <climits>
 
 #include <loia/algo.h>
+#include <loia/fmt.h>
 
-#include "audio/common/audioerrors.h"
 #include "global/io/iodevice.h"
 #include "log.h"
 
@@ -104,9 +104,10 @@ size_t OggEncoder::encode(const samples_t samples_per_channel, const float *inpu
     return code == OPE_OK ? static_cast<size_t>(n) : 0;
 }
 
-muse::Ret OggEncoder::end() {
-    IF_ASSERT_FAILED(opus_encoder_) { return make_ret(Err::ERROR_ENCODE, "Opus encoder is not initialized"); }
+loia::Expected<void, loia::String> OggEncoder::end() {
+    IF_ASSERT_FAILED(opus_encoder_) { return loia::Unexpected(loia::String("Opus encoder is not initialized")); }
 
     const int code = ope_encoder_drain(opus_encoder_);
-    return code == OPE_OK ? muse::make_ok() : make_ret(Err::ERROR_ENCODE, "Opus finalization failed: " + std::to_string(code));
+    if (code != OPE_OK) return loia::Unexpected(loia::format("Opus finalization failed: {}", code));
+    return {};
 }

@@ -52,9 +52,9 @@ EngravingProject::~EngravingProject() { delete master_score_; }
 
 void EngravingProject::init(const MStyle &style) { master_score_ = new MasterScore(services_, style, weak_from_this()); }
 
-const muse::io::PathT &EngravingProject::file_path() const { return master_score_->file_path(); }
+const loia::String &EngravingProject::file_path() const { return master_score_->file_path(); }
 
-void EngravingProject::set_file_path(const muse::io::PathT &path) { master_score_->set_file_path(path); }
+void EngravingProject::set_file_path(loia::StrView path) { master_score_->set_file_path(path); }
 
 String EngravingProject::app_version() const { return master_score_->mscore_version(); }
 
@@ -64,7 +64,7 @@ bool EngravingProject::read_only() const { return master_score_->read_only(); }
 
 void EngravingProject::set_master_score(MasterScore *score) { master_score_ = score; }
 
-Ret EngravingProject::setup_master_score(bool force_mode) {
+EngravingResult<void> EngravingProject::setup_master_score(bool force_mode) {
 
     master_score_->update_padding_tables();
     for (Score *s : master_score_->score_list()) {
@@ -76,15 +76,15 @@ Ret EngravingProject::setup_master_score(bool force_mode) {
     master_score_->update();
     master_score_->init_automation();
 
-    Ret ret = check_corrupted();
+    EngravingResult<void> ret = check_corrupted();
     is_corrupted_upon_loading_ = !ret;
 
-    return force_mode ? muse::make_ok() : ret;
+    return force_mode ? EngravingResult<void>{} : ret;
 }
 
 MasterScore *EngravingProject::master_score() const { return master_score_; }
 
-Ret EngravingProject::load_mscz(const MscReader &msc, rw::ReadInOutData *data, bool ignore_version_error) {
+EngravingResult<void> EngravingProject::load_mscz(const MscReader &msc, rw::ReadInOutData *data, bool ignore_version_error) {
 
     master_score_->cmd_state().clear_error();
 
@@ -100,4 +100,4 @@ bool EngravingProject::write_mscz(MscWriter &writer, const write::WriteContext *
 
 bool EngravingProject::is_corrupted_upon_loading() const { return is_corrupted_upon_loading_; }
 
-Ret EngravingProject::check_corrupted() const { return master_score_->sanity_check(); }
+EngravingResult<void> EngravingProject::check_corrupted() const { return master_score_->sanity_check(); }

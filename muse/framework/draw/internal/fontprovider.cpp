@@ -28,7 +28,7 @@
 using namespace muse;
 using namespace muse::draw;
 
-int FontProvider::add_symbol_font(const muse::String &family, const io::PathT &path) {
+int FontProvider::add_symbol_font(const muse::String &family, loia::StrView path) {
     return database_.add_font(FontDataKey(Font::FontFamily(family)), path);
 }
 

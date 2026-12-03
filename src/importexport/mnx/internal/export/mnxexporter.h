@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/expected.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -32,7 +33,6 @@
 
 #include "engraving/types/types.h"
 #include "model/mnx_model.h"
-#include "types/ret.h"
 
 namespace mu::engraving {
 struct Chord;
@@ -68,7 +68,7 @@ struct MnxExporter {
         root_.mnx.version = model::schema_version;
     }
 
-    muse::Ret export_mnx();
+    loia::Expected<void, loia::String> export_mnx();
 
     // The exported document; model::write_document serializes it.
     const model::Root &document() const { return root_; }

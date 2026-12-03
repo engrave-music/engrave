@@ -23,6 +23,7 @@
 #include "fluidsoundfontparser.h"
 
 #include <fluidsynth.h>
+#include <loia/path.h>
 #include <loia/utility.h>
 
 #include "sfloader/fluid_defsfont.h"
@@ -31,7 +32,7 @@
 using namespace muse;
 using namespace muse::audio::synth;
 
-RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath &path) {
+loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_font(loia::StrView path) {
     fluid_settings_t *settings = nullptr;
     fluid_sfloader_t *loader = nullptr;
     fluid_sfont_t *sfont = nullptr;
@@ -50,24 +51,26 @@ RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath
 
     settings = new_fluid_settings();
     if (!settings) {
-        return make_ret(Ret::Code::UNKNOWN_ERROR);
+        return loia::Unexpected(loia::String("failed to create FluidSynth settings"));
     }
 
     fluid_settings_setint(settings, "synth.dynamic-sample-loading", 1);
 
     loader = new_fluid_defsfloader(settings);
     if (!loader) {
-        return make_ret(Ret::Code::UNKNOWN_ERROR);
+        return loia::Unexpected(loia::String("failed to create FluidSynth SoundFont loader"));
     }
 
-    sfont = fluid_defsfloader_load(loader, path.c_str());
+    loia::String path_str(path);
+    sfont = fluid_defsfloader_load(loader, path_str.c_str());
     if (!sfont) {
-        return make_ret(Ret::Code::UNKNOWN_ERROR);
+        return loia::Unexpected(loia::String("failed to load SoundFont"));
     }
 
     SoundFontMeta meta;
-    meta.name = io::complete_basename(path).to_std_string();
-    meta.path = path;
+    const loia::StrView stem = loia::path::stem(path);
+    meta.name.assign(stem.data(), stem.size());
+    meta.path = loia::move(path_str);
 
     fluid_defsfont_sfont_iteration_start(sfont);
 
@@ -83,5 +86,5 @@ RetVal<SoundFontMeta> FluidSoundFontParser::parse_sound_font(const SoundFontPath
         meta.presets.emplace_back(loia::move(preset));
     }
 
-    return RetVal<SoundFontMeta>::make_ok(meta);
+    return meta;
 }

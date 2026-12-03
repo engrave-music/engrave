@@ -34,7 +34,6 @@
 #include "draw/types/fontstypes.h"
 #include "fonts_database.h"
 #include "fonts_engine_proxy.h"
-#include "global/io/path.h"
 
 namespace music {
 namespace {

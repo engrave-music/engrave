@@ -5741,13 +5741,13 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
     ImageStoreItem *file_second = nullptr;
     {
         Image file_image(master.first_measure());
-        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file1.c_str())));
+        ASSERT_TRUE(file_image.load_from_file(file1));
         file_first = file_image.store_item();
         ASSERT_NE(file_first, nullptr);
         EXPECT_TRUE(file_first->is_used(&master));
         EXPECT_EQ(file_image.image_size(), muse::SizeF(41, 23));
 
-        ASSERT_TRUE(file_image.load_from_file(muse::io::PathT(file2.c_str())));
+        ASSERT_TRUE(file_image.load_from_file(file2));
         file_second = file_image.store_item();
         ASSERT_NE(file_second, nullptr);
         ASSERT_NE(file_second, file_first);
@@ -5760,7 +5760,7 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
         EXPECT_NEAR(laid_out_bbox.height(), 29.0, 1e-9);
         const std::string previous_store_path = file_image.store_path();
 
-        EXPECT_FALSE(file_image.load_from_file(muse::io::PathT(missing_file.c_str())));
+        EXPECT_FALSE(file_image.load_from_file(missing_file));
         EXPECT_EQ(file_image.store_item(), file_second);
         EXPECT_EQ(file_image.store_path(), previous_store_path);
         EXPECT_TRUE(file_second->is_used(&master));

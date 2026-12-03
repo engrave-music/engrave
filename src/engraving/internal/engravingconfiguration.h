@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engraving/types/types.h"
-#include "io/path.h"
 
 namespace mu::engraving {
 struct EngravingConfiguration {
@@ -33,8 +34,8 @@ struct EngravingConfiguration {
 
     void init();
 
-    muse::io::PathT default_style_file_path() const;
-    muse::io::PathT part_style_file_path() const;
+    loia::String default_style_file_path() const;
+    loia::String part_style_file_path() const;
 
     SizeF default_page_size() const;
 

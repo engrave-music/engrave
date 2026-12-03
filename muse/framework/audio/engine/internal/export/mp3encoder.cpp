@@ -30,7 +30,8 @@
 #include "lame.h"
 #endif
 
-#include "audio/common/audioerrors.h"
+#include <loia/fmt.h>
+
 #include "global/io/iodevice.h"
 #include "log.h"
 
@@ -102,11 +103,11 @@ size_t Mp3Encoder::encode(const samples_t samples_per_channel, const float *inpu
     return samples_per_channel;
 }
 
-muse::Ret Mp3Encoder::end() {
+loia::Expected<void, loia::String> Mp3Encoder::end() {
     const int encoded_bytes = lame_encode_flush(handler_->flags, output_buffer_.data(), static_cast<int>(output_buffer_.size()));
-    if (encoded_bytes < 0) return make_ret(Err::ERROR_ENCODE, "MP3 finalization failed: " + std::to_string(encoded_bytes));
+    if (encoded_bytes < 0) return loia::Unexpected(loia::format("MP3 finalization failed: {}", encoded_bytes));
     if (encoded_bytes > 0 &&
         dst_device_->write(output_buffer_.data(), static_cast<size_t>(encoded_bytes)) != static_cast<size_t>(encoded_bytes))
-        return make_ret(Err::ERROR_ENCODE, "MP3 finalization write failed");
-    return muse::make_ok();
+        return loia::Unexpected(loia::String("MP3 finalization write failed"));
+    return {};
 }

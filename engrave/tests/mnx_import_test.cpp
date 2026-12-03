@@ -149,7 +149,7 @@ TEST(MnxExport, SchemaAndCoreRoundtrip) {
         ASSERT_FALSE(music::json_at(before, "notes").empty());
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         const auto result = exporter.export_mnx();
-        ASSERT_TRUE(result) << result.to_string();
+        ASSERT_TRUE(result) << result.error().c_str();
         const loia::String bytes = mu::iex::mnxio::model::write_document(exporter.document());
         // The written document must read back and pass the semantic rules.
         const auto reloaded = mu::iex::mnxio::model::load_document(bytes);

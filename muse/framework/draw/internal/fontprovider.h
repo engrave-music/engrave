@@ -23,12 +23,13 @@
 
 #include <memory>
 
+#include <loia/str_view.h>
+
 #include "draw/types/font.h"
 #include "draw/types/geometry.h"
 #include "engrave/src/runtime/fonts_database.h"
 #include "engrave/src/runtime/fonts_engine_proxy.h"
 #include "global/io/iodevice.h"
-#include "global/io/path.h"
 #include "global/types/string.h"
 
 namespace muse::draw {
@@ -41,7 +42,7 @@ private:
 public:
     FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
 
-    int add_symbol_font(const String &family, const io::PathT &path);
+    int add_symbol_font(const String &family, loia::StrView path);
     int add_symbol_font(const String &family, std::shared_ptr<io::IODevice> device);
 
     double line_spacing(const Font &f) const;

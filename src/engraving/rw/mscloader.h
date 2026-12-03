@@ -23,7 +23,7 @@
 #pragma once
 
 #include "../infrastructure/mscreader.h"
-#include "global/types/ret.h"
+#include "engraving/engravingerrors.h"
 
 namespace mu::engraving::rw {
 struct ReadInOutData;
@@ -36,10 +36,10 @@ struct XmlReader;
 struct MscLoader {
     MscLoader() = default;
 
-    muse::Ret load_mscz(MasterScore *score, const MscReader &msc_reader, rw::ReadInOutData *out, bool ignore_version_error);
+    EngravingResult<void> load_mscz(MasterScore *score, const MscReader &msc_reader, rw::ReadInOutData *out, bool ignore_version_error);
 
 private:
     friend struct MasterScore;
-    muse::Ret read_master_score(MasterScore *score, XmlReader &, bool ignore_version_error, rw::ReadInOutData *out = nullptr);
+    EngravingResult<void> read_master_score(MasterScore *score, XmlReader &, bool ignore_version_error, rw::ReadInOutData *out = nullptr);
 };
 } // namespace mu::engraving

@@ -21,9 +21,11 @@
  */
 #include "fontsdatabase.h"
 
+#include <loia/io_error.h>
 #include <loia/utility.h>
 
-#include "global/io/file.h"
+#include "engrave/src/runtime/resource_filesystem.h"
+#include "global/io/buffer.h"
 #include "log.h"
 
 using namespace muse;
@@ -79,7 +81,19 @@ const FontDataKey &FontsDatabase::default_font(Font::Type type) const {
     return it->second;
 }
 
-int FontsDatabase::add_font(const FontDataKey &key, const io::PathT &path) { return add_font(key, std::make_shared<io::File>(path)); }
+int FontsDatabase::add_font(const FontDataKey &key, loia::StrView path) {
+    io::NativeFileSystem *fs = io::file_system();
+    if (!fs) {
+        LOGE() << "no file system for font: " << key.family().id();
+        return -1;
+    }
+    loia::IoResult<ByteArray> data = fs->read_file(path);
+    if (!data) {
+        LOGE() << "failed open font: " << key.family().id();
+        return -1;
+    }
+    return add_font(key, std::make_shared<io::Buffer>(loia::move(*data)));
+}
 
 int FontsDatabase::add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device) {
     if (!device) {

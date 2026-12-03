@@ -41,8 +41,9 @@ muse::FlatMap<std::string, std::string> mscz_files(loia::Span<const loia::u8> by
     muse::FlatMap<std::string, std::string> files;
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
-        const muse::ByteArray file = zip.file_data(info.file_path.to_std_string());
-        files.emplace(info.file_path.to_std_string(), std::string(reinterpret_cast<const char *>(file.const_data()), file.size()));
+        const std::string name(info.file_path.data(), info.file_path.size());
+        const muse::ByteArray file = zip.file_data(name);
+        files.emplace(name, std::string(reinterpret_cast<const char *>(file.const_data()), file.size()));
     }
     return files;
 }

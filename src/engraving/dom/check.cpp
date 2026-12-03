@@ -107,30 +107,30 @@ void Score::check_score() {
 ///    Check that voices > 1 contains less than measure duration
 //---------------------------------------------------------
 
-Ret MasterScore::sanity_check() {
-    std::string accumulated_errors;
+EngravingResult<void> MasterScore::sanity_check() {
+    loia::String accumulated_errors;
 
     for (Score *score : score_list()) {
-        Ret ret = score->sanity_check_local();
+        EngravingResult<void> ret = score->sanity_check_local();
         if (ret) {
             // everything is fine in this part, let's continue
             continue;
         }
 
         if (!accumulated_errors.empty()) {
-            accumulated_errors += "\n";
+            accumulated_errors.push_back('\n');
         }
 
-        accumulated_errors += ret.text();
+        accumulated_errors.append(ret.error().message);
     }
 
     if (accumulated_errors.empty()) {
-        return muse::make_ok();
+        return {};
     }
-    return Ret(static_cast<int>(Err::FILE_CORRUPTED), accumulated_errors);
+    return make_error(Err::FILE_CORRUPTED, loia::move(accumulated_errors));
 }
 
-Ret Score::sanity_check_local() {
+EngravingResult<void> Score::sanity_check_local() {
 
     StringList errors;
     int m_number = 1;
@@ -242,10 +242,10 @@ Ret Score::sanity_check_local() {
     }
 
     if (errors.empty()) {
-        return muse::make_ok();
+        return {};
     }
 
-    return Ret(static_cast<int>(Err::FILE_CORRUPTED), errors.join(u"\n").to_std_string());
+    return make_error(Err::FILE_CORRUPTED, errors.join(u"\n"));
 }
 
 //---------------------------------------------------------

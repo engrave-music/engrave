@@ -30,6 +30,7 @@
 
 #include <loia/hash_map.h>
 
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "global/io/buffer.h"
 #include "global/serialization/textstream.h"
 #include "log.h"
@@ -198,22 +199,22 @@ bool ScoreComp::save_compare_mime_data(muse::ByteArray mime_data, const muse::St
 
 bool ScoreComp::compare_files(const String &full_path1, const String &full_path2) {
 
-    RetVal<ByteArray> rv1 = muse::io::file_system()->read_file(full_path1);
-    if (!rv1.ret) {
-        LOGE() << "Failed to read: " << full_path1 << ", err: " << rv1.ret.to_string();
+    const auto rv1 = muse::io::file_system()->read_file(full_path1.to_loia_string());
+    if (!rv1) {
+        LOGE() << "Failed to read: " << full_path1 << ", err: " << rv1.error().message;
         return false;
     }
 
-    RetVal<ByteArray> rv2 = muse::io::file_system()->read_file(full_path2);
-    if (!rv2.ret) {
-        LOGE() << "Failed to read: " << full_path2 << ", err: " << rv2.ret.to_string();
+    const auto rv2 = muse::io::file_system()->read_file(full_path2.to_loia_string());
+    if (!rv2) {
+        LOGE() << "Failed to read: " << full_path2 << ", err: " << rv2.error().message;
         return false;
     }
 
     // Excerpt cloning now visits source only; output allocation must not define
     // the spelling of newly minted identities in a notation comparison.
-    const auto canonical1 = canonical_ids(rv1.val);
-    const auto canonical2 = canonical_ids(rv2.val);
+    const auto canonical1 = canonical_ids(*rv1);
+    const auto canonical2 = canonical_ids(*rv2);
     const std::vector<std::string_view> lines1 = split_lines(canonical1);
     const std::vector<std::string_view> lines2 = split_lines(canonical2);
     if (lines1 == lines2) {

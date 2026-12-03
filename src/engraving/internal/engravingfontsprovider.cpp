@@ -22,8 +22,9 @@
 
 #include "engravingfontsprovider.h"
 
+#include <loia/path.h>
+
 #include "global/stringutils.h"
-#include "io/file.h"
 #include "log.h"
 
 using namespace mu;
@@ -35,17 +36,17 @@ void EngravingFontsProvider::deinit() {
     fallback_.font = nullptr;
 }
 
-void EngravingFontsProvider::add_internal_font(const std::string &name, const std::string &family, const muse::io::PathT &file_path) {
-    muse::io::PathT base_path = muse::io::dirpath(file_path);
-    muse::io::PathT metadata_path = base_path + "/metadata.json";
+void EngravingFontsProvider::add_internal_font(const std::string &name, const std::string &family, loia::StrView file_path) {
+    const loia::String metadata_path = loia::path::join(loia::path::parent(file_path), "metadata.json");
     std::shared_ptr<EngravingFont> f = std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path);
     symbol_fonts_.push_back(f);
     fallback_.font = nullptr;
 }
 
-void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, const muse::io::PathT &file_path,
-                                               const muse::io::PathT &metadata_path) {
-    add_external_font(name, family, std::make_shared<muse::io::File>(file_path), std::make_shared<muse::io::File>(metadata_path));
+void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, loia::StrView file_path,
+                                               loia::StrView metadata_path) {
+    external_symbol_fonts_.emplace(muse::strings::to_lower(name),
+                                   std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
 }
 
 void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, std::shared_ptr<muse::io::IODevice> font,

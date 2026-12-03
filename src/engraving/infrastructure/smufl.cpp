@@ -27,7 +27,7 @@
 #include <loia/json.h>
 
 #include "dom/mscore.h"
-#include "io/file.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "log.h"
 #include "types/string.h"
 #include "types/symnames.h"
@@ -59,15 +59,13 @@ bool Smufl::init() { return load_glyph_names_json(); }
 
 bool Smufl::load_glyph_names_json() {
     s_sym_id_codes.fill({});
-    File file(":/fonts/smufl/glyphnames.json");
-    if (!file.open(IODevice::READ_ONLY)) {
+    const auto bytes = muse::io::file_system()->read_file(":/fonts/smufl/glyphnames.json");
+    if (!bytes) {
         LOGE() << "could not open glyph names JSON file.";
         return false;
     }
 
-    const auto bytes = file.read_all();
-    file.close();
-    const loia::StrView source(bytes.const_char(), bytes.size());
+    const loia::StrView source(bytes->const_char(), bytes->size());
     const auto glyph_names = loia::parse_json(source, {.sort_keys = true});
     if (!glyph_names) {
         LOGE() << "JSON parse error in glyph names file: " << loia::format_json_error(glyph_names.error(), source).view();

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/time.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
@@ -9,7 +11,6 @@
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
 #include "fx/reverb/reverbprocessor.h"
-#include "global/types/retval.h"
 #include "nodes/fluidtracksource.h"
 #include "nodes/offlinecontrol.h"
 #include "nodes/offlinesignal.h"
@@ -33,8 +34,8 @@ struct OfflineRenderSession {
     ~OfflineRenderSession();
     OfflineRenderSession(const OfflineRenderSession &) = delete;
     OfflineRenderSession &operator=(const OfflineRenderSession &) = delete;
-    RetVal2<TrackId, TrackParams> add_track(const std::string &, const mpe::TrackEvents &, const TrackParams &);
-    RetVal2<TrackId, TrackParams> add_aux_track(const std::string &, const TrackParams &);
+    loia::Expected<void, loia::String> add_track(const std::string &, const mpe::TrackEvents &, const TrackParams &);
+    void add_aux_track(const std::string &, const TrackParams &);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Throw with N published tracks plus a fully constructed unpublished track.
     static thread_local int fail_after_tracks;
@@ -96,7 +97,6 @@ private:
     bool has_aux2_ = false;
     OfflineControl session_master_, outer_master_;
     OfflineSignal session_signal_, outer_signal_;
-    TrackId last_id_ = ::muse::audio::master_track_id;
     WorkerPool *pool_ = nullptr;
     std::size_t threads_ = 1;
     loia::Optional<std::size_t> granted_workers_;

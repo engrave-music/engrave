@@ -42,11 +42,16 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/path.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/types.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
 #include "containers.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
@@ -132,11 +137,10 @@
 #include "global/realfn.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipwriter.h"
+#include "global/types/datetime.h"
 #include "global/types/textscan.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "io/buffer.h"
-#include "io/file.h"
-#include "io/fileinfo.h"
 #include "io/iodevice.h"
 #include "log.h"
 #include "realfn.h"
@@ -8497,7 +8501,8 @@ bool save_xml(Score *score, const String &name, const MusicXmlConfiguration &con
     }
     buf.close();
 
-    return File::write_file(name, buf.data());
+    const ByteArray &bytes = buf.data();
+    return file_system()->write_file(name.to_loia_string(), loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
 }
 
 //---------------------------------------------------------
@@ -8567,12 +8572,13 @@ bool save_mxl(Score *score, const String &name, const MusicXmlConfiguration &con
     auto out_buf = Buffer::opened(IODevice::WRITE_ONLY);
     muse::ZipWriter zip(&out_buf);
 
-    FileInfo fi(name);
-    String fn = fi.complete_base_name() + u".xml";
+    const loia::String path = name.to_loia_string();
+    String fn = String::from_utf8(loia::path::stem(path)) + u".xml";
     write_mxl_archive(score, zip, fn, configuration);
     zip.close();
 
-    return File::write_file(name, out_buf.data());
+    const ByteArray &bytes = out_buf.data();
+    return file_system()->write_file(path, loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
 }
 
 double ExportMusicXml::get_tenths_from_inches(double inches) const { return inches * ::mu::engraving::inch / millimeters_ * tenths_; }

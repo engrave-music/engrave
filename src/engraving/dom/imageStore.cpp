@@ -22,14 +22,14 @@
 
 #include "imageStore.h"
 
+#include <loia/path.h>
+
 #include "image.h"
-#include "io/path.h"
 #include "log.h"
 #include "score.h"
 
 using namespace mu;
 using namespace muse;
-using namespace muse::io;
 
 namespace mu::engraving {
 namespace {
@@ -114,20 +114,20 @@ ImageStore::~ImageStore() {
 //---------------------------------------------------------
 
 ImageStoreItem *ImageStore::get_image(std::string name) const {
-    name = muse::io::complete_basename(name).to_std_string();
-    if (name.size() != 32) {
+    const loia::StrView stem = loia::path::stem(name);
+    if (stem.size() != 32) {
         return nullptr;
     }
     ByteArray hash(16);
     for (int i = 0; i < 16; ++i) {
-        hash[i] = to_int(name.at(i * 2)) * 16 + to_int(name.at(i * 2 + 1));
+        hash[i] = to_int(stem[i * 2]) * 16 + to_int(stem[i * 2 + 1]);
     }
     for (ImageStoreItem *item : items_) {
         if (item->hash() == hash) {
             return item;
         }
     }
-    LOGW() << "image not found: " << name;
+    LOGW() << "image not found: " << stem;
     return nullptr;
 }
 
@@ -160,7 +160,17 @@ ImageStoreItem *ImageStore::add(const std::string &name, const ByteArray &ba) {
             return item;
         }
     }
-    ImageStoreItem *item = new ImageStoreItem(muse::io::suffix(name));
+    loia::StrView ext = loia::path::extension(name);
+    if (!ext.empty() && ext[0] == '.') {
+        ext = ext.substr(1);
+    }
+    std::string ext_lower(ext.data(), ext.size());
+    for (char &c : ext_lower) {
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    ImageStoreItem *item = new ImageStoreItem(ext_lower);
     item->set(ba, hash);
     items_.push_back(item);
     return item;

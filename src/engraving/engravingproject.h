@@ -23,9 +23,11 @@
 
 #include <memory>
 
+#include <loia/str_view.h>
+#include <loia/string.h>
+
+#include "engravingerrors.h"
 #include "engravingservices.h"
-#include "global/io/path.h"
-#include "global/types/ret.h"
 #include "infrastructure/mscreader.h"
 #include "infrastructure/mscwriter.h"
 #include "types/types.h"
@@ -59,8 +61,8 @@ struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
     static std::shared_ptr<EngravingProject> create(const EngravingServices &services);
     static std::shared_ptr<EngravingProject> create(const MStyle &style, const EngravingServices &services);
 
-    const muse::io::PathT &file_path() const;
-    void set_file_path(const muse::io::PathT &path);
+    const loia::String &file_path() const;
+    void set_file_path(loia::StrView path);
 
     String app_version() const;
     int msc_version() const;
@@ -69,13 +71,13 @@ struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
 
     MasterScore *master_score() const;
     void set_master_score(MasterScore *score);
-    muse::Ret setup_master_score(bool force_mode);
+    EngravingResult<void> setup_master_score(bool force_mode);
 
-    muse::Ret load_mscz(const MscReader &msc, rw::ReadInOutData *data, bool ignore_version_error);
+    EngravingResult<void> load_mscz(const MscReader &msc, rw::ReadInOutData *data, bool ignore_version_error);
     bool write_mscz(MscWriter &writer, const write::WriteContext *ctx = nullptr);
 
     bool is_corrupted_upon_loading() const;
-    muse::Ret check_corrupted() const;
+    EngravingResult<void> check_corrupted() const;
 
 private:
     friend struct MasterScore;

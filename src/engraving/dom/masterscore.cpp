@@ -25,6 +25,9 @@
 #include <exception>
 #include <stdexcept>
 
+#include <loia/path.h>
+#include <loia/utility.h>
+
 #include "automation/internal/scoreautomationcontroller.h"
 #include "barline.h"
 #include "clef.h"
@@ -110,11 +113,11 @@ MasterScore::~MasterScore() {
     muse::delete_all(excerpts_);
 }
 
-const muse::io::PathT &MasterScore::file_path() const { return file_path_; }
+const loia::String &MasterScore::file_path() const { return file_path_; }
 
-void MasterScore::set_file_path(const muse::io::PathT &path) { file_path_ = path; }
+void MasterScore::set_file_path(loia::StrView path) { file_path_ = path; }
 
-String MasterScore::name() const { return String::from_utf8(muse::io::filename(file_path_, false).c_str()); }
+String MasterScore::name() const { return String::from_utf8(loia::path::stem(file_path_)); }
 
 AutomationDataConstPtr MasterScore::automation_data() const { return automation_controller_->automation_data(); }
 
@@ -275,7 +278,7 @@ MasterScore *MasterScore::clone() {
     MasterScore *score = new MasterScore(services(), style(), project_);
 
     XmlReader r(score_data);
-    MscLoader().read_master_score(score, r, true);
+    loia::ignore = MscLoader().read_master_score(score, r, true);
 
     score->do_layout();
     score->init_automation();

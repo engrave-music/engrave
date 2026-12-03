@@ -29,7 +29,6 @@
 #include <loia/sync.h>
 #include <loia/utility.h>
 
-#include "audio/common/audioerrors.h"
 #include "audio/common/audiotypes.h"
 #include "audio/engine/audioresources.h"
 #include "audio/engine/internal/offlinecancellation.h"
@@ -37,8 +36,6 @@
 #include "audio/engine/internal/playbackcapture.h"
 #include "log.h"
 #include "sfcachedloader.h"
-
-#undef NO_ERROR
 
 using namespace muse;
 using namespace muse::midi;
@@ -130,7 +127,7 @@ void muse::audio::synth::initialize_fluid_globals() {
     });
 }
 
-Ret FluidTrack::init(const OutputSpec &spec) {
+void FluidTrack::init(const OutputSpec &spec) {
     initialize_fluid_globals();
     output_spec_ = spec;
 
@@ -158,7 +155,6 @@ Ret FluidTrack::init(const OutputSpec &spec) {
     create_fluid_instance();
 
     LOGD() << "synth inited\n";
-    return true;
 }
 
 void FluidTrack::create_fluid_instance() {
@@ -301,9 +297,9 @@ void FluidTrack::set_output_spec(const OutputSpec &spec) {
     }
 
     create_fluid_instance();
-    loia::Vec<io::PathT> paths;
+    loia::Vec<loia::String> paths;
     paths.reserve(sfont_paths_.size());
-    for (const io::PathT &path : sfont_paths_) {
+    for (const loia::String &path : sfont_paths_) {
         paths.push_back(path);
     }
     add_sound_fonts(paths);
@@ -313,12 +309,12 @@ void FluidTrack::set_output_spec(const OutputSpec &spec) {
     }
 }
 
-Ret FluidTrack::add_sound_fonts(const loia::Span<const io::PathT> sfonts) {
+bool FluidTrack::add_sound_fonts(const loia::Span<const loia::String> sfonts) {
     OfflineTimer timer(OfflineTiming::current().fonts);
-    IF_ASSERT_FAILED(fluid_->synth) { return make_ret(Err::SYNTH_NOT_INITED); }
+    IF_ASSERT_FAILED(fluid_->synth) { return false; }
 
     bool ok = true;
-    for (const io::PathT &sfont : sfonts) {
+    for (const loia::String &sfont : sfonts) {
         if (fluid_synth_sfload(fluid_->synth, sfont.c_str(), 0) == FLUID_FAILED) {
             LOGE() << "failed load soundfont: " << sfont;
             ok = false;
@@ -329,7 +325,7 @@ Ret FluidTrack::add_sound_fonts(const loia::Span<const io::PathT> sfonts) {
         sfont_paths_.insert(sfont);
     }
 
-    return ok ? make_ret(Err::NO_ERROR) : make_ret(Err::SOUND_FONT_FAILED_LOAD);
+    return ok;
 }
 
 void FluidTrack::set_preset(const loia::Optional<midi::Program> &preset) { preset_ = preset; }

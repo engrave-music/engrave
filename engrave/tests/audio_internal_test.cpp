@@ -19,6 +19,7 @@
 #include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/env.h>
+#include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/math.h>
@@ -42,7 +43,6 @@
 #include <gtest/gtest.h>
 #include <loia/btree.h>
 
-#include "audio/common/audioerrors.h"
 #include "audio/engine/internal/audioengineconfiguration.h"
 #include "audio/engine/internal/export/audioencoder.h"
 #include "audio/engine/internal/nodes/fluidtracksource.h"
@@ -188,9 +188,9 @@ struct FailingFinalizer final {
         return fail_encode_ ? 0 : static_cast<size_t>(samples);
     }
 
-    muse::Ret end() {
+    loia::Expected<void, loia::String> end() {
         ++ended_;
-        return muse::audio::make_ret(muse::audio::Err::ERROR_ENCODE, "injected finalization failure");
+        return loia::Unexpected(loia::String("injected finalization failure"));
     }
 
 private:
@@ -215,9 +215,9 @@ struct CancellingEncoder final {
         return samples;
     }
 
-    muse::Ret end() {
+    loia::Expected<void, loia::String> end() {
         if (final_) inject();
-        return muse::make_ok();
+        return {};
     }
 private:
     void inject() {
@@ -503,9 +503,10 @@ TEST(AudioInternal, CancellationGranularityAndRecovery) {
             return n;
         }
 
-        muse::Ret end() {
+        loia::Expected<void, loia::String> end() {
             armed = true;
-            return device.write(bytes.data(), bytes.size()) ? muse::make_ok() : muse::Ret(false);
+            if (!device.write(bytes.data(), bytes.size())) return loia::Unexpected(loia::String("short write"));
+            return {};
         }
     };
 
@@ -633,7 +634,7 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
                 // armed after the failure would now initialize; a disarmed one cannot reload.
                 const auto default_id = config.default_audio_input_params().resource_meta.id;
                 AudioResources::SoundFontResource font;
-                font.path = io::PathT(music::test::g_soundfonts.front().c_str());
+                font.path = music::test::g_soundfonts.front();
                 resources.resources.insert_or_assign(default_id, std::move(font));
                 node.apply_input_params({});
                 if (node.initialized()) return 2;
@@ -1485,14 +1486,14 @@ TEST(AudioInternal, LookedUpProfileFailureRemainsCachedAfterRepair) {
     const auto second = resources.bundle();
     EXPECT_FALSE(second.default_profile(muse::mpe::ArticulationFamily::STRINGS));
     // The repaired file really is readable; only the default-family cache retains null.
-    EXPECT_TRUE(resources.repository.load_profile(muse::io::PathT(":/mpe/resources/general_strings_articulations_profile.json")));
+    EXPECT_TRUE(resources.repository.load_profile(":/mpe/resources/general_strings_articulations_profile.json"));
 }
 
 TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed) {
     using namespace muse::mpe;
     ProfileResourceFixture resources;
     const auto path = engrave::fs::join(resources.root, "assets/mpe/resources/general_strings_articulations_profile.json");
-    const muse::io::PathT resource(":/mpe/resources/general_strings_articulations_profile.json");
+    constexpr loia::StrView resource = ":/mpe/resources/general_strings_articulations_profile.json";
     constexpr loia::StrView broken = "{";
     ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(broken.data(), broken.size()))));
     EXPECT_FALSE(resources.repository.load_profile(resource));
@@ -1525,7 +1526,6 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     using namespace muse::mpe;
     ProfileResourceFixture resources;
     const auto path = engrave::fs::join(resources.root, "saved.json");
-    const muse::io::PathT output(path.c_str());
     ArticulationPatternSegment segment;
     segment.arrangement_pattern = {7000, -1200};
     segment.pitch_pattern.pitch_offset_map.emplace(0, -50);
@@ -1534,7 +1534,7 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     auto profile = resources.repository.create_new();
     profile->supported_families = {ArticulationFamily::STRINGS};
     profile->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
-    resources.repository.save_profile(output, profile);
+    resources.repository.save_profile(path, profile);
 
     const auto saved = engrave::fs::read_file_string(path);
     ASSERT_TRUE(saved) << saved.error().message.c_str();
@@ -1577,7 +1577,7 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
 }
 )");
 
-    const auto reloaded = resources.repository.load_profile(output);
+    const auto reloaded = resources.repository.load_profile(path);
     ASSERT_TRUE(reloaded);
     EXPECT_EQ(reloaded->supported_families, (std::vector{ArticulationFamily::STRINGS}));
     const auto &pattern = reloaded->pattern(ArticulationType::STACCATO);
@@ -1608,7 +1608,7 @@ TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
         }]}
     })";
     ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(json.data(), json.size()))));
-    const auto profile = resources.repository.load_profile(muse::io::PathT(":/mpe/resources/general_strings_articulations_profile.json"));
+    const auto profile = resources.repository.load_profile(":/mpe/resources/general_strings_articulations_profile.json");
     ASSERT_TRUE(profile);
     const auto &pattern = profile->pattern_ptr(ArticulationType::STACCATO);
     ASSERT_TRUE(pattern);
@@ -2183,13 +2183,12 @@ struct RecordingEncoder final {
         return samples;
     }
 
-    muse::Ret end() {
+    loia::Expected<void, loia::String> end() {
         note();
         ++record_.ended;
         if (record_.end_throws) throw std::logic_error("end threw");
-        if (record_.mode == EncoderRecord::Mode::END_FAILS)
-            return muse::audio::make_ret(muse::audio::Err::ERROR_ENCODE, "injected end failure");
-        return muse::make_ok();
+        if (record_.mode == EncoderRecord::Mode::END_FAILS) return loia::Unexpected(loia::String("injected end failure"));
+        return {};
     }
 private:
     void note() { record_.threads.insert(loia::this_thread::id()); }

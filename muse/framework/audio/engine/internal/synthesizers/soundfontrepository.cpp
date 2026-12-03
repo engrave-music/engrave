@@ -21,6 +21,12 @@
  */
 #include "soundfontrepository.h"
 
+#include <cstdio>
+
+#include <loia/expected.h>
+#include <loia/path.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 
 #include "fluidsynth/fluidsoundfontparser.h"
@@ -62,32 +68,35 @@ void SoundFontRepository::add_sound_font(const SoundFontUri &uri) {
     });
 }
 
-static io::PathT file_name_from_uri(const SoundFontUri &uri) {
-    io::PathT path = soundfont_uri_to_local_file(uri);
-    return io::filename(path);
+static loia::String file_name_from_uri(const SoundFontUri &uri) {
+    loia::String path = soundfont_uri_to_local_file(uri);
+    return loia::String(loia::path::filename(path));
 }
 
 void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const ByteArray &data) {
 
     LOGI() << "try add sound font uri: " << uri.c_str() << ", size: " << data.size();
 
-    const io::PathT file_name = file_name_from_uri(uri);
+    const loia::String file_name = file_name_from_uri(uri);
 
     {
-        FILE *file = fopen(file_name.c_str(), "wb");
+        FILE *file = std::fopen(file_name.c_str(), "wb");
         IF_ASSERT_FAILED(file) { return; }
-        size_t wsize = fwrite(data.const_char(), sizeof(char), data.size(), file);
-        IF_ASSERT_FAILED(wsize == data.size()) { return; }
-        fclose(file);
+        size_t wsize = std::fwrite(data.const_char(), sizeof(char), data.size(), file);
+        IF_ASSERT_FAILED(wsize == data.size()) {
+            std::fclose(file);
+            return;
+        }
+        std::fclose(file);
     }
 
-    RetVal<SoundFontMeta> meta = FluidSoundFontParser::parse_sound_font(file_name);
+    loia::Expected<SoundFontMeta, loia::String> meta = FluidSoundFontParser::parse_sound_font(file_name);
 
-    if (meta.ret) {
-        sound_fonts_.insert_or_assign(uri, loia::move(meta.val));
+    if (meta) {
+        sound_fonts_.insert_or_assign(uri, loia::move(*meta));
         LOGI() << "added sound font, uri: " << uri.c_str();
     } else {
-        LOGE() << "Failed parse SoundFont presets for " << file_name << ": " << meta.ret.to_string();
+        LOGE() << "Failed parse SoundFont presets for " << file_name << ": " << meta.error();
     }
 
     notify_sound_fonts_changed();
@@ -106,14 +115,14 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         }
     }
 
-    auto parse_and_add = [this, on_finished](const SoundFontUri &uri, const SoundFontPath &path) {
-        RetVal<SoundFontMeta> meta = FluidSoundFontParser::parse_sound_font(path);
+    auto parse_and_add = [this, on_finished](const SoundFontUri &uri, loia::StrView path) {
+        loia::Expected<SoundFontMeta, loia::String> meta = FluidSoundFontParser::parse_sound_font(path);
 
-        if (meta.ret) {
-            sound_fonts_.insert_or_assign(uri, loia::move(meta.val));
+        if (meta) {
+            sound_fonts_.insert_or_assign(uri, loia::move(*meta));
             LOGI() << "added sound font, uri: " << uri.c_str();
         } else {
-            LOGE() << "Failed parse SoundFont presets for " << path << ": " << meta.ret.to_string();
+            LOGE() << "Failed parse SoundFont presets for " << path << ": " << meta.error();
         }
 
         if (on_finished) {

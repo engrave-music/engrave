@@ -22,14 +22,15 @@
 
 #include "headerfooterlayout.h"
 
+#include <loia/fs.h>
+#include <loia/path.h>
+
 #include "dom/factory.h"
 #include "dom/masterscore.h"
 #include "dom/mscore.h"
 #include "dom/page.h"
 #include "dom/text.h"
-#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/io/path.h"
 #include "global/types/datetime.h"
 #include "layoutdatastore.h"
 #include "tlayout.h"
@@ -297,19 +298,22 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         [[fallthrough]];
                     case 'I': new_fragments.back().text += page->score()->meta_tag(u"partName"); break;
                     case 'f':
-                        new_fragments.back().text += muse::io::filename(page->score()->master_score()->file_path(), false).to_string();
+                        new_fragments.back().text += String::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
                         break;
-                    case 'F':
-                        new_fragments.back().text += muse::io::absolute_path(page->score()->master_score()->file_path()).to_string();
-                        break;
+                    case 'F': {
+                        const loia::String &fp = page->score()->master_score()->file_path();
+                        if (!fp.empty()) {
+                            auto abs = loia::fs::absolute(fp);
+                            const loia::String normalized = loia::path::lexically_normal(abs ? loia::StrView(*abs) : loia::StrView(fp));
+                            new_fragments.back().text += String::from_utf8(loia::path::parent(normalized));
+                        }
+                    } break;
                     case 'd': new_fragments.back().text += muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE); break;
                     case 'D': {
                         String creation_date = page->score()->meta_tag(u"creationDate");
                         if (creation_date.is_empty()) {
-                            new_fragments.back().text += muse::io::file_system()
-                                                             ->birth_time(page->score()->master_score()->file_path())
-                                                             .date()
-                                                             .to_string(muse::DateFormat::ISO_DATE);
+                            // Keep creation date unset for deterministic cross-platform header/footer rendering.
+                            new_fragments.back().text += muse::Date().to_string(muse::DateFormat::ISO_DATE);
                         } else {
                             new_fragments.back().text +=
                                 muse::Date::from_string_iso_format(creation_date).to_string(muse::DateFormat::ISO_DATE);

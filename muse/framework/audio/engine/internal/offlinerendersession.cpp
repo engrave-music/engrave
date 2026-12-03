@@ -6,7 +6,6 @@
 #include <loia/algo.h>
 #include <loia/utility.h>
 
-#include "audio/common/audioerrors.h"
 #include "log.h"
 #include "offlinecancellation.h"
 #include "offlinetiming.h"
@@ -69,15 +68,14 @@ void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
     track.sends = params.aux_sends;
 }
 
-RetVal2<TrackId, TrackParams> OfflineRenderSession::add_track(const std::string &, const mpe::TrackEvents &events,
-                                                              const TrackParams &params) {
-    using Result = RetVal2<TrackId, TrackParams>;
+loia::Expected<void, loia::String> OfflineRenderSession::add_track(const std::string &, const mpe::TrackEvents &events,
+                                                                   const TrackParams &params) {
     Track track;
     const MidiEventSink sink = sink_ ? MidiEventSink(sink_) : loia::nullopt;
     track.source = loia::make_box<FluidTrackSource>(resources_, config_, spec_, sink, events);
     (*track.source)->set_output_spec(spec_);
     (*track.source)->apply_input_params(params.source);
-    if (!(*track.source)->initialized()) return Result::make_ret(make_ret(Err::INVALID_SYNTH));
+    if (!(*track.source)->initialized()) return loia::Unexpected(loia::String("invalid synth"));
     (*track.source)->set_mode(ProcessMode::IDLE);
     initialize(track, params);
     (*track.source)->seek(TimePosition::zero(spec_.sample_rate));
@@ -85,17 +83,16 @@ RetVal2<TrackId, TrackParams> OfflineRenderSession::add_track(const std::string 
     if (fail_after_tracks == static_cast<int>(tracks_.size())) throw std::bad_alloc();
 #endif
     tracks_.push_back(loia::move(track));
-    return Result::make_ok(++last_id_, params);
+    return {};
 }
 
-RetVal2<TrackId, TrackParams> OfflineRenderSession::add_aux_track(const std::string &, const TrackParams &params) {
+void OfflineRenderSession::add_aux_track(const std::string &, const TrackParams &params) {
     if (!has_reverb_) {
         initialize(reverb_, params);
         has_reverb_ = true;
     } else {
         has_aux2_ = true;
     }
-    return RetVal2<TrackId, TrackParams>::make_ok(++last_id_, params);
 }
 
 void OfflineRenderSession::reset_sources() {

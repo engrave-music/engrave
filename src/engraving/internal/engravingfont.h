@@ -23,6 +23,7 @@
 #include <memory>
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
 
 #include "draw/types/font.h"
 #include "draw/types/geometry.h"
@@ -32,7 +33,6 @@
 #include "infrastructure/shape.h"
 #include "infrastructure/smufl.h"
 #include "io/iodevice.h"
-#include "io/path.h"
 #include "style/sid.h"
 #include "types/symid.h"
 
@@ -50,7 +50,7 @@ using EngravingFontPtr = std::shared_ptr<EngravingFont>;
 struct EngravingFont {
 
     EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                  const std::string &family, const muse::io::PathT &file_path, const muse::io::PathT &metadata_path);
+                  const std::string &family, loia::StrView file_path, loia::StrView metadata_path);
     EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
                   const std::string &family, std::shared_ptr<muse::io::IODevice> font, std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFont(const EngravingFont &other);
@@ -136,6 +136,8 @@ private:
 
     std::string name_;
     std::string family_;
+    loia::String font_path_;
+    loia::String metadata_path_;
     std::shared_ptr<muse::io::IODevice> font_device_;
     std::shared_ptr<muse::io::IODevice> metadata_device_;
 

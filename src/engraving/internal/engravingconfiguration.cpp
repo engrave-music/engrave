@@ -35,9 +35,9 @@ EngravingConfiguration::EngravingConfiguration() = default;
 
 void EngravingConfiguration::init() {}
 
-muse::io::PathT EngravingConfiguration::default_style_file_path() const { return muse::io::PathT(); }
+loia::String EngravingConfiguration::default_style_file_path() const { return {}; }
 
-muse::io::PathT EngravingConfiguration::part_style_file_path() const { return muse::io::PathT(); }
+loia::String EngravingConfiguration::part_style_file_path() const { return {}; }
 
 static bool default_page_size_is_letter() {
     // try PAPERSIZE environment variable

@@ -40,7 +40,7 @@
 #include "engraving/dom/slur.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/types/fraction.h"
-#include "io/file.h"
+#include "io/iodevice.h"
 
 namespace mu::engraving {
 struct PalmMute;
