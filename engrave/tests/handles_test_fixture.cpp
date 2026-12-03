@@ -290,7 +290,7 @@ std::string source_native(Score &score) {
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::rw::WriteInOutData inout(&score);
     inout.ctx.set_inline_style(true);
-    EXPECT_TRUE(mu::engraving::rw::RWRegister::writer()->write_score(&score, &buffer, &inout));
+    EXPECT_TRUE(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
     return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
 }
 

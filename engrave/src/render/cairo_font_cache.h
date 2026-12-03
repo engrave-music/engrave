@@ -17,7 +17,7 @@ struct CairoFontCache {
     CairoFontCache &operator=(const CairoFontCache &) = delete;
 
 private:
-    friend struct CairoPainter;
+    friend struct Painter;
     struct Impl;
     loia::Box<Impl> impl_;
 };

@@ -25,8 +25,9 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"
-#include "rw/rwregister.h"
+#include "rw/reader.h"
 #include "score.h"
+#include "types/constants.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -80,7 +81,7 @@ PropertyValue Text::get_property(Pid id) const {
 
 String Text::read_xml_text(XmlReader &xml, Score *score) {
     Text t(score->dummy());
-    rw::RWRegister::reader()->read_item(&t, xml);
+    rw::Reader(Constants::msc_version).read_item(&t, xml);
     return t.xml_text();
 }
 

@@ -22,34 +22,47 @@
 
 #pragma once
 
-#include <stack>
+#include <cstddef>
+#include <string>
+#include <vector>
 
-#include "engrave/src/render/cairo_painter.h"
+#include <loia/box.h>
+
 #include "global/types/string.h"
+#include "types/brush.h"
 #include "types/color.h"
 #include "types/drawtypes.h"
 #include "types/font.h"
 #include "types/geometry.h"
+#include "types/painterpath.h"
 #include "types/pen.h"
 #include "types/pixmap.h"
+#include "types/transform.h"
+
+struct _cairo;
+typedef struct _cairo cairo_t;
 
 namespace muse::draw {
-struct Painter {
-    Painter(CairoPainterPtr provider, const std::string &name);
+struct CairoFontCache;
 
+struct Painter {
+    // Ownership of context stays with the caller; both context and fonts must
+    // outlive this Painter. device_dpi is the logical DPI of the Cairo target
+    // (1200 for MuseScore engraving coordinates).
+    Painter(cairo_t *context, CairoFontCache &fonts, double device_dpi = 1200.0);
     ~Painter();
 
-    CairoPainterPtr provider() const;
-    void set_provider(const CairoPainterPtr &p, bool reinit = true);
+    Painter(const Painter &) = delete;
+    Painter &operator=(const Painter &) = delete;
+
+    cairo_t *cairo_context() const;
 
     bool is_active() const;
     bool end_draw();
 
-    //! NOTE These are methods for debugging and automated testing.
     void begin_object(const std::string &name);
     void end_object();
 
-    // state
     void set_antialiasing(bool arg);
     void set_composition_mode(CompositionMode mode);
 
@@ -81,7 +94,6 @@ struct Painter {
 
     double device_logical_dpi() const;
 
-    // drawing
     void fill_path(const PainterPath &path, const Brush &brush);
     void draw_path(const PainterPath &path);
     void stroke_path(const PainterPath &path, const Pen &pen);
@@ -132,30 +144,10 @@ struct Painter {
     void set_clipping(bool enable);
 
 private:
-
-    struct State {
-        RectF window;
-        RectF viewport;
-        bool is_vx_f = false;
-        Transform view_transform;
-        bool is_wx_f = false;
-        Transform world_transform; // World transformation matrix, not window and viewport
-        Transform transform;       // Complete transformation matrix
-    };
-
-    void init();
-    State &editable_state();
-    const State &state() const;
-    void update_view_transform();
-    void update_matrix();
-
     void apply_font_size_scaling();
 
-    bool end_target(bool end_draw);
-
-    CairoPainterPtr provider_;
-    std::string name_;
-    std::stack<State> states_;
+    struct Impl;
+    loia::Box<Impl> impl_;
 };
 
 inline void Painter::set_pen(const Color &color) { set_pen(Pen(color.is_valid() ? color : Color::black)); }

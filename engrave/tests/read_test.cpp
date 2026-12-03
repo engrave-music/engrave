@@ -2650,7 +2650,7 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
         rw::WriteInOutData inout(&master);
         inout.ctx.set_inline_style(true);
         inout.ctx.set_inline_excerpts(true);
-        EXPECT_TRUE(rw::RWRegister::writer()->write_score(&master, &buffer, &inout));
+        EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
         return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
     };
     const auto cold = write();
@@ -5761,8 +5761,6 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
         EXPECT_EQ(file_image.store_path(), previous_store_path);
         EXPECT_TRUE(file_second->is_used(&master));
         EXPECT_TRUE(file_image.is_valid());
-        ASSERT_NE(file_image.svg_renderer(), nullptr);
-        EXPECT_EQ(file_image.svg_renderer()->default_size(), muse::SizeF(53, 29));
         EXPECT_EQ(file_image.image_size(), muse::SizeF(53, 29));
         EXPECT_EQ(file_second->buffer(), muse::ByteArray(svg2.data(), svg2.size()));
         rendering::score::TLayout::layout_image(&file_image, file_image.mutldata());

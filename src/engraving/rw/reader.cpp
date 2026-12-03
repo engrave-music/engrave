@@ -22,7 +22,7 @@
 #include "reader.h"
 
 #include "compat/mmrestsources.h"
-#include "compat/readstyle.h"
+#include "compat/readchordlisthook.h"
 #include "dom/chord.h"
 #include "dom/dummyparent.h"
 #include "dom/excerpt.h"
@@ -43,6 +43,7 @@
 #include "log.h"
 #include "read/staffread.h"
 #include "read/tread.h"
+#include "style/defaultstyle.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::read;
@@ -129,7 +130,8 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "Style") {
             // Since version 400, the Style is usually stored in a separate file,
             // but we also support reading it from the mscx file.
-            compat::ReadStyleHook::read_style_tag(score, e);
+            compat::ReadChordListHook clhook(score);
+            score->style().read(e, &clhook, score->msc_version());
             score->engraving_font_ =
                 score->engraving_fonts()->font_by_name(score->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_std_string());
         } else if (tag == "copyright" || tag == "rights") {
@@ -208,7 +210,9 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             MasterScore *m = score->master_score();
             Score *s = m->create_score();
 
-            compat::ReadStyleHook::setup_default_style(s);
+            const int defaults_version = m->style().default_style_version();
+            s->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
+            s->style().set_default_style_version(defaults_version);
 
             Excerpt *ex = new Excerpt(m);
             ex->set_excerpt_score(s);

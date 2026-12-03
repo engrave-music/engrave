@@ -759,7 +759,7 @@ TEST(NativeSave, GeneratedGhostParenthesesStayInDisplayOutput) {
     muse::io::Buffer buffer;
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     rw::WriteInOutData inout(&master);
-    ASSERT_TRUE(rw::RWRegister::writer()->write_score(&master, &buffer, &inout));
+    ASSERT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
     const std::string xml(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
     EXPECT_NE(xml.find("<ghost>1</ghost>"), std::string::npos);
     EXPECT_EQ(xml.find("<NoteParenGroup>"), std::string::npos);
@@ -786,7 +786,7 @@ TEST(NativeSave, AuthoredDividerSurvivesDiscardAndColdSave) {
             buffer.open(muse::io::IODevice::WRITE_ONLY);
             rw::WriteInOutData inout(&master);
             inout.ctx.set_inline_style(true);
-            EXPECT_TRUE(rw::RWRegister::writer()->write_score(&master, &buffer, &inout));
+            EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
             return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
         };
         const auto cold = write();

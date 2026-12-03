@@ -35,7 +35,6 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/staff.h"
 #include "engraving/editing/transaction/transaction.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/infrastructure/mscwriter.h"
 #include "engraving/rw/mscloader.h"
@@ -118,7 +117,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         EXPECT_TRUE(reader.open());
 
         MasterScore *score = new MasterScore(ScoreRW::services());
-        score->set_file_info_provider(std::make_shared<LocalFileInfoProvider>(PathT()));
+        score->set_file_path(PathT());
         EXPECT_TRUE(MscLoader().load_mscz(score, reader, nullptr, /*ignoreVersionError*/ true));
         score->do_layout();
 

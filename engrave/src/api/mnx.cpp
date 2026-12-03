@@ -11,7 +11,6 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/part.h"
 #include "engraving/engravingproject.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "importexport/mnx/internal/import/mnximporter.h"
 
 namespace engrave {
@@ -24,7 +23,7 @@ loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext 
         return loia::Unexpected(loia::String("the score has no measures or no parts"));
     mu::engraving::ScoreLoad loading;
     auto owned = mu::engraving::EngravingProject::create(context.engraving());
-    owned->set_file_info_provider(std::make_shared<mu::engraving::LocalFileInfoProvider>("Untitled.mnx"));
+    owned->set_file_path("Untitled.mnx");
     mu::iex::mnxio::MnxImporter importer(owned->master_score(), loia::move(*doc));
     importer.import_mnx();
     auto &project = *owned;

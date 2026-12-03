@@ -30,7 +30,7 @@
 #include "global/io/writebudget.h"
 #include "inoutdata.h"
 #include "log.h"
-#include "rwregister.h"
+#include "write/writer.h"
 
 using namespace mu;
 using namespace muse;
@@ -76,7 +76,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
         ByteArray score_data;
         EntryBuffer score_buf(IODevice::READ_WRITE, score_data);
 
-        RWRegister::writer()->write_score(score, &score_buf, &master_write_out_data);
+        write::Writer().write_score(score, &score_buf, &master_write_out_data);
 
         msc_writer.write_score_file(score_data);
     }
@@ -105,7 +105,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
 
                 WriteInOutData write_out_data = master_write_out_data;
                 EntryBuffer score_buf(IODevice::READ_WRITE, data.score_data);
-                RWRegister::writer()->write_score(part_score, &score_buf, &write_out_data);
+                write::Writer().write_score(part_score, &score_buf, &write_out_data);
 
                 return data;
             };

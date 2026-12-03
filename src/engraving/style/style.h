@@ -33,7 +33,6 @@
 
 namespace mu::engraving::compat {
 struct ReadChordListHook;
-struct ReadStyleHook;
 } // namespace mu::engraving::compat
 
 namespace mu::engraving {
@@ -92,6 +91,7 @@ struct MStyle {
     int default_style_version() const;
 
     bool read(muse::io::IODevice *device, bool ign = false);
+    void read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook, int msc_version);
     bool write(muse::io::IODevice *device, bool transaction_snapshot = false);
     void save(XmlWriter &xml, bool optimize);
     static bool is_valid(muse::io::IODevice *device);
@@ -103,10 +103,6 @@ struct MStyle {
     static Sid style_idx(const String &name);
 
 private:
-    friend struct compat::ReadStyleHook;
-
-    void read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook, int msc_version);
-
     bool read_properties(XmlReader &);
     bool read_style_val_compat(XmlReader &);
     bool read_text_style_val_compat(XmlReader &);

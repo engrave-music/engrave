@@ -45,6 +45,14 @@ void OfflineControl::set_pan(const AutomatableValue<balance_t> &pan) {
 
 void OfflineControl::set_muted(bool muted) { enabled_ = !muted; }
 
+void OfflineControl::set_immediate(volume_db_t volume, balance_t pan, bool muted) {
+    volume_ = volume;
+    pan_ = pan;
+    set_muted(muted);
+    last_gains_pos_ = loia::nullopt;
+    update_channel_gains(current_pos());
+}
+
 bool OfflineControl::muted() const { return !enabled_; }
 
 void OfflineControl::on_output_spec_changed(const OutputSpec &) { update_channel_gains(current_pos()); }

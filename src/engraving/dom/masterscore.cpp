@@ -44,12 +44,13 @@
 #include "repeatlist.h"
 #include "rest.h"
 #include "rw/mscloader.h"
-#include "rw/rwregister.h"
+#include "rw/write/writer.h"
 #include "rw/xmlreader.h"
 #include "sig.h"
 #include "staff.h"
 #include "style/defaultstyle.h"
 #include "timesig.h"
+#include "types/datetime.h"
 
 using namespace mu;
 using namespace muse::io;
@@ -109,15 +110,11 @@ MasterScore::~MasterScore() {
     muse::delete_all(excerpts_);
 }
 
-//---------------------------------------------------------
-//   fileInfo
-//---------------------------------------------------------
+const muse::io::PathT &MasterScore::file_path() const { return file_path_; }
 
-LocalFileInfoProviderPtr MasterScore::file_info() const { return file_info_provider_; }
+void MasterScore::set_file_path(const muse::io::PathT &path) { file_path_ = path; }
 
-void MasterScore::set_file_info_provider(LocalFileInfoProviderPtr file_info_provider) { file_info_provider_ = file_info_provider; }
-
-String MasterScore::name() const { return file_info()->display_name(); }
+String MasterScore::name() const { return String::from_utf8(muse::io::filename(file_path_, false).c_str()); }
 
 AutomationDataConstPtr MasterScore::automation_data() const { return automation_controller_->automation_data(); }
 
@@ -270,7 +267,7 @@ void MasterScore::remove_excerpt(Excerpt *ex) {
 MasterScore *MasterScore::clone() {
     auto buffer = Buffer::opened(IODevice::WRITE_ONLY);
 
-    rw::RWRegister::writer()->write_score(this, &buffer);
+    write::Writer().write_score(this, &buffer);
 
     buffer.close();
 

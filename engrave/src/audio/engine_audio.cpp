@@ -285,26 +285,10 @@ void set_track_control(ControlParams &control, const EngineAudioTrackParams &par
     control.muted = params.muted;
 }
 
-// Keep the outer master initialization distinct from the neutral session stage.
 void configure_master(engine::OfflineRenderSession &context, const AudioRenderRequest &request) {
-    auto *control = &context.master_control();
-    // Mirrors AudioContext::onControlParamsChanged() (audiocontext.cpp:310-331)
-    // but latches the result instead of smoothing to it. 4.7.6 applied the
-    // master params to every chunk without any smoothing (4.7.6
-    // mixer.cpp:583-607); 5.0's AutomationControlNode re-targets its channel
-    // gains over SmoothLinearValue's 1024 steps (dsp/smoothlinearvalue.h:37-46,
-    // ~23 ms at 44.1 kHz), which would fade the master pan in from centre and
-    // so leak the panned signal into the silenced channel.
-    // updateChannelGains() initializes the gains directly when the automation
-    // marker is unset (nodes/automationcontrolnode.cpp:74-96, initWithValue at
-    // dsp/smoothlinearvalue.h:108-114) and only the first set* call after a
-    // marker reset does so, so the pan is stored first and the volume written
-    // once more to re-initialize both channel gains from (volume, pan).
-    const volume_db_t master_volume(static_cast<float>(request.master_volume_db));
-    control->set_pan(balance_t(static_cast<float>(request.master_balance)));
-    control->set_muted(false);
-    control->set_playhead_position(nullptr);
-    control->set_volume(master_volume);
+    // Smoothing from centre would leak the first samples into a channel silenced by the master pan.
+    context.master_control().set_immediate(volume_db_t(static_cast<float>(request.master_volume_db)),
+                                           balance_t(static_cast<float>(request.master_balance)), false);
 }
 
 static_assert(::music::k_max_worker_threads == engine::WorkerPool::k_max_workers);

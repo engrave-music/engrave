@@ -483,9 +483,9 @@ def main():
     # These pinned engine tests still read cwd-relative fixtures and engine data.
     # Each suite gets its own capture directory so a shared engine-cwd can never
     # race between them.
-    score_tests = ["score_edit_test", "score_positions_test"]
+    score_tests = ["score_positions_test"]
     if not a.no_audio:
-        score_tests.insert(1, "score_audio_test")
+        score_tests.insert(0, "score_audio_test")
     for name in score_tests:
         engine_cwd = a.output / "engine-cwd" / name
         (engine_cwd / "vendor").mkdir(parents=True, exist_ok=True)

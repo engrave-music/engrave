@@ -36,6 +36,7 @@ struct OfflineControl {
     void set_volume(const AutomatableValue<volume_db_t> &volume);
     void set_pan(const AutomatableValue<balance_t> &pan);
     void set_muted(bool muted);
+    void set_immediate(volume_db_t volume, balance_t pan, bool muted);
     bool muted() const;
 
     void set_output_spec(const OutputSpec &spec) {

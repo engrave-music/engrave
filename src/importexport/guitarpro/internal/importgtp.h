@@ -445,16 +445,6 @@ private:
     // a constant storing the amount of bits per byte
     const int bits_in_byte = 8;
 
-    // contains all the information about notes that will go in the parts
-    struct GPPartInfo {
-        muse::XmlDomNode master_bars;
-        muse::XmlDomNode bars;
-        muse::XmlDomNode voices;
-        muse::XmlDomNode beats;
-        muse::XmlDomNode notes;
-        muse::XmlDomNode rhythms;
-    };
-
     void parse_file(const char *filename, muse::ByteArray *data);
 
     int read_bit(muse::ByteArray *buffer);
@@ -465,11 +455,7 @@ private:
     muse::ByteArray read_string(muse::ByteArray *buffer, int offset, int length);
     int read_bits(muse::ByteArray *buffer, int bits_to_read);
     int read_bits_reversed(muse::ByteArray *buffer, int bits_to_read);
-    int find_num_measures(GPPartInfo *part_info);
-    void read_master_tracks(muse::XmlDomNode *master_track);
     void read_drum_note(Note *note, int element, int variation);
-    muse::XmlDomNode get_node(const muse::String &id, muse::XmlDomNode current_dom_node);
-    void unhandled_node(muse::String node_name);
     void make_tie(Note *note);
 
     int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }

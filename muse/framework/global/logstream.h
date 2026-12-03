@@ -21,8 +21,49 @@
  */
 #pragma once
 
-#include "internal/logger/logstream.h"
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/traits.h>
 
 namespace muse::logger {
-using Stream = kors::logger::Stream;
+struct Stream {
+    Stream() = default;
+    ~Stream() = default;
+    Stream(const Stream &) = delete;
+    Stream &operator=(const Stream &) = delete;
+
+    Stream &operator<<(bool);
+    Stream &operator<<(char);
+    Stream &operator<<(short);
+    Stream &operator<<(unsigned short);
+    Stream &operator<<(char16_t);
+    Stream &operator<<(char32_t);
+    Stream &operator<<(int);
+    Stream &operator<<(unsigned int);
+    Stream &operator<<(long);
+    Stream &operator<<(unsigned long);
+    Stream &operator<<(long long);
+    Stream &operator<<(unsigned long long);
+    Stream &operator<<(float);
+    Stream &operator<<(double);
+    Stream &operator<<(const void *);
+    Stream &operator<<(const char *);
+    Stream &operator<<(loia::StrView);
+
+    // Exact match for byte strings (std::string, loia::String): a StrView conversion would be
+    // ambiguous with the implicit std::string constructors of io::PathT and AsciiStringView.
+    template <class S>
+        requires requires(const S &s) {
+            { s.data() } -> loia::SameAs<const char *>;
+            { s.size() } -> loia::Integral;
+        }
+    Stream &operator<<(const S &text) {
+        return *this << loia::StrView(text.data(), static_cast<loia::usize>(text.size()));
+    }
+
+    const loia::String &str() const noexcept { return buf_; }
+
+private:
+    loia::String buf_;
+};
 } // namespace muse::logger

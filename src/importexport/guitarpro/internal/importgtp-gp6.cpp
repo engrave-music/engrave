@@ -23,6 +23,8 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include <pugixml.hpp>
+
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/barline.h"
@@ -74,7 +76,6 @@
 #include "gtp/gpconverter.h"
 #include "importgtp.h"
 #include "log.h"
-#include "serialization/xmldom.h"
 
 using namespace mu;
 using namespace muse;
@@ -374,44 +375,19 @@ ByteArray GuitarPro6::read_string(ByteArray *buffer, int offset, int length) {
     return filename;
 }
 
-//---------------------------------------------------------
-//   unhandledNode
-//---------------------------------------------------------
-
-void GuitarPro6::unhandled_node(String node_name) { LOGD() << "WARNING: Discovered unhandled node name" << node_name; }
-
-//---------------------------------------------------------
-//   getNode
-//---------------------------------------------------------
-
-XmlDomNode GuitarPro6::get_node(const String &id, XmlDomNode current_dom_node) {
-    while (!(current_dom_node).is_null()) {
-        String current_id = current_dom_node.to_element().attribute("id").value();
-        if (current_id == id) {
-            return current_dom_node;
-        }
-        current_dom_node = current_dom_node.next_sibling();
-    }
-    LOGD() << "WARNING: A null node was returned when search for the identifier" << id << ". Your Guitar Pro file may be corrupted.";
-    return current_dom_node;
-}
-
-//---------------------------------------------------------
-//   readGpif
-//---------------------------------------------------------
-
 void GuitarPro6::read_gpif(ByteArray *data) {
     if (!data || data->empty()) {
         throw std::runtime_error("Guitar Pro file has no score.gpif data");
     }
 
-    XmlDomDocument dom_doc;
-    dom_doc.set_content(*data);
-    if (dom_doc.has_error()) {
+    pugi::xml_document dom_doc;
+    const pugi::xml_parse_result parse_result = dom_doc.load_buffer(data->const_data(), data->size());
+    if (!parse_result) {
+        LOGE() << String::from_utf8(parse_result.description());
         throw std::runtime_error("Malformed Guitar Pro score.gpif");
     }
-    XmlDomElement dom_elem = dom_doc.root_element();
-    if (dom_elem.is_null()) {
+    const pugi::xml_node dom_elem = dom_doc.document_element();
+    if (!dom_elem) {
         throw std::runtime_error("Malformed Guitar Pro score.gpif");
     }
 
@@ -419,7 +395,7 @@ void GuitarPro6::read_gpif(ByteArray *data) {
     if (!builder) {
         throw std::runtime_error("Unsupported Guitar Pro score.gpif");
     }
-    builder->build_gp_dom_model(&dom_elem);
+    builder->build_gp_dom_model(dom_elem);
 
     GPConverter score_builder(score, builder->get_gp_dom_model());
     score_builder.convert_gp();

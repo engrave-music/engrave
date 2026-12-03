@@ -24,7 +24,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
+#include <string_view>
 
 #include <loia/charconv.h>
 #include <loia/optional.h>
@@ -139,7 +141,6 @@
 #include "../../dom/volta.h"
 #include "../../dom/whammybar.h"
 #include "../../editing/editstaffbrackets.h"
-#include "../../infrastructure/htmlparser.h"
 #include "../../infrastructure/rtti.h"
 #include "../../types/midicoreevent.h"
 #include "../../types/symnames.h"
@@ -277,7 +278,7 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
         case PType::REAL: return PropertyValue(e.read_double());
         case PType::SPATIUM: return PropertyValue(Spatium(e.read_double()));
         case PType::ABSOLUTE: return PropertyValue(Spatium(e.read_double())); //! NOTE type mm, but stored in xml as spatium
-        case PType::TEMPO: return PropertyValue(e.read_double());
+        case PType::TEMPO: return PropertyValue(BeatsPerSecond(e.read_double()));
         case PType::FRACTION: return PropertyValue::from_value(e.read_fraction());
 
         case PType::SYMID: return PropertyValue(TConv::from_xml(e.read_ascii_text(), SymId::NO_SYM));
@@ -4199,11 +4200,120 @@ void TRead::read(BracketItem *b, XmlReader &xml, ReadContext &ctx) {
     }
 }
 
+static muse::String parse_legacy_html(const muse::String &in_html) {
+    if (in_html.is_empty()) {
+        return in_html;
+    }
+
+    std::string html = in_html.to_std_string();
+
+    auto body_b = html.find("<body");
+    auto body_e = html.find_last_of("</body>");
+    if (body_b == std::string::npos || body_e == std::string::npos) {
+        return in_html;
+    }
+    std::string body = html.substr(body_b, body_e - body_b);
+
+    std::vector<std::string> blocks;
+    std::string::size_type p_b = 0;
+    std::string::size_type p_e = 0;
+    while (true) {
+        p_b = body.find("<p", p_e);
+        p_e = body.find("/p>", p_b);
+        if (p_b == std::string::npos || p_e == std::string::npos) {
+            break;
+        }
+
+        blocks.push_back(body.substr(p_b, p_e - p_b));
+    }
+
+    if (blocks.empty()) {
+        blocks.push_back(body);
+    }
+
+    auto extract_text = [](const std::string &block) {
+        std::string text;
+        bool is_tag = false;
+        for (const char &c : block) {
+            if (c == '<') {
+                is_tag = true;
+            } else if (c == '>') {
+                is_tag = false;
+            } else if (!is_tag) {
+                text += c;
+            }
+        }
+        return text;
+    };
+
+    auto extract_font = [](const std::string &block) {
+        auto fontsize_b = block.find("font-size");
+        if (fontsize_b != std::string::npos) {
+            std::string font_size;
+            bool started = false;
+            for (auto i = fontsize_b; i < block.size(); ++i) {
+                const char &c = block.at(i);
+                if (std::strchr(".0123456789", c) != nullptr) {
+                    started = true;
+                    font_size += c;
+                } else if (started) {
+                    break;
+                }
+            }
+
+            return std::string("<font size=\"") + font_size + std::string("\"/>");
+        }
+        return std::string();
+    };
+
+    std::string text;
+    for (const std::string &block : blocks) {
+        if (!text.empty()) {
+            text += "\n";
+        }
+        std::string block_text = extract_text(block);
+        std::string font = extract_font(block);
+        if (!font.empty()) {
+            block_text = font + block_text;
+        }
+        text += block_text;
+    }
+
+    auto replace_sym = [](std::string &str, int cc, std::string_view sym) {
+        std::string code;
+        code.resize(3);
+        code[2] = static_cast<char>(cc);
+        code[1] = static_cast<char>(cc >> 8);
+        code[0] = static_cast<char>(cc >> 16);
+
+        for (auto pos = str.find(code); pos != std::string::npos; pos = str.find(code, pos + sym.size())) {
+            str.replace(pos, 3, sym);
+        }
+    };
+
+    // Map legacy private-use UTF-8 codepoints (UTF-16 0xe104..0xe169) to <sym> tags.
+    replace_sym(text, 0xee848e, "<sym>accidentalNatural</sym>");
+    replace_sym(text, 0xee848c, "<sym>accidentalSharp</sym>");
+    replace_sym(text, 0xee848d, "<sym>accidentalFlat</sym>");
+    replace_sym(text, 0xee8484, "<sym>metNoteHalfUp</sym>");
+    replace_sym(text, 0xee8485, "<sym>metNoteQuarterUp</sym>");
+    replace_sym(text, 0xee8486, "<sym>metNote8thUp</sym>");
+    replace_sym(text, 0xee8487, "<sym>metNote16thUp</sym>");
+    replace_sym(text, 0xee8488, "<sym>metNote32ndUp</sym>");
+    replace_sym(text, 0xee8489, "<sym>metNote64thUp</sym>");
+    replace_sym(text, 0xee848a, "<sym>metAugmentationDot</sym>");
+    replace_sym(text, 0xee848b, "<sym>metAugmentationDot</sym><sym>space</sym><sym>metAugmentationDot</sym>");
+    replace_sym(text, 0xee85a7, "<sym>segno</sym>");
+    replace_sym(text, 0xee85a8, "<sym>coda</sym>");
+    replace_sym(text, 0xee85a9, "<sym>codaSquare</sym>");
+
+    return muse::String::from_std_string(text);
+}
+
 String TRead::read_legacy_staff_name(XmlReader &xml) {
     String name = line_break_from_tag(xml.read_xml());
     if (name.starts_with(u"<html>")) {
-        // compatibility to old html implementation:
-        name = HtmlParser::parse(name);
+        name = parse_legacy_html(name);
     }
     return name;
 }

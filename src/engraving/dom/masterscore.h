@@ -28,8 +28,8 @@
 #include <loia/optional.h>
 
 #include "../infrastructure/eidregister.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "global/hashmap.h"
+#include "global/io/path.h"
 #include "instrument.h"
 #include "score.h"
 
@@ -227,8 +227,8 @@ public:
 
     MeasureBase *insert_measure(MeasureBase *before_measure = nullptr, const InsertMeasureOptions &options = InsertMeasureOptions());
 
-    LocalFileInfoProviderPtr file_info() const;
-    void set_file_info_provider(LocalFileInfoProviderPtr file_info_provider);
+    const muse::io::PathT &file_path() const;
+    void set_file_path(const muse::io::PathT &path);
 
     String name() const override;
 
@@ -285,6 +285,6 @@ private:
 
     // FIXME: Move to EngravingProject
     // We can't yet, because project_ is not set on every MasterScore
-    LocalFileInfoProviderPtr file_info_provider_;
+    muse::io::PathT file_path_;
 };
 } // namespace mu::engraving

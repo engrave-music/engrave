@@ -324,8 +324,9 @@ void write_property_value(XmlWriter &xml, Pid pid, PropertyValue p, PropertyValu
         p = PropertyValue(p1 / q);
         d = PropertyValue();
     }
-    if (round_trip && d.is_valid() && (type == PType::REAL || type == PType::SPATIUM || type == PType::TEMPO) &&
-        p.to_double() != d.to_double())
+    if (round_trip && d.is_valid() &&
+        (((type == PType::REAL || type == PType::SPATIUM) && p.to_double() != d.to_double()) ||
+         (type == PType::TEMPO && p.value<BeatsPerSecond>().val != d.value<BeatsPerSecond>().val)))
         d = PropertyValue();
     xml.tag_property(pid, p, d);
 }

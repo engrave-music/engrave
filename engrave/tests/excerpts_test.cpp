@@ -17,15 +17,21 @@
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/mscore.h"
+#include "engraving/dom/note.h"
 #include "engraving/dom/part.h"
+#include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/text.h"
+#include "engraving/editing/editnote.h"
 #include "engraving/engravingproject.h"
 #include "engraving/playback/metaparsers/chordarticulationsparser.h"
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/renderingcontext.h"
 #include "global/io/buffer.h"
+#include "global/types/translatablestring.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
 #include <engrave/fs.h>
@@ -138,6 +144,46 @@ void test_chordline_playback(const music::EngineContext &context, loia::StrView 
     check_chordline_playback(music::select_score(reopened_master, 0), enabled, "reopened excerpt");
 }
 
+// The clarinet's transposition makes its written D5 sound as C5 (MIDI 72).
+const char *transposing_fixture = R"(<score-partwise version="4.0"><part-list>
+<score-part id="P1"><part-name>Piano</part-name></score-part>
+<score-part id="P2"><part-name>Clarinet</part-name></score-part>
+</part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+<part id="P2"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>)";
+
+mu::engraving::Note *first_measure_note(mu::engraving::Score *score, mu::engraving::track_idx_t track) {
+    auto *chord = score->first_measure()->find_chord(mu::engraving::Fraction(0, 1), track);
+    expect(chord && chord->notes().size() == 1, "Transposing fixture note is missing");
+    return chord->notes().front();
+}
+
+// No view ever opens a headless excerpt, so end_cmd alone has to carry a linked
+// master edit into it. Reading the excerpt's own export back checks the written
+// spelling that the master note's in-memory pitch cannot show.
+void test_unopened_excerpt_follows_master_edit(const music::EngineContext &context) {
+    using namespace mu::engraving;
+    auto project = music::load_native_score(context, transposing_fixture, "musicxml").value();
+    auto *master = project->master_score();
+    expect(music::generate_score_excerpts(master), "Transposing excerpts were not generated");
+    expect(music::list_score_excerpts(master).size() == 2, "Expected one excerpt per transposing fixture part");
+    expect(!music::select_score(master, 1)->is_open(), "Generated excerpt unexpectedly has an open view");
+
+    Note *clarinet_note = first_measure_note(master, staff2track(master->parts()[1]->staff(0)->idx()));
+    expect(clarinet_note->pitch() == 72, "Clarinet fixture note does not sound C5");
+    master->start_cmd(muse::TranslatableString::untranslatable("Raise the clarinet note a semitone"));
+    EditNote::undo_change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
+    master->end_cmd();
+
+    music::ExportOptions clarinet_excerpt;
+    clarinet_excerpt.excerpt_id = 1;
+    const auto xml = music::export_native_score(context, project, "musicxml", clarinet_excerpt).value();
+    auto reopened = music::load_native_score(context, xml, "musicxml").value();
+    expect(reopened->master_score()->parts().size() == 1, "Excerpt export contained other parts");
+    const Note *exported = first_measure_note(reopened->master_score(), 0);
+    expect(exported->pitch() == 73, "Unopened excerpt export lost the linked pitch edit");
+    expect(exported->tpc2() == Tpc::TPC_D_S, "Unopened excerpt export lost the written D#5 spelling");
+}
+
 void test_instrument_lifetimes(const music::EngineContext &context) {
     using namespace mu::engraving;
     auto project = music::load_native_score(context, fixture, "musicxml").value();
@@ -222,6 +268,7 @@ int main(int argc, char **argv) {
         music::EngineContext context(argv[1]);
         test_chordline_playback(context, out, false);
         test_chordline_playback(context, out, true);
+        test_unopened_excerpt_follows_master_edit(context);
         auto project = music::load_native_score(context, fixture, "musicxml").value();
         auto *master = project->master_score();
         expect(music::list_score_excerpts(master).empty(), "Unexpected initial excerpts");

@@ -10,83 +10,82 @@ using namespace muse;
 namespace mu::iex::guitarpro {
 GP67DomBuilder::GP67DomBuilder(Version version) : version_(version) { gp_dom = std::make_unique<GPDomModel>(); }
 
-void GP67DomBuilder::build_gp_dom_model(XmlDomElement *dom_elem) {
-    XmlDomNode revision;
-    // Score node
-    XmlDomNode score_node, master_track, audio_tracks, each_track, master_bars, bars, voices, beats, notes, rhythms;
+void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
+    pugi::xml_node revision;
+    pugi::xml_node score_node, master_track, audio_tracks, each_track, master_bars, bars, voices, beats, notes, rhythms;
 
-    XmlDomNode gpversion, encoding;
+    pugi::xml_node gpversion, encoding;
 
-    muse::HashMap<String, XmlDomNode *> node_map = {{u"GPRevision", &revision},
-                                                    {u"Score", &score_node},
-                                                    {u"MasterTrack", &master_track},
-                                                    {u"AudioTracks", &audio_tracks},
-                                                    {u"Tracks", &each_track},
-                                                    {u"MasterBars", &master_bars},
-                                                    {u"Bars", &bars},
-                                                    {u"Voices", &voices},
-                                                    {u"Beats", &beats},
-                                                    {u"Notes", &notes},
-                                                    {u"Rhythms", &rhythms},
-                                                    {u"GPVersion", &gpversion},
-                                                    {u"Encoding", &encoding}};
+    muse::HashMap<std::string_view, pugi::xml_node *> node_map = {{"GPRevision", &revision},
+                                                                  {"Score", &score_node},
+                                                                  {"MasterTrack", &master_track},
+                                                                  {"AudioTracks", &audio_tracks},
+                                                                  {"Tracks", &each_track},
+                                                                  {"MasterBars", &master_bars},
+                                                                  {"Bars", &bars},
+                                                                  {"Voices", &voices},
+                                                                  {"Beats", &beats},
+                                                                  {"Notes", &notes},
+                                                                  {"Rhythms", &rhythms},
+                                                                  {"GPVersion", &gpversion},
+                                                                  {"Encoding", &encoding}};
 
-    auto assign_map = [&node_map](XmlDomNode node) {
-        auto iter = node_map.find(node.node_name());
+    auto assign_map = [&node_map](pugi::xml_node node) {
+        auto iter = node_map.find(xml_node_name(node));
         if (iter != node_map.end()) {
             *(iter->second) = node;
         }
     };
 
-    for (XmlDomNode current = dom_elem->first_child(); !current.is_null(); current = current.next_sibling()) {
+    for (pugi::xml_node current = dom_elem.first_child(); current; current = current.next_sibling()) {
         assign_map(current);
     }
 
-    build_gp_rhythms(&rhythms);
-    build_gp_notes(&notes);
-    build_gp_beats(&beats);
-    build_gp_voices(&voices);
-    build_gp_bars(&bars);
-    build_gp_master_bars(&master_bars);
+    build_gp_rhythms(rhythms);
+    build_gp_notes(notes);
+    build_gp_beats(beats);
+    build_gp_voices(voices);
+    build_gp_bars(bars);
+    build_gp_master_bars(master_bars);
 
-    build_gp_score(&score_node);
-    build_gp_master_tracks(&master_track);
-    build_gp_audio_tracks(&audio_tracks);
-    build_gp_tracks(&each_track, &gpversion);
+    build_gp_score(score_node);
+    build_gp_master_tracks(master_track);
+    build_gp_audio_tracks(audio_tracks);
+    build_gp_tracks(each_track, gpversion);
 }
 
 std::unique_ptr<GPDomModel> GP67DomBuilder::get_gp_dom_model() { return std::move(gp_dom); }
 
-void GP67DomBuilder::build_gp_score(XmlDomNode *score_node) {
+void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
     // Contains list of unused info
-    static const muse::HashSet<String> s_unused_nodes = {u"FirstPageFooter",           u"FirstPageHeader",    u"PageFooter", u"PageHeader",
-                                                         u"ScoreSystemsDefaultLayout", u"ScoreSystemsLayout", u"PageSetup"};
+    static const muse::HashSet<std::string_view> s_unused_nodes = {
+        "FirstPageFooter", "FirstPageHeader", "PageFooter", "PageHeader", "ScoreSystemsDefaultLayout", "ScoreSystemsLayout", "PageSetup"};
 
     std::unique_ptr<GPScore> score = std::make_unique<GPScore>();
-    XmlDomNode current_node = score_node->first_child();
-    while (!current_node.is_null()) {
-        String node_name = current_node.node_name();
-        if (node_name == u"Title") {
-            score->set_title(current_node.to_element().text());
-        } else if (node_name == u"Subtitle" || node_name == u"SubTitle") {
-            score->set_sub_title(current_node.to_element().text());
-        } else if (node_name == u"Artist") {
-            score->set_artist(current_node.to_element().text());
-        } else if (node_name == u"Album") {
-            score->set_album(current_node.to_element().text());
-        } else if (node_name == u"Words") {
-            score->set_poet(current_node.to_element().text());
-        } else if (node_name == u"Music") {
-            score->set_composer(current_node.to_element().text());
-        } else if (node_name == u"Copyright") {
+    pugi::xml_node current_node = score_node.first_child();
+    while (current_node) {
+        std::string_view node_name = xml_node_name(current_node);
+        if (node_name == "Title") {
+            score->set_title(xml_text(current_node));
+        } else if (node_name == "Subtitle" || node_name == "SubTitle") {
+            score->set_sub_title(xml_text(current_node));
+        } else if (node_name == "Artist") {
+            score->set_artist(xml_text(current_node));
+        } else if (node_name == "Album") {
+            score->set_album(xml_text(current_node));
+        } else if (node_name == "Words") {
+            score->set_poet(xml_text(current_node));
+        } else if (node_name == "Music") {
+            score->set_composer(xml_text(current_node));
+        } else if (node_name == "Copyright") {
             // Currently we ignore Copyright info
-        } else if (node_name == u"Tabber") {
+        } else if (node_name == "Tabber") {
             // Currently we ignore Tabber info
-        } else if (node_name == u"Instructions" || node_name == u"Notices") {
+        } else if (node_name == "Instructions" || node_name == "Notices") {
             // Currently we ignore score unrelated texts
-        } else if (node_name == u"MultiVoice") {
+        } else if (node_name == "MultiVoice") {
             /// gp saves the value "1>" instead of "1"
-            String multi_voice_string = current_node.to_element().text();
+            String multi_voice_string = xml_text(current_node);
             if (!multi_voice_string.empty()) {
                 score->set_multi_voice(String(multi_voice_string[0]).to_int());
             }
@@ -99,18 +98,18 @@ void GP67DomBuilder::build_gp_score(XmlDomNode *score_node) {
     gp_dom->add_gp_score(std::move(score));
 }
 
-void GP67DomBuilder::build_gp_master_tracks(XmlDomNode *master_track) {
+void GP67DomBuilder::build_gp_master_tracks(pugi::xml_node master_track) {
     std::unique_ptr<GPMasterTracks> master_tracks = std::make_unique<GPMasterTracks>();
 
-    XmlDomNode current_node = master_track->first_child();
-    while (!current_node.is_null()) {
-        String node_name = current_node.node_name();
-        if (node_name == u"Automations") {
-            master_tracks->set_tempo_map(read_tempo_map(&current_node));
-        } else if (node_name == u"RSE") {
+    pugi::xml_node current_node = master_track.first_child();
+    while (current_node) {
+        std::string_view node_name = xml_node_name(current_node);
+        if (node_name == "Automations") {
+            master_tracks->set_tempo_map(read_tempo_map(current_node));
+        } else if (node_name == "RSE") {
             //! TODO volume and pan(balance) of mixer are set here
-        } else if (node_name == u"Tracks") {
-            String tracks = current_node.to_element().text();
+        } else if (node_name == "Tracks") {
+            String tracks = xml_text(current_node);
             size_t tracks_count = tracks.split(u' ').size();
             master_tracks->set_tracks_count(tracks_count);
         }
@@ -121,34 +120,34 @@ void GP67DomBuilder::build_gp_master_tracks(XmlDomNode *master_track) {
     gp_dom->add_gp_master_tracks(std::move(master_tracks));
 }
 
-void GP67DomBuilder::build_gp_audio_tracks(XmlDomNode *audio_track) {
-    XmlDomNode current_node = audio_track->first_child();
-    while (!current_node.is_null()) {
+void GP67DomBuilder::build_gp_audio_tracks(pugi::xml_node audio_track) {
+    pugi::xml_node current_node = audio_track.first_child();
+    while (current_node) {
         current_node = current_node.next_sibling();
     }
 }
 
-void GP67DomBuilder::build_gp_tracks(XmlDomNode *tracks_node, XmlDomNode *version_node) {
+void GP67DomBuilder::build_gp_tracks(pugi::xml_node tracks_node, pugi::xml_node version_node) {
     muse::BTreeMap<int, std::unique_ptr<GPTrack>> tracks;
-    XmlDomNode current_node = tracks_node->first_child();
-    while (!current_node.is_null()) {
-        tracks.insert(create_gp_track(&current_node, version_node));
+    pugi::xml_node current_node = tracks_node.first_child();
+    while (current_node) {
+        tracks.insert(create_gp_track(current_node, version_node));
         current_node = current_node.next_sibling();
     }
 
     gp_dom->add_gp_tracks(std::move(tracks));
 }
 
-void GP67DomBuilder::build_gp_master_bars(XmlDomNode *master_bars_node) {
+void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
     std::vector<std::unique_ptr<GPMasterBar>> master_bars;
 
-    XmlDomNode inner_node = master_bars_node->first_child();
+    pugi::xml_node inner_node = master_bars_node.first_child();
     int master_bar_idx = 0;
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
 
-        if (node_name == u"MasterBar") {
-            master_bars.push_back(create_gp_master_bar(&inner_node));
+        if (node_name == "MasterBar") {
+            master_bars.push_back(create_gp_master_bar(inner_node));
             master_bars.back()->set_id(master_bar_idx);
             master_bar_idx++;
         }
@@ -159,14 +158,14 @@ void GP67DomBuilder::build_gp_master_bars(XmlDomNode *master_bars_node) {
     gp_dom->add_gp_master_bars(std::move(master_bars));
 }
 
-void GP67DomBuilder::build_gp_bars(XmlDomNode *bars_node) {
+void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
     muse::HashMap<int, std::unique_ptr<GPBar>> bars;
 
-    XmlDomNode inner_node = bars_node->first_child();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"Bar") {
-            bars.insert(create_gp_bar(&inner_node));
+    pugi::xml_node inner_node = bars_node.first_child();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Bar") {
+            bars.insert(create_gp_bar(inner_node));
         }
 
         inner_node = inner_node.next_sibling();
@@ -175,14 +174,14 @@ void GP67DomBuilder::build_gp_bars(XmlDomNode *bars_node) {
     bars_value.swap(bars);
 }
 
-void GP67DomBuilder::build_gp_voices(XmlDomNode *voices_node) {
+void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
     muse::HashMap<int, std::unique_ptr<GPVoice>> voices;
 
-    XmlDomNode inner_node = voices_node->first_child();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"Voice") {
-            voices.insert(create_gp_voice(&inner_node));
+    pugi::xml_node inner_node = voices_node.first_child();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Voice") {
+            voices.insert(create_gp_voice(inner_node));
         }
 
         inner_node = inner_node.next_sibling();
@@ -191,14 +190,14 @@ void GP67DomBuilder::build_gp_voices(XmlDomNode *voices_node) {
     this->voices.swap(voices);
 }
 
-void GP67DomBuilder::build_gp_beats(XmlDomNode *beats_node) {
+void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
     muse::HashMap<int, std::shared_ptr<GPBeat>> beats;
 
-    XmlDomNode inner_node = beats_node->first_child();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"Beat") {
-            beats.insert(create_gp_beat(&inner_node));
+    pugi::xml_node inner_node = beats_node.first_child();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Beat") {
+            beats.insert(create_gp_beat(inner_node));
         }
 
         inner_node = inner_node.next_sibling();
@@ -207,15 +206,15 @@ void GP67DomBuilder::build_gp_beats(XmlDomNode *beats_node) {
     beats_value.swap(beats);
 }
 
-void GP67DomBuilder::build_gp_notes(XmlDomNode *notes_node) {
+void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
     muse::HashMap<int, std::shared_ptr<GPNote>> notes;
 
-    XmlDomNode inner_node = notes_node->first_child();
+    pugi::xml_node inner_node = notes_node.first_child();
 
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"Note") {
-            notes.insert(create_gp_note(&inner_node));
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Note") {
+            notes.insert(create_gp_note(inner_node));
         }
 
         inner_node = inner_node.next_sibling();
@@ -224,14 +223,14 @@ void GP67DomBuilder::build_gp_notes(XmlDomNode *notes_node) {
     this->notes.swap(notes);
 }
 
-void GP67DomBuilder::build_gp_rhythms(XmlDomNode *rhythms_node) {
+void GP67DomBuilder::build_gp_rhythms(pugi::xml_node rhythms_node) {
     muse::HashMap<int, std::shared_ptr<GPRhythm>> rhythms;
 
-    XmlDomNode inner_node = rhythms_node->first_child();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"Rhythm") {
-            rhythms.insert(create_gp_rhythm(&inner_node));
+    pugi::xml_node inner_node = rhythms_node.first_child();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Rhythm") {
+            rhythms.insert(create_gp_rhythm(inner_node));
         }
 
         inner_node = inner_node.next_sibling();
@@ -240,29 +239,28 @@ void GP67DomBuilder::build_gp_rhythms(XmlDomNode *rhythms_node) {
     rhythms_value.swap(rhythms);
 }
 
-std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(XmlDomNode *current_node) {
+std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(pugi::xml_node current_node) {
     std::vector<GPMasterTracks::Automation> tempo_map;
-    XmlDomNode current_automation = current_node->first_child();
-    while (!current_automation.is_null()) {
-        if (current_automation.node_name() == u"Automation") {
-            XmlDomElement ln = current_automation.first_child_element("Linear");
-            String first_name = current_automation.first_child().node_name();
-            if (first_name == u"Type") {
-                first_name = current_automation.first_child().to_element().text();
-            }
-            if (first_name == u"Tempo") {
+    pugi::xml_node current_automation = current_node.first_child();
+    while (current_automation) {
+        if (xml_node_name(current_automation) == "Automation") {
+            pugi::xml_node ln = current_automation.child("Linear");
+            pugi::xml_node first_child = current_automation.first_child();
+            const bool is_tempo =
+                xml_node_name(first_child) == "Type" ? (xml_text(first_child) == u"Tempo") : (xml_node_name(first_child) == "Tempo");
+            if (is_tempo) {
                 GPMasterTracks::Automation tempo;
                 tempo.type = GPMasterTracks::Automation::Type::TEMPO;
-                String str = current_automation.first_child_element("Value").to_element().text();
+                String str = xml_text(current_automation.child("Value"));
                 StringList tempo_value = str.split(u' ');
                 tempo.value = tempo_value[0].to_double();
                 tempo.tempo_unit = tempo_value.size() > 1 ? static_cast<int>(tempo_value[1].to_double()) : 0;
-                tempo.bar = current_automation.first_child_element("Bar").text().to_int();
-                tempo.position = current_automation.first_child_element("Position").text().to_float();
-                tempo.linear = (ln.to_element().text() == u"true");
-                XmlDomElement label_elem = current_automation.first_child_element("Text");
-                if (label_elem.has_child_nodes()) {
-                    tempo.text = label_elem.to_element().text();
+                tempo.bar = xml_text(current_automation.child("Bar")).to_int();
+                tempo.position = xml_text(current_automation.child("Position")).to_float();
+                tempo.linear = (xml_text(ln) == u"true");
+                pugi::xml_node label_elem = current_automation.child("Text");
+                if (label_elem.first_child()) {
+                    tempo.text = xml_text(label_elem);
                 }
 
                 tempo_map.push_back(tempo);
@@ -274,12 +272,12 @@ std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(XmlDomNod
     return tempo_map;
 }
 
-std::unique_ptr<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_unused]] XmlDomNode *metadata) {
+std::unique_ptr<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_unused]] pugi::xml_node metadata) {
     return std::make_unique<GPMasterTracks>();
 }
 
-std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(XmlDomNode *master_bar_node) {
-    static const muse::HashSet<String> s_unused = {u"XProperties"};
+std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node master_bar_node) {
+    static const muse::HashSet<std::string_view> s_unused = {"XProperties"};
 
     auto triplet_feel_type = [](String &&str) {
         if (str == u"Triplet8th") {
@@ -305,21 +303,21 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(XmlDomNode *ma
 
     std::unique_ptr<GPMasterBar> master_bar = std::make_unique<GPMasterBar>();
 
-    auto inner_node = master_bar_node->first_child();
+    pugi::xml_node inner_node = master_bar_node.first_child();
 
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
 
-        if (node_name == u"Time") {
-            master_bar->set_time_sig(read_time_sig(&inner_node));
-        } else if (node_name == u"Repeat") {
-            master_bar->set_repeat(read_repeat(&inner_node));
-        } else if (node_name == u"AlternateEndings") {
-            master_bar->set_alternative_ending(read_ending(&inner_node));
-        } else if (node_name == u"Key") {
-            master_bar->set_key_sig(read_key_sig(&inner_node), read_use_flats(&inner_node));
-        } else if (node_name == u"Bars") {
-            const String &bars_element = inner_node.to_element().text();
+        if (node_name == "Time") {
+            master_bar->set_time_sig(read_time_sig(inner_node));
+        } else if (node_name == "Repeat") {
+            master_bar->set_repeat(read_repeat(inner_node));
+        } else if (node_name == "AlternateEndings") {
+            master_bar->set_alternative_ending(read_ending(inner_node));
+        } else if (node_name == "Key") {
+            master_bar->set_key_sig(read_key_sig(inner_node), read_use_flats(inner_node));
+        } else if (node_name == "Bars") {
+            const String &bars_element = xml_text(inner_node);
             const StringList &bars = bars_element.split(u' ');
             for (const String &bar_idx : bars) {
                 int idx = bar_idx.to_int();
@@ -328,17 +326,17 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(XmlDomNode *ma
                 bars_value.erase(idx);
                 master_bar->add_gp_bar(std::move(bar));
             }
-        } else if (node_name == u"TripletFeel") {
-            master_bar->set_triplet_feel(triplet_feel_type(inner_node.to_element().text()));
-        } else if (node_name == u"Fermatas") {
-            master_bar->set_fermatas(read_fermatas(&inner_node));
-        } else if (node_name == u"Section") {
+        } else if (node_name == "TripletFeel") {
+            master_bar->set_triplet_feel(triplet_feel_type(xml_text(inner_node)));
+        } else if (node_name == "Fermatas") {
+            master_bar->set_fermatas(read_fermatas(inner_node));
+        } else if (node_name == "Section") {
             master_bar->set_section(read_master_bar_section(inner_node));
-        } else if (node_name == u"Directions") {
-            master_bar->set_directions(read_repeats_jumps(&inner_node));
-        } else if (node_name == u"DoubleBar") {
+        } else if (node_name == "Directions") {
+            master_bar->set_directions(read_repeats_jumps(inner_node));
+        } else if (node_name == "DoubleBar") {
             master_bar->set_barline_type(GPMasterBar::BarlineType::DOUBLE);
-        } else if (node_name == u"FreeTime") {
+        } else if (node_name == "FreeTime") {
             master_bar->set_free_time(true);
         } else if (s_unused.find(node_name) != s_unused.end()) {
             // Ignored
@@ -350,7 +348,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(XmlDomNode *ma
     return master_bar;
 }
 
-std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(XmlDomNode *bar_node) {
+std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_node bar_node) {
     auto clef_type = [](const String &clef) {
         if (clef == u"C4") {
             return GPBar::ClefType::C4;
@@ -392,21 +390,21 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(XmlDomNode 
 
     std::unique_ptr<GPBar> bar = std::make_unique<GPBar>();
 
-    auto inner_node = bar_node->first_child();
-    int bar_idx = bar_node->to_element().attribute("id").value().to_int();
+    pugi::xml_node inner_node = bar_node.first_child();
+    int bar_idx = xml_attr(bar_node, "id").to_int();
     bar->set_id(bar_idx);
 
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
 
-        if (node_name == u"Clef") {
-            bar->set_clef_type(clef_type(inner_node.to_element().text()));
-        } else if (node_name == u"Ottavia") {
-            bar->set_ottavia_type(ottavia_type(inner_node.to_element().text()));
-        } else if (node_name == u"SimileMark") {
-            bar->set_simile_mark(simile_mark_type(inner_node.to_element().text()));
-        } else if (node_name == u"Voices") {
-            String voices_element = inner_node.to_element().text();
+        if (node_name == "Clef") {
+            bar->set_clef_type(clef_type(xml_text(inner_node)));
+        } else if (node_name == "Ottavia") {
+            bar->set_ottavia_type(ottavia_type(xml_text(inner_node)));
+        } else if (node_name == "SimileMark") {
+            bar->set_simile_mark(simile_mark_type(xml_text(inner_node)));
+        } else if (node_name == "Voices") {
+            String voices_element = xml_text(inner_node);
             StringList voices = voices_element.split(u' ');
             int current_position = -1;
             for (const String &voice_idx : voices) {
@@ -430,17 +428,17 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(XmlDomNode 
     return std::make_pair(bar_idx, std::move(bar));
 }
 
-std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(XmlDomNode *voice_node) {
+std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_node voice_node) {
     std::unique_ptr<GPVoice> voice = std::make_unique<GPVoice>();
 
-    XmlDomNode inner_node = voice_node->first_child();
-    int voice_idx = voice_node->to_element().attribute("id").value().to_int();
+    pugi::xml_node inner_node = voice_node.first_child();
+    int voice_idx = xml_attr(voice_node, "id").to_int();
     voice->set_id(voice_idx);
 
-    while (!inner_node.is_null()) {
-        auto node_name = inner_node.node_name();
-        if (node_name == u"Beats") {
-            String beats_element = inner_node.to_element().text();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "Beats") {
+            String beats_element = xml_text(inner_node);
             StringList beats = beats_element.split(u' ');
             for (const String &beat_idx : beats) {
                 int idx = beat_idx.to_int();
@@ -456,8 +454,8 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(XmlDomN
     return std::make_pair(voice_idx, std::move(voice));
 }
 
-std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(XmlDomNode *beat_node) {
-    static const muse::HashSet<String> s_unused = {u"Bank", u"StemOrientation", u"ConcertPitchStemOrientation", u"Ottavia"};
+std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
+    static const muse::HashSet<std::string_view> s_unused = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
 
     auto dynamic_type = [](String &&str) -> GPBeat::DynamicType {
         if (str == u"FFF") {
@@ -559,26 +557,26 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(XmlDomNod
 
     std::shared_ptr<GPBeat> beat = std::make_shared<GPBeat>();
 
-    auto inner_node = beat_node->first_child();
-    int beat_idx = beat_node->to_element().attribute("id").value().to_int();
+    pugi::xml_node inner_node = beat_node.first_child();
+    int beat_idx = xml_attr(beat_node, "id").to_int();
     beat->set_id(beat_idx);
 
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
 
-        if (node_name == u"Dynamic") {
-            GPBeat::DynamicType dynamic = dynamic_type(inner_node.to_element().text());
+        if (node_name == "Dynamic") {
+            GPBeat::DynamicType dynamic = dynamic_type(xml_text(inner_node));
             beat->set_dynamic(dynamic);
-        } else if (node_name == u"Legato") {
-            String origin = inner_node.to_element().attribute("origin").value();
-            String destination = inner_node.to_element().attribute("destination").value();
+        } else if (node_name == "Legato") {
+            String origin = xml_attr(inner_node, "origin");
+            String destination = xml_attr(inner_node, "destination");
             GPBeat::LegatoType legato = legato_type(origin, destination);
             beat->set_legato_type(legato);
-        } else if (node_name == u"Rhythm") {
-            int r_idx = inner_node.to_element().attribute("ref").value().to_int();
+        } else if (node_name == "Rhythm") {
+            int r_idx = xml_attr(inner_node, "ref").to_int();
             beat->add_gp_rhythm(rhythms_value.at(r_idx));
-        } else if (node_name == u"Notes") {
-            String notes_str = inner_node.to_element().text();
+        } else if (node_name == "Notes") {
+            String notes_str = xml_text(inner_node);
             StringList str_list = notes_str.split(u' ');
             for (const auto &str_idx : str_list) {
                 int idx = str_idx.to_int();
@@ -587,50 +585,49 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(XmlDomNod
                 beat->add_gp_note(note);
             }
             beat->sort_gp_notes();
-        } else if (node_name == u"GraceNotes") {
-            beat->set_grace_notes(grace_notes(inner_node.to_element().text()));
-        } else if (node_name == u"Arpeggio") {
-            beat->set_arpeggio(arpeggio_type(inner_node.to_element().text()));
-        } else if (node_name == u"Properties") {
+        } else if (node_name == "GraceNotes") {
+            beat->set_grace_notes(grace_notes(xml_text(inner_node)));
+        } else if (node_name == "Arpeggio") {
+            beat->set_arpeggio(arpeggio_type(xml_text(inner_node)));
+        } else if (node_name == "Properties") {
             read_beat_properties(inner_node, beat.get());
-        } else if (node_name == u"Chord") {
-            beat->set_diagram_idx(inner_node.to_element().text().to_int());
-        } else if (node_name == u"Timer") {
-            beat->set_time(inner_node.to_element().text().to_int());
-        } else if (node_name == u"FreeText") {
-            beat->set_free_text(inner_node.to_element().text());
-        } else if (node_name == u"Fadding") {
-            beat->set_fadding(fadding_type(inner_node.to_element().text()));
-        } else if (node_name == u"Hairpin") {
-            beat->set_hairpin(hairpin_type(inner_node.to_element().text()));
-        } else if (node_name == u"Tremolo") {
+        } else if (node_name == "Chord") {
+            beat->set_diagram_idx(xml_text(inner_node).to_int());
+        } else if (node_name == "Timer") {
+            beat->set_time(xml_text(inner_node).to_int());
+        } else if (node_name == "FreeText") {
+            beat->set_free_text(xml_text(inner_node));
+        } else if (node_name == "Fadding") {
+            beat->set_fadding(fadding_type(xml_text(inner_node)));
+        } else if (node_name == "Hairpin") {
+            beat->set_hairpin(hairpin_type(xml_text(inner_node)));
+        } else if (node_name == "Tremolo") {
             GPBeat::Tremolo tr;
-            String tr_str = inner_node.to_element().text();
+            String tr_str = xml_text(inner_node);
             StringList tr_list = tr_str.split(u'/');
             tr.numerator = tr_list.at(0).to_int();
             tr.denominator = tr_list.at(1).to_int();
             beat->set_tremolo(tr);
-        } else if (node_name == u"Wah") {
-            beat->set_wah(wah_type(inner_node.to_element().text()));
-        } else if (node_name == u"Golpe") {
-            beat->set_golpe(golpe_type(inner_node.to_element().text()));
-        } else if (node_name == u"Lyrics") {
+        } else if (node_name == "Wah") {
+            beat->set_wah(wah_type(xml_text(inner_node)));
+        } else if (node_name == "Golpe") {
+            beat->set_golpe(golpe_type(xml_text(inner_node)));
+        } else if (node_name == "Lyrics") {
             // this code reads lyrics for the beat (only one line).
-
-            XmlDomElement lyr_node = inner_node.first_child_element("Line");
-            String str = lyr_node.to_element().text();
+            pugi::xml_node lyr_node = inner_node.child("Line");
+            String str = xml_text(lyr_node);
             beat->set_lyrics(str.to_std_string());
-        } else if (node_name == u"Ottavia") {
-            beat->set_ottava_type(ottava_type(inner_node.to_element().text()));
-        } else if (node_name == u"Whammy" || node_name == u"WhammyExtend") {
-            beat->set_whammy(read_whammy(inner_node.to_element()));
-        } else if (node_name == u"DeadSlapped") {
+        } else if (node_name == "Ottavia") {
+            beat->set_ottava_type(ottava_type(xml_text(inner_node)));
+        } else if (node_name == "Whammy" || node_name == "WhammyExtend") {
+            beat->set_whammy(read_whammy(inner_node));
+        } else if (node_name == "DeadSlapped") {
             beat->set_dead_slapped(true);
-        } else if (node_name == u"TransposedPitchStemOrientation") {
-            beat->set_stem_orientation_up(inner_node.to_element().text() == u"Upward");
-        } else if (node_name == u"TransposedPitchStemOrientationUserDefined") {
+        } else if (node_name == "TransposedPitchStemOrientation") {
+            beat->set_stem_orientation_up(xml_text(inner_node) == u"Upward");
+        } else if (node_name == "TransposedPitchStemOrientationUserDefined") {
             beat->set_stem_orientation_user_defined(true);
-        } else if (node_name == u"XProperties") {
+        } else if (node_name == "XProperties") {
             read_beat_x_properties(inner_node, beat.get());
         } else if (s_unused.find(node_name) != s_unused.end()) {
             // Ignored nodes
@@ -642,7 +639,7 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(XmlDomNod
     return std::make_pair(beat_idx, std::move(beat));
 }
 
-std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(XmlDomNode *note_node) {
+std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml_node note_node) {
     auto tie_type = [](const String &origin, const String &destination) -> GPNote::TieType {
         if (origin == u"true" && destination == u"false") {
             return GPNote::TieType::START;
@@ -678,44 +675,44 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(XmlDomNod
     };
 
     auto note = std::make_shared<GPNote>();
-    int note_idx = note_node->to_element().attribute("id").value().to_int();
+    int note_idx = xml_attr(note_node, "id").to_int();
     note->set_id(note_idx);
 
-    auto inner_node = note_node->first_child();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
+    pugi::xml_node inner_node = note_node.first_child();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
 
-        if (node_name == u"Accidental") {
+        if (node_name == "Accidental") {
             muse::HashMap<String, int> accidentals = {
                 {u"DoubleFlat", -2}, {u"Flat", -1}, {u"Natural", 0}, {u"Sharp", +1}, {u"DoubleSharp", +2}};
 
-            String accidental_name = inner_node.to_element().text();
+            String accidental_name = xml_text(inner_node);
 
             if (accidentals.find(accidental_name) != accidentals.end()) {
                 note->set_accidental(accidentals[accidental_name]);
             }
         }
-        if (node_name == u"InstrumentArticulation") {}
-        if (node_name == u"Properties") {
-            read_note_properties(&inner_node, note.get());
+        if (node_name == "InstrumentArticulation") {}
+        if (node_name == "Properties") {
+            read_note_properties(inner_node, note.get());
         }
-        if (node_name == u"XProperties") {
+        if (node_name == "XProperties") {
             read_note_x_properties(inner_node, note.get());
         }
-        if (node_name == u"Tie") {
-            String origin = inner_node.to_element().attribute("origin").value();
-            String destination = inner_node.to_element().attribute("destination").value();
+        if (node_name == "Tie") {
+            String origin = xml_attr(inner_node, "origin");
+            String destination = xml_attr(inner_node, "destination");
             GPNote::TieType tie = tie_type(origin, destination);
             note->set_tie_type(tie);
         }
-        if (node_name == u"LetRing") {
+        if (node_name == "LetRing") {
             note->set_let_ring(true);
-        } else if (node_name == u"AntiAccent") {
-            note->set_ghost_note(inner_node.to_element().text() == u"Normal");
-        } else if (node_name == u"Accent") {
-            note->set_accent(inner_node.to_element().text().to_u_int());
-        } else if (node_name == u"LeftFingering") {
-            String finger = inner_node.to_element().text();
+        } else if (node_name == "AntiAccent") {
+            note->set_ghost_note(xml_text(inner_node) == u"Normal");
+        } else if (node_name == "Accent") {
+            note->set_accent(xml_text(inner_node).to_u_int());
+        } else if (node_name == "LeftFingering") {
+            String finger = xml_text(inner_node);
             if (finger == u"Open") {
                 finger = u"0";
             } else if (finger == u"P") {
@@ -731,13 +728,13 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(XmlDomNod
             }
             note->set_left_fingering(finger);
         } else if (node_name == "RightFingering") {
-            note->set_right_fingering(inner_node.to_element().text().to_lower());
+            note->set_right_fingering(xml_text(inner_node).to_lower());
         } else if (node_name == "Vibrato") {
-            note->set_vibrato_type(vibrato_type(inner_node.to_element().text()));
+            note->set_vibrato_type(vibrato_type(xml_text(inner_node)));
         } else if (node_name == "Trill") {
-            note->set_trill_fret(inner_node.to_element().text().to_int());
+            note->set_trill_fret(xml_text(inner_node).to_int());
         } else if (node_name == "Ornament") {
-            note->set_ornament(ornament_type(inner_node.to_element().text()));
+            note->set_ornament(ornament_type(xml_text(inner_node)));
         }
 
         inner_node = inner_node.next_sibling();
@@ -746,7 +743,7 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(XmlDomNod
     return std::make_pair(note_idx, std::move(note));
 }
 
-std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(XmlDomNode *rhythm_node) {
+std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi::xml_node rhythm_node) {
     auto rhythm_type = [](const String &str) -> GPRhythm::RhytmType {
         if (str == u"Whole") {
             return GPRhythm::RhytmType::WHOLE;
@@ -767,19 +764,19 @@ std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(XmlDo
 
     std::shared_ptr<GPRhythm> rhythm = std::make_shared<GPRhythm>();
 
-    auto inner_node = rhythm_node->first_child();
-    int rhythm_idx = rhythm_node->to_element().attribute("id").value().to_int();
-    while (!inner_node.is_null()) {
-        String node_name = inner_node.node_name();
-        if (node_name == u"NoteValue") {
-            auto rh_type = rhythm_type(inner_node.to_element().text());
+    pugi::xml_node inner_node = rhythm_node.first_child();
+    int rhythm_idx = xml_attr(rhythm_node, "id").to_int();
+    while (inner_node) {
+        std::string_view node_name = xml_node_name(inner_node);
+        if (node_name == "NoteValue") {
+            auto rh_type = rhythm_type(xml_text(inner_node));
             rhythm->set_rhytm(rh_type);
         }
-        if (node_name == u"AugmentationDot") {
-            rhythm->set_dot_count(inner_node.to_element().attribute("count").value().to_int());
-        } else if (node_name == u"PrimaryTuplet") {
-            int num = inner_node.to_element().attribute("num").value().to_int();
-            int denom = inner_node.to_element().attribute("den").value().to_int();
+        if (node_name == "AugmentationDot") {
+            rhythm->set_dot_count(xml_attr(inner_node, "count").to_int());
+        } else if (node_name == "PrimaryTuplet") {
+            int num = xml_attr(inner_node, "num").to_int();
+            int denom = xml_attr(inner_node, "den").to_int();
             rhythm->set_tuplet({num, denom});
         }
 
@@ -789,14 +786,14 @@ std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(XmlDo
     return std::make_pair(rhythm_idx, std::move(rhythm));
 }
 
-GPTrack::RSE GP67DomBuilder::read_track_rse(XmlDomNode *track_child_node) const {
-    XmlDomNode inner_node = track_child_node->first_child();
-    String node_name = inner_node.node_name();
+GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) const {
+    pugi::xml_node inner_node = track_child_node.first_child();
+    std::string_view node_name = xml_node_name(inner_node);
 
-    if (!inner_node.is_null() && node_name == u"ChannelStrip") {
-        inner_node = inner_node.first_child_element("Parameters");
-        if (!inner_node.is_null()) {
-            String str = inner_node.to_element().text();
+    if (inner_node && node_name == "ChannelStrip") {
+        inner_node = inner_node.child("Parameters");
+        if (inner_node) {
+            String str = xml_text(inner_node);
             StringList str_list = str.split(u' ');
             GPTrack::RSE rse;
             rse.pan = str_list.at(11).to_float();
@@ -808,82 +805,82 @@ GPTrack::RSE GP67DomBuilder::read_track_rse(XmlDomNode *track_child_node) const 
     return GPTrack::RSE();
 }
 
-GPMasterBar::KeySig GP67DomBuilder::read_key_sig(XmlDomNode *key_node) const {
-    const auto &accidental_count = key_node->first_child_element("AccidentalCount");
-    const auto &mode_node = key_node->first_child_element("Mode");
+GPMasterBar::KeySig GP67DomBuilder::read_key_sig(pugi::xml_node key_node) const {
+    const pugi::xml_node accidental_count = key_node.child("AccidentalCount");
+    const pugi::xml_node mode_node = key_node.child("Mode");
 
-    String mode_name = mode_node.to_element().text();
+    String mode_name = xml_text(mode_node);
 
     GPMasterBar::KeySig::Mode mode = GPMasterBar::KeySig::Mode::MAJOR;
     if (mode_name == "Minor") {
         mode = GPMasterBar::KeySig::Mode::MINOR;
     }
 
-    int key_count = accidental_count.to_element().text().to_int();
+    int key_count = xml_text(accidental_count).to_int();
 
     return GPMasterBar::KeySig{GPMasterBar::KeySig::Accidentals(key_count), mode};
 }
 
-bool GP67DomBuilder::read_use_flats(XmlDomNode *key_node) const {
-    const auto &transpose_as = key_node->first_child_element("TransposeAs");
-    if (transpose_as.is_null()) {
+bool GP67DomBuilder::read_use_flats(pugi::xml_node key_node) const {
+    const pugi::xml_node transpose_as = key_node.child("TransposeAs");
+    if (!transpose_as) {
         return false;
     }
-    return transpose_as.to_element().text() == "Flats";
+    return xml_text(transpose_as) == "Flats";
 }
 
-GPMasterBar::TimeSig GP67DomBuilder::read_time_sig(XmlDomNode *time_node) const {
-    const String time = time_node->to_element().text();
+GPMasterBar::TimeSig GP67DomBuilder::read_time_sig(pugi::xml_node time_node) const {
+    const String time = xml_text(time_node);
     const StringList time_sig = time.split(u'/');
     GPMasterBar::TimeSig sig{time_sig.at(0).to_int(), time_sig.at(1).to_int()};
     return sig;
 }
 
-void GP67DomBuilder::read_note_x_properties(const XmlDomNode &properties_node, GPNote *note) {
-    auto property_node = properties_node.first_child();
+void GP67DomBuilder::read_note_x_properties(pugi::xml_node properties_node, GPNote *note) {
+    pugi::xml_node property_node = properties_node.first_child();
 
-    while (!property_node.is_null()) {
-        int property_id = property_node.to_element().attribute("id").value().to_int();
+    while (property_node) {
+        int property_id = xml_attr(property_node, "id").to_int();
 
         if (property_id == 688062467) {
-            note->set_trill_speed(property_node.first_child().to_element().text().to_int());
+            note->set_trill_speed(xml_text(property_node.first_child()).to_int());
         }
 
         property_node = property_node.next_sibling();
     }
 }
 
-void GP67DomBuilder::read_note_properties(XmlDomNode *properties_node, GPNote *note) {
+void GP67DomBuilder::read_note_properties(pugi::xml_node properties_node, GPNote *note) {
 
-    auto property_node = properties_node->first_child();
+    pugi::xml_node property_node = properties_node.first_child();
 
-    while (!property_node.is_null()) {
-        auto property_name = property_node.to_element().attribute("name").value();
+    while (property_node) {
+        String property_name = xml_attr(property_node, "name");
 
         if (property_name == u"Midi") {
-            int midi = property_node.first_child().to_element().text().to_int();
+            int midi = xml_text(property_node.first_child()).to_int();
             note->set_midi(midi);
         }
         if (property_name == u"Variation") {
-            note->set_variation(property_node.first_child().to_element().text().to_int());
+            note->set_variation(xml_text(property_node.first_child()).to_int());
         }
         if (property_name == u"Element") {
-            note->set_element(property_node.first_child().to_element().text().to_int());
+            note->set_element(xml_text(property_node.first_child()).to_int());
         } else if (property_name == u"String") {
-            int string = property_node.first_child().to_element().text().to_int();
+            int string = xml_text(property_node.first_child()).to_int();
             note->set_string(string);
         } else if (property_name == u"Fret") {
-            int fret = property_node.first_child().to_element().text().to_int();
+            int fret = xml_text(property_node.first_child()).to_int();
             note->set_fret(fret);
         } else if (property_name == u"Octave") {
-            int octave = property_node.first_child().to_element().text().to_int();
+            int octave = xml_text(property_node.first_child()).to_int();
             note->set_octave(octave);
         } else if (property_name == u"ConcertPitch") {
-            auto pitch_node = property_node.first_child();
-            auto inner_node = pitch_node.first_child();
-            while (!inner_node.is_null()) {
-                String node_name = inner_node.node_name();
-                if (node_name == u"Accidental") {
+            pugi::xml_node pitch_node = property_node.first_child();
+            pugi::xml_node inner_node = pitch_node.first_child();
+            while (inner_node) {
+                std::string_view node_name = xml_node_name(inner_node);
+                if (node_name == "Accidental") {
                     muse::HashMap<String, int> accidentals = {
                         {u"bb", -2},
                         {u"b", -1},
@@ -891,7 +888,7 @@ void GP67DomBuilder::read_note_properties(XmlDomNode *properties_node, GPNote *n
                         {u"x", +2},
                     };
 
-                    String accidental_name = inner_node.to_element().text();
+                    String accidental_name = xml_text(inner_node);
                     if (!accidental_name.is_empty() && accidentals.find(accidental_name) != accidentals.end()) {
                         note->set_accidental(accidentals[accidental_name]);
                     } else {
@@ -902,25 +899,25 @@ void GP67DomBuilder::read_note_properties(XmlDomNode *properties_node, GPNote *n
                 inner_node = inner_node.next_sibling();
             }
         } else if (property_name == u"Tone") {
-            int tone = property_node.first_child().to_element().text().to_int();
+            int tone = xml_text(property_node.first_child()).to_int();
             note->set_tone(tone);
         } else if (property_name == u"Bended") {
-            if (property_node.first_child().node_name() == "Enable") {
-                note->set_bend(create_bend(&property_node));
+            if (xml_node_name(property_node.first_child()) == "Enable") {
+                note->set_bend(create_bend(property_node));
             }
         } else if (property_name == u"Harmonic" || property_name == u"HarmonicFret" || property_name == u"HarmonicType") {
-            read_harmonic(&property_node, note);
+            read_harmonic(property_node, note);
         } else if (property_name == u"PalmMuted") {
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 note->set_palm_mute(true);
             }
         } else if (property_name == u"Muted") {
             //! property muted in GP means dead note
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 note->set_mute(true);
             }
         } else if (property_name == u"Slide") {
-            int slide_info = property_node.first_child().to_element().text().to_u_int();
+            int slide_info = xml_text(property_node.first_child()).to_u_int();
             switch (slide_info) {
                 case 64: note->set_pick_scrape(GPNote::PickScrape::DOWN); break;
                 case 128: note->set_pick_scrape(GPNote::PickScrape::UP); break;
@@ -929,11 +926,11 @@ void GP67DomBuilder::read_note_properties(XmlDomNode *properties_node, GPNote *n
         } else if (property_name == u"HopoOrigin") {
             note->set_hammer_on(GPNote::HammerOn::START);
         } else if (property_name == u"Tapped") {
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 note->set_right_hand_tapping(true);
             }
         } else if (property_name == u"LeftHandTapped") {
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 note->set_left_hand_tapped(true);
             }
         } else if (property_name == "ShowStringNumber") {
@@ -946,21 +943,21 @@ void GP67DomBuilder::read_note_properties(XmlDomNode *properties_node, GPNote *n
     return;
 }
 
-void GP67DomBuilder::read_beat_x_properties(const XmlDomNode &properties_node, GPBeat *beat) {
-    auto property_node = properties_node.first_child();
+void GP67DomBuilder::read_beat_x_properties(pugi::xml_node properties_node, GPBeat *beat) {
+    pugi::xml_node property_node = properties_node.first_child();
 
     bool broken_beams = false;
     bool broken_secondary_beams = false;
     bool joined_beams = false;
 
-    while (!property_node.is_null()) {
-        int property_id = property_node.to_element().attribute("id").value().to_int();
+    while (property_node) {
+        int property_id = xml_attr(property_node, "id").to_int();
 
         if (property_id == 687931393 || property_id == 687935489) {
             // arpeggio/brush ticks
-            beat->set_arpeggio_stretch(property_node.first_child().to_element().text().to_double() / mu::engraving::Constants::division);
+            beat->set_arpeggio_stretch(xml_text(property_node.first_child()).to_double() / mu::engraving::Constants::division);
         } else if (property_id == 1124204546) {
-            int beam_data = property_node.first_child().to_element().text().to_int();
+            int beam_data = xml_text(property_node.first_child()).to_int();
 
             if (beam_data == 1) {
                 joined_beams = true;
@@ -968,7 +965,7 @@ void GP67DomBuilder::read_beat_x_properties(const XmlDomNode &properties_node, G
                 broken_beams = true;
             }
         } else if (property_id == 1124204552) {
-            int beam_data = property_node.first_child().to_element().text().to_int();
+            int beam_data = xml_text(property_node.first_child()).to_int();
             if (beam_data == 1) {
                 broken_secondary_beams = true;
             }
@@ -986,38 +983,38 @@ void GP67DomBuilder::read_beat_x_properties(const XmlDomNode &properties_node, G
     }
 }
 
-GPBeat::Whammy GP67DomBuilder::read_whammy(const XmlDomElement &elem) const {
+GPBeat::Whammy GP67DomBuilder::read_whammy(pugi::xml_node elem) const {
     GPBeat::Whammy whammy;
-    whammy.origin_value = elem.attribute("originValue").value().to_float();
-    whammy.destination_value = elem.attribute("destinationValue").value().to_float();
-    whammy.middle_value = elem.attribute("middleValue").value().to_float();
-    whammy.origin_offset = elem.attribute("originOffset").value().to_float();
-    whammy.middle_offset1 = elem.attribute("middleOffset1").value().to_float();
-    whammy.middle_offset2 = elem.attribute("middleOffset2").value().to_float();
-    whammy.destination_offset = elem.attribute("destinationOffset").value().to_float();
+    whammy.origin_value = xml_attr(elem, "originValue").to_float();
+    whammy.destination_value = xml_attr(elem, "destinationValue").to_float();
+    whammy.middle_value = xml_attr(elem, "middleValue").to_float();
+    whammy.origin_offset = xml_attr(elem, "originOffset").to_float();
+    whammy.middle_offset1 = xml_attr(elem, "middleOffset1").to_float();
+    whammy.middle_offset2 = xml_attr(elem, "middleOffset2").to_float();
+    whammy.destination_offset = xml_attr(elem, "destinationOffset").to_float();
     return whammy;
 }
 
-std::unique_ptr<GPNote::Bend> GP67DomBuilder::create_bend(XmlDomNode *property_node) {
+std::unique_ptr<GPNote::Bend> GP67DomBuilder::create_bend(pugi::xml_node property_node) {
     std::unique_ptr<GPNote::Bend> bend = std::make_unique<GPNote::Bend>();
 
-    auto current_node = property_node->next_sibling();
-    while (!current_node.is_null()) {
-        String property_name = current_node.to_element().attribute("name").value();
+    pugi::xml_node current_node = property_node.next_sibling();
+    while (current_node) {
+        String property_name = xml_attr(current_node, "name");
         if (property_name == u"BendDestinationOffset") {
-            bend->destination_offset = current_node.first_child().to_element().text().to_float();
+            bend->destination_offset = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendDestinationValue") {
-            bend->destination_value = current_node.first_child().to_element().text().to_float();
+            bend->destination_value = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendMiddleOffset1") {
-            bend->middle_offset1 = current_node.first_child().to_element().text().to_float();
+            bend->middle_offset1 = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendMiddleOffset2") {
-            bend->middle_offset2 = current_node.first_child().to_element().text().to_float();
+            bend->middle_offset2 = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendMiddleValue") {
-            bend->middle_value = current_node.first_child().to_element().text().to_float();
+            bend->middle_value = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendOriginOffset") {
-            bend->origin_offset = current_node.first_child().to_element().text().to_float();
+            bend->origin_offset = xml_text(current_node.first_child()).to_float();
         } else if (property_name == u"BendOriginValue") {
-            bend->origin_value = current_node.first_child().to_element().text().to_float();
+            bend->origin_value = xml_text(current_node.first_child()).to_float();
         }
 
         current_node = current_node.next_sibling();
@@ -1026,7 +1023,7 @@ std::unique_ptr<GPNote::Bend> GP67DomBuilder::create_bend(XmlDomNode *property_n
     return bend;
 }
 
-void GP67DomBuilder::read_harmonic(XmlDomNode *property_node, GPNote *note) const {
+void GP67DomBuilder::read_harmonic(pugi::xml_node property_node, GPNote *note) const {
     auto harmonic_type = [](const String &str) {
         if (str == u"Artificial") {
             return GPNote::Harmonic::Type::ARTIFICIAL;
@@ -1043,15 +1040,15 @@ void GP67DomBuilder::read_harmonic(XmlDomNode *property_node, GPNote *note) cons
         }
     };
 
-    String property_name = property_node->to_element().attribute("name").value();
+    String property_name = xml_attr(property_node, "name");
     if (property_name == u"HarmonicFret") {
-        note->set_harmonic_fret(property_node->first_child().to_element().text().to_float());
+        note->set_harmonic_fret(xml_text(property_node.first_child()).to_float());
     } else if (property_name == u"HarmonicType") {
-        note->set_harmonic_type(harmonic_type(property_node->first_child().to_element().text()));
+        note->set_harmonic_type(harmonic_type(xml_text(property_node.first_child())));
     }
 }
 
-void GP67DomBuilder::read_beat_properties(const XmlDomNode &properties_node, GPBeat *beat) const {
+void GP67DomBuilder::read_beat_properties(pugi::xml_node properties_node, GPBeat *beat) const {
     auto brush_type = [](const String &brush) {
         if (brush == u"Down") {
             return GPBeat::Brush::DOWN;
@@ -1119,47 +1116,47 @@ void GP67DomBuilder::read_beat_properties(const XmlDomNode &properties_node, GPB
 
     GPBeat::Whammy whammy_data;
     bool has_whammy_marker = false;
-    auto property_node = properties_node.first_child();
+    pugi::xml_node property_node = properties_node.first_child();
 
-    while (!property_node.is_null()) {
-        String property_name = property_node.to_element().attribute("name").value();
+    while (property_node) {
+        String property_name = xml_attr(property_node, "name");
 
         if (property_name == u"Popped") {
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 beat->set_popped(true);
             }
         } else if (property_name == u"Slapped") {
-            if (property_node.first_child().node_name() == "Enable") {
+            if (xml_node_name(property_node.first_child()) == "Enable") {
                 beat->set_slapped(true);
             }
         } else if (property_name == u"Brush") {
-            beat->set_brush(brush_type(property_node.first_child().to_element().text()));
+            beat->set_brush(brush_type(xml_text(property_node.first_child())));
         } else if (property_name == u"VibratoWTremBar") {
-            beat->set_vibrato_w_trem_bar(vibrato_type(property_node.first_child().to_element().text()));
+            beat->set_vibrato_w_trem_bar(vibrato_type(xml_text(property_node.first_child())));
         } else if (property_name == u"Rasgueado") {
-            beat->set_rasgueado(rasgueado_type(property_node.first_child().to_element().text()));
+            beat->set_rasgueado(rasgueado_type(xml_text(property_node.first_child())));
         } else if (property_name == u"PickStroke") {
-            beat->set_pick_stroke(pick_stroke_type(property_node.first_child().to_element().text()));
+            beat->set_pick_stroke(pick_stroke_type(xml_text(property_node.first_child())));
         } else if (property_name == u"BarreFret") {
-            beat->set_barre_fret(property_node.first_child().to_element().text().to_int());
+            beat->set_barre_fret(xml_text(property_node.first_child()).to_int());
         } else if (property_name == u"BarreString") {
-            beat->set_barre_string(property_node.first_child().to_element().text().to_int());
+            beat->set_barre_string(xml_text(property_node.first_child()).to_int());
         } else if (property_name == u"WhammyBar") {
             has_whammy_marker = true;
         } else if (property_name == u"WhammyBarOriginOffset") {
-            whammy_data.origin_offset = property_node.first_child().to_element().text().to_float();
+            whammy_data.origin_offset = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarOriginValue") {
-            whammy_data.origin_value = property_node.first_child().to_element().text().to_float();
+            whammy_data.origin_value = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarDestinationValue") {
-            whammy_data.destination_value = property_node.first_child().to_element().text().to_float();
+            whammy_data.destination_value = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarMiddleValue") {
-            whammy_data.middle_value = property_node.first_child().to_element().text().to_float();
+            whammy_data.middle_value = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarDestinationOffset") {
-            whammy_data.destination_offset = property_node.first_child().to_element().text().to_float();
+            whammy_data.destination_offset = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarMiddleOffset1") {
-            whammy_data.middle_offset1 = property_node.first_child().to_element().text().to_float();
+            whammy_data.middle_offset1 = xml_text(property_node.first_child()).to_float();
         } else if (property_name == u"WhammyBarMiddleOffset2") {
-            whammy_data.middle_offset2 = property_node.first_child().to_element().text().to_float();
+            whammy_data.middle_offset2 = xml_text(property_node.first_child()).to_float();
         }
 
         property_node = property_node.next_sibling();
@@ -1170,30 +1167,30 @@ void GP67DomBuilder::read_beat_properties(const XmlDomNode &properties_node, GPB
     }
 }
 
-void GP67DomBuilder::read_track_properties(XmlDomNode *properties_node, GPTrack *track, bool ignore_tuning_flats) const {
+void GP67DomBuilder::read_track_properties(pugi::xml_node properties_node, GPTrack *track, bool ignore_tuning_flats) const {
     GPTrack::StaffProperties properties;
     properties.ignore_flats = ignore_tuning_flats;
 
-    auto property_node = properties_node->first_child();
+    pugi::xml_node property_node = properties_node.first_child();
 
-    while (!property_node.is_null()) {
-        String property_name = property_node.to_element().attribute("name").value();
+    while (property_node) {
+        String property_name = xml_attr(property_node, "name");
 
         if (property_name == u"CapoFret") {
-            properties.capo_fret = property_node.first_child().to_element().text().to_int();
+            properties.capo_fret = xml_text(property_node.first_child()).to_int();
         } else if (property_name == u"FretCount") {
-            properties.fret_count = property_node.first_child().to_element().text().to_int();
+            properties.fret_count = xml_text(property_node.first_child()).to_int();
         } else if (property_name == "Tuning") {
-            String tuning_str = property_node.first_child_element("Pitches").text();
+            String tuning_str = xml_text(property_node.child("Pitches"));
             std::vector<int> tunning;
             tunning.reserve(6);
             for (const String &val : tuning_str.split(u' ')) {
                 tunning.push_back(val.to_int());
             }
             properties.tuning.swap(tunning);
-            properties.use_flats = !property_node.first_child_element("Flat").is_null();
+            properties.use_flats = static_cast<bool>(property_node.child("Flat"));
         } else if (property_name == u"TuningFlat") {
-            properties.use_flats = !property_node.first_child_element("Enable").is_null();
+            properties.use_flats = static_cast<bool>(property_node.child("Enable"));
         } else if (property_name == u"DiagramCollection" || property_name == u"DiagramWorkingSet") {
             read_diagram(property_node.first_child(), track);
         }
@@ -1204,25 +1201,25 @@ void GP67DomBuilder::read_track_properties(XmlDomNode *properties_node, GPTrack 
     track->set_staff_properties(properties);
 }
 
-void GP67DomBuilder::read_diagram(const XmlDomNode &items, GPTrack *track) const {
-    auto item = items.first_child();
+void GP67DomBuilder::read_diagram(pugi::xml_node items, GPTrack *track) const {
+    pugi::xml_node item = items.first_child();
 
-    while (!item.is_null()) {
+    while (item) {
         GPTrack::Diagram diagram;
 
-        diagram.id = item.to_element().attribute("id").value().to_int();
-        diagram.name = item.to_element().attribute("name").value();
+        diagram.id = xml_attr(item, "id").to_int();
+        diagram.name = xml_attr(item, "name");
 
-        auto diagram_node = item.first_child();
-        diagram.string_count = diagram_node.to_element().attribute("stringCount").value().to_int();
-        diagram.fret_count = diagram_node.to_element().attribute("fretCount").value().to_int();
-        diagram.base_fret = diagram_node.to_element().attribute("baseFret").value().to_int();
+        pugi::xml_node diagram_node = item.first_child();
+        diagram.string_count = xml_attr(diagram_node, "stringCount").to_int();
+        diagram.fret_count = xml_attr(diagram_node, "fretCount").to_int();
+        diagram.base_fret = xml_attr(diagram_node, "baseFret").to_int();
 
-        auto fret_node = diagram_node.first_child();
-        while (!fret_node.is_null()) {
-            if (fret_node.node_name() == "Fret") {
-                int string = fret_node.to_element().attribute("string").value().to_int();
-                int fret = fret_node.to_element().attribute("fret").value().to_int();
+        pugi::xml_node fret_node = diagram_node.first_child();
+        while (fret_node) {
+            if (xml_node_name(fret_node) == "Fret") {
+                int string = xml_attr(fret_node, "string").to_int();
+                int fret = xml_attr(fret_node, "fret").to_int();
                 diagram.frets[string] = fret;
             }
 
@@ -1235,25 +1232,25 @@ void GP67DomBuilder::read_diagram(const XmlDomNode &items, GPTrack *track) const
     }
 }
 
-void GP67DomBuilder::read_lyrics(const XmlDomNode &items, GPTrack *track) const {
-    XmlDomNode line_node = items.first_child_element("Line");
+void GP67DomBuilder::read_lyrics(pugi::xml_node items, GPTrack *track) const {
+    pugi::xml_node line_node = items.child("Line");
 
     // This code doesn't support multiple lines of lyrics.
-    if (!line_node.is_null()) {
-        auto text_node = line_node.first_child_element("Text");
-        if (!text_node.is_null()) {
-            track->set_lyrics(text_node.to_element().text().to_std_string());
+    if (line_node) {
+        pugi::xml_node text_node = line_node.child("Text");
+        if (text_node) {
+            track->set_lyrics(xml_text(text_node).to_std_string());
         }
 
-        auto offset_node = line_node.first_child_element("Offset");
-        if (!offset_node.is_null()) {
-            track->set_lyrics_offset(offset_node.to_element().text().to_int());
+        pugi::xml_node offset_node = line_node.child("Offset");
+        if (offset_node) {
+            track->set_lyrics_offset(xml_text(offset_node).to_int());
         }
     }
 }
 
-std::vector<int> GP67DomBuilder::read_ending(XmlDomNode *end_node) const {
-    String str = end_node->to_element().text();
+std::vector<int> GP67DomBuilder::read_ending(pugi::xml_node end_node) const {
+    String str = xml_text(end_node);
     StringList str_list = str.split(u' ');
     std::vector<int> ending;
     ending.reserve(str_list.size());
@@ -1264,7 +1261,7 @@ std::vector<int> GP67DomBuilder::read_ending(XmlDomNode *end_node) const {
     return ending;
 }
 
-GPMasterBar::Repeat GP67DomBuilder::read_repeat(XmlDomNode *repeat_node) const {
+GPMasterBar::Repeat GP67DomBuilder::read_repeat(pugi::xml_node repeat_node) const {
     auto repeat_type = [](const String &start, const String &end) {
         if (start == u"true" && end == u"false") {
             return GPMasterBar::Repeat::Type::START;
@@ -1276,26 +1273,26 @@ GPMasterBar::Repeat GP67DomBuilder::read_repeat(XmlDomNode *repeat_node) const {
         return GPMasterBar::Repeat::Type::NONE;
     };
 
-    String start = repeat_node->to_element().attribute("start").value();
-    String end = repeat_node->to_element().attribute("end").value();
-    int count = repeat_node->to_element().attribute("count").value().to_int();
+    String start = xml_attr(repeat_node, "start");
+    String end = xml_attr(repeat_node, "end");
+    int count = xml_attr(repeat_node, "count").to_int();
 
     GPMasterBar::Repeat repeat{repeat_type(start, end), count};
     return repeat;
 }
 
-std::pair<String, String> GP67DomBuilder::read_master_bar_section(const XmlDomNode &section_node) const {
+std::pair<String, String> GP67DomBuilder::read_master_bar_section(pugi::xml_node section_node) const {
     std::pair<String, String> section;
 
-    auto node = section_node.first_child();
+    pugi::xml_node node = section_node.first_child();
 
-    while (!node.is_null()) {
-        String node_name = node.node_name();
+    while (node) {
+        std::string_view node_name = xml_node_name(node);
 
-        if (node_name == u"Letter") {
-            section.first = node.to_element().text();
-        } else if (node_name == u"Text") {
-            section.second = node.to_element().text();
+        if (node_name == "Letter") {
+            section.first = xml_text(node);
+        } else if (node_name == "Text") {
+            section.second = xml_text(node);
         }
 
         node = node.next_sibling();
@@ -1304,7 +1301,7 @@ std::pair<String, String> GP67DomBuilder::read_master_bar_section(const XmlDomNo
     return section;
 }
 
-std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(XmlDomNode *fermatas_node) const {
+std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node fermatas_node) const {
     auto fermata_type = [](const String &str) {
         if (str == u"Short") {
             return GPMasterBar::Fermata::Type::SHORT;
@@ -1316,23 +1313,23 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(XmlDomNode *ferm
 
     std::vector<GPMasterBar::Fermata> fermatas;
 
-    auto fermata_node = fermatas_node->first_child();
+    pugi::xml_node fermata_node = fermatas_node.first_child();
 
-    while (!fermata_node.is_null()) {
+    while (fermata_node) {
         GPMasterBar::Fermata fermata;
 
-        auto fermata_property = fermata_node.first_child();
-        while (!fermata_property.is_null()) {
-            String node_name = fermata_property.node_name();
-            if (node_name == u"Type") {
-                fermata.type = fermata_type(fermata_property.to_element().text());
-            } else if (node_name == u"Offset") {
-                String str = fermata_property.to_element().text();
+        pugi::xml_node fermata_property = fermata_node.first_child();
+        while (fermata_property) {
+            std::string_view node_name = xml_node_name(fermata_property);
+            if (node_name == "Type") {
+                fermata.type = fermata_type(xml_text(fermata_property));
+            } else if (node_name == "Offset") {
+                String str = xml_text(fermata_property);
                 StringList numbers = str.split(u'/');
                 fermata.offset_num = numbers.at(0).to_int();
                 fermata.offset_denom = numbers.at(1).to_int();
-            } else if (node_name == u"Length") {
-                fermata.length = fermata_property.to_element().text().to_float();
+            } else if (node_name == "Length") {
+                fermata.length = xml_text(fermata_property).to_float();
             }
 
             fermata_property = fermata_property.next_sibling();
@@ -1345,15 +1342,16 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(XmlDomNode *ferm
     return fermatas;
 }
 
-std::vector<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(XmlDomNode *repeats_jumps_node) const {
+std::vector<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(pugi::xml_node repeats_jumps_node) const {
     std::vector<GPMasterBar::Direction> repeats_jumps;
 
-    auto inner_node = repeats_jumps_node->first_child();
+    pugi::xml_node inner_node = repeats_jumps_node.first_child();
 
-    while (!inner_node.is_null()) {
+    while (inner_node) {
         GPMasterBar::Direction repeat_jump;
-        repeat_jump.type = (inner_node.node_name() == "Jump" ? GPMasterBar::Direction::Type::JUMP : GPMasterBar::Direction::Type::REPEAT);
-        repeat_jump.name = inner_node.to_element().text();
+        repeat_jump.type =
+            (xml_node_name(inner_node) == "Jump" ? GPMasterBar::Direction::Type::JUMP : GPMasterBar::Direction::Type::REPEAT);
+        repeat_jump.name = xml_text(inner_node);
 
         // GP encodes "To Coda" instructions as Jumps, but MuseScore uses Markers for that
         if ((repeat_jump.name == u"DaCoda") || (repeat_jump.name == u"DaDoubleCoda")) {
@@ -1369,7 +1367,7 @@ std::vector<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(XmlDomNod
 } // namespace mu::iex::guitarpro
 
 namespace mu::iex::guitarpro {
-std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp_track(muse::XmlDomNode *track_node, muse::XmlDomNode *version_node) {
+std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node) {
     return version_ == Version::GP6 ? create_gp6_track(track_node, version_node) : create_gp7_track(track_node, version_node);
 }
 } // namespace mu::iex::guitarpro

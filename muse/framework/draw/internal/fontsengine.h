@@ -32,7 +32,7 @@
 #include "engrave/src/runtime/fonts_database.h"
 
 namespace muse::draw {
-struct FontFace;
+struct FontFaceFT;
 
 struct FontsEngine {
 private:
@@ -75,27 +75,27 @@ private:
 
     struct FontFaceTextBlock {
         TextBlock text;
-        const FontFace *face = nullptr;
+        const FontFaceFT *face = nullptr;
     };
 
     struct RequireFace {
-        FontFace *face = nullptr; // real loaded face
-        loia::Vec<FontFace *> subtitution_faces;
+        FontFaceFT *face = nullptr; // real loaded face
+        loia::Vec<FontFaceFT *> subtitution_faces;
         FaceKey require_key;         // require face
         FontDataKey actual_data_key; // resolved face
 
         bool is_symbol_mode() const;
         double pixel_scale() const;
-        double pixel_scale_for(const FontFace *loaded_face) const;
+        double pixel_scale_for(const FontFaceFT *loaded_face) const;
     };
 
     RequireFace *font_face(const Font &f, bool is_symbol_mode = false) const;
-    FontFace *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
-                                           bool is_symbol_mode) const;
+    FontFaceFT *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
+                                             bool is_symbol_mode) const;
 
     loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
 
-    mutable loia::Vec<loia::Box<FontFace>> loaded_faces_;
+    mutable loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
     mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
 };
 } // namespace muse::draw

@@ -31,12 +31,13 @@
 #include "engrave/src/api/handles.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/rw/mscloader.h"
-#include "engraving/rw/rwregister.h"
+#include "engraving/rw/reader.h"
 #include "engraving/rw/write/twrite.h"
+#include "engraving/rw/write/writer.h"
 #include "engraving/style/defaultstyle.h"
+#include "engraving/types/constants.h"
 #include "global/io/buffer.h"
 #include "global/io/file.h"
 #include "log.h"
@@ -74,7 +75,7 @@ Err load_mscz_or_mscx(MasterScore *score, const muse::io::PathT &path) {
 MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, ImportFunc import_func) {
     muse::io::PathT path = is_absolute_path ? name : (root_path() + u"/" + name);
     MasterScore *score = new MasterScore(services(), DefaultStyle::base_style());
-    score->set_file_info_provider(std::make_shared<LocalFileInfoProvider>(path));
+    score->set_file_path(path);
     std::string suffix = muse::io::suffix(path);
 
     ScoreLoad sl;
@@ -159,7 +160,7 @@ bool ScoreRW::save_source_score(Score *score, const String &name) {
     File::remove(path);
 
     auto output = Buffer::opened(IODevice::WRITE_ONLY);
-    if (!rw::RWRegister::writer()->write_score(score, &output)) {
+    if (!write::Writer().write_score(score, &output)) {
         return false;
     }
     output.close();
@@ -186,7 +187,7 @@ muse::ByteArray ScoreRW::write_element(const EngravingItem *element) {
     auto buffer = Buffer::opened(IODevice::WRITE_ONLY);
     XmlWriter xml(&buffer);
     xml.start_document();
-    rw::RWRegister::writer()->write_item(element, xml);
+    write::Writer().write_item(element, xml);
     xml.flush();
     buffer.close();
     return buffer.data();
@@ -196,7 +197,7 @@ EngravingItem *ScoreRW::write_read_element(EngravingItem *element) {
     XmlReader e(write_element(element));
     e.read_next_start_element();
     element = Factory::create_item_by_name(e.name(), element->score()->dummy());
-    rw::RWRegister::reader()->read_item(element, e);
+    rw::Reader(Constants::msc_version).read_item(element, e);
     return element;
 }
 

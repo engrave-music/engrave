@@ -52,11 +52,9 @@ EngravingProject::~EngravingProject() { delete master_score_; }
 
 void EngravingProject::init(const MStyle &style) { master_score_ = new MasterScore(services_, style, weak_from_this()); }
 
-LocalFileInfoProviderPtr EngravingProject::file_info_provider() const { return master_score_->file_info(); }
+const muse::io::PathT &EngravingProject::file_path() const { return master_score_->file_path(); }
 
-void EngravingProject::set_file_info_provider(LocalFileInfoProviderPtr file_info_provider) {
-    master_score_->set_file_info_provider(file_info_provider);
-}
+void EngravingProject::set_file_path(const muse::io::PathT &path) { master_score_->set_file_path(path); }
 
 String EngravingProject::app_version() const { return master_score_->mscore_version(); }
 

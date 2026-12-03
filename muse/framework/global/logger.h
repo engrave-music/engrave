@@ -21,13 +21,32 @@
  */
 #pragma once
 
-#include "internal/logger/log_base.h" // IWYU pragma: export
-#include "internal/logger/logger.h"   // IWYU pragma: export
+#include <loia/str_view.h>
+
+#include "logstream.h" // IWYU pragma: export
 
 namespace muse::logger {
-using Logger = kors::logger::Logger;
-using Type = kors::logger::Type;
-using Level = kors::logger::Level;
-using Color = kors::logger::Color;
-using LogMsg = kors::logger::LogMsg;
+enum class Level { Off, Normal, Debug, Full };
+
+bool enabled(Level level);
+
+struct LogInput {
+    explicit LogInput(loia::StrView type);
+    ~LogInput();
+    LogInput(const LogInput &) = delete;
+    LogInput &operator=(const LogInput &) = delete;
+
+    Stream &stream() { return stream_; }
+
+    Stream &stream(const char *format, ...);
+
+private:
+    loia::StrView type_;
+    Stream stream_;
+};
+
+struct Logger {
+    static Logger *instance();
+    void setLevel(Level);
+};
 } // namespace muse::logger

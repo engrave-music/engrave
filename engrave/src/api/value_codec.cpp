@@ -90,13 +90,6 @@ Result<PropertyValue> enum_value_text(loia::StrView token, T fallback) {
     return PropertyValue(parsed);
 }
 
-double real_of(const PropertyValue &value) {
-    // A tempo the engine read from a score is a double; one it built is a
-    // BeatsPerSecond.
-    if (value.type() == PType::TEMPO) return value.value<BeatsPerSecond>().val;
-    return value.to_double();
-}
-
 loia::Vec<loia::i64> int_list(loia::Span<const int> values) {
     loia::Vec<loia::i64> out;
     out.reserve(values.size());
@@ -623,7 +616,7 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::REAL: return value.to_double();
         case PType::SPATIUM: return value.value<Spatium>().val();
         case PType::ABSOLUTE: return value.to_double();
-        case PType::TEMPO: return real_of(value);
+        case PType::TEMPO: return value.value<BeatsPerSecond>().val;
         case PType::STRING: return value.value<String>().to_loia_string();
         case PType::POINT: {
             const PointF point = value.value<PointF>();

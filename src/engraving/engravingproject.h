@@ -23,8 +23,8 @@
 
 #include <memory>
 
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "engravingservices.h"
+#include "global/io/path.h"
 #include "global/types/ret.h"
 #include "infrastructure/mscreader.h"
 #include "infrastructure/mscwriter.h"
@@ -59,8 +59,8 @@ struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
     static std::shared_ptr<EngravingProject> create(const EngravingServices &services);
     static std::shared_ptr<EngravingProject> create(const MStyle &style, const EngravingServices &services);
 
-    LocalFileInfoProviderPtr file_info_provider() const;
-    void set_file_info_provider(LocalFileInfoProviderPtr file_info_provider);
+    const muse::io::PathT &file_path() const;
+    void set_file_path(const muse::io::PathT &path);
 
     String app_version() const;
     int msc_version() const;

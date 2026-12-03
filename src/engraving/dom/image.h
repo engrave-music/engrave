@@ -28,7 +28,6 @@
 namespace muse::draw {
 
 struct Pixmap;
-struct SvgRenderer;
 } // namespace muse::draw
 
 namespace muse::io {
@@ -103,9 +102,7 @@ public:
 
     ImageType image_type() const { return image_type_; }
 
-    bool is_valid() const { return raster_doc_ || svg_doc_; }
-
-    muse::draw::SvgRenderer *svg_renderer() const { return svg_doc_; }
+    bool is_valid() const { return raster_doc_ != nullptr || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
 
     const std::shared_ptr<muse::draw::Pixmap> &raster_image() const { return raster_doc_; }
 
@@ -133,7 +130,6 @@ private:
     mutable bool dirty_ = false;
 
     std::shared_ptr<muse::draw::Pixmap> raster_doc_;
-    muse::draw::SvgRenderer *svg_doc_ = nullptr;
 
     ImageType image_type_ = ImageType::NONE;
 };

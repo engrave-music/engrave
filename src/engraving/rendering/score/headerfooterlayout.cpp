@@ -27,8 +27,10 @@
 #include "dom/mscore.h"
 #include "dom/page.h"
 #include "dom/text.h"
+#include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
+#include "global/io/path.h"
+#include "global/types/datetime.h"
 #include "layoutdatastore.h"
 #include "tlayout.h"
 
@@ -294,35 +296,27 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         }
                         [[fallthrough]];
                     case 'I': new_fragments.back().text += page->score()->meta_tag(u"partName"); break;
-                    case 'f': new_fragments.back().text += page->score()->master_score()->file_info()->file_name(false).to_string(); break;
-                    case 'F': new_fragments.back().text += page->score()->master_score()->file_info()->path().to_string(); break;
+                    case 'f':
+                        new_fragments.back().text += muse::io::filename(page->score()->master_score()->file_path(), false).to_string();
+                        break;
+                    case 'F':
+                        new_fragments.back().text += muse::io::absolute_path(page->score()->master_score()->file_path()).to_string();
+                        break;
                     case 'd': new_fragments.back().text += muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE); break;
                     case 'D': {
                         String creation_date = page->score()->meta_tag(u"creationDate");
                         if (creation_date.is_empty()) {
-                            new_fragments.back().text +=
-                                page->score()->master_score()->file_info()->birth_time().date().to_string(muse::DateFormat::ISO_DATE);
+                            new_fragments.back().text += muse::io::file_system()
+                                                             ->birth_time(page->score()->master_score()->file_path())
+                                                             .date()
+                                                             .to_string(muse::DateFormat::ISO_DATE);
                         } else {
                             new_fragments.back().text +=
                                 muse::Date::from_string_iso_format(creation_date).to_string(muse::DateFormat::ISO_DATE);
                         }
                     } break;
-                    case 'm': {
-                        LocalFileInfoProviderPtr file_info = page->score()->master_score()->file_info();
-                        if (file_info->is_newly_created()) {
-                            new_fragments.back().text += String(u"HH:mm:ss");
-                        } else {
-                            new_fragments.back().text += file_info->last_modified().time().to_string(muse::DateFormat::ISO_DATE);
-                        }
-                    } break;
-                    case 'M': {
-                        LocalFileInfoProviderPtr file_info = page->score()->master_score()->file_info();
-                        if (file_info->is_newly_created()) {
-                            new_fragments.back().text += String(u"YYYY-MM-DD");
-                        } else {
-                            new_fragments.back().text += file_info->last_modified().date().to_string(muse::DateFormat::ISO_DATE);
-                        }
-                    } break;
+                    case 'm': new_fragments.back().text += String(u"HH:mm:ss"); break;
+                    case 'M': new_fragments.back().text += String(u"YYYY-MM-DD"); break;
                     case 'C': // only on first page
                         if (page->page_number()) {
                             break;

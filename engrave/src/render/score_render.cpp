@@ -1,7 +1,6 @@
 #include "score_render.h"
 
 #include <exception>
-#include <memory>
 #include <stdexcept>
 
 #include <cairo/cairo-pdf.h>
@@ -15,7 +14,6 @@
 #include <loia/time.h>
 #include <loia/utility.h>
 
-#include "cairo_painter.h"
 #include "draw/painter.h"
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/runtime_assets.h"
@@ -177,9 +175,8 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         cairo_restore(context);
         check(cairo_status(context));
     }
-    auto provider = std::make_shared<muse::draw::CairoPainter>(context, engine.assets().cairo_fonts(), dpi);
     {
-        muse::draw::Painter painter(provider, "native-export");
+        muse::draw::Painter painter(context, engine.assets().cairo_fonts(), dpi);
         rendering::score::ScoreRenderer::ScorePaintOptions paint_options;
         paint_options.device_dpi = dpi;
         paint_options.from_page = format == "pdf" ? first_page_value : options.page;

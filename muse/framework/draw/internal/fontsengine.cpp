@@ -24,7 +24,7 @@
 #include <loia/algo.h>
 #include <loia/utility.h>
 
-#include "fontface.h"
+#include "fontfaceft.h"
 #include "log.h"
 
 using namespace muse;
@@ -50,9 +50,9 @@ static inline RectF from_fb_box(const FBBox &bb, double scale) {
                  from_f26d6(bb.height()) * scale);
 }
 
-static const FontFace *find_subtitution_font(char32_t ch, const loia::Vec<FontFace *> &subtitution_faces) {
-    const FontFace *founded = nullptr;
-    for (const FontFace *sub_face : subtitution_faces) {
+static const FontFaceFT *find_subtitution_font(char32_t ch, const loia::Vec<FontFaceFT *> &subtitution_faces) {
+    const FontFaceFT *founded = nullptr;
+    for (const FontFaceFT *sub_face : subtitution_faces) {
         if (sub_face->glyph_index(ch) != 0) {
             founded = sub_face;
         }
@@ -79,7 +79,7 @@ bool FontsEngine::RequireFace::is_symbol_mode() const { return face ? face->is_s
 
 double FontsEngine::RequireFace::pixel_scale() const { return pixel_scale_for(face); }
 
-double FontsEngine::RequireFace::pixel_scale_for(const FontFace *loaded_face) const {
+double FontsEngine::RequireFace::pixel_scale_for(const FontFaceFT *loaded_face) const {
     if (!loaded_face) {
         return 0.0;
     }
@@ -183,7 +183,7 @@ double FontsEngine::horizontal_advance(const Font &f, const std::u32string &text
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFace *font_face = ff_block.face;
+        const FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -233,7 +233,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFace *font_face = ff_block.face;
+        const FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -301,7 +301,7 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
     for (const FontFaceTextBlock &ff_block : font_face_blocks) {
-        const FontFace *font_face = ff_block.face;
+        const FontFaceFT *font_face = ff_block.face;
         if (!font_face) {
             if (is_zero_advance_text(ff_block.text.text, ff_block.text.lenght)) {
                 continue;
@@ -347,9 +347,9 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
     return from_fb_box(rect, rf->pixel_scale());
 }
 
-FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
-                                                    bool is_symbol_mode) const {
-    for (loia::Box<FontFace> &face : loaded_faces_) {
+FontFaceFT *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
+                                                      bool is_symbol_mode) const {
+    for (loia::Box<FontFaceFT> &face : loaded_faces_) {
         if (face->key().data_key == actual_data_key && face->key().type == type && face->key().pixel_size == input_loaded_pixel_size &&
             face->is_symbol_mode() == is_symbol_mode) {
             return face.get();
@@ -367,13 +367,13 @@ FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_da
     loaded_key.type = type;
     loaded_key.pixel_size = input_loaded_pixel_size;
 
-    loia::Box<FontFace> face = loia::make_box<FontFace>();
+    loia::Box<FontFaceFT> face = loia::make_box<FontFaceFT>();
     if (!face->load(loaded_key, loia::move(font_data), is_symbol_mode)) {
         LOGE() << "failed load font face: " << actual_data_key.family().id();
         return nullptr;
     }
 
-    FontFace *face_ptr = face.get();
+    FontFaceFT *face_ptr = face.get();
     loaded_faces_.push_back(loia::move(face));
     return face_ptr;
 }
@@ -408,7 +408,7 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
     //! (for example, if there is no required one)
     FontDataKey actual_data_key = database_.actual_font(require_key.data_key, require_key.type);
 
-    FontFace *face = font_face_by_actual_data_key(actual_data_key, require_key.type, require_key.pixel_size, is_symbol_mode);
+    FontFaceFT *face = font_face_by_actual_data_key(actual_data_key, require_key.type, require_key.pixel_size, is_symbol_mode);
     if (!face) {
         return nullptr;
     }
@@ -422,7 +422,7 @@ FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_m
     auto subtitution_font_data_keys = database_.substitution_fonts(require_key.data_key);
     for (const FontDataKey &data_key : subtitution_font_data_keys) {
         const FontDataKey actual_subtitution_data_key = database_.actual_font(data_key, require_key.type);
-        FontFace *subtitution_face =
+        FontFaceFT *subtitution_face =
             font_face_by_actual_data_key(actual_subtitution_data_key, require_key.type, require_key.pixel_size, is_symbol_mode);
         if (subtitution_face) {
             new_font->subtitution_faces.push_back(subtitution_face);
@@ -440,9 +440,9 @@ loia::Vec<FontsEngine::FontFaceTextBlock> FontsEngine::split_text_by_font_faces(
 
     FontFaceTextBlock txt_block;
     txt_block.text.text = &text.text[0];
-    const FontFace *current = nullptr;
+    const FontFaceFT *current = nullptr;
     for (int i = 0; i < text.lenght; ++i) {
-        const FontFace *new_face = nullptr;
+        const FontFaceFT *new_face = nullptr;
         if (rf->face->glyph_index(text.text[i]) != 0) {
             new_face = rf->face;
         } else {

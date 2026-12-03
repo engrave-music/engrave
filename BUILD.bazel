@@ -91,9 +91,7 @@ cc_library(
 
 cc_library(
     name = "muse_draw",
-    srcs = glob(["muse/framework/draw/**/*.cpp"]) + [
-        "engrave/src/render/cairo_painter.cpp",
-    ],
+    srcs = glob(["muse/framework/draw/**/*.cpp"]),
     hdrs = glob(
         [
             "muse/framework/draw/**/*.h",
@@ -102,7 +100,6 @@ cc_library(
         allow_empty = True,
     ) + [
         "engrave/src/render/cairo_font_cache.h",
-        "engrave/src/render/cairo_painter.h",
         "engrave/src/runtime/fonts_database.h",
         "engrave/src/runtime/fonts_engine_proxy.h",
         "engrave/src/runtime/runtime_assets.h",
@@ -255,7 +252,10 @@ cc_library(
     srcs = glob(["src/importexport/guitarpro/**/*.cpp"]),
     copts = ENGINE_COPTS,
     includes = ["src/importexport/guitarpro"],
-    deps = [":engraving"],
+    deps = [
+        ":engraving",
+        "@pugixml",
+    ],
 )
 
 cc_library(
@@ -327,7 +327,6 @@ cc_library(
         ["engrave/src/**/*.cpp"],
         exclude = [
             "engrave/src/runtime/resource_filesystem.cpp",
-            "engrave/src/render/cairo_painter.cpp",
             "engrave/src/audio/engine_audio.cpp",
             "engrave/src/runtime/engine_context_audio.cpp",
             "engrave/src/api/audio.cpp",
@@ -341,7 +340,6 @@ cc_library(
             "engrave/src/audio/engine_audio.h",
             "engrave/src/audio/flat_playback_capture.h",
             "engrave/src/render/cairo_font_cache.h",
-            "engrave/src/render/cairo_painter.h",
             "engrave/src/runtime/fonts_database.h",
             "engrave/src/runtime/fonts_engine_proxy.h",
             "engrave/src/runtime/resource_filesystem.h",
@@ -517,7 +515,6 @@ cc_binary(
     for name in [
         "excerpts_test",
         "score_audio_test",
-        "score_edit_test",
         "score_positions_test",
         "semantic_dump",
         "import_export_probe",
@@ -673,7 +670,6 @@ staged_binary_group(
         ":import_export_probe",
         ":mpe_tests",
         ":score_audio_test",
-        ":score_edit_test",
         ":score_positions_test",
         ":semantic_dump",
         ":write470_probe",

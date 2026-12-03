@@ -71,7 +71,7 @@ private:
     muse::HashMap<FontDataKey, std::vector<FontDataKey>, FontDataKeyHash> family_substitutions_;
     muse::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
-    // Every FontsEngine/FontFace using this database must be destroyed first.
+    // Every FontsEngine/FontFaceFT using this database must be destroyed first.
     loia::Vec<std::shared_ptr<const ByteArray>> font_bytes_;
     uint64_t revision_ = 0;
     int font_id_ = -1;

@@ -22,15 +22,18 @@
 
 #include "image.h"
 
-#include "draw/svgrenderer.h"
+#include <cmath>
+
 #include "draw/types/pixmap.h"
 #include "imageStore.h"
 #include "io/file.h"
 #include "io/fileinfo.h"
+#include "io/path.h"
 #include "log.h"
 #include "masterscore.h"
 #include "mscore.h"
 #include "score.h"
+#include "serialization/xmlstreamreader.h"
 
 using namespace mu;
 using namespace muse::io;
@@ -41,6 +44,47 @@ namespace mu::engraving {
 static bool default_auto_scale = false;
 static bool default_lock_aspect_ratio = true;
 static bool default_size_is_spatium = true;
+
+static muse::SizeF svg_intrinsic_size(const muse::ByteArray &data) {
+    muse::XmlStreamReader xml(data);
+    if (!xml.read_next_start_element() || xml.name() != "svg") return {};
+    const auto length = [](muse::String value) {
+        value = value.trimmed();
+        const auto unit = value.right(2);
+        double scale = 1.0;
+        if (unit == u"in")
+            scale = 96.0;
+        else if (unit == u"cm")
+            scale = 96.0 / 2.54;
+        else if (unit == u"mm")
+            scale = 96.0 / 25.4;
+        else if (unit == u"pt")
+            scale = 96.0 / 72.0;
+        else if (unit == u"pc")
+            scale = 16.0;
+        if (scale != 1.0 || unit == u"px") value = value.left(value.size() - 2);
+        bool ok = false;
+        const double result = value.to_double(&ok) * scale;
+        return ok && std::isfinite(result) && result > 0.0 ? result : 0.0;
+    };
+    double width = length(xml.attribute("width"));
+    double height = length(xml.attribute("height"));
+    const auto box = xml.attribute("viewBox").replace(u",", u" ").simplified().split(u' ');
+    if (box.size() == 4) {
+        const double box_width = length(box[2]);
+        const double box_height = length(box[3]);
+        if (box_width > 0.0 && box_height > 0.0) {
+            if (!width && !height) {
+                width = box_width;
+                height = box_height;
+            } else if (!width)
+                width = height * box_width / box_height;
+            else if (!height)
+                height = width * box_height / box_width;
+        }
+    }
+    return muse::SizeF(width, height);
+}
 
 Image::Image(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::IMAGE, parent, ElementFlag::NOTHING) {
     image_type_ = ImageType::NONE;
@@ -62,16 +106,11 @@ Image::Image(const Image &img) : BSymbol(img) {
     size_is_spatium_ = img.size_is_spatium_;
     if (image_type_ == ImageType::RASTER) {
         raster_doc_ = img.raster_doc_ ? std::make_shared<Pixmap>(*img.raster_doc_) : nullptr;
-    } else if (image_type_ == ImageType::SVG) {
-        svg_doc_ = img.svg_doc_ ? new SvgRenderer(store_item_->buffer()) : 0;
     }
     set_z(img.z());
 }
 
-Image::~Image() {
-    set_store_item(nullptr);
-    delete svg_doc_;
-}
+Image::~Image() { set_store_item(nullptr); }
 
 void Image::set_store_item(ImageStoreItem *item) {
     if (store_item_ == item) {
@@ -87,13 +126,9 @@ void Image::set_store_item(ImageStoreItem *item) {
 }
 
 void Image::set_image_type(ImageType t) {
-    delete svg_doc_;
-    svg_doc_ = nullptr;
     raster_doc_.reset();
     image_type_ = t;
-    if (image_type_ == ImageType::SVG) {
-        svg_doc_ = store_item_ ? new SvgRenderer(store_item_->buffer()) : nullptr;
-    } else if (image_type_ != ImageType::RASTER) {
+    if (image_type_ != ImageType::SVG && image_type_ != ImageType::RASTER) {
         LOGD("illegal image type");
     }
 }
@@ -108,7 +143,7 @@ muse::SizeF Image::image_size() const {
         return muse::SizeF(raster_size.width(), raster_size.height());
     }
 
-    return svg_doc_->default_size();
+    return svg_intrinsic_size(store_item_->buffer());
 }
 
 bool Image::is_image_framed() const {
@@ -175,8 +210,7 @@ bool Image::load_from_file(muse::io::PathT path) {
     }
 
     if (FileInfo(path).is_relative()) {
-        // if file path is relative, prepend score path
-        path = master_score()->file_info()->absolute_dir_path() + '/' + path;
+        path = muse::io::absolute_dirpath(master_score()->file_path()) + '/' + path;
     }
 
     File f(path);
@@ -216,13 +250,7 @@ SizeF Image::pixel2size(const SizeF &s) const { return s / (size_is_spatium_ ? s
 
 SizeF Image::size2pixel(const SizeF &s) const { return s * (size_is_spatium_ ? spatium() : ::mu::engraving::dpmm); }
 
-void Image::init() {
-    if (image_type_ == ImageType::SVG && !svg_doc_) {
-        if (store_item_) {
-            svg_doc_ = new SvgRenderer(store_item_->buffer());
-        }
-    }
-}
+void Image::init() {}
 
 PropertyValue Image::get_property(Pid property_id) const {
     switch (property_id) {

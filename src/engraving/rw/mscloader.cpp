@@ -27,16 +27,17 @@
 #include "../dom/imageStore.h"
 #include "../dom/masterscore.h"
 #include "../engravingerrors.h"
+#include "../style/defaultstyle.h"
+#include "../types/constants.h"
 #include "../types/types.h"
 #include "compat/compatutils.h"
-#include "compat/readstyle.h"
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/internal/automationrw.h"
 #include "global/io/buffer.h"
-#include "global/types/retval.h"
+#include "global/io/path.h"
 #include "inoutdata.h"
 #include "log.h"
-#include "rwregister.h"
+#include "reader.h"
 #include "xmlreader.h"
 
 using namespace mu;
@@ -45,15 +46,15 @@ using namespace muse::io;
 using namespace mu::engraving;
 using namespace mu::engraving::rw;
 
-static RetVal<ReaderPtr> make_reader(int version, bool ignore_version_error) {
+static Ret validate_reader_version(int version, bool ignore_version_error) {
     if (version < 460) {
-        return RetVal<ReaderPtr>(make_ret(Err::FILE_TOO_OLD));
+        return make_ret(Err::FILE_TOO_OLD);
     }
     if (!ignore_version_error && version > Constants::msc_version) {
-        return RetVal<ReaderPtr>(make_ret(Err::FILE_TOO_NEW));
+        return make_ret(Err::FILE_TOO_NEW);
     }
 
-    return RetVal<ReaderPtr>::make_ok(RWRegister::reader(version));
+    return muse::make_ok();
 }
 
 Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader, rw::ReadInOutData *in_out, bool ignore_version_error) {
@@ -124,7 +125,7 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
     {
         ByteArray score_data = msc_reader.read_score_file();
         if (msc_reader.has_error()) return make_ret(Err::FILE_CRITICALLY_CORRUPTED, u"cannot read native ZIP score data");
-        String doc_name = master_score->file_info()->file_name().to_string();
+        String doc_name = io::filename(master_score->file_path()).to_string();
 
         XmlReader xml(score_data);
         xml.set_doc_name(doc_name);
@@ -143,7 +144,9 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
 
             Score *part_score = master_score->create_score();
 
-            compat::ReadStyleHook::setup_default_style(part_score);
+            const int defaults_version = master_score->style().default_style_version();
+            part_score->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
+            part_score->style().set_default_style_version(defaults_version);
 
             auto ex = std::make_unique<Excerpt>(master_score);
             ex->set_excerpt_score(part_score);
@@ -159,13 +162,12 @@ Ret MscLoader::load_mscz(MasterScore *master_score, const MscReader &msc_reader,
             part_read_in_data.links = in_out->links;
             part_read_in_data.transaction_snapshot = in_out->transaction_snapshot;
 
-            RetVal<ReaderPtr> reader = make_reader(master_score->msc_version(), ignore_version_error);
-            if (!reader.ret) {
-                ret = reader.ret;
+            ret = validate_reader_version(master_score->msc_version(), ignore_version_error);
+            if (!ret) {
                 break;
             }
 
-            ret = reader.val->read_score_file(part_score, xml, &part_read_in_data);
+            ret = Reader(master_score->msc_version()).read_score_file(part_score, xml, &part_read_in_data);
             if (!ret) {
                 break;
             }
@@ -217,16 +219,13 @@ Ret MscLoader::read_master_score(MasterScore *score, XmlReader &e, bool ignore_v
                            "written by MuseScore " + version.to_std_string() + "; scores from before MuseScore 4.6 are not supported");
             }
 
-            RetVal<ReaderPtr> reader = make_reader(score->msc_version(), ignore_version_error);
-            if (!reader.ret) {
-                return reader.ret;
+            if (Ret ver_ret = validate_reader_version(score->msc_version(), ignore_version_error); !ver_ret) {
+                return ver_ret;
             }
-
-            IF_ASSERT_FAILED(reader.val) { return make_ret(Err::FILE_UNKNOWN_ERROR); }
 
             score->check_chord_list();
 
-            Ret ret = reader.val->read_score_file(score, e, out);
+            Ret ret = Reader(score->msc_version()).read_score_file(score, e, out);
 
             score->set_excerpts_changed(false);
 

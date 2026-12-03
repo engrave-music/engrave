@@ -348,7 +348,7 @@ const Instrument *Part::instrument(Fraction tick) const { return instruments_.in
 
 const Instrument *Part::instrument_by_id(const String &id) const {
     for (const auto &pair : instruments_) {
-        if (pair.second->id() == id) {
+        if (pair.second && pair.second->id() == id) {
             return pair.second;
         }
     }
@@ -556,7 +556,10 @@ InstrumentTrackIdList Part::instrument_track_id_list() const {
     muse::HashSet<String> seen;
 
     for (const auto &pair : instruments_) {
-        String instr_id = pair.second->id();
+        if (!pair.second) {
+            continue;
+        }
+        const String &instr_id = pair.second->id();
         if (seen.insert(instr_id).second) {
             result.push_back({id_, instr_id});
         }
@@ -569,6 +572,9 @@ InstrumentTrackIdSet Part::instrument_track_id_set() const {
     InstrumentTrackIdSet result;
 
     for (const auto &pair : instruments_) {
+        if (!pair.second) {
+            continue;
+        }
         result.insert({id_, pair.second->id()});
     }
 

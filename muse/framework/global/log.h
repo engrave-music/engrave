@@ -19,18 +19,43 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
 #pragma once
 
 #include <cassert> // IWYU pragma: export
 #include <cstdlib> // IWYU pragma: export
 
-#include "internal/logger/log_base.h" // IWYU pragma: export
+#include "global/asserts.h" // IWYU pragma: export
+#include "logger.h"         // IWYU pragma: export
 
-// The logger's generic macros collide with Ret::Code enumerators.
-#undef NOT_IMPLEMENTED
-#undef NOT_SUPPORTED
-#undef NOT_IMPL_RETURN
+#ifndef CLASSFUNC
+#define CLASSFUNC ""
+#endif
+
+#ifndef LOG_TAG
+#define LOG_TAG CLASSFUNC
+#endif
+
+#define LOGE_T(tag) \
+    if (muse::logger::enabled(muse::logger::Level::Normal)) muse::logger::LogInput("ERROR").stream
+#define LOGW_T(tag) \
+    if (muse::logger::enabled(muse::logger::Level::Normal)) muse::logger::LogInput("WARN").stream
+#define LOGI_T(tag) \
+    if (muse::logger::enabled(muse::logger::Level::Normal)) muse::logger::LogInput("INFO").stream
+#define LOGD_T(tag) \
+    if (muse::logger::enabled(muse::logger::Level::Debug)) muse::logger::LogInput("DEBUG").stream
+
+#define LOGE LOGE_T(LOG_TAG)
+#define LOGW LOGW_T(LOG_TAG)
+#define LOGI LOGI_T(LOG_TAG)
+#define LOGD LOGD_T(LOG_TAG)
+#define LOGN \
+    if constexpr (false) muse::logger::LogInput("DEBUG").stream
+
+#define UNREACHABLE                                                   \
+    do {                                                              \
+        LOGE() << "\"UNREACHABLE    " << __FILE__ << ":" << __LINE__; \
+        ASSERT_X("UNREACHABLE was reached");                          \
+    } while (false)
+
 #define MUSE_NOT_IMPLEMENTED LOGD() << "Not implemented!!"
 #define MUSE_NOT_SUPPORTED LOGW() << "Not supported!!"
-#define NOT_IMPL_RETURN MUSE_NOT_IMPLEMENTED return

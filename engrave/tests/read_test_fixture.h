@@ -46,7 +46,6 @@
 #include <loia/variant.h>
 #include <loia/vec.h>
 
-#include "draw/svgrenderer.h"
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
 #include "engrave/src/api/state.h"
@@ -149,9 +148,9 @@
 #include "engraving/rendering/score/tlayout.h"
 #include "engraving/rendering/score/tupletlayout.h"
 #include "engraving/rw/inoutdata.h"
-#include "engraving/rw/rwregister.h"
 #include "engraving/rw/write/twrite.h"
 #include "engraving/rw/write/writecontext.h"
+#include "engraving/rw/write/writer.h"
 #include "engraving/rw/xmlwriter.h"
 #include "engraving/types/constants.h"
 #include "global/btree.h"

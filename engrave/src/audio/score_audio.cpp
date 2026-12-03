@@ -24,7 +24,6 @@
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
 #include "engraving/playback/playbackwalk.h"
-#include "global/flatset.h"
 #include "global/io/byteview.h"
 #include "global/serialization/zipreader.h"
 
@@ -84,19 +83,11 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             continue;
         }
 
-        // Part::instrumentTrackIdList() dereferences every instrument, so
-        // dedupe here after skipping malformed entries. The order matches the
-        // engine's iteration by first instrument tick.
-        muse::FlatSet<muse::String> seen_instruments;
-        for ([[maybe_unused]] const auto &[tick, instrument] : part->instruments()) {
-            if (!instrument) {
+        for (const InstrumentTrackId &id : part->instrument_track_id_list()) {
+            if (!id.is_valid()) {
                 continue;
             }
-            const InstrumentTrackId id{part->id(), instrument->id()};
-            if (!id.is_valid() || !seen_instruments.insert(id.instrument_id).second) {
-                continue;
-            }
-
+            const Instrument *instrument = part->instrument_by_id(id.instrument_id);
             ScoreAudioTrackInfo info;
             info.id = id;
             info.part_id = loia::String(part->id().to_std_string());

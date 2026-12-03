@@ -120,7 +120,7 @@
 #include "dom/volta.h"
 #include "dom/whammybar.h"
 #include "draw/fontmetrics.h"
-#include "draw/svgrenderer.h"
+#include "draw/painter.h"
 #include "editing/navigation.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "infrastructure/rtti.h"
@@ -1638,10 +1638,10 @@ void TDraw::draw(const Image *item, Painter *painter) {
     const Image::LayoutData *ldata = item->ldata();
     bool empty_image = false;
     if (item->image_type() == ImageType::SVG) {
-        if (!item->svg_renderer()) {
+        if (!item->is_valid()) {
             empty_image = true;
         } else {
-            item->svg_renderer()->render(painter, ldata->bbox());
+            MUSE_NOT_SUPPORTED;
         }
     } else if (item->image_type() == ImageType::RASTER) {
         if (item->raster_image() == nullptr) {

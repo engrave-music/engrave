@@ -1,7 +1,7 @@
 #include "score_io.h"
 
-#include <memory>
 #include <stdexcept>
+#include <string>
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
@@ -20,9 +20,8 @@
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
 #include "engraving/engravingproject.h"
-#include "engraving/infrastructure/localfileinfoprovider.h"
 #include "engraving/rw/inoutdata.h"
-#include "engraving/rw/rwregister.h"
+#include "engraving/rw/write/writer.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
@@ -58,6 +57,17 @@ void check(const Ret &result) {
 loia::String bytes(const ByteArray &data) { return loia::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
 
 ByteArray byte_array(loia::StrView data) { return ByteArray(data.data(), data.size()); }
+
+bool write_excerpt_score(engraving::Score *score, io::IODevice &device, const ExportOptions &options, bool inline_style) {
+    auto effective_tags = score->master_score()->meta_tags();
+    for (const auto &[key, value] : score->meta_tags()) effective_tags[key] = value;
+    engraving::rw::WriteInOutData inout(score);
+    inout.ctx.set_standalone(options.standalone_score);
+    inout.ctx.set_inline_style(inline_style);
+    inout.ctx.set_transaction_snapshot(options.transaction_snapshot);
+    inout.ctx.metadata_override = &effective_tags;
+    return engraving::write::Writer().write_score(score, &device, &inout);
+}
 
 loia::Unexpected<engrave::Error> invalid_input(loia::String message) {
     return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, loia::move(message)});
@@ -127,7 +137,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
     // inside it runs outside a transaction and must not push undo commands or warn.
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
+    project->set_file_path("Untitled.mscz");
     if (format == "mid" || format == "midi" || format == "kar") {
         if (mu::iex::midi::import_midi_from_buffer(project->master_score(), input) != engraving::Err::NO_ERROR)
             return invalid_input("MIDI import failed");
@@ -205,7 +215,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
 engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path) {
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
+    project->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
     params.file_path = io::PathT(std::string(mscx_path.data(), mscx_path.size()));
     params.mode = engraving::MscIoMode::DIR;
@@ -237,7 +247,7 @@ engrave::Result<engraving::MscMemoryArchive> capture_memory_snapshot(const Score
 engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context, const engraving::MscMemoryArchive &archive) {
     engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_info_provider(std::make_shared<engraving::LocalFileInfoProvider>("Untitled.mscz"));
+    project->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
     params.main_file_name = u"score.mscx";
     params.mode = engraving::MscIoMode::MEMORY;
@@ -279,84 +289,40 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         success = iex::musicxml::save_xml(score, &buffer, context.music_xml());
     else if (format == "mxl")
         success = iex::musicxml::save_mxl(score, &buffer, context.music_xml());
-    else if (format == "mscz" || format == "mscx") {
-        if (format == "mscx" && options.standalone_score && options.excerpt_id == -1) {
-            // An MSCX has no separate style file; embed the master's style in
-            // the score itself, without changing the legacy archive writer.
+    else if (format == "mscx") {
+        if (options.excerpt_id == -1) {
             engraving::rw::WriteInOutData inout(score);
-            inout.ctx.set_inline_style(true);
-            inout.ctx.set_inline_excerpts(true);
+            inout.ctx.set_inline_style(options.standalone_score);
+            inout.ctx.set_inline_excerpts(options.standalone_score);
             inout.ctx.set_transaction_snapshot(options.transaction_snapshot);
-            success = engraving::rw::RWRegister::writer()->write_score(score, &buffer, &inout);
-        } else if (format == "mscx" && options.standalone_score && options.excerpt_id >= 0 && io::active_write_budget) {
-            // The archive path serializes this same score XML, compresses it,
-            // then inflates it again. Write that XML directly so its output
-            // cap applies before the uncompressed result is allocated.
-            auto effective_tags = project->master_score()->meta_tags();
-            for (const auto &[key, value] : score->meta_tags()) effective_tags[key] = value;
-            engraving::rw::WriteInOutData inout(score);
-            inout.ctx.set_standalone(true);
-            inout.ctx.set_inline_style(true);
-            inout.ctx.set_transaction_snapshot(options.transaction_snapshot);
-            inout.ctx.metadata_override = &effective_tags;
-            success = engraving::rw::RWRegister::writer()->write_score(score, &buffer, &inout);
+            success = engraving::write::Writer().write_score(score, &buffer, &inout);
         } else {
-            engraving::MscWriter::Params params;
-            params.device = &buffer;
-            params.main_file_name = u"score.mscx";
-            params.compress = options.compress;
-            engraving::MscWriter writer(params);
-            check(writer.open());
-            if (options.excerpt_id == -1) {
-                engraving::write::WriteContext write_ctx(project->master_score());
-                write_ctx.set_transaction_snapshot(options.transaction_snapshot);
-                success = project->write_mscz(writer, options.transaction_snapshot ? &write_ctx : nullptr);
-            } else {
-                // Excerpt archives use the export style and inherit master metadata unless the excerpt overrides it.
-                auto effective_tags = project->master_score()->meta_tags();
-                for (const auto &[key, value] : score->meta_tags()) effective_tags[key] = value;
-                ByteArray style_data, score_data;
-                io::Buffer style_buffer(&style_data), score_buffer(&score_data);
-                style_buffer.open(io::IODevice::WRITE_ONLY);
-                score_buffer.open(io::IODevice::WRITE_ONLY);
-                score->style().write(&style_buffer, options.transaction_snapshot);
-                engraving::rw::WriteInOutData inout(score);
-                inout.ctx.set_standalone(options.standalone_score);
-                // Only the score file of this archive is kept for an MSCX.
-                inout.ctx.set_inline_style(format == "mscx" && options.standalone_score);
-                inout.ctx.set_transaction_snapshot(options.transaction_snapshot);
-                inout.ctx.metadata_override = &effective_tags;
-                success = engraving::rw::RWRegister::writer()->write_score(score, &score_buffer, &inout);
-                writer.write_style_file(style_data);
-                writer.write_score_file(score_data);
-            }
-            writer.close();
-            success = success && !writer.has_error();
-            if (format == "mscx" && success) {
-                buffer.close();
-                ByteArray mscz_data = loia::move(data);
-                data = ByteArray();
-                io::Buffer mscz_buf(&mscz_data);
-                engraving::MscReader::Params rparams;
-                rparams.device = &mscz_buf;
-                rparams.mode = engraving::MscIoMode::ZIP;
-                engraving::MscReader reader(rparams);
-                check(reader.open());
-                data = reader.read_score_file();
-                reader.close();
-                success = !data.empty();
-            }
+            success = write_excerpt_score(score, buffer, options, options.standalone_score);
         }
+    } else if (format == "mscz") {
+        engraving::MscWriter::Params params;
+        params.device = &buffer;
+        params.main_file_name = u"score.mscx";
+        params.compress = options.compress;
+        engraving::MscWriter writer(params);
+        check(writer.open());
+        if (options.excerpt_id == -1) {
+            engraving::write::WriteContext write_ctx(project->master_score());
+            write_ctx.set_transaction_snapshot(options.transaction_snapshot);
+            success = project->write_mscz(writer, options.transaction_snapshot ? &write_ctx : nullptr);
+        } else {
+            ByteArray style_data, score_data;
+            io::Buffer style_buffer(&style_data), score_buffer(&score_data);
+            style_buffer.open(io::IODevice::WRITE_ONLY);
+            score_buffer.open(io::IODevice::WRITE_ONLY);
+            score->style().write(&style_buffer, options.transaction_snapshot);
+            success = write_excerpt_score(score, score_buffer, options, false);
+            writer.write_style_file(style_data);
+            writer.write_score_file(score_data);
+        }
+        writer.close();
+        success = success && !writer.has_error();
     } else if (format == "midi") {
-        // PlaybackScoreBuilder selects a repeat view. Keep that per-export choice
-        // from changing subsequent semantic reads or audio requests.
-        struct RestoreRepeats {
-            engraving::MasterScore *master;
-            bool expanded;
-
-            ~RestoreRepeats() { master->set_expand_repeats(expanded); }
-        } restore{score->master_score(), score->master_score()->expand_repeats()};
-
         iex::midi::ExportMidi writer(score, &context.articulation_profiles());
         success = writer.write(&buffer, options.midi_expand_repeats, options.midi_export_rpns);
     } else

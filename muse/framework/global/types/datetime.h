@@ -25,31 +25,18 @@
 
 namespace muse {
 enum class DateFormat {
-    ISO_DATE, // ISO 8601
-    LOCALE_SHORT_FORMAT
+    ISO_DATE,
 };
 
 struct Date {
     Date() = default;
-    Date(int y, int m, int d);
 
-    bool is_null() const;
-
-    int year() const;
-    int month() const;
-    int day() const;
-
-    inline bool operator==(const Date &d) const { return year_ == d.year_ && month_ == d.month_ && day_ == d.day_; }
-
-    inline bool operator!=(const Date &d) const { return !this->operator==(d); }
-
-    int64_t days_to(const Date &d) const;
+    Date(int y, int m, int d) : year_(y), month_(m), day_(d) {}
 
     static Date current_date();
 
     String to_string(DateFormat format = DateFormat::ISO_DATE) const;
     static Date from_string_iso_format(const String &str);
-
 
 private:
     int year_ = 0;
@@ -58,23 +45,11 @@ private:
 };
 
 struct Time {
-
     Time() = default;
-    Time(int h, int m, int s);
 
-    int hour() const;
-    int minute() const;
-    int second() const;
-
-    inline bool operator==(const Time &t) const { return hour_ == t.hour_ && minute_ == t.minute_ && second_ == t.second_; }
-
-    inline bool operator!=(const Time &t) const { return !this->operator==(t); }
-
-    static Time current_time();
+    Time(int h, int m, int s) : hour_(h), minute_(m), second_(s) {}
 
     String to_string(DateFormat format = DateFormat::ISO_DATE) const;
-    static Time from_string_iso_format(const String &str);
-
 
 private:
     int hour_ = 0;
@@ -84,23 +59,14 @@ private:
 
 struct DateTime {
     DateTime() = default;
-    DateTime(const Date &d, const Time &t);
 
-    const Date &date() const;
-    const Time &time() const;
+    DateTime(const Date &d, const Time &t) : date_(d), time_(t) {}
 
-    inline bool operator==(const DateTime &dt) const { return dt.date() == date() && dt.time() == time(); }
+    const Date &date() const { return date_; }
 
-    inline bool operator!=(const DateTime &dt) const { return !this->operator==(dt); }
-
-    static DateTime current_date_time();
-
-    String to_string(DateFormat format = DateFormat::ISO_DATE) const;
-    static DateTime from_string_iso_format(const String &str);
-
+    const Time &time() const { return time_; }
 
 private:
-
     Date date_;
     Time time_;
 };

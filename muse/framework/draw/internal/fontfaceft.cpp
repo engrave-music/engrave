@@ -66,6 +66,18 @@ static bool init_ft() {
     return error == 0;
 }
 
+struct DummyGlyph {
+    FBBox text_bbox;
+    f26dot6_t text_advance = 0;
+    FBBox sym_bbox;
+    f26dot6_t sym_advance = 0;
+};
+
+static const DummyGlyph &dummy_glyph() {
+    static const DummyGlyph g{FBBox(0, -8064, 4160, 9728), 4160, FBBox(0, -4011, 2079, 4817), 2080};
+    return g;
+}
+
 struct muse::draw::GlyphMetrics {
     FBBox bbox;
     FT_Fixed linear_advance = 0;
@@ -256,10 +268,15 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
         hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(hb_buffer, nullptr);
 
         for (unsigned int i = 0; i < len; i++) {
-            f26dot6_t x_advance_value = static_cast<f26dot6_t>(pos[i].x_advance);
-            hb_position_t hb_advance = hb_font_get_glyph_h_advance(data_->hb_font, info[i].codepoint);
-            if (GlyphMetrics *metrics = glyph_metrics(info[i].codepoint)) {
-                x_advance_value += metrics->linear_advance - hb_advance;
+            f26dot6_t x_advance_value;
+            if (info[i].codepoint == 0) {
+                x_advance_value = glyph_advance(0);
+            } else {
+                x_advance_value = static_cast<f26dot6_t>(pos[i].x_advance);
+                hb_position_t hb_advance = hb_font_get_glyph_h_advance(data_->hb_font, info[i].codepoint);
+                if (GlyphMetrics *metrics = glyph_metrics(info[i].codepoint)) {
+                    x_advance_value += metrics->linear_advance - hb_advance;
+                }
             }
 
             result.push_back({info[i].codepoint, x_advance_value, info[i].cluster});
@@ -281,11 +298,12 @@ glyph_idx_t FontFaceFT::glyph_index(char32_t ucs4) const {
 }
 
 FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) const {
+    if (idx == 0) {
+        return is_symbol_mode() ? dummy_glyph().sym_bbox : dummy_glyph().text_bbox;
+    }
+
     if (is_symbol_mode()) {
         FT_UInt index = static_cast<FT_UInt>(idx);
-        if (index == 0) {
-            return FBBox();
-        }
 
         if (FT_Load_Glyph(data_->face, index, FT_LOAD_NO_BITMAP) != 0) {
             return FBBox();
@@ -312,6 +330,10 @@ FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) const {
 }
 
 f26dot6_t FontFaceFT::glyph_advance(glyph_idx_t idx) const {
+    if (idx == 0) {
+        return is_symbol_mode() ? dummy_glyph().sym_advance : dummy_glyph().text_advance;
+    }
+
     if (is_symbol_mode()) {
         SymbolMetrics *sm = symbol_metrics(idx);
         IF_ASSERT_FAILED(sm) { return 0.0; }

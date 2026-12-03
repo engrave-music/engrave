@@ -28,9 +28,9 @@
 #include <loia/vec.h>
 
 #include "core_test_env.h"
+#include "draw/painter.h"
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/sniff.h"
-#include "engrave/src/render/cairo_painter.h"
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/runtime_assets.h"
 #include "engrave/src/score/json.h"
@@ -864,7 +864,7 @@ TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
     auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
     {
         const music::EngineContext context(std::string(g_resources.data(), g_resources.size()));
-        CairoPainter painter(cr.get(), context.assets().cairo_fonts(), 72);
+        Painter painter(cr.get(), context.assets().cairo_fonts(), 72);
         Font font(u"Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
         painter.set_font(font);
