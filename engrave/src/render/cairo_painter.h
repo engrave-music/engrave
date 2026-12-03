@@ -31,7 +31,6 @@ typedef struct _cairo cairo_t;
 
 namespace muse::draw {
 struct CairoFontCache;
-struct Painter;
 
 struct CairoPainter {
     /*! deviceDpi is the logical DPI of the Cairo target (the value
@@ -57,7 +56,6 @@ struct CairoPainter {
 
     bool is_active() const;
     void begin_target(loia::StrView name);
-    void before_end_target_hook(Painter *painter);
     bool end_target(bool end_draw = false);
 
     void begin_object(loia::StrView name);
@@ -99,7 +97,6 @@ struct CairoPainter {
     void draw_symbol(const PointF &point, char32_t ucs4_code);
 
     void draw_pixmap(const PointF &point, const Pixmap &pm);
-    void draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, const PointF &offset = PointF());
 
     bool has_clipping() const;
 

@@ -48,13 +48,9 @@ struct FontFaceDU {
 
     loia::Vec<ShapedGlyph> glyphs(const char32_t *text, int text_length) const;
     glyph_idx_t glyph_index(char32_t ucs4) const;
-    glyph_idx_t glyph_index(const std::string &glyph_name) const;
-    char32_t find_char_code(glyph_idx_t idx) const;
 
     FBBox glyph_bbox(glyph_idx_t idx) const;
     f26dot6_t glyph_advance(glyph_idx_t idx) const;
-
-    const GlyphImage &glyph_image(glyph_idx_t idx) const;
 
 private:
     FontFaceFT origin_;

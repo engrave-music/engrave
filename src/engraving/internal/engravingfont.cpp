@@ -102,7 +102,6 @@ void EngravingFont::ensure_load() {
     font_.set_weight(Font::NORMAL);
     font_.set_italic(false);
     font_.set_family(String::from_std_string(family_), Font::Type::MUSIC_SYMBOL);
-    font_.set_no_font_merging(true);
     font_.set_hinting(Font::Hinting::PREFER_VERTICAL_HINTING);
 
     font_.set_point_size_f(StyleDef::default_smufl_point_size());

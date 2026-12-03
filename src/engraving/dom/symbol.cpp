@@ -144,10 +144,7 @@ void Symbol::reset() {
 //   FSymbol
 //---------------------------------------------------------
 
-FSymbol::FSymbol(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::FSYMBOL, parent) {
-    code_ = 0;
-    font_.set_no_font_merging(true);
-}
+FSymbol::FSymbol(DummyParentOr<EngravingItem> parent) : BSymbol(ElementType::FSYMBOL, parent) { code_ = 0; }
 
 FSymbol::FSymbol(const FSymbol &s) : BSymbol(s) {
     font_ = s.font_;
@@ -169,8 +166,5 @@ String FSymbol::to_string() const { return String::from_ucs4(code_); }
 //   setFont
 //---------------------------------------------------------
 
-void FSymbol::set_font(const Font &f) {
-    font_ = f;
-    font_.set_no_font_merging(true);
-}
+void FSymbol::set_font(const Font &f) { font_ = f; }
 } // namespace mu::engraving

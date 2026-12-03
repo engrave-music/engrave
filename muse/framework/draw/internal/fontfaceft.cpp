@@ -37,7 +37,6 @@
 #include <hb-ft.h>
 
 #include "fontfaceutils.h"
-#include "global/types/bytearray.h"
 #include "log.h"
 
 using namespace muse::draw;
@@ -66,11 +65,6 @@ static bool init_ft() {
     }
     return error == 0;
 }
-
-#define FLOOR(x) ((x) & -64)
-#define CEIL(x) (((x) + 63) & -64)
-#define TRUNC(x) ((x) >> 6)
-#define ROUND(x) (((x) + 32) & -64)
 
 struct muse::draw::GlyphMetrics {
     FBBox bbox;
@@ -286,37 +280,6 @@ glyph_idx_t FontFaceFT::glyph_index(char32_t ucs4) const {
     return static_cast<glyph_idx_t>(index);
 }
 
-glyph_idx_t FontFaceFT::glyph_index(const std::string &glyph_name) const {
-    FT_UInt index = FT_Get_Name_Index(data_->face, glyph_name.c_str());
-    return static_cast<glyph_idx_t>(index);
-}
-
-char32_t FontFaceFT::find_char_code(glyph_idx_t idx) const {
-    auto find_c = [this](glyph_idx_t idx) {
-        FT_UInt gindex = 0;
-        FT_ULong charcode = FT_Get_First_Char(data_->face, &gindex);
-        if (gindex == idx) {
-            return charcode;
-        }
-
-        while (gindex != 0) {
-            charcode = FT_Get_Next_Char(data_->face, charcode, &gindex);
-            if (gindex == idx) {
-                return charcode;
-            }
-        }
-
-        return FT_ULong(0);
-    };
-
-    char32_t c = find_c(idx);
-
-    // check
-    assert(glyph_index(c) == idx);
-
-    return c;
-}
-
 FBBox FontFaceFT::glyph_bbox(glyph_idx_t idx) const {
     if (is_symbol_mode()) {
         FT_UInt index = static_cast<FT_UInt>(idx);
@@ -360,12 +323,6 @@ f26dot6_t FontFaceFT::glyph_advance(glyph_idx_t idx) const {
         }
         return gm->linear_advance;
     }
-}
-
-const GlyphImage &FontFaceFT::glyph_image([[maybe_unused]] glyph_idx_t idx) const {
-    static const GlyphImage null;
-
-    return null;
 }
 
 f26dot6_t FontFaceFT::leading() const { return data_->height_metrics.leading; }

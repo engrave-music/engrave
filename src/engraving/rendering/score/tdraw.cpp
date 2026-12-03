@@ -297,7 +297,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter, const PaintOp
 }
 
 void TDraw::draw(const Accidental *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     IF_ASSERT_FAILED(item->ldata()) { return; }
 
     painter->set_pen(item->cur_color(opt));
@@ -307,7 +306,6 @@ void TDraw::draw(const Accidental *item, Painter *painter, const PaintOptions &o
 }
 
 void TDraw::draw(const Ambitus *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const Ambitus::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
@@ -353,7 +351,6 @@ void TDraw::draw(const Ambitus *item, Painter *painter, const PaintOptions &opt)
 }
 
 void TDraw::draw(const Arpeggio *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const Arpeggio::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
@@ -429,7 +426,6 @@ void TDraw::draw(const ChordBracket *item, muse::draw::Painter *painter, const P
 }
 
 void TDraw::draw(const Articulation *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     painter->set_pen(item->cur_color(opt));
 
@@ -445,7 +441,6 @@ void TDraw::draw(const Ornament *item, Painter *painter, const PaintOptions &opt
 }
 
 void TDraw::draw(const BagpipeEmbellishment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const BagpipeEmbellishment::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
@@ -542,7 +537,6 @@ static void draw_tips(const BarLine *item, const BarLine::LayoutData *data, Pain
 }
 
 void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const BarLine::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
@@ -732,7 +726,6 @@ void TDraw::draw(const BarLine *item, Painter *painter, const PaintOptions &opt)
 }
 
 void TDraw::draw(const Beam *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (item->beam_segments().empty()) {
         return;
     }
@@ -761,7 +754,6 @@ void TDraw::draw(const Beam *item, Painter *painter, const PaintOptions &opt) {
 }
 
 void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const Bend::LayoutData *data = item->ldata();
     IF_ASSERT_FAILED(data) { return; }
@@ -854,7 +846,6 @@ void TDraw::draw(const Bend *item, Painter *painter, const PaintOptions &opt) {
 }
 
 void TDraw::draw(const Box *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (opt.is_printing) {
         return;
     }
@@ -889,7 +880,6 @@ void TDraw::draw(const FBox *item, Painter *painter, const PaintOptions &opt) { 
 void TDraw::draw(const TBox *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Box *>(item), painter, opt); }
 
 void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const Bracket::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -967,13 +957,11 @@ void TDraw::draw(const Bracket *item, Painter *painter, const PaintOptions &opt)
 }
 
 void TDraw::draw(const Breath *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     painter->set_pen(item->cur_color(opt));
     item->draw_symbol(item->sym_id(), painter);
 }
 
 void TDraw::draw(const ChordLine *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const ChordLine::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -990,7 +978,6 @@ void TDraw::draw(const ChordLine *item, Painter *painter, const PaintOptions &op
 }
 
 void TDraw::draw(const Clef *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const Clef::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -1006,7 +993,6 @@ void TDraw::draw(const Clef *item, Painter *painter, const PaintOptions &opt) {
 void TDraw::draw(const Capo *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const DeadSlapped *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const DeadSlapped::LayoutData *ldata = item->ldata();
     IF_ASSERT_FAILED(ldata) { return; }
 
@@ -1021,7 +1007,6 @@ void TDraw::draw(const Dynamic *item, Painter *painter, const PaintOptions &opt)
 void TDraw::draw(const Expression *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const JianpuDurationLine *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const JianpuDurationLine::LayoutData *ldata = item->ldata();
     painter->set_pen(Pen(item->cur_color(opt), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
@@ -1029,13 +1014,11 @@ void TDraw::draw(const JianpuDurationLine *item, Painter *painter, const PaintOp
 }
 
 void TDraw::draw(const Fermata *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     painter->set_pen(item->cur_color(opt));
     item->draw_symbol(item->ldata()->sym_id, painter);
 }
 
 void TDraw::draw(const FiguredBass *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const FiguredBass::LayoutData *ldata = item->ldata();
     // if not printing, draw duration line(s)
     if (!opt.is_printing && item->score()->show_unprintable()) {
@@ -1059,7 +1042,6 @@ void TDraw::draw(const FiguredBass *item, Painter *painter, const PaintOptions &
 }
 
 void TDraw::draw(const FiguredBassItem *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const FiguredBassItem::LayoutData *ldata = item->ldata();
     int font = 0;
@@ -1125,13 +1107,9 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter, const PaintOptio
     }
 }
 
-void TDraw::draw(const Fingering *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Fingering *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const FretDiagram *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const FretDiagram::LayoutData *ldata = item->ldata();
     PointF translation = -PointF(ldata->string_dist * (item->strings() - 1), 0);
     if (item->orientation() == Orientation::HORIZONTAL) {
@@ -1344,7 +1322,6 @@ static std::vector<double> distributed_dash_pattern(double dash, double gap, dou
 }
 
 void TDraw::draw(const GlissandoSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->pos2().x() <= 0) {
         return;
@@ -1416,7 +1393,6 @@ void TDraw::draw(const GlissandoSegment *item, Painter *painter, const PaintOpti
 }
 
 void TDraw::draw(const GuitarBendSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     bool tab_staff = item->staff()->is_tab_staff(item->tick());
     GuitarBend *bend = item->guitar_bend();
@@ -1459,7 +1435,6 @@ void TDraw::draw(const GuitarBendSegment *item, Painter *painter, const PaintOpt
 }
 
 void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     Pen pen(item->cur_color(item->visible(), opt));
     if (!item->ldata()->sym_ids().empty()) {
@@ -1491,7 +1466,6 @@ void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter, const Pain
 }
 
 void TDraw::draw_text_base(const TextBase *item, Painter *painter, const PaintOptions &opt, loia::Optional<bool> visibility) {
-    TRACE_DRAW_ITEM;
 
     painter->save();
     painter->rotate(item->text_angle());
@@ -1668,12 +1642,10 @@ void TDraw::draw_text_line_base_segment(const TextLineBaseSegment *item, Painter
 }
 
 void TDraw::draw(const GradualTempoChangeSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
 void TDraw::draw(const HairpinSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     draw_text_line_base_segment(item, painter, opt);
 
@@ -1696,22 +1668,16 @@ void TDraw::draw(const HammerOnPullOffSegment *item, muse::draw::Painter *painte
 }
 
 void TDraw::draw(const HammerOnPullOffText *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_base(item, painter, opt);
 }
 
-void TDraw::draw(const HarpPedalDiagram *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const HarpPedalDiagram *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const HarmonicMarkSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
 void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const Harmony::LayoutData *ldata = item->ldata();
 
@@ -1766,7 +1732,6 @@ void TDraw::draw(const Harmony *item, Painter *painter, const PaintOptions &opt)
 }
 
 void TDraw::draw(const Hook *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     // hide if belonging to the second chord of a cross-measure pair
     if (item->chord() && item->chord()->cross_measure() == CrossMeasure::SECOND) {
         return;
@@ -1777,7 +1742,6 @@ void TDraw::draw(const Hook *item, Painter *painter, const PaintOptions &opt) {
 }
 
 void TDraw::draw(const Image *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const Image::LayoutData *ldata = item->ldata();
     bool empty_image = false;
     if (item->image_type() == ImageType::SVG) {
@@ -1812,23 +1776,13 @@ void TDraw::draw(const Image *item, Painter *painter, const PaintOptions &opt) {
     }
 }
 
-void TDraw::draw(const InstrumentChange *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const InstrumentChange *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
-void TDraw::draw(const InstrumentName *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const InstrumentName *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
-void TDraw::draw(const Jump *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Jump *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const KeySig *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const KeySig::LayoutData *ldata = item->ldata();
 
     painter->set_pen(item->cur_color(opt));
@@ -1879,7 +1833,6 @@ void TDraw::draw(const LaissezVibSegment *item, muse::draw::Painter *painter, co
 }
 
 void TDraw::draw(const LayoutBreak *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
@@ -1895,7 +1848,6 @@ void TDraw::draw(const LayoutBreak *item, Painter *painter, const PaintOptions &
 }
 
 void TDraw::draw(const LedgerLine *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->chord()->cross_measure() == CrossMeasure::SECOND) {
         return;
@@ -1911,18 +1863,11 @@ void TDraw::draw(const LedgerLine *item, Painter *painter, const PaintOptions &o
     }
 }
 
-void TDraw::draw(const LetRingSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const LetRingSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
 
-void TDraw::draw(const Lyrics *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Lyrics *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const LyricsLineSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     Pen pen(item->cur_color(opt));
     pen.set_width_f(item->absolute_from_spatium(item->line_width()));
@@ -1933,18 +1878,11 @@ void TDraw::draw(const LyricsLineSegment *item, Painter *painter, const PaintOpt
     }
 }
 
-void TDraw::draw(const Marker *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Marker *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
-void TDraw::draw(const MeasureNumber *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const MeasureNumber *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const MeasureRepeat *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const MeasureRepeat::LayoutData *ldata = item->ldata();
 
@@ -1969,7 +1907,6 @@ void TDraw::draw(const MeasureRepeat *item, Painter *painter, const PaintOptions
 }
 
 void TDraw::draw(const MMRest *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (item->should_not_be_drawn() || (item->track() % ::mu::engraving::voices)) { //only on voice 1
         return;
     }
@@ -2032,13 +1969,9 @@ void TDraw::draw(const MMRest *item, Painter *painter, const PaintOptions &opt) 
     }
 }
 
-void TDraw::draw(const MMRestRange *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const MMRestRange *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (item->hidden()) {
         return;
     }
@@ -2128,7 +2061,6 @@ void TDraw::draw(const Note *item, Painter *painter, const PaintOptions &opt) {
 }
 
 void TDraw::draw(const NoteDot *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (item->note() && item->note()->dots_hidden()) { // don't draw dot if note is hidden
         return;
     } else if (item->rest() && item->rest()->is_gap()) { // don't draw dot for gap rests
@@ -2148,7 +2080,6 @@ void TDraw::draw(const NoteDot *item, Painter *painter, const PaintOptions &opt)
 void TDraw::draw(const NoteHead *item, Painter *painter, const PaintOptions &opt) { draw(static_cast<const Symbol *>(item), painter, opt); }
 
 void TDraw::draw(const JianpuOctaveDot *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const JianpuOctaveDot::LayoutData *ldata = item->ldata();
     const double radius = ldata->radius;
@@ -2158,17 +2089,12 @@ void TDraw::draw(const JianpuOctaveDot *item, Painter *painter, const PaintOptio
 }
 
 void TDraw::draw(const NoteLineSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
-void TDraw::draw(const OttavaSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const OttavaSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
 
 void TDraw::draw(const PageLockIndicator *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
@@ -2199,7 +2125,6 @@ void TDraw::draw(const PageLockIndicator *item, Painter *painter, const PaintOpt
 }
 
 void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     EngravingObject *parent = item->ownership_parent();
     TimeSig *parent_ts = parent && parent->is_time_sig() ? to_time_sig(parent) : nullptr;
@@ -2232,42 +2157,26 @@ void TDraw::draw(const PartialTieSegment *item, muse::draw::Painter *painter, co
 }
 
 void TDraw::draw(const PalmMuteSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
-void TDraw::draw(const PedalSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const PedalSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
 
 void TDraw::draw(const PickScrapeSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
-void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
-void TDraw::draw(const PlayTechAnnotation *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const PlayTechAnnotation *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const RasgueadoSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
-void TDraw::draw(const RehearsalMark *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const RehearsalMark *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const Rest *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->is_gap()) {
         draw_debug_gap_rest(item, painter);
@@ -2308,7 +2217,6 @@ void TDraw::draw_debug_gap_rest(const Rest *item, muse::draw::Painter *painter) 
 
 //! NOTE May be removed later (should be only single mode)
 void TDraw::draw(const SlurSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     painter->save();
     set_mask(item, painter);
@@ -2353,7 +2261,6 @@ void TDraw::draw(const SlurSegment *item, Painter *painter, const PaintOptions &
 }
 
 void TDraw::draw(const Spacer *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
     }
@@ -2368,7 +2275,6 @@ void TDraw::draw(const Spacer *item, Painter *painter, const PaintOptions &opt) 
 }
 
 void TDraw::draw(const StaffLines *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     painter->save();
 
     set_mask(item, painter);
@@ -2380,7 +2286,6 @@ void TDraw::draw(const StaffLines *item, Painter *painter, const PaintOptions &o
 }
 
 void TDraw::draw(const StaffState *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
     }
@@ -2396,7 +2301,6 @@ void TDraw::draw(const StaffState *item, Painter *painter, const PaintOptions &o
 }
 
 void TDraw::draw(const StaffText *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     draw_text_base(item, painter, opt);
 
@@ -2406,13 +2310,11 @@ void TDraw::draw(const StaffText *item, Painter *painter, const PaintOptions &op
 }
 
 void TDraw::draw(const StaveSharingLabel *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     draw_text_base(item, painter, opt);
 }
 
 void TDraw::draw(const StaffTypeChange *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
@@ -2453,7 +2355,6 @@ void TDraw::draw(const StaffTypeChange *item, Painter *painter, const PaintOptio
 }
 
 void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     if (!item->chord()) { // may be need assert?
         return;
     }
@@ -2525,19 +2426,14 @@ void TDraw::draw(const Stem *item, Painter *painter, const PaintOptions &opt) {
 }
 
 void TDraw::draw(const StemSlash *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const StemSlash::LayoutData *ldata = item->ldata();
     painter->set_pen(Pen(item->cur_color(opt), ldata->stem_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
     painter->draw_line(ldata->line);
 }
 
-void TDraw::draw(const Sticking *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Sticking *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const StringTunings *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->no_string_visible()) {
         const TextBase::LayoutData *data = item->ldata();
@@ -2575,7 +2471,6 @@ void TDraw::draw(const StringTunings *item, Painter *painter, const PaintOptions
 }
 
 void TDraw::draw(const Symbol *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     bool tab_staff = item->staff() ? item->staff()->is_tab_staff(item->tick()) : false;
 
     if (!item->is_note_dot() || !tab_staff) {
@@ -2589,7 +2484,6 @@ void TDraw::draw(const Symbol *item, Painter *painter, const PaintOptions &opt) 
 }
 
 void TDraw::draw(const FSymbol *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     painter->set_font(item->font());
     painter->set_pen(item->cur_color(opt));
@@ -2603,7 +2497,6 @@ void TDraw::draw(const SystemDivider *item, Painter *painter, const PaintOptions
 void TDraw::draw(const SystemText *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const IndicatorIcon *item, muse::draw::Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (opt.is_printing || !item->score()->show_unprintable()) {
         return;
@@ -2632,7 +2525,6 @@ void TDraw::draw(const IndicatorIcon *item, muse::draw::Painter *painter, const 
 }
 
 void TDraw::draw(const SoundFlag *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->should_hide(opt.is_printing)) {
         return;
@@ -2648,7 +2540,6 @@ void TDraw::draw(const SoundFlag *item, Painter *painter, const PaintOptions &op
 }
 
 void TDraw::draw(const TabDurationSymbol *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (!item->tab()) {
         return;
@@ -2717,23 +2608,15 @@ void TDraw::draw(const Tapping *item, muse::draw::Painter *painter, const PaintO
     }
 }
 
-void TDraw::draw(const TempoText *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const TempoText *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
-void TDraw::draw(const Text *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const Text *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const TextLineSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 
 void TDraw::draw(const TieSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     // hide tie toward the second chord of a cross-measure value
     if (item->tie()->end_note() && item->tie()->end_note()->chord()->cross_measure() == CrossMeasure::SECOND) {
@@ -2788,7 +2671,6 @@ void TDraw::draw(const TieSegment *item, Painter *painter, const PaintOptions &o
 }
 
 void TDraw::draw(const TimeSig *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->staff() && !const_cast<const Staff *>(item->staff())->staff_type(item->tick())->gen_timesig()) {
         return;
@@ -2843,7 +2725,6 @@ void TDraw::draw(const TimeTickAnchor *item, Painter *painter, const PaintOption
 }
 
 void TDraw::draw(const TremoloSingleChord *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     if (item->is_buzz_roll()) {
         painter->set_pen(item->cur_color(opt));
@@ -2856,7 +2737,6 @@ void TDraw::draw(const TremoloSingleChord *item, Painter *painter, const PaintOp
 }
 
 void TDraw::draw(const TremoloTwoChord *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     const TremoloTwoChord::LayoutData *ldata = item->ldata();
 
@@ -2886,7 +2766,6 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter, const PaintOptio
 }
 
 void TDraw::draw(const TremoloBar *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     const TremoloBar::LayoutData *ldata = item->ldata();
     const double lw = item->absolute_from_spatium(item->line_width());
     Pen pen(item->cur_color(opt), lw, PenStyle::SOLID_LINE, PenCapStyle::ROUND_CAP, PenJoinStyle::ROUND_JOIN);
@@ -2895,18 +2774,13 @@ void TDraw::draw(const TremoloBar *item, Painter *painter, const PaintOptions &o
 }
 
 void TDraw::draw(const TrillSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     painter->set_pen(item->spanner()->cur_color(opt));
     item->draw_symbols(item->symbols(), painter);
 }
 
-void TDraw::draw(const TripletFeel *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_base(item, painter, opt);
-}
+void TDraw::draw(const TripletFeel *item, Painter *painter, const PaintOptions &opt) { draw_text_base(item, painter, opt); }
 
 void TDraw::draw(const Tuplet *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
 
     // if in a TAB without stems, tuplets are not shown
     const StaffType *stt = item->staff_type();
@@ -2937,18 +2811,13 @@ void TDraw::draw(const Tuplet *item, Painter *painter, const PaintOptions &opt) 
 }
 
 void TDraw::draw(const VibratoSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     painter->set_pen(item->spanner()->cur_color(opt));
     item->draw_symbols(item->symbols(), painter);
 }
 
-void TDraw::draw(const VoltaSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
-    draw_text_line_base_segment(item, painter, opt);
-}
+void TDraw::draw(const VoltaSegment *item, Painter *painter, const PaintOptions &opt) { draw_text_line_base_segment(item, painter, opt); }
 
 void TDraw::draw(const WhammyBarSegment *item, Painter *painter, const PaintOptions &opt) {
-    TRACE_DRAW_ITEM;
     draw_text_line_base_segment(item, painter, opt);
 }
 

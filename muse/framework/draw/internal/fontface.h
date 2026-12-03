@@ -39,15 +39,9 @@ struct FontFace {
 
     glyph_idx_t glyph_index(char32_t ucs4) const { return face_.glyph_index(ucs4); }
 
-    glyph_idx_t glyph_index(const std::string &glyph_name) const { return face_.glyph_index(glyph_name); }
-
-    char32_t find_char_code(glyph_idx_t idx) const { return face_.find_char_code(idx); }
-
     FBBox glyph_bbox(glyph_idx_t idx) const { return face_.glyph_bbox(idx); }
 
     f26dot6_t glyph_advance(glyph_idx_t idx) const { return face_.glyph_advance(idx); }
-
-    const GlyphImage &glyph_image(glyph_idx_t idx) const { return face_.glyph_image(idx); }
 
 private:
     FontFaceDU face_;

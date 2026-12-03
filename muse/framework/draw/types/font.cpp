@@ -26,8 +26,6 @@
 using namespace muse;
 using namespace muse::draw;
 
-bool Font::g_disable_font_merging = false;
-
 Font::Font(const FontFamily &family, Type type) : family_(family), type_(type) {}
 
 bool Font::operator==(const Font &other) const {
@@ -37,7 +35,7 @@ bool Font::operator==(const Font &other) const {
     // && type_ == other.type_
 
     return family_ == other.family_ && real_is_equal(point_size_f_, other.point_size_f_) && weight_ == other.weight_ &&
-           style_ == other.style_ && no_font_merging_ == other.no_font_merging_ && hinting_ == other.hinting_;
+           style_ == other.style_ && hinting_ == other.hinting_;
 }
 
 void Font::set_family(const FontFamily &family, Type type) {
@@ -82,15 +80,6 @@ void Font::set_underline(bool arg) { style_.set_flag(Style::UNDERLINE, arg); }
 bool Font::strike() const { return style_.test_flag(Style::STRIKE); }
 
 void Font::set_strike(bool arg) { style_.set_flag(Style::STRIKE, arg); }
-
-void Font::set_no_font_merging(bool arg) { no_font_merging_ = arg; }
-
-bool Font::no_font_merging() const {
-    if (g_disable_font_merging) {
-        return true;
-    }
-    return no_font_merging_;
-}
 
 Font::Hinting Font::hinting() const { return hinting_; }
 

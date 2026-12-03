@@ -596,7 +596,6 @@ struct CairoPainter::Impl {
 
     bool is_active() const;
     void begin_target(loia::StrView name);
-    void before_end_target_hook(Painter *painter);
     bool end_target(bool end_draw);
     void begin_object(loia::StrView name);
     void end_object();
@@ -619,7 +618,6 @@ struct CairoPainter::Impl {
     void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text);
     void draw_symbol(const PointF &point, char32_t ucs4_code);
     void draw_pixmap(const PointF &point, const Pixmap &pm);
-    void draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, const PointF &offset);
 
     bool has_clipping() const;
     void set_clip_rect(const RectF &rect);
@@ -726,8 +724,6 @@ void CairoPainter::Impl::ensure_ok(const char *what) const {
 bool CairoPainter::Impl::is_active() const { return active; }
 
 void CairoPainter::Impl::begin_target(loia::StrView) {}
-
-void CairoPainter::Impl::before_end_target_hook(Painter *) {}
 
 bool CairoPainter::Impl::end_target(bool end_draw) {
     if (!active) {
@@ -1949,60 +1945,6 @@ void CairoPainter::Impl::draw_pixmap(const PointF &point, const Pixmap &pm) {
     ensure_ok("drawPixmap");
 }
 
-void CairoPainter::Impl::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, const PointF &offset) {
-    if (!active) {
-        return;
-    }
-    ensure_ok("drawTiledPixmap");
-    if (!finite_rect(rect) || !finite_point(offset)) {
-        throw std::invalid_argument("CairoPainter: drawTiledPixmap arguments are not finite");
-    }
-
-    const RectF r = rect.normalized();
-    if (!r.is_valid()) {
-        return;
-    }
-
-    cairo_surface_t *surface = pixmap_surface(pm);
-    const double surface_width = double(cairo_image_surface_get_width(surface));
-    const double surface_height = double(cairo_image_surface_get_height(surface));
-    if (!(surface_width > 0.0) || !(surface_height > 0.0)) {
-        throw std::runtime_error("CairoPainter: invalid Pixmap image surface size");
-    }
-
-    const double draw_width = pm.width() > 0 ? double(pm.width()) : surface_width;
-    const double draw_height = pm.height() > 0 ? double(pm.height()) : surface_height;
-    const double scale_x = draw_width / surface_width;
-    const double scale_y = draw_height / surface_height;
-
-    CairoStateGuard guard(cr);
-    cairo_new_path(cr);
-    cairo_rectangle(cr, r.x(), r.y(), r.width(), r.height());
-    cairo_clip(cr);
-
-    // Measure the tile offset from the rectangle's top-left corner.
-    cairo_translate(cr, r.x() + offset.x(), r.y() + offset.y());
-    cairo_scale(cr, scale_x, scale_y);
-
-    cairo_pattern_t *pattern = cairo_pattern_create_for_surface(surface);
-    if (!pattern) {
-        throw std::runtime_error("CairoPainter: cannot allocate a tiled Cairo pattern for Pixmap");
-    }
-    if (cairo_pattern_status(pattern) != CAIRO_STATUS_SUCCESS) {
-        const loia::String message =
-            loia::format("CairoPainter: cannot create tiled Pixmap pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
-        cairo_pattern_destroy(pattern);
-        throw std::runtime_error(message.c_str());
-    }
-    cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REPEAT);
-    cairo_pattern_set_filter(pattern, CAIRO_FILTER_GOOD);
-    cairo_set_source(cr, pattern);
-    cairo_pattern_destroy(pattern);
-
-    cairo_paint(cr);
-    ensure_ok("drawTiledPixmap");
-}
-
 CairoPainter::CairoPainter(cairo_t *context, CairoFontCache &font_cache, double device_dpi)
     : impl_(loia::make_box<Impl>(context, font_cache, device_dpi)) {}
 
@@ -2013,8 +1955,6 @@ cairo_t *CairoPainter::cairo_context() const { return impl_->cr; }
 bool CairoPainter::is_active() const { return impl_->is_active(); }
 
 void CairoPainter::begin_target(loia::StrView name) { impl_->begin_target(name); }
-
-void CairoPainter::before_end_target_hook(Painter *painter) { impl_->before_end_target_hook(painter); }
 
 bool CairoPainter::end_target(bool end_draw) { return impl_->end_target(end_draw); }
 
@@ -2073,10 +2013,6 @@ void CairoPainter::draw_text(const RectF &rect, Alignment alignment, TextFlags t
 void CairoPainter::draw_symbol(const PointF &point, char32_t ucs4_code) { impl_->draw_symbol(point, ucs4_code); }
 
 void CairoPainter::draw_pixmap(const PointF &point, const Pixmap &pm) { impl_->draw_pixmap(point, pm); }
-
-void CairoPainter::draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, const PointF &offset) {
-    impl_->draw_tiled_pixmap(rect, pm, offset);
-}
 
 bool CairoPainter::has_clipping() const { return impl_->has_clipping(); }
 

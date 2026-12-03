@@ -9,6 +9,7 @@
 #include "audio/engine/offlinerendersettings.h"
 #include "denormalguard.h"
 #include "fx/reverb/reverbprocessor.h"
+#include "global/types/retval.h"
 #include "nodes/fluidtracksource.h"
 #include "nodes/offlinecontrol.h"
 #include "nodes/offlinesignal.h"

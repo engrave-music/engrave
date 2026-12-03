@@ -22,12 +22,10 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
 #include <vector>
 
 #include "global/btree.h"
 #include "midievent.h"
-#include "types/retval.h"
 
 namespace muse::midi {
 using track_t = int32_t;
@@ -79,39 +77,4 @@ struct MidiMapping {
         return division == other.division && tempo == other.tempo && programms == other.programms;
     }
 };
-
-static constexpr char none_device_id[] = "-1";
-
-using MidiDeviceID = std::string;
-
-struct MidiDevice {
-    MidiDeviceID id;
-    std::string name;
-
-    bool operator==(const MidiDevice &other) const { return id == other.id; }
-};
-
-using MidiDeviceList = std::vector<MidiDevice>;
-
-inline MidiDeviceID make_unique_device_id(int index, int arg1, int arg2) {
-    return std::to_string(index) + ":" + std::to_string(arg1) + ":" + std::to_string(arg2);
-}
-
-inline std::vector<int> split_device_id(const MidiDeviceID &device_id) {
-    std::vector<int> result;
-
-    std::size_t current, previous = 0;
-    std::string delim = ":";
-    current = device_id.find(delim);
-    std::size_t delim_len = delim.length();
-
-    while (current != std::string::npos) {
-        result.push_back(std::stoi(device_id.substr(previous, current - previous)));
-        previous = current + delim_len;
-        current = device_id.find(delim, previous);
-    }
-    result.push_back(std::stoi(device_id.substr(previous, current - previous)));
-
-    return result;
-}
 } // namespace muse::midi

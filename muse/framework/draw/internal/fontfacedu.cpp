@@ -75,10 +75,6 @@ loia::Vec<ShapedGlyph> FontFaceDU::glyphs(const char32_t *text, int text_length)
 
 glyph_idx_t FontFaceDU::glyph_index(char32_t ucs4) const { return origin_.glyph_index(ucs4); }
 
-glyph_idx_t FontFaceDU::glyph_index(const std::string &glyph_name) const { return origin_.glyph_index(glyph_name); }
-
-char32_t FontFaceDU::find_char_code(glyph_idx_t idx) const { return origin_.find_char_code(idx); }
-
 FBBox FontFaceDU::glyph_bbox(glyph_idx_t idx) const {
     if (idx == 0) {
         return origin_.is_symbol_mode() ? dummy_glyph().sym_bbox : dummy_glyph().text_bbox;
@@ -91,13 +87,4 @@ f26dot6_t FontFaceDU::glyph_advance(glyph_idx_t idx) const {
         return origin_.is_symbol_mode() ? dummy_glyph().sym_advance : dummy_glyph().text_advance;
     }
     return origin_.glyph_advance(idx);
-}
-
-const GlyphImage &FontFaceDU::glyph_image(glyph_idx_t idx) const {
-    if (idx == 0) {
-        static const GlyphImage empty_image;
-        return empty_image;
-    }
-
-    return origin_.glyph_image(idx);
 }

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_FONT_H
-#define MUSE_DRAW_FONT_H
+#pragma once
 
 #include "global/types/flags.h"
 #include "global/types/string.h"
@@ -98,17 +97,12 @@ struct Font {
     bool strike() const;
     void set_strike(bool arg);
 
-    void set_no_font_merging(bool arg);
-    bool no_font_merging() const;
-
     Hinting hinting() const;
     void set_hinting(Hinting hinting);
 
     bool operator==(const Font &other) const;
 
     bool operator!=(const Font &other) const { return !this->operator==(other); }
-
-    static bool g_disable_font_merging;
 
 private:
 
@@ -118,9 +112,6 @@ private:
     int pixel_size_ = -1;
     Weight weight_ = Weight::NORMAL;
     muse::Flags<Style> style_{Style::NORMAL};
-    bool no_font_merging_ = false;
     Hinting hinting_ = Hinting::PREFER_DEFAULT_HINTING;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_FONT_H

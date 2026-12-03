@@ -363,7 +363,6 @@ Font TextFragment::font(const TextBase *t) const {
         }
         // check if all symbols are available
         font.set_family(family, font_type);
-        font.set_no_font_merging(true);
         FontMetrics fm(font);
 
         resolve_fallback(font_type, fm, family);

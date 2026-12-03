@@ -34,6 +34,7 @@
 #include "fluidsequencer.h"
 #include "global/flatset.h"
 #include "global/io/path.h"
+#include "global/types/ret.h"
 
 namespace muse::audio::engine {
 struct AudioResources;

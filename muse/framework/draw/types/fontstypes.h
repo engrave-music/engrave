@@ -19,18 +19,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_FONTSTYPES_H
-#define MUSE_DRAW_FONTSTYPES_H
-
-#include <string>
+#pragma once
 
 #include <loia/span.h>
 
 #include "font.h"
 #include "geometry.h"
 #include "global/hashmap.h"
-#include "global/stringutils.h"
-#include "global/types/bytearray.h"
 
 namespace muse::draw {
 using glyph_idx_t = uint32_t;
@@ -137,32 +132,4 @@ inline int pixel_size_for_font(const Font &f) {
 }
 
 inline FaceKey face_key_for_font(const Font &f) { return FaceKey(data_key_for_font(f), f.type(), pixel_size_for_font(f)); }
-
-struct Sdf {
-    muse::ByteArray bitmap;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    float threshold = 0.;
-    size_t hash = 0;
-};
-
-struct GlyphImage {
-    muse::RectF rect;
-    Sdf sdf;
-    float range = 0.f;
-
-    bool is_null() const { return rect.is_null(); }
-};
-
-struct FontParams {
-    std::string name;
-    Font::Type type = Font::Type::UNDEFINED;
-    bool bold = false;
-    bool italic = false;
-    float point_size = 0.0f;
-    bool underline = false;
-    bool strike = false;
-};
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_FONTSTYPES_H

@@ -22,7 +22,6 @@
 #pragma once
 
 #include <string>
-#include <vector>
 
 #include <loia/box.h>
 #include <loia/vec.h>
@@ -31,8 +30,6 @@
 #include "draw/types/fontstypes.h"
 #include "draw/types/geometry.h"
 #include "engrave/src/runtime/fonts_database.h"
-#include "fontrendercache.h"
-#include "global/io/path.h"
 
 namespace muse::draw {
 struct FontFace;
@@ -47,8 +44,6 @@ public:
 
     ~FontsEngine();
 
-    void init();
-    void set_render_cache_dir_path(const io::PathT &path, const std::string &revision = std::string());
     void clear_loaded_faces();
 
     double line_spacing(const Font &f) const;
@@ -70,10 +65,6 @@ public:
     RectF bounding_rect(const Font &f, const char32_t &ch) const;
     RectF bounding_rect(const Font &f, const std::u32string &text) const;
     RectF tight_bounding_rect(const Font &f, const std::u32string &text) const;
-
-    // For draw
-    std::vector<GlyphImage> render(const Font &f, const std::u32string &text) const;
-
 
 private:
 
@@ -101,13 +92,10 @@ private:
     RequireFace *font_face(const Font &f, bool is_symbol_mode = false) const;
     FontFace *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
                                            bool is_symbol_mode) const;
-    FontFace *sdf_font_face_for(const FontFace *layout_face) const;
 
     loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
 
     mutable loia::Vec<loia::Box<FontFace>> loaded_faces_;
     mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
-
-    mutable FontRenderCache render_cache_;
 };
 } // namespace muse::draw

@@ -31,7 +31,6 @@ using namespace muse;
 using namespace muse::draw;
 
 static const double default_pixel_size = 100.0;
-static const double loaded_pixel_size_constant = 200.0;
 static const double font_metrics_dpi = 1200.0;
 static constexpr double ppi = 72.0;
 
@@ -49,10 +48,6 @@ static FaceKey face_key_for_metrics_font(const Font &f) { return FaceKey(data_ke
 static inline RectF from_fb_box(const FBBox &bb, double scale) {
     return RectF(from_f26d6(bb.left()) * scale, from_f26d6(bb.top()) * scale, from_f26d6(bb.width()) * scale,
                  from_f26d6(bb.height()) * scale);
-}
-
-static inline RectF scale_rect(const RectF &r, double scale) {
-    return RectF(r.x() * scale, r.y() * scale, r.width() * scale, r.height() * scale);
 }
 
 static const FontFace *find_subtitution_font(char32_t ch, const loia::Vec<FontFace *> &subtitution_faces) {
@@ -95,12 +90,6 @@ double FontsEngine::RequireFace::pixel_scale_for(const FontFace *loaded_face) co
 FontsEngine::FontsEngine(music::RuntimeFontsDatabase &database) : database_(database) {}
 
 FontsEngine::~FontsEngine() { clear_loaded_faces(); }
-
-void FontsEngine::init() { render_cache_.init(); }
-
-void FontsEngine::set_render_cache_dir_path(const io::PathT &path, const std::string &revision) {
-    render_cache_.set_cache_dir_path(path, revision);
-}
 
 void FontsEngine::clear_loaded_faces() {
     required_faces_.clear();
@@ -358,20 +347,6 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
     return from_fb_box(rect, rf->pixel_scale());
 }
 
-std::vector<GlyphImage> FontsEngine::render(const Font &f, const std::u32string &text) const {
-    //! NOTE for rendering, all fonts, including symbols fonts, are processed as text
-    RequireFace *rf = font_face(f);
-    IF_ASSERT_FAILED(rf && rf->face) { return std::vector<GlyphImage>(); }
-
-    std::vector<GlyphImage> images;
-
-    if (text.empty()) {
-        return images;
-    }
-
-    return images;
-}
-
 FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int input_loaded_pixel_size,
                                                     bool is_symbol_mode) const {
     for (loia::Box<FontFace> &face : loaded_faces_) {
@@ -401,15 +376,6 @@ FontFace *FontsEngine::font_face_by_actual_data_key(const FontDataKey &actual_da
     FontFace *face_ptr = face.get();
     loaded_faces_.push_back(loia::move(face));
     return face_ptr;
-}
-
-FontFace *FontsEngine::sdf_font_face_for(const FontFace *layout_face) const {
-    if (!layout_face) {
-        return nullptr;
-    }
-
-    return font_face_by_actual_data_key(layout_face->key().data_key, layout_face->key().type,
-                                        static_cast<int>(::loaded_pixel_size_constant), layout_face->is_symbol_mode());
 }
 
 FontsEngine::RequireFace *FontsEngine::font_face(const Font &f, bool is_symbol_mode) const {

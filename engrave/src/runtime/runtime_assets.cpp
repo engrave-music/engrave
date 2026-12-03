@@ -298,11 +298,7 @@ loia::String content_fingerprint(loia::Span<const loia::u8> bytes) {
     return loia::format("crc32:{:08x}:{}", static_cast<loia::u32>(crc), bytes.size());
 }
 
-loia::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) {
-    auto engine = loia::make_box<draw::FontsEngine>(database);
-    engine->init();
-    return engine;
-}
+loia::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) { return loia::make_box<draw::FontsEngine>(database); }
 
 } // namespace
 

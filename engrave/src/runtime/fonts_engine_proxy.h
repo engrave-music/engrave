@@ -40,16 +40,6 @@ struct RuntimeFontsEngine {
     // and reactivations cannot keep using the old face.
     void set_engine(loia::Optional<loia::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = loia::move(engine); }
 
-    // The render cache is optional (FontRenderCache is a no-op without a
-    // directory); forward it so a caller can opt in.
-    void set_render_cache_dir_path(const muse::io::PathT &path, const std::string &revision = std::string()) {
-        owner_.check();
-        if (!engine_) {
-            throw std::runtime_error("Runtime font engine is not initialized");
-        }
-        (*engine_)->set_render_cache_dir_path(path, revision);
-    }
-
     void clear_loaded_faces() {
         owner_.check();
         if (engine_) {
@@ -87,10 +77,6 @@ struct RuntimeFontsEngine {
 
     muse::RectF tight_bounding_rect(const muse::draw::Font &f, const std::u32string &text) const {
         return engine()->tight_bounding_rect(f, text);
-    }
-
-    std::vector<muse::draw::GlyphImage> render(const muse::draw::Font &f, const std::u32string &text) const {
-        return engine()->render(f, text);
     }
 
 private:

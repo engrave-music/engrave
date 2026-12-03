@@ -33,8 +33,6 @@
 #include "types/pen.h"
 #include "types/pixmap.h"
 
-struct QPaintDevice;
-
 namespace muse::draw {
 struct Painter {
     Painter(CairoPainterPtr provider, const std::string &name);
@@ -126,17 +124,12 @@ struct Painter {
     void fill_rect(const RectF &rect, const Brush &brush);
 
     void draw_pixmap(const PointF &point, const Pixmap &pm);
-    void draw_tiled_pixmap(const RectF &rect, const Pixmap &pm, const PointF &offset = PointF());
 
     bool has_clipping() const;
 
     void set_clip_rect(const RectF &rect);
     void set_mask(const RectF &background, const std::vector<RectF> &mask_rects);
     void set_clipping(bool enable);
-
-    //! NOTE Provider for tests.
-    //! We're not ready to use DI (ModuleIoC) here yet
-    static CairoPainterPtr extended;
 
 private:
 
@@ -198,29 +191,4 @@ inline void Painter::draw_polygon(const PolygonF &polygon, FillRule fill_rule) {
 inline void Painter::draw_convex_polygon(const PolygonF &poly) { draw_convex_polygon(poly.data(), poly.size()); }
 
 inline void Painter::draw_text(double x, double y, const String &text) { draw_text(PointF(x, y), text); }
-
-struct PainterItemMarker {
-    PainterItemMarker(Painter *p, const std::string &name) : painter_(p) {
-        if (!enabled) {
-            return;
-        }
-        p->begin_object(name);
-    }
-
-    ~PainterItemMarker() {
-        if (!enabled) {
-            return;
-        }
-        painter_->end_object();
-    }
-
-    static bool enabled;
-
-private:
-    Painter *painter_ = nullptr;
-};
 } // namespace muse::draw
-
-#define TRACE_ITEM_DRAW
-#define TRACE_DRAW_ITEM
-#define TRACE_ITEM_DRAW_C(painter, objName)
