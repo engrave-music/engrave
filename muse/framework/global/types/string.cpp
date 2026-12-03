@@ -207,7 +207,16 @@ static void trim_helper(std::u16string &s) {
     rtrim_helper(s);
 }
 
-char Char::to_ascii(char16_t c, bool *ok) noexcept {
+static void append_codepoint_u16(std::u16string &dst, char32_t cp) {
+    if (Char::requires_surrogates(cp)) {
+        dst.push_back(Char::high_surrogate(cp));
+        dst.push_back(Char::low_surrogate(cp));
+    } else {
+        dst.push_back(static_cast<char16_t>(cp));
+    }
+}
+
+char Char::to_ascii(char32_t c, bool *ok) noexcept {
     if (is_ascii(c)) {
         if (ok) {
             *ok = true;
@@ -221,45 +230,46 @@ char Char::to_ascii(char16_t c, bool *ok) noexcept {
     }
 }
 
-bool Char::is_letter(char16_t c) noexcept {
-    //! TODO
-    return std::isalpha(static_cast<unsigned char>(c));
-}
+bool Char::is_letter(char32_t c) noexcept { return c <= 0x7F && std::isalpha(static_cast<unsigned char>(c)) != 0; }
 
-bool Char::is_space(char16_t c) noexcept {
+bool Char::is_space(char32_t c) noexcept {
     //! Mirrors the code points QChar::isSpace() accepts above ASCII; keeping the
     //! set here explicit avoids narrowing c to unsigned char, which would alias
     //! non-Latin1 code points onto ASCII ones (u'\u4f20' onto a space, for instance).
-    static constexpr loia::Array<char16_t, 19> non_ascii_spaces{u'\u0085', u'\u00A0', u'\u1680', u'\u2000', u'\u2001', u'\u2002', u'\u2003',
-                                                                u'\u2004', u'\u2005', u'\u2006', u'\u2007', u'\u2008', u'\u2009', u'\u200A',
-                                                                u'\u2028', u'\u2029', u'\u202F', u'\u205F', u'\u3000'};
+    static constexpr loia::Array<char32_t, 19> non_ascii_spaces{U'\u0085', U'\u00A0', U'\u1680', U'\u2000', U'\u2001', U'\u2002', U'\u2003',
+                                                                U'\u2004', U'\u2005', U'\u2006', U'\u2007', U'\u2008', U'\u2009', U'\u200A',
+                                                                U'\u2028', U'\u2029', U'\u202F', U'\u205F', U'\u3000'};
 
     if (c <= 0x7F) {
-        return c == u' ' || (c >= u'\t' && c <= u'\r');
+        return c == U' ' || (c >= U'\t' && c <= U'\r');
     }
     const auto *it = loia::lower_bound(non_ascii_spaces.begin(), non_ascii_spaces.end(), c);
     return it != non_ascii_spaces.end() && *it == c;
 }
 
-bool Char::is_digit(char16_t c) noexcept { return c >= u'0' && c <= u'9'; }
+bool Char::is_digit(char32_t c) noexcept { return c >= U'0' && c <= U'9'; }
 
 int Char::digit_value() const noexcept {
     if (!is_digit()) {
         return -1;
     }
-    return ch_ - '0';
+    return static_cast<int>(ch_ - U'0');
 }
 
-bool Char::is_punct(char16_t ch) noexcept { return std::ispunct(static_cast<unsigned char>(ch)); }
+bool Char::is_punct(char32_t ch) noexcept { return ch <= 0x7F && std::ispunct(static_cast<unsigned char>(ch)) != 0; }
 
-char16_t Char::to_lower(char16_t ch) noexcept {
-    //! TODO
-    return std::tolower(static_cast<unsigned char>(ch));
+char32_t Char::to_lower(char32_t ch) noexcept {
+    if (ch <= 0x7F) {
+        return static_cast<char32_t>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    return ch;
 }
 
-char16_t Char::to_upper(char16_t ch) noexcept {
-    //! TODO
-    return std::toupper(static_cast<unsigned char>(ch));
+char32_t Char::to_upper(char32_t ch) noexcept {
+    if (ch <= 0x7F) {
+        return static_cast<char32_t>(std::toupper(static_cast<unsigned char>(ch)));
+    }
+    return ch;
 }
 
 UtfCodec::Encoding UtfCodec::xml_encoding(std::string_view data) noexcept {
@@ -348,22 +358,7 @@ String::String(const char16_t *str) : data_(str ? str : u"") {}
 
 String::String(std::u16string_view str) : data_(str) {}
 
-String::String(const Char &ch) : data_(1, ch.unicode()) {}
-
-String::String(const Char *unicode, size_t size) {
-    if (!unicode) {
-        data_.clear();
-        return;
-    }
-
-    static_assert(sizeof(Char) == sizeof(char16_t));
-    const char16_t *str = reinterpret_cast<const char16_t *>(unicode);
-    if (size == muse::nidx) {
-        data_ = str;
-    } else {
-        data_.assign(str, size);
-    }
-}
+String::String(const Char &ch) { append_codepoint_u16(data_, ch.unicode()); }
 
 void String::reserve(size_t i) { data_.reserve(i); }
 
@@ -426,7 +421,7 @@ char16_t String::operator[](size_t i) const noexcept { return const_str()[i]; }
 char16_t &String::operator[](size_t i) noexcept { return data_[i]; }
 
 String &String::append(Char ch) {
-    data_ += ch.unicode();
+    append_codepoint_u16(data_, ch.unicode());
     return *this;
 }
 
@@ -436,7 +431,12 @@ String &String::append(const String &s) {
 }
 
 String &String::prepend(Char ch) {
-    data_ = ch.unicode() + const_str();
+    if (Char::requires_surrogates(ch.unicode())) {
+        const char16_t pair[2] = {Char::high_surrogate(ch.unicode()), Char::low_surrogate(ch.unicode())};
+        data_.insert(0, pair, 2);
+    } else {
+        data_.insert(0, 1, static_cast<char16_t>(ch.unicode()));
+    }
     return *this;
 }
 
@@ -552,7 +552,7 @@ String String::from_ascii(const char *str, size_t size) {
     std::u16string &data = s.data_;
     data.resize(size);
     for (size_t i = 0; i < size; ++i) {
-        data[i] = Char::from_ascii(str[i]).unicode();
+        data[i] = static_cast<char16_t>(Char::from_ascii(str[i]).unicode());
     }
     return s;
 }
@@ -644,7 +644,74 @@ Char String::at(size_t i) const {
     return Char(const_str().at(i));
 }
 
-bool String::contains(const Char &ch) const { return const_str().find(ch.unicode()) != std::u16string::npos; }
+CodePointStep String::decode_at(size_t offset) const noexcept {
+    if (offset >= data_.size()) {
+        return {0, offset, 0};
+    }
+    const char16_t u0 = data_[offset];
+    if (Char::is_high_surrogate(u0) && offset + 1 < data_.size()) {
+        const char16_t u1 = data_[offset + 1];
+        if (Char::is_low_surrogate(u1)) {
+            return {Char::surrogate_to_ucs4(u0, u1), offset, 2};
+        }
+    }
+    return {static_cast<char32_t>(u0), offset, 1};
+}
+
+CodePointStep String::decode_before(size_t end_offset) const noexcept {
+    if (end_offset == 0 || data_.empty()) {
+        return {0, 0, 0};
+    }
+    const size_t clamped = loia::min(end_offset, data_.size());
+    const size_t last = clamped - 1;
+    const char16_t u1 = data_[last];
+    if (Char::is_low_surrogate(u1) && last > 0) {
+        const char16_t u0 = data_[last - 1];
+        if (Char::is_high_surrogate(u0)) {
+            return {Char::surrogate_to_ucs4(u0, u1), last - 1, 2};
+        }
+    }
+    return {static_cast<char32_t>(u1), last, 1};
+}
+
+Char String::first_codepoint() const noexcept {
+    if (data_.empty()) {
+        return Char();
+    }
+    return Char(decode_at(0).cp);
+}
+
+size_t String::codepoint_count() const noexcept { return codepoint_count(0, data_.size()); }
+
+size_t String::codepoint_count(size_t offset, size_t len) const noexcept {
+    if (offset >= data_.size() || len == 0) {
+        return 0;
+    }
+    const size_t end = offset + loia::min(len, data_.size() - offset);
+    size_t count = 0;
+    size_t pos = offset;
+    while (pos < end) {
+        if (pos + 1 < end && Char::is_high_surrogate(data_[pos]) && Char::is_low_surrogate(data_[pos + 1])) {
+            pos += 2;
+        } else {
+            pos += 1;
+        }
+        ++count;
+    }
+    return count;
+}
+
+size_t String::offset_for_codepoint(size_t cp_index) const noexcept {
+    size_t pos = 0;
+    size_t idx = 0;
+    while (pos < data_.size() && idx < cp_index) {
+        pos += decode_at(pos).len;
+        ++idx;
+    }
+    return pos;
+}
+
+bool String::contains(const Char &ch) const { return index_of(ch) != muse::nidx; }
 
 bool String::contains(const String &str, CaseSensitivity cs) const {
     if (cs == CaseSensitivity::CASE_SENSITIVE) {
@@ -652,20 +719,24 @@ bool String::contains(const String &str, CaseSensitivity cs) const {
     } else {
         std::u16string self = const_str();
         for (char16_t &c : self) {
-            c = Char::to_lower(c);
+            c = static_cast<char16_t>(Char::to_lower(c));
         }
         std::u16string other = str.const_str();
         for (char16_t &c : other) {
-            c = Char::to_lower(c);
+            c = static_cast<char16_t>(Char::to_lower(c));
         }
         return self.find(other) != std::u16string::npos;
     }
 }
 
 int String::count(const Char &ch) const {
+    if (Char::requires_surrogates(ch.unicode())) {
+        return count(String(ch));
+    }
+    const char16_t target = static_cast<char16_t>(ch.unicode());
     int count = 0;
     for (size_t i = 0; i < const_str().size(); ++i) {
-        if (const_str().at(i) == ch.unicode()) {
+        if (const_str().at(i) == target) {
             ++count;
         }
     }
@@ -684,12 +755,13 @@ int String::count(const String &str) const {
 }
 
 size_t String::index_of(const Char &ch, size_t from) const {
-    for (size_t i = from; i < const_str().size(); ++i) {
-        if (const_str().at(i) == ch.unicode()) {
-            return i;
-        }
+    if (Char::requires_surrogates(ch.unicode())) {
+        const char16_t pair[2] = {Char::high_surrogate(ch.unicode()), Char::low_surrogate(ch.unicode())};
+        const size_t pos = const_str().find(pair, from, 2);
+        return pos == std::u16string::npos ? muse::nidx : pos;
     }
-    return muse::nidx;
+    const size_t pos = const_str().find(static_cast<char16_t>(ch.unicode()), from);
+    return pos == std::u16string::npos ? muse::nidx : pos;
 }
 
 size_t String::index_of(const String &str, size_t from) const { return const_str().find(str.const_str(), from); }
@@ -697,14 +769,16 @@ size_t String::index_of(const String &str, size_t from) const { return const_str
 size_t String::index_of(const char16_t *str, size_t from) const { return const_str().find(str, from); }
 
 size_t String::last_index_of(const Char &ch, size_t from) const {
-    from = loia::min(from, const_str().size() - 1);
-
-    for (int i = static_cast<int>(from); i >= 0; --i) {
-        if (const_str().at(i) == ch.unicode()) {
-            return i;
-        }
+    if (const_str().empty()) {
+        return muse::nidx;
     }
-    return muse::nidx;
+    if (Char::requires_surrogates(ch.unicode())) {
+        const char16_t pair[2] = {Char::high_surrogate(ch.unicode()), Char::low_surrogate(ch.unicode())};
+        const size_t pos = const_str().rfind(pair, from, 2);
+        return pos == std::u16string::npos ? muse::nidx : pos;
+    }
+    const size_t pos = const_str().rfind(static_cast<char16_t>(ch.unicode()), from);
+    return pos == std::u16string::npos ? muse::nidx : pos;
 }
 
 bool String::starts_with(const String &str, CaseSensitivity cs) const {
@@ -789,9 +863,13 @@ bool String::ends_with(char16_t ch, CaseSensitivity cs) const {
 }
 
 StringList String::split(const Char &ch, SplitBehavior behavior) const {
+    if (Char::requires_surrogates(ch.unicode())) {
+        return split(String(ch), behavior);
+    }
+    const char16_t sep = static_cast<char16_t>(ch.unicode());
     StringList out;
     std::size_t current, previous = 0;
-    current = const_str().find(ch.unicode());
+    current = const_str().find(sep);
     while (current != std::string::npos) {
         String sub = mid(previous, current - previous);
         if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
@@ -800,7 +878,7 @@ StringList String::split(const Char &ch, SplitBehavior behavior) const {
             out.push_back(loia::move(sub));
         }
         previous = current + 1;
-        current = const_str().find(ch.unicode(), previous);
+        current = const_str().find(sep, previous);
     }
     String sub = mid(previous, current - previous);
     if (behavior == SplitBehavior::SKIP_EMPTY_PARTS && sub.empty()) {
@@ -849,11 +927,18 @@ String &String::replace(const String &before, const String &after) {
     return *this;
 }
 
-String &String::replace(char16_t before, char16_t after) {
-    std::u16string &str = data_;
-    for (size_t i = 0; i < str.size(); ++i) {
-        if (str.at(i) == before) {
-            str[i] = after;
+String &String::replace(Char before, Char after) {
+    if (before == after) {
+        return *this;
+    }
+    if (Char::requires_surrogates(before.unicode()) || Char::requires_surrogates(after.unicode())) {
+        return replace(String(before), String(after));
+    }
+    const char16_t b = static_cast<char16_t>(before.unicode());
+    const char16_t a = static_cast<char16_t>(after.unicode());
+    for (char16_t &unit : data_) {
+        if (unit == b) {
+            unit = a;
         }
     }
     return *this;
@@ -864,12 +949,18 @@ String &String::insert(size_t position, const String &str) {
     return *this;
 }
 
-String &String::remove(const Char &ch) { return remove(ch.unicode()); }
-
-String &String::remove(char16_t ch) {
-    auto it = const_str().find(ch);
-    if (it != std::u16string::npos) {
-        data_.erase(it, 1);
+String &String::remove(const Char &ch) {
+    if (Char::requires_surrogates(ch.unicode())) {
+        const char16_t pair[2] = {Char::high_surrogate(ch.unicode()), Char::low_surrogate(ch.unicode())};
+        const size_t pos = const_str().find(pair, 0, 2);
+        if (pos != std::u16string::npos) {
+            data_.erase(pos, 2);
+        }
+    } else {
+        const size_t pos = const_str().find(static_cast<char16_t>(ch.unicode()));
+        if (pos != std::u16string::npos) {
+            data_.erase(pos, 1);
+        }
     }
     return *this;
 }
@@ -1020,7 +1111,7 @@ String String::to_xml_escaped(const String &s) {
     String escaped;
     escaped.reserve(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
-        char16_t c = s.at(i).unicode();
+        char16_t c = s[i];
         escaped += to_xml_escaped(c);
     }
     return escaped;
@@ -1071,7 +1162,7 @@ String String::to_lower() const {
     //! TODO
     String s = *this;
     for (char16_t &c : s.data_) {
-        c = Char::to_lower(c);
+        c = static_cast<char16_t>(Char::to_lower(c));
     }
     return s;
 }
@@ -1080,7 +1171,7 @@ String String::to_upper() const {
     //! TODO
     String s = *this;
     for (char16_t &c : s.data_) {
-        c = Char::to_upper(c);
+        c = static_cast<char16_t>(Char::to_upper(c));
     }
     return s;
 }

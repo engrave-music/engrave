@@ -5498,7 +5498,7 @@ static void write_dynamic_other_text(XmlWriter &xml, const String &value) {
     // prevent XML end-of-line normalization from changing carriage returns.
     String raw;
     for (size_t i = 0; i < value.size(); ++i) {
-        const char16_t c = value.at(i).unicode();
+        const char16_t c = value[i];
         raw += whitespace || c == u'\r' ? String(u"&#%1;").arg(static_cast<int>(c)) : String::to_xml_escaped(c);
     }
     xml.write_xml(u"other-dynamics", raw);
@@ -5577,8 +5577,8 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
         }
         bool only_letters = !part.empty();
         for (size_t k = 0; k < part.size() && only_letters; ++k) {
-            const char16_t c = part.at(k).unicode();
-            only_letters = c == u'p' || c == u'm' || c == u'f' || c == u'r' || c == u's' || c == u'z' || c == u'n';
+            const char32_t c = part.at(k).unicode();
+            only_letters = c == U'p' || c == U'm' || c == U'f' || c == U'r' || c == U's' || c == U'z' || c == U'n';
         }
         if (only_letters) {
             safe_to_probe = false;
@@ -5699,7 +5699,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
         // Already written as a single MusicXML dynamics container.
     } else if (!dyn_type_name.empty()) {
         static const auto map = [] {
-            using Map = loia::HashMap<unsigned short, Char>;
+            using Map = loia::HashMap<char32_t, Char>;
             const Map::value_type entries[] = {{0xE520, u'p'}, {0xE521, u'm'}, {0xE522, u'f'}, {0xE523, u'r'},
                                                {0xE524, u's'}, {0xE525, u'z'}, {0xE526, u'n'}};
             return Map::from_span(entries);
@@ -5741,7 +5741,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
                     }
                     in_dynamics_sym = false;
                 }
-                text += ch.unicode();
+                text += ch;
             }
         }
         if (!text.empty()) {

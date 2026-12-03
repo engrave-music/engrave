@@ -396,7 +396,11 @@ void StaffType::set_duration_metrics() {
     Font font(duration_font());
     font.set_point_size_f(duration_font_size_);
     FontMetrics fm(font);
-    String txt(duration_fonts_[duration_font_idx_].display_value, size_t(TabVal::NUM_OF));
+    String txt;
+    txt.reserve(size_t(TabVal::NUM_OF));
+    for (size_t i = 0; i < size_t(TabVal::NUM_OF); ++i) {
+        txt.append(duration_fonts_[duration_font_idx_].display_value[i]);
+    }
     RectF bb(fm.tight_bounding_rect(txt));
     // raise symbols by a default margin and, if marks are above lines, by half the line distance
     // (converted from spatium units to raster units)
@@ -434,7 +438,11 @@ void StaffType::set_fret_metrics() {
         // _fretYOffset = -(bb.y() + bb.height()/2.0);  // <- using bbox of all chars
     } else {
         // compute total height of used characters
-        const String txt(fret_font_info_.display_letter.data(), ::mu::engraving::num_of_letterfrets);
+        String txt;
+        txt.reserve(::mu::engraving::num_of_letterfrets);
+        for (const Char ch : fret_font_info_.display_letter) {
+            txt.append(ch);
+        }
         bb = fm.tight_bounding_rect(txt);
         // for letters: centre on the 'a' ascender, by moving down half of the part above the base line in bx
         RectF bx(fm.tight_bounding_rect(fret_font_info_.display_letter[0]));
@@ -697,7 +705,7 @@ TablatureFretFont::TablatureFretFont() {
     }
 
     for (size_t i = 0; i < ::mu::engraving::num_of_letterfrets; i++) {
-        display_letter[i] = Char(u'a' + static_cast<char16_t>(i));
+        display_letter[i] = Char(static_cast<char32_t>(U'a' + i));
     }
 
     for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
@@ -709,7 +717,7 @@ TablatureFretFont::TablatureFretFont() {
 
 TablatureDurationFont::TablatureDurationFont() {
     for (size_t i = 0; i < size_t(TabVal::NUM_OF); i++) {
-        display_value[i] = Char(u'a' + static_cast<char16_t>(i));
+        display_value[i] = Char(static_cast<char32_t>(U'a' + i));
     }
 }
 
@@ -733,7 +741,7 @@ static TablatureFretFont make_muse_score_fret_font_preset(const String &family, 
     f.def_size = 10.0;
     f.display_digit[10] = String(u"X");
     for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; ++i) {
-        f.slash_char[i] = String(Char(u'A' + static_cast<char16_t>(i)));
+        f.slash_char[i] = String(Char(static_cast<char32_t>(U'A' + i)));
     }
     return f;
 }

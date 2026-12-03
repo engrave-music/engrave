@@ -21,7 +21,9 @@
  */
 #pragma once
 
+#include <cstddef>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,7 +53,7 @@ public:
 
     constexpr char ascii() const noexcept { return ch_; }
 
-    constexpr char16_t unicode() const noexcept { return char16_t(ch_); }
+    constexpr char32_t unicode() const noexcept { return static_cast<char32_t>(static_cast<unsigned char>(ch_)); }
 
     inline char to_lower() const noexcept { return to_lower(ch_); }
 
@@ -65,7 +67,7 @@ private:
 };
 
 struct Char {
-    enum SpecialCharacter {
+    enum SpecialCharacter : char32_t {
         NUL = 0x0000,
         TABULATION = 0x0009,
         LINE_FEED = 0x000a,
@@ -85,80 +87,108 @@ struct Char {
 
     constexpr Char() noexcept = default;
 
+    constexpr Char(char32_t c) noexcept : ch_(c) {}
+
     constexpr Char(char16_t c) noexcept : ch_(c) {}
 
-    Char(AsciiChar c) noexcept : ch_(c.unicode()) {}
+    constexpr Char(char c) noexcept : ch_(static_cast<unsigned char>(c)) {}
+
+    constexpr Char(AsciiChar c) noexcept : ch_(c.unicode()) {}
 
     constexpr bool operator==(Char c) const noexcept { return ch_ == c.ch_; }
 
-    constexpr bool operator!=(Char c) const noexcept { return !operator==(c); }
+    constexpr bool operator!=(Char c) const noexcept { return ch_ != c.ch_; }
 
-    constexpr bool operator==(char16_t c) const noexcept { return ch_ == c; }
+    constexpr bool operator==(char32_t c) const noexcept { return ch_ == c; }
 
-    constexpr bool operator!=(char16_t c) const noexcept { return !operator==(c); }
+    constexpr bool operator!=(char32_t c) const noexcept { return ch_ != c; }
+
+    constexpr bool operator==(char16_t c) const noexcept { return ch_ == static_cast<char32_t>(c); }
+
+    constexpr bool operator!=(char16_t c) const noexcept { return ch_ != static_cast<char32_t>(c); }
+
+    constexpr bool operator==(char c) const noexcept { return ch_ == static_cast<char32_t>(static_cast<unsigned char>(c)); }
+
+    constexpr bool operator!=(char c) const noexcept { return ch_ != static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator==(AsciiChar c) const noexcept { return ch_ == c.unicode(); }
 
-    constexpr bool operator!=(AsciiChar c) const noexcept { return !operator==(c); }
+    constexpr bool operator!=(AsciiChar c) const noexcept { return ch_ != c.unicode(); }
 
     constexpr bool operator>(Char c) const noexcept { return ch_ > c.ch_; }
 
-    constexpr bool operator>(char16_t c) const noexcept { return ch_ > c; }
+    constexpr bool operator>(char32_t c) const noexcept { return ch_ > c; }
+
+    constexpr bool operator>(char16_t c) const noexcept { return ch_ > static_cast<char32_t>(c); }
+
+    constexpr bool operator>(char c) const noexcept { return ch_ > static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator<(Char c) const noexcept { return ch_ < c.ch_; }
 
-    constexpr bool operator<(char16_t c) const noexcept { return ch_ < c; }
+    constexpr bool operator<(char32_t c) const noexcept { return ch_ < c; }
+
+    constexpr bool operator<(char16_t c) const noexcept { return ch_ < static_cast<char32_t>(c); }
+
+    constexpr bool operator<(char c) const noexcept { return ch_ < static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator>=(Char c) const noexcept { return ch_ >= c.ch_; }
 
-    constexpr bool operator>=(char16_t c) const noexcept { return ch_ >= c; }
+    constexpr bool operator>=(char32_t c) const noexcept { return ch_ >= c; }
+
+    constexpr bool operator>=(char16_t c) const noexcept { return ch_ >= static_cast<char32_t>(c); }
+
+    constexpr bool operator>=(char c) const noexcept { return ch_ >= static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator<=(Char c) const noexcept { return ch_ <= c.ch_; }
 
-    constexpr bool operator<=(char16_t c) const noexcept { return ch_ <= c; }
+    constexpr bool operator<=(char32_t c) const noexcept { return ch_ <= c; }
 
-    constexpr char16_t unicode() const noexcept { return ch_; }
+    constexpr bool operator<=(char16_t c) const noexcept { return ch_ <= static_cast<char32_t>(c); }
 
-    inline bool is_null() const noexcept { return ch_ == 0; }
+    constexpr bool operator<=(char c) const noexcept { return ch_ <= static_cast<char32_t>(static_cast<unsigned char>(c)); }
+
+    constexpr char32_t unicode() const noexcept { return ch_; }
+
+    constexpr bool is_null() const noexcept { return ch_ == 0; }
 
     constexpr bool is_ascii() const noexcept { return is_ascii(ch_); }
 
-    static constexpr bool is_ascii(char16_t c) noexcept { return c <= 0x7f; }
+    static constexpr bool is_ascii(char32_t c) noexcept { return c <= 0x7f; }
 
     inline char to_ascii(bool *ok = nullptr) const noexcept { return to_ascii(ch_, ok); }
 
-    static char to_ascii(char16_t c, bool *ok = nullptr) noexcept;
+    static char to_ascii(char32_t c, bool *ok = nullptr) noexcept;
 
-    static inline Char from_ascii(char c) noexcept { return static_cast<char16_t>(c); }
+    static constexpr Char from_ascii(char c) noexcept { return Char(c); }
 
     inline bool is_letter() const noexcept { return is_letter(ch_); }
 
-    static bool is_letter(char16_t c) noexcept;
+    static bool is_letter(char32_t c) noexcept;
 
     inline bool is_space() const noexcept { return is_space(ch_); }
 
-    static bool is_space(char16_t c) noexcept;
+    static bool is_space(char32_t c) noexcept;
 
     inline bool is_digit() const noexcept { return is_digit(ch_); }
 
-    static bool is_digit(char16_t c) noexcept;
+    static bool is_digit(char32_t c) noexcept;
     int digit_value() const noexcept;
 
     inline bool is_punct() const noexcept { return is_punct(ch_); }
 
-    static bool is_punct(char16_t c) noexcept;
+    static bool is_punct(char32_t c) noexcept;
 
     inline bool is_lower() const noexcept { return to_lower() == ch_; }
 
     inline Char to_lower() const noexcept { return to_lower(ch_); }
 
-    static char16_t to_lower(char16_t ch) noexcept;
+    static char32_t to_lower(char32_t ch) noexcept;
 
     inline bool is_upper() const noexcept { return to_upper() == ch_; }
 
     inline Char to_upper() const noexcept { return to_upper(ch_); }
 
-    static char16_t to_upper(char16_t ch) noexcept;
+    static char32_t to_upper(char32_t ch) noexcept;
 
     inline bool is_high_surrogate() const noexcept { return is_high_surrogate(ch_); }
 
@@ -168,7 +198,9 @@ struct Char {
 
     static constexpr char32_t surrogate_to_ucs4(char16_t high, char16_t low) noexcept { return (char32_t(high) << 10) + low - 0x35fdc00; }
 
-    static constexpr char32_t surrogate_to_ucs4(Char high, Char low) noexcept { return surrogate_to_ucs4(high.ch_, low.ch_); }
+    static constexpr char32_t surrogate_to_ucs4(Char high, Char low) noexcept {
+        return surrogate_to_ucs4(static_cast<char16_t>(high.ch_), static_cast<char16_t>(low.ch_));
+    }
 
     static constexpr bool is_high_surrogate(char32_t ucs4) noexcept { return (ucs4 & 0xfffffc00) == 0xd800; }
 
@@ -183,7 +215,15 @@ struct Char {
     static constexpr bool requires_surrogates(char32_t ucs4) noexcept { return ucs4 >= 0x10000; }
 
 private:
-    char16_t ch_ = 0;
+    char32_t ch_ = 0;
+};
+
+struct CodePointStep {
+    char32_t cp = 0;
+    size_t pos = 0;
+    size_t len = 0;
+
+    constexpr bool operator==(const CodePointStep &) const noexcept = default;
 };
 
 struct UtfCodec {
@@ -210,12 +250,54 @@ struct StringList;
 struct AsciiStringView;
 
 struct String {
+    using CodePointStep = muse::CodePointStep;
+
+    struct CodePointIterator {
+        using difference_type = std::ptrdiff_t;
+        using value_type = CodePointStep;
+        using iterator_category = std::forward_iterator_tag;
+
+        constexpr CodePointIterator() noexcept = default;
+
+        constexpr CodePointIterator(const String *str, size_t offset) noexcept : str_(str), offset_(offset) {}
+
+        CodePointStep operator*() const noexcept { return str_->decode_at(offset_); }
+
+        CodePointIterator &operator++() noexcept {
+            offset_ += str_->decode_at(offset_).len;
+            return *this;
+        }
+
+        CodePointIterator operator++(int) noexcept {
+            CodePointIterator copy = *this;
+            ++(*this);
+            return copy;
+        }
+
+        constexpr bool operator==(const CodePointIterator &other) const noexcept { return offset_ == other.offset_ && str_ == other.str_; }
+
+        constexpr bool operator!=(const CodePointIterator &other) const noexcept { return !(*this == other); }
+
+    private:
+        const String *str_ = nullptr;
+        size_t offset_ = 0;
+    };
+
+    struct CodePointRange {
+        constexpr explicit CodePointRange(const String *str) noexcept : str_(str) {}
+
+        CodePointIterator begin() const noexcept { return CodePointIterator(str_, 0); }
+
+        CodePointIterator end() const noexcept { return CodePointIterator(str_, str_ ? str_->size() : 0); }
+
+    private:
+        const String *str_ = nullptr;
+    };
 
     String() noexcept;
     String(const char16_t *str);
     explicit String(std::u16string_view str);
     String(const Char &ch);
-    String(const Char *unicode, size_t size = muse::nidx);
 
     String &operator=(const char16_t *str);
     void reserve(size_t i);
@@ -250,7 +332,13 @@ struct String {
 
     String &operator+=(const char16_t *s);
 
-    inline String &operator+=(char16_t s) { return append(s); }
+    inline String &operator+=(Char s) { return append(s); }
+
+    inline String &operator+=(char32_t s) { return append(Char(s)); }
+
+    inline String &operator+=(char16_t s) { return append(Char(s)); }
+
+    inline String &operator+=(char s) { return append(Char(s)); }
 
     inline String operator+(const muse::String &s) const {
         String t(*this);
@@ -264,7 +352,25 @@ struct String {
         return t;
     }
 
+    inline String operator+(Char s) const {
+        String t(*this);
+        t += s;
+        return t;
+    }
+
+    inline String operator+(char32_t s) const {
+        String t(*this);
+        t += s;
+        return t;
+    }
+
     inline String operator+(char16_t s) const {
+        String t(*this);
+        t += s;
+        return t;
+    }
+
+    inline String operator+(char s) const {
         String t(*this);
         t += s;
         return t;
@@ -312,6 +418,15 @@ struct String {
 
     Char back() const { return at(size() - 1); }
 
+    CodePointStep decode_at(size_t offset) const noexcept;
+    CodePointStep decode_before(size_t end_offset) const noexcept;
+    Char first_codepoint() const noexcept;
+    size_t codepoint_count() const noexcept;
+    size_t codepoint_count(size_t offset, size_t len) const noexcept;
+    size_t offset_for_codepoint(size_t cp_index) const noexcept;
+
+    CodePointRange codepoints() const noexcept { return CodePointRange(this); }
+
     bool contains(const Char &ch) const;
     bool contains(const String &str, CaseSensitivity cs = CASE_SENSITIVE) const;
     int count(const Char &ch) const;
@@ -330,13 +445,19 @@ struct String {
     StringList split(const Char &ch, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
     StringList split(const String &str, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
     String &replace(const String &before, const String &after);
-    String &replace(char16_t before, char16_t after);
+    String &replace(Char before, Char after);
     String &insert(size_t position, const String &str);
 
     String &remove(const String &str) { return replace(str, String()); }
 
     String &remove(const Char &ch);
-    String &remove(char16_t ch);
+
+    String &remove(char32_t ch) { return remove(Char(ch)); }
+
+    String &remove(char16_t ch) { return remove(Char(ch)); }
+
+    String &remove(char ch) { return remove(Char(ch)); }
+
     String &remove(size_t position, size_t n = muse::nidx);
     void chop(size_t n);
     void truncate(size_t position);
@@ -509,9 +630,17 @@ inline String operator+(const char16_t *s1, const String &s2) {
 }
 } // namespace muse
 
-inline bool operator==(const char16_t c1, const muse::Char c2) noexcept { return c2 == c1; }
+inline constexpr bool operator==(const char32_t c1, const muse::Char c2) noexcept { return c2 == c1; }
 
-inline bool operator!=(const char16_t c1, const muse::Char c2) noexcept { return c2 != c1; }
+inline constexpr bool operator!=(const char32_t c1, const muse::Char c2) noexcept { return c2 != c1; }
+
+inline constexpr bool operator==(const char16_t c1, const muse::Char c2) noexcept { return c2 == c1; }
+
+inline constexpr bool operator!=(const char16_t c1, const muse::Char c2) noexcept { return c2 != c1; }
+
+inline constexpr bool operator==(const char c1, const muse::Char c2) noexcept { return c2 == c1; }
+
+inline constexpr bool operator!=(const char c1, const muse::Char c2) noexcept { return c2 != c1; }
 
 inline bool operator==(const char16_t *s1, const muse::String &s2) { return s2 == s1; }
 
@@ -538,6 +667,8 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Str
     s << str.to_utf8().const_char();
     return s;
 }
+
+inline muse::logger::Stream &operator<<(muse::logger::Stream &s, muse::Char ch) { return s << muse::String(ch); }
 
 inline bool operator==(const char *s1, const muse::AsciiStringView &s2) noexcept { return s2 == s1; }
 

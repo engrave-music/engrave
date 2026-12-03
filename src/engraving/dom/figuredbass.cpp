@@ -63,7 +63,7 @@ static const ElementStyle figured_bass_text_style{
 
 // used for indexed access to parenthesis chars
 // (these is no normAccidToChar[], as accidentals may use mult. chars in normalized display):
-const Char FiguredBassItem::norm_parenth_to_char[int(FiguredBassItem::Parenthesis::NUMOF)] = {0, '(', ')', '[', ']'};
+const Char FiguredBassItem::norm_parenth_to_char[int(FiguredBassItem::Parenthesis::NUMOF)] = {Char(), '(', ')', '[', ']'};
 
 FiguredBassItem::FiguredBassItem(FiguredBass *parent, int l) : EngravingItem(ElementType::FIGURED_BASS_ITEM, parent), ord_(l) {
     prefix_ = suffix_ = Modifier::NONE;
@@ -282,7 +282,7 @@ int FiguredBassItem::parse_parenthesis(String &str, int parenth_idx) {
         return 0;
     }
 
-    char16_t c = str.at(0).unicode();
+    char32_t c = str.at(0).unicode();
     Parenthesis code = Parenthesis::NONE;
     switch (c) {
         case '(': code = Parenthesis::ROUNDOPEN; break;

@@ -762,19 +762,19 @@ SymIdList time_sig_sym_ids_from_string(const String &string, TimeSigStyle time_s
         {'X', SymId::TIME_SIG_MULTIPLY},
         {'x', SymId::TIME_SIG_MULTIPLY},
         {u'×', SymId::TIME_SIG_MULTIPLY},
-        {59664, SymId::MENSURAL_PROLATION1},
-        {79, SymId::MENSURAL_PROLATION2}, // 'O'
-        {59665, SymId::MENSURAL_PROLATION2},
-        {216, SymId::MENSURAL_PROLATION3}, // 'Ø'
-        {59666, SymId::MENSURAL_PROLATION3},
-        {59667, SymId::MENSURAL_PROLATION4},
-        {59668, SymId::MENSURAL_PROLATION5},
-        {59669, SymId::MENSURAL_PROLATION6},
-        {59670, SymId::MENSURAL_PROLATION7},
-        {59671, SymId::MENSURAL_PROLATION8},
-        {59672, SymId::MENSURAL_PROLATION9},
-        {59673, SymId::MENSURAL_PROLATION10},
-        {59674, SymId::MENSURAL_PROLATION11},
+        {U'\uE910', SymId::MENSURAL_PROLATION1},
+        {U'O', SymId::MENSURAL_PROLATION2},
+        {U'\uE911', SymId::MENSURAL_PROLATION2},
+        {U'\u00D8', SymId::MENSURAL_PROLATION3},
+        {U'\uE912', SymId::MENSURAL_PROLATION3},
+        {U'\uE913', SymId::MENSURAL_PROLATION4},
+        {U'\uE914', SymId::MENSURAL_PROLATION5},
+        {U'\uE915', SymId::MENSURAL_PROLATION6},
+        {U'\uE916', SymId::MENSURAL_PROLATION7},
+        {U'\uE917', SymId::MENSURAL_PROLATION8},
+        {U'\uE918', SymId::MENSURAL_PROLATION9},
+        {U'\uE919', SymId::MENSURAL_PROLATION10},
+        {U'\uE91A', SymId::MENSURAL_PROLATION11},
     };
 
     static const muse::FlatMap<Char, SymId> dict_large = {
@@ -1707,15 +1707,15 @@ muse::String escape_file_name(const muse::String &input_fn) {
     fn = fn.simplified();
     fn = fn.replace(' ', '_');
     fn = fn.replace('\n', '_');
-    fn = fn.replace(Char(0xe4), u"ae");  // &auml;
-    fn = fn.replace(Char(0xf6), u"oe");  // &ouml;
-    fn = fn.replace(Char(0xfc), u"ue");  // &uuml;
-    fn = fn.replace(Char(0xdf), u"ss");  // &szlig;
-    fn = fn.replace(Char(0xc4), u"Ae");  // &Auml;
-    fn = fn.replace(Char(0xd6), u"Oe");  // &Ouml;
-    fn = fn.replace(Char(0xdc), u"Ue");  // &Uuml;
-    fn = fn.replace(Char(0x266d), u"b"); // musical flat sign, happen in instrument names, so can happen in part (file) names
-    fn = fn.replace(Char(0x266f), u"#"); // musical sharp sign, can happen in titles, so can happen in score (file) names
+    fn = fn.replace(Char(U'\u00e4'), u"ae"); // &auml;
+    fn = fn.replace(Char(U'\u00f6'), u"oe"); // &ouml;
+    fn = fn.replace(Char(U'\u00fc'), u"ue"); // &uuml;
+    fn = fn.replace(Char(U'\u00df'), u"ss"); // &szlig;
+    fn = fn.replace(Char(U'\u00c4'), u"Ae"); // &Auml;
+    fn = fn.replace(Char(U'\u00d6'), u"Oe"); // &Ouml;
+    fn = fn.replace(Char(U'\u00dc'), u"Ue"); // &Uuml;
+    fn = fn.replace(Char(U'\u266d'), u"b");  // musical flat sign, happen in instrument names, so can happen in part (file) names
+    fn = fn.replace(Char(U'\u266f'), u"#");  // musical sharp sign, can happen in titles, so can happen in score (file) names
     // FAT/NTFS special chars
     fn = fn.replace('<', '_')
              .replace('>', '_')

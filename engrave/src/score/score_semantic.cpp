@@ -80,10 +80,10 @@ std::string plain(const muse::String &rich) {
     muse::String text;
     bool tag = false;
     for (size_t i = 0; i < rich.size(); ++i) {
-        const char16_t c = rich.at(i).unicode();
-        if (c == u'<')
+        const char32_t c = rich.at(i).unicode();
+        if (c == U'<')
             tag = true;
-        else if (c == u'>')
+        else if (c == U'>')
             tag = false;
         else if (!tag)
             text.append(rich.at(i));

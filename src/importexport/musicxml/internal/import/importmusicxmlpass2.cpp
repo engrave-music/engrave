@@ -1014,15 +1014,15 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
         }
         spans.emplace_back(begin, end + 1);
         size_t name_begin = begin + 1;
-        const bool closing = name_begin < end && value.at(name_begin).unicode() == u'/';
+        const bool closing = name_begin < end && value.at(name_begin).unicode() == U'/';
         if (closing) {
             ++name_begin;
         }
         size_t name_end = name_begin;
         while (name_end < end) {
-            const char16_t c = value.at(name_end).unicode();
-            if (!((c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u'_' || c == u'-' ||
-                  c == u':')) {
+            const char32_t c = value.at(name_end).unicode();
+            if (!((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9') || c == U'_' || c == U'-' ||
+                  c == U':')) {
                 break;
             }
             ++name_end;
@@ -1032,7 +1032,7 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
             if (closing && !open_tags.empty() && open_tags.back().first == name) {
                 spans.emplace_back(open_tags.back().second, end + 1);
                 open_tags.pop_back();
-            } else if (!closing && value.at(end - 1).unicode() != u'/') {
+            } else if (!closing && value.at(end - 1).unicode() != U'/') {
                 open_tags.emplace_back(name, begin);
             }
         }

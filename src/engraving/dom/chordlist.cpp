@@ -2046,17 +2046,17 @@ void ChordList::read(XmlReader &e, int msc_version) {
                             val = code.to_u_int(&ok, 16);
                         }
                         if (!ok) {
-                            cs.code = 0;
+                            cs.code = Char();
                             cs.value = code;
                         } else if (Char::requires_surrogates(val)) {
-                            cs.code = 0;
+                            cs.code = Char();
                             cs.value = String::from_ucs4(val);
                         } else {
                             cs.code = val;
                             cs.value = String(cs.code);
                         }
                     } else {
-                        cs.code = 0;
+                        cs.code = Char();
                     }
                     if (cs.value.empty()) {
                         cs.value = cs.name;
@@ -2151,7 +2151,7 @@ void ChordList::write(XmlWriter &xml) const {
             if (s.code.is_null()) {
                 xml.tag("sym", {{"name", s.name}, {"value", s.value}});
             } else {
-                xml.tag("sym", {{"name", s.name}, {"code", u"0x" + String::number(s.code.unicode(), 16)}});
+                xml.tag("sym", {{"name", s.name}, {"code", u"0x" + String::number(static_cast<int>(s.code.unicode()), 16)}});
             }
         }
         xml.end_element();

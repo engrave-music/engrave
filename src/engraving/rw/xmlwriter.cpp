@@ -296,7 +296,7 @@ void XmlWriter::write_xml(const String &name, const String &text, bool line_brea
     // XML readers can strip newlines adjacent to formatting tags.
     if (line_breaks) s.replace(u"\n", u"<br/>");
     for (size_t i = 0; i < s.size(); ++i) {
-        char16_t c = s.at(i).unicode();
+        char16_t c = s[i];
         if (c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) {
             s[i] = u'?';
         }

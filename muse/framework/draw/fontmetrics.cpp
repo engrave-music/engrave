@@ -54,7 +54,7 @@ double FontMetrics::strike_out_pos() const { return font_provider()->strike_out_
 
 double FontMetrics::width(const String &string) const { return horizontal_advance(string); }
 
-double FontMetrics::width(const Char &ch) const { return horizontal_advance(ch); }
+double FontMetrics::width(const Char &ch) const { return horizontal_advance(String(ch)); }
 
 double FontMetrics::horizontal_advance(const String &string) const { return font_provider()->horizontal_advance(font_, string); }
 
@@ -66,7 +66,7 @@ RectF FontMetrics::bounding_rect(char32_t ucs4) const { return font_provider()->
 
 RectF FontMetrics::tight_bounding_rect(const String &string) const { return font_provider()->tight_bounding_rect(font_, string); }
 
-RectF FontMetrics::tight_bounding_rect(const Char &ch) const { return font_provider()->tight_bounding_rect(font_, ch); }
+RectF FontMetrics::tight_bounding_rect(const Char &ch) const { return font_provider()->tight_bounding_rect(font_, String(ch)); }
 
 bool FontMetrics::in_font(char32_t ucs4) const { return font_provider()->in_font(font_, ucs4); }
 

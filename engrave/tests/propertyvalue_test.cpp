@@ -9,6 +9,7 @@
 
 #include "engraving/dom/textbase.h"
 #include "engraving/types/fraction.h"
+#include "global/types/textscan.h"
 
 using namespace mu::engraving;
 
@@ -155,6 +156,123 @@ TEST(StringValue, IndependentStorageAndMoves) {
     empty.append(u'x');
     EXPECT_EQ(empty, u"x");
     std::printf("sizeof(String)=%zu sizeof(PropertyValue)=%zu\n", sizeof(String), sizeof(PropertyValue));
+}
+
+TEST(StringValue, CharWideningAndAsciiNarrowingGuards) {
+    static_assert(sizeof(muse::Char) == sizeof(char32_t));
+
+    // Supplementary codepoint and unsigned-char widening from signed char.
+    constexpr muse::Char g_clef(U'\U0001D11E');
+    EXPECT_EQ(g_clef.unicode(), U'\U0001D11E');
+    EXPECT_EQ(muse::Char('\xA0').unicode(), char32_t(0x00A0));
+    EXPECT_EQ(muse::Char::from_ascii('\xA0').unicode(), char32_t(0x00A0));
+    EXPECT_EQ(muse::Char(muse::AsciiChar('A')).unicode(), U'A');
+
+    // Non-ASCII codepoints whose low byte matches ASCII letters/punctuation must not narrow.
+    const muse::Char flat(U'\u266D');  // low byte 0x6D == 'm'
+    const muse::Char sharp(U'\u266F'); // low byte 0x6F == 'o'
+    const muse::Char peace(U'\u262E'); // low byte 0x2E == '.'
+    EXPECT_FALSE(flat.is_letter());
+    EXPECT_FALSE(sharp.is_letter());
+    EXPECT_FALSE(peace.is_punct());
+    EXPECT_EQ(flat.to_lower(), flat);
+    EXPECT_EQ(flat.to_upper(), flat);
+    EXPECT_EQ(String(u"B\u266D Trumpet").to_lower(), u"b\u266D trumpet");
+    EXPECT_EQ(String(u"b\u266D trumpet").to_upper(), u"B\u266D TRUMPET");
+}
+
+TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
+    constexpr char32_t g_clef = U'\U0001D11E';
+    constexpr char32_t f_clef = U'\U0001D122';
+
+    // Construction, append, prepend emit UTF-16 surrogate pairs.
+    String s{muse::Char(g_clef)};
+    EXPECT_EQ(s.size(), 2u);
+    EXPECT_EQ(s[0], char16_t(0xD834));
+    EXPECT_EQ(s[1], char16_t(0xDD1E));
+    EXPECT_EQ(s.to_std_u32_string(), std::u32string({g_clef}));
+
+    s.prepend(muse::Char(u'A'));
+    s.append(muse::Char(f_clef));
+    s.append(muse::Char(u'Z'));
+    // Layout: [0]='A'(1), [1..2]=g_clef(2), [3..4]=f_clef(2), [5]='Z'(1)
+    EXPECT_EQ(s.size(), 6u);
+    EXPECT_EQ(s.codepoint_count(), 4u);
+    EXPECT_EQ(s.codepoint_count(1, 4), 2u);
+    EXPECT_EQ(s.codepoint_count(1, 100), 3u);
+    EXPECT_EQ(s.codepoint_count(6, 5), 0u);
+    EXPECT_EQ(s.first_codepoint(), muse::Char(u'A'));
+    EXPECT_EQ(String(muse::Char(g_clef)).first_codepoint(), muse::Char(g_clef));
+    EXPECT_EQ(String().first_codepoint(), muse::Char());
+
+    EXPECT_EQ(s.offset_for_codepoint(0), 0u);
+    EXPECT_EQ(s.offset_for_codepoint(1), 1u);
+    EXPECT_EQ(s.offset_for_codepoint(2), 3u);
+    EXPECT_EQ(s.offset_for_codepoint(3), 5u);
+    EXPECT_EQ(s.offset_for_codepoint(4), 6u);
+    EXPECT_EQ(s.offset_for_codepoint(99), 6u);
+
+    // Forward iteration via codepoints() range.
+    const muse::CodePointStep expected[] = {
+        {U'A', 0, 1},
+        {g_clef, 1, 2},
+        {f_clef, 3, 2},
+        {U'Z', 5, 1},
+    };
+    size_t idx = 0;
+    for (const muse::CodePointStep step : s.codepoints()) {
+        ASSERT_LT(idx, 4u);
+        EXPECT_EQ(step, expected[idx++]);
+    }
+    EXPECT_EQ(idx, 4u);
+    EXPECT_EQ(s.decode_at(6), (muse::CodePointStep{0, 6, 0}));
+    EXPECT_EQ(s.decode_at(99), (muse::CodePointStep{0, 99, 0}));
+
+    // Backward iteration via decode_before().
+    EXPECT_EQ(s.decode_before(0), (muse::CodePointStep{0, 0, 0}));
+    size_t back_pos = s.size();
+    for (size_t k = 4; k > 0; --k) {
+        const muse::CodePointStep step = s.decode_before(back_pos);
+        EXPECT_EQ(step, expected[k - 1]);
+        back_pos = step.pos;
+    }
+    EXPECT_EQ(back_pos, 0u);
+
+    // Search, split, replace, and first-occurrence-only remove with supplementary codepoints.
+    String dup = String(muse::Char(g_clef)) + u"-" + muse::Char(g_clef) + u"-" + muse::Char(g_clef);
+    EXPECT_TRUE(dup.contains(muse::Char(g_clef)));
+    EXPECT_EQ(dup.count(muse::Char(g_clef)), 3);
+    EXPECT_EQ(dup.index_of(muse::Char(g_clef)), 0u);
+    EXPECT_EQ(dup.index_of(muse::Char(g_clef), 1), 3u);
+    EXPECT_EQ(dup.last_index_of(muse::Char(g_clef)), 6u);
+    EXPECT_EQ(dup.split(muse::Char(g_clef)).size(), 4u);
+
+    String removed = dup;
+    removed.remove(muse::Char(g_clef));
+    EXPECT_EQ(removed.count(muse::Char(g_clef)), 2);
+    EXPECT_EQ(removed.index_of(muse::Char(g_clef)), 1u);
+
+    String removed_bmp(u"a=b=c");
+    removed_bmp.remove(u'=');
+    EXPECT_EQ(removed_bmp, u"ab=c");
+    removed_bmp.remove('=');
+    EXPECT_EQ(removed_bmp, u"abc");
+
+    String replaced = dup;
+    replaced.replace(muse::Char(g_clef), muse::Char(f_clef));
+    EXPECT_EQ(replaced.count(muse::Char(g_clef)), 0);
+    EXPECT_EQ(replaced.count(muse::Char(f_clef)), 3);
+
+    // textscan codepoint & UTF-16 prefix helpers.
+    EXPECT_TRUE(muse::textscan::is_musicxml_space(U'\u00A0'));
+    EXPECT_FALSE(muse::textscan::is_musicxml_space(U'\U00010020'));
+    EXPECT_TRUE(muse::textscan::is_line_break(U'\u2028'));
+    EXPECT_TRUE(muse::textscan::is_line_break(U'\u2029'));
+    EXPECT_FALSE(muse::textscan::is_line_break(U'\U0001000A'));
+    EXPECT_EQ(muse::textscan::consume_musicxml_space(u"\u00A0x"), 1u);
+    EXPECT_EQ(muse::textscan::consume_musicxml_space(u"x"), 0u);
+    EXPECT_EQ(muse::textscan::find_line_break(u"ab\u2028cd"), 2u);
+    EXPECT_EQ(muse::textscan::find_line_break(u"abcd"), std::u16string_view::npos);
 }
 
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
