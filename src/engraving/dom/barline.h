@@ -95,8 +95,6 @@ public:
 
     const ElementList *el() const { return &el_; }
 
-    static String translated_user_type_name(BarLineType);
-
     void set_bar_line_type(BarLineType i) { bar_line_type_ = i; }
 
     BarLineType bar_line_type() const { return bar_line_type_; }
@@ -105,10 +103,6 @@ public:
 
     bool is_top() const;
     bool is_bottom() const;
-
-    int subtype() const override { return int(bar_line_type_); }
-
-    TranslatableString subtype_user_name() const override;
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;

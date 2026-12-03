@@ -55,8 +55,6 @@ public:
     PropertyValue property_default(Pid property_id) const override;
     Sid get_property_style(Pid id) const override;
 
-    TranslatableString subtype_user_name() const override;
-
     bool snap_to_item_after() const { return snap_to_item_after_; }
 
     void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }

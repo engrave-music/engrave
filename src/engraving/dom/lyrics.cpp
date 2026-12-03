@@ -31,7 +31,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "text.h"
-#include "types/translatablestring.h"
 #include "utils.h"
 
 using namespace mu;
@@ -71,8 +70,6 @@ Lyrics::~Lyrics() {
         remove(separator_);
     }
 }
-
-TranslatableString Lyrics::subtype_user_name() const { return TranslatableString("engraving", "Verse %1").arg(verse_ + 1); }
 
 //---------------------------------------------------------
 //   add

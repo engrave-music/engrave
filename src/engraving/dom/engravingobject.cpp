@@ -766,8 +766,6 @@ void EngravingObject::style_changed() {
 
 const char *EngravingObject::type_name() const { return TConv::to_xml(type()).ascii(); }
 
-TranslatableString EngravingObject::type_user_name() const { return TConv::capitalized_user_name(type()); }
-
 EID EngravingObject::eid() const { return master_score()->eid_register()->eid_from_item(this); }
 
 bool EngravingObject::set_eid(EID id) const { return master_score()->eid_register()->register_item_eid(id, this); }

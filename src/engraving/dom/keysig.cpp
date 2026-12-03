@@ -32,7 +32,6 @@
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -250,6 +249,4 @@ PropertyValue KeySig::property_default(Pid id) const {
         default: return EngravingItem::property_default(id);
     }
 }
-
-muse::TranslatableString KeySig::subtype_user_name() const { return TConv::user_name(key(), is_atonal(), is_custom()); }
 } // namespace mu::engraving

@@ -7,7 +7,7 @@
    "type": "Dynamic"
   },
   {
-   "subtype": "Rehearsal mark",
+   "subtype": "rehearsal_mark",
    "text": "A",
    "tick": 0,
    "track": 0,
@@ -15,7 +15,7 @@
   },
   {
    "bpm": 90,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 90",
    "tick": 0,
    "track": 0,
@@ -40,7 +40,7 @@
    "type": "Dynamic"
   },
   {
-   "subtype": "Rehearsal mark",
+   "subtype": "rehearsal_mark",
    "text": "A'",
    "tick": 15360,
    "track": 0,
@@ -2554,37 +2554,37 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 15360,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 15360,
    "track": 4,
    "type": "BarLine"
   },
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 15360,
    "track": 8,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 30720,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 30720,
    "track": 4,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 30720,
    "track": 8,
    "type": "BarLine"

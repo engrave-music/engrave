@@ -239,10 +239,7 @@ public:
 
     Note *note() const;
 
-    TranslatableString subtype_user_name() const override;
     void set_subtype(const AsciiStringView &s);
-
-    int subtype() const override { return (int) accidental_type_; }
 
     void set_accidental_type(AccidentalType t);
 

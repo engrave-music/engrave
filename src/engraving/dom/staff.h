@@ -93,8 +93,6 @@ public:
     Fraction next_clef_tick(const Fraction &) const;
     Fraction current_clef_tick(const Fraction &) const;
 
-    String staff_name() const;
-
     void set_clef(Clef *);
     void remove_clef(const Clef *);
 

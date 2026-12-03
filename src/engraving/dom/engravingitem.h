@@ -467,8 +467,6 @@ public:
 
     bool intersects(const RectF &r) const;
 
-    virtual int subtype() const { return -1; } // for select gui
-
     track_idx_t track() const;
     virtual void set_track(track_idx_t val);
 
@@ -504,7 +502,6 @@ public:
 
     // debug functions
     virtual void dump() const;
-    virtual TranslatableString subtype_user_name() const;
 
     virtual void set_color(const Color &c);
     virtual Color color() const;

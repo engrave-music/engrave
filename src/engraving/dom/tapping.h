@@ -72,11 +72,6 @@ public:
 
     double mag() const override;
 
-    int subtype() const override;
-
-    TranslatableString type_user_name() const override;
-    TranslatableString subtype_user_name() const override;
-
 protected:
     friend struct mu::engraving::Factory;
     Tapping(DummyParentOr<ChordRest> parent);

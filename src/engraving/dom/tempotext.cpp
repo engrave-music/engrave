@@ -31,9 +31,7 @@
 #include "log.h"
 #include "score.h"
 #include "segment.h"
-#include "translation.h"
 #include "types/constants.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -362,60 +360,6 @@ PropertyValue TempoText::property_default(Pid id) const {
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: return true;
         default: return TextBase::property_default(id);
     }
-}
-
-//---------------------------------------------------------
-//   duration2userName
-//---------------------------------------------------------
-
-String TempoText::duration2user_name(const TDuration t) {
-    String dots;
-    switch (t.dots()) {
-        case 1: dots = muse::mtrc("engraving", "Dotted %1").arg(TConv::translated_user_name(t.type())); break;
-        case 2: dots = muse::mtrc("engraving", "Double dotted %1").arg(TConv::translated_user_name(t.type())); break;
-        case 3: dots = muse::mtrc("engraving", "Triple dotted %1").arg(TConv::translated_user_name(t.type())); break;
-        case 4: dots = muse::mtrc("engraving", "Quadruple dotted %1").arg(TConv::translated_user_name(t.type())); break;
-        default: dots = TConv::translated_user_name(t.type()); break;
-    }
-    return dots;
-}
-
-String TempoText::tempo_info() const {
-    TDuration t1;
-    TDuration t2;
-    int len1;
-    int len2;
-    String text = plain_text();
-    String first_part = text.split(u" = ").front();
-    String second_part = text.split(u" = ").back();
-    int x1 = find_tempo_duration(first_part.view(), len1, t1);
-    int x2 = -1;
-    if (relative_) {
-        x2 = find_tempo_duration(second_part.view(), len2, t2);
-    }
-
-    String info;
-
-    if (x1 != -1) {
-        String dots1 = duration2user_name(t1);
-        if (x2 != -1) {
-            String dots2 = duration2user_name(t2);
-            //: %1 and %2 are note durations. If your language does not have different terms
-            //: for "quarter note" and "quarter" (for example), or if the translations for
-            //: the durations as separate strings are not suitable to be used as adjectives
-            //: here, translate "%1 note" with "%1" and "%2 note" with "%2", so that just the
-            //: duration will be shown.
-            info = muse::mtrc("engraving", "%1 note = %2 note").arg(dots1, dots2);
-        } else {
-            //: %1 is a note duration. If your language does not have different terms for
-            //: "quarter note" and "quarter" (for example), or if the translations for the
-            //: durations as separate strings are not suitable to be used as adjectives here,
-            //: translate "%1 note" with "%1", so that just the duration will be shown.
-            info = muse::mtrc("engraving", "%1 note = %2").arg(dots1, second_part);
-        }
-    }
-
-    return info;
 }
 
 } // namespace mu::engraving

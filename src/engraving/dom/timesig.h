@@ -58,9 +58,6 @@ public:
 
     TimeSigType time_sig_type() const { return time_sig_type_; }
 
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
-
     bool operator==(const TimeSig &) const;
 
     bool operator!=(const TimeSig &ts) const { return !(*this == ts); }

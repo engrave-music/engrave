@@ -319,7 +319,7 @@
  "spanners": [
   {
    "anchor": 0,
-   "subtype": "Crescendo hairpin",
+   "subtype": "crescendo",
    "tick": 0,
    "tick2": 1920,
    "track": 0,
@@ -328,7 +328,7 @@
   },
   {
    "anchor": 0,
-   "subtype": "Crescendo hairpin",
+   "subtype": "crescendo",
    "tick": 1920,
    "tick2": 3360,
    "track": 0,
@@ -337,7 +337,7 @@
   },
   {
    "anchor": 0,
-   "subtype": "Crescendo hairpin",
+   "subtype": "crescendo",
    "tick": 3840,
    "tick2": 5280,
    "track": 0,

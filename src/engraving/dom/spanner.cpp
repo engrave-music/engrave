@@ -39,8 +39,6 @@
 #include "slurtie.h"
 #include "staff.h"
 #include "system.h"
-#include "translation.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -242,10 +240,6 @@ bool SpannerSegment::is_user_modified() const {
 }
 
 bool SpannerSegment::allow_time_anchor() const { return spanner()->allow_time_anchor(); }
-
-int SpannerSegment::subtype() const { return spanner()->subtype(); }
-
-TranslatableString SpannerSegment::subtype_user_name() const { return spanner()->subtype_user_name(); }
 
 Spanner::Spanner(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingItem(type, parent, f) {}
 

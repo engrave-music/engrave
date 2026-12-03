@@ -25,7 +25,6 @@
 
 #include "property.h"
 #include "textlinebase.h"
-#include "types/translatablestring.h"
 
 namespace mu::engraving {
 struct OttavaE {
@@ -40,17 +39,13 @@ struct OttavaDefault {
     OttavaType type = OttavaType::OTTAVA_8VA;
     int shift = 0;
     const char *name = nullptr;
-    const TranslatableString user_name = TranslatableString();
 };
 
 // order is important, should be the same as OttavaType
-static const OttavaDefault ottava_default[] = {
-    {OttavaType::OTTAVA_8VA, 12, "8va", TranslatableString("engraving/ottavatype", "8va alta")},
-    {OttavaType::OTTAVA_8VB, -12, "8vb", TranslatableString("engraving/ottavatype", "8va bassa")},
-    {OttavaType::OTTAVA_15MA, 24, "15ma", TranslatableString("engraving/ottavatype", "15ma alta")},
-    {OttavaType::OTTAVA_15MB, -24, "15mb", TranslatableString("engraving/ottavatype", "15ma bassa")},
-    {OttavaType::OTTAVA_22MA, 36, "22ma", TranslatableString("engraving/ottavatype", "22ma alta")},
-    {OttavaType::OTTAVA_22MB, -36, "22mb", TranslatableString("engraving/ottavatype", "22ma bassa")}};
+static constexpr OttavaDefault ottava_default[] = {
+    {OttavaType::OTTAVA_8VA, 12, "8va"},    {OttavaType::OTTAVA_8VB, -12, "8vb"},  {OttavaType::OTTAVA_15MA, 24, "15ma"},
+    {OttavaType::OTTAVA_15MB, -24, "15mb"}, {OttavaType::OTTAVA_22MA, 36, "22ma"}, {OttavaType::OTTAVA_22MB, -36, "22mb"},
+};
 
 struct Ottava;
 
@@ -89,10 +84,6 @@ public:
     void set_ottava_type(OttavaType val);
 
     OttavaType ottava_type() const { return ottava_type_; }
-
-    int subtype() const override { return int(ottava_type()); }
-
-    TranslatableString subtype_user_name() const override;
 
     bool numbers_only() const { return numbers_only_; }
 

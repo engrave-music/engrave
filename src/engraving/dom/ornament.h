@@ -40,8 +40,6 @@ public:
     Ornament(const Ornament &o);
     ~Ornament();
 
-    TranslatableString type_user_name() const override;
-
     static SymId from_trill_type(TrillType trill_type);
 
     PropertyValue get_property(Pid property_id) const override;

@@ -26,7 +26,6 @@
 #include "measure.h"
 #include "staff.h"
 #include "style/style.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -153,13 +152,5 @@ Fraction MeasureRepeat::ticks() const {
         return measure()->stretched_len(staff());
     }
     return Fraction(0, 1);
-}
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString MeasureRepeat::subtype_user_name() const {
-    return muse::TranslatableString("engraving", "%Ln measure(s)", nullptr, num_measures());
 }
 } // namespace mu::engraving

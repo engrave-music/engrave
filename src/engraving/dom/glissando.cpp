@@ -46,7 +46,6 @@ NICE-TO-HAVE TODO:
 #include "segment.h"
 #include "staff.h"
 #include "system.h"
-#include "types/typesconv.h"
 #include "utils.h"
 
 using namespace mu;
@@ -390,6 +389,4 @@ PropertyValue Glissando::property_default(Pid property_id) const {
     }
     return SLine::property_default(property_id);
 }
-
-TranslatableString Glissando::subtype_user_name() const { return TConv::user_name(glissando_type()); }
 } // namespace mu::engraving

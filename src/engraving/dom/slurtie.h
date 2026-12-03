@@ -89,9 +89,6 @@ public:
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void move(const PointF &s) override;
 
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
-
     void set_slur_offset(Grip i, const PointF &val) { ups_[int(i)].off = val; }
 
     const UP &ups(Grip i) const { return ups_[int(i)]; }
@@ -155,10 +152,6 @@ public:
     SlurStyleType style_type() const { return style_type_; }
 
     void set_style_type(SlurStyleType type) { style_type_ = type; }
-
-    int subtype() const override { return static_cast<int>(style_type_) + 1; }
-
-    TranslatableString subtype_user_name() const override;
 
     AutoOnOff mask_slur_tie() const { return mask_slur_tie_; }
 

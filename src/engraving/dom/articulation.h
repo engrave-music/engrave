@@ -107,7 +107,7 @@ public:
     SymId sym_id() const { return sym_id_; }
 
     void set_sym_id(SymId id);
-    int subtype() const override;
+    int canonical_subtype() const;
 
     void set_text_type(ArticulationTextType text_type);
 
@@ -119,8 +119,6 @@ public:
 
     void set_visible(bool f) override;
 
-    TranslatableString type_user_name() const override;
-    TranslatableString subtype_user_name() const override;
     String articulation_name() const; // type-name of articulation; used for midi rendering
     static String sym_id2_articulation_name(SymId sym_id);
 

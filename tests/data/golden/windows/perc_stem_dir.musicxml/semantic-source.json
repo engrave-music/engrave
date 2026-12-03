@@ -1,42 +1,42 @@
 {
  "annotations": [
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "InstrLow",
    "tick": 0,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "InstrHigh",
    "tick": 480,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "InstrHigh",
    "tick": 1920,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "InstrLow",
    "tick": 1920,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "Claves",
    "tick": 3840,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "Maracas",
    "tick": 3840,
    "track": 0,
@@ -541,7 +541,7 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Single barline",
+   "subtype": "normal",
    "tick": 5760,
    "track": 0,
    "type": "BarLine"

@@ -46,10 +46,6 @@ public:
 
     LayoutBreak *clone() const override { return new LayoutBreak(*this); }
 
-    int subtype() const override { return static_cast<int>(layout_break_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_layout_break_type(LayoutBreakType);
 
     LayoutBreakType layout_break_type() const { return layout_break_type_; }

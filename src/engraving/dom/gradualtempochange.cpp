@@ -33,7 +33,6 @@
 #include "system.h"
 #include "tempotext.h"
 #include "text.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -275,8 +274,6 @@ PointF GradualTempoChange::line_pos(Grip grip, System **system) const {
 
     return PointF(x, 0.0);
 }
-
-TranslatableString GradualTempoChange::subtype_user_name() const { return TConv::user_name(tempo_change_type_); }
 
 Sid GradualTempoChange::default_pos_sid() const { return place_above() ? Sid::TEMPO_CHANGE_POS_ABOVE : Sid::TEMPO_CHANGE_POS_BELOW; }
 

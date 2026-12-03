@@ -44,7 +44,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "textbase.h"
-#include "translation.h"
 #include "utils.h"
 
 using namespace mu;
@@ -1016,106 +1015,6 @@ void Harmony::set_harmony_type(HarmonyType val) {
         case HarmonyType::NASHVILLE: init_text_style_type(TextStyleType::HARMONY_NASHVILLE); break;
     }
     // TODO: convert text
-}
-
-//---------------------------------------------------------
-//   typeUserName
-//---------------------------------------------------------
-
-TranslatableString Harmony::type_user_name() const {
-    switch (harmony_type_) {
-        case HarmonyType::ROMAN: return TranslatableString("engraving", "Roman numeral");
-        case HarmonyType::NASHVILLE: return TranslatableString("engraving", "Nashville number");
-        case HarmonyType::STANDARD: break;
-    }
-    return EngravingItem::type_user_name();
-}
-
-//---------------------------------------------------------
-//   generateScreenReaderInfo
-//---------------------------------------------------------
-
-String Harmony::generate_screen_reader_info() const {
-    String rez;
-    for (size_t i = 0; i < chords_.size(); i++) {
-        HarmonyInfo *info = chords_.at(i);
-        if (!tpc_is_valid(info->root_tpc())) {
-            continue;
-        }
-        if (i != 0) {
-            rez += u" | ";
-        }
-
-        switch (harmony_type_) {
-            case HarmonyType::ROMAN: {
-                if (chords_.empty()) {
-                    return u"";
-                }
-                String aux = info->text_name();
-                bool has_upper = aux.contains(u'I') || aux.contains(u'V');
-                bool has_lower = aux.contains(u'i') || aux.contains(u'v');
-                if (has_lower && !has_upper) {
-                    rez = String(u"%1 %2").arg(rez, muse::mtrc("engraving", "lower case"));
-                }
-                aux = aux.to_lower();
-                static const std::vector<std::pair<String, String>> rna_replacements{
-                    {u"vii", u"7"}, {u"vi", u"6"}, {u"iv", u"4"}, {u"v", u"5"}, {u"iii", u"3"}, {u"ii", u"2"}, {u"i", u"1"},
-                };
-                static const std::vector<std::pair<String, String>> symbol_replacements{
-                    {u"bb", u"𝄫"}, {u"##", u"𝄪"},
-                    {u"h", u"♮"},  {u"\\♮", u"h"}, // \h should be h, so need to correct replacing in the previous step
-                    {u"#", u"♯"},  {u"\\♯", u"#"}, // \# should be #, so need to correct replacing in the previous step
-                    {u"b", u"♭"},  {u"\\♭", u"b"}, // \b should be b, so need to correct replacing in the previous step
-                    // TODO: use SMuFL glyphs and translate
-                    //{ "o", ""},
-                    //{ "0", ""},
-                    //{ "\+", ""},
-                    //{ "\^", ""},
-                };
-                for (auto const &r : rna_replacements) {
-                    aux.replace(r.first, r.second);
-                }
-                for (auto const &r : symbol_replacements) {
-                    aux.replace(r.first, r.second);
-                }
-                // construct string one  character at a time
-                for (size_t j = 0; j < aux.size(); ++j) {
-                    rez = String(u"%1 %2").arg(rez).arg(aux.at(j));
-                }
-            }
-                return rez;
-            case HarmonyType::NASHVILLE: {
-                const Staff *st = staff();
-                Key key = st ? st->key(tick()) : Key::INVALID;
-                rez = String(u"%1 %2").arg(rez, tpc2_function(info->root_tpc(), key));
-                break;
-            }
-            case HarmonyType::STANDARD:
-            default: rez = String(u"%1 %2").arg(rez, tpc2name(info->root_tpc(), NoteSpellingType::STANDARD, NoteCaseType::AUTO, true));
-        }
-
-        if (!info->text_name().is_empty()) {
-            String aux = info->get_parsed_chord()->handle();
-            aux = aux.replace(u"#", u"♯").replace(u"<", u"");
-            String extension;
-
-            for (String s : aux.split(u'>', muse::SKIP_EMPTY_PARTS)) {
-                if (!s.contains(u"blues")) {
-                    s.replace(u"b", u"♭");
-                }
-                extension += s + u' ';
-            }
-            rez = String(u"%1 %2").arg(rez, extension);
-        } else {
-            rez = String(u"%1 %2").arg(rez, info->text_name());
-        }
-
-        if (tpc_is_valid(info->bass_tpc())) {
-            rez = String(u"%1 / %2").arg(rez, tpc2name(info->bass_tpc(), NoteSpellingType::STANDARD, NoteCaseType::AUTO, true));
-        }
-    }
-
-    return rez;
 }
 
 //---------------------------------------------------------

@@ -2,7 +2,7 @@
  "annotations": [
   {
    "bpm": 400.0002,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 400",
    "tick": 0,
    "track": 0,

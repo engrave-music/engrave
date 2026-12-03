@@ -33,7 +33,6 @@
 #include "stem.h"
 #include "style/style.h"
 #include "system.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -229,12 +228,6 @@ void TremoloTwoChord::trigger_layout() const {
         EngravingItem::trigger_layout();
     }
 }
-
-//---------------------------------------------------------
-//   subtypeName
-//---------------------------------------------------------
-
-TranslatableString TremoloTwoChord::subtype_user_name() const { return TConv::user_name(tremolo_type()); }
 
 //---------------------------------------------------------
 //   customStyleApplicable

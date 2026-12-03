@@ -5348,8 +5348,8 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({element_type, number});
     if (type == "start") {
         if (spanner_exists(starts, number, element_type)) {
-            logger_->log_error(String(u"%1 with number %2 already started").arg(TConv::user_name(element_type).translated()).arg(number),
-                               &e_);
+            logger_->log_error(
+                String(u"%1 with number %2 already started").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5415,8 +5415,8 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
         starts.push_back(MusicXmlSpannerDesc(sline, element_type, number));
     } else if (type == "stop") {
         if (spanner_exists(stops, number, element_type)) {
-            logger_->log_error(String(u"%1 with number %2 already stopped").arg(TConv::user_name(element_type).translated()).arg(number),
-                               &e_);
+            logger_->log_error(
+                String(u"%1 with number %2 already stopped").arg(String::from_ascii(TConv::to_xml(element_type).ascii())).arg(number), &e_);
             e_.skip_current_element();
             return;
         }

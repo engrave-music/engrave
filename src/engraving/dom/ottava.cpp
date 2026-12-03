@@ -30,7 +30,6 @@
 #include "staff.h"
 #include "system.h"
 #include "text.h"
-#include "types/translatablestring.h"
 
 using namespace mu::engraving;
 
@@ -250,8 +249,6 @@ PropertyValue Ottava::property_default(Pid pid) const {
         default: return TextLineBase::property_default(pid);
     }
 }
-
-muse::TranslatableString Ottava::subtype_user_name() const { return ::mu::engraving::ottava_default[int(ottava_type())].user_name; }
 
 const char *Ottava::ottava_type_name(OttavaType type) { return ::mu::engraving::ottava_default[int(type)].name; }
 

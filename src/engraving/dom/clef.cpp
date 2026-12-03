@@ -29,7 +29,6 @@
 
 #include "../editing/editclef.h"
 #include "../editing/transaction/transaction.h"
-#include "../types/typesconv.h"
 #include "ambitus.h"
 #include "factory.h"
 #include "instrument.h"
@@ -38,7 +37,6 @@
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -305,8 +303,6 @@ PropertyValue Clef::property_default(Pid id) const {
         default: return EngravingItem::property_default(id);
     }
 }
-
-TranslatableString Clef::subtype_user_name() const { return TConv::user_name(clef_type()); }
 
 void Clef::clear() {
     LayoutData *ldata = mutldata();

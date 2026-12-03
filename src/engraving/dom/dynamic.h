@@ -85,10 +85,6 @@ public:
 
     DynamicType dynamic_type() const { return dynamic_type_; }
 
-    int subtype() const override { return static_cast<int>(dynamic_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void reset() override;
 
     void set_velocity(int v) { velocity_ = v; }

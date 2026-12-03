@@ -27,7 +27,6 @@
 #include "note.h"
 #include "score.h"
 #include "types/symnames.h"
-#include "types/translatablestring.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -244,12 +243,6 @@ Note *Accidental::note() const {
     EngravingObject *owner = ownership_parent();
     return owner && owner->is_note() ? to_note(owner) : nullptr;
 }
-
-//---------------------------------------------------------
-//   subTypeUserName
-//---------------------------------------------------------
-
-TranslatableString Accidental::subtype_user_name() const { return SymNames::user_name_for_sym_id(sym_id()); }
 
 //---------------------------------------------------------
 //   symbol

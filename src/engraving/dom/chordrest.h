@@ -119,8 +119,6 @@ public:
         return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_.ticks() : duration_type_.ticks();
     }
 
-    String duration_user_name() const;
-
     void set_track(track_idx_t val) override;
 
     const std::vector<Lyrics *> &lyrics() const { return lyrics_; }

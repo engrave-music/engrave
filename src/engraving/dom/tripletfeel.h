@@ -46,8 +46,6 @@ public:
 
     PropertyValue property_default(Pid property_id) const override;
     Sid get_property_style(Pid id) const override;
-    TranslatableString subtype_user_name() const override;
-
 
 private:
 

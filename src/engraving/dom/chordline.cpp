@@ -23,18 +23,15 @@
 #include "chordline.h"
 
 #include <cmath>
-#include <functional>
 #include <stdexcept>
 
 #include "../style/style.h"
 #include "../types/constants.h"
-#include "../types/typesconv.h"
 #include "chord.h"
 #include "global/hashmap.h"
 #include "log.h"
 #include "note.h"
 #include "score.h"
-#include "types/translatablestring.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -70,8 +67,6 @@ ChordLine::ChordLine(const ChordLine &cl) : EngravingItem(cl) {
 //---------------------------------------------------------
 
 void ChordLine::set_chord_line_type(ChordLineType st) { chord_line_type_ = st; }
-
-const TranslatableString &ChordLine::chord_line_type_name() const { return TConv::user_name(chord_line_type_, straight_, wavy_); }
 
 //---------------------------------------------------------
 //   slideType
@@ -229,16 +224,6 @@ SymId ChordLine::wave_sym() const {
 
     return SymId::BRASS_LIFT_SHORT;
 }
-
-int ChordLine::subtype() const {
-    size_t h1 = std::hash<ChordLineType>{}(chord_line_type_);
-    size_t h2 = std::hash<bool>{}(straight_);
-    size_t h3 = std::hash<bool>{}(wavy_);
-
-    return static_cast<int>(h1 ^ (h2 << 1) ^ (h3 << 2));
-}
-
-muse::TranslatableString ChordLine::subtype_user_name() const { return chord_line_type_name(); }
 
 //---------------------------------------------------------
 //   getProperty

@@ -57,8 +57,6 @@ public:
 
     void set_sym_id_and_time_stretch(SymId id);
     FermataType fermata_type() const;
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;

@@ -35,7 +35,6 @@
 #include "stafftype.h"
 #include "system.h"
 #include "types/symnames.h"
-#include "types/translatablestring.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -59,25 +58,6 @@ Fermata::Fermata(EngravingObject *parent) : EngravingItem(ElementType::FERMATA, 
     set_play(true);
     init_element_style(&::mu::engraving::fermata_style);
 }
-
-//---------------------------------------------------------
-//   subtype
-//---------------------------------------------------------
-
-int Fermata::subtype() const {
-    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
-    if (s.ends_with(u"Below")) {
-        return int(SymNames::sym_id_by_name(s.left(s.size() - 5) + u"Above"));
-    } else {
-        return int(sym_id_);
-    }
-}
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Fermata::subtype_user_name() const { return SymNames::user_name_for_sym_id(sym_id()); }
 
 //---------------------------------------------------------
 //   measure

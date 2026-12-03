@@ -354,8 +354,6 @@ Fraction Staff::next_clef_tick(const Fraction &tick) const {
 
 Fraction Staff::current_clef_tick(const Fraction &tick) const { return Fraction::from_ticks(clefs_.current_clef_tick(tick.ticks())); }
 
-String Staff::staff_name() const { return TConv::translated_user_name(clef_type(Fraction()).transposing_clef); }
-
 #ifndef NDEBUG
 void Staff::dump_clefs(const char *title) const {
     LOGD("(%zd): %s", clefs_.size(), title);

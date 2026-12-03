@@ -75,11 +75,6 @@ public:
 
     bool modified() const { return modified_; }
 
-    const TranslatableString &chord_line_type_name() const;
-
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
-
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;

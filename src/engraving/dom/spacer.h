@@ -53,10 +53,6 @@ public:
 
     void set_spacer_type(SpacerType t) { spacer_type_ = t; }
 
-    int subtype() const override { return int(spacer_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_gap(Spatium sp);
 
     Spatium gap() const { return gap_; }

@@ -8,7 +8,7 @@
   },
   {
    "bpm": 135,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 135",
    "tick": 0,
    "track": 0,
@@ -179,13 +179,13 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 1920,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 1920,
    "track": 4,
    "type": "BarLine"

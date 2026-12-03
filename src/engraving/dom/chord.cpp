@@ -1278,7 +1278,7 @@ bool Chord::set_property(Pid property_id, const PropertyValue &v) {
 
 Articulation *Chord::has_articulation(const Articulation *aa) {
     for (Articulation *a : articulations_) {
-        if (a->subtype() == aa->subtype()) {
+        if (a->canonical_subtype() == aa->canonical_subtype()) {
             return a;
         }
     }

@@ -79,17 +79,11 @@ public:
 
     VibratoType vibrato_type() const { return vibrato_type_; }
 
-    String vibrato_type_user_name() const;
-
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
-
-    int subtype() const override { return int(vibrato_type_); }
-
-    TranslatableString subtype_user_name() const override;
 
 protected:
     Sid default_pos_sid() const override;

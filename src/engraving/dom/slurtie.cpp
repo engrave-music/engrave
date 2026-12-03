@@ -198,18 +198,4 @@ void SlurTie::reset() {
     undo_reset_property(Pid::SLUR_STYLE_TYPE);
     undo_reset_property(Pid::MASK_SLURTIE);
 }
-
-muse::TranslatableString SlurTie::subtype_user_name() const {
-    switch (style_type_) {
-        case SlurStyleType::SOLID: return TranslatableString("engraving/slurstyletype", "Solid");
-        case SlurStyleType::DOTTED: return TranslatableString("engraving/slurstyletype", "Dotted");
-        case SlurStyleType::DASHED: return TranslatableString("engraving/slurstyletype", "Dashed");
-        case SlurStyleType::WIDE_DASHED: return TranslatableString("engraving/slurstyletype", "Wide dashed");
-        default: return TranslatableString("engraving/slurstyletype", "Undefined");
-    }
-}
-
-int SlurTieSegment::subtype() const { return slur_tie()->subtype(); }
-
-muse::TranslatableString SlurTieSegment::subtype_user_name() const { return slur_tie()->subtype_user_name(); }
 } // namespace mu::engraving

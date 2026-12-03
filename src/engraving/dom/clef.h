@@ -111,10 +111,6 @@ public:
 
     void set_is_courtesy(const bool v) { is_courtesy_ = v; }
 
-    int subtype() const override { return int(clef_type()); }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
 
     bool for_instrument_change() const { return for_instrument_change_; }

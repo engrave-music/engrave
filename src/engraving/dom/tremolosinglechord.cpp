@@ -31,7 +31,6 @@
 #include "stem.h"
 #include "style/style.h"
 #include "system.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -187,12 +186,6 @@ Fraction TremoloSingleChord::tremolo_len() const {
     }
     return f;
 }
-
-//---------------------------------------------------------
-//   subtypeName
-//---------------------------------------------------------
-
-TranslatableString TremoloSingleChord::subtype_user_name() const { return TConv::user_name(tremolo_type()); }
 
 //---------------------------------------------------------
 //   getProperty

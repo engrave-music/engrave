@@ -26,7 +26,6 @@
 #include "global/hashmap.h"
 #include "score.h"
 #include "types/string.h"
-#include "types/translatablestring.h"
 
 namespace mu::engraving {
 static const ElementStyle triplet_feel_style{{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
@@ -99,15 +98,6 @@ static const muse::HashMap<TripletFeelType, String> tuplet_symbols = {
                                    "%1textBlackNoteShortStem%2"
                                    "%1textCont8thBeamShortStem%2"
                                    "%1textBlackNoteFrac8thShortStem%2")}};
-
-static const muse::HashMap<TripletFeelType, TranslatableString> triplet_feel_names = {
-    {TripletFeelType::TRIPLET_8TH, TranslatableString("engraving/tripletfeel", "Triplet 8th")},
-    {TripletFeelType::TRIPLET_16TH, TranslatableString("engraving/tripletfeel", "Triplet 16th")},
-    {TripletFeelType::DOTTED_8TH, TranslatableString("engraving/tripletfeel", "Dotted 8th")},
-    {TripletFeelType::DOTTED_16TH, TranslatableString("engraving/tripletfeel", "Dotted 16th")},
-    {TripletFeelType::SCOTTISH_8TH, TranslatableString("engraving/tripletfeel", "Scottish 8th")},
-    {TripletFeelType::SCOTTISH_16TH, TranslatableString("engraving/tripletfeel", "Scottish 16th")},
-    {TripletFeelType::NONE, TranslatableString("engraving/tripletfeel", "No triplet feel")}};
 
 TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_fill_type)
     : SystemText(parent, TextStyleType::SYSTEM, ElementType::TRIPLET_FEEL) {
@@ -186,11 +176,5 @@ Sid TripletFeel::get_property_style(Pid id) const {
 
     return SystemText::get_property_style(id);
 }
-
-//---------------------------------------------------------
-//   typeUserName
-//---------------------------------------------------------
-
-TranslatableString TripletFeel::subtype_user_name() const { return ::mu::engraving::triplet_feel_names.at(triplet_feel_type_); }
 
 } // namespace mu::engraving

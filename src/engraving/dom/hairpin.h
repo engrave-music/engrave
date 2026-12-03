@@ -181,10 +181,6 @@ public:
 
     void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
-    int subtype() const override { return int(hairpin_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
 protected:
     Sid default_pos_sid() const override;
 

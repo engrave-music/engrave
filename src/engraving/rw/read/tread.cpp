@@ -2174,14 +2174,7 @@ void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
             String val(e.read_text());
             sym_id = SymNames::sym_id_by_name(val);
             if (val != "noSym" && sym_id == SymId::NO_SYM) {
-                // if symbol name not found, fall back to user names
-                // TODO: does it make sense? user names are probably localized
-                sym_id = SymNames::sym_id_by_user_name(val);
-                if (sym_id == SymId::NO_SYM) {
-                    LOGD("unknown symbol <%s>, falling back to no symbol", muPrintable(val));
-                    // set a default symbol, or layout() will crash
-                    sym_id = SymId::NO_SYM;
-                }
+                LOGD("unknown symbol <%s>, falling back to no symbol", muPrintable(val));
             }
             sym->set_sym(sym_id);
             read_child_property(*sym, Pid::SYMBOL, PropertyValue::from_value(sym_id), PropertyFlags::NOSTYLE, ctx);

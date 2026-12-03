@@ -31,7 +31,6 @@
 #include "style/defaultstyle.h"
 #include "style/style.h"
 #include "style/textstyle.h"
-#include "translation.h"
 #include "types/typesconv.h"
 
 using namespace muse::draw;
@@ -121,12 +120,6 @@ StaffType::StaffType(StaffGroup sg, StaffTypes staff_type, int lines, int stp_of
     set_show_back_tied(show_back_tied);
 }
 
-//---------------------------------------------------------
-//   translatedGroupName
-//---------------------------------------------------------
-
-String StaffType::translated_group_name() const { return TConv::translated_user_name(group_); }
-
 int StaffType::middle_line() const { return lines_ - 1 - step_offset_; }
 
 int StaffType::bottom_line() const { return (lines_ - 1) * 2; }
@@ -198,8 +191,6 @@ bool StaffType::operator==(const StaffType &st) const {
 }
 
 StaffTypes StaffType::type() const { return staff_type_; }
-
-String StaffType::staff_type_name() const { return TConv::translated_user_name(staff_type_); }
 
 String StaffType::xml_name() const { return String::from_ascii(TConv::to_xml(staff_type_).ascii()); }
 

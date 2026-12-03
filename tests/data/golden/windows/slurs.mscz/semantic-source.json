@@ -1057,7 +1057,7 @@
   {
    "elements": [
     {
-     "subtype": "System break",
+     "subtype": "line",
      "tick": 7200,
      "type": "LayoutBreak"
     }
@@ -1167,7 +1167,7 @@
  "spanners": [
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 0,
    "tick2": 0,
    "track": 0,
@@ -1176,7 +1176,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 1440,
    "tick2": 1440,
    "track": 0,
@@ -1185,7 +1185,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 2880,
    "tick2": 3840,
    "track": 0,
@@ -1194,7 +1194,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 4320,
    "tick2": 5280,
    "track": 0,
@@ -1203,7 +1203,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 5760,
    "tick2": 6720,
    "track": 0,
@@ -1212,7 +1212,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 7200,
    "tick2": 8160,
    "track": 0,
@@ -1221,7 +1221,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 8640,
    "tick2": 8640,
    "track": 0,
@@ -1230,7 +1230,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 10080,
    "tick2": 10080,
    "track": 0,
@@ -1239,7 +1239,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 12480,
    "tick2": 12960,
    "track": 0,
@@ -1248,7 +1248,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 14400,
    "tick2": 15840,
    "track": 0,
@@ -1257,7 +1257,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 15360,
    "tick2": 15840,
    "track": 0,

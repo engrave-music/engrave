@@ -71,10 +71,6 @@ public:
 
     AsciiStringView sym_name() const;
 
-    int subtype() const override { return int(sym_); }
-
-    muse::TranslatableString subtype_user_name() const override;
-
     PropertyValue get_property(Pid) const override;
     bool set_property(Pid, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;

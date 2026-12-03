@@ -4,7 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "engraving/automation/dynamicvalues.h"
-#include "engraving/dom/barline.h"
+#include "engraving/dom/pitchspelling.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "global/types/translatablestring.h"
@@ -46,23 +46,14 @@ TEST(TranslatableString, PreservesEmptyKeysAndLiteralArgumentText) {
     EXPECT_NE(formatted, TranslatableString("test", literal));
 }
 
-TEST(StaticTables, ElementNamesAndPluralMetadata) {
+TEST(StaticTables, ElementTags) {
     EXPECT_TRUE(TConv::to_xml(ElementType::BAR_LINE) == "BarLine");
+    EXPECT_TRUE(TConv::to_xml(ElementType::HOOK) == "Hook");
+    EXPECT_TRUE(TConv::to_xml(ElementType::DUMMY) == "Dummy");
     EXPECT_EQ(TConv::from_xml("BarLine", ElementType::INVALID), ElementType::BAR_LINE);
     EXPECT_EQ(TConv::from_xml("barline", ElementType::NOTE, true), ElementType::NOTE);
-
-    const auto &name = TConv::user_name(ElementType::BAR_LINE);
-    EXPECT_EQ(name.str, String(u"barline(s)"));
-    EXPECT_STREQ(name.context, "engraving");
-    EXPECT_EQ(name.default_n, 1);
-    EXPECT_EQ(name.disambiguation, nullptr);
-    EXPECT_EQ(TConv::capitalized_user_name(ElementType::BAR_LINE).str, String(u"Barline(s)"));
-    EXPECT_EQ(TConv::user_name(ElementType::ROOT_ITEM).context, nullptr);
-    EXPECT_EQ(&name, &TConv::user_name(ElementType::BAR_LINE));
 #ifdef NDEBUG
-    const auto unknown = static_cast<ElementType>(255);
-    EXPECT_TRUE(TConv::to_xml(unknown).empty());
-    EXPECT_TRUE(TConv::user_name(unknown).is_empty());
+    EXPECT_TRUE(TConv::to_xml(static_cast<ElementType>(255)).empty());
 #endif
 }
 
@@ -71,17 +62,11 @@ TEST(StaticTables, NoteHeadsAndClefsKeepNumericAliases) {
     EXPECT_EQ(TConv::from_xml("cross", NoteHeadGroup::HEAD_NORMAL), NoteHeadGroup::HEAD_CROSS);
     EXPECT_EQ(TConv::from_xml("1", NoteHeadGroup::HEAD_NORMAL), NoteHeadGroup::HEAD_CROSS);
     EXPECT_EQ(TConv::from_xml("CROSS", NoteHeadGroup::HEAD_PLUS), NoteHeadGroup::HEAD_PLUS);
-    const auto &notehead = TConv::user_name(NoteHeadGroup::HEAD_SWISS_RUDIMENTS_DOUBLE);
-    EXPECT_EQ(notehead.str, String(u"Swiss Rudiments Doubl\u00e9"));
-    EXPECT_STREQ(notehead.context, "engraving/noteheadgroup");
-    EXPECT_EQ(notehead.default_n, -1);
 
     EXPECT_TRUE(TConv::to_xml(ClefType::G15_MB) == "G15mb");
     EXPECT_EQ(TConv::from_xml("G15mb", ClefType::INVALID), ClefType::G15_MB);
     EXPECT_EQ(TConv::from_xml("1", ClefType::INVALID), ClefType::G15_MB);
     EXPECT_EQ(TConv::from_xml("unknown", ClefType::F), ClefType::F);
-    EXPECT_EQ(TConv::translated_user_name(ClefType::G), String(u"Treble clef"));
-    EXPECT_STREQ(TConv::user_name(ClefType::G).context, "engraving/cleftype");
 }
 
 TEST(StaticTables, TextStyleNamesKeepLegacyAliases) {
@@ -90,24 +75,15 @@ TEST(StaticTables, TextStyleNamesKeepLegacyAliases) {
     EXPECT_EQ(TConv::from_xml("Lyricist", TextStyleType::DEFAULT), TextStyleType::LYRICIST);
     EXPECT_EQ(TConv::from_xml("Technique", TextStyleType::DEFAULT), TextStyleType::EXPRESSION);
     EXPECT_EQ(TConv::from_xml("12", TextStyleType::DEFAULT), TextStyleType::DYNAMICS);
-    const auto &name = TConv::user_name(TextStyleType::LYRICIST);
-    EXPECT_EQ(name.str, String(u"Lyricist"));
-    EXPECT_STREQ(name.context, "engraving");
-    EXPECT_EQ(name.default_n, -1);
 #ifdef NDEBUG
     EXPECT_EQ(TConv::from_xml("unknown", TextStyleType::TITLE), TextStyleType::TITLE);
 #endif
 }
 
-TEST(StaticTables, TremoloLabelsAndLegacyTextPlacement) {
+TEST(StaticTables, TremoloTagsAndLegacyTextPlacement) {
     EXPECT_TRUE(TConv::to_xml(TremoloType::R16) == "r16");
     EXPECT_EQ(TConv::from_xml("r16", TremoloType::INVALID_TREMOLO), TremoloType::R16);
-    const auto &label = TConv::user_name(TremoloType::R16);
-    EXPECT_EQ(label.str, String(u"16th through stem"));
-    EXPECT_STREQ(label.context, "engraving/tremolotype");
-    EXPECT_EQ(label.default_n, -1);
-    EXPECT_EQ(&label, &TConv::user_name(TremoloType::R16));
-    EXPECT_TRUE(TConv::user_name(TremoloType::INVALID_TREMOLO).is_empty());
+    EXPECT_EQ(TConv::from_xml("buzzroll", TremoloType::INVALID_TREMOLO), TremoloType::BUZZ_ROLL);
 
     EXPECT_TRUE(TConv::to_xml(TextPlace::BELOW) == "below");
     EXPECT_EQ(TConv::from_xml("2", TextPlace::AUTO), TextPlace::BELOW);
@@ -125,10 +101,6 @@ TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
     ASSERT_EQ(notes.size(), 2u);
     EXPECT_EQ(notes[0], String(u"D"));
     EXPECT_EQ(notes[1], String(u"LG"));
-    const auto &name = TConv::user_name(double_grace);
-    EXPECT_EQ(name.str, String(u"Double grace"));
-    EXPECT_STREQ(name.context, "engraving/bagpipeembellishment");
-    EXPECT_EQ(name.default_n, -1);
     EXPECT_EQ(TConv::embellishments_count(), 214u);
     EXPECT_THROW(TConv::embellishment_notes(static_cast<EmbellishmentType>(255)), std::out_of_range);
 }
@@ -146,24 +118,83 @@ TEST(StaticTables, SymbolLookupsAndFallbacks) {
 
     constexpr auto bad_id = static_cast<SymId>(-1);
     EXPECT_THROW(SymNames::name_for_sym_id(bad_id), std::out_of_range);
-    EXPECT_THROW(SymNames::user_name_for_sym_id(bad_id), std::out_of_range);
     EXPECT_TRUE(SymNames::name_for_sym_id(SymId::LAST_SYM).empty());
-    EXPECT_TRUE(SymNames::user_name_for_sym_id(SymId::LAST_SYM).is_empty());
 }
 
-TEST(StaticTables, SymbolLabelsAndBarlines) {
-    const auto &label = SymNames::user_name_for_sym_id(SymId::BARLINE_SINGLE);
-    EXPECT_EQ(label.str, String(u"Single barline"));
-    EXPECT_STREQ(label.context, "engraving/sym");
-    EXPECT_EQ(&label, &SymNames::user_name_for_sym_id(SymId::BARLINE_SINGLE));
-    EXPECT_EQ(BarLine::translated_user_type_name(BarLineType::NORMAL), String(u"Single barline"));
+TEST(StaticTables, DynamicTagsAndSymbols) {
+    EXPECT_TRUE(TConv::to_xml(DynamicType::SFPP) == "sfpp");
+    EXPECT_TRUE(TConv::to_xml(DynamicType::OTHER) == "other-dynamics");
+    EXPECT_EQ(TConv::from_xml("mf", DynamicType::OTHER), DynamicType::MF);
+    EXPECT_EQ(TConv::sym_id(DynamicType::P), SymId::DYNAMIC_PIANO);
+    EXPECT_EQ(TConv::sym_id(DynamicType::PF), SymId::NO_SYM);
+    EXPECT_EQ(TConv::dynamic_type(SymId::DYNAMIC_NIENTE), DynamicType::N);
+    EXPECT_TRUE(TConv::dynamic_valid("sfz"));
+    EXPECT_FALSE(TConv::dynamic_valid("SFZ"));
+}
 
-    const auto &tab = SymNames::user_name_for_sym_id(SymId::FOUR_STRING_TAB_CLEF);
-    EXPECT_EQ(tab.str, String(u"4-string tab clef"));
-    EXPECT_EQ(tab.context, nullptr);
-    EXPECT_EQ(SymNames::translated_user_name_for_sym_id(SymId::CSYM_ACCIDENTAL_SHARP), String(u"Sharp"));
-    EXPECT_EQ(SymNames::sym_id_by_user_name(String(u"Sharp")), SymId::ACCIDENTAL_SHARP);
-    EXPECT_EQ(SymNames::sym_id_by_user_name(String(u"unknown symbol label")), SymId::NO_SYM);
+TEST(StaticTables, ChordLinesAndArticulationText) {
+    EXPECT_TRUE(TConv::to_xml(ChordLineType::NOTYPE) == "0");
+    EXPECT_TRUE(TConv::to_xml(ChordLineType::SCOOP) == "4");
+    EXPECT_EQ(TConv::from_xml("2", ChordLineType::NOTYPE), ChordLineType::DOIT);
+    EXPECT_EQ(TConv::from_xml("5", ChordLineType::FALL), ChordLineType::FALL);
+
+    EXPECT_TRUE(TConv::to_xml(ArticulationTextType::PL) == "PL");
+    EXPECT_EQ(TConv::text(ArticulationTextType::PL), String(u"Pl"));
+    EXPECT_EQ(TConv::text(ArticulationTextType::VIB), String(u"vib."));
+    EXPECT_EQ(TConv::from_xml("TD", ArticulationTextType::NO_TEXT), ArticulationTextType::TD);
+    EXPECT_EQ(TConv::from_xml("td", ArticulationTextType::SLAP), ArticulationTextType::SLAP);
+    EXPECT_TRUE(TConv::to_xml(ArticulationTextType::NO_TEXT).empty());
+    EXPECT_TRUE(TConv::text(ArticulationTextType::NO_TEXT).empty());
+}
+
+TEST(StaticTables, LabelsThatReachScoreOutput) {
+    EXPECT_TRUE(TConv::to_xml(PlayingTechniqueType::SUL_PONTICELLO) == "sul_ponticello");
+    EXPECT_EQ(TConv::from_xml("sul_ponticello", PlayingTechniqueType::UNDEFINED), PlayingTechniqueType::SUL_PONTICELLO);
+    const auto technique = TConv::user_name(PlayingTechniqueType::SUL_PONTICELLO);
+    EXPECT_EQ(technique.str, String(u"Sul ponticello"));
+    EXPECT_STREQ(technique.context, "engraving/playtechtype");
+    EXPECT_EQ(technique.translated(), String(u"Sul ponticello"));
+    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE).translated(), String(u"D\u00e9tach\u00e9"));
+    const auto undefined = TConv::user_name(PlayingTechniqueType::UNDEFINED);
+    EXPECT_EQ(undefined.context, nullptr);
+    EXPECT_EQ(undefined.translated(), String(u"Undefined"));
+
+    EXPECT_TRUE(TConv::to_xml(RepeatPlayCountPreset::PLAY_N_TIMES) == "playntimes");
+    EXPECT_EQ(TConv::from_xml("nx", RepeatPlayCountPreset::X_N), RepeatPlayCountPreset::N_X);
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::X_N).arg(3), String(u"x3"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_X).arg(3), String(u"3x"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES).arg(3), String(u"Play 3 times"));
+    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS).arg(3), String(u"3 repeats"));
+
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(38)), String(u"Acoustic Snare"));
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(73)), String(u"Short G\u00fciro"));
+    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(102)), String(u"Cowbell High"));
+#ifdef NDEBUG
+    EXPECT_TRUE(TConv::user_name(static_cast<DrumNum>(88)).empty());
+    EXPECT_TRUE(TConv::user_name(static_cast<PlayingTechniqueType>(100)).is_empty());
+    EXPECT_TRUE(TConv::translated_user_name(static_cast<RepeatPlayCountPreset>(100)).empty());
+#endif
+}
+
+TEST(StaticTables, ExplicitAccidentalPitchNames) {
+    const auto name = [](int tpc, bool full) { return tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, true, full); };
+    EXPECT_EQ(name(Tpc::TPC_F_BBB, false), String(u"F triple \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_E_BB, false), String(u"E double \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_B_B, false), String(u"B \u266d"));
+    EXPECT_EQ(name(Tpc::TPC_C, false), String(u"C "));
+    EXPECT_EQ(name(Tpc::TPC_F_S, false), String(u"F \u266f"));
+    EXPECT_EQ(name(Tpc::TPC_C_SS, false), String(u"C double \u266f"));
+    EXPECT_EQ(name(Tpc::TPC_G_SSS, false), String(u"G triple \u266f"));
+
+    EXPECT_EQ(name(Tpc::TPC_F_BBB, true), String(u"F triple flat"));
+    EXPECT_EQ(name(Tpc::TPC_E_BB, true), String(u"E double flat"));
+    EXPECT_EQ(name(Tpc::TPC_B_B, true), String(u"B flat"));
+    EXPECT_EQ(name(Tpc::TPC_F_S, true), String(u"F sharp"));
+    EXPECT_EQ(name(Tpc::TPC_C_SS, true), String(u"C double sharp"));
+    EXPECT_EQ(name(Tpc::TPC_G_SSS, true), String(u"G triple sharp"));
+
+    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70, true), String(u"B \u266d4"));
+    EXPECT_EQ(tpc_user_name(Tpc::TPC_B_B, 70), String(u"B\u266d4"));
 }
 
 TEST(StaticTables, NormalizedDynamics) {

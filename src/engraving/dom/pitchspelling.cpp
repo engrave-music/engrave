@@ -32,7 +32,6 @@
 #include "key.h"
 #include "log.h"
 #include "translation.h"
-#include "types/typesconv.h"
 
 namespace mu::engraving {
 //---------------------------------------------------------
@@ -240,7 +239,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
     switch (acc_val) {
         case AccidentalVal::FLAT3:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::FLAT3, full));
+                acc = muse::mtrc("engraving", full ? "triple flat" : "triple ♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                 switch (tpc) {
                     case TPC_A_BBB: acc = u"sasas"; break;
@@ -253,7 +252,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
             break;
         case AccidentalVal::FLAT2:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::FLAT2, full));
+                acc = muse::mtrc("engraving", full ? "double flat" : "double ♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                 switch (tpc) {
                     case TPC_A_BB: acc = u"sas"; break;
@@ -266,7 +265,7 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
             break;
         case AccidentalVal::FLAT:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::FLAT, full));
+                acc = muse::mtrc("engraving", full ? "flat" : "♭");
             } else if (note_spelling == NoteSpellingType::GERMAN_PURE) {
                 acc = (tpc == TPC_A_B || tpc == TPC_E_B) ? u"s" : u"es";
             } else {
@@ -276,21 +275,21 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
         case AccidentalVal::NATURAL: acc = u""; break;
         case AccidentalVal::SHARP:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::SHARP, full));
+                acc = muse::mtrc("engraving", full ? "sharp" : "♯");
             } else {
                 acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"is" : u"#";
             }
             break;
         case AccidentalVal::SHARP2:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::SHARP2, full));
+                acc = muse::mtrc("engraving", full ? "double sharp" : "double ♯");
             } else {
                 acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"isis" : u"##";
             }
             break;
         case AccidentalVal::SHARP3:
             if (explicit_accidental) {
-                acc = muse::mtrc("engraving", TConv::user_name(AccidentalVal::SHARP3, full));
+                acc = muse::mtrc("engraving", full ? "triple sharp" : "triple ♯");
             } else {
                 acc = (note_spelling == NoteSpellingType::GERMAN_PURE) ? u"isisis" : u"###";
             }

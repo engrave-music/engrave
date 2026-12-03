@@ -8,7 +8,7 @@
   },
   {
    "bpm": 120,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 120",
    "tick": 0,
    "track": 0,

@@ -1,7 +1,7 @@
 {
  "annotations": [
   {
-   "subtype": "System",
+   "subtype": "system",
    "text": "System Text",
    "tick": 0,
    "track": 0,
@@ -9,7 +9,7 @@
   },
   {
    "bpm": 144,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": "Allegro",
    "tick": 0,
    "track": 0,
@@ -27,61 +27,61 @@
    "type": "Dynamic"
   },
   {
-   "subtype": "Staff",
+   "subtype": "staff",
    "text": "Staff Text",
    "tick": 1920,
    "track": 0,
    "type": "StaffText"
   },
   {
-   "subtype": "Expression",
+   "subtype": "expression",
    "text": "Expression",
    "tick": 3840,
    "track": 0,
    "type": "Expression"
   },
   {
-   "subtype": "Fermata above",
+   "subtype": "fermataAbove",
    "tick": 5760,
    "track": 0,
    "type": "Fermata"
   },
   {
-   "subtype": "Instrument change",
+   "subtype": "instrument_change",
    "text": "Change Instr.",
    "tick": 5760,
    "track": 0,
    "type": "InstrumentChange"
   },
   {
-   "subtype": "Rehearsal mark",
+   "subtype": "rehearsal_mark",
    "text": "A",
    "tick": 11520,
    "track": 0,
    "type": "RehearsalMark"
   },
   {
-   "subtype": "Right hand, 3 ranks, 8' stop + upper tremolo 8' stop + 16' stop (accordion)",
+   "subtype": "accdnRH3RanksAccordion",
    "tick": 12000,
    "track": 0,
    "type": "Symbol"
   },
   {
-   "subtype": "Default",
+   "subtype": "default",
    "text": "5\n3",
    "tick": 12480,
    "track": 0,
    "type": "FiguredBass"
   },
   {
-   "subtype": "Default",
+   "subtype": "default",
    "text": "",
    "tick": 12960,
    "track": 0,
    "type": "FiguredBass"
   },
   {
-   "subtype": "Rehearsal mark",
+   "subtype": "rehearsal_mark",
    "text": "B",
    "tick": 13920,
    "track": 0,
@@ -94,7 +94,7 @@
   },
   {
    "harmony": "C",
-   "subtype": "Chord symbol",
+   "subtype": "standard",
    "text": "C",
    "tick": 14400,
    "track": 4,
@@ -102,7 +102,7 @@
   },
   {
    "harmony": "D",
-   "subtype": "Chord symbol",
+   "subtype": "standard",
    "text": "D",
    "tick": 15120,
    "track": 4,
@@ -380,7 +380,7 @@
     {
      "duration": "quarter",
      "elements": [
-      "TremoloSingleChord:Eighth through stem"
+      "TremoloSingleChord:r8"
      ],
      "grace": "none",
      "kind": "chord",
@@ -411,7 +411,7 @@
     {
      "duration": "quarter",
      "elements": [
-      "Arpeggio:Arpeggio"
+      "Arpeggio:0"
      ],
      "grace": "none",
      "kind": "chord",
@@ -896,7 +896,7 @@
   {
    "elements": [
     {
-     "subtype": "System break",
+     "subtype": "line",
      "tick": 9600,
      "type": "LayoutBreak"
     }
@@ -972,19 +972,19 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 7680,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 7680,
    "track": 4,
    "type": "BarLine"
   },
   {
-   "subtype": "Breath mark (tick-like)",
+   "subtype": "breathMarkTick",
    "tick": 9120,
    "track": 0,
    "type": "Breath"
@@ -1059,7 +1059,7 @@
  "spanners": [
   {
    "anchor": 0,
-   "subtype": "Crescendo hairpin",
+   "subtype": "crescendo",
    "tick": 0,
    "tick2": 1920,
    "track": 0,
@@ -1068,7 +1068,7 @@
   },
   {
    "anchor": 2,
-   "subtype": "Solid",
+   "subtype": "solid",
    "tick": 0,
    "tick2": 1920,
    "track": 0,
@@ -1087,7 +1087,7 @@
   {
    "anchor": 0,
    "beginText": "<sym>dynamicMezzo</sym><sym>dynamicForte</sym>",
-   "subtype": "Crescendo hairpin",
+   "subtype": "crescendo",
    "tick": 3840,
    "tick2": 5760,
    "track": 0,
@@ -1097,7 +1097,7 @@
   {
    "anchor": 0,
    "beginText": "<sym>ottava</sym>",
-   "subtype": "8va alta",
+   "subtype": "8va",
    "tick": 11520,
    "tick2": 12000,
    "track": 4,

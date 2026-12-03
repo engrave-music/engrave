@@ -29,7 +29,6 @@
 #include "score.h"
 #include "system.h"
 #include "trill.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -128,18 +127,6 @@ LineSegment *Vibrato::create_line_segment() {
 }
 
 PointF Vibrato::line_pos(Grip grip, System **system) const { return Trill::trill_line_pos(this, grip, system); }
-
-//---------------------------------------------------------
-//   vibratoTypeName
-//---------------------------------------------------------
-
-String Vibrato::vibrato_type_user_name() const { return TConv::translated_user_name(vibrato_type()); }
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Vibrato::subtype_user_name() const { return TConv::user_name(vibrato_type()); }
 
 Sid Vibrato::default_pos_sid() const { return place_above() ? Sid::VIBRATO_POS_ABOVE : Sid::VIBRATO_POS_BELOW; }
 

@@ -26,7 +26,6 @@
 #include "log.h"
 #include "measure.h"
 #include "score.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -81,8 +80,6 @@ JumpType Jump::jump_type() const {
     return JumpType::USER;
 }
 
-String Jump::jump_type_user_name() const { return TConv::translated_user_name(jump_type()); }
-
 PropertyValue Jump::get_property(Pid property_id) const {
     switch (property_id) {
         case Pid::JUMP_TO: return jump_to();
@@ -122,6 +119,4 @@ PropertyValue Jump::property_default(Pid property_id) const {
     }
     return TextBase::property_default(property_id);
 }
-
-muse::TranslatableString Jump::subtype_user_name() const { return TConv::user_name(jump_type()); }
 } // namespace mu::engraving

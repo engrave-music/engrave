@@ -183,10 +183,6 @@ public:
     void set_head_group(NoteHeadGroup val);
     void set_head_type(NoteHeadType t);
 
-    int subtype() const override { return int(head_group_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_pitch(int val, bool notify_about_changed = true);
     void set_pitch(int pitch, int tpc1, int tpc2);
 
@@ -226,8 +222,6 @@ public:
     int tpc1() const { return tpc_[0]; } // non transposed tpc
 
     int tpc2() const { return tpc_[1]; } // transposed tpc
-
-    String tpc_user_name(bool explicit_accidental = false, bool full = false) const;
 
     void set_tpc(int v);
 
@@ -346,7 +340,6 @@ public:
     bool dots_hidden() const { return ldata()->dots_hidden; }
 
     NoteType note_type() const;
-    String note_type_user_name() const;
 
     ElementList &el() { return el_; }
 

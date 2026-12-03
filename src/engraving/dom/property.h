@@ -549,5 +549,4 @@ extern bool property_link(Pid id);
 extern bool property_link_same_score(Pid id);
 extern PropertyGroup property_group(Pid id);
 extern Pid property_id(const muse::AsciiStringView &name);
-extern String property_user_name(Pid);
 } // namespace mu::engraving

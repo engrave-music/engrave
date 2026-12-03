@@ -26,7 +26,6 @@
 #include "log.h"
 #include "measurebase.h"
 #include "score.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -152,10 +151,4 @@ PropertyValue LayoutBreak::property_default(Pid id) const {
         default: return EngravingItem::property_default(id);
     }
 }
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString LayoutBreak::subtype_user_name() const { return TConv::user_name(layout_break_type()); }
 } // namespace mu::engraving

@@ -25,7 +25,6 @@
 #include "engraving/style/styletypes.h"
 #include "log.h"
 #include "segment.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -48,8 +47,6 @@ void PlayTechAnnotation::set_technique_type(const PlayingTechniqueType technique
 }
 
 PlayTechAnnotation *PlayTechAnnotation::clone() const { return new PlayTechAnnotation(*this); }
-
-TranslatableString PlayTechAnnotation::subtype_user_name() const { return TConv::user_name(technique_type_); }
 
 bool PlayTechAnnotation::is_handbells_symbol() const {
     return static_cast<int>(technique_type_) >= static_cast<int>(PlayingTechniqueType::HANDBELLS_SWING) &&

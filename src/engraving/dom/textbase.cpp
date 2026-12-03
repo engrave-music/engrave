@@ -41,7 +41,6 @@
 #include "score.h"
 #include "style/textstyle.h"
 #include "types/symnames.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -1136,12 +1135,6 @@ String TextBase::escape(String s) {
     s.replace(u"'", u"&apos;");
     s.replace(u"\"", u"&quot;");
     return s;
-}
-
-int TextBase::subtype() const { return int(text_style_type()); }
-
-TranslatableString TextBase::subtype_user_name() const {
-    return score() ? score()->get_text_style_user_name(text_style_type()) : TConv::user_name(text_style_type());
 }
 
 Font TextBase::font() const {

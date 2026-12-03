@@ -63,8 +63,6 @@
 #include "stafflines.h"
 #include "stafftype.h"
 #include "system.h"
-#include "translation.h"
-#include "types/typesconv.h"
 #define LOG_PROP() \
     if (0) LOGD()
 
@@ -374,8 +372,6 @@ PlacementV EngravingItem::placement() const {
 }
 
 double EngravingItem::mag_s() const { return mag() * (style().spatium() / default_spatium()); }
-
-TranslatableString EngravingItem::subtype_user_name() const { return {}; }
 
 EngravingItem *EngravingItem::linked_clone() {
     EngravingItem *e = clone();

@@ -265,19 +265,6 @@ HairpinSegment *Dynamic::find_snap_before_hairpin_across_system_break() const {
 
 int Dynamic::dynamic_velocity(DynamicType t) { return ::mu::engraving::Dynamic::dyn_list[int(t)].velocity; }
 
-TranslatableString Dynamic::subtype_user_name() const {
-    if (dynamic_type() == DynamicType::OTHER) {
-        String s = plain_text().simplified();
-        if (s.size() > 20) {
-            s.truncate(20);
-            s += u"…";
-        }
-        return TranslatableString::untranslatable(s);
-    } else {
-        return TConv::user_name(dynamic_type());
-    }
-}
-
 void Dynamic::reset() {
     undo_reset_property(Pid::DIRECTION);
     undo_reset_property(Pid::CENTER_BETWEEN_STAVES);

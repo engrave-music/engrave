@@ -426,13 +426,13 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 15360,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 15360,
    "track": 4,
    "type": "BarLine"

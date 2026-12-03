@@ -159,9 +159,7 @@ public:
 
     void set_type(StaffTypes type) { staff_type_ = type; }
 
-    String staff_type_name() const;
     String xml_name() const;
-    String translated_group_name() const;
 
     const StaffLabel &staff_label() const { return staff_label_; }
 

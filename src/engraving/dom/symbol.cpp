@@ -69,12 +69,6 @@ void Symbol::set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf) {
 AsciiStringView Symbol::sym_name() const { return SymNames::name_for_sym_id(sym_); }
 
 //---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Symbol::subtype_user_name() const { return SymNames::user_name_for_sym_id(sym_); }
-
-//---------------------------------------------------------
 //   Symbol::getProperty
 //---------------------------------------------------------
 PropertyValue Symbol::get_property(Pid property_id) const {

@@ -253,7 +253,6 @@ struct EngravingObject {
     inline bool is_type(ElementType t) const { return t == type_; }
 
     const char *type_name() const;
-    virtual TranslatableString type_user_name() const;
 
     EID eid() const;
     bool set_eid(EID id) const;

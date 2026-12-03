@@ -50,10 +50,6 @@ public:
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 
-    int subtype() const override { return static_cast<int>(tremolo_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
     void set_tremolo_type(TremoloType t);

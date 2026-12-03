@@ -22,9 +22,6 @@
 
 #include "barline.h"
 
-#include <array>
-
-#include "../types/symnames.h"
 #include "articulation.h"
 #include "log.h"
 #include "marker.h"
@@ -39,42 +36,11 @@
 #include "stafflines.h"
 #include "stafftype.h"
 #include "system.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
-
-namespace {
-struct BarLineTableItem {
-    BarLineType type;
-    SymId label;
-};
-
-constexpr auto bar_line_table = std::to_array<BarLineTableItem>({
-    {BarLineType::NORMAL, SymId::BARLINE_SINGLE},
-    {BarLineType::DOUBLE, SymId::BARLINE_DOUBLE},
-    {BarLineType::START_REPEAT, SymId::REPEAT_LEFT},
-    {BarLineType::END_REPEAT, SymId::REPEAT_RIGHT},
-    {BarLineType::BROKEN, SymId::BARLINE_DASHED},
-    {BarLineType::END, SymId::BARLINE_FINAL},
-    {BarLineType::END_START_REPEAT, SymId::REPEAT_RIGHT_LEFT},
-    {BarLineType::DOTTED, SymId::BARLINE_DOTTED},
-    {BarLineType::REVERSE_END, SymId::BARLINE_REVERSE_FINAL},
-    {BarLineType::HEAVY, SymId::BARLINE_HEAVY},
-    {BarLineType::DOUBLE_HEAVY, SymId::BARLINE_HEAVY_HEAVY},
-});
-} // namespace
-
-String BarLine::translated_user_type_name(BarLineType t) {
-    for (const auto &i : bar_line_table) {
-        if (i.type == t) {
-            return SymNames::translated_user_name_for_sym_id(i.label);
-        }
-    }
-    return String();
-}
 
 BarLine::BarLine(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BAR_LINE, parent) {}
 
@@ -467,13 +433,4 @@ PropertyValue BarLine::property_default(Pid property_id) const {
         default: break;
     }
     return EngravingItem::property_default(property_id);
-}
-
-muse::TranslatableString BarLine::subtype_user_name() const {
-    for (const auto &i : bar_line_table) {
-        if (i.type == bar_line_type()) {
-            return SymNames::user_name_for_sym_id(i.label);
-        }
-    }
-    return TranslatableString();
 }

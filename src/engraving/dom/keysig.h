@@ -109,10 +109,6 @@ public:
     PropertyValue property_default(Pid id) const override;
     EngravingObject *property_delegate(Pid) const override;
 
-    int subtype() const override { return int(key()) + 7; }
-
-    muse::TranslatableString subtype_user_name() const override;
-
     struct LayoutData : public EngravingItem::LayoutData {
         std::vector<KeySym> key_symbols;
         String jianpu_label; // drawn instead of key_symbols on a Jianpu staff, e.g. "1=C"

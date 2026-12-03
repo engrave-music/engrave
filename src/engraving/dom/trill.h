@@ -97,15 +97,9 @@ public:
 
     TrillType trill_type() const { return trill_type_; }
 
-    int subtype() const override { return int(trill_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
 
     OrnamentStyle ornament_style() const { return ornament_style_; }
-
-    String trill_type_user_name() const;
 
     Accidental *accidental() const;
 

@@ -66,9 +66,6 @@ public:
 
     bool is_end_type() const { return spanner_segment_type() == SpannerSegmentType::END; }
 
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
-
     //! The system this segment is currently laid out on; null if not placed.
     System *system() const { return system_; }
 

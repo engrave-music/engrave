@@ -56,10 +56,6 @@ public:
 
     BracketType bracket_type() const { return bi_->bracket_type(); }
 
-    int subtype() const override { return int(bracket_type()); }
-
-    TranslatableString subtype_user_name() const override;
-
     size_t first_staff() const { return first_staff_; }
 
     size_t last_staff() const { return last_staff_; }

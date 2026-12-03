@@ -97,15 +97,12 @@ public:
 
     static int find_tempo_duration(std::u16string_view text, int &len, TDuration &dur);
     static String duration2tempo_text_string(const TDuration dur);
-    static String duration2user_name(const TDuration t);
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid id) const override;
 
     bool position_relative_to_notehead_rest() const override { return true; }
-
-    String tempo_info() const;
 
     static constexpr double default_sym_size_ratio = 5.0 / 3.0;
 

@@ -173,24 +173,6 @@ PointF TimeSig::staff_offset() const {
     return PointF(0.0, y_offset);
 }
 
-int TimeSig::subtype() const {
-    size_t h1 = std::hash<int>{}(numerator());
-    size_t h2 = std::hash<int>{}(denominator());
-    size_t h3 = std::hash<TimeSigType>{}(time_sig_type());
-
-    return static_cast<int>(h1 ^ (h2 << 1) ^ (h3 << 2));
-}
-
-muse::TranslatableString TimeSig::subtype_user_name() const {
-    switch (time_sig_type()) {
-        case TimeSigType::FOUR_FOUR: return TranslatableString("engraving/timesig", "Common time");
-        case TimeSigType::ALLA_BREVE: return TranslatableString("engraving/timesig", "Cut time");
-        case TimeSigType::CUT_BACH: return TranslatableString("engraving/timesig", "Cut time (Bach)");
-        case TimeSigType::CUT_TRIPLE: return TranslatableString("engraving/timesig", "Cut triple time (9/8)");
-        default: return TranslatableString("engraving/timesig", "%1/%2 time").arg(numerator(), denominator());
-    }
-}
-
 void TimeSig::init_element_style(const ElementStyle *element_stype) {
     EngravingItem::init_element_style(element_stype);
 

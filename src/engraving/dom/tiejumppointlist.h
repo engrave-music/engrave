@@ -23,7 +23,6 @@
 #pragma once
 
 #include "global/types/string.h"
-#include "global/types/translatablestring.h"
 
 namespace mu::engraving {
 struct Note;
@@ -56,10 +55,7 @@ struct TieJumpPoint {
 
     TieJumpPointList *jump_point_list() { return jump_point_list_; }
 
-    muse::TranslatableString menu_title() const;
-
 private:
-    muse::String preceding_jump_item_name() const;
     Note *note_ = nullptr;
     bool active_ = false;
     muse::String id_;

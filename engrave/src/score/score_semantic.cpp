@@ -10,26 +10,44 @@
 #include <loia/string.h>
 #include <loia/vec.h>
 
+#include "engraving/dom/accidental.h"
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
+#include "engraving/dom/barline.h"
+#include "engraving/dom/bracket.h"
+#include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/chordline.h"
 #include "engraving/dom/clef.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/excerpt.h"
+#include "engraving/dom/fermata.h"
+#include "engraving/dom/glissando.h"
+#include "engraving/dom/gradualtempochange.h"
+#include "engraving/dom/hairpin.h"
 #include "engraving/dom/harmony.h"
 #include "engraving/dom/instrument.h"
+#include "engraving/dom/jump.h"
 #include "engraving/dom/keysig.h"
+#include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/lyrics.h"
+#include "engraving/dom/marker.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/measurerepeat.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/ottava.h"
 #include "engraving/dom/part.h"
+#include "engraving/dom/playtechannotation.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/slurtie.h"
+#include "engraving/dom/spacer.h"
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftype.h"
+#include "engraving/dom/symbol.h"
 #include "engraving/dom/tapping.h"
 #include "engraving/dom/tempotext.h"
 #include "engraving/dom/tempotimeline.h"
@@ -39,7 +57,10 @@
 #include "engraving/dom/timesig.h"
 #include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/dom/trill.h"
+#include "engraving/dom/tripletfeel.h"
 #include "engraving/dom/tuplet.h"
+#include "engraving/dom/vibrato.h"
 #include "engraving/dom/volta.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
@@ -101,18 +122,134 @@ const char *staff_group(StaffGroup group) {
     return "unknown";
 }
 
-// Untranslated subtype label ("Line break", "D.C. al Fine", "8va alta", ...).
-std::string subtype(const EngravingItem *item) { return str(item->subtype_user_name().str); }
+std::string canonical_subtype(const EngravingItem *item) {
+    if (item->is_spanner_segment()) {
+        item = to_spanner_segment(item)->spanner();
+        if (!item) return {};
+    }
+    if (item->is_slur_tie()) {
+        switch (to_slur_tie(item)->style_type()) {
+            case SlurStyleType::SOLID: return "solid";
+            case SlurStyleType::DOTTED: return "dotted";
+            case SlurStyleType::DASHED: return "dashed";
+            case SlurStyleType::WIDE_DASHED: return "wide-dashed";
+            case SlurStyleType::UNDEFINED: return "undefined";
+        }
+        return {};
+    }
+    switch (item->type()) {
+        case ElementType::ACCIDENTAL: return str(SymNames::name_for_sym_id(to_accidental(item)->sym_id()));
+        case ElementType::ARPEGGIO:
+        case ElementType::CHORD_BRACKET: return str(TConv::to_xml(to_arpeggio(item)->arpeggio_type()));
+        case ElementType::ARTICULATION:
+        case ElementType::ORNAMENT: return str(SymNames::name_for_sym_id(to_articulation(item)->sym_id()));
+        case ElementType::BAR_LINE: return str(TConv::to_xml(to_bar_line(item)->bar_line_type()));
+        case ElementType::BRACKET: return str(TConv::to_xml(to_bracket(item)->bracket_type()));
+        case ElementType::BREATH: return str(SymNames::name_for_sym_id(to_breath(item)->sym_id()));
+        case ElementType::CHORDLINE: return str(TConv::to_xml(to_chord_line(item)->chord_line_type()));
+        case ElementType::CLEF: return str(TConv::to_xml(to_clef(item)->clef_type()));
+        case ElementType::DYNAMIC: return str(TConv::to_xml(to_dynamic(item)->dynamic_type()));
+        case ElementType::FERMATA: return str(SymNames::name_for_sym_id(to_fermata(item)->sym_id()));
+        case ElementType::GLISSANDO: return str(TConv::to_xml(to_glissando(item)->glissando_type()));
+        case ElementType::GRADUAL_TEMPO_CHANGE: return str(TConv::to_xml(to_gradual_tempo_change(item)->tempo_change_type()));
+        case ElementType::HAIRPIN:
+            switch (to_hairpin(item)->hairpin_type()) {
+                case HairpinType::CRESC_HAIRPIN: return "crescendo";
+                case HairpinType::DIM_HAIRPIN: return "diminuendo";
+                case HairpinType::CRESC_LINE: return "crescendo_line";
+                case HairpinType::DIM_LINE: return "diminuendo_line";
+                case HairpinType::INVALID: return "invalid";
+            }
+            return {};
+        case ElementType::HARMONY:
+            switch (to_harmony(item)->harmony_type()) {
+                case HarmonyType::STANDARD: return "standard";
+                case HarmonyType::ROMAN: return "roman";
+                case HarmonyType::NASHVILLE: return "nashville";
+            }
+            return {};
+        case ElementType::JUMP:
+            switch (to_jump(item)->jump_type()) {
+                case JumpType::DC: return "dc";
+                case JumpType::DC_AL_FINE: return "dcalfine";
+                case JumpType::DC_AL_CODA: return "dcalcoda";
+                case JumpType::DS_AL_CODA: return "dsalcoda";
+                case JumpType::DS_AL_FINE: return "dsalfine";
+                case JumpType::DS: return "ds";
+                case JumpType::DC_AL_DBLCODA: return "dcaldblcoda";
+                case JumpType::DS_AL_DBLCODA: return "dsaldblcoda";
+                case JumpType::DSS: return "dss";
+                case JumpType::DSS_AL_CODA: return "dssalcoda";
+                case JumpType::DSS_AL_DBLCODA: return "dssaldblcoda";
+                case JumpType::DSS_AL_FINE: return "dssalfine";
+                case JumpType::USER: return "user";
+            }
+            return {};
+        case ElementType::KEYSIG: {
+            const KeySig *key = to_key_sig(item);
+            if (key->is_atonal()) return "atonal";
+            if (key->is_custom()) return "custom";
+            return str(TConv::to_xml(key->key()));
+        }
+        case ElementType::LAYOUT_BREAK: return str(TConv::to_xml(to_layout_break(item)->layout_break_type()));
+        case ElementType::MARKER: return str(TConv::to_xml(to_marker(item)->marker_type()));
+        case ElementType::MEASURE_REPEAT: return std::to_string(to_measure_repeat(item)->num_measures());
+        case ElementType::NOTE: return str(TConv::to_xml(to_note(item)->head_group()));
+        case ElementType::OTTAVA: return Ottava::ottava_type_name(to_ottava(item)->ottava_type());
+        case ElementType::PLAYTECH_ANNOTATION: return str(TConv::to_xml(to_play_tech_annotation(item)->technique_type()));
+        case ElementType::SPACER:
+            switch (to_spacer(item)->spacer_type()) {
+                case SpacerType::UP: return "vspacerUp";
+                case SpacerType::DOWN: return "vspacerDown";
+                case SpacerType::FIXED: return "vspacerFixed";
+            }
+            return {};
+        case ElementType::SYMBOL:
+        case ElementType::HOOK:
+        case ElementType::NOTEHEAD:
+        case ElementType::SYSTEM_DIVIDER: return str(SymNames::name_for_sym_id(static_cast<const Symbol *>(item)->sym()));
+        case ElementType::TAPPING: return str(TConv::to_xml(to_tapping(item)->hand()));
+        case ElementType::TAPPING_TEXT: return str(TConv::to_xml(static_cast<const TappingText *>(item)->text_style_type()));
+        case ElementType::TIMESIG: {
+            const TimeSig *sig = to_time_sig(item);
+            switch (sig->time_sig_type()) {
+                case TimeSigType::NORMAL: return fraction(sig->sig());
+                case TimeSigType::FOUR_FOUR: return str(SymNames::name_for_sym_id(SymId::TIME_SIG_COMMON));
+                case TimeSigType::ALLA_BREVE: return str(SymNames::name_for_sym_id(SymId::TIME_SIG_CUT_COMMON));
+                case TimeSigType::CUT_BACH: return str(SymNames::name_for_sym_id(SymId::TIME_SIG_CUT2));
+                case TimeSigType::CUT_TRIPLE: return str(SymNames::name_for_sym_id(SymId::TIME_SIG_CUT3));
+            }
+            return {};
+        }
+        case ElementType::TREMOLO_SINGLECHORD: return str(TConv::to_xml(static_cast<const TremoloSingleChord *>(item)->tremolo_type()));
+        case ElementType::TREMOLO_TWOCHORD: return str(TConv::to_xml(static_cast<const TremoloTwoChord *>(item)->tremolo_type()));
+        case ElementType::TRILL: return str(TConv::to_xml(to_trill(item)->trill_type()));
+        case ElementType::TRIPLET_FEEL:
+            switch (to_triplet_feel(item)->get_triplet_feel_type()) {
+                case TripletFeelType::NONE: return "None";
+                case TripletFeelType::TRIPLET_8TH: return "Triplet8th";
+                case TripletFeelType::TRIPLET_16TH: return "Triplet16th";
+                case TripletFeelType::DOTTED_8TH: return "Dotted8th";
+                case TripletFeelType::DOTTED_16TH: return "Dotted16th";
+                case TripletFeelType::SCOTTISH_8TH: return "Scottish8th";
+                case TripletFeelType::SCOTTISH_16TH: return "Scottish16th";
+            }
+            return {};
+        case ElementType::VIBRATO: return str(TConv::to_xml(to_vibrato(item)->vibrato_type()));
+        default:
+            if (item->is_text_base()) return str(TConv::to_xml(to_text_base(item)->text_style_type()));
+            return {};
+    }
+}
 
 loia::JsonObject text_item(const EngravingItem *item) {
     loia::JsonObject out;
     out.set("type", str(TConv::to_xml(item->type())));
     out.set("tick", item->tick().ticks());
     out.set("track", static_cast<int>(item->track()));
-    // Dynamics omit the UI tooltip subtype label ("f (Forte)" vs "f (forte)");
-    // the dynamic field below is the stable identity.
+    // The schema stores a dynamic's subtype in its dedicated field.
     if (!item->is_dynamic()) {
-        const std::string sub = subtype(item);
+        const std::string sub = canonical_subtype(item);
         if (!sub.empty()) {
             out.set("subtype", sub);
         }
@@ -125,7 +262,7 @@ loia::JsonObject text_item(const EngravingItem *item) {
         // Quarter-note BPM rounded like test_roundtrip.py rounds <tempo> (beats per second there).
         out.set("bpm", loia::round(to_tempo_text(item)->tempo().val * 60.0 * 1e4) / 1e4);
     } else if (item->is_dynamic()) {
-        out.set("dynamic", str(TConv::to_xml(to_dynamic(item)->dynamic_type())));
+        out.set("dynamic", canonical_subtype(item));
     } else if (item->is_harmony()) {
         out.set("harmony", str(to_harmony(item)->harmony_name()));
     }
@@ -237,7 +374,7 @@ loia::JsonObject chord_rest_json(const ChordRest *cr) {
             } else if (a->text_type() != ArticulationTextType::NO_TEXT) {
                 articulations.push_back(str(TConv::to_xml(a->text_type())));
             } else {
-                articulations.push_back(str(SymNames::name_for_sym_id(static_cast<SymId>(a->subtype()))));
+                articulations.push_back(str(SymNames::name_for_sym_id(static_cast<SymId>(a->canonical_subtype()))));
             }
         }
         if (!articulations.empty()) {
@@ -247,17 +384,17 @@ loia::JsonObject chord_rest_json(const ChordRest *cr) {
         loia::JsonArray elements;
         for (const EngravingItem *e : const_cast<Chord *>(chord)->el()) {
             if (!e->generated()) {
-                elements.push_back(str(TConv::to_xml(e->type())) + ":" + subtype(e));
+                elements.push_back(str(TConv::to_xml(e->type())) + ":" + canonical_subtype(e));
             }
         }
         if (chord->arpeggio()) {
-            elements.push_back("Arpeggio:" + subtype(chord->arpeggio()));
+            elements.push_back("Arpeggio:" + canonical_subtype(chord->arpeggio()));
         }
         if (chord->tremolo_single_chord()) {
-            elements.push_back("TremoloSingleChord:" + subtype(chord->tremolo_single_chord()));
+            elements.push_back("TremoloSingleChord:" + canonical_subtype(chord->tremolo_single_chord()));
         }
         if (chord->tremolo_two_chord()) {
-            elements.push_back("TremoloTwoChord:" + subtype(chord->tremolo_two_chord()));
+            elements.push_back("TremoloTwoChord:" + canonical_subtype(chord->tremolo_two_chord()));
         }
         if (!elements.empty()) {
             out.set("elements", loia::move(elements));
@@ -285,7 +422,7 @@ loia::JsonObject spanner_json(const Spanner *sp) {
     out.set("tick2", sp->tick2().ticks());
     out.set("track", static_cast<int>(sp->track()));
     out.set("track2", static_cast<int>(sp->track2()));
-    const std::string sub = subtype(sp);
+    const std::string sub = canonical_subtype(sp);
     if (!sub.empty()) {
         out.set("subtype", sub);
     }

@@ -43,7 +43,6 @@ public:
     void set_play_play_tech_annotation(bool play) { play_play_tech_annotation_ = play; }
 
     PlayTechAnnotation *clone() const override;
-    TranslatableString subtype_user_name() const override;
 
     bool is_handbells_symbol() const;
 

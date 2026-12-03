@@ -339,12 +339,6 @@ public:
     void local_spatium_changed(double old_value, double new_value) override;
     void set_harmony(const String &s);
 
-    int subtype() const override { return static_cast<int>(harmony_type()); }
-
-    TranslatableString type_user_name() const override;
-
-    String generate_screen_reader_info() const;
-
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
     PropertyValue get_property(Pid property_id) const override;

@@ -37,7 +37,6 @@
 #include "rendering/score/chordlayout.h"
 #include "score.h"
 #include "system.h"
-#include "types/typesconv.h"
 
 using namespace mu::engraving;
 
@@ -330,12 +329,6 @@ LineSegment *Trill::create_line_segment() {
 }
 
 //---------------------------------------------------------
-//   trillTypeName
-//---------------------------------------------------------
-
-String Trill::trill_type_user_name() const { return TConv::translated_user_name(trill_type()); }
-
-//---------------------------------------------------------
 //   getProperty
 //---------------------------------------------------------
 
@@ -379,12 +372,6 @@ PropertyValue Trill::property_default(Pid property_id) const {
         default: return SLine::property_default(property_id);
     }
 }
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Trill::subtype_user_name() const { return TConv::user_name(trill_type()); }
 
 Sid Trill::default_pos_sid() const { return place_above() ? Sid::TRILL_POS_ABOVE : Sid::TRILL_POS_BELOW; }
 

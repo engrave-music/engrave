@@ -49,12 +49,6 @@ public:
 
     void set_arpeggio_type(ArpeggioType v) { arpeggio_type_ = v; }
 
-    const TranslatableString &arpeggio_type_name() const;
-
-    int subtype() const override { return int(arpeggio_type_); }
-
-    TranslatableString subtype_user_name() const override;
-
     Chord *chord() const { return (Chord *) ownership_parent(); }
 
     void reset() override;

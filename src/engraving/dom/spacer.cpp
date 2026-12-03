@@ -122,13 +122,4 @@ void Spacer::trigger_layout() const {
 
     s->set_layout(start_tick, end_tick, 0, s->nstaves() - 1, this);
 }
-
-muse::TranslatableString Spacer::subtype_user_name() const {
-    switch (spacer_type_) {
-        case SpacerType::UP: return TranslatableString("engraving/spacertype", "Staff spacer up");
-        case SpacerType::DOWN: return TranslatableString("engraving/spacertype", "Staff spacer down");
-        case SpacerType::FIXED: return TranslatableString("engraving/spacertype", "Staff spacer fixed down");
-    }
-    return TranslatableString::untranslatable("Unknown spacer");
-}
 } // namespace mu::engraving

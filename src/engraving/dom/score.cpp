@@ -99,8 +99,6 @@
 #include "tiemap.h"
 #include "timesig.h"
 #include "tuplet.h"
-#include "types/translatablestring.h"
-#include "types/typesconv.h"
 #include "utils.h"
 #include "volta.h"
 
@@ -2408,19 +2406,6 @@ void Score::set_style(const MStyle &s, const bool overlap) {
             style().set(sid, style_copy.value(sid));
         }
     }
-}
-
-TranslatableString Score::get_text_style_user_name(TextStyleType tid) const {
-    if (int(tid) >= int(TextStyleType::USER1) && int(tid) <= int(TextStyleType::USER12)) {
-        int idx = int(tid) - int(TextStyleType::USER1);
-        Sid sid[] = {Sid::USER1_NAME, Sid::USER2_NAME, Sid::USER3_NAME, Sid::USER4_NAME,  Sid::USER5_NAME,  Sid::USER6_NAME,
-                     Sid::USER7_NAME, Sid::USER8_NAME, Sid::USER9_NAME, Sid::USER10_NAME, Sid::USER11_NAME, Sid::USER12_NAME};
-        String user_name = style().style_st(sid[idx]);
-        if (!user_name.empty()) {
-            return TranslatableString::untranslatable(user_name);
-        }
-    }
-    return TConv::user_name(tid);
 }
 
 String Score::name() const { return excerpt_ ? excerpt_->name() : String(); }

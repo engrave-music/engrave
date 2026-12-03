@@ -566,16 +566,6 @@ void Hairpin::reset() {
     TextLineBase::reset();
 }
 
-muse::TranslatableString Hairpin::subtype_user_name() const {
-    switch (hairpin_type()) {
-        case HairpinType::CRESC_HAIRPIN: return TranslatableString("engraving/hairpintype", "Crescendo hairpin");
-        case HairpinType::DIM_HAIRPIN: return TranslatableString("engraving/hairpintype", "Diminuendo hairpin");
-        case HairpinType::CRESC_LINE: return TranslatableString("engraving/hairpintype", "Crescendo line");
-        case HairpinType::DIM_LINE: return TranslatableString("engraving/hairpintype", "Diminuendo line");
-        default: return TranslatableString("engraving/hairpintype", "Custom");
-    }
-}
-
 Sid Hairpin::default_pos_sid() const {
     if (is_line_type()) {
         return place_above() ? Sid::HAIRPIN_LINE_POS_ABOVE : Sid::HAIRPIN_LINE_POS_BELOW;

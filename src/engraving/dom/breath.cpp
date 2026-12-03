@@ -28,7 +28,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "system.h"
-#include "types/symnames.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -87,6 +86,4 @@ PropertyValue Breath::property_default(Pid id) const {
         default: return EngravingItem::property_default(id);
     }
 }
-
-muse::TranslatableString Breath::subtype_user_name() const { return SymNames::user_name_for_sym_id(sym_id()); }
 } // namespace mu::engraving

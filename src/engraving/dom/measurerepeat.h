@@ -63,10 +63,6 @@ public:
     bool set_property(Pid, const PropertyValue &) override;
     PropertyValue get_property(Pid) const override;
 
-    int subtype() const override { return num_measures_; }
-
-    muse::TranslatableString subtype_user_name() const override;
-
     bool place_multiple() const override { return num_measures() == 1; } // prevent overlapping additions with range selection
 
     RectF number_rect() const override;

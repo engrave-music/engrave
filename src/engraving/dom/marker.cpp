@@ -28,7 +28,6 @@
 #include "log.h"
 #include "measure.h"
 #include "score.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -81,8 +80,6 @@ void Marker::set_marker_type(MarkerType t) {
         }
     }
 }
-
-String Marker::marker_type_user_name() const { return TConv::translated_user_name(marker_type_); }
 
 PropertyValue Marker::get_property(Pid property_id) const {
     switch (property_id) {
@@ -143,6 +140,4 @@ String Marker::symbol_string() const {
 
     return String();
 }
-
-muse::TranslatableString Marker::subtype_user_name() const { return TConv::user_name(marker_type_); }
 } // namespace mu::engraving

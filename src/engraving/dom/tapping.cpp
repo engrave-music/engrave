@@ -28,7 +28,6 @@
 #include "stafftype.h"
 #include "style/style.h"
 #include "text.h"
-#include "types/typesconv.h"
 
 namespace mu::engraving {
 Tapping::Tapping(DummyParentOr<ChordRest> parent) : Articulation(parent, ElementType::TAPPING) {}
@@ -60,14 +59,6 @@ void Tapping::style_changed() {
 }
 
 double Tapping::mag() const { return ldata()->mag() * Articulation::mag(); }
-
-int Tapping::subtype() const { return static_cast<int>(hand_); }
-
-TranslatableString Tapping::type_user_name() const { return EngravingItem::type_user_name(); }
-
-TranslatableString Tapping::subtype_user_name() const {
-    return hand_ == TappingHand::LEFT ? TranslatableString("engraving", "Left-hand") : TranslatableString("engraving", "Right-hand");
-}
 
 TappingHalfSlur::TappingHalfSlur(EngravingItem *parent) : Slur(parent, ElementType::TAPPING_HALF_SLUR) {}
 

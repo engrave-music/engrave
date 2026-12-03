@@ -286,7 +286,7 @@
   {
    "elements": [
     {
-     "subtype": "Fine",
+     "subtype": "fine",
      "text": "Fine",
      "tick": 1920,
      "track": 0,
@@ -302,7 +302,7 @@
   {
    "elements": [
     {
-     "subtype": "Da Capo al Fine",
+     "subtype": "dcalfine",
      "text": "D.C. al Fine",
      "tick": 3360,
      "track": 0,
@@ -371,25 +371,25 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 3360,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Double barline",
+   "subtype": "double",
    "tick": 3360,
    "track": 4,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 4800,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Final barline",
+   "subtype": "end",
    "tick": 4800,
    "track": 4,
    "type": "BarLine"
@@ -451,7 +451,7 @@
   {
    "anchor": 0,
    "beginText": "<sym>ottava</sym>",
-   "subtype": "8va alta",
+   "subtype": "8va",
    "tick": 1920,
    "tick2": 3360,
    "track": 0,

@@ -251,9 +251,6 @@ public:
     static String un_escape(String s);
     static String escape(String s);
 
-    int subtype() const override;
-    TranslatableString subtype_user_name() const override;
-
     std::vector<TextFragment> fragment_list() const; // for MusicXML formatted export
 
     muse::draw::Font font() const;

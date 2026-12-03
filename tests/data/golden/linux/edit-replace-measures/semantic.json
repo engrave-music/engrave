@@ -2,7 +2,7 @@
  "annotations": [
   {
    "bpm": 100,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 100",
    "tick": 0,
    "track": 0,
@@ -453,19 +453,19 @@
  "schema": 1,
  "segmentElements": [
   {
-   "subtype": "Single barline",
+   "subtype": "normal",
    "tick": 3840,
    "track": 0,
    "type": "BarLine"
   },
   {
-   "subtype": "Single barline",
+   "subtype": "normal",
    "tick": 3840,
    "track": 4,
    "type": "BarLine"
   },
   {
-   "subtype": "Single barline",
+   "subtype": "normal",
    "tick": 3840,
    "track": 8,
    "type": "BarLine"

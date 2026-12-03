@@ -22,7 +22,6 @@
 
 #include "arpeggio.h"
 
-#include "../types/typesconv.h"
 #include "accidental.h"
 #include "chord.h"
 #include "log.h"
@@ -70,8 +69,6 @@ Arpeggio::~Arpeggio() {
         }
     }
 }
-
-const muse::TranslatableString &Arpeggio::arpeggio_type_name() const { return TConv::user_name(arpeggio_type_); }
 
 void Arpeggio::find_and_attach_to_chords() {
     const track_idx_t strack = track();
@@ -263,9 +260,3 @@ engraving::PropertyValue Arpeggio::property_default(Pid property_id) const {
     }
     return EngravingItem::property_default(property_id);
 }
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Arpeggio::subtype_user_name() const { return arpeggio_type_name(); }

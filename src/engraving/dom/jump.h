@@ -45,13 +45,8 @@ public:
 
     void set_jump_type(JumpType t);
     JumpType jump_type() const;
-    String jump_type_user_name() const;
 
     Jump *clone() const override { return new Jump(*this); }
-
-    int subtype() const override { return int(jump_type()); }
-
-    TranslatableString subtype_user_name() const override;
 
     Measure *measure() const { return to_measure(ownership_parent()); }
 

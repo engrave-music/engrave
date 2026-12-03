@@ -415,8 +415,6 @@ public:
 
     void set_style(const MStyle &s, const bool overlap = false);
 
-    TranslatableString get_text_style_user_name(TextStyleType tid) const;
-
     // These position are in ticks and not uticks
     Fraction loop_in_tick() const { return loop_boundary_tick(LoopBoundaryType::LOOP_IN); }
 

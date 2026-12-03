@@ -38,8 +38,6 @@
 #include "style/style.h"
 #include "system.h"
 #include "types/symnames.h"
-#include "types/translatablestring.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -102,11 +100,7 @@ void Articulation::set_visible(bool f) {
     EngravingItem::set_visible(f);
 }
 
-//---------------------------------------------------------
-//   subtype
-//---------------------------------------------------------
-
-int Articulation::subtype() const {
+int Articulation::canonical_subtype() const {
     if (text_type_ != ArticulationTextType::NO_TEXT) {
         return int(text_type_);
     }
@@ -146,30 +140,6 @@ void Articulation::set_up(bool val) {
     }
 
     ldata->sym_id = placed_sym;
-}
-
-//---------------------------------------------------------
-//   typeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Articulation::type_user_name() const {
-    if (text_type_ != ArticulationTextType::NO_TEXT) {
-        return TranslatableString("engraving", "Articulation text");
-    }
-
-    return TranslatableString("engraving", "Articulation");
-}
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Articulation::subtype_user_name() const {
-    if (text_type_ != ArticulationTextType::NO_TEXT) {
-        return TConv::user_name(text_type_);
-    }
-
-    return SymNames::user_name_for_sym_id(sym_id());
 }
 
 //---------------------------------------------------------
@@ -545,7 +515,7 @@ bool Articulation::is_basic_articulation() const {
                                                     SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW,
                                                     SymId::ARTIC_STRESS_ABOVE,
                                                     SymId::ARTIC_STRESS_BELOW};
-    SymId sym_id = static_cast<SymId>(subtype());
+    SymId sym_id = static_cast<SymId>(canonical_subtype());
     return articulations.find(sym_id) != articulations.end();
 }
 

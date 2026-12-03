@@ -2,7 +2,7 @@
  "annotations": [
   {
    "bpm": 120,
-   "subtype": "Tempo",
+   "subtype": "tempo",
    "text": " = 120",
    "tick": 0,
    "track": 0,
@@ -112,7 +112,7 @@
      "dots": 1,
      "duration": "half",
      "elements": [
-      "Arpeggio:Arpeggio"
+      "Arpeggio:0"
      ],
      "grace": "none",
      "kind": "chord",
@@ -242,7 +242,7 @@
      "dots": 1,
      "duration": "half",
      "elements": [
-      "Arpeggio:Arpeggio"
+      "Arpeggio:0"
      ],
      "grace": "none",
      "kind": "chord",
@@ -287,7 +287,7 @@
     {
      "duration": "quarter",
      "elements": [
-      "Arpeggio:Up arpeggio"
+      "Arpeggio:1"
      ],
      "grace": "none",
      "kind": "chord",

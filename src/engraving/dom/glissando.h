@@ -99,8 +99,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    TranslatableString subtype_user_name() const override;
-
     static bool pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offsets);
 
 protected:

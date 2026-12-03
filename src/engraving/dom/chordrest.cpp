@@ -57,9 +57,7 @@
 #include "stafftype.h"
 #include "system.h"
 #include "tabdurationsymbol.h"
-#include "translation.h"
 #include "tuplet.h"
-#include "types/typesconv.h"
 #include "utils.h"
 #include "volta.h"
 
@@ -151,40 +149,6 @@ void ChordRest::set_duration_type(const Fraction &ticks) {
 void ChordRest::set_duration_type(TDuration v) {
     duration_type_ = v;
     cross_measure_ = CrossMeasure::UNKNOWN;
-}
-
-String ChordRest::duration_user_name() const {
-    String tuplet_type;
-    if (tuplet()) {
-        switch (tuplet()->ratio().numerator()) {
-            case 2: tuplet_type = muse::mtrc("engraving", "Duplet"); break;
-            case 3: tuplet_type = muse::mtrc("engraving", "Triplet"); break;
-            case 4: tuplet_type = muse::mtrc("engraving", "Quadruplet"); break;
-            case 5: tuplet_type = muse::mtrc("engraving", "Quintuplet"); break;
-            case 6: tuplet_type = muse::mtrc("engraving", "Sextuplet"); break;
-            case 7: tuplet_type = muse::mtrc("engraving", "Septuplet"); break;
-            case 8: tuplet_type = muse::mtrc("engraving", "Octuplet"); break;
-            case 9: tuplet_type = muse::mtrc("engraving", "Nonuplet"); break;
-            default:
-                //: %1 is tuplet ratio numerator (i.e. the number of notes in the tuplet)
-                tuplet_type = muse::mtrc("engraving", "%1 note tuplet").arg(tuplet()->ratio().numerator());
-        }
-    }
-    String dot_string;
-    if (!tuplet_type.is_empty()) {
-        dot_string += u' ';
-    }
-
-    switch (dots()) {
-        case 1: dot_string += muse::mtrc("engraving", "Dotted %1").arg(TConv::translated_user_name(duration_type().type())); break;
-        case 2: dot_string += muse::mtrc("engraving", "Double dotted %1").arg(TConv::translated_user_name(duration_type().type())); break;
-        case 3: dot_string += muse::mtrc("engraving", "Triple dotted %1").arg(TConv::translated_user_name(duration_type().type())); break;
-        case 4:
-            dot_string += muse::mtrc("engraving", "Quadruple dotted %1").arg(TConv::translated_user_name(duration_type().type()));
-            break;
-        default: dot_string += TConv::translated_user_name(duration_type().type());
-    }
-    return String(u"%1%2").arg(tuplet_type, dot_string);
 }
 
 void ChordRest::add(EngravingItem *e) {

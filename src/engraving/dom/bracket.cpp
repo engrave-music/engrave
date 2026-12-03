@@ -30,7 +30,6 @@
 #include "staff.h"
 #include "system.h"
 #include "text.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -135,12 +134,6 @@ PropertyValue Bracket::property_default(Pid id) const {
     }
     return v;
 }
-
-//---------------------------------------------------------
-//   subtypeUserName
-//---------------------------------------------------------
-
-muse::TranslatableString Bracket::subtype_user_name() const { return TConv::user_name(bracket_type()); }
 
 //---------------------------------------------------------
 //   undoChangeProperty

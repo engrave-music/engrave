@@ -70,8 +70,6 @@
 #include "stafftype.h"
 #include "stringdata.h"
 #include "tie.h"
-#include "translation.h"
-#include "types/typesconv.h"
 #include "utils.h"
 #include "volta.h"
 
@@ -784,40 +782,6 @@ void Note::set_tpc(int v) {
 }
 
 int Note::tpc() const { return tpc_[concert_pitch_idx()]; }
-
-String Note::tpc_user_name(const bool explicit_accidental, bool full) const {
-    String pitch_name = engraving::tpc_user_name(tpc(), epitch() + ottave_capo_fret(), explicit_accidental, full);
-
-    pitch_name = muse::mtrc("global/pitchName", pitch_name);
-
-    if (fixed() && head_group() == NoteHeadGroup::HEAD_SLASH) {
-        // see Note::accessibleInfo(), but we return what we have
-        return pitch_name;
-    }
-    if (staff()->is_drum_staff(tick()) && origin_part()->instrument(tick())->drumset()) {
-        // see Note::accessibleInfo(), but we return what we have
-        return pitch_name;
-    }
-    if (staff()->is_tab_staff(tick())) {
-        // no further translation
-        return pitch_name;
-    }
-
-    String pitch_offset;
-    if (tuning() != 0) {
-        static constexpr size_t buffer_size = 50;
-        char buffer[buffer_size];
-        snprintf(buffer, buffer_size, "%+.3f", tuning());
-        pitch_offset = String::from_ascii(buffer);
-    }
-
-    if (!concert_pitch() && transposition()) {
-        String sounding_pitch = engraving::tpc_user_name(tpc1(), ppitch(), explicit_accidental);
-        sounding_pitch = muse::mtrc("global/pitchName", sounding_pitch);
-        return muse::mtrc("engraving", "%1 (sounding as %2%3)").arg(pitch_name, sounding_pitch, pitch_offset);
-    }
-    return pitch_name + pitch_offset;
-}
 
 //    return transposed tpc
 //    If in concertPitch mode return tpc for transposed view
@@ -1566,20 +1530,6 @@ void Note::update_accidental(AccidentalState *as) {
 
 NoteType Note::note_type() const { return chord()->note_type(); }
 
-String Note::note_type_user_name() const {
-    switch (note_type()) {
-        case NoteType::ACCIACCATURA: return muse::mtrc("engraving", "Acciaccatura");
-        case NoteType::APPOGGIATURA: return muse::mtrc("engraving", "Appoggiatura");
-        case NoteType::GRACE8_AFTER:
-        case NoteType::GRACE16_AFTER:
-        case NoteType::GRACE32_AFTER: return muse::mtrc("engraving", "Grace note after");
-        case NoteType::GRACE4:
-        case NoteType::GRACE16:
-        case NoteType::GRACE32: return muse::mtrc("engraving", "Grace note before");
-        default: return muse::mtrc("engraving", "Note");
-    }
-}
-
 void Note::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 
@@ -2179,8 +2129,6 @@ NoteVal Note::note_val() const {
 
     return nval;
 }
-
-TranslatableString Note::subtype_user_name() const { return TConv::user_name(head_group_); }
 
 Note *Note::last_tied_note(bool ignore_playback) const {
     std::vector<const Note *> notes;

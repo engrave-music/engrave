@@ -60,10 +60,6 @@ public:
 
     ChordRest *chord_rest() const { return to_chord_rest(ownership_parent()); }
 
-    int subtype() const override { return verse_; }
-
-    TranslatableString subtype_user_name() const override;
-
     void set_verse(int n) { verse_ = n; }
 
     int verse() const { return verse_; }

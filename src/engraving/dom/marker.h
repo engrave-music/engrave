@@ -41,8 +41,6 @@ public:
 
     MarkerType marker_type() const { return marker_type_; }
 
-    String marker_type_user_name() const;
-
     inline bool is_segno() const { return marker_type_ == MarkerType::SEGNO || marker_type_ == MarkerType::VARSEGNO; }
 
     inline bool is_coda() const {
@@ -57,10 +55,6 @@ public:
     inline bool is_right_marker() const { return muse::contains(Marker::right_markers, marker_type_); }
 
     Marker *clone() const override { return new Marker(*this); }
-
-    int subtype() const override { return int(marker_type_); }
-
-    TranslatableString subtype_user_name() const override;
 
     Measure *measure() const { return (Measure *) ownership_parent(); }
 

@@ -23,17 +23,13 @@
 
 #include "symid.h"
 #include "types/string.h"
-#include "types/translatablestring.h"
 
 namespace mu::engraving {
 struct SymNames {
     static muse::AsciiStringView name_for_sym_id(SymId id);
-    static const muse::TranslatableString &user_name_for_sym_id(SymId id);
-    static muse::String translated_user_name_for_sym_id(SymId id);
 
     static SymId sym_id_by_name(const muse::AsciiStringView &name, SymId def = SymId::NO_SYM);
     static SymId sym_id_by_name(const muse::String &name, SymId def = SymId::NO_SYM);
     static SymId sym_id_by_old_name(const muse::AsciiStringView &old_name);
-    static SymId sym_id_by_user_name(const muse::String &user_name);
 };
 } // namespace mu::engraving

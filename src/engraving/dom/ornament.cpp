@@ -91,14 +91,6 @@ void Ornament::remove(EngravingItem *e) {
     }
 }
 
-muse::TranslatableString Ornament::type_user_name() const {
-    if (text_type() != ArticulationTextType::NO_TEXT) {
-        return TranslatableString("engraving", "Ornament text");
-    }
-
-    return TranslatableString("engraving", "Ornament");
-}
-
 void Ornament::set_track(track_idx_t val) {
     for (Note *note : notes_above_and_below_) {
         if (note) {
