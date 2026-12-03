@@ -1,0 +1,85 @@
+# engrave
+
+Independent, native, headless C++23 music engraving, rendering, and audio
+playback engine library (`github.com/engrave-music/engrave`), originally forked
+from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
+
+## One-Engine Charter & Modernization Scope
+
+- **Fully independent engine — zero upstream cherry-pickability constraint**:
+  Do not preserve MuseScore file layouts, class hierarchies, container types,
+  UTF-16 strings, or desktop abstractions for merge/cherry-pick ease. Upstream
+  MuseScore is only a historical origin and occasional spec/behavior reference
+  to re-implement idiomatically in our architecture. Never bulk-merge frozen
+  `upstream/*` branches and never force-push `main`.
+- **One owned codebase (no "old vs. modern" split)**: `engrave/`, `src/`, and
+  `muse/` are all first-class owned code. Fix, simplify, replace, or delete
+  legacy code directly in place instead of building adapter layers around it.
+- **What to keep**: All supported input/export formats (`.mscz`/`.mscx`
+  4.6–5.0, MusicXML, MIDI, MNX, Guitar Pro/PowerTab, PDF/PNG/SVG,
+  WAV/FLAC/Opus/MP3), all music-notation domains, and clean MuseScore 4.6–5.0
+  score interoperability.
+- **What to aggressively trim and modernize**:
+  - Strip desktop, GUI, and interactive leftovers (`UndoStack`/`UndoCommand`,
+    interactive cursor/selection/palette, accessibility, messageboxes, UI-only
+    properties, dead compat/DI layers).
+  - Dissolve `muse/framework/global` shims into `@loia`, retire UTF-16
+    `muse::String`/`ByteArray` and `std::` containers (`std::vector`,
+    `std::string`, `std::shared_ptr`, node-based maps/sets) in favor of UTF-8
+    `@loia` everywhere (isolating UTF-16 strictly at Win32 OS and XML/legacy
+    importer ingress seams).
+  - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
+    `src/`.
+  - Incrementally replace `src/engraving/dom` and `rendering`
+    `EngravingObject`/`EngravingItem` virtual hierarchies and pointer-chasing
+    graphs with typed pools/handles and data-oriented passes (following the
+    flat `TrackEvents` playback architecture in [docs/playback.md](docs/playback.md)).
+
+## Build, Toolchain & Validation
+
+- **Toolchain**: Bazel + hermetic `xclang` (Clang 23 + bundled `libc++` +
+  `compiler-rt` + `lld`, C++23) targeting the MSVC ABI on Windows
+  (`x86_64-pc-windows-msvc`) and glibc on Linux (`x86_64-unknown-linux-gnu`).
+  Neither MSVC STL nor GCC `libstdc++` is used anywhere — never analyze, probe,
+  or compile-check against host MSVC STL or `libstdc++` headers. Validate on
+  both native Windows and native Linux; never use WSL.
+- **Tiered parity & gates**:
+  - **Pure structural/container/ownership refactors**: Must preserve all 251
+    golden artifacts identically (`tests/gate.py` — `--quick` per step, full
+    gate at milestones; plus `tests/integration/test_playback_dod.py` 4-dump
+    identity harness for playback changes).
+  - **Intentional trims, simplifications, or bugfixes**: May update goldens
+    (`tests/data/golden` + `tests/data/golden/allow.json`) when musical
+    fidelity, audio quality, and MuseScore 4.6–5.0 interop are verified and the
+    delta is justified.
+- **Formatting & linting**: Keep owned C++ files formatted (`tools/format.py`)
+  and clang-tidy clean (`tools/lint.py`). Keep public `engrave/include/engrave/`
+  headers free of internal engine, JSON, or third-party container leaks.
+
+## Engineering Discipline
+
+- **`loia` contracts**: Types stored in `loia::` sum types and containers must
+  have `noexcept` destructors and `noexcept` move operations; binary `==`/`<`,
+  custom comparators, key-equality predicates, and hashers (including lambdas)
+  invoked by `loia::` containers or algorithms must be `noexcept`. See
+  [docs/code-style-guide.md](docs/code-style-guide.md) and `docs/contracts.md`
+  in `engrave-music/loia`.
+- **Evidence**: State which claims are source-reviewed, compiled, or executed;
+  never conflate them.
+- **No tautologies**: Comments explain _why_ or invariants, never restate code
+  or identifiers; tests check against independent expectations.
+- **Documentation freshness**: Update docs in the same milestone as behavior or
+  architecture changes.
+- **Multi-worker & workspace hygiene**: Edit only assigned files, never revert
+  other workers' changes, keep temporary worktrees under ignored `.worktrees/`,
+  and place run outputs under ignored `notes/runs/`.
+
+## Documentation Map
+
+- Code style & modernization rules: [docs/code-style-guide.md](docs/code-style-guide.md)
+- Offline audio & flat MPE playback: [docs/playback.md](docs/playback.md)
+- Playback identity & perf harness: [docs/playback-harness.md](docs/playback-harness.md)
+- MNX model & schema departures: [docs/mnx.md](docs/mnx.md)
+- Bounded MuseScore 4.70 writer: [docs/write470.md](docs/write470.md)
+- Runtime asset manifest: [docs/assets.md](docs/assets.md)
+- Build, testing & CI overview: [README.md](README.md)

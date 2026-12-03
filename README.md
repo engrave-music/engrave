@@ -38,9 +38,9 @@ The library serves as the core engraving and playback engine for the [`engrave-m
 
 ## Relationship to MuseScore
 
-`engrave` is a hard fork of MuseScore core (derived from upstream MuseScore 5.0 development).
+`engrave` is an independent headless engraving and playback engine originally forked from MuseScore core (derived from MuseScore 5.0 development).
 
-- **Upstream Base**: Based on upstream MuseScore commit `32f0a26e5b`, with the MuseScore framework (commit `da3885cb`) absorbed into `muse/`. Development moves forward independently; upstream fixes arrive only by cherry-pick.
+- **Historical Origin**: Forked from upstream MuseScore commit `32f0a26e5b`, with the MuseScore framework (commit `da3885cb`) absorbed into `muse/`. `engrave` now evolves independently with no upstream code-compatibility or cherry-pickability constraint, while preserving MuseScore 4.6–5.0 `.mscz`/`.mscx` file interoperability.
 - The library omits the desktop interface, interactive widgets, and cloud services.
 - **Attribution & Disclaimer**: `engrave` acknowledges original copyright and contributions from MuseScore Limited and the MuseScore community. It is an independent library project and is not affiliated with, endorsed by, or maintained by MuseScore or Muse Group.
 

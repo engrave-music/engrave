@@ -38,9 +38,9 @@
 
 ## 与 MuseScore 的关系
 
-`engrave` 是 MuseScore 核心的硬分叉（源自上游 MuseScore 5.0 开发分支）。
+`engrave` 是一个独立的无头制谱与回放引擎，最初从 MuseScore 核心分叉而来（源自 MuseScore 5.0 开发分支）。
 
-- **上游基准**：基于上游 MuseScore 提交 `32f0a26e5b`，并将 MuseScore 框架（提交 `da3885cb`）吸收至 `muse/` 目录。后续开发独立演进，上游修复仅通过 cherry-pick 引入。
+- **历史渊源**：最初基于上游 MuseScore 提交 `32f0a26e5b`，并将 MuseScore 框架（提交 `da3885cb`）吸收至 `muse/` 目录。`engrave` 现已完全独立演进，不再维持上游代码兼容性或 cherry-pick 约束，同时保持与 MuseScore 4.6–5.0 `.mscz`/`.mscx` 文件的互操作性。
 - 本库移除了桌面界面、交互式控件与云服务。
 - **署名与免责声明**：`engrave` 致谢 MuseScore Limited 与 MuseScore 社区的原始版权与贡献。本项目为独立引擎库项目，与 MuseScore 或 Muse Group 无隶属关系，亦未获其背书或维护。
 
