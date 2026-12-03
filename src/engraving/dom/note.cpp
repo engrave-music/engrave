@@ -2567,4 +2567,4 @@ const std::vector<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
 }
 } // namespace mu::engraving
 
-bool Note::collect_for_drawing() const { return display_visible() || score()->is_show_invisible(); }
+bool Note::collect_for_drawing() const { return display_visible(); }

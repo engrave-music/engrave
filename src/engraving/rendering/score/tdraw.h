@@ -37,7 +37,6 @@ struct Bend;
 struct Bracket;
 struct Breath;
 
-struct Chord;
 struct ChordBracket;
 struct ChordLine;
 struct Clef;
@@ -54,14 +53,10 @@ struct FiguredBass;
 struct Fingering;
 struct FretDiagram;
 
-struct Glissando;
 struct GlissandoSegment;
-struct GraceNotesGroup;
 struct GradualTempoChangeSegment;
-struct GradualTempoChange;
 
 struct HairpinSegment;
-struct Hairpin;
 struct HammerOnPullOffSegment;
 struct HammerOnPullOffText;
 struct HarpPedalDiagram;
@@ -78,19 +73,13 @@ struct Jump;
 
 struct KeySig;
 
-struct LaissezVib;
 struct LedgerLine;
-struct LetRing;
 struct LetRingSegment;
-struct LineSegment;
 struct Lyrics;
-struct LyricsLine;
 struct LyricsLineSegment;
 
 struct Marker;
-struct MeasureBase;
 struct MeasureNumber;
-struct MeasureNumberBase;
 struct MeasureRepeat;
 struct MMRest;
 struct MMRestRange;
@@ -101,13 +90,10 @@ struct NoteLineSegment;
 
 struct Ornament;
 
-struct Ottava;
 struct OttavaSegment;
 
-struct PalmMute;
 struct PalmMuteSegment;
 struct Parenthesis;
-struct Pedal;
 struct PedalSegment;
 struct PickScrapeSegment;
 struct PlayCountText;
@@ -117,9 +103,6 @@ struct RasgueadoSegment;
 struct RehearsalMark;
 struct Rest;
 
-struct SLine;
-struct Slur;
-struct SpannerSegment;
 struct StaffLines;
 struct StaffText;
 struct StaveSharingLabel;
@@ -128,7 +111,6 @@ struct StemSlash;
 struct Sticking;
 struct StringTunings;
 
-struct BSymbol;
 struct Symbol;
 struct FSymbol;
 
@@ -142,32 +124,20 @@ struct TextBase;
 struct TextBlock;
 struct TextFragment;
 struct Text;
-struct TextLine;
 struct TextLineSegment;
-struct TextLineBase;
 struct TextLineBaseSegment;
-struct Tie;
 struct TimeSig;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 struct TremoloBar;
 struct TrillSegment;
 struct TripletFeel;
-struct Trill;
 struct Tuplet;
 
 struct VibratoSegment;
-struct Vibrato;
-struct Volta;
 struct VoltaSegment;
 
 struct WhammyBarSegment;
-
-// dev
-struct System;
-struct Measure;
-struct Segment;
-struct Chord;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {

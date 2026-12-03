@@ -22,18 +22,9 @@
 
 #include "soundflag.h"
 
-#include <climits>
-
-#include "linkedobjects.h"
-#include "mscore.h"
-#include "score.h"
-
 using namespace mu::engraving;
 
-SoundFlag::SoundFlag(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::SOUND_FLAG, parent) {
-    //! draw on top of all elements
-    set_z(INT_MAX);
-}
+SoundFlag::SoundFlag(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::SOUND_FLAG, parent) {}
 
 SoundFlag *SoundFlag::clone() const { return new SoundFlag(*this); }
 
@@ -85,14 +76,3 @@ void mu::engraving::SoundFlag::set_play(bool play) { play_ = play; }
 bool SoundFlag::apply_to_all_staves() const { return apply_to_all_staves_; }
 
 void SoundFlag::set_apply_to_all_staves(bool apply) { apply_to_all_staves_ = apply; }
-
-void SoundFlag::clear() {
-    if (sound_presets_.empty() && playing_technique_.empty()) {
-        return;
-    }
-
-    sound_presets_.clear();
-    playing_technique_.clear();
-
-    trigger_layout();
-}

@@ -277,12 +277,20 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
         EngravingItem::manage_exclusion_from_parts(exclude);
     } else {
         Measure *measure = find_measure();
-        EngravingItem *next_el = measure && rtick() == measure->ticks() ? measure->next() : nullptr;
-        if (!next_el) {
-            next_el = segment();
+        // undo_change_clef finds the destination through the measure at the anchor's tick. A clef closing a
+        // measure shares its tick with the following measure, so that measure anchors it; the last measure has
+        // no successor, and there only the segment keeps the clef from being moved one measure back. Every
+        // other clef anchors itself: a non-clef anchor at a measure start means "before this element" and
+        // lands on whatever clef already closes the previous measure.
+        EngravingItem *anchor = this;
+        if (measure && rtick() == measure->ticks()) {
+            anchor = measure->next();
+            if (!anchor) {
+                anchor = segment();
+            }
         }
         Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
-        EditClef::undo_change_clef(tx, score(), staff(), next_el, clef_type(), false, this);
+        EditClef::undo_change_clef(tx, score(), staff(), anchor, clef_type(), false, this);
     }
 }
 

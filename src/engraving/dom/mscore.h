@@ -55,8 +55,6 @@ static constexpr double ppi = 72.0;  // typographical points per inch
 static constexpr double dpi = 1200;
 static constexpr double dpmm = ::mu::engraving::dpi / ::mu::engraving::inch;
 
-static constexpr double ui_icons_default_font_size = 12.0;
-
 static constexpr int max_staves = 4;
 
 static constexpr int invalid_string_index = -1; // no ordinal for a physical string (0 = topmost in instrument)

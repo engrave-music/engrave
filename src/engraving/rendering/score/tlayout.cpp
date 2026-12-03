@@ -98,7 +98,6 @@
 #include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/slur.h"
-#include "dom/soundflag.h"
 #include "dom/spacer.h"
 #include "dom/staff.h"
 #include "dom/stafflines.h"
@@ -325,9 +324,7 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_staff_type_change(item_cast<const StaffTypeChange *>(item), static_cast<StaffTypeChange::LayoutData *>(ldata),
                                      ctx.conf());
             break;
-        case ElementType::SOUND_FLAG:
-            layout_sound_flag(item_cast<const SoundFlag *>(item), static_cast<SoundFlag::LayoutData *>(ldata));
-            break;
+        case ElementType::SOUND_FLAG: break;
         case ElementType::STEM: layout_stem(item_cast<const Stem *>(item), static_cast<Stem::LayoutData *>(ldata), ctx.conf()); break;
         case ElementType::STEM_SLASH:
             layout_stem_slash(item_cast<const StemSlash *>(item), static_cast<StemSlash::LayoutData *>(ldata), ctx.conf());
@@ -4669,10 +4666,6 @@ void TLayout::layout_staff_text(const StaffText *item, StaffText::LayoutData *ld
     }
 
     Autoplace::autoplace_segment_element(item, ldata);
-
-    if (SoundFlag *flag = item->sound_flag()) {
-        layout_sound_flag(flag, flag->mutldata());
-    }
 }
 
 void TLayout::layout_stave_sharing_label(const StaveSharingLabel *item, TextBase::LayoutData *ldata) {
@@ -4903,34 +4896,6 @@ void TLayout::layout_string_tunings(StringTunings *item, LayoutContext &ctx) {
     item->move(PointF(-parent_segment->x() + item->spatium(), 0.0));
 
     Autoplace::autoplace_segment_element(item, item->mutldata());
-}
-
-void TLayout::layout_sound_flag(const SoundFlag *item, SoundFlag::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-
-    const Score *score = item->score();
-    if (score && !score->show_sound_flags()) {
-        return;
-    }
-
-    const EngravingItem *parent = item->ownership_parent_item();
-    if (!parent) {
-        return;
-    }
-
-    double spatium = item->spatium();
-    double icon_height = spatium * 3.0;
-
-    RectF parent_bbox = parent->ldata()->bbox();
-    RectF icon_b_box = RectF(parent_bbox.x(), parent_bbox.y(), icon_height, icon_height);
-
-    icon_b_box.move_center(parent_bbox.center());
-
-    // <icon><space><text>
-    double space = spatium / 2.0;
-    icon_b_box.set_x(parent_bbox.x() - icon_b_box.width() - space);
-
-    ldata->set_bbox(icon_b_box);
 }
 
 void TLayout::layout_symbol(const Symbol *item, Symbol::LayoutData *ldata, const LayoutContext &ctx) {

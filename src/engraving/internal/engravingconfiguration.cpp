@@ -33,20 +33,11 @@ using namespace mu::engraving;
 
 EngravingConfiguration::EngravingConfiguration() = default;
 
-void EngravingConfiguration::init() {
-    default_style_file_path_ = muse::io::PathT();
-    part_style_file_path_ = muse::io::PathT();
-    dynamics_apply_to_all_voices_ = true;
-    auto_update_fretboard_diagrams_ = true;
-}
+void EngravingConfiguration::init() {}
 
-muse::io::PathT EngravingConfiguration::default_style_file_path() const { return default_style_file_path_; }
+muse::io::PathT EngravingConfiguration::default_style_file_path() const { return muse::io::PathT(); }
 
-void EngravingConfiguration::set_default_style_file_path(const muse::io::PathT &path) { default_style_file_path_ = path; }
-
-muse::io::PathT EngravingConfiguration::part_style_file_path() const { return part_style_file_path_; }
-
-void EngravingConfiguration::set_part_style_file_path(const muse::io::PathT &path) { part_style_file_path_ = path; }
+muse::io::PathT EngravingConfiguration::part_style_file_path() const { return muse::io::PathT(); }
 
 static bool default_page_size_is_letter() {
     // try PAPERSIZE environment variable
@@ -68,13 +59,9 @@ Color EngravingConfiguration::default_color() const { return Color::black; }
 
 Color EngravingConfiguration::note_background_color() const { return Color::white; }
 
-bool EngravingConfiguration::dynamics_apply_to_all_voices() const { return dynamics_apply_to_all_voices_; }
+bool EngravingConfiguration::dynamics_apply_to_all_voices() const { return true; }
 
-void EngravingConfiguration::set_dynamics_apply_to_all_voices(bool v) { dynamics_apply_to_all_voices_ = v; }
-
-bool EngravingConfiguration::auto_update_fretboard_diagrams() const { return auto_update_fretboard_diagrams_; }
-
-void EngravingConfiguration::set_auto_update_fretboard_diagrams(bool v) { auto_update_fretboard_diagrams_ = v; }
+bool EngravingConfiguration::auto_update_fretboard_diagrams() const { return true; }
 
 bool EngravingConfiguration::allow_reading_images_from_outside_mscz() const { return read_external_images; }
 
@@ -89,12 +76,8 @@ void EngravingConfiguration::set_guitar_pro_multivoice_enabled(bool multi_voice)
 
 bool EngravingConfiguration::guitar_pro_multivoice_enabled() const { return multi_voice_; }
 
-bool EngravingConfiguration::min_distance_for_partial_skyline_calculated() const { return guitar_pro_import_experimental(); }
-
 bool EngravingConfiguration::specific_slurs_layout_workaround() const { return guitar_pro_import_experimental(); }
 
 bool EngravingConfiguration::prefer_same_string_for_transpose() const { return false; }
-
-void EngravingConfiguration::set_prefer_same_string_for_transpose(bool /*preferSameString*/) {}
 
 bool EngravingConfiguration::keep_dead_notes_unchanged_on_transpose() const { return false; }

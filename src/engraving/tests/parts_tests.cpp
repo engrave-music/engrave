@@ -28,6 +28,7 @@
 #include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
+#include "engraving/dom/clef.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/engravingitem.h"
@@ -611,6 +612,97 @@ TEST_F(EngravingPartsTests, partExclusion) {
 
     // Not applicable anymore because creating new elements creates new EIDs too
     //EXPECT_TRUE(ScoreComp::saveCompareScore(partScore, u"partExclusion-part-0.mscx", PARTS_DATA_DIR + u"partExclusion-part-0.mscx"));
+    delete master_score;
+}
+
+static Clef *add_clef(Measure *measure, const Fraction &rtick, ClefType type, ClefToBarlinePosition barline_position) {
+    Segment *segment = measure->get_segment_r(SegmentType::CLEF, rtick);
+    Clef *clef = Factory::create_clef(segment);
+    clef->set_track(0);
+    clef->set_clef_type(type);
+    clef->set_clef_to_barline_position(barline_position);
+    segment->add(clef);
+    return clef;
+}
+
+static Clef *clef_at(const Measure *measure, const Fraction &rtick) {
+    const Segment *segment = measure->find_segment_r(SegmentType::CLEF, rtick);
+    return segment ? to_clef(segment->element(0)) : nullptr;
+}
+
+TEST_F(EngravingPartsTests, reincluded_measure_start_clef_leaves_previous_measure_end_clef) {
+    MasterScore *master_score = ScoreRW::read_score(::parts_data_dir + u"linked-ties.mscx");
+    ASSERT_TRUE(master_score);
+
+    Measure *first = master_score->first_measure();
+    Measure *second = first->next_measure();
+    ASSERT_TRUE(second);
+    first->set_repeat_end(true);
+    second->set_repeat_start(true);
+    // Both clefs sit at the same tick, on either side of the repeat barlines.
+    Clef *end_clef = add_clef(first, first->ticks(), ClefType::F, ClefToBarlinePosition::BEFORE);
+    Clef *start_clef = add_clef(second, Fraction(0, 1), ClefType::C3, ClefToBarlinePosition::AFTER);
+
+    Score *part_score = TestUtils::create_part(master_score);
+    ASSERT_TRUE(part_score);
+    Measure *part_first = part_score->first_measure();
+    Measure *part_second = part_first->next_measure();
+    ASSERT_TRUE(part_second);
+    ASSERT_NE(clef_at(part_first, part_first->ticks()), nullptr);
+    ASSERT_EQ(clef_at(part_first, part_first->ticks()), end_clef->find_linked_in_score(part_score));
+    ASSERT_NE(clef_at(part_second, Fraction(0, 1)), nullptr);
+    ASSERT_EQ(clef_at(part_second, Fraction(0, 1)), start_clef->find_linked_in_score(part_score));
+
+    start_clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
+    ASSERT_EQ(clef_at(part_second, Fraction(0, 1)), nullptr);
+    ASSERT_EQ(start_clef->find_linked_in_score(part_score), nullptr);
+
+    start_clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
+
+    EXPECT_EQ(clef_at(first, first->ticks()), end_clef);
+    EXPECT_EQ(end_clef->clef_type(), ClefType::F);
+    EXPECT_EQ(clef_at(second, Fraction(0, 1)), start_clef);
+    EXPECT_EQ(start_clef->clef_type(), ClefType::C3);
+    EXPECT_FALSE(start_clef->is_linked(end_clef));
+
+    Clef *part_end_clef = clef_at(part_first, part_first->ticks());
+    ASSERT_NE(part_end_clef, nullptr);
+    EXPECT_EQ(part_end_clef->clef_type(), ClefType::F);
+    EXPECT_EQ(part_end_clef, end_clef->find_linked_in_score(part_score));
+
+    Clef *part_start_clef = clef_at(part_second, Fraction(0, 1));
+    ASSERT_NE(part_start_clef, nullptr);
+    EXPECT_EQ(part_start_clef->clef_type(), ClefType::C3);
+    EXPECT_EQ(part_start_clef, start_clef->find_linked_in_score(part_score));
+    delete master_score;
+}
+
+TEST_F(EngravingPartsTests, reincluded_clef_closing_last_measure_stays_in_last_measure) {
+    MasterScore *master_score = ScoreRW::read_score(::parts_data_dir + u"linked-ties.mscx");
+    ASSERT_TRUE(master_score);
+
+    Measure *last = master_score->last_measure();
+    ASSERT_NE(last, master_score->first_measure());
+    Clef *clef = add_clef(last, last->ticks(), ClefType::F, ClefToBarlinePosition::BEFORE);
+
+    Score *part_score = TestUtils::create_part(master_score);
+    ASSERT_TRUE(part_score);
+    Measure *part_first = part_score->first_measure();
+    Measure *part_last = part_score->last_measure();
+    ASSERT_NE(part_last, part_first);
+    ASSERT_NE(clef_at(part_last, part_last->ticks()), nullptr);
+
+    clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
+    ASSERT_EQ(clef_at(part_last, part_last->ticks()), nullptr);
+
+    clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
+
+    EXPECT_EQ(clef_at(last, last->ticks()), clef);
+    Clef *part_clef = clef_at(part_last, part_last->ticks());
+    ASSERT_NE(part_clef, nullptr);
+    EXPECT_EQ(part_clef->clef_type(), ClefType::F);
+    EXPECT_EQ(part_clef, clef->find_linked_in_score(part_score));
+    EXPECT_EQ(clef_at(part_first, part_first->ticks()), nullptr);
     delete master_score;
 }
 

@@ -38,6 +38,5 @@ struct Paint {
     static void paint_items(muse::draw::Painter &painter, const std::vector<EngravingItem *> &items);
 
     static SizeF page_size_inch(const Score *score);
-    static SizeF page_size_inch(const Score *score, const ScoreRenderer::ScorePaintOptions &opt);
 };
 } // namespace mu::engraving::rendering::score

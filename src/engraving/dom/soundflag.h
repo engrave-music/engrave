@@ -55,8 +55,6 @@ public:
     bool apply_to_all_staves() const;
     void set_apply_to_all_staves(bool apply);
 
-    void clear();
-
 private:
     PresetCodes sound_presets_;
     PlayingTechniqueCode playing_technique_;

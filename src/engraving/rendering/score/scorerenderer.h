@@ -102,11 +102,9 @@ struct ScoreRenderer {
     static inline void (*layout_hook)(const EngravingItem *) = nullptr;
 
     struct ScorePaintOptions {
-        bool is_set_viewport = true;
         bool print_page_background = true;
         int from_page = -1; // 0 is first
         int to_page = -1;
-        int copy_count = 1;
         int device_dpi = -1;
 
         loia::UniqueFn<void() const> on_new_page;
@@ -123,7 +121,6 @@ struct ScoreRenderer {
     void layout_headers_footers(Score *score) const;
 
     SizeF page_size_inch(const Score *score) const;
-    SizeF page_size_inch(const Score *score, const ScorePaintOptions &opt) const;
     void paint_score(muse::draw::Painter *painter, Score *score, const ScorePaintOptions &opt) const;
 
     //! TODO Investigation is required, probably these functions or their calls should not be.

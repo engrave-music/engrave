@@ -22,25 +22,14 @@
 
 #pragma once
 
-#include <vector>
-
-#include "../types/types.h"
-#include "draw/types/geometry.h"
 #include "global/flatset.h"
-#include "global/types/ret.h"
 
 namespace mu::engraving {
 struct Chord;
-struct ChordRest;
-struct Fraction;
 struct Note;
-struct Score;
-struct Segment;
-struct TDuration;
-
 struct NoteVal;
+struct Score;
 
-enum class AccidentalType : unsigned char;
 enum class SymId;
 
 struct NoteInput {

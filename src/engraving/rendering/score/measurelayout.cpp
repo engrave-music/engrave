@@ -97,7 +97,6 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
         }
     }
 
-    // layout LAYOUT_BREAK elements
     TLayout::layout_base_measure_base(item, item->mutldata(), ctx);
 
     //---------------------------------------------------

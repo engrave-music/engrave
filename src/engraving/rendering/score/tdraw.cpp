@@ -1393,7 +1393,7 @@ void TDraw::draw_text_base(const TextBase *item, Painter *painter) {
         }
     }
     painter->set_brush(BrushStyle::NO_BRUSH);
-    painter->set_pen(item->text_color());
+    painter->set_pen(item->cur_color());
     for (const TextBlock &t : ldata->blocks) {
         draw(t, item, painter);
     }
@@ -1599,7 +1599,7 @@ void TDraw::draw(const Harmony *item, Painter *painter) {
         }
     }
     painter->set_brush(BrushStyle::NO_BRUSH);
-    Color color = item->text_color();
+    Color color = item->cur_color();
     painter->set_pen(color);
     for (const HarmonyRenderItem *render_item : ldata->render_item_list()) {
         if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {

@@ -349,18 +349,6 @@ public:
     void sort_system_objects(std::vector<staff_idx_t> &dst);
     void sort_staves(std::vector<staff_idx_t> &dst);
 
-    bool is_show_invisible() const { return show_invisible_; }
-
-    bool show_unprintable() const { return show_unprintable_; }
-
-    bool show_frames() const { return show_frames_; }
-
-    bool show_pageborders() const { return show_pageborders_; }
-
-    bool show_sound_flags() const { return show_sound_flags_; }
-
-    bool mark_irregular_measures() const { return mark_irregular_measures_; }
-
     Measure *tick2measure(const Fraction &tick) const;
     Measure *tick2measure_mm(const Fraction &tick) const;
     MeasureBase *tick2measure_base(const Fraction &tick) const;

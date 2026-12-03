@@ -230,11 +230,6 @@ Measure *Page::first_measure() const {
     return nullptr;
 }
 
-bool Page::is_locked() const {
-    MeasureBase *first_measure = first_measure_base();
-    return first_measure ? first_measure->is_start_of_page_lock() : false;
-}
-
 const RangeLock *Page::page_lock() const {
     MeasureBase *first_measure = first_measure_base();
     return first_measure ? first_measure->page_lock() : nullptr;

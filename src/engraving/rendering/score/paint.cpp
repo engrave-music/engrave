@@ -53,77 +53,53 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
     //! if someone a continuous mode, then this is the size of the entire score.
     SizeF page_size = page_size_inch(score);
 
-    // Setup Painter
     painter->set_antialiasing(true);
+    painter->set_viewport(RectF(0.0, 0.0, std::lrint(page_size.width() * device_dpi), std::lrint(page_size.height() * device_dpi)));
+    painter->set_window(RectF(0.0, 0.0, std::lrint(page_size.width() * engraving::dpi), std::lrint(page_size.height() * engraving::dpi)));
 
-    //! NOTE To draw on the screen, no need to adjust the viewport,
-    //! to draw on others (pdf, png, printer), we need to set the viewport
-    if (opt.is_set_viewport) {
-        painter->set_viewport(RectF(0.0, 0.0, std::lrint(page_size.width() * device_dpi), std::lrint(page_size.height() * device_dpi)));
-        painter->set_window(
-            RectF(0.0, 0.0, std::lrint(page_size.width() * engraving::dpi), std::lrint(page_size.height() * engraving::dpi)));
-    }
-
-    // Setup score draw system
-
-    // Setup page counts
     int from_page = opt.from_page >= 0 ? opt.from_page : 0;
     int to_page = (opt.to_page >= 0 && opt.to_page < int(pages.size())) ? opt.to_page : (int(pages.size()) - 1);
 
-    for (int copy = 0; copy < opt.copy_count; ++copy) {
-        bool first_page = true;
-        for (int pi = from_page; pi <= to_page; ++pi) {
-            Page *page = pages.at(pi);
+    bool first_page = true;
+    for (int pi = from_page; pi <= to_page; ++pi) {
+        Page *page = pages.at(pi);
 
-            PointF page_pos = page->pos();
-            RectF page_rect = page->ldata()->bbox();
-            RectF page_abs_rect = page_rect.translated(page_pos);
+        PointF page_pos = page->pos();
+        RectF page_rect = page->ldata()->bbox();
+        RectF page_abs_rect = page_rect.translated(page_pos);
 
-            //! NOTE Notify about new page (usually for paged paint device, ex pdf, printer)
-            if (!first_page) {
-                if (opt.on_new_page) {
-                    opt.on_new_page();
-                }
-            }
-            first_page = false;
-
-            painter->begin_object("page_" + std::to_string(pi));
-
-            if (painter->has_clipping()) {
-                // Prevent elements from being drawn off the edge of the page (e.g. too many staves).
-                painter->set_clip_rect(page_abs_rect);
-            }
-
-            if (opt.print_page_background) {
-                painter->fill_rect(page_rect, Color::white);
-            }
-
-            // Draw page elements
-            bool disable_clipping = false;
-
-            if (!painter->has_clipping()) {
-                painter->set_clipping(true);
-                painter->set_clip_rect(page_rect);
-                disable_clipping = true;
-            }
-
-            std::vector<EngravingItem *> elements = page->items(page_rect);
-            paint_items(*painter, elements);
-
-            if (disable_clipping) {
-                painter->set_clipping(false);
-            }
-
-            painter->end_object(); // page
-
-            if ((copy + 1) < opt.copy_count) {
-                //! NOTE Notify about new page (usually for paged paint device, ex pdf, printer)
-                //! for next copy
-                if (opt.on_new_page) {
-                    opt.on_new_page();
-                }
-            }
+        if (!first_page && opt.on_new_page) {
+            opt.on_new_page();
         }
+        first_page = false;
+
+        painter->begin_object("page_" + std::to_string(pi));
+
+        if (painter->has_clipping()) {
+            // Prevent elements from being drawn off the edge of the page (e.g. too many staves).
+            painter->set_clip_rect(page_abs_rect);
+        }
+
+        if (opt.print_page_background) {
+            painter->fill_rect(page_rect, Color::white);
+        }
+
+        bool disable_clipping = false;
+
+        if (!painter->has_clipping()) {
+            painter->set_clipping(true);
+            painter->set_clip_rect(page_rect);
+            disable_clipping = true;
+        }
+
+        std::vector<EngravingItem *> elements = page->items(page_rect);
+        paint_items(*painter, elements);
+
+        if (disable_clipping) {
+            painter->set_clipping(false);
+        }
+
+        painter->end_object();
     }
 }
 
@@ -140,20 +116,6 @@ SizeF Paint::page_size_inch(const Score *score) {
     }
 
     return SizeF(score->style().style_d(Sid::PAGE_WIDTH), score->style().style_d(Sid::PAGE_HEIGHT));
-}
-
-SizeF Paint::page_size_inch(const Score *score, const ScoreRenderer::ScorePaintOptions &opt) {
-    if (!score) {
-        return SizeF();
-    }
-
-    int page_no = opt.from_page >= 0 ? opt.from_page : 0;
-    if (page_no >= int(score->npages())) {
-        return SizeF();
-    }
-
-    const Page *page = score->pages().at(page_no);
-    return page->ldata()->bbox().size() / mu::engraving::dpi;
 }
 
 namespace {

@@ -26,7 +26,6 @@
 #include <stack>
 
 #include "anchors.h"
-#include "box.h"
 #include "draw/fontmetrics.h"
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/internal/engravingfont.h"
@@ -37,9 +36,7 @@
 #include "log.h"
 #include "measure.h"
 #include "mscore.h"
-#include "page.h"
 #include "rendering/score/textlayout.h"
-#include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
 #include "score.h"
 #include "style/textstyle.h"
@@ -343,21 +340,6 @@ const TextFragment *TextBlock::fragment(int column) const {
     return 0;
 }
 
-const CharFormat *TextBlock::format_at(int column) const {
-    const TextFragment *f = fragment(column);
-    if (f) {
-        return &(f->format);
-    }
-    return 0;
-}
-
-RectF TextBlock::bounding_rect(int col1, int col2, const TextBase *t) const {
-    double x1 = xpos(col1, t);
-    double x2 = xpos(col2, t);
-    const RectF &bbox = shape_.bbox();
-    return RectF(x1, bbox.y(), x2 - x1, bbox.height());
-}
-
 size_t TextBlock::columns() const {
     size_t col = 0;
     for (const TextFragment &f : fragments_) {
@@ -548,42 +530,6 @@ static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *
     return result;
 }
 
-//    extract text, symbols are marked with <sym>xxx</sym>
-
-String TextBlock::text(int col1, int len, const TextBase *t, bool with_format) const {
-    String s;
-    int col = 0;
-    double size;
-    String family;
-    for (const auto &f : fragments_) {
-        if (f.text.is_empty()) {
-            continue;
-        }
-        if (with_format) {
-            s += TextBase::get_html_start_tag(f.format.font_size(), size, f.format.font_family(), family, f.format.style(),
-                                              f.format.valign());
-        }
-
-        for (size_t i = 0; i < f.text.size(); ++i) {
-            Char c = f.text.at(i);
-            if (col >= col1 && (len < 0 || ((col - col1) < len))) {
-                if (f.format.font_family() == "ScoreText" && with_format) {
-                    s += to_symbol_xml(c, t);
-                } else {
-                    s += String::to_xml_escaped(c.unicode());
-                }
-            }
-            if (!c.is_high_surrogate()) {
-                ++col;
-            }
-        }
-        if (with_format) {
-            s += TextBase::get_html_end_tag(f.format.style(), f.format.valign());
-        }
-    }
-    return s;
-}
-
 TextBase::TextBase(const ElementType &type, EngravingObject *parent, TextStyleType tid, ElementFlags f) : EngravingItem(type, parent, f) {
     text_line_spacing_ = 1.0;
     text_style_type_ = tid;
@@ -636,8 +582,6 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
 }
 
 TextBase::~TextBase() = default;
-
-Color TextBase::text_color() const { return cur_color(); }
 
 static String parse_string_property(const String &s) {
     String rs;
@@ -1064,32 +1008,6 @@ void TextBase::gen_text() {
     text_invalid_ = false;
 }
 
-RectF TextBase::page_rectangle() const {
-    if (ownership_parent() && (ownership_parent()->is_h_box() || ownership_parent()->is_v_box() || ownership_parent()->is_t_box())) {
-        Box *box = to_box(ownership_parent());
-        RectF r = box->page_bounding_rect();
-        double x = r.x() + box->left_margin() * ::mu::engraving::dpmm;
-        double y = r.y() + box->top_margin() * ::mu::engraving::dpmm;
-        double h = r.height() - (box->top_margin() + box->bottom_margin()) * ::mu::engraving::dpmm;
-        double w = r.width() - (box->left_margin() + box->right_margin()) * ::mu::engraving::dpmm;
-
-        // SizeF ps = _doc->pageSize();
-        // return RectF(x, y, ps.width(), ps.height());
-
-        return RectF(x, y, w, h);
-    }
-    if (ownership_parent() && ownership_parent()->is_page()) {
-        Page *box = to_page(ownership_parent());
-        RectF r = box->page_bounding_rect();
-        double x = r.x() + box->lm();
-        double y = r.y() + box->tm();
-        double h = r.height() - box->tm() - box->bm();
-        double w = r.width() - box->lm() - box->rm();
-        return RectF(x, y, w, h);
-    }
-    return page_bounding_rect();
-}
-
 void TextBase::set_xml_text(const String &s) {
     text_ = s;
     text_invalid_ = false;
@@ -1112,14 +1030,6 @@ void TextBase::check_custom_formatting(const String &s) {
     if (s.contains(u"<b>") || s.contains(u"<i>") || s.contains(u"<u>") || s.contains(u"<s>")) {
         set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
     }
-}
-
-void TextBase::reset_formatting() {
-    // reset any formatting properties that can be changed per-character (doesn't change existing text)
-    base_format_.set_font_family(property_default(Pid::FONT_FACE).value<String>());
-    base_format_.set_font_size(property_default(Pid::FONT_SIZE).to_real());
-    base_format_.set_style(static_cast<FontStyle>(property_default(Pid::FONT_STYLE).to_int()));
-    base_format_.set_valign(VerticalAlignment::ALIGN_NORMAL);
 }
 
 /*
@@ -1232,68 +1142,6 @@ int TextBase::subtype() const { return int(text_style_type()); }
 
 TranslatableString TextBase::subtype_user_name() const {
     return score() ? score()->get_text_style_user_name(text_style_type()) : TConv::user_name(text_style_type());
-}
-
-//    check if s is a valid musescore xml text string
-//    - simple bugs are automatically adjusted
-//   return true if text is valid or could be fixed
-//  (this is incomplete/experimental)
-
-bool TextBase::validate_text(String &s) {
-    String d;
-    for (size_t i = 0; i < s.size(); ++i) {
-        Char c = s.at(i);
-        if (c == u'&') {
-            const char16_t *ok[]{u"amp;", u"lt;", u"gt;", u"quot;"};
-            String t = s.mid(i + 1);
-            bool found = false;
-            for (auto k : ok) {
-                if (t.starts_with(k)) {
-                    d.append(c);
-                    d.append(k);
-                    i += int(std::u16string_view(k).size());
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                d.append(u"&amp;");
-            }
-        } else if (c == u'<') {
-            const char16_t *ok[]{u"b>",    u"/b>",    u"i>",   u"/i>",   u"u>",   u"/u",    u"s>",   u"/s>",
-                                 u"font ", u"/font>", u"sym>", u"/sym>", u"sub>", u"/sub>", u"sup>", u"/sup>"};
-            String t = s.mid(i + 1);
-            bool found = false;
-            for (auto k : ok) {
-                if (t.starts_with(k)) {
-                    d.append(c);
-                    d.append(k);
-                    i += int(std::u16string_view(k).size());
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                d.append(u"&lt;");
-            }
-        } else {
-            d.append(c);
-        }
-    }
-
-    String ss = u"<data>" + d + u"</data>\n";
-    muse::ByteArray ba = ss.to_utf8();
-    XmlReader xml(ba);
-    while (xml.read_next_start_element()) {
-        // LOGD("  token %d <%s>", int(xml.tokenType()), muPrintable(xml.name().toString()));
-    }
-    if (xml.error() == XmlReader::NO_ERROR) {
-        s = d;
-        return true;
-    }
-    LOGD() << "xml error at byte offset " << xml.byte_offset() << ": " << xml.error_string();
-    LOGD() << "text: |" << ss << "|";
-    return false;
 }
 
 Font TextBase::font() const {
@@ -1475,61 +1323,6 @@ PointF TextBase::default_pos() const {
     }
 
     return EngravingItem::default_pos();
-}
-
-//   getHtmlStartTag - helper function for extractText with withFormat = true
-String TextBase::get_html_start_tag(double new_size, double &cur_size, const String &new_family, String &cur_family, FontStyle style,
-                                    VerticalAlignment v_align) {
-    String s;
-    if (std::fabs(new_size - cur_size) > 0.1) {
-        cur_size = new_size;
-        s += String(u"<font size=\"%1\"/>").arg(new_size);
-    }
-    if (new_family != cur_family && new_family != "ScoreText") {
-        cur_family = new_family;
-        s += String(u"<font face=\"%1\"/>").arg(new_family);
-    }
-    if (style & FontStyle::BOLD) {
-        s += u"<b>";
-    }
-    if (style & FontStyle::ITALIC) {
-        s += u"<i>";
-    }
-    if (style & FontStyle::UNDERLINE) {
-        s += u"<u>";
-    }
-    if (style & mu::engraving::FontStyle::STRIKE) {
-        s += u"<s>";
-    }
-    if (v_align == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-        s += u"<sub>";
-    } else if (v_align == VerticalAlignment::ALIGN_SUPER_SCRIPT) {
-        s += u"<sup>";
-    }
-    return s;
-}
-
-//   getHtmlEndTag - helper function for extractText with withFormat = true
-String TextBase::get_html_end_tag(FontStyle style, VerticalAlignment v_align) {
-    String s;
-    if (v_align == VerticalAlignment::ALIGN_SUB_SCRIPT) {
-        s += u"</sub>";
-    } else if (v_align == VerticalAlignment::ALIGN_SUPER_SCRIPT) {
-        s += u"</sup>";
-    }
-    if (style & FontStyle::STRIKE) {
-        s += u"</s>";
-    }
-    if (style & FontStyle::UNDERLINE) {
-        s += u"</u>";
-    }
-    if (style & FontStyle::ITALIC) {
-        s += u"</i>";
-    }
-    if (style & FontStyle::BOLD) {
-        s += u"</b>";
-    }
-    return s;
 }
 
 Sid TextBase::get_property_style(Pid id) const {

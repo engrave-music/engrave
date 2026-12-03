@@ -313,5 +313,5 @@ void BoxLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const La
     h += item->top_margin() * ::mu::engraving::dpmm + item->bottom_margin() * ::mu::engraving::dpmm;
     ldata->set_bbox(0.0, 0.0, item->system()->width(), h);
 
-    TLayout::layout_base_measure_base(item, ldata, ctx); // layout LayoutBreak's
+    TLayout::layout_base_measure_base(item, ldata, ctx);
 }

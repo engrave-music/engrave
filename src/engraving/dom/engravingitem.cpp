@@ -402,13 +402,7 @@ void EngravingItem::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 }
 
-bool EngravingItem::collect_for_drawing() const {
-    if (!visible() && !score()->is_show_invisible()) {
-        return false;
-    }
-
-    return true;
-}
+bool EngravingItem::collect_for_drawing() const { return visible(); }
 
 void EngravingItem::reset() {
     undo_reset_property(Pid::AUTOPLACE);

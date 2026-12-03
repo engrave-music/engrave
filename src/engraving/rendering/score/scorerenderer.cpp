@@ -55,8 +55,6 @@ void ScoreRenderer::layout_headers_footers(Score *score) const {
 
 SizeF ScoreRenderer::page_size_inch(const Score *score) const { return Paint::page_size_inch(score); }
 
-SizeF ScoreRenderer::page_size_inch(const Score *score, const ScorePaintOptions &opt) const { return Paint::page_size_inch(score, opt); }
-
 void ScoreRenderer::paint_score(Painter *painter, Score *score, const ScorePaintOptions &opt) const {
     Paint::paint_score(painter, score, opt);
 }

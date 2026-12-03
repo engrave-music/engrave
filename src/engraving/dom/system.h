@@ -40,7 +40,6 @@ struct InstrumentName;
 struct MeasureBase;
 struct Page;
 struct SpannerSegment;
-struct RangeLock;
 
 ///  One staff in a System.
 
@@ -227,9 +226,6 @@ public:
     size_t get_brackets_columns_count() const;
 
     void reset_shortest_longest_chord_rest();
-
-    bool is_locked() const;
-    const RangeLock *system_lock() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
     public:

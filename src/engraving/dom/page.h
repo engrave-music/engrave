@@ -126,9 +126,7 @@ public:
         footer_texts_[static_cast<loia::usize>(index)] = t;
     }
 
-    bool is_locked() const;
     const RangeLock *page_lock() const;
-
 
 private:
     friend struct Factory;

@@ -493,7 +493,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             }
             segment->add(el);
         } else if (!ctx.is_legacy_format() && tag == "StaveSharingChange") {
-            // Indicators are rebuilt from the SharedPart's authored state.
+            // MuseScore's generated stave-sharing indicator, a UI-only element the engine does not model.
             e.skip_current_element();
         } else if ((!ctx.is_legacy_format() && tag == "StaveSharingLabel") || tag == "Sticking" || tag == "SystemText" ||
                    tag == "PlayTechAnnotation" || tag == "Capo" || tag == "StringTunings" || tag == "RehearsalMark" ||

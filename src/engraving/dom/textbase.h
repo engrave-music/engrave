@@ -153,7 +153,6 @@ struct TextBlock {
 
     RectF bounding_rect() const { return shape_.bbox(); }
 
-    RectF bounding_rect(int col1, int col2, const TextBase *) const;
     size_t columns() const;
     void insert(size_t column, const CharFormat &format, const String &s);
     void append(const CharFormat &format, const String &s);
@@ -161,7 +160,6 @@ struct TextBlock {
     void remove_empty_fragment();
 
     double xpos(size_t col, const TextBase *) const;
-    const CharFormat *format_at(int) const;
     const TextFragment *fragment(int col) const;
     TextFragments::iterator fragment(int column, int *rcol, int *ridx);
 
@@ -172,8 +170,6 @@ struct TextBlock {
     double line_spacing() const { return line_spacing_; }
 
     void set_line_spacing(double val) { line_spacing_ = val; }
-
-    String text(int, int, const TextBase *, bool = false) const;
 
     bool eol() const { return eol_; }
 
@@ -220,7 +216,6 @@ public:
     String xml_text() const;
     const String &xml_text(String &generated) const;
     String plain_text() const;
-    void reset_formatting();
 
     double line_spacing() const;
     double line_height() const;
@@ -248,8 +243,6 @@ public:
 
     bool allow_time_anchor() const override { return has_parent_segment(); }
 
-    RectF page_rectangle() const;
-
     const Shape &high_res_shape() const { return ldata()->high_res_shape.value(); }
 
     friend struct TextBlock;
@@ -263,8 +256,6 @@ public:
 
     std::vector<TextFragment> fragment_list() const; // for MusicXML formatted export
 
-    static bool validate_text(String &s);
-
     muse::draw::Font font() const;
     muse::draw::FontMetrics font_metrics() const;
 
@@ -276,8 +267,6 @@ public:
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     Sid get_property_style(Pid) const override;
     void style_changed() override;
-
-    bool is_text_invalid() const { return text_invalid_; }
 
     // helper functions
     bool has_frame() const { return frame_type_ != FrameType::NO_FRAME; }
@@ -316,8 +305,6 @@ public:
     bool has_custom_formatting() const;
 
     using EngravingObject::undo_change_property;
-
-    Color text_color() const;
 
     FrameType frame_type() const { return frame_type_; }
 
@@ -427,9 +414,6 @@ private:
 
     int get_property_flags_idx(Pid id) const override;
     String strip_text(bool, bool, bool) const;
-
-    static String get_html_start_tag(double, double &, const String &, String &, FontStyle, VerticalAlignment);
-    static String get_html_end_tag(FontStyle, VerticalAlignment);
 
     Sid default_pos_sid() const override;
 

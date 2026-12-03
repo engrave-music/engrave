@@ -34,10 +34,7 @@ struct EngravingConfiguration {
     void init();
 
     muse::io::PathT default_style_file_path() const;
-    void set_default_style_file_path(const muse::io::PathT &path);
-
     muse::io::PathT part_style_file_path() const;
-    void set_part_style_file_path(const muse::io::PathT &path);
 
     SizeF default_page_size() const;
 
@@ -45,10 +42,7 @@ struct EngravingConfiguration {
     Color note_background_color() const;
 
     bool dynamics_apply_to_all_voices() const;
-    void set_dynamics_apply_to_all_voices(bool v);
-
     bool auto_update_fretboard_diagrams() const;
-    void set_auto_update_fretboard_diagrams(bool v);
 
     bool allow_reading_images_from_outside_mscz() const;
 
@@ -56,18 +50,11 @@ struct EngravingConfiguration {
     bool negative_frets_allowed() const;
     void set_guitar_pro_multivoice_enabled(bool multi_voice);
     bool guitar_pro_multivoice_enabled() const;
-    bool min_distance_for_partial_skyline_calculated() const;
     bool specific_slurs_layout_workaround() const;
     bool prefer_same_string_for_transpose() const;
-    void set_prefer_same_string_for_transpose(bool prefer_same_string);
     bool keep_dead_notes_unchanged_on_transpose() const;
 
 private:
-    muse::io::PathT default_style_file_path_;
-    muse::io::PathT part_style_file_path_;
-
-    bool dynamics_apply_to_all_voices_ = true;
-    bool auto_update_fretboard_diagrams_ = true;
     bool multi_voice_ = false;
 };
 } // namespace mu::engraving

@@ -215,10 +215,6 @@ size_t System::get_brackets_columns_count() const {
     return columns;
 }
 
-bool System::is_locked() const { return ml_.front()->is_start_of_system_lock(); }
-
-const RangeLock *System::system_lock() const { return ml_.front()->system_lock(); }
-
 staff_idx_t System::first_visible_staff_from(staff_idx_t start_staff_idx) const {
     for (staff_idx_t i = start_staff_idx; i < staves_.size(); ++i) {
         Staff *s = score()->staff(i);

@@ -73,7 +73,6 @@
 #include "../../dom/playtechannotation.h"
 #include "../../dom/rehearsalmark.h"
 #include "../../dom/rest.h"
-#include "../../dom/soundflag.h"
 #include "../../dom/staffstate.h"
 #include "../../dom/stafftext.h"
 #include "../../dom/stafftype.h"
@@ -310,7 +309,6 @@ struct TLayout {
     static void layout_stem_slash(const StemSlash *item, StemSlash::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_sticking(const Sticking *item, Sticking::LayoutData *ldata);
     static void layout_string_tunings(StringTunings *item, LayoutContext &ctx);
-    static void layout_sound_flag(const SoundFlag *item, SoundFlag::LayoutData *ldata);
 
     static void layout_symbol(const Symbol *item, Symbol::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_f_symbol(const FSymbol *item, FSymbol::LayoutData *ldata);
