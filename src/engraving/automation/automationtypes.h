@@ -24,7 +24,6 @@
 #include <tuple>
 #include <vector>
 
-#include <loia/algo.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/variant.h>
@@ -197,25 +196,4 @@ struct AutomationPointEdit {
 };
 
 using AutomationPointEdits = std::vector<AutomationPointEdit>;
-
-struct AutomationChanges {
-    bool is_full_reset = false;
-    muse::BTreeSet<AutomationCurveKey> affected_keys;
-    utick_t tick_from = -1;
-    utick_t tick_to = -1;
-
-    bool is_empty() const { return !is_full_reset && affected_keys.empty(); }
-
-    void extend(utick_t from, utick_t to) {
-        tick_from = (tick_from < 0) ? from : loia::min(tick_from, from);
-        tick_to = loia::max(tick_to, to);
-    }
-
-    void extend(const AutomationCurveKey &key, utick_t from, utick_t to) {
-        affected_keys.insert(key);
-        extend(from, to);
-    }
-
-    void clear() { *this = {}; }
-};
 } // namespace mu::engraving

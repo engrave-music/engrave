@@ -4,7 +4,6 @@
 
 #include <gtest/gtest.h>
 
-#include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/factory.h"
@@ -46,7 +45,7 @@ TEST(TextParsing, TempoDurationUsesUtf16AndTablePriority) {
 }
 
 TEST(TextParsing, TempoRepeatedEquations) {
-    const std::unique_ptr<MasterScore> score(compat::ScoreAccess::create_master_score(ScoreRW::services()));
+    const auto score = std::make_unique<MasterScore>(ScoreRW::services());
     const std::unique_ptr<TempoText> tempo(Factory::create_tempo_text(score->dummy()));
     tempo->set_xml_text(u"\uECA5 = \uECA3, \uECA5 = 90, \uECA5 = 75");
     tempo->update_tempo();
@@ -61,7 +60,7 @@ TEST(TextParsing, TempoRepeatedEquations) {
 }
 
 TEST(TextParsing, DynamicSymbolsAndWordBoundaries) {
-    const std::unique_ptr<MasterScore> score(compat::ScoreAccess::create_master_score(ScoreRW::services()));
+    const auto score = std::make_unique<MasterScore>(ScoreRW::services());
     const std::unique_ptr<Dynamic> dynamic(Factory::create_dynamic(score->dummy()));
 
     const String forte_piano = u"Léger <sym>dynamicForte</sym><sym>dynamicPiano</sym> pp";

@@ -24,8 +24,6 @@
 #include <loia/array.h>
 
 #include "../types/symid.h"
-#include "global/btree.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct Smufl {
@@ -42,15 +40,10 @@ struct Smufl {
     static const Code code(SymId id);
     static char32_t smufl_code(SymId id);
 
-    static const muse::BTreeMap<muse::String, std::vector<SymId>> &smufl_ranges();
-    static constexpr const char *smufl_all_symbols = "All symbols";
-
 private:
 
     static bool load_glyph_names_json();
-    static muse::BTreeMap<muse::String, std::vector<SymId>> read_smufl_ranges_json();
 
     static loia::Array<Code, size_t(SymId::LAST_SYM) + 1> s_sym_id_codes;
-    static muse::BTreeMap<muse::String, std::vector<SymId>> s_ranges;
 };
 } // namespace mu::engraving

@@ -17,7 +17,6 @@
 #include "engraving/engravingservices.h"
 #include "engraving/infrastructure/smufl.h"
 #include "engraving/internal/engravingconfiguration.h"
-#include "engraving/internal/engravingcontextconfiguration.h"
 #include "engraving/internal/engravingfontsprovider.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/defaultstyle.h"
@@ -127,7 +126,6 @@ struct EngineContext::Impl {
     loia::Optional<loia::Box<rendering::score::ScoreRenderer>> renderer;
     loia::Optional<loia::Box<mpe::ArticulationProfilesRepository>> articulation_profiles;
     loia::Optional<loia::Box<mu::iex::musicxml::MusicXmlConfiguration>> music_xml;
-    loia::Optional<loia::Box<EngravingContextConfiguration>> context_configuration;
     EngravingServices engraving;
     loia::Optional<loia::Box<InstrumentCatalog>> catalog;
     loia::Optional<loia::Box<ImageStore>> images;
@@ -140,7 +138,6 @@ void EngineContext::Impl::teardown() noexcept {
     catalog.reset();
     images.reset();
     engraving = EngravingServices();
-    context_configuration.reset();
     music_xml.reset();
     articulation_profiles.reset();
     renderer.reset();
@@ -198,10 +195,8 @@ EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : i
     d.renderer = loia::make_box<rendering::score::ScoreRenderer>();
     d.articulation_profiles = loia::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
     d.music_xml = loia::make_box<mu::iex::musicxml::MusicXmlConfiguration>();
-    d.context_configuration = loia::make_box<EngravingContextConfiguration>();
     d.engraving.configuration = d.configuration->get();
     d.engraving.engraving_fonts = d.engraving_fonts->get();
-    d.engraving.context_configuration = d.context_configuration->get();
     d.engraving.renderer = d.renderer->get();
 
     register_builtin_fonts((*d.assets)->fonts_database(), **d.engraving_fonts);

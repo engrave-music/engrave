@@ -25,7 +25,7 @@
 #include <memory>
 #include <vector>
 
-#include "../compat/midi/midicoreevent.h"
+#include "../types/midicoreevent.h"
 #include "clef.h"
 #include "global/containers.h"
 #include "global/flatmap.h"

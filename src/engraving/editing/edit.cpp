@@ -95,7 +95,6 @@
 #include "../dom/tupletmap.h"
 #include "../dom/utils.h"
 #include "../dom/volta.h"
-#include "../infrastructure/messagebox.h"
 #include "addremoveelement.h"
 #include "editchord.h"
 #include "editclef.h"
@@ -189,10 +188,6 @@ Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, Fraction ratio, Tup
 
     Fraction fr = f * Fraction(1, ratio_value.denominator());
     if (!TDuration::is_valid(fr)) {
-        MessageBox().warning(muse::mtrc("engraving", "Cannot create tuplet with ratio %1 for duration %2")
-                                 .arg(ratio_value.to_string(), f.to_string())
-                                 .to_std_string(),
-                             std::string(), {MessageBox::OK});
         return nullptr;
     }
 
@@ -236,11 +231,6 @@ bool Score::can_add_tuplet(const ChordRest *chord_rest, const Fraction &ratio, c
 Tuplet *Score::add_tuplet(ChordRest *destination_chord_rest, const Fraction &ratio, const TDuration &base_len, TupletNumberType number_type,
                           TupletBracketType bracket_type) {
     if (!can_add_tuplet(destination_chord_rest, ratio, base_len)) {
-        const Fraction duration = base_len.fraction() * ratio.denominator();
-        MessageBox().warning(muse::mtrc("engraving", "Cannot create tuplet with ratio %1 for duration %2")
-                                 .arg(ratio.to_string(), duration.to_string())
-                                 .to_std_string(),
-                             std::string(), {MessageBox::OK});
         return nullptr;
     }
 

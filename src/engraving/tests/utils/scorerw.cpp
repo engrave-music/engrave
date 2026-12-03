@@ -29,13 +29,14 @@
 #include <loia/string.h>
 
 #include "engrave/src/api/handles.h"
-#include "engraving/compat/mscxcompat.h"
-#include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
 #include "engraving/infrastructure/localfileinfoprovider.h"
+#include "engraving/infrastructure/mscreader.h"
+#include "engraving/rw/mscloader.h"
 #include "engraving/rw/rwregister.h"
 #include "engraving/rw/write/twrite.h"
+#include "engraving/style/defaultstyle.h"
 #include "global/io/buffer.h"
 #include "global/io/file.h"
 #include "log.h"
@@ -56,16 +57,30 @@ void ScoreRW::set_services(const EngravingServices *services) { services_ = serv
 
 const EngravingServices &ScoreRW::services() { return *services_; }
 
+namespace {
+Err load_mscz_or_mscx(MasterScore *score, const muse::io::PathT &path) {
+    MscReader::Params params;
+    params.file_path = path;
+    params.mode = msc_io_mode_by_suffix(muse::io::suffix(path));
+
+    MscReader reader(params);
+    if (const muse::Ret opened = reader.open(); !opened) {
+        return static_cast<Err>(opened.code());
+    }
+    return static_cast<Err>(MscLoader().load_mscz(score, reader, nullptr, false).code());
+}
+} // namespace
+
 MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, ImportFunc import_func) {
     muse::io::PathT path = is_absolute_path ? name : (root_path() + u"/" + name);
-    MasterScore *score = compat::ScoreAccess::create_master_score_with_base_style(services());
+    MasterScore *score = new MasterScore(services(), DefaultStyle::base_style());
     score->set_file_info_provider(std::make_shared<LocalFileInfoProvider>(path));
     std::string suffix = muse::io::suffix(path);
 
     ScoreLoad sl;
     Err rv;
     if (suffix == "mscz" || suffix == "mscx") {
-        rv = static_cast<Err>(compat::load_mscz_or_mscx(score, path.to_string(), false).code());
+        rv = load_mscz_or_mscx(score, path);
     } else if (import_func) {
         rv = import_func(score, path);
     } else {

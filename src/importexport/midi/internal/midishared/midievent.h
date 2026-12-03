@@ -23,7 +23,7 @@
 #ifndef MIDISHARED_MIDIEVENT_H
 #define MIDISHARED_MIDIEVENT_H
 
-#include "engraving/compat/midi/midicoreevent.h"
+#include "engraving/types/midicoreevent.h"
 
 namespace mu::iex::midi {
 struct MidiEvent : engraving::MidiCoreEvent {

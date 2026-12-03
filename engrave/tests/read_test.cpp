@@ -3697,7 +3697,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     auto &master = master_of(document);
     auto *manager = master.transaction_manager();
     const auto before = music::dump_json(music::semantic_dump(&master), 1);
-    const auto automation = master.automation_data()->dump();
+    const AutomationCurveMap automation = master.automation_data()->curves();
     const auto count = layout_count(master);
     const auto *first = master.repeat_list(true).front();
     for (int i = 0; i < 4; ++i) {
@@ -3711,7 +3711,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
         }
     }
     EXPECT_EQ(master.repeat_list(true).front(), first);
-    EXPECT_EQ(master.automation_data()->dump(), automation);
+    EXPECT_TRUE(master.automation_data()->curves() == automation);
     EXPECT_EQ(layout_count(master), count);
     EXPECT_EQ(music::dump_json(music::semantic_dump(&master), 1), before);
 

@@ -27,7 +27,6 @@
 #include <loia/traits.h>
 #include <loia/variant.h>
 
-#include "engraving/compat/writescorehook.h"
 #include "engraving/rw/xmlwriter.h"
 #include "global/io/iodevice.h"
 #include "global/types/bytearray.h"
@@ -73,7 +72,7 @@ struct Writer {
 
     bool write_score(Score *score, muse::io::IODevice *device, rw::WriteInOutData *out = nullptr);
 
-    static void write(Score *score, XmlWriter &xml, WriteContext &ctx, compat::WriteScoreHook &hook);
+    static void write(Score *score, XmlWriter &xml, WriteContext &ctx);
 
 private:
     void do_write_item(const EngravingItem *item, XmlWriter &xml);

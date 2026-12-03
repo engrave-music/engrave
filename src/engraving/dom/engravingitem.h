@@ -57,7 +57,6 @@ struct LayoutDataStore;
 
 namespace mu::engraving {
 struct EngravingConfiguration;
-struct EngravingContextConfiguration;
 
 struct Transaction;
 
@@ -376,7 +375,6 @@ public:
     void clear_borrowed_in_layout() const noexcept { borrowed_in_layout_ = false; }
 
     EngravingConfiguration *configuration() const;
-    EngravingContextConfiguration *context_configuration() const;
     rendering::score::ScoreRenderer *renderer() const;
 
     EngravingItem *find_ancestor(ElementType t);

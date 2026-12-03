@@ -44,7 +44,6 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
-#include "internal/engravingcontextconfiguration.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -329,8 +328,6 @@ EngravingItem *EngravingItem::ownership_parent_item() const {
 EngravingItem *EngravingItem::layout_parent() const { return ownership_parent_item(); }
 
 EngravingConfiguration *EngravingItem::configuration() const { return score()->configuration(); }
-
-EngravingContextConfiguration *EngravingItem::context_configuration() const { return score()->context_configuration(); }
 
 rendering::score::ScoreRenderer *EngravingItem::renderer() const { return score()->renderer(); }
 

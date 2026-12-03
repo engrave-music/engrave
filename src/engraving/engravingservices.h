@@ -7,7 +7,6 @@
 
 namespace mu::engraving {
 struct EngravingConfiguration;
-struct EngravingContextConfiguration;
 struct EngravingFontsProvider;
 
 namespace rendering::score {
@@ -20,7 +19,6 @@ struct EngravingServices {
     // Borrowed from the context; null only during initialization or teardown.
     EngravingConfiguration *configuration = nullptr;
     EngravingFontsProvider *engraving_fonts = nullptr;
-    EngravingContextConfiguration *context_configuration = nullptr;
     rendering::score::ScoreRenderer *renderer = nullptr;
 };
 } // namespace mu::engraving

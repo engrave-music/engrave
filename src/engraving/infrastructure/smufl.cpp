@@ -25,12 +25,11 @@
 #include <string>
 
 #include <loia/json.h>
-#include <loia/utility.h>
 
 #include "dom/mscore.h"
-#include "global/btree.h"
 #include "io/file.h"
 #include "log.h"
+#include "types/string.h"
 #include "types/symnames.h"
 
 using namespace mu;
@@ -39,7 +38,6 @@ using namespace muse::io;
 using namespace mu::engraving;
 
 loia::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
-muse::BTreeMap<String, std::vector<SymId>> Smufl::s_ranges;
 
 const Smufl::Code Smufl::code(SymId id) {
     const auto idx = static_cast<size_t>(id);
@@ -57,11 +55,7 @@ char32_t Smufl::smufl_code(SymId id) {
     return s_sym_id_codes[idx].smufl_code;
 }
 
-bool Smufl::init() {
-    const bool ok = load_glyph_names_json();
-    s_ranges = read_smufl_ranges_json();
-    return ok;
-}
+bool Smufl::init() { return load_glyph_names_json(); }
 
 bool Smufl::load_glyph_names_json() {
     s_sym_id_codes.fill({});
@@ -115,51 +109,4 @@ bool Smufl::load_glyph_names_json() {
         }
     }
     return true;
-}
-
-const muse::BTreeMap<String, std::vector<SymId>> &Smufl::smufl_ranges() { return s_ranges; }
-
-muse::BTreeMap<String, std::vector<SymId>> Smufl::read_smufl_ranges_json() {
-    muse::BTreeMap<String, std::vector<SymId>> ranges;
-    std::vector<SymId> all_symbols;
-
-    File fi(":/fonts/smufl/ranges.json");
-    if (!fi.open(IODevice::READ_ONLY)) {
-        LOGE() << "failed open: " << fi.file_path();
-        return ranges;
-    }
-
-    const auto bytes = fi.read_all();
-    const loia::StrView source(bytes.const_char(), bytes.size());
-    const auto parsed = loia::parse_json(source, {.sort_keys = true});
-    if (!parsed) {
-        LOGE() << "Failed to parse " << fi.file_path() << ": " << loia::format_json_error(parsed.error(), source).view();
-        return ranges;
-    }
-
-    for (const auto &[name, range] : parsed->members()) {
-        loia::ignore = name;
-        const loia::StrView desc_sv = range["description"].str_or();
-        const String desc = String::from_std_string(std::string(desc_sv.data(), desc_sv.size()));
-        const auto glyphs = range["glyphs"].elements();
-
-        if (glyphs.empty()) {
-            continue;
-        }
-        std::vector<SymId> range_symbols;
-        for (const auto &glyph : glyphs) {
-            const loia::StrView sym_name = glyph.str_or();
-            SymId sym_id = SymNames::sym_id_by_name(String::from_std_string(std::string(sym_name.data(), sym_name.size())));
-            if (sym_id != SymId::NO_SYM) {
-                range_symbols.push_back(sym_id);
-                all_symbols.push_back(sym_id);
-            }
-        }
-        ranges.insert({desc, range_symbols});
-    }
-
-    ranges.insert(
-        {String::from_ascii(::mu::engraving::Smufl::smufl_all_symbols), all_symbols}); // TODO: make translatable as well as ranges.json
-
-    return ranges;
 }

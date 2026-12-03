@@ -26,7 +26,6 @@
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
-#include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/masterscore.h"
@@ -70,7 +69,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
      *   which also hides its staves).
     */
     std::unique_ptr<MasterScore> create_score_with_hidden_instrument(int hidden_note_measure) {
-        MasterScore *score = compat::ScoreAccess::create_master_score(ScoreRW::services());
+        MasterScore *score = new MasterScore(ScoreRW::services());
         for (int i = 0; i < 2; ++i) {
             Part *part = new Part(score);
             score->append_part(part);
@@ -118,7 +117,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         MscReader reader(params);
         EXPECT_TRUE(reader.open());
 
-        MasterScore *score = compat::ScoreAccess::create_master_score(ScoreRW::services());
+        MasterScore *score = new MasterScore(ScoreRW::services());
         score->set_file_info_provider(std::make_shared<LocalFileInfoProvider>(PathT()));
         EXPECT_TRUE(MscLoader().load_mscz(score, reader, nullptr, /*ignoreVersionError*/ true));
         score->do_layout();

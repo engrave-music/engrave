@@ -28,7 +28,6 @@
 #include "automation/internal/scoreautomationcontroller.h"
 #include "barline.h"
 #include "clef.h"
-#include "compat/writescorehook.h"
 #include "editing/editkeysig.h"
 #include "editing/editmeasures.h"
 #include "editing/transaction/transaction.h"

@@ -42,7 +42,6 @@ struct TransactionManager;
 } // namespace mu::engraving
 
 namespace mu::engraving::compat {
-struct ScoreAccess;
 struct ReadStyleHook;
 } // namespace mu::engraving::compat
 
@@ -87,6 +86,9 @@ struct MasterScore : Score {
 
 public:
 
+    explicit MasterScore(const EngravingServices &services, std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
+    MasterScore(const EngravingServices &services, const MStyle &,
+                std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
     ~MasterScore();
     MasterScore *clone();
 
@@ -252,13 +254,7 @@ private:
                                 Part *part, InstrChannel *channel, bool use_drumset);
 
     friend struct EngravingProject;
-    friend struct compat::ScoreAccess;
-    friend struct read114::Read114;
     friend struct TransactionManager;
-
-    MasterScore(const EngravingServices &services, std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
-    MasterScore(const EngravingServices &services, const MStyle &,
-                std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
 
     void init_parts(Excerpt *);
 

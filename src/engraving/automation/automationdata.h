@@ -22,7 +22,6 @@
 #pragma once
 
 #include <memory>
-#include <string>
 
 #include "automationtypes.h"
 
@@ -41,8 +40,6 @@ struct AutomationData {
 
     //! NOTE: writes, moves, or erases points in one batch, per each edit's SetPoint/MovePoint/ErasePoint
     void edit_points(const AutomationCurveKey &key, const AutomationPointEdits &edits);
-
-    std::string dump() const;
 
 private:
 

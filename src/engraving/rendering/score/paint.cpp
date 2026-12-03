@@ -23,7 +23,6 @@
 
 #include <algorithm>
 
-#include "debugpaint.h"
 #include "dom/engravingitem.h"
 #include "dom/page.h"
 #include "dom/score.h"
@@ -130,10 +129,6 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
 
             if (disable_clipping) {
                 painter->set_clipping(false);
-            }
-
-            if (!opt.is_printing) {
-                DebugPaint::paint_page_debug(*painter, page, elements);
             }
 
             painter->end_object(); // page

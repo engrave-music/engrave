@@ -63,8 +63,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
         xml.tag("programRevision", muse::appinfo::revision());
     }
 
-    compat::WriteScoreHook hook;
-    write(score, xml, ctx, hook);
+    write(score, xml, ctx);
 
     xml.end_element();
     xml.flush();
@@ -76,7 +75,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     return true;
 }
 
-void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, compat::WriteScoreHook &hook) {
+void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) {
     if (ctx.transaction_snapshot()) {
         xml.set_indent(false);
         xml.set_round_trip_doubles(true);
@@ -122,7 +121,16 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, compat::Writ
     xml.tag("Division", Constants::division);
     ctx.set_cur_track(muse::nidx);
 
-    hook.on_write_style302(score, xml, ctx.inline_style());
+    if (ctx.inline_style()) {
+        // A standalone file has no style file beside it. Its reader starts from the
+        // current defaults, while an optimized style omits values that equal the
+        // defaults of the score's defaultsVersion, so every value is written.
+        score->style().save(xml, false);
+    } else if (!score->is_master() || (MScore::test_mode && MScore::test_write_style_to_score)) {
+        // The master's style is saved as its own archive entry; part scores still
+        // embed theirs, as differences from the builtin style.
+        score->style().save(xml, true);
+    }
 
     xml.tag("showInvisible", score->show_invisible_);
     xml.tag("showUnprintable", score->show_unprintable_);
@@ -225,7 +233,14 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, compat::Writ
 
     TWrite::write_score_spanners(score, xml, ctx);
 
-    hook.on_write_excerpts302(score, xml, ctx);
+    // Test mode always embeds the parts: its reference files are single .mscx documents.
+    if ((ctx.inline_excerpts() || MScore::test_mode) && score->is_master() && !ctx.should_write_range()) {
+        for (const Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
+            if (excerpt->excerpt_score() != score) {
+                write(excerpt->excerpt_score(), xml, ctx);
+            }
+        }
+    }
 
     TWrite::write_page_locks(score, xml);
     TWrite::write_system_locks(score, xml);

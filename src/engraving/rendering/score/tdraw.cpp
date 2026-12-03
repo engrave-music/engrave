@@ -135,7 +135,6 @@
 #include "editing/navigation.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "infrastructure/rtti.h"
-#include "internal/engravingcontextconfiguration.h" // IWYU pragma: keep
 #include "log.h"
 #include "rendering/paintoptions.h"
 #include "stemlayout.h"

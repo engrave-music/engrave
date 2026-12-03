@@ -55,10 +55,6 @@
 #include "synthesizerstate.h"
 #include "tuplet.h"
 
-namespace mu::engraving::read114 {
-struct Read114;
-} // namespace mu::engraving::read114
-
 namespace mu::engraving::rw {
 struct Reader;
 } // namespace mu::engraving::rw
@@ -66,10 +62,6 @@ struct Reader;
 namespace mu::engraving::write {
 struct Writer;
 } // namespace mu::engraving::write
-
-namespace mu::engraving::compat {
-struct WriteScoreHook;
-} // namespace mu::engraving::compat
 
 namespace mu::engraving {
 struct ScoreOrder;
@@ -215,8 +207,6 @@ public:
     EngravingConfiguration *configuration() const { return services_.configuration; }
 
     EngravingFontsProvider *engraving_fonts() const { return services_.engraving_fonts; }
-
-    EngravingContextConfiguration *context_configuration() const { return services_.context_configuration; }
 
     rendering::score::ScoreRenderer *renderer() const { return services_.renderer; }
 

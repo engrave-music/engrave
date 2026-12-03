@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_COMPAT_MIDICOREEVENT_H
-#define MU_ENGRAVING_COMPAT_MIDICOREEVENT_H
+#pragma once
 
 #include <cstdint>
 
@@ -285,4 +284,3 @@ public:
     }
 };
 } // namespace mu::engraving
-#endif

@@ -82,14 +82,12 @@
 #include "editsystemlocks.h"
 #include "engraving/dom/dummyparent.h"
 #include "global/flatset.h"
-#include "infrastructure/messagebox.h"
 #include "log.h"
 #include "navigation.h"
 #include "noteinput.h"
 #include "rw/xmlreader.h"
 #include "style/style.h"
 #include "transaction/transaction.h"
-#include "translation.h"
 #include "transpose.h"
 
 using namespace muse::io;

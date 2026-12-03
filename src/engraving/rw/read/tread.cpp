@@ -29,7 +29,6 @@
 #include <loia/charconv.h>
 #include <loia/optional.h>
 
-#include "../../compat/midi/midicoreevent.h"
 #include "../../dom/accidental.h"
 #include "../../dom/ambitus.h"
 #include "../../dom/arpeggio.h"
@@ -142,6 +141,7 @@
 #include "../../editing/editstaffbrackets.h"
 #include "../../infrastructure/htmlparser.h"
 #include "../../infrastructure/rtti.h"
+#include "../../types/midicoreevent.h"
 #include "../../types/symnames.h"
 #include "../../types/typesconv.h"
 #include "../compat/compatutils.h"

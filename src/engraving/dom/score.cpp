@@ -60,7 +60,6 @@
 #include "imageStore.h"
 #include "instrchange.h"
 #include "instrtemplate.h"
-#include "internal/engravingcontextconfiguration.h" // IWYU pragma: keep
 #include "key.h"
 #include "keysig.h"
 #include "linkedobjects.h"

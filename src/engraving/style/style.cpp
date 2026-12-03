@@ -24,7 +24,6 @@
 
 #include <string_view>
 
-#include "compat/pageformat.h"
 #include "defaultstyle.h"
 #include "dom/mscore.h"
 #include "dom/pedal.h"
@@ -387,8 +386,6 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
             set(Sid::OTTAVA_HOOK_BELOW, -y);
         } else if (tag == "Spatium"sv || tag == "spatium"sv) {
             set(Sid::SPATIUM, e.read_double() * ::mu::engraving::dpmm);
-        } else if (tag == "page-layout"sv) { // obsolete
-            compat::read_page_format206(this, e);
         } else if (tag == "displayInConcertPitch"sv) {
             set(Sid::CONCERT_PITCH, e.read_bool());
         } else if (tag == "ChordList"sv) {
