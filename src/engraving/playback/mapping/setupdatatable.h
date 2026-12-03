@@ -48,7 +48,7 @@ consteval auto sorted_setup_data(const SetupDataEntry (&entries)[N]) {
     for (std::size_t i = 0; i < N; ++i) {
         order[i] = i;
     }
-    loia::sort(order.begin(), order.end(), [&entries](auto a, auto b) {
+    loia::sort(order.begin(), order.end(), [&entries](auto a, auto b) noexcept {
         // Lookup must prefer the first source entry when keys repeat.
         const int cmp = entries[a].id.compare(entries[b].id);
         return cmp == 0 ? a < b : cmp < 0;

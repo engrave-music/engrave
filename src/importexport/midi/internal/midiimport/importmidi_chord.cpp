@@ -547,7 +547,7 @@ void merge_chords_with_equal_on_time_and_voice(muse::BTreeMultiMap<int, MTrack> 
             continue;
         }
         // the key is pair<onTime, voice>
-        muse::BTreeMap<std::pair<ReducedFraction, int>, MidiEventId> on_times;
+        muse::BTreeMap<loia::Pair<ReducedFraction, int>, MidiEventId> on_times;
 
         for (MidiEventId it = chords.first(); it;) {
             const auto &on_time = chords.tick(it);

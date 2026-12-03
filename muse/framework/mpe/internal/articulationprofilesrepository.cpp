@@ -176,7 +176,7 @@ void ArticulationProfilesRepository::save_profile(const io::PathT &path, const A
     for (const auto &[type, pattern] : profile_ptr->data()) {
         patterns.emplace_back(articulation_type_to_string(type).to_loia_string(), pattern.get());
     }
-    loia::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    loia::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
 
     loia::JsonWriter writer(muse::json::k_pretty_archive_opts);
     writer.begin_object();

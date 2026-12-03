@@ -104,7 +104,24 @@ struct TempFile {
     loia::String path;
     bool armed = true;
 
-    ~TempFile() {
+    TempFile(loia::String p, bool a = true) noexcept : path(loia::move(p)), armed(a) {}
+
+    TempFile(const TempFile &) = delete;
+    TempFile &operator=(const TempFile &) = delete;
+
+    TempFile(TempFile &&other) noexcept : path(loia::move(other.path)), armed(loia::exchange(other.armed, false)) {}
+
+    TempFile &operator=(TempFile &&other) noexcept {
+        if (this == &other) return *this;
+        if (armed && !path.empty()) {
+            loia::ignore = fs::remove(path);
+        }
+        path = loia::move(other.path);
+        armed = loia::exchange(other.armed, false);
+        return *this;
+    }
+
+    ~TempFile() noexcept {
         if (!armed || path.empty()) return;
         loia::ignore = fs::remove(path);
     }

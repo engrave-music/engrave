@@ -52,9 +52,9 @@ struct ValMapBox {
     ValMapBox &operator=(ValMapBox &&) noexcept;
     ~ValMapBox();
 
-    const ValMap &get() const;
-    bool operator==(const ValMapBox &other) const;
-    bool operator<(const ValMapBox &other) const;
+    const ValMap &get() const noexcept;
+    bool operator==(const ValMapBox &other) const noexcept;
+    bool operator<(const ValMapBox &other) const noexcept;
 };
 
 struct Val {
@@ -197,8 +197,8 @@ struct Val {
         }
     }
 
-    bool operator==(const Val &v) const;
-    bool operator<(const Val &v) const;
+    bool operator==(const Val &v) const noexcept;
+    bool operator<(const Val &v) const noexcept;
 
 
 private:

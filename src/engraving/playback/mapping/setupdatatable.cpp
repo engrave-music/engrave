@@ -4,7 +4,7 @@
 namespace mu::engraving {
 muse::mpe::PlaybackSetupData resolve_setup_data(loia::Span<const SetupDataEntry> entries, loia::StrView id) {
     const auto it = loia::lower_bound(entries.begin(), entries.end(), id,
-                                      [](const SetupDataEntry &entry, loia::StrView key) { return entry.id < key; });
+                                      [](const SetupDataEntry &entry, loia::StrView key) noexcept { return entry.id < key; });
     if (it == entries.end() || it->id != id) {
         return {};
     }

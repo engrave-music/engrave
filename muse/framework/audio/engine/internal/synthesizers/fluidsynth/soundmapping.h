@@ -54,7 +54,7 @@ struct SoundMappingKey {
 
     SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}
 
-    bool operator<(const SoundMappingKey &other) const {
+    bool operator<(const SoundMappingKey &other) const noexcept {
         if (id < other.id) {
             return true;
         }
@@ -66,7 +66,7 @@ struct SoundMappingKey {
         return sub_categories < other.sub_categories;
     }
 
-    bool operator==(const SoundMappingKey &other) const = default;
+    bool operator==(const SoundMappingKey &other) const noexcept = default;
 };
 
 using ArticulationMapping = mpe::FlatMap<mpe::ArticulationType, midi::Program>;

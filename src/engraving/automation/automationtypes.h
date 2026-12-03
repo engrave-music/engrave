@@ -47,7 +47,9 @@ struct AutomationPoint {
     loia::Optional<EID> item_id; // valid if it was created from an engraving item (e.g., Dynamic)
     bool generated = false;      // true if the point was generated automatically and hasn't been edited by the user
 
-    bool operator==(const AutomationPoint &p) const { return value == p.value && item_id == p.item_id && generated == p.generated; }
+    bool operator==(const AutomationPoint &p) const noexcept {
+        return value == p.value && item_id == p.item_id && generated == p.generated;
+    }
 };
 
 using utick_t = int;
@@ -76,9 +78,9 @@ struct AutomationCurveKey {
 
         bool is_valid() const { return track_id.is_valid(); }
 
-        bool operator==(const Instrument &o) const { return track_id == o.track_id; }
+        bool operator==(const Instrument &o) const noexcept { return track_id == o.track_id; }
 
-        bool operator<(const Instrument &o) const { return track_id < o.track_id; }
+        bool operator<(const Instrument &o) const noexcept { return track_id < o.track_id; }
     };
 
     //! NOTE: applies to a specific staff (and optionally voice) (e.g. Dynamics)
@@ -88,9 +90,9 @@ struct AutomationCurveKey {
 
         bool is_valid() const { return staff_id.is_valid(); }
 
-        bool operator==(const StaffVoice &o) const { return staff_id == o.staff_id && voice_idx == o.voice_idx; }
+        bool operator==(const StaffVoice &o) const noexcept { return staff_id == o.staff_id && voice_idx == o.voice_idx; }
 
-        bool operator<(const StaffVoice &o) const {
+        bool operator<(const StaffVoice &o) const noexcept {
             if (staff_id != o.staff_id) return staff_id < o.staff_id;
             if (voice_idx.has_value() != o.voice_idx.has_value()) return !voice_idx.has_value();
             return voice_idx.has_value() && *voice_idx < *o.voice_idx;
@@ -166,9 +168,9 @@ struct AutomationCurveKey {
         return copy;
     }
 
-    bool operator==(const AutomationCurveKey &k) const { return type == k.type && scope == k.scope; }
+    bool operator==(const AutomationCurveKey &k) const noexcept { return type == k.type && scope == k.scope; }
 
-    bool operator<(const AutomationCurveKey &k) const { return std::tie(type, scope) < std::tie(k.type, k.scope); }
+    bool operator<(const AutomationCurveKey &k) const noexcept { return std::tie(type, scope) < std::tie(k.type, k.scope); }
 };
 
 using AutomationCurveMap = muse::BTreeMap<AutomationCurveKey, AutomationCurve>;

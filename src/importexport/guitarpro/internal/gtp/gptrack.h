@@ -100,7 +100,7 @@ struct GPTrack {
         int bar = 0;
         float pos = 0;
 
-        bool operator<(const SoundAutomationPos &other) const { return std::tie(bar, pos) < std::tie(other.bar, other.pos); }
+        bool operator<(const SoundAutomationPos &other) const noexcept { return std::tie(bar, pos) < std::tie(other.bar, other.pos); }
     };
 
     void add_sound_automation(SoundAutomation val) { automations.insert({{val.bar, val.position}, val}); }

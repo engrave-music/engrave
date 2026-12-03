@@ -44,14 +44,14 @@ struct AuthoredChildKey {
     AuthoredChildKey(AuthoredChildRole role, uint32_t ordinal = 0, uint8_t direction = 0, uint32_t subordinal = 0)
         : role(role), direction(direction), ordinal(ordinal), subordinal(subordinal) {}
 
-    auto operator<=>(const AuthoredChildKey &other) const {
+    auto operator<=>(const AuthoredChildKey &other) const noexcept {
         if (role != other.role) return role <=> other.role;
         if (ordinal != other.ordinal) return ordinal <=> other.ordinal;
         if (subordinal != other.subordinal) return subordinal <=> other.subordinal;
         return direction <=> other.direction;
     }
 
-    bool operator==(const AuthoredChildKey &) const = default;
+    bool operator==(const AuthoredChildKey &) const noexcept = default;
 };
 
 enum class AuthoredOverrideUnit : uint8_t { NATIVE, SPATIUM, MILLIMETRE };

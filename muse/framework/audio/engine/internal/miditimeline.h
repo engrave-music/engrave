@@ -104,7 +104,7 @@ struct MidiTimeline {
     void seek(const mpe::timestamp_t position) {
         const auto it =
             loia::lower_bound(events.cbegin(), events.cend(), position,
-                              [](const TimedMidiEvent &entry, const mpe::timestamp_t target) { return entry.timestamp < target; });
+                              [](const TimedMidiEvent &entry, const mpe::timestamp_t target) noexcept { return entry.timestamp < target; });
         cursor = static_cast<std::uint32_t>(it - events.cbegin());
     }
 };

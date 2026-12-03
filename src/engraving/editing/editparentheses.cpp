@@ -39,7 +39,7 @@ using namespace mu::engraving;
 
 namespace {
 struct NoteComparator {
-    bool operator()(const Note *n1, const Note *n2) const {
+    bool operator()(const Note *n1, const Note *n2) const noexcept {
         if (note_is_before(n1, n2)) {
             return true;
         }

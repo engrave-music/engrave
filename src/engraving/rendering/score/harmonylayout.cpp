@@ -556,7 +556,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const String &text, Har
     // Character pair and distance to move the second
     // Blank strings will apply the kerning no matter the following character
     // TODO - move this information to the XML file
-    static const muse::FlatMap<std::pair<String, String>, double> kerned_characters{
+    static const muse::FlatMap<loia::Pair<String, String>, double> kerned_characters{
         {{u"A", u"\uE870"}, -0.4},      // dim
         {{u"A", u"\uE871"}, -0.3},      // half-dim
         {{u"\uE873", u"\uE870"}, -0.4}, // triangle - dim
@@ -582,7 +582,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const String &text, Har
     }
 
     for (auto &kern_info : kerned_characters) {
-        const std::pair<String, String> kern_pair = kern_info.first;
+        const loia::Pair<String, String> &kern_pair = kern_info.first;
         bool end_char = ts->text().ends_with(kern_pair.first);
         bool start_char = text.starts_with(kern_pair.second);
         // VERY DIRTY HACK ALERT

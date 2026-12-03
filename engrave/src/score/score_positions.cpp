@@ -91,13 +91,13 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
     }
 
     if (resolve_ids) {
-        loia::sort(ids.begin(), ids.end(), [](const IdEntry &a, const IdEntry &b) { return loia::Less{}(a.item, b.item); });
+        loia::sort(ids.begin(), ids.end(), [](const IdEntry &a, const IdEntry &b) noexcept { return loia::Less{}(a.item, b.item); });
     }
     const auto add_event = [&](const void *item, int tick) {
         int id = 0;
         if (resolve_ids) {
-            const auto it =
-                loia::lower_bound(ids.begin(), ids.end(), item, [](const IdEntry &a, const void *b) { return loia::Less{}(a.item, b); });
+            const auto it = loia::lower_bound(ids.begin(), ids.end(), item,
+                                              [](const IdEntry &a, const void *b) noexcept { return loia::Less{}(a.item, b); });
             if (it == ids.end() || it->item != item) throw std::runtime_error("Playback element has no layout position");
             id = static_cast<int>(it->id);
         }

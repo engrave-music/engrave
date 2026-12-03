@@ -1105,12 +1105,12 @@ void SystemLayout::layout_harmonies(const std::vector<Harmony *> harmonies, Syst
     }
 
     // Only vertically align one chord symbol per tick & staff
-    muse::BTreeSet<std::pair<Fraction, staff_idx_t>> harmony_positions;
+    muse::BTreeSet<loia::Pair<Fraction, staff_idx_t>> harmony_positions;
     std::vector<EngravingItem *> harmony_items_align;
     std::vector<EngravingItem *> harmony_items_no_align;
 
     for (Harmony *h : harmonies) {
-        if (harmony_positions.contains(std::pair{h->tick(), h->staff_idx()})) {
+        if (harmony_positions.contains(loia::Pair{h->tick(), h->staff_idx()})) {
             harmony_items_no_align.push_back(h);
             continue;
         }
@@ -1151,13 +1151,13 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
     }
 
     // Only vertically align one fd per tick & staff
-    muse::BTreeSet<std::pair<Fraction, staff_idx_t>> fret_harmony_positions;
+    muse::BTreeSet<loia::Pair<Fraction, staff_idx_t>> fret_harmony_positions;
     std::vector<EngravingItem *> fret_items_align;
     std::vector<EngravingItem *> fret_or_harmony_items_no_align;
     std::vector<Harmony *> harmony_items_align(elements.harmonies.begin(), elements.harmonies.end());
 
     for (FretDiagram *fd : elements.fret_diagrams) {
-        if (fret_harmony_positions.contains(std::pair{fd->tick(), fd->staff_idx()})) {
+        if (fret_harmony_positions.contains(loia::Pair{fd->tick(), fd->staff_idx()})) {
             fret_or_harmony_items_no_align.push_back(fd);
             if (fd->harmony()) {
                 harmony_items_align.erase(std::remove(harmony_items_align.begin(), harmony_items_align.end(), fd->harmony()));
@@ -1177,7 +1177,7 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
         if (h->get_parent_fret_diagram()) {
             continue;
         }
-        if (fret_harmony_positions.contains(std::pair{h->tick(), h->staff_idx()})) {
+        if (fret_harmony_positions.contains(loia::Pair{h->tick(), h->staff_idx()})) {
             harmony_items_align.erase(std::remove(harmony_items_align.begin(), harmony_items_align.end(), h));
             fret_or_harmony_items_no_align.push_back(h);
             continue;

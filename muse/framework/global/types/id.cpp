@@ -26,18 +26,9 @@
 
 using namespace muse;
 
-ID::ID() : id_(0) {}
-
-ID::ID(const ID &id) : id_(id.id_) {}
-
 ID::ID(const std::string &id) : id_(!id.empty() ? std::stoul(id) : 0) {}
 
 bool ID::is_valid() const { return id_ != 0; }
-
-ID &ID::operator=(const ID &id) {
-    id_ = id.id_;
-    return *this;
-}
 
 ID &ID::operator+=(const ID &id) {
     id_ += id.id_;
@@ -48,15 +39,15 @@ ID ID::operator+(const ID &id) const { return ID(id_ + id.id_); }
 
 ID ID::operator^(const ID &id) const { return ID(id_ ^ id.id_); }
 
-bool ID::operator==(const ID &id) const { return id_ == id.id_; }
+bool ID::operator==(const ID &id) const noexcept { return id_ == id.id_; }
 
-bool ID::operator==(uint64_t id) const { return id_ == id; }
+bool ID::operator==(uint64_t id) const noexcept { return id_ == id; }
 
-bool ID::operator!=(const ID &id) const { return id_ != id.id_; }
+bool ID::operator!=(const ID &id) const noexcept { return id_ != id.id_; }
 
-bool ID::operator<(const ID &id) const { return id_ < id.id_; }
+bool ID::operator<(const ID &id) const noexcept { return id_ < id.id_; }
 
-bool ID::operator>(const ID &id) const { return id_ > id.id_; }
+bool ID::operator>(const ID &id) const noexcept { return id_ > id.id_; }
 
 uint64_t ID::to_uint64() const { return id_; }
 

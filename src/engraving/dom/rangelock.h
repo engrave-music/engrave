@@ -61,7 +61,7 @@ private:
 #endif
 
     struct Ordering {
-        bool operator()(const MeasureBase *a, const MeasureBase *b) const { return a->is_before(b); }
+        bool operator()(const MeasureBase *a, const MeasureBase *b) const noexcept { return a->is_before(b); }
     };
 
     muse::BTreeMap<const MeasureBase *, const RangeLock *, Ordering> range_locks_;

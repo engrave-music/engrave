@@ -44,7 +44,7 @@ struct TupletErrorResult {
 
     bool is_initialized() const { return tuplet_count != 0; }
 
-    bool operator<(const TupletErrorResult &er) const {
+    bool operator<(const TupletErrorResult &er) const noexcept {
         double value = div(tuplet_average_error, er.tuplet_average_error) - div(relative_used_chord_places, er.relative_used_chord_places) +
                        div(sum_length_of_rests.numerator() * 1.0 / sum_length_of_rests.denominator(),
                            er.sum_length_of_rests.numerator() * 1.0 / er.sum_length_of_rests.denominator());

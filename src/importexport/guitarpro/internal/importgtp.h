@@ -404,7 +404,7 @@ public:
 
 struct GuitarPro5 : GuitarPro {
 private:
-    muse::HashMap<std::pair<int, int>, bool> dead_end;
+    muse::HashMap<loia::Pair<int, int>, bool> dead_end;
     int beat_counter_value{0};
     muse::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes
     muse::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
@@ -474,7 +474,7 @@ private:
 
     int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }
 
-    muse::HashMap<std::pair<int, int>, Note *> slide_map;
+    muse::HashMap<loia::Pair<int, int>, Note *> slide_map;
 
 protected:
     bool gpif_read_ = false;

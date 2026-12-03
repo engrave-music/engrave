@@ -331,15 +331,29 @@ loia::JsonObject part_json(const Part *part) {
 // Annotation and spanner containers keep insertion order, which a save and
 // reload does not preserve; order by position, then by content.
 void sort_items(loia::JsonArray &values) {
-    loia::sort(values.begin(), values.end(), [](const json &a, const json &b) {
-        const int tick_a = json_value<int>(a, "tick", 0);
-        const int tick_b = json_value<int>(b, "tick", 0);
-        if (tick_a != tick_b) return tick_a < tick_b;
-        const int track_a = json_value<int>(a, "track", 0);
-        const int track_b = json_value<int>(b, "track", 0);
-        if (track_a != track_b) return track_a < track_b;
-        return music::dump_json(a) < music::dump_json(b);
+    if (values.size() <= 1) return;
+
+    struct KeyedItem {
+        int tick;
+        int track;
+        loia::String dumped;
+        json value;
+    };
+
+    loia::Vec<KeyedItem> keyed;
+    keyed.reserve(values.size());
+    for (auto &value : values) {
+        keyed.push_back(
+            {json_value<int>(value, "tick", 0), json_value<int>(value, "track", 0), music::dump_json(value), loia::move(value)});
+    }
+    loia::sort(keyed.begin(), keyed.end(), [](const KeyedItem &a, const KeyedItem &b) noexcept {
+        if (a.tick != b.tick) return a.tick < b.tick;
+        if (a.track != b.track) return a.track < b.track;
+        return a.dumped < b.dumped;
     });
+    for (loia::usize i = 0; i < keyed.size(); ++i) {
+        values[i] = loia::move(keyed[i].value);
+    }
 }
 
 // Musical content of one score (master or excerpt).

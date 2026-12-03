@@ -50,11 +50,11 @@ struct Uri {
     void add_path(const std::string &path);
     std::vector<std::string> path_segments() const;
 
-    inline bool operator==(const Uri &uri) const { return path_ == uri.path_ && scheme_ == uri.scheme_; }
+    inline bool operator==(const Uri &uri) const noexcept { return path_ == uri.path_ && scheme_ == uri.scheme_; }
 
-    inline bool operator!=(const Uri &uri) const { return !(*this == uri); }
+    inline bool operator!=(const Uri &uri) const noexcept { return !(*this == uri); }
 
-    inline bool operator<(const Uri &uri) const {
+    inline bool operator<(const Uri &uri) const noexcept {
         if (scheme_ != uri.scheme_) {
             return scheme_ < uri.scheme_;
         }

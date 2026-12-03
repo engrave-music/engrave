@@ -42,20 +42,11 @@ MTrack::MTrack(const MTrack &other)
     update_tuplets_from_chords(other.tuplets);
 }
 
-MTrack &MTrack::operator=(MTrack other) {
-    std::swap(program, other.program);
-    std::swap(staff, other.staff);
-    std::swap(mtrack, other.mtrack);
-    std::swap(name, other.name);
-    std::swap(has_key, other.has_key);
-    std::swap(index_of_operation, other.index_of_operation);
-    std::swap(division, other.division);
-    std::swap(is_division_in_tps, other.is_division_in_tps);
-    std::swap(had_initial_notes, other.had_initial_notes);
-    std::swap(volumes, other.volumes);
-    std::swap(chords, other.chords);
-    std::swap(tuplets, other.tuplets);
-
+MTrack &MTrack::operator=(const MTrack &other) {
+    if (this != &other) {
+        MTrack tmp(other);
+        *this = std::move(tmp);
+    }
     return *this;
 }
 

@@ -501,7 +501,7 @@ private:
         Font::Type type;
         std::shared_ptr<const muse::ByteArray> bytes;
 
-        friend bool operator<(const ActualKey &a, const ActualKey &b) {
+        friend bool operator<(const ActualKey &a, const ActualKey &b) noexcept {
             if (a.key < b.key) return true;
             if (b.key < a.key) return false;
             if (a.type != b.type) return a.type < b.type;

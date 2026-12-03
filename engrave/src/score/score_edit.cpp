@@ -361,11 +361,12 @@ PreparedPitchEdit prepare_score_pitch_edit(mu::engraving::MasterScore *score, co
     for (const loia::usize part_index : whole_parts) {
         result.write_scopes.push_back({part_index, 0, measures.size(), true});
     }
-    loia::sort(result.write_scopes.begin(), result.write_scopes.end(), [](const ScoreEditScope &left, const ScoreEditScope &right) {
-        if (left.part_index != right.part_index) return left.part_index < right.part_index;
-        if (left.whole_part != right.whole_part) return left.whole_part < right.whole_part;
-        return left.first_measure < right.first_measure;
-    });
+    loia::sort(result.write_scopes.begin(), result.write_scopes.end(),
+               [](const ScoreEditScope &left, const ScoreEditScope &right) noexcept {
+                   if (left.part_index != right.part_index) return left.part_index < right.part_index;
+                   if (left.whole_part != right.whole_part) return left.whole_part < right.whole_part;
+                   return left.first_measure < right.first_measure;
+               });
     result.read_scopes = result.write_scopes;
 
     for (const ValidatedChange &change : changes) {

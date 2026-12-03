@@ -80,14 +80,14 @@ struct NoteSpan {
 
 std::vector<NoteSpan> collect_note_spans(const MidiTrack &track) {
     std::vector<NoteSpan> spans;
-    muse::BTreeMap<std::pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
+    muse::BTreeMap<loia::Pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
     for (const auto &[tick, ev] : track.events()) {
         if (ev.type() == ME_NOTEON && ev.velo() > 0) {
-            const auto key = std::pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
+            const auto key = loia::Pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
             EXPECT_EQ(active.count(key), 0u) << "overlapping NoteOn without prior NoteOff at tick " << tick;
             active[key] = {tick, ev.velo()};
         } else if ((ev.type() == ME_NOTEON && ev.velo() == 0) || ev.type() == ME_NOTEOFF) {
-            const auto key = std::pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
+            const auto key = loia::Pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
             const auto it = active.find(key);
             EXPECT_NE(it, active.end()) << "unmatched NoteOff at tick " << tick;
             if (it != active.end()) {

@@ -435,9 +435,9 @@ struct PropertyValue {
 
     double to_double() const { return value<double>(); }
 
-    bool operator==(const PropertyValue &v) const;
+    bool operator==(const PropertyValue &v) const noexcept;
 
-    inline bool operator!=(const PropertyValue &v) const { return !this->operator==(v); }
+    inline bool operator!=(const PropertyValue &v) const noexcept { return !this->operator==(v); }
 
     template <typename T>
     static PropertyValue from_value(const T &v) {
@@ -466,7 +466,7 @@ private:
 
         PathValue &operator=(PathValue &&) noexcept = default;
 
-        bool operator==(const PathValue &v) const { return value && v.value ? *value == *v.value : bool(value) == bool(v.value); }
+        bool operator==(const PathValue &v) const noexcept { return value && v.value ? *value == *v.value : bool(value) == bool(v.value); }
     };
 
     struct EnumValue {

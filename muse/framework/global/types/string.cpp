@@ -376,7 +376,7 @@ bool String::is_equal_ignore_case(const String &s) const noexcept {
     }
 
     return loia::equal(a.begin(), a.end(), b.begin(), b.end(),
-                       [](const char16_t c1, const char16_t c2) { return Char::to_lower(c1) == Char::to_lower(c2); });
+                       [](const char16_t c1, const char16_t c2) noexcept { return Char::to_lower(c1) == Char::to_lower(c2); });
 }
 
 bool String::operator==(const AsciiStringView &s) const {

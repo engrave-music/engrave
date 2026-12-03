@@ -325,7 +325,7 @@ inline auto sorted_upper_bound(Container &c, const Key &k) {
     if constexpr (requires { c.upper_bound(k); }) {
         return c.upper_bound(k);
     } else {
-        return loia::upper_bound(c.begin(), c.end(), k, [](const Key &key, const auto &entry) { return key < entry_key(entry); });
+        return loia::upper_bound(c.begin(), c.end(), k, [](const Key &key, const auto &entry) noexcept { return key < entry_key(entry); });
     }
 }
 

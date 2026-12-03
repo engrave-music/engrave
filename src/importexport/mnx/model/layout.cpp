@@ -136,7 +136,7 @@ loia::Vec<LayoutSpan> layout_spans(const SystemLayout &layout) {
         return loia::Pair{*first, *last};
     };
     loia::ignore = walk(walk, layout.content, 0);
-    loia::stable_sort(tagged.begin(), tagged.end(), [](const Tagged &a, const Tagged &b) {
+    loia::stable_sort(tagged.begin(), tagged.end(), [](const Tagged &a, const Tagged &b) noexcept {
         if (a.span.start != b.span.start) return a.span.start < b.span.start;
         if (a.span.depth != b.span.depth) return a.span.depth < b.span.depth;
         return a.encounter < b.encounter;

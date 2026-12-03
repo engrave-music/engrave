@@ -323,7 +323,7 @@ int TextFragment::columns() const {
 
 //   operator ==
 
-bool TextFragment::operator==(const TextFragment &f) const { return format == f.format && text == f.text; }
+bool TextFragment::operator==(const TextFragment &f) const noexcept { return format == f.format && text == f.text; }
 
 Font TextFragment::font(const TextBase *t) const {
     Font font;

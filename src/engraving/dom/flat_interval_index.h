@@ -81,7 +81,7 @@ public:
             }
         }
 
-        const auto less_iv = [](const Interval &a, const Interval &b) {
+        const auto less_iv = [](const Interval &a, const Interval &b) noexcept {
             return a.start < b.start || (a.start == b.start && a.stop < b.stop);
         };
         const size_t n = items_.size();
@@ -156,7 +156,8 @@ public:
             return;
         }
 
-        const auto upper = loia::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) { return s < iv.start; });
+        const auto upper =
+            loia::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) noexcept { return s < iv.start; });
         const size_t end_idx = static_cast<size_t>(upper - items_.begin());
         if (end_idx == 0) {
             return;
@@ -225,7 +226,8 @@ public:
             upper_start = max_trim_ >= headroom ? max_scalar : static_cast<Scalar>(static_cast<loia::u64>(stop) + max_trim_);
         }
 
-        const auto lo = loia::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) { return iv.start < s; });
+        const auto lo =
+            loia::lower_bound(items_.begin(), items_.end(), start, [](const Interval &iv, Scalar s) noexcept { return iv.start < s; });
         for (auto it = lo; it != items_.end() && it->start <= upper_start; ++it) {
             if (it->stop <= stop) {
                 out.push_back(*it);

@@ -54,9 +54,9 @@ struct PathT {
         return *this;
     }
 
-    inline bool operator==(const PathT &other) const { return path_ == other.path_; }
+    inline bool operator==(const PathT &other) const noexcept { return path_ == other.path_; }
 
-    inline bool operator!=(const PathT &other) const { return !(path_ == other.path_); }
+    inline bool operator!=(const PathT &other) const noexcept { return !(path_ == other.path_); }
 
     inline PathT operator+(const PathT &other) const {
         PathT p = *this;
@@ -102,7 +102,7 @@ struct PathT {
         return *this;
     }
 
-    inline bool operator<(const PathT &other) const { return path_ < other.path_; }
+    inline bool operator<(const PathT &other) const noexcept { return path_ < other.path_; }
 
     String to_string() const;
     const std::string &to_std_string() const;

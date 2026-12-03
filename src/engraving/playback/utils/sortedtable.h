@@ -19,7 +19,7 @@ struct SortedTable {
         for (std::size_t i = 0; i < N; ++i) {
             entries[i] = loia::move(values[i]);
         }
-        auto comp = [](const auto &a, const auto &b) { return loia::Less{}(a.first, b.first); };
+        auto comp = [](const auto &a, const auto &b) noexcept { return loia::Less{}(a.first, b.first); };
         loia::insertion_sort(entries.begin(), entries.end(), comp);
     }
 
@@ -29,7 +29,7 @@ struct SortedTable {
 
     auto find(const K &key) const {
         auto it = loia::lower_bound(entries.begin(), entries.end(), key,
-                                    [](const auto &entry, const K &k) { return loia::Less{}(entry.first, k); });
+                                    [](const auto &entry, const K &k) noexcept { return loia::Less{}(entry.first, k); });
         return it != entries.end() && !loia::Less{}(key, it->first) ? it : entries.end();
     }
 };

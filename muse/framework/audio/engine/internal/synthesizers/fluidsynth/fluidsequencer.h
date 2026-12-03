@@ -183,7 +183,7 @@ protected:
             return true;
         }
 
-        const auto by_key = [&key](const T &lhs, const T &rhs) { return key(lhs) < key(rhs); };
+        const auto by_key = [&key](const T &lhs, const T &rhs) noexcept { return key(lhs) < key(rhs); };
 
         Buf<T> scratch;
         const std::uint32_t initial_scratch = loia::min(total, k_block_size);

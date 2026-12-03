@@ -295,8 +295,12 @@ void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::T
     const std::vector<double (*)(const ReducedFraction &, const MidiChord &, double)> salience_funcs = {find_chord_salience1,
                                                                                                         find_chord_salience2};
 
+    struct DoubleGreater {
+        bool operator()(double a, double b) const noexcept { return a > b; }
+    };
+
     // <match rank, beat data, comparator>
-    muse::BTreeMap<double, MidiOperations::HumanBeatData, std::greater<double>> beat_results;
+    muse::BTreeMap<double, MidiOperations::HumanBeatData, DoubleGreater> beat_results;
 
     for (const auto &func : salience_funcs) {
         const auto events = prepare_chord_events(all_chords, func, ticks_per_sec);

@@ -91,7 +91,7 @@ loia::Vec<const loia::Pair<loia::String, model::EventLyricLine> *> sorted_lines(
             lines.push_back(&line);
         }
     }
-    loia::stable_sort(lines.begin(), lines.end(), [](const auto *a, const auto *b) { return a->first < b->first; });
+    loia::stable_sort(lines.begin(), lines.end(), [](const auto *a, const auto *b) noexcept { return a->first < b->first; });
     return lines;
 }
 
@@ -179,7 +179,7 @@ void MnxImporter::build_lyric_line_verse_map() {
             entries.push_back(LineEntry{line_id, {usage.first, usage.second}});
         }
 
-        loia::sort(entries.begin(), entries.end(), [&](const LineEntry &a, const LineEntry &b) {
+        loia::sort(entries.begin(), entries.end(), [&](const LineEntry &a, const LineEntry &b) noexcept {
             if (has_line_order) {
                 const auto a_it = line_order_index.find(a.id);
                 const auto b_it = line_order_index.find(b.id);
@@ -376,7 +376,7 @@ void MnxImporter::create_ties(const loia::Vec<model::Tie> &ties, engraving::Note
     }
 
     // sort may not be strictly necessary
-    loia::sort(jump_targets.begin(), jump_targets.end(), [](const JumpTieTarget &a, const JumpTieTarget &b) {
+    loia::sort(jump_targets.begin(), jump_targets.end(), [](const JumpTieTarget &a, const JumpTieTarget &b) noexcept {
         if (a.target_note->tick() != b.target_note->tick()) {
             return a.target_note->tick() < b.target_note->tick();
         }

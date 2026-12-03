@@ -35,7 +35,7 @@ struct WriteRange {
     staff_idx_t start_staff_idx = muse::nidx;
     staff_idx_t end_staff_idx = muse::nidx;
 
-    bool operator==(const WriteRange &r) const {
+    bool operator==(const WriteRange &r) const noexcept {
         return start_measure == r.start_measure && end_measure == r.end_measure && start_staff_idx == r.start_staff_idx &&
                end_staff_idx == r.end_staff_idx;
     }

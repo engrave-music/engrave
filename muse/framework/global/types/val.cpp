@@ -58,14 +58,14 @@ ValMapBox &ValMapBox::operator=(ValMapBox &&) noexcept = default;
 
 ValMapBox::~ValMapBox() = default;
 
-const ValMap &ValMapBox::get() const {
+const ValMap &ValMapBox::get() const noexcept {
     static const ValMap empty;
     return ptr ? **ptr : empty;
 }
 
-bool ValMapBox::operator==(const ValMapBox &other) const { return get() == other.get(); }
+bool ValMapBox::operator==(const ValMapBox &other) const noexcept { return get() == other.get(); }
 
-bool ValMapBox::operator<(const ValMapBox &other) const { return get() < other.get(); }
+bool ValMapBox::operator<(const ValMapBox &other) const noexcept { return get() < other.get(); }
 
 Val::Val(bool val) : val_(val), type_(Type::BOOL) {}
 
@@ -301,14 +301,24 @@ loia::Optional<ValMap> Val::do_to_map() const {
 
 ValMap Val::to_map() const { return do_to_map().value_or(ValMap()); }
 
-bool Val::operator==(const Val &v) const { return v.type_ == type_ && v.val_ == val_; }
+bool Val::operator==(const Val &v) const noexcept {
+    if (v.type_ != type_ || val_.index() != v.val_.index()) {
+        return false;
+    }
+    return val_.visit([&](const auto &lhs) noexcept {
+        using T = loia::remove_cvref_t<decltype(lhs)>;
+        return lhs == loia::get<T>(v.val_);
+    });
+}
 
-bool Val::operator<(const Val &v) const {
+bool Val::operator<(const Val &v) const noexcept {
     if (val_.index() != v.val_.index()) {
         return false;
     }
-
-    return val_ < v.val_;
+    return val_.visit([&](const auto &lhs) noexcept {
+        using T = loia::remove_cvref_t<decltype(lhs)>;
+        return lhs < loia::get<T>(v.val_);
+    });
 }
 
 static void append_quoted(std::string &out, std::string_view text) {

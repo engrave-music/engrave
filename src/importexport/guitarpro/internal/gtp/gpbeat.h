@@ -75,7 +75,7 @@ struct GPBeat {
     enum class BeamMode { AUTO, JOINED, BROKEN, BROKEN2, BROKEN2_JOINED };
 
     struct {
-        bool operator()(const std::shared_ptr<GPNote> &a, const std::shared_ptr<GPNote> &b) const {
+        bool operator()(const std::shared_ptr<GPNote> &a, const std::shared_ptr<GPNote> &b) const noexcept {
             auto a_pitch = a->midi_pitch().octave * 12 + a->midi_pitch().tone;
             auto b_pitch = b->midi_pitch().octave * 12 + b->midi_pitch().tone;
             return a_pitch > b_pitch;
@@ -248,7 +248,7 @@ struct GPBeat {
     //! (i.e. the lyrics did not participate in determining the uniqueness of the beat).
     //! Therefore, in order to write lyrics into such bits, a key was added - the bar number (master bar)
 
-    using Key = std::pair<int32_t, int32_t>;
+    using Key = loia::Pair<int32_t, int32_t>;
 
     void set_lyrics(const std::string &ly) { set_lyrics(-1, -1, ly); }
 

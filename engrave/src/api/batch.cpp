@@ -412,7 +412,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
                          {offset->numerator64(), offset->denominator64()},
                          {rel_end->numerator64(), rel_end->denominator64()}});
     }
-    loia::sort(spans.begin(), spans.end(), [](const EntrySpan &a, const EntrySpan &b) {
+    loia::sort(spans.begin(), spans.end(), [](const EntrySpan &a, const EntrySpan &b) noexcept {
         if (a.staff != b.staff) return a.staff < b.staff;
         if (a.measure != b.measure) return a.measure < b.measure;
         return a.begin < b.begin;

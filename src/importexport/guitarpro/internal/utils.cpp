@@ -69,7 +69,7 @@ int harmonic_overtone(Note *note, float harmonic_value, int harmonic_type) {
 }
 
 std::vector<int> standard_tuning_for(int midi_program, int strings_count) {
-    static const muse::FlatMap<std::pair<int, /* program */ int /* strings count */>, std::vector<int>> tunings{
+    static const muse::FlatMap<loia::Pair<int, /* program */ int /* strings count */>, std::vector<int>> tunings{
         // Guitars 6 strings
         {{25, 6}, {40, 45, 50, 55, 59, 64}},
         {{26, 6}, {40, 45, 50, 55, 59, 64}},
@@ -103,7 +103,7 @@ std::vector<int> standard_tuning_for(int midi_program, int strings_count) {
         {{37, 5}, {23, 28, 33, 38, 43}},
         {{38, 5}, {23, 28, 33, 38, 43}},
     };
-    std::pair<int, int> key{midi_program, strings_count};
+    loia::Pair<int, int> key{midi_program, strings_count};
 
     if (tunings.find(key) == tunings.end()) {
         return tunings.at({25, 6});

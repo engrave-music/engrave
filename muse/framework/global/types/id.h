@@ -30,25 +30,27 @@
 
 namespace muse {
 struct ID {
-    ID();
-    ID(const ID &id);
+    constexpr ID() noexcept = default;
+    constexpr ID(const ID &) noexcept = default;
+    constexpr ID(ID &&) noexcept = default;
     ID(const std::string &id);
 
-    constexpr ID(const uint64_t &id) : id_(id) {}
+    constexpr ID(const uint64_t &id) noexcept : id_(id) {}
 
     bool is_valid() const;
 
-    ID &operator=(const ID &id);
+    constexpr ID &operator=(const ID &) noexcept = default;
+    constexpr ID &operator=(ID &&) noexcept = default;
     ID &operator+=(const ID &id);
 
     ID operator+(const ID &id) const;
     ID operator^(const ID &id) const;
 
-    bool operator==(const ID &id) const;
-    bool operator==(uint64_t id) const;
-    bool operator!=(const ID &id) const;
-    bool operator<(const ID &id) const;
-    bool operator>(const ID &id) const;
+    bool operator==(const ID &id) const noexcept;
+    bool operator==(uint64_t id) const noexcept;
+    bool operator!=(const ID &id) const noexcept;
+    bool operator<(const ID &id) const noexcept;
+    bool operator>(const ID &id) const noexcept;
 
     uint64_t to_uint64() const;
     std::string to_std_string() const;

@@ -216,7 +216,7 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
         else
             order_.push_back(i);
     }
-    loia::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) {
+    loia::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) noexcept {
         return tracks_[a].last_seconds != tracks_[b].last_seconds ? tracks_[a].last_seconds > tracks_[b].last_seconds : a < b;
     });
     block_frames_ = frames;

@@ -69,12 +69,12 @@ struct ReducedFraction {
 
     ReducedFraction operator/(int v) const { return ReducedFraction(*this) /= v; }
 
-    bool operator<(const ReducedFraction &) const;
-    bool operator<=(const ReducedFraction &) const;
-    bool operator>=(const ReducedFraction &) const;
-    bool operator>(const ReducedFraction &) const;
-    bool operator==(const ReducedFraction &) const;
-    bool operator!=(const ReducedFraction &) const;
+    bool operator<(const ReducedFraction &) const noexcept;
+    bool operator<=(const ReducedFraction &) const noexcept;
+    bool operator>=(const ReducedFraction &) const noexcept;
+    bool operator>(const ReducedFraction &) const noexcept;
+    bool operator==(const ReducedFraction &) const noexcept;
+    bool operator!=(const ReducedFraction &) const noexcept;
 
 private:
     void prevent_overflow();

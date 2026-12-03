@@ -280,7 +280,7 @@ private:
     struct ChordData {
         int a[3];
 
-        bool operator>(const ChordData &other) const {
+        bool operator>(const ChordData &other) const noexcept {
             if (a[0] == other.a[0]) {
                 if (a[1] == other.a[1]) {
                     return a[2] > other.a[2];
@@ -290,7 +290,7 @@ private:
             return a[0] > other.a[0];
         }
 
-        bool operator<(const ChordData &other) const {
+        bool operator<(const ChordData &other) const noexcept {
             if (a[0] == other.a[0]) {
                 if (a[1] == other.a[1]) {
                     return a[2] < other.a[2];
@@ -300,7 +300,7 @@ private:
             return a[0] < other.a[0];
         }
 
-        bool operator==(const ChordData &other) const { return memcmp(a, other.a, 3 * sizeof(int)) == 0; }
+        bool operator==(const ChordData &other) const noexcept { return memcmp(a, other.a, 3 * sizeof(int)) == 0; }
     };
 
     struct PtTrack {

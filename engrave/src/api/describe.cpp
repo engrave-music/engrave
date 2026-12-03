@@ -78,7 +78,7 @@ TypeInfo type_info(const TypePids &row) {
         prop.group = group_name(mu::engraving::property_group(entry.pid));
         info.props.push_back(loia::move(prop));
     }
-    loia::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) { return a.name < b.name; });
+    loia::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) noexcept { return a.name < b.name; });
     return info;
 }
 } // namespace

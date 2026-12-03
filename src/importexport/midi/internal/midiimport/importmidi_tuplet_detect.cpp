@@ -172,7 +172,7 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
     const auto tuplet_note_len = tuplet_len / tuplet_number;
 
     struct Error {
-        bool operator<(const Error &e) const {
+        bool operator<(const Error &e) const noexcept {
             if (tuplet_error < e.tuplet_error) {
                 return true;
             }

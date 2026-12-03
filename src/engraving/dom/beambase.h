@@ -127,19 +127,19 @@ public:
 
         NotePosition() : line(0), staff(0) {}
 
-        inline bool operator<(const NotePosition &other) const {
+        inline bool operator<(const NotePosition &other) const noexcept {
             return staff < other.staff || (staff == other.staff && line < other.line);
         }
 
-        inline bool operator>(const NotePosition &other) const { return other < *this; }
+        inline bool operator>(const NotePosition &other) const noexcept { return other < *this; }
 
-        inline bool operator<=(const NotePosition &other) const { return !(other < *this); }
+        inline bool operator<=(const NotePosition &other) const noexcept { return !(other < *this); }
 
-        inline bool operator>=(const NotePosition &other) const { return !(*this < other); }
+        inline bool operator>=(const NotePosition &other) const noexcept { return !(*this < other); }
 
-        inline bool operator==(const NotePosition &other) const { return line == other.line && staff == other.staff; }
+        inline bool operator==(const NotePosition &other) const noexcept { return line == other.line && staff == other.staff; }
 
-        inline bool operator!=(const NotePosition &other) const { return line != other.line || staff != other.staff; }
+        inline bool operator!=(const NotePosition &other) const noexcept { return line != other.line || staff != other.staff; }
     };
 
     enum class CrossStaffBeamPosition : signed char { INVALID, BETWEEN, ABOVE, BELOW };

@@ -370,7 +370,7 @@ using SegnoStack = muse::BTreeMap<int, engraving::Marker *>;
 using SystemElements = muse::BTreeMultiMap<int, engraving::EngravingItem *>;
 
 // Ties are identified by the pitch and track of their first note
-typedef std::pair<int, engraving::track_idx_t> TieLocation;
+using TieLocation = loia::Pair<int, engraving::track_idx_t>;
 using MusicXmlTieMap = muse::BTreeMap<TieLocation, engraving::Tie *>;
 
 //---------------------------------------------------------

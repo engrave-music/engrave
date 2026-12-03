@@ -40,8 +40,8 @@ struct Settings {
         Key(std::string module_name, std::string key);
 
         bool is_null() const;
-        bool operator==(const Key &k) const;
-        bool operator<(const Key &k) const;
+        bool operator==(const Key &k) const noexcept;
+        bool operator<(const Key &k) const noexcept;
     };
 
     struct Item {
@@ -58,7 +58,7 @@ struct Settings {
     };
 
     struct KeyHash {
-        size_t operator()(const Key &key) const { return std::hash<std::string>{}(key.key); }
+        size_t operator()(const Key &key) const noexcept { return std::hash<std::string>{}(key.key); }
     };
 
     using Items = muse::SegmentedHashMap<Key, Item, KeyHash>;

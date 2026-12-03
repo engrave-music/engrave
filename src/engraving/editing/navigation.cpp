@@ -55,7 +55,7 @@ using ElementPair = std::pair<EngravingItem *, int>; // element and its index as
 //    compares if two children are order correctly
 //    from top-left to bottom-right
 
-static bool is_child1before_child2(const ElementPair &child1, const ElementPair &child2) {
+static bool is_child1before_child2(const ElementPair &child1, const ElementPair &child2) noexcept {
     assert(child1.first->parent() == child2.first->parent());
 
     PointF p1 = child1.first->pos() + child1.first->ldata()->bbox().center();

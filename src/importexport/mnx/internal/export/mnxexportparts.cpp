@@ -937,7 +937,7 @@ bool MnxExporter::create_parts() {
         }
     }
 
-    loia::sort(exported_staves_.begin(), exported_staves_.end(), [](const Staff *lhs, const Staff *rhs) {
+    loia::sort(exported_staves_.begin(), exported_staves_.end(), [](const Staff *lhs, const Staff *rhs) noexcept {
         if (!lhs || !rhs) {
             return lhs != nullptr;
         }

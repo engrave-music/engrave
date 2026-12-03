@@ -93,8 +93,9 @@ struct MTrack {
     // chords store tuplet iterators, so we need to copy class explicitly
     MTrack() = default;
     MTrack(const MTrack &other);
-    MTrack(MTrack &&) = default;
-    MTrack &operator=(MTrack other);
+    MTrack(MTrack &&) noexcept = default;
+    MTrack &operator=(const MTrack &other);
+    MTrack &operator=(MTrack &&) noexcept = default;
 
     GM1Program program = GM1Program::ACOUSTIC_GRAND_PIANO;
     engraving::Staff *staff = nullptr;

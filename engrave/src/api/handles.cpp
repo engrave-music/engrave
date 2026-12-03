@@ -350,14 +350,14 @@ loia::Vec<LiveId> live_ids(MasterScore &master) {
             ids.push_back(
                 {from_engine(eid), &object, master.eid_register()->id_state(master.eid_register()->handle_of(&object).slot).placement});
     });
-    loia::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    loia::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) noexcept { return a.id < b.id; });
     return ids;
 }
 
 IdDiff diff_ids(loia::Span<const LiveId> before, loia::Span<const LiveId> after) {
     const auto contains = [](loia::Span<const LiveId> ids, ElementId id) {
-        const auto it =
-            loia::lower_bound(ids.begin(), ids.end(), id, [](const LiveId &entry, const ElementId &target) { return entry.id < target; });
+        const auto it = loia::lower_bound(ids.begin(), ids.end(), id,
+                                          [](const LiveId &entry, const ElementId &target) noexcept { return entry.id < target; });
         return it != ids.end() && it->id == id;
     };
     loia::Vec<loia::Pair<Placement, loia::usize>> appeared;
@@ -366,7 +366,7 @@ IdDiff diff_ids(loia::Span<const LiveId> before, loia::Span<const LiveId> after)
     loia::sort(appeared.begin(), appeared.end());
     for (auto it = appeared.begin(); it != appeared.end();) {
         const auto end = loia::upper_bound(it, appeared.end(), it->first,
-                                           [](const auto &placement, const auto &entry) { return placement < entry.first; });
+                                           [](const auto &placement, const auto &entry) noexcept { return placement < entry.first; });
         it->second = static_cast<loia::usize>(end - it);
         it = end;
     }
@@ -378,7 +378,7 @@ IdDiff diff_ids(loia::Span<const LiveId> before, loia::Span<const LiveId> after)
     for (const LiveId &entry : before) {
         if (contains(after, entry.id)) continue;
         auto count = loia::lower_bound(appeared.begin(), appeared.end(), entry.placement,
-                                       [](const auto &item, const auto &placement) { return item.first < placement; });
+                                       [](const auto &item, const auto &placement) noexcept { return item.first < placement; });
         if (entry.placement.track == no_position || count == appeared.end() || count->first != entry.placement || count->second == 0) {
             diff.removed.push_back(entry.id);
         } else {
@@ -400,8 +400,8 @@ IdDiff batch_id_diff(MasterScore &master) {
         const auto current = registry.id_state(initial.index);
         if (current.published && current.eid.is_valid()) after.push_back({from_engine(current.eid), nullptr, current.placement});
     }
-    loia::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
-    loia::sort(after.begin(), after.end(), [](const LiveId &a, const LiveId &b) { return a.id < b.id; });
+    loia::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) noexcept { return a.id < b.id; });
+    loia::sort(after.begin(), after.end(), [](const LiveId &a, const LiveId &b) noexcept { return a.id < b.id; });
     return diff_ids(before.as_span(), after.as_span());
 }
 

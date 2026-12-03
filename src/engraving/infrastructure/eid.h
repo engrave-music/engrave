@@ -37,9 +37,9 @@ struct EID {
 
     bool is_valid() const { return first_ != ::mu::engraving::EID::invalid_value || second_ != ::mu::engraving::EID::invalid_value; }
 
-    inline bool operator==(const EID &other) const { return first_ == other.first_ && second_ == other.second_; }
+    inline bool operator==(const EID &other) const noexcept { return first_ == other.first_ && second_ == other.second_; }
 
-    inline bool operator!=(const EID &other) const { return first_ != other.first_ || second_ != other.second_; }
+    inline bool operator!=(const EID &other) const noexcept { return first_ != other.first_ || second_ != other.second_; }
 
     // The two values the text form encodes; 0xFFFFFFFFFFFFFFFF is INVALID.
     uint64_t first() const { return first_; }
@@ -81,7 +81,7 @@ private:
 
 template <>
 struct std::hash<mu::engraving::EID> {
-    size_t operator()(const mu::engraving::EID &eid) const {
+    size_t operator()(const mu::engraving::EID &eid) const noexcept {
         return std::hash<uint64_t>()(eid.first_) ^ (std::hash<uint64_t>()(eid.second_) << 1);
     }
 };

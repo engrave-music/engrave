@@ -55,9 +55,9 @@ struct Rational {
 
     constexpr Rational &operator-=(const Rational &rhs) { return *this = *this - rhs; }
 
-    constexpr bool operator==(const Rational &) const = default;
+    constexpr bool operator==(const Rational &) const noexcept = default;
 
-    constexpr std::strong_ordering operator<=>(const Rational &rhs) const {
+    constexpr std::strong_ordering operator<=>(const Rational &rhs) const noexcept {
         return numerator * rhs.denominator <=> rhs.numerator * denominator;
     }
 

@@ -76,11 +76,11 @@ struct HarmonyMapKey {
     int root_tpc = Tpc::TPC_INVALID;
     int bass_tpc = Tpc::TPC_INVALID;
 
-    bool operator<(const HarmonyMapKey &other) const {
+    bool operator<(const HarmonyMapKey &other) const noexcept {
         return std::tie(keys, root_tpc, bass_tpc) < std::tie(other.keys, other.root_tpc, other.bass_tpc);
     }
 
-    bool operator==(const HarmonyMapKey &other) const {
+    bool operator==(const HarmonyMapKey &other) const noexcept {
         return std::tie(keys, root_tpc, bass_tpc) == std::tie(other.keys, other.root_tpc, other.bass_tpc);
     }
 };

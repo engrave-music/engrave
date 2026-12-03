@@ -65,7 +65,7 @@ static bool contains_span(const LayoutGroupSpan &parent, const LayoutGroupSpan &
 }
 
 static void sort_child_indices(loia::Vec<loia::usize> &child_idxs, const loia::Vec<LayoutGroupNode> &nodes) {
-    loia::sort(child_idxs.begin(), child_idxs.end(), [&](loia::usize lhs, loia::usize rhs) {
+    loia::sort(child_idxs.begin(), child_idxs.end(), [&](loia::usize lhs, loia::usize rhs) noexcept {
         const LayoutGroupSpan &a = nodes[lhs].span;
         const LayoutGroupSpan &b = nodes[rhs].span;
         if (a.start != b.start) {
@@ -124,7 +124,7 @@ static loia::Vec<LayoutGroupSpan> build_group_spans(const loia::Vec<Staff *> &st
         }
     }
 
-    loia::sort(groups.begin(), groups.end(), [](const LayoutGroupSpan &a, const LayoutGroupSpan &b) {
+    loia::sort(groups.begin(), groups.end(), [](const LayoutGroupSpan &a, const LayoutGroupSpan &b) noexcept {
         if (a.start != b.start) {
             return a.start < b.start;
         }

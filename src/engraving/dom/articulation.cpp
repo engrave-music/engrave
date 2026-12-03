@@ -626,7 +626,9 @@ struct ArticulationGroup {
     SymId first;
     SymId second;
 
-    bool operator<(const ArticulationGroup &other) const { return std::minmax(first, second) < std::minmax(other.first, other.second); }
+    bool operator<(const ArticulationGroup &other) const noexcept {
+        return std::minmax(first, second) < std::minmax(other.first, other.second);
+    }
 };
 
 namespace mu::engraving {

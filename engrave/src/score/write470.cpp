@@ -97,8 +97,8 @@ constexpr loia::usize supported_style_count = sizeof(supported_styles) / sizeof(
 
 const StyleEntry *find_style(loia::StrView name) {
     const auto *const end = supported_styles + supported_style_count;
-    const auto *entry =
-        loia::lower_bound(supported_styles, end, name, [](const StyleEntry &value, loia::StrView key) { return value.name < key; });
+    const auto *entry = loia::lower_bound(supported_styles, end, name,
+                                          [](const StyleEntry &value, loia::StrView key) noexcept { return value.name < key; });
     return entry == end || entry->name != name ? nullptr : entry;
 }
 
@@ -343,11 +343,17 @@ bool same_xml(pugi::xml_node left, pugi::xml_node right) {
     const auto la = left.attributes();
     const auto ra = right.attributes();
     if (!loia::equal(la.begin(), la.end(), ra.begin(), ra.end(),
-                     [](auto a, auto b) { return loia::StrView(a.name()) == b.name() && loia::StrView(a.value()) == b.value(); }))
+                     [](auto a, auto b) noexcept { return loia::StrView(a.name()) == b.name() && loia::StrView(a.value()) == b.value(); }))
         return false;
     const auto lc = left.children();
     const auto rc = right.children();
-    return loia::equal(lc.begin(), lc.end(), rc.begin(), rc.end(), same_xml);
+    // Explicit loop rather than loia::equal because same_xml calls poll(), which may throw WriteBudgetStop.
+    auto lit = lc.begin();
+    auto rit = rc.begin();
+    for (; lit != lc.end() && rit != rc.end(); ++lit, ++rit) {
+        if (!same_xml(*lit, *rit)) return false;
+    }
+    return lit == lc.end() && rit == rc.end();
 }
 
 pugi::xml_node serialize_chord_list(const ChordList &list, pugi::xml_document &xml) {
@@ -396,7 +402,14 @@ bool project_inline_chord_list(pugi::xml_node root, const Score &score, bool emb
     muse::HashMap<loia::StrView, pugi::xml_node> symbols;
     muse::HashMap<loia::StrView, loia::Vec<pugi::xml_node>> tokens;
     loia::Vec<pugi::xml_node> unmatched_fonts;
-    muse::FlatSet<pugi::xml_node> unmatched_tokens;
+
+    struct XmlNodeLess {
+        bool operator()(pugi::xml_node a, pugi::xml_node b) const noexcept {
+            return loia::Less{}(a.internal_object(), b.internal_object());
+        }
+    };
+
+    muse::FlatSet<pugi::xml_node, XmlNodeLess> unmatched_tokens;
     for (auto font : baseline.children("font")) {
         poll();
         unmatched_fonts.push_back(font);

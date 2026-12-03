@@ -166,7 +166,7 @@ loia::Array<loia::StrView, 2> mark_text(const MarkPayload &payload) {
         payload);
 }
 
-bool mark_before(const MarkMusic &a, const MarkMusic &b) {
+bool mark_before(const MarkMusic &a, const MarkMusic &b) noexcept {
     if (a.offset != b.offset) return a.offset < b.offset;
     if (a.scope != b.scope) return a.scope < b.scope;
     if (a.staff != b.staff) return a.staff < b.staff;

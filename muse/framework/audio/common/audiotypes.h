@@ -182,13 +182,13 @@ struct AudioResourceMeta {
 
     bool is_valid() const { return !id.empty() && !vendor.empty() && !type.empty(); }
 
-    bool operator==(const AudioResourceMeta &other) const {
+    bool operator==(const AudioResourceMeta &other) const noexcept {
         return id == other.id && vendor == other.vendor && type == other.type && attributes == other.attributes;
     }
 
-    bool operator!=(const AudioResourceMeta &other) const { return !(*this == other); }
+    bool operator!=(const AudioResourceMeta &other) const noexcept { return !(*this == other); }
 
-    bool operator<(const AudioResourceMeta &other) const {
+    bool operator<(const AudioResourceMeta &other) const noexcept {
         if (id != other.id) {
             return id < other.id;
         }

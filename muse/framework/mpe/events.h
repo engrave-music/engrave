@@ -78,11 +78,11 @@ struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, std::shared_ptr<cons
     using Base = muse::FlatMap<layer_idx_t, std::shared_ptr<const DynamicAutomationMap>>;
     using Base::Base;
 
-    friend bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) {
+    friend bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) noexcept {
         if (lhs.size() != rhs.size()) {
             return false;
         }
-        return loia::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), [](const auto &a, const auto &b) {
+        return loia::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), [](const auto &a, const auto &b) noexcept {
             return a.first == b.first && (a.second == b.second || (a.second && b.second && *a.second == *b.second));
         });
     }

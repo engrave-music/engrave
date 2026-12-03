@@ -322,7 +322,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
         uint8_t channel = 0;
         uint8_t pitch = 0;
 
-        bool operator<(const UnisonKey &o) const { return std::tie(port, channel, pitch) < std::tie(o.port, o.channel, o.pitch); }
+        bool operator<(const UnisonKey &o) const noexcept { return std::tie(port, channel, pitch) < std::tie(o.port, o.channel, o.pitch); }
     };
 
     struct UnisonState {
@@ -500,14 +500,14 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         }
     }
 
-    muse::FlatSet<std::pair<std::size_t, uint8_t>> configured_track_channels;
-    muse::FlatMap<std::pair<staff_idx_t, int>, std::size_t> overflow_port_tracks;
+    muse::FlatSet<loia::Pair<std::size_t, uint8_t>> configured_track_channels;
+    muse::FlatMap<loia::Pair<staff_idx_t, int>, std::size_t> overflow_port_tracks;
 
     const auto resolve_target_track = [&](staff_idx_t local_staff, int port, uint8_t channel, const InstrChannel *ch) -> std::size_t {
         if (tracks[local_staff].out_port() == port) {
             return local_staff;
         }
-        const auto key = std::pair<staff_idx_t, int>{local_staff, port};
+        const auto key = loia::Pair<staff_idx_t, int>{local_staff, port};
         auto it = overflow_port_tracks.find(key);
         std::size_t target_idx = 0;
         if (it == overflow_port_tracks.end()) {
@@ -774,7 +774,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             int tick = 0;
             uint8_t value = 0;
 
-            bool operator<(const PedalKey &o) const {
+            bool operator<(const PedalKey &o) const noexcept {
                 return std::tie(track_idx, channel, tick, value) < std::tie(o.track_idx, o.channel, o.tick, o.value);
             }
         };
@@ -786,8 +786,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             muse::mpe::duration_t duration = 0;
         };
 
-        muse::FlatMap<std::pair<std::size_t, uint8_t>, std::vector<SostenutoSpan>> sostenuto_spans;
-        muse::FlatMap<muse::mpe::layer_idx_t, muse::FlatSet<std::pair<std::size_t, uint8_t>>> dynamic_layer_targets;
+        muse::FlatMap<loia::Pair<std::size_t, uint8_t>, std::vector<SostenutoSpan>> sostenuto_spans;
+        muse::FlatMap<muse::mpe::layer_idx_t, muse::FlatSet<loia::Pair<std::size_t, uint8_t>>> dynamic_layer_targets;
 
         for (std::size_t idx = 0; idx < total_notes; ++idx) {
             check_budget();
@@ -997,7 +997,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     };
 
     muse::FlatMap<int, std::vector<std::size_t>> bent_notes_by_port;
-    muse::FlatMap<std::pair<int, uint8_t>, std::vector<TickInterval>> unbent_spans;
+    muse::FlatMap<loia::Pair<int, uint8_t>, std::vector<TickInterval>> unbent_spans;
     for (std::size_t i = 0; i < lowered_notes.size(); ++i) {
         const LoweredNote &n = lowered_notes[i];
         if (!n.has_start) continue;

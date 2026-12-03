@@ -53,11 +53,11 @@ struct FontDataKey {
 
     bool italic() const { return italic_; }
 
-    inline bool operator==(const FontDataKey &o) const { return bold_ == o.bold_ && italic_ == o.italic_ && family_ == o.family_; }
+    inline bool operator==(const FontDataKey &o) const noexcept { return bold_ == o.bold_ && italic_ == o.italic_ && family_ == o.family_; }
 
-    inline bool operator!=(const FontDataKey &o) const { return !this->operator==(o); }
+    inline bool operator!=(const FontDataKey &o) const noexcept { return !this->operator==(o); }
 
-    inline bool operator<(const FontDataKey &o) const {
+    inline bool operator<(const FontDataKey &o) const noexcept {
         if (bold_ != o.bold_) {
             return bold_ < o.bold_;
         }
@@ -76,7 +76,7 @@ private:
 };
 
 struct FontDataKeyHash {
-    size_t operator()(const FontDataKey &key) const {
+    size_t operator()(const FontDataKey &key) const noexcept {
         const size_t h = key.family().id().hash();
         const size_t flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
         return muse::Hash<size_t>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
@@ -102,11 +102,13 @@ struct FaceKey {
 
     FaceKey(const FontDataKey &dk, Font::Type t, int ps) : data_key(dk), type(t), pixel_size(ps) {}
 
-    inline bool operator==(const FaceKey &o) const { return type == o.type && data_key == o.data_key && pixel_size == o.pixel_size; }
+    inline bool operator==(const FaceKey &o) const noexcept {
+        return type == o.type && data_key == o.data_key && pixel_size == o.pixel_size;
+    }
 
-    inline bool operator!=(const FaceKey &o) const { return !this->operator==(o); }
+    inline bool operator!=(const FaceKey &o) const noexcept { return !this->operator==(o); }
 
-    inline bool operator<(const FaceKey &o) const {
+    inline bool operator<(const FaceKey &o) const noexcept {
         if (type != o.type) {
             return type < o.type;
         } else if (data_key != o.data_key) {
@@ -118,7 +120,7 @@ struct FaceKey {
 };
 
 struct FaceKeyHash {
-    size_t operator()(const FaceKey &key) const {
+    size_t operator()(const FaceKey &key) const noexcept {
         size_t h = FontDataKeyHash{}(key.data_key);
         h ^= muse::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         h ^= muse::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);

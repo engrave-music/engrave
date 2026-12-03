@@ -1087,9 +1087,11 @@ struct InstrumentTrackId {
     muse::ID part_id = 0;
     String instrument_id;
 
-    bool operator==(const InstrumentTrackId &other) const { return part_id == other.part_id && instrument_id == other.instrument_id; }
+    bool operator==(const InstrumentTrackId &other) const noexcept {
+        return part_id == other.part_id && instrument_id == other.instrument_id;
+    }
 
-    bool operator!=(const InstrumentTrackId &other) const { return !operator==(other); }
+    bool operator!=(const InstrumentTrackId &other) const noexcept { return !operator==(other); }
 
     bool operator<(const InstrumentTrackId &other) const noexcept {
         return std::tie(part_id, instrument_id) < std::tie(other.part_id, other.instrument_id);

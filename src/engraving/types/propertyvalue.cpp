@@ -30,7 +30,7 @@ bool PropertyValue::is_valid() const noexcept { return type_ != PType::UNDEFINED
 
 PType PropertyValue::type() const noexcept { return type_; }
 
-bool PropertyValue::operator==(const PropertyValue &v) const {
+bool PropertyValue::operator==(const PropertyValue &v) const noexcept {
     if (v.type_ == PType::UNDEFINED || type_ == PType::UNDEFINED) {
         return v.type_ == type_;
     }
@@ -61,5 +61,11 @@ bool PropertyValue::operator==(const PropertyValue &v) const {
         return muse::real_is_equal(v.value<double>(), value<double>());
     }
 
-    return v.type_ == type_ && v.data_ == data_;
+    if (v.type_ != type_ || v.data_.index() != data_.index()) {
+        return false;
+    }
+    return data_.visit([&](const auto &lhs) noexcept {
+        using T = loia::remove_cvref_t<decltype(lhs)>;
+        return lhs == loia::get<T>(v.data_);
+    });
 }

@@ -171,7 +171,7 @@ public:
     TextFragment(TextFragment &&) noexcept = default;
     TextFragment &operator=(TextFragment &&) noexcept = default;
 
-    bool operator==(const TextFragment &f) const;
+    bool operator==(const TextFragment &f) const noexcept;
 
     TextFragment split(int column);
     muse::draw::Font font(const TextBase *) const;
@@ -190,9 +190,9 @@ using TextFragments = loia::SmallVec<TextFragment, 1>;
 struct TextBlock {
     TextBlock() = default;
 
-    bool operator==(const TextBlock &x) const { return fragments_ == x.fragments_; }
+    bool operator==(const TextBlock &x) const noexcept { return fragments_ == x.fragments_; }
 
-    bool operator!=(const TextBlock &x) const { return fragments_ != x.fragments_; }
+    bool operator!=(const TextBlock &x) const noexcept { return fragments_ != x.fragments_; }
 
     const TextFragments &fragments() const { return fragments_; }
 

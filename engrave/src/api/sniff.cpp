@@ -19,8 +19,9 @@
 namespace engrave {
 namespace {
 bool ends_with(loia::StrView text, loia::StrView suffix) {
-    return text.size() >= suffix.size() && loia::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(), text.end(),
-                                                       [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+    return text.size() >= suffix.size() &&
+           loia::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(), text.end(),
+                       [](char a, char b) noexcept { return std::tolower(static_cast<unsigned char>(a)) == b; });
 }
 
 loia::Optional<Format> sniff_zip(loia::StrView data) {

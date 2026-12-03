@@ -36,9 +36,9 @@ struct LinearGradient {
         double position = 0.0;
         Color color = Color::black;
 
-        inline bool operator==(const ColorStop &o) const { return real_is_equal(position, o.position) && color == o.color; }
+        inline bool operator==(const ColorStop &o) const noexcept { return real_is_equal(position, o.position) && color == o.color; }
 
-        inline bool operator!=(const ColorStop &o) const { return !this->operator==(o); }
+        inline bool operator!=(const ColorStop &o) const noexcept { return !this->operator==(o); }
     };
 
     LinearGradient() = default;
@@ -62,17 +62,17 @@ struct LinearGradient {
         }
 
         auto it = loia::lower_bound(color_stops_.begin(), color_stops_.end(), position,
-                                    [](const ColorStop &stop, double pos) { return stop.position < pos; });
+                                    [](const ColorStop &stop, double pos) noexcept { return stop.position < pos; });
         color_stops_.insert(it, ColorStop{position, color});
     }
 
     inline const loia::Vec<ColorStop> &color_stops() const { return color_stops_; }
 
-    inline bool operator==(const LinearGradient &o) const {
+    inline bool operator==(const LinearGradient &o) const noexcept {
         return start_ == o.start_ && final_stop_ == o.final_stop_ && color_stops_ == o.color_stops_;
     }
 
-    inline bool operator!=(const LinearGradient &o) const { return !this->operator==(o); }
+    inline bool operator!=(const LinearGradient &o) const noexcept { return !this->operator==(o); }
 
 private:
     PointF start_;

@@ -155,7 +155,7 @@ struct PhraseBatch {
 
     Result<void> add_ties() {
         loia::sort(rhythms.begin(), rhythms.end(),
-                   [](const Rhythm &a, const Rhythm &b) { return a.track != b.track ? a.track < b.track : a.start < b.start; });
+                   [](const Rhythm &a, const Rhythm &b) noexcept { return a.track != b.track ? a.track < b.track : a.start < b.start; });
         for (auto it = rhythms.begin(); it != rhythms.end(); ++it) {
             const auto &chord = it->chord;
             if (chord.ties.empty()) continue;
@@ -387,8 +387,9 @@ struct LaneInterval {
 };
 
 Result<void> check_overlaps(loia::Vec<LaneInterval> &intervals) {
-    loia::sort(intervals.begin(), intervals.end(),
-               [](const LaneInterval &a, const LaneInterval &b) { return a.track != b.track ? a.track < b.track : a.start < b.start; });
+    loia::sort(intervals.begin(), intervals.end(), [](const LaneInterval &a, const LaneInterval &b) noexcept {
+        return a.track != b.track ? a.track < b.track : a.start < b.start;
+    });
 
     // Report the first conflict in input order, including when several intervals nest.
     struct LaneMinHeap {

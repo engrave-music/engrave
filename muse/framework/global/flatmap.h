@@ -68,16 +68,31 @@ struct FlatMapEntry {
     K first;
     V second;
 
-    bool operator==(const FlatMapEntry &other) const = default;
+    bool operator==(const FlatMapEntry &other) const
+        noexcept(noexcept(static_cast<bool>(first == other.first)) && noexcept(static_cast<bool>(second == other.second)))
+        requires requires(const K &a, const V &b) {
+            static_cast<bool>(a == a);
+            static_cast<bool>(b == b);
+        }
+    {
+        return static_cast<bool>(first == other.first) && static_cast<bool>(second == other.second);
+    }
 
-    bool operator<(const FlatMapEntry &other) const {
-        if (first < other.first) {
+    bool operator<(const FlatMapEntry &other) const
+        noexcept(noexcept(static_cast<bool>(first < other.first)) && noexcept(static_cast<bool>(other.first < first)) &&
+                 noexcept(static_cast<bool>(second < other.second)))
+        requires requires(const K &a, const V &b) {
+            static_cast<bool>(a < a);
+            static_cast<bool>(b < b);
+        }
+    {
+        if (static_cast<bool>(first < other.first)) {
             return true;
         }
-        if (other.first < first) {
+        if (static_cast<bool>(other.first < first)) {
             return false;
         }
-        return second < other.second;
+        return static_cast<bool>(second < other.second);
     }
 };
 
@@ -149,24 +164,28 @@ struct FlatMap {
 
     void reserve(size_type count) { data_.reserve(detail::checked_total<sizeof(value_type)>(0, count)); }
 
-    iterator lower_bound(const K &key) {
-        return loia::lower_bound(data_.begin(), data_.end(), key,
-                                 [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
+    iterator lower_bound(const K &key) noexcept(noexcept(comp_(data_[0].first, key))) {
+        return loia::lower_bound(
+            data_.begin(), data_.end(), key,
+            [this](const value_type &entry, const K &k) noexcept(noexcept(comp_(entry.first, k))) { return comp_(entry.first, k); });
     }
 
-    const_iterator lower_bound(const K &key) const {
-        return loia::lower_bound(data_.begin(), data_.end(), key,
-                                 [this](const value_type &entry, const K &k) { return comp_(entry.first, k); });
+    const_iterator lower_bound(const K &key) const noexcept(noexcept(comp_(data_[0].first, key))) {
+        return loia::lower_bound(
+            data_.begin(), data_.end(), key,
+            [this](const value_type &entry, const K &k) noexcept(noexcept(comp_(entry.first, k))) { return comp_(entry.first, k); });
     }
 
-    iterator upper_bound(const K &key) {
-        return loia::upper_bound(data_.begin(), data_.end(), key,
-                                 [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
+    iterator upper_bound(const K &key) noexcept(noexcept(comp_(key, data_[0].first))) {
+        return loia::upper_bound(
+            data_.begin(), data_.end(), key,
+            [this](const K &k, const value_type &entry) noexcept(noexcept(comp_(k, entry.first))) { return comp_(k, entry.first); });
     }
 
-    const_iterator upper_bound(const K &key) const {
-        return loia::upper_bound(data_.begin(), data_.end(), key,
-                                 [this](const K &k, const value_type &entry) { return comp_(k, entry.first); });
+    const_iterator upper_bound(const K &key) const noexcept(noexcept(comp_(key, data_[0].first))) {
+        return loia::upper_bound(
+            data_.begin(), data_.end(), key,
+            [this](const K &k, const value_type &entry) noexcept(noexcept(comp_(k, entry.first))) { return comp_(k, entry.first); });
     }
 
     iterator find(const K &key) {
@@ -294,17 +313,39 @@ struct FlatMap {
         return 1;
     }
 
-    bool operator==(const FlatMap &other) const { return data_ == other.data_; }
+    bool operator==(const FlatMap &other) const noexcept(noexcept(static_cast<bool>(data_[0] == other.data_[0]))) {
+        if (data_.size() != other.data_.size()) {
+            return false;
+        }
+        for (size_type i = 0; i < data_.size(); ++i) {
+            if (!static_cast<bool>(data_[i] == other.data_[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
 
-    bool operator!=(const FlatMap &other) const { return !(*this == other); }
+    bool operator!=(const FlatMap &other) const noexcept(noexcept(*this == other)) { return !(*this == other); }
 
-    bool operator<(const FlatMap &other) const { return data_ < other.data_; }
+    bool operator<(const FlatMap &other) const
+        noexcept(noexcept(static_cast<bool>(data_[0] < other.data_[0])) && noexcept(static_cast<bool>(other.data_[0] < data_[0]))) {
+        const size_type n = data_.size() < other.data_.size() ? data_.size() : other.data_.size();
+        for (size_type i = 0; i < n; ++i) {
+            if (static_cast<bool>(data_[i] < other.data_[i])) {
+                return true;
+            }
+            if (static_cast<bool>(other.data_[i] < data_[i])) {
+                return false;
+            }
+        }
+        return data_.size() < other.data_.size();
+    }
 
-    bool operator>(const FlatMap &other) const { return other < *this; }
+    bool operator>(const FlatMap &other) const noexcept(noexcept(other < *this)) { return other < *this; }
 
-    bool operator<=(const FlatMap &other) const { return !(other < *this); }
+    bool operator<=(const FlatMap &other) const noexcept(noexcept(other < *this)) { return !(other < *this); }
 
-    bool operator>=(const FlatMap &other) const { return !(*this < other); }
+    bool operator>=(const FlatMap &other) const noexcept(noexcept(*this < other)) { return !(*this < other); }
 
 private:
     void check_grow(loia::u64 count = 1) const { loia::ignore = detail::checked_total<sizeof(value_type)>(data_.size(), count); }

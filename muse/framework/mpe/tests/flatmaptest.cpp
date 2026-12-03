@@ -35,7 +35,7 @@ namespace {
 struct ModuloLess {
     int modulus = 10;
 
-    bool operator()(int lhs, int rhs) const { return (lhs % modulus) < (rhs % modulus); }
+    bool operator()(int lhs, int rhs) const noexcept { return (lhs % modulus) < (rhs % modulus); }
 };
 
 std::vector<test::StoredChannelEntry> collect_stored_channels(const ChannelMap &channels) {
@@ -203,7 +203,11 @@ TEST(MpeFlatMapTest, EraseByKeyIteratorAndRange) {
 }
 
 TEST(MpeFlatMapTest, CustomComparator) {
-    FlatMap<int, int, std::greater<int>> desc;
+    struct IntGreater {
+        bool operator()(int a, int b) const noexcept { return a > b; }
+    };
+
+    FlatMap<int, int, IntGreater> desc;
     desc.insert({1, 10});
     desc.insert({3, 30});
     desc.insert({2, 20});

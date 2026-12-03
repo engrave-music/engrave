@@ -548,7 +548,7 @@ bool check_for_dangling_tuplets(const MidiTimeline<MidiChord> &chords, const Mid
 // check tuplet events for uniqueness
 
 bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
-    muse::BTreeSet<std::pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    muse::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : tuplet_events.entries()) {
         const auto &t = entry.event;
         const auto result = referenced_tuplets.insert({t.on_time, t.voice});
@@ -564,7 +564,7 @@ bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
 // check is referenced tuplet count equal to tuplet event count
 
 bool check_for_equal_tuplet_count(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events) {
-    muse::BTreeSet<std::pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    muse::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
         if (c.is_in_tuplet) {
@@ -705,7 +705,7 @@ bool are_tuplet_ranges_ok(const MidiTimeline<MidiChord> &chords, const MidiTimel
 }
 
 bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets) {
-    muse::BTreeSet<std::pair<ReducedFraction, int>> tuplets_set; // <on time, voice>
+    muse::BTreeSet<loia::Pair<ReducedFraction, int>> tuplets_set; // <on time, voice>
     for (const auto entry : tuplets.entries()) {
         const auto result = tuplets_set.insert({entry.tick, entry.event.voice});
         const bool is_already_in_set = !result.second;

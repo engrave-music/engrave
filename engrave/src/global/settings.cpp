@@ -18,9 +18,9 @@ Settings::Key::Key(std::string module_name, std::string key) : module_name(loia:
 
 bool Settings::Key::is_null() const { return key.empty(); }
 
-bool Settings::Key::operator==(const Key &k) const { return key == k.key; }
+bool Settings::Key::operator==(const Key &k) const noexcept { return key == k.key; }
 
-bool Settings::Key::operator<(const Key &k) const { return key < k.key; }
+bool Settings::Key::operator<(const Key &k) const noexcept { return key < k.key; }
 
 const Settings::Items &Settings::items() const { return is_transaction_started_ ? local_settings_ : items_; }
 

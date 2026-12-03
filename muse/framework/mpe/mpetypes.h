@@ -549,10 +549,10 @@ struct ArticulationsProfile {
 
     bool is_valid() const { return !patterns_.empty(); }
 
-    bool operator==(const ArticulationsProfile &other) const {
+    bool operator==(const ArticulationsProfile &other) const noexcept {
         return loia::equal(
             patterns_.begin(), patterns_.end(), other.patterns_.begin(), other.patterns_.end(),
-            [](const auto &a, const auto &b) { return a.first == b.first && (a.second == b.second || *a.second == *b.second); });
+            [](const auto &a, const auto &b) noexcept { return a.first == b.first && (a.second == b.second || *a.second == *b.second); });
     }
 
 private:

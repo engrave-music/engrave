@@ -337,7 +337,7 @@ loia::Optional<Endpoint> voice_endpoint(ScoreIndex &index, Fraction tick, track_
     if (track / voices >= index.staves.size() || index.measures.empty()) return loia::nullopt;
     // An interior barline belongs to the following measure. The final barline has no following row.
     const auto next = loia::upper_bound(index.measures.begin(), index.measures.end(), tick,
-                                        [](const Fraction &value, const Measure *measure) { return value < measure->tick(); });
+                                        [](const Fraction &value, const Measure *measure) noexcept { return value < measure->tick(); });
     if (next == index.measures.begin()) return loia::nullopt;
     const auto ordinal = static_cast<loia::usize>(next - index.measures.begin() - 1);
     auto &rows = index.staves[track / voices];
@@ -535,7 +535,8 @@ void prepare_voice(Voice &voice, Poll poll) {
         poll();
         if (!voice.slots[i].inside_grace_cluster) voice.by_tick.push_back(i);
     }
-    loia::sort(voice.by_tick.begin(), voice.by_tick.end(), [&](loia::usize left, loia::usize right) {
+    // std::sort rather than loia::sort because the comparator calls poll(), which may throw WriteBudgetStop.
+    std::sort(voice.by_tick.begin(), voice.by_tick.end(), [&](loia::usize left, loia::usize right) {
         poll();
         const auto &a = voice.slots[left];
         const auto &b = voice.slots[right];
@@ -550,8 +551,9 @@ void schedule_endpoint(loia::usize pair, bool start, Endpoint &endpoint, const S
     auto &voice = *endpoint.voice;
     if (voice.by_tick.empty()) prepare_voice(voice, index.poll);
     const auto tick = index.measures[endpoint.key.measure()]->tick() + endpoint.key.frac();
-    const auto it = loia::lower_bound(voice.by_tick.begin(), voice.by_tick.end(), tick,
-                                      [&](loia::usize slot, const Fraction &value) { return voice.slots[slot].before.tick < value; });
+    const auto it =
+        loia::lower_bound(voice.by_tick.begin(), voice.by_tick.end(), tick,
+                          [&](loia::usize slot, const Fraction &value) noexcept { return voice.slots[slot].before.tick < value; });
     const auto slot = it == voice.by_tick.end() ? voice.slots.size() - 1 : *it;
     charge(2 * sizeof(VoiceEvent));
     voice.events.push_back({pair, slot, start});
@@ -596,7 +598,8 @@ void emit_move(Voice &voice, const Slot &slot, Cursor &cursor, const Cursor &tar
 }
 
 void emit_voice(Voice &voice, const Row &row, loia::Vec<Pair> &pairs, Poll poll) {
-    loia::sort(voice.events.begin(), voice.events.end(), [&](const VoiceEvent &a, const VoiceEvent &b) {
+    // std::sort rather than loia::sort because the comparator calls poll(), which may throw WriteBudgetStop.
+    std::sort(voice.events.begin(), voice.events.end(), [&](const VoiceEvent &a, const VoiceEvent &b) {
         poll();
         if (a.slot != b.slot) return a.slot < b.slot;
         const auto &left = a.start ? pairs[a.pair].start : pairs[a.pair].end;
@@ -668,8 +671,9 @@ void emit_pairs(ScoreIndex &index, loia::Vec<Pair> &pairs, loia::Vec<EmittedBody
 }
 
 void rebase_links(pugi::xml_node root, loia::Span<const EmittedBody> bodies, Poll poll) {
-    const auto hash_node = [](pugi::xml_node node) { return node.hash_value(); };
-    muse::HashMap<pugi::xml_node, const Spanner *, decltype(hash_node)> by_node;
+    const auto hash_node = [](pugi::xml_node node) noexcept { return node.hash_value(); };
+    const auto eq_node = [](pugi::xml_node a, pugi::xml_node b) noexcept { return a.internal_object() == b.internal_object(); };
+    muse::HashMap<pugi::xml_node, const Spanner *, decltype(hash_node), decltype(eq_node)> by_node;
     for (const auto &[body, spanner] : bodies) {
         poll();
         if (!spanner->links() && !body.child("linkedTo")) continue;
@@ -678,7 +682,9 @@ void rebase_links(pugi::xml_node root, loia::Span<const EmittedBody> bodies, Pol
     }
     if (by_node.empty()) return;
 
-    const auto hash = [](const auto &key) { return muse::Hash<const LinkedObjects *>{}(key.first) ^ static_cast<loia::usize>(key.second); };
+    const auto hash = [](const auto &key) noexcept {
+        return muse::Hash<const LinkedObjects *>{}(key.first) ^ static_cast<loia::usize>(key.second);
+    };
     muse::HashMap<loia::Pair<const LinkedObjects *, ElementType>, const Spanner *, decltype(hash)> earliest;
     const auto visit = [&](const auto &self, pugi::xml_node node) -> void {
         poll();

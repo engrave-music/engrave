@@ -27,7 +27,7 @@ namespace detail {
 
 // Compare positive-denominator fractions without multiplying their terms. Each
 // reciprocal reverses the order; unsigned magnitudes also cover INT64_MIN.
-constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::i64 c, loia::i64 d) {
+constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::i64 c, loia::i64 d) noexcept {
     if (a < 0 && c >= 0) return std::strong_ordering::less;
     if (a >= 0 && c < 0) return std::strong_ordering::greater;
     const auto magnitude = [](loia::i64 n) {
@@ -71,7 +71,7 @@ struct Fraction {
     loia::i64 num = 0;
     loia::i64 den = 1;
 
-    constexpr std::strong_ordering operator<=>(const Fraction &other) const {
+    constexpr std::strong_ordering operator<=>(const Fraction &other) const noexcept {
         // Invalid denominators are outside the API contract. Keep them safely
         // ordered by their stored terms, before valid fractions.
         if (den <= 0 || other.den <= 0) {
@@ -83,7 +83,7 @@ struct Fraction {
         return detail::compare_fraction(num, den, other.num, other.den);
     }
 
-    constexpr bool operator==(const Fraction &other) const { return (*this <=> other) == 0; }
+    constexpr bool operator==(const Fraction &other) const noexcept { return (*this <=> other) == 0; }
 };
 
 struct Point {

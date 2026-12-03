@@ -77,7 +77,7 @@ Fraction whole_notes(int ticks) { return {ticks, whole_note_ticks}; }
 
 // Whether a is before b. Inputs have positive denominators; comparisons cover
 // the full int64 range without overflowing on unreduced fractions.
-bool before(const Fraction &a, const Fraction &b) { return a < b; }
+bool before(const Fraction &a, const Fraction &b) noexcept { return a < b; }
 
 Fraction fraction_of(const mu::engraving::Fraction &value) { return {value.numerator64(), value.denominator64()}; }
 
@@ -350,7 +350,7 @@ void fill_signatures(Outline &outline, Score &score) {
             }
         }
     }
-    loia::sort(outline.signatures.begin(), outline.signatures.end(), [](const SignatureInfo &a, const SignatureInfo &b) {
+    loia::sort(outline.signatures.begin(), outline.signatures.end(), [](const SignatureInfo &a, const SignatureInfo &b) noexcept {
         if (before(a.tick, b.tick)) return true;
         if (before(b.tick, a.tick)) return false;
         if (a.staff != b.staff) return a.staff < b.staff;
@@ -448,7 +448,7 @@ struct Order {
     loia::String type;
     ElementId id;
 
-    friend bool operator<(const Order &a, const Order &b) {
+    friend bool operator<(const Order &a, const Order &b) noexcept {
         if (a.score != b.score) return a.score < b.score;
         if (a.measure != b.measure) return a.measure < b.measure;
         if (a.tick != b.tick) return a.tick < b.tick;
@@ -595,7 +595,7 @@ Result<QueryResult> Document::query(const Query &request) {
         return fail(ErrorCode::RESOURCE_LIMIT,
                     loia::format("the query matches {} elements; one query reports at most {}", rows.size(), max_query_results));
     }
-    loia::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    loia::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
     if (request.cursor > rows.size()) {
         return fail(ErrorCode::INVALID_ARGUMENT,
                     loia::format("the cursor {} is past the {} element(s) the query matches", request.cursor, rows.size()));

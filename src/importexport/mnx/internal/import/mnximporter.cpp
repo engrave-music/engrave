@@ -123,7 +123,7 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
         kit_entries.push_back({kit_id, &kit_component, -1});
     }
     // Fallback pitches are handed out in kit id order, as the JSON object order used to give.
-    loia::stable_sort(kit_entries.begin(), kit_entries.end(), [](const KitEntry &a, const KitEntry &b) { return a.id < b.id; });
+    loia::stable_sort(kit_entries.begin(), kit_entries.end(), [](const KitEntry &a, const KitEntry &b) noexcept { return a.id < b.id; });
 
     loia::Array<bool, ::mu::engraving::drum_instruments> used_pitches{};
     const auto find_fallback_pitch = [&used_pitches]() -> int {
