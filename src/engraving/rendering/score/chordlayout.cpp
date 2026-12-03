@@ -27,6 +27,8 @@
 #include <cmath>
 #include <cstdlib>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 
@@ -73,8 +75,6 @@
 #include "editing/navigation.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/paddingtable.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "horizontalspacing.h"
 #include "layoutdatastore.h"
 #include "log.h"
@@ -1317,7 +1317,11 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
         }
         Shape a_shape = a->shape().translate(a->pos() + item->pos() + s->pos() + m->pos() + item->staff_offset() + item_staff_pos);
         Shape s_shape = ss->shape().translate(ss->pos() + slur_staff_pos);
-        s_shape.remove_types({ElementType::HAMMER_ON_PULL_OFF_TEXT});
+        static const auto ignored_types = [] {
+            constexpr ElementType entries[] = {ElementType::HAMMER_ON_PULL_OFF_TEXT};
+            return loia::FlatSet<ElementType>::from_span(entries);
+        }();
+        s_shape.remove_types(ignored_types);
         double min_dist = ctx.conf().style_absolute(Sid::ARTICULATION_MIN_DISTANCE);
         bool slur_below_articulation = a->up() && !(ss->v_staff_idx() < item->v_staff_idx());
         double vert_clearance = slur_below_articulation ? a_shape.vertical_clearance(s_shape) : s_shape.vertical_clearance(a_shape);
@@ -2533,7 +2537,8 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
                     match_pending = true;
             }
             if (!share_heads) {
-                offset_info.tracks_to_adjust.insert({track, last_track});
+                offset_info.tracks_to_adjust.insert(track);
+                offset_info.tracks_to_adjust.insert(last_track);
             }
             p = n;
             last_line = line;
@@ -3004,7 +3009,7 @@ void ChordLayout::place_dots(const std::vector<Chord *> &chords, const std::vect
     for (Note *note : notes) {
         bool on_line = !(note->line() & 1) && !staff->is_jianpu_staff(chord->tick());
         if (on_line) {
-            muse::HashMap<int, Note *> already_added;
+            loia::HashMap<int, Note *> already_added;
             bool finished = false;
             for (Note *other_note : bottom_up_notes) {
                 // Make sure invisible dots have no effect on visible dots, but are still layed out sensibly
@@ -3140,20 +3145,22 @@ void ChordLayout::set_dot_x(const std::vector<Chord *> &chords, const std::array
     // Look for conflicts in up-stem and down-stemmed chords. If conflicts, all dots are aligned
     // to the same vertical line. If no conflicts, each chords aligns the dots individually.
     // Also check for conflicts between similarly stemmed voices where at least one voice is laid out independently
-    muse::HashSet<track_idx_t> combine_chord_conflicts;
-    muse::HashSet<track_idx_t> separate_chord_conflicts;
+    loia::HashSet<track_idx_t> combine_chord_conflicts;
+    loia::HashSet<track_idx_t> separate_chord_conflicts;
     for (Chord *chord1 : chords) {
         for (Chord *chord2 : chords) {
             if ((chord1 != chord2) &&
                 ((chord1->up() && !chord2->up() && chord2->up_note()->line() - chord1->down_note()->line() < 2) ||
                  (!chord1->up() && chord2->up() && chord1->up_note()->line() - chord2->down_note()->line() < 2)) &&
                 Chord::combine_voice(chord1, chord2)) {
-                combine_chord_conflicts.insert({chord1->track(), chord2->track()});
+                combine_chord_conflicts.insert(chord1->track());
+                combine_chord_conflicts.insert(chord2->track());
             } else if ((chord1 != chord2) &&
                        ((chord1->up() && chord2->up() && chord1->up_note()->line() - chord2->down_note()->line() < 2) ||
                         (!chord1->up() && !chord2->up() && chord1->up_note()->line() - chord2->down_note()->line() < 2)) &&
                        !Chord::combine_voice(chord1, chord2)) {
-                separate_chord_conflicts.insert({chord1->track(), chord2->track()});
+                separate_chord_conflicts.insert(chord1->track());
+                separate_chord_conflicts.insert(chord2->track());
             }
         }
     }
@@ -3610,7 +3617,7 @@ void ChordLayout::update_line_attach_points(Chord *chord, bool is_first_in_measu
 }
 
 void ChordLayout::layout_chord_base_fingering(Chord *chord, System *system, LayoutContext &) {
-    muse::BTreeSet<staff_idx_t> shapes_to_recreate;
+    loia::BTreeSet<staff_idx_t> shapes_to_recreate;
     std::vector<Note *> notes;
     Segment *segment = chord->segment();
     for (auto gc : chord->grace_notes()) {

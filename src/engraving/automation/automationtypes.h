@@ -24,13 +24,13 @@
 #include <tuple>
 #include <vector>
 
+#include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/variant.h>
 
 #include "engraving/infrastructure/eid.h"
 #include "engraving/types/types.h"
-#include "global/btree.h"
 #include "global/types/id.h"
 #include "global/types/number.h"
 #include "mpe/automationpoint.h"
@@ -52,7 +52,7 @@ struct AutomationPoint {
 };
 
 using utick_t = int;
-using AutomationCurve = muse::BTreeMap<utick_t, AutomationPoint>;
+using AutomationCurve = loia::BTreeMap<utick_t, AutomationPoint>;
 
 inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return muse::mpe::ease(point.value); }
 
@@ -172,7 +172,7 @@ struct AutomationCurveKey {
     bool operator<(const AutomationCurveKey &k) const noexcept { return std::tie(type, scope) < std::tie(k.type, k.scope); }
 };
 
-using AutomationCurveMap = muse::BTreeMap<AutomationCurveKey, AutomationCurve>;
+using AutomationCurveMap = loia::BTreeMap<AutomationCurveKey, AutomationCurve>;
 
 inline const AutomationCurveKey tempo_key = AutomationCurveKey::global(AutomationType::TEMPO);
 

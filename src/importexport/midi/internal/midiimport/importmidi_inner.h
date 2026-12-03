@@ -26,8 +26,9 @@
 #include <utility>
 #include <vector>
 
+#include <loia/btree.h>
+
 #include "engraving/types/types.h"
-#include "global/btree.h"
 #include "global/types/string.h"
 #include "importexport/midi/internal/midishared/generalmidi.h"
 #include "importmidi_chord.h"
@@ -107,7 +108,7 @@ struct MTrack {
     bool is_division_in_tps = false; // ticks per second
     bool had_initial_notes = false;
 
-    muse::BTreeMultiMap<ReducedFraction, int> volumes;
+    loia::BTreeMultiMap<ReducedFraction, int> volumes;
     MidiTimeline<MidiChord> chords;
     MidiTimeline<MidiTuplet::TupletData> tuplets; // <tupletOnTime, ...>
 
@@ -133,12 +134,12 @@ struct TupletInfo {
     ReducedFraction len = {-1, 1};
     int tuplet_number = -1;
     // <chord onTime, chord id>
-    muse::BTreeMap<ReducedFraction, MidiEventId> chords;
+    loia::BTreeMap<ReducedFraction, MidiEventId> chords;
     ReducedFraction tuplet_sum_error;
     ReducedFraction regular_sum_error;
     ReducedFraction sum_length_of_rests;
     int first_chord_index = -1;
-    muse::BTreeMap<ReducedFraction, int> staccato_chords; // <onTime, note index>
+    loia::BTreeMap<ReducedFraction, int> staccato_chords; // <onTime, note index>
 };
 
 bool have_intersection(const std::pair<ReducedFraction, ReducedFraction> &interval1,

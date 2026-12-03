@@ -1,5 +1,6 @@
 #include <loia/algo.h>
 #include <loia/expected.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
@@ -27,7 +28,6 @@
 #include "engraving/dom/tuplet.h"
 #include "engraving/editing/transpose.h"
 #include "engraving/engravingproject.h"
-#include "global/flatset.h"
 #include <engrave/music.h>
 
 namespace engrave {
@@ -272,7 +272,7 @@ struct LaneBuilder {
 
     Result<loia::usize> enter(const PhraseEvent &event, Tick duration, Tick end, bool drums, bool continue_ties) {
         ChordRefs result{.end = end, .location = location};
-        muse::FlatSet<int> seen;
+        loia::FlatSet<int> seen;
         loia::Vec<Pitch> pitches;
         loia::Vec<DrumKey> keys;
         const auto *kit = drums ? staff.origin_part(cursor.tick)->instrument(cursor.tick)->drumset() : nullptr;

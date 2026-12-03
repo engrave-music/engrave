@@ -25,9 +25,10 @@
 #include <memory>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
+
 #include "../types/types.h"
-#include "global/btree.h"
-#include "global/flatset.h"
 #include "instrument.h"
 #include "mscore.h"
 
@@ -82,7 +83,7 @@ public:
     size_t visible_staves_count() const;
     size_t layout_visible_staves_count() const;
     const std::vector<Staff *> &staves() const;
-    muse::FlatSet<staff_idx_t> stave_idx_list() const;
+    loia::FlatSet<staff_idx_t> stave_idx_list() const;
     void append_staff(Staff *staff);
     void clear_staves();
 
@@ -144,7 +145,7 @@ public:
     void remove_instrument(Instrument *, const Fraction &);
     const InstrumentList &instruments() const;
 
-    const muse::BTreeMap<int, StringTunings *> &string_tunings() const { return string_tunings_; }
+    const loia::BTreeMap<int, StringTunings *> &string_tunings() const { return string_tunings_; }
 
     const StringData *string_data(const Fraction &tick, staff_idx_t staff_idx) const;
     void add_string_tunings(StringTunings *string_tunings);
@@ -153,7 +154,7 @@ public:
 
     void insert_time(const Fraction &tick, const Fraction &len);
 
-    const muse::BTreeMap<int, HarpPedalDiagram *> &harp_diagrams() const { return harp_diagrams_; }
+    const loia::BTreeMap<int, HarpPedalDiagram *> &harp_diagrams() const { return harp_diagrams_; }
 
     void add_harp_diagram(HarpPedalDiagram *);
     void remove_harp_diagram(HarpPedalDiagram *);
@@ -223,8 +224,8 @@ private:
 
     PreferSharpFlat prefer_sharp_flat_ = PreferSharpFlat::AUTO;
 
-    muse::BTreeMap<int, HarpPedalDiagram *> harp_diagrams_;
-    muse::BTreeMap<int, StringTunings *> string_tunings_;
+    loia::BTreeMap<int, HarpPedalDiagram *> harp_diagrams_;
+    loia::BTreeMap<int, StringTunings *> string_tunings_;
 
     SharedPart *shared_part_ = nullptr;
 };

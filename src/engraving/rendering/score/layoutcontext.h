@@ -25,14 +25,15 @@
 #include <memory>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../../dom/mscore.h"
 #include "../../style/style.h"
 #include "../../types/fraction.h"
 #include "../../types/types.h"
 #include "../layoutoptions.h"
 #include "engraving/internal/engravingfont.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 
 #define LAYOUT_CALL_CLEAR()
 #define LAYOUT_CALL_BEGIN(name, info)
@@ -246,7 +247,7 @@ struct LayoutState {
 
     bool range_done() const { return range_done_; }
 
-    const muse::HashSet<System *> &systems_needing_centering() const { return systems_needing_centering_; }
+    const loia::HashSet<System *> &systems_needing_centering() const { return systems_needing_centering_; }
 
     bool must_recompute_headers_footers() const { return must_recompute_headers_footers_; }
 
@@ -342,7 +343,7 @@ private:
 
     bool range_done_ = false;
 
-    muse::HashSet<System *>
+    loia::HashSet<System *>
         systems_needing_centering_; // systems which have been laid out and still need SystemLayout::centerElementsBetweenStaves
 
     bool must_recompute_headers_footers_ =

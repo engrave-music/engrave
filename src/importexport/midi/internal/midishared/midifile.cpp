@@ -27,10 +27,10 @@
 #include <stdexcept>
 
 #include <loia/algo.h>
+#include <loia/btree.h>
 #include <loia/limits.h>
 
 #include "containers.h"
-#include "global/btree.h"
 #include "global/io/writebudget.h"
 #include "log.h"
 
@@ -414,7 +414,7 @@ MidiTrack::~MidiTrack() {}
 //   insert
 //---------------------------------------------------------
 
-void MidiTrack::insert(int tick, const MidiEvent &event) { events_value.insert({tick, event}); }
+void MidiTrack::insert(int tick, const MidiEvent &event) { events_value.emplace(tick, event); }
 
 bool MidiFile::read_event(MidiEvent &event) {
     const int delta = getvl();
@@ -527,7 +527,7 @@ void MidiTrack::set_out_channel(int n) {
 //---------------------------------------------------------
 
 void MidiTrack::merge_note_on_off() {
-    muse::BTreeMultiMap<int, MidiEvent> el;
+    loia::BTreeMultiMap<int, MidiEvent> el;
 
     int hbank = 0xff;
     int lbank = 0xff;
@@ -649,7 +649,7 @@ void MidiTrack::merge_note_on_off() {
                     }
                 }
             }
-            el.insert(std::pair<int, MidiEvent>(i->first, ev));
+            el.emplace(i->first, ev);
             ev.set_type(ME_INVALID);
             continue;
         }
@@ -682,7 +682,7 @@ void MidiTrack::merge_note_on_off() {
             LOGD("-no note-off for note at %d", tick);
             note.set_len(1);
         }
-        el.insert(std::pair<int, MidiEvent>(tick, note));
+        el.emplace(tick, note);
         ev.set_type(ME_INVALID);
     }
     events_value = el;

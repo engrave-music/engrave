@@ -24,9 +24,10 @@
 
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "benddatacontextsplitchord.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include <engraving/types/pitchvalue.h>
 #include <engraving/types/types.h>
 
@@ -44,10 +45,10 @@ struct BendDataCollectorSplitChord {
 private:
     struct ChordBends {
         std::vector<ImportedBendInfo> bends;
-        muse::HashMap<const mu::engraving::Note *, size_t> index_by_note;
+        loia::HashMap<const mu::engraving::Note *, size_t> index_by_note;
     };
 
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeMap<mu::engraving::Fraction, ChordBends>> bend_info_for_note_;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, ChordBends>> bend_info_for_note_;
 
     void fill_bends_durations(BendDataContextSplitChord &bend_data_ctx);
     void fill_bend_data(BendDataContextSplitChord &bend_data_ctx);

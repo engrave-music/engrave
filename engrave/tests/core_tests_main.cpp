@@ -5,13 +5,13 @@
 
 #include <gtest/gtest.h>
 #include <loia/env.h>
+#include <loia/hash_map.h>
 #include <loia/io.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 
 #include "core_test_env.h"
-#include "global/hashmap.h"
 #include "handles_test_fixture.h"
 #include "read_test_fixture.h"
 #include <engrave/fs.h>
@@ -21,8 +21,9 @@ namespace engrave::test {
 namespace {
 
 bool looks_like_score(loia::StrView path) {
-    static const muse::HashSet<loia::StrView> extensions = {".mscx", ".mscz", ".musicxml", ".mxl", ".mid", ".midi",
-                                                            ".gp",   ".gp3",  ".gp4",      ".gp5", ".gpx", ".ptb"};
+    static constexpr loia::StrView entries[] = {".mscx", ".mscz", ".musicxml", ".mxl", ".mid", ".midi",
+                                                ".gp",   ".gp3",  ".gp4",      ".gp5", ".gpx", ".ptb"};
+    static const auto extensions = loia::HashSet<loia::StrView>::from_span(entries);
     return extensions.contains(engrave::fs::extension(path));
 }
 

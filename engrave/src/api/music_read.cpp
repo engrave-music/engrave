@@ -1,6 +1,8 @@
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/expected.h>
+#include <loia/hash.h>
+#include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
@@ -52,7 +54,6 @@
 #include "engraving/engravingproject.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
-#include "global/hashmap.h"
 #include <engrave/music.h>
 
 namespace engrave {
@@ -62,14 +63,12 @@ struct ElementIdHash {
     using is_avalanching = void;
 
     loia::u64 operator()(const ElementId &id) const noexcept {
-        const auto h1 = muse::Hash<loia::u64>{}(id.hi);
-        const auto h2 = muse::Hash<loia::u64>{}(id.lo);
-        return muse::Hash<loia::u64>{}(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
+        return loia::hash_combine(loia::Hash<loia::u64>{}(id.hi), loia::Hash<loia::u64>{}(id.lo));
     }
 };
 
-using ElementIdSet = muse::HashSet<ElementId, ElementIdHash>;
-using MeasureIndices = muse::HashMap<const mu::engraving::Measure *, loia::i32>;
+using ElementIdSet = loia::HashSet<ElementId, ElementIdHash>;
+using MeasureIndices = loia::HashMap<const mu::engraving::Measure *, loia::i32>;
 
 using Tick = mu::engraving::Fraction;
 using mu::engraving::Chord;
@@ -199,17 +198,16 @@ struct LinkedMarkKeyHash {
     using is_avalanching = void;
 
     loia::u64 operator()(const LinkedMarkKey &key) const noexcept {
-        loia::u64 h = muse::Hash<const void *>{}(key.links);
-        auto mix = [&](loia::u64 v) { h = muse::Hash<loia::u64>{}(h ^ (v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2))); };
-        mix(muse::Hash<loia::i64>{}(static_cast<loia::i64>(key.type)));
-        mix(muse::Hash<const void *>{}(key.part));
-        mix(muse::Hash<loia::i64>{}(key.num));
-        mix(muse::Hash<loia::i64>{}(key.den));
+        loia::u64 h = loia::Hash<const void *>{}(key.links);
+        h = loia::hash_combine(h, loia::Hash<mu::engraving::ElementType>{}(key.type));
+        h = loia::hash_combine(h, loia::Hash<const void *>{}(key.part));
+        h = loia::hash_combine(h, loia::Hash<loia::i64>{}(key.num));
+        h = loia::hash_combine(h, loia::Hash<loia::i64>{}(key.den));
         return h;
     }
 };
 
-using LinkedMarkSet = muse::HashSet<LinkedMarkKey, LinkedMarkKeyHash>;
+using LinkedMarkSet = loia::HashSet<LinkedMarkKey, LinkedMarkKeyHash>;
 
 struct MarkRead {
     MeasureMusic &bar;

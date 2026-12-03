@@ -39,9 +39,9 @@ struct Font {
 
         const String &id() const { return id_; }
 
-        inline bool operator==(const FontFamily &o) const { return id_ == o.id_; }
+        inline bool operator==(const FontFamily &o) const noexcept { return id_ == o.id_; }
 
-        inline bool operator<(const FontFamily &o) const { return id_ < o.id_; }
+        inline bool operator<(const FontFamily &o) const noexcept { return id_ < o.id_; }
 
     private:
         String id_;

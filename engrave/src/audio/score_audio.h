@@ -1,5 +1,6 @@
 #pragma once
 
+#include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -9,7 +10,6 @@
 
 #include "audio_mix.h"
 #include "engraving/types/types.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving {
 struct Score;
@@ -77,7 +77,7 @@ struct LoiaStringEqual {
     [[nodiscard]] bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
 };
 
-using TrackSoloMuteMap = muse::HashMap<TrackIdentityKey, TrackSoloMute, TrackIdentityKeyHash, TrackIdentityKeyEqual>;
+using TrackSoloMuteMap = loia::HashMap<TrackIdentityKey, TrackSoloMute, TrackIdentityKeyHash, TrackIdentityKeyEqual>;
 
 // Per-document default mix read from an MSCZ archive's audiosettings.json.
 // Tracks are keyed by the same (partId, instrumentId) identities that
@@ -89,8 +89,8 @@ using TrackSoloMuteMap = muse::HashMap<TrackIdentityKey, TrackSoloMute, TrackIde
 // yields neutral defaults.
 struct ScoreAudioMixDefaults {
     AudioOutputParams master;
-    muse::HashMap<TrackIdentityKey, AudioOutputParams, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
-    muse::HashMap<loia::String, TrackSoloMuteMap, LoiaStringHash, LoiaStringEqual> excerpt_tracks_by_name;
+    loia::HashMap<TrackIdentityKey, AudioOutputParams, TrackIdentityKeyHash, TrackIdentityKeyEqual> tracks;
+    loia::HashMap<loia::String, TrackSoloMuteMap, LoiaStringHash, LoiaStringEqual> excerpt_tracks_by_name;
     loia::Vec<TrackSoloMuteMap> excerpt_tracks_by_index;
 
     const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, loia::StrView excerpt_name = {}) const noexcept {

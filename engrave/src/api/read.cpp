@@ -7,6 +7,7 @@
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
@@ -46,7 +47,6 @@
 #include "engraving/engravingproject.h"
 #include "engraving/types/constants.h"
 #include "engraving/types/typesconv.h"
-#include "global/hashmap.h"
 #include <engrave/document.h>
 #include <engrave/query.h>
 
@@ -539,7 +539,7 @@ Result<QueryResult> Document::query(const Query &request) {
     const ScoreSel selection = selection_of(score);
     // The properties of each type the query meets, so that a property an element does
     // not have is left out rather than read.
-    muse::HashMap<loia::StrView, loia::Vec<Pid>> type_props;
+    loia::HashMap<loia::StrView, loia::Vec<Pid>> type_props;
 
     const auto matches = [&](const LiveId &entry) -> loia::Optional<Where> {
         const EngravingObject &object = *entry.object;

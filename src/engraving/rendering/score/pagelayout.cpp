@@ -21,6 +21,7 @@
  */
 #include "pagelayout.h"
 
+#include <loia/btree.h>
 #include <loia/optional.h>
 
 #include "arpeggiolayout.h"
@@ -53,7 +54,6 @@
 #include "dom/tremolotwochord.h"
 #include "dom/tuplet.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/btree.h"
 #include "headerfooterlayout.h"
 #include "layoutdatastore.h"
 #include "log.h"
@@ -894,7 +894,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
         space_remaining -= added_space;
     }
 
-    muse::BTreeSet<System *> systems;
+    loia::BTreeSet<System *> systems;
     double system_shift{0.0};
     double staff_shift{0.0};
     System *prv_system{nullptr};

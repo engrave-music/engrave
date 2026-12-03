@@ -22,8 +22,10 @@
 #ifndef MU_IMPORTEXPORT_IMPORTPTB_H
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
+#include <string>
 #include <vector>
 
+#include <loia/btree.h>
 #include <loia/ring.h>
 
 #include "engraving/dom/chordrest.h"
@@ -38,7 +40,6 @@
 #include "engraving/dom/slur.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/types/fraction.h"
-#include "global/btree.h"
 #include "io/file.h"
 
 namespace mu::engraving {
@@ -265,7 +266,7 @@ private:
 
         std::vector<StRhytmSlash> rhythm;
 
-        muse::BTreeMap<int, PtChordText> chord_text_map;
+        loia::BTreeMap<int, PtChordText> chord_text_map;
         std::vector<tBeatList> beats;
         loia::Ring<std::shared_ptr<PtBar>> bars;
         bool readed{false};
@@ -307,7 +308,7 @@ private:
         std::vector<TrackInfo> infos;
         std::vector<PtSection> sections;
         PtSection &get_section(int ind);
-        muse::BTreeMap<ChordData, PtChord> diagram_map;
+        loia::BTreeMap<ChordData, PtChord> diagram_map;
 
         loia::Ring<PtGuitarIn> guitar_ins;
     };

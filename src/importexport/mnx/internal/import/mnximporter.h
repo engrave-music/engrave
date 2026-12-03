@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/hash.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -31,7 +33,6 @@
 
 #include "engraving/types/propertyvalue.h"
 #include "engraving/types/types.h"
-#include "global/hashmap.h"
 #include "model/document.h"
 #include "model/layout.h"
 
@@ -73,13 +74,13 @@ private:
     struct PairHash {
         template <class A, class B>
         loia::usize operator()(const loia::Pair<A, B> &p) const noexcept {
-            const loia::u64 h1 = muse::Hash<A>{}(p.first);
-            const loia::u64 h2 = muse::Hash<B>{}(p.second);
+            const loia::u64 h1 = loia::Hash<A>{}(p.first);
+            const loia::u64 h2 = loia::Hash<B>{}(p.second);
             return static_cast<loia::usize>(h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)));
         }
     };
 
-    using GraceNeighborsMap = muse::HashMap<const model::Grace *, loia::Pair<engraving::ChordRest *, engraving::ChordRest *>>;
+    using GraceNeighborsMap = loia::HashMap<const model::Grace *, loia::Pair<engraving::ChordRest *, engraving::ChordRest *>>;
 
     const model::Root &root() const { return document_.root; }
 
@@ -176,14 +177,14 @@ private:
     void create_hairpin(const model::DynamicGroup &mnx_hairpin, engraving::Segment *segment, loia::usize part_index,
                         engraving::track_idx_t cur_track_idx, bool use_voice_assignment);
 
-    muse::HashMap<loia::Pair<loia::usize, int>, engraving::staff_idx_t, PairHash> mnx_part_staff_to_staff_;
-    muse::HashMap<engraving::staff_idx_t, loia::usize> staff_to_mnx_part_;
-    muse::HashMap<loia::usize, engraving::Fraction> mnx_meas_to_tick_;
-    muse::HashMap<engraving::staff_idx_t, muse::HashMap<loia::String, loia::Pair<engraving::Fraction, engraving::Fraction>>>
+    loia::HashMap<loia::Pair<loia::usize, int>, engraving::staff_idx_t, PairHash> mnx_part_staff_to_staff_;
+    loia::HashMap<engraving::staff_idx_t, loia::usize> staff_to_mnx_part_;
+    loia::HashMap<loia::usize, engraving::Fraction> mnx_meas_to_tick_;
+    loia::HashMap<engraving::staff_idx_t, loia::HashMap<loia::String, loia::Pair<engraving::Fraction, engraving::Fraction>>>
         lyric_line_usage_;
-    muse::HashMap<engraving::staff_idx_t, muse::HashMap<loia::String, int>> lyric_line_to_verse_;
+    loia::HashMap<engraving::staff_idx_t, loia::HashMap<loia::String, int>> lyric_line_to_verse_;
     // (part, measure) -> the track each imported sequence went to
-    muse::HashMap<loia::Pair<loia::usize, loia::usize>, muse::HashMap<const model::Sequence *, engraving::track_idx_t>, PairHash>
+    loia::HashMap<loia::Pair<loia::usize, loia::usize>, loia::HashMap<const model::Sequence *, engraving::track_idx_t>, PairHash>
         part_measure_sequence_tracks_;
     // Each part's transposition with keyFifthsFlipAt replaced by the value MuseScore can represent.
     loia::Vec<loia::Optional<model::PartTransposition>> part_transpositions_;
@@ -196,10 +197,10 @@ private:
 
     loia::Vec<GroupBarlineOverrideSpan> group_barline_overrides_;
     // event tracking
-    muse::HashMap<const model::Event *, engraving::ChordRest *> mnx_event_to_cr_;
-    muse::HashMap<const model::Note *, engraving::Note *> mnx_note_to_note_;
-    muse::HashMap<const model::KitNote *, engraving::Note *> mnx_kit_note_to_note_;
-    muse::HashMap<loia::Pair<loia::usize, loia::String>, int, PairHash> mnx_kit_component_to_midi_;
+    loia::HashMap<const model::Event *, engraving::ChordRest *> mnx_event_to_cr_;
+    loia::HashMap<const model::Note *, engraving::Note *> mnx_note_to_note_;
+    loia::HashMap<const model::KitNote *, engraving::Note *> mnx_kit_note_to_note_;
+    loia::HashMap<loia::Pair<loia::usize, loia::String>, int, PairHash> mnx_kit_component_to_midi_;
 
     bool use_beams_{};              // if true, only events in mnx beams arrays should be beamed.
     bool use_accidental_display_{}; // if true, all accidentals are force hide or show.

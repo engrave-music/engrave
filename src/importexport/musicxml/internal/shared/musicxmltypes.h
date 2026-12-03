@@ -22,9 +22,10 @@
 
 #pragma once
 
+#include <loia/btree.h>
+
 #include "engraving/dom/interval.h"
 #include "engraving/types/types.h"
-#include "global/btree.h"
 #include "global/types/string.h"
 
 namespace mu::engraving {
@@ -49,7 +50,7 @@ struct MusicXmlArpeggioDesc {
     MusicXmlArpeggioDesc(engraving::Arpeggio *arp, int no) : arp(arp), no(no) {}
 };
 
-typedef muse::BTreeMultiMap<int, MusicXmlArpeggioDesc> ArpeggioMap;
+typedef loia::BTreeMultiMap<int, MusicXmlArpeggioDesc> ArpeggioMap;
 
 //---------------------------------------------------------
 //   MusicXmlInstrument
@@ -92,15 +93,15 @@ struct MusicXmlInstrument {
      */
 };
 
-typedef muse::BTreeMap<muse::String, MusicXmlInstrument> MusicXmlInstruments;
+typedef loia::BTreeMap<muse::String, MusicXmlInstrument> MusicXmlInstruments;
 
-struct MusicXmlIntervalList : muse::BTreeMap<engraving::Fraction, engraving::Interval> {
+struct MusicXmlIntervalList : loia::BTreeMap<engraving::Fraction, engraving::Interval> {
     MusicXmlIntervalList() {}
 
     engraving::Interval interval(const engraving::Fraction f) const;
 };
 
-struct MusicXmlInstrList : muse::BTreeMap<engraving::Fraction, muse::String> {
+struct MusicXmlInstrList : loia::BTreeMap<engraving::Fraction, muse::String> {
     MusicXmlInstrList() {}
 
     const muse::String instrument(const engraving::Fraction f) const;
@@ -115,6 +116,6 @@ struct LyricNumberHandler {
     int get_lyric_no(const muse::String &number) const;
     void determine_lyric_nos();
 private:
-    muse::BTreeMap<muse::String, int> number_to_no_;
+    loia::BTreeMap<muse::String, int> number_to_no_;
 };
 } // namespace mu::iex::musicxml

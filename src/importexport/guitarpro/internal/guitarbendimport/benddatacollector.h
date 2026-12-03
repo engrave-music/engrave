@@ -22,8 +22,9 @@
 
 #pragma once
 
-#include "global/btree.h"
-#include "global/hashmap.h"
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "guitarbendimporttypes.h"
 #include "splitchord/benddatacollectorsplitchord.h"
 #include <engraving/types/pitchvalue.h>
@@ -44,11 +45,11 @@ struct BendDataCollector {
 
 private:
     mu::engraving::Score *score_ = nullptr;
-    muse::BTreeMap<mu::engraving::track_idx_t,
-                   muse::BTreeMap<mu::engraving::Fraction, muse::HashMap<const mu::engraving::Note *, ImportedBendInfo>>>
+    loia::BTreeMap<mu::engraving::track_idx_t,
+                   loia::BTreeMap<mu::engraving::Fraction, loia::HashMap<const mu::engraving::Note *, ImportedBendInfo>>>
         bend_info_for_note_;
 
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeMap<mu::engraving::Fraction, tied_chords_bend_data_chunk_t>>
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, tied_chords_bend_data_chunk_t>>
         regrouped_data_by_tied_chords_;
 
     std::unique_ptr<BendDataCollectorSplitChord> bend_data_collector_split_chord_;

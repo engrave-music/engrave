@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
 
 namespace mu::engraving {
 enum class Sid : short {
@@ -2285,6 +2285,6 @@ enum class Sid : short {
 };
 
 using StyleId = Sid;
-using StyleIdSet = muse::HashSet<Sid>;
+using StyleIdSet = loia::HashSet<Sid>;
 
 } // namespace mu::engraving

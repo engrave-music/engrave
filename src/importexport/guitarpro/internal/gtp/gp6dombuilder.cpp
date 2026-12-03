@@ -1,4 +1,5 @@
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "global/log.h"
 #include "gp67dombuilder.h"
 
@@ -7,18 +8,22 @@ using namespace muse;
 namespace mu::iex::guitarpro {
 std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_node track_node,
                                                                           [[maybe_unused]] pugi::xml_node version_node) {
-    static const muse::HashSet<std::string_view> s_unused_nodes = {
-        "Color", // we don't use icon color for the tracks
-        "SystemsDefaultLayout",
-        "SystemsLayout",          // we have our own layout algorithms
-        "SystemsDefautLayout",    // GP has a typo here :)
-        "PalmMute",               // currently our synthesizer is unable to simulate this feature
-        "AutoAccentuation",       // currently our synthesizer is unable to simulate this feature
-        "PlayingStyle",           // currently we ignore playing style
-        "UseOneChannelPerString", // we have our own channel management system in synth
-        "PartSounding",           // don't know what this is
-        "PlaybackState"           // ignored
-    };
+    static const auto s_unused_nodes = [] {
+        using Set = loia::HashSet<std::string_view>;
+        const Set::value_type entries[] = {
+            "Color", // we don't use icon color for the tracks
+            "SystemsDefaultLayout",
+            "SystemsLayout",          // we have our own layout algorithms
+            "SystemsDefautLayout",    // GP has a typo here :)
+            "PalmMute",               // currently our synthesizer is unable to simulate this feature
+            "AutoAccentuation",       // currently our synthesizer is unable to simulate this feature
+            "PlayingStyle",           // currently we ignore playing style
+            "UseOneChannelPerString", // we have our own channel management system in synth
+            "PartSounding",           // don't know what this is
+            "PlaybackState"           // ignored
+        };
+        return Set::from_span(entries);
+    }();
 
     int track_idx = xml_attr(track_node, "id").to_int();
     auto track = std::make_unique<GPTrack>(track_idx);

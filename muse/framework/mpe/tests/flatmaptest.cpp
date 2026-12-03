@@ -13,17 +13,17 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/fn.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/unique_fn.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
-#include "global/btree.h"
 #include "global/containers.h"
 #include "global/flatmap.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "soundmapping_oracle_fixture.h"
 #include "types/enumset.h"
 
@@ -55,15 +55,20 @@ TEST(MpeFlatMapTest, AssociativeHelpersAcrossStorageTypes) {
         ASSERT_EQ(set.size(), 1u);
         EXPECT_TRUE(muse::contains(set, 2));
     };
-    check_removal(muse::FlatSet<int>{1, 7, 2, 5});
-    check_removal(muse::BTreeMultiSet<int>{1, 1, 2, 5});
-    check_removal(muse::SegmentedHashSet<int>{1, 7, 2, 5});
+    constexpr int unique_vals[] = {1, 7, 2, 5};
+    constexpr int dup_vals[] = {1, 1, 2, 5};
+    check_removal(loia::FlatSet<int>::from_span(unique_vals));
+    check_removal(loia::BTreeMultiSet<int>::from_span(dup_vals));
+    check_removal(loia::SegmentedHashSet<int>::from_span(unique_vals));
 
-    muse::BTreeMultiMap<int, int> entries{{2, 20}, {2, 21}, {4, 40}};
+    constexpr loia::Pair<int, int> multi_entries[] = {{2, 20}, {2, 21}, {4, 40}};
+    const auto entries = loia::BTreeMultiMap<int, int>::from_span(multi_entries);
     EXPECT_EQ(muse::values(entries, 2), (std::vector<int>{20, 21}));
-    EXPECT_EQ(muse::unique_keys(entries), (muse::FlatSet<int>{2, 4}));
+    constexpr int expected_keys[] = {2, 4};
+    EXPECT_EQ(muse::unique_keys(entries), loia::FlatSet<int>::from_span(expected_keys));
 
-    const muse::BTreeMap<int, int> ordered{{9, 90}, {3, 30}, {7, 70}};
+    constexpr loia::Pair<int, int> ordered_entries[] = {{9, 90}, {3, 30}, {7, 70}};
+    const auto ordered = loia::BTreeMap<int, int>::from_span(ordered_entries);
     ASSERT_NE(muse::find_less(ordered, 7), ordered.end());
     EXPECT_EQ(muse::find_less(ordered, 7)->second, 30);
     ASSERT_NE(muse::find_less_or_equal(ordered, 7), ordered.end());
@@ -280,9 +285,9 @@ TEST(MpeFlatMapTest, SoundMappingProgramTablesAndLookups) {
         {{SoundId::LUTE, {SoundSubCategory::PLUCKED}}, {midi::Program(99, 99)}},
     };
     const ProgramMapping flat_dup(dup_init);
-    muse::BTreeMap<SoundMappingKey, midi::Programs> tree_dup;
+    loia::BTreeMap<SoundMappingKey, midi::Programs> tree_dup;
     for (const auto &entry : dup_init) {
-        tree_dup.insert({entry.first, entry.second});
+        tree_dup.emplace(entry.first, entry.second);
     }
     ASSERT_EQ(flat_dup.size(), tree_dup.size());
     EXPECT_EQ(flat_dup.at({SoundId::LUTE, {SoundSubCategory::PLUCKED}}), tree_dup.at({SoundId::LUTE, {SoundSubCategory::PLUCKED}}));
@@ -908,7 +913,8 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
 
 TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
     // HashMap / HashSet transparent std::string_view lookup.
-    HashMap<std::string, int> hmap{{"alpha", 1}, {"beta", 2}};
+    const loia::Pair<std::string, int> hmap_entries[] = {{"alpha", 1}, {"beta", 2}};
+    auto hmap = loia::HashMap<std::string, int>::from_span(hmap_entries);
     const std::string_view sv = "beta";
     ASSERT_TRUE(hmap.contains(sv));
     ASSERT_NE(hmap.find(sv), hmap.end());
@@ -918,12 +924,13 @@ TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
     ASSERT_NE(hmap.find("alpha"), hmap.end());
     EXPECT_EQ(hmap.find("alpha")->second, 1);
 
-    HashSet<std::string> hset{"one", "two"};
+    const std::string hset_entries[] = {"one", "two"};
+    const auto hset = loia::HashSet<std::string>::from_span(hset_entries);
     EXPECT_TRUE(hset.contains(std::string_view("one")));
     EXPECT_FALSE(hset.contains("three"));
 
     // BTreeMap insert_or_assign: new key, overwrite, move-only value, ADL swap, and self-aliasing across splits.
-    BTreeMap<int, std::string> bmap;
+    loia::BTreeMap<int, std::string> bmap;
     auto [it1, ins1] = bmap.insert_or_assign(10, std::string("ten"));
     EXPECT_TRUE(ins1);
     EXPECT_EQ(it1->second, "ten");
@@ -937,7 +944,7 @@ TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
         EXPECT_EQ(it->second, "TEN");
     }
 
-    BTreeMap<int, std::string> bmap_copy = bmap;
+    loia::BTreeMap<int, std::string> bmap_copy = bmap;
     EXPECT_EQ(bmap, bmap_copy);
     bmap_copy.insert_or_assign(10, std::string("changed"));
     EXPECT_NE(bmap, bmap_copy);
@@ -946,7 +953,7 @@ TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
     EXPECT_EQ(bmap.at(10), "changed");
     EXPECT_EQ(bmap_copy.at(10), "TEN");
 
-    BTreeMap<int, std::unique_ptr<int>> move_only_map;
+    loia::BTreeMap<int, std::unique_ptr<int>> move_only_map;
     auto [mit1, mins1] = move_only_map.insert_or_assign(1, std::make_unique<int>(7));
     EXPECT_TRUE(mins1);
     EXPECT_EQ(*mit1->second, 7);
@@ -954,7 +961,8 @@ TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
     EXPECT_FALSE(mins2);
     EXPECT_EQ(*mit2->second, 9);
 
-    FlatSet<int> fset{5, 1, 3, 1};
+    constexpr int fset_entries[] = {5, 1, 3, 1};
+    const auto fset = loia::FlatSet<int>::from_span(fset_entries);
     EXPECT_EQ(fset.size(), 3u);
     EXPECT_TRUE(fset.contains(3));
     EXPECT_FALSE(fset.contains(2));

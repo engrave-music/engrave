@@ -24,7 +24,7 @@
 
 #include <vector>
 
-#include "global/btree.h"
+#include <loia/btree.h>
 
 namespace mu::engraving {
 struct TimeSigMap;
@@ -34,8 +34,8 @@ namespace mu::iex::midi {
 struct MTrack;
 
 namespace MidiDrum {
-void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks);
-void split_drum_tracks(muse::BTreeMultiMap<int, MTrack> &tracks);
+void split_drum_voices(loia::BTreeMultiMap<int, MTrack> &tracks);
+void split_drum_tracks(loia::BTreeMultiMap<int, MTrack> &tracks);
 void set_staff_bracket_for_drums(std::vector<MTrack> &tracks);
 } // namespace MidiDrum
 } // namespace mu::iex::midi

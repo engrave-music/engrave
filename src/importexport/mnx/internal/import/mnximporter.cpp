@@ -29,6 +29,7 @@
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -57,7 +58,6 @@
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/types/symnames.h"
-#include "global/hashmap.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "model/layout.h"

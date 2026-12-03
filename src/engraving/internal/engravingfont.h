@@ -22,11 +22,12 @@
 #pragma once
 #include <memory>
 
+#include <loia/hash_map.h>
+
 #include "draw/types/font.h"
 #include "draw/types/geometry.h"
 #include "engraving/types/propertyvalue.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 #include "global/types/string.h"
 #include "infrastructure/shape.h"
 #include "infrastructure/smufl.h"
@@ -57,7 +58,7 @@ struct EngravingFont {
     const std::string &name() const;
     const std::string &family() const;
 
-    muse::HashMap<Sid, PropertyValue> engraving_defaults() const;
+    loia::HashMap<Sid, PropertyValue> engraving_defaults() const;
     double text_enclosure_thickness();
 
     char32_t sym_code(SymId id) const;
@@ -138,7 +139,7 @@ private:
     std::shared_ptr<muse::io::IODevice> font_device_;
     std::shared_ptr<muse::io::IODevice> metadata_device_;
 
-    muse::HashMap<Sid, PropertyValue> engraving_defaults_;
+    loia::HashMap<Sid, PropertyValue> engraving_defaults_;
     double text_enclosure_thickness_ = 0;
 };
 } // namespace mu::engraving

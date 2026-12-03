@@ -1,13 +1,25 @@
 #include "gp67dombuilder.h"
 
+#include <stdexcept>
+
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "engraving/types/constants.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/log.h"
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
+
+template <typename T>
+static T &resolve_gpif_reference(loia::HashMap<int, T> &objects, int id) {
+    if (const auto object = objects.get(id)) {
+        return *object;
+    }
+    throw std::out_of_range("Unresolved Guitar Pro object reference");
+}
+
 GP67DomBuilder::GP67DomBuilder(Version version) : version_(version) { gp_dom = std::make_unique<GPDomModel>(); }
 
 void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
@@ -16,19 +28,23 @@ void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
 
     pugi::xml_node gpversion, encoding;
 
-    muse::HashMap<std::string_view, pugi::xml_node *> node_map = {{"GPRevision", &revision},
-                                                                  {"Score", &score_node},
-                                                                  {"MasterTrack", &master_track},
-                                                                  {"AudioTracks", &audio_tracks},
-                                                                  {"Tracks", &each_track},
-                                                                  {"MasterBars", &master_bars},
-                                                                  {"Bars", &bars},
-                                                                  {"Voices", &voices},
-                                                                  {"Beats", &beats},
-                                                                  {"Notes", &notes},
-                                                                  {"Rhythms", &rhythms},
-                                                                  {"GPVersion", &gpversion},
-                                                                  {"Encoding", &encoding}};
+    auto node_map = [&] {
+        using Map = loia::HashMap<std::string_view, pugi::xml_node *>;
+        const Map::value_type entries[] = {{"GPRevision", &revision},
+                                           {"Score", &score_node},
+                                           {"MasterTrack", &master_track},
+                                           {"AudioTracks", &audio_tracks},
+                                           {"Tracks", &each_track},
+                                           {"MasterBars", &master_bars},
+                                           {"Bars", &bars},
+                                           {"Voices", &voices},
+                                           {"Beats", &beats},
+                                           {"Notes", &notes},
+                                           {"Rhythms", &rhythms},
+                                           {"GPVersion", &gpversion},
+                                           {"Encoding", &encoding}};
+        return Map::from_span(entries);
+    }();
 
     auto assign_map = [&node_map](pugi::xml_node node) {
         auto iter = node_map.find(xml_node_name(node));
@@ -58,8 +74,12 @@ std::unique_ptr<GPDomModel> GP67DomBuilder::get_gp_dom_model() { return std::mov
 
 void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
     // Contains list of unused info
-    static const muse::HashSet<std::string_view> s_unused_nodes = {
-        "FirstPageFooter", "FirstPageHeader", "PageFooter", "PageHeader", "ScoreSystemsDefaultLayout", "ScoreSystemsLayout", "PageSetup"};
+    static const auto s_unused_nodes = [] {
+        using Set = loia::HashSet<std::string_view>;
+        const Set::value_type entries[] = {"FirstPageFooter",           "FirstPageHeader",    "PageFooter", "PageHeader",
+                                           "ScoreSystemsDefaultLayout", "ScoreSystemsLayout", "PageSetup"};
+        return Set::from_span(entries);
+    }();
 
     std::unique_ptr<GPScore> score = std::make_unique<GPScore>();
     pugi::xml_node current_node = score_node.first_child();
@@ -128,7 +148,7 @@ void GP67DomBuilder::build_gp_audio_tracks(pugi::xml_node audio_track) {
 }
 
 void GP67DomBuilder::build_gp_tracks(pugi::xml_node tracks_node, pugi::xml_node version_node) {
-    muse::BTreeMap<int, std::unique_ptr<GPTrack>> tracks;
+    loia::BTreeMap<int, std::unique_ptr<GPTrack>> tracks;
     pugi::xml_node current_node = tracks_node.first_child();
     while (current_node) {
         tracks.insert(create_gp_track(current_node, version_node));
@@ -159,7 +179,7 @@ void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
 }
 
 void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
-    muse::HashMap<int, std::unique_ptr<GPBar>> bars;
+    loia::HashMap<int, std::unique_ptr<GPBar>> bars;
 
     pugi::xml_node inner_node = bars_node.first_child();
     while (inner_node) {
@@ -175,7 +195,7 @@ void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
 }
 
 void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
-    muse::HashMap<int, std::unique_ptr<GPVoice>> voices;
+    loia::HashMap<int, std::unique_ptr<GPVoice>> voices;
 
     pugi::xml_node inner_node = voices_node.first_child();
     while (inner_node) {
@@ -191,7 +211,7 @@ void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
 }
 
 void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
-    muse::HashMap<int, std::shared_ptr<GPBeat>> beats;
+    loia::HashMap<int, std::shared_ptr<GPBeat>> beats;
 
     pugi::xml_node inner_node = beats_node.first_child();
     while (inner_node) {
@@ -207,7 +227,7 @@ void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
 }
 
 void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
-    muse::HashMap<int, std::shared_ptr<GPNote>> notes;
+    loia::HashMap<int, std::shared_ptr<GPNote>> notes;
 
     pugi::xml_node inner_node = notes_node.first_child();
 
@@ -224,7 +244,7 @@ void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
 }
 
 void GP67DomBuilder::build_gp_rhythms(pugi::xml_node rhythms_node) {
-    muse::HashMap<int, std::shared_ptr<GPRhythm>> rhythms;
+    loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms;
 
     pugi::xml_node inner_node = rhythms_node.first_child();
     while (inner_node) {
@@ -277,7 +297,11 @@ std::unique_ptr<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_u
 }
 
 std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node master_bar_node) {
-    static const muse::HashSet<std::string_view> s_unused = {"XProperties"};
+    static const auto s_unused = [] {
+        loia::HashSet<std::string_view> unused;
+        unused.insert("XProperties");
+        return unused;
+    }();
 
     auto triplet_feel_type = [](String &&str) {
         if (str == u"Triplet8th") {
@@ -322,7 +346,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
             for (const String &bar_idx : bars) {
                 int idx = bar_idx.to_int();
                 std::unique_ptr<GPBar> bar;
-                bar = std::move(bars_value.at(idx));
+                bar = std::move(resolve_gpif_reference(bars_value, idx));
                 bars_value.erase(idx);
                 master_bar->add_gp_bar(std::move(bar));
             }
@@ -415,7 +439,7 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_n
                 }
 
                 std::unique_ptr<GPVoice> voice;
-                voice = std::move(this->voices.at(idx));
+                voice = std::move(resolve_gpif_reference(this->voices, idx));
                 voice->set_position(current_position);
                 this->voices.erase(idx);
                 bar->add_gp_voice(std::move(voice));
@@ -443,7 +467,7 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
             for (const String &beat_idx : beats) {
                 int idx = beat_idx.to_int();
                 std::shared_ptr<GPBeat> beat;
-                beat = beats_value.at(idx);
+                beat = resolve_gpif_reference(beats_value, idx);
                 voice->add_gp_beat(beat);
             }
         }
@@ -455,7 +479,11 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
 }
 
 std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
-    static const muse::HashSet<std::string_view> s_unused = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
+    static const auto s_unused = [] {
+        using Set = loia::HashSet<std::string_view>;
+        const Set::value_type entries[] = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
+        return Set::from_span(entries);
+    }();
 
     auto dynamic_type = [](String &&str) -> GPBeat::DynamicType {
         if (str == u"FFF") {
@@ -574,14 +602,14 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
             beat->set_legato_type(legato);
         } else if (node_name == "Rhythm") {
             int r_idx = xml_attr(inner_node, "ref").to_int();
-            beat->add_gp_rhythm(rhythms_value.at(r_idx));
+            beat->add_gp_rhythm(resolve_gpif_reference(rhythms_value, r_idx));
         } else if (node_name == "Notes") {
             String notes_str = xml_text(inner_node);
             StringList str_list = notes_str.split(u' ');
             for (const auto &str_idx : str_list) {
                 int idx = str_idx.to_int();
                 std::shared_ptr<GPNote> note;
-                note = this->notes.at(idx);
+                note = resolve_gpif_reference(this->notes, idx);
                 beat->add_gp_note(note);
             }
             beat->sort_gp_notes();
@@ -683,8 +711,12 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml
         std::string_view node_name = xml_node_name(inner_node);
 
         if (node_name == "Accidental") {
-            muse::HashMap<String, int> accidentals = {
-                {u"DoubleFlat", -2}, {u"Flat", -1}, {u"Natural", 0}, {u"Sharp", +1}, {u"DoubleSharp", +2}};
+            auto accidentals = [] {
+                using Map = loia::HashMap<String, int>;
+                const Map::value_type entries[] = {
+                    {u"DoubleFlat", -2}, {u"Flat", -1}, {u"Natural", 0}, {u"Sharp", +1}, {u"DoubleSharp", +2}};
+                return Map::from_span(entries);
+            }();
 
             String accidental_name = xml_text(inner_node);
 
@@ -881,12 +913,16 @@ void GP67DomBuilder::read_note_properties(pugi::xml_node properties_node, GPNote
             while (inner_node) {
                 std::string_view node_name = xml_node_name(inner_node);
                 if (node_name == "Accidental") {
-                    muse::HashMap<String, int> accidentals = {
-                        {u"bb", -2},
-                        {u"b", -1},
-                        {u"#", +1},
-                        {u"x", +2},
-                    };
+                    auto accidentals = [] {
+                        using Map = loia::HashMap<String, int>;
+                        const Map::value_type entries[] = {
+                            {u"bb", -2},
+                            {u"b", -1},
+                            {u"#", +1},
+                            {u"x", +2},
+                        };
+                        return Map::from_span(entries);
+                    }();
 
                     String accidental_name = xml_text(inner_node);
                     if (!accidental_name.is_empty() && accidentals.find(accidental_name) != accidentals.end()) {

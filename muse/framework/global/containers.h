@@ -26,10 +26,10 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
-#include "flatset.h"
 #include "sortedrange.h"
 
 namespace muse {
@@ -212,7 +212,7 @@ inline bool contains(const Container &c, const T &v) {
 
 template <typename Map>
 inline auto unique_keys(const Map &m) {
-    FlatSet<typename Map::key_type> result;
+    loia::FlatSet<typename Map::key_type> result;
     for (const auto &entry : m) {
         result.insert(entry.first);
     }

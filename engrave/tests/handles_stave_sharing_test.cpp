@@ -1,3 +1,6 @@
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "engrave/src/score/score_metadata.h"
 #include "engrave/src/score/score_semantic.h"
 #include "engraving/dom/dummyparent.h"
@@ -9,7 +12,6 @@
 #include "engraving/rendering/score/pagelayout.h"
 #include "engraving/rendering/score/scorepageviewlayout.h"
 #include "engraving/rendering/score/stavesharinglayout.h"
-#include "global/flatset.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -255,7 +257,7 @@ TEST(StaveSharingOutput, UnisonRenderingPreservesAuthoredSourceAndHandles) {
         EXPECT_EQ(master.layout_copy(*origin), to_chord(shown)->up_note());
         EXPECT_FALSE(source_object(*shown));
         EXPECT_EQ(segment->element(0), authored_rest);
-        EXPECT_EQ(part->track_map_at_tick(Fraction(0, 1)), (SharedTrackMap{{8, 0}, {12, 0}}));
+        EXPECT_EQ(part->track_map_at_tick(Fraction(0, 1)), (SharedTrackMap{{{8, 0}, {12, 0}}}));
         EXPECT_EQ(engrave::document_objects(master), objects);
         EXPECT_EQ(master.eid_register()->size(), handles);
         EXPECT_EQ(source_native(master), cold);
@@ -481,7 +483,7 @@ TEST(StaveSharingOutput, AuxiliaryRetirementInvalidatesEveryBorrowingPage) {
     }
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_EQ(master.pages().size(), 2u);
-    muse::HashSet<const EngravingItem *> retired_segments;
+    loia::HashSet<const EngravingItem *> retired_segments;
     for (const auto *spanner : master.layout_data_store()->score_output().shared_spanners) {
         for (const auto *seg : spanner->spanner_segments()) retired_segments.insert(seg);
     }
@@ -516,7 +518,7 @@ TEST(StaveSharingOutput, MultipleVoicesUseRenderedNotesWithoutChangingSourceVoic
     auto *upper = to_chord(segment->effective_element(0));
     auto *lower = to_chord(segment->effective_element(1));
     ASSERT_TRUE(upper && lower);
-    EXPECT_EQ(master.shared_parts().front()->track_map_at_tick(Fraction(0, 1)), (SharedTrackMap{{12, 0}, {16, 1}, {20, 1}}));
+    EXPECT_EQ(master.shared_parts().front()->track_map_at_tick(Fraction(0, 1)), (SharedTrackMap{{{12, 0}, {16, 1}, {20, 1}}}));
     EXPECT_TRUE(upper->up());
     EXPECT_FALSE(lower->up());
     EXPECT_EQ(lower->notes().size(), 2u);
@@ -781,9 +783,9 @@ TEST(StaveSharingOutput, AuthoredRestsFollowTheDisplayedMeasureRange) {
     ASSERT_TRUE(box && box->type() == ElementType::HBOX);
     ASSERT_EQ(box->next_mm(), later);
     auto *part = master.shared_parts().front();
-    const SharedTrackMap initial_map{{8, 0}, {12, 4}};
+    const SharedTrackMap initial_map{{{8, 0}, {12, 4}}};
     EXPECT_EQ(part->track_map_at_tick(later->tick()), initial_map);
-    part->set_authored_state(later->tick(), {.user_track_map = {{8, 4}, {12, 0}}});
+    part->set_authored_state(later->tick(), {.user_track_map = SharedTrackMap{{{8, 4}, {12, 0}}}});
     using namespace mu::engraving::rendering::score;
     LayoutContext ctx(&master);
     StaveSharingLayout::update_stave_sharing_for_full_system(first, box, ctx, true);
@@ -808,9 +810,10 @@ TEST(StaveSharingOutput, EditedUnisonRangeMatchesFullLayout) {
     EXPECT_GT(master.layout_state.range_count, 0u);
     auto *display = measure->first(SegmentType::CHORD_REST)->effective_element(0);
     ASSERT_TRUE(display && display->is_chord());
-    muse::FlatSet<int> pitches;
+    loia::FlatSet<int> pitches;
     for (auto *n : to_chord(display)->notes()) pitches.insert(n->pitch());
-    EXPECT_EQ(pitches, (muse::FlatSet<int>{71, 72}));
+    const int expected_pitches[] = {71, 72};
+    EXPECT_EQ(pitches, loia::FlatSet<int>::from_span(expected_pitches));
     const auto saved = source_native(master);
     master.layout_data_store()->clear();
     auto full = (*document)->render({.format = engrave::RenderFormat::SVG});
@@ -832,7 +835,7 @@ TEST(StaveSharingOutput, UpstreamAuthoredVoiceCrossingSurvivesNativeRoundTrip) {
         ASSERT_EQ(master.shared_parts().size(), 1u);
         auto *part = master.shared_parts().front();
         const Fraction tick(8, 4);
-        const SharedTrackMap expected{{8, 1}, {12, 0}};
+        const SharedTrackMap expected{{{8, 1}, {12, 0}}};
         const auto *state = part->exact_authored_state(tick);
         ASSERT_NE(state, nullptr);
         EXPECT_FALSE(state->is_reset);
@@ -888,8 +891,8 @@ TEST(StaveSharingOutput, ResetFillsVoiceOneWithoutReplacingTheSourceRest) {
     EXPECT_NE(cold.find("<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>"), std::string::npos);
     const auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(rendered) << rendered.error().message.c_str();
-    EXPECT_EQ(part->track_map_at_tick(start_tick), (SharedTrackMap{{8, 4}, {12, 4}}));
-    EXPECT_EQ(part->track_map_at_tick(reset_tick), (SharedTrackMap{{8, 0}, {12, 0}}));
+    EXPECT_EQ(part->track_map_at_tick(start_tick), (SharedTrackMap{{{8, 4}, {12, 4}}}));
+    EXPECT_EQ(part->track_map_at_tick(reset_tick), (SharedTrackMap{{{8, 0}, {12, 0}}}));
     auto *rest = start->effective_element(0);
     ASSERT_TRUE(rest && rest->is_rest());
     EXPECT_EQ(to_rest(rest)->actual_ticks(), reset_tick);
@@ -931,8 +934,8 @@ TEST(StaveSharingOutput, InvalidMapInLaterSystemFallsBackThere) {
     const auto *first_measure = master.first_measure();
     const auto *second_measure = first_measure->next_measure();
     ASSERT_NE(first_measure->system(), second_measure->system());
-    EXPECT_EQ(part->track_map_at_tick(first_measure->tick()), (SharedTrackMap{{12, 0}, {16, 0}, {20, 0}}));
-    EXPECT_EQ(part->track_map_at_tick(second_measure->tick()), (SharedTrackMap{{12, 0}, {16, 1}, {20, 4}}));
+    EXPECT_EQ(part->track_map_at_tick(first_measure->tick()), (SharedTrackMap{{{12, 0}, {16, 0}, {20, 0}}}));
+    EXPECT_EQ(part->track_map_at_tick(second_measure->tick()), (SharedTrackMap{{{12, 0}, {16, 1}, {20, 4}}}));
     EXPECT_EQ(source_native(master), cold);
 }
 
@@ -948,7 +951,7 @@ TEST(StaveSharingOutput, InsertAndRemoveTimeMovesAuthoredStates) {
     EXPECT_EQ(part->exact_authored_state(old_tick), nullptr);
     const auto *state = part->exact_authored_state(shifted);
     ASSERT_NE(state, nullptr);
-    EXPECT_EQ(state->user_track_map, (SharedTrackMap{{8, 1}, {12, 0}}));
+    EXPECT_EQ(state->user_track_map, (SharedTrackMap{{{8, 1}, {12, 0}}}));
     master.insert_time(old_tick, Fraction(-1, 2), {});
     EXPECT_TRUE(part->authored_states().empty());
 }
@@ -987,14 +990,14 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
     ASSERT_TRUE(document);
 
     const AuthoredStaveSharingStates master_states{
-        {Fraction(0, 1), {{{8, 0}, {12, 1}}, false}},
+        {Fraction(0, 1), {SharedTrackMap{{{8, 0}, {12, 1}}}, false}},
         {Fraction(1, 1), {{}, true}},
-        {Fraction(5, 4), {{{8, 1}, {12, 0}}, false}},
+        {Fraction(5, 4), {SharedTrackMap{{{8, 1}, {12, 0}}}, false}},
     };
     const AuthoredStaveSharingStates excerpt_states{
-        {Fraction(0, 1), {{{8, 4}, {12, 5}}, false}},
+        {Fraction(0, 1), {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
         {Fraction(3, 4), {{}, true}},
-        {Fraction(1, 1), {{{8, 5}, {12, 4}}, false}},
+        {Fraction(1, 1), {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
         {Fraction(5, 4), {{}, true}},
     };
     auto &master = master_of(**document);
@@ -1053,17 +1056,25 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
 }
 
 TEST(StaveSharingOutput, UnpaddedMeterRewritePreservesAuthoredStateTicks) {
+    using mu::engraving::SharedTrackMap;
     expect_stave_sharing_after_meter_rewrite(
         {2, 4}, false, {{1, 2}, {1, 2}, {1, 2}, {1, 2}}, {2, 1},
-        {{{0, 1}, {{{8, 0}, {12, 1}}, false}}, {{1, 1}, {{}, true}}, {{5, 4}, {{{8, 1}, {12, 0}}, false}}},
-        {{{0, 1}, {{{8, 4}, {12, 5}}, false}}, {{3, 4}, {{}, true}}, {{1, 1}, {{{8, 5}, {12, 4}}, false}}, {{5, 4}, {{}, true}}});
+        {{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, {{1, 1}, {{}, true}}, {{5, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}},
+        {{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
+         {{3, 4}, {{}, true}},
+         {{1, 1}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
+         {{5, 4}, {{}, true}}});
 }
 
 TEST(StaveSharingOutput, PaddedMeterRewriteShiftsAuthoredStateTicks) {
+    using mu::engraving::SharedTrackMap;
     expect_stave_sharing_after_meter_rewrite(
         {3, 4}, true, {{3, 4}, {3, 4}, {1, 1}}, {5, 2},
-        {{{0, 1}, {{{8, 0}, {12, 1}}, false}}, {{3, 2}, {{}, true}}, {{7, 4}, {{{8, 1}, {12, 0}}, false}}},
-        {{{0, 1}, {{{8, 4}, {12, 5}}, false}}, {{3, 4}, {{}, true}}, {{3, 2}, {{{8, 5}, {12, 4}}, false}}, {{7, 4}, {{}, true}}});
+        {{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, {{3, 2}, {{}, true}}, {{7, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}},
+        {{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
+         {{3, 4}, {{}, true}},
+         {{3, 2}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
+         {{7, 4}, {{}, true}}});
 }
 
 TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAndSave) {
@@ -1082,7 +1093,7 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     auto document = open_text(xml);
     ASSERT_TRUE(document);
     const Fraction tick(0, 1);
-    const SharedTrackMap original{{12, 4}, {16, 8}};
+    const SharedTrackMap original{{{12, 4}, {16, 8}}};
     const auto check = [&](engrave::Document &doc, const SharedTrackMap &expected) {
         auto &master = master_of(doc);
         ASSERT_EQ(master.shared_parts().size(), 1u);
@@ -1109,7 +1120,7 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
         check(**document, after);
     };
     check(**document, original);
-    const SharedTrackMap inserted{{16, 8}, {20, 12}};
+    const SharedTrackMap inserted{{{16, 8}, {20, 12}}};
     edit([](MasterScore &master) { master.undo_insert_staff(Factory::create_staff(master.parts().front()), 0); }, original, inserted);
     edit([](MasterScore &master) { master.cmd_remove_staff(0); }, inserted, original);
     edit(
@@ -1117,13 +1128,13 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
             std::vector<staff_idx_t> order{1, 2, 0, 4, 3};
             master.sort_staves(order);
         },
-        original, {{12, 4}, {16, 0}});
-    edit([](MasterScore &master) { master.cmd_remove_staff(1); }, {{12, 4}, {16, 0}}, {{12, 0}});
+        original, SharedTrackMap{{{12, 4}, {16, 0}}});
+    edit([](MasterScore &master) { master.cmd_remove_staff(1); }, SharedTrackMap{{{12, 4}, {16, 0}}}, SharedTrackMap{{{12, 0}}});
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
     const auto *state = master_of(**document).shared_parts().front()->rendered_state_at_tick(tick);
     ASSERT_NE(state, nullptr);
     EXPECT_FALSE(state->is_user_map_valid);
-    EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{8, 0}, {12, 0}}));
+    EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{{8, 0}, {12, 0}}}));
 }
 
 TEST(StaveSharingOutput, InvalidAuthoredMapsKeepAllOriginNotesVisible) {
@@ -1146,7 +1157,7 @@ TEST(StaveSharingOutput, InvalidAuthoredMapsKeepAllOriginNotesVisible) {
         const auto *state = master.shared_parts().front()->rendered_state_at_tick(Fraction(0, 1));
         ASSERT_NE(state, nullptr);
         EXPECT_FALSE(state->is_user_map_valid);
-        EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{8, 0}, {12, 0}}));
+        EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{{8, 0}, {12, 0}}}));
         auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
         const auto *rendered = to_chord(segment->effective_element(0))->up_note();
         EXPECT_EQ(rendered->pitch(), 72);
@@ -1173,7 +1184,7 @@ TEST(StaveSharingOutput, AuthoredMapsMustIncludeActiveSecondaryOriginVoices) {
         const auto *state = master.shared_parts().front()->rendered_state_at_tick(Fraction(0, 1));
         ASSERT_NE(state, nullptr);
         EXPECT_EQ(state->is_user_map_valid, complete);
-        if (complete) EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{8, 0}, {9, 1}, {12, 4}}));
+        if (complete) EXPECT_EQ(state->shared_track_map, (SharedTrackMap{{{8, 0}, {9, 1}, {12, 4}}}));
         auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
         auto *secondary = to_chord(segment->element(9))->up_note();
         const auto *copy = master.layout_copy(*secondary);
@@ -1191,8 +1202,8 @@ TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAuthoredBoundary) {
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST);
     auto *second = first->next(SegmentType::CHORD_REST);
     auto *part = master.shared_parts().front();
-    part->set_authored_state(first->tick(), {{{8, 0}, {12, 0}}, false});
-    part->set_authored_state(second->tick(), {{{8, 1}, {12, 0}}, false});
+    part->set_authored_state(first->tick(), {SharedTrackMap{{{8, 0}, {12, 0}}}, false});
+    part->set_authored_state(second->tick(), {SharedTrackMap{{{8, 1}, {12, 0}}}, false});
     std::vector<Tie *> ties;
     for (const auto track : {8u, 12u}) {
         auto *start = to_chord(first->element(track))->up_note();
@@ -1241,8 +1252,8 @@ TEST(StaveSharingOutput, CrossingSlurResolvesEachEndpointAndHairpinStaysOnStaff)
             second = master.first_measure()->next_measure()->first(SegmentType::CHORD_REST);
         }
         auto *part = master.shared_parts().front();
-        part->set_authored_state(Fraction(0, 1), {{{8, 0}, {12, 1}}, false});
-        part->set_authored_state(second->tick(), {{{8, 1}, {12, 0}}, false});
+        part->set_authored_state(Fraction(0, 1), {SharedTrackMap{{{8, 0}, {12, 1}}}, false});
+        part->set_authored_state(second->tick(), {SharedTrackMap{{{8, 1}, {12, 0}}}, false});
         auto *slur = Factory::create_slur(master.dummy());
         auto *hairpin = Factory::create_hairpin(master.dummy());
         for (Spanner *span : {static_cast<Spanner *>(slur), static_cast<Spanner *>(hairpin)}) {
@@ -1287,7 +1298,7 @@ TEST(StaveSharingOutput, SplitUnisonKeepsBothTiesAcrossAutomaticSystemMaps) {
         auto *first = first_measure->first(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST);
         auto *second = second_measure->first(SegmentType::CHORD_REST);
         auto *part = master.shared_parts().front();
-        if (authored) part->set_authored_state(first_measure->tick(), {{{8, 0}, {12, 0}}, false});
+        if (authored) part->set_authored_state(first_measure->tick(), {SharedTrackMap{{{8, 0}, {12, 0}}}, false});
         auto *diverging = to_chord(second->next(SegmentType::CHORD_REST)->element(12))->up_note();
         diverging->set_pitch(76);
         diverging->set_tpc1(18);
@@ -1604,8 +1615,8 @@ TEST(StaveSharingOutput, LateSlurSplitPublishesSegmentsOnAllThreePages) {
     auto *start = first->first(SegmentType::CHORD_REST);
     auto *end = third->first(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST);
     auto *part = master.shared_parts().front();
-    part->set_authored_state(first->tick(), {{{8, 0}, {12, 0}}, false});
-    part->set_authored_state(third->tick(), {{{8, 0}, {12, 1}}, false});
+    part->set_authored_state(first->tick(), {SharedTrackMap{{{8, 0}, {12, 0}}}, false});
+    part->set_authored_state(third->tick(), {SharedTrackMap{{{8, 0}, {12, 1}}}, false});
     auto make_slur = [&](track_idx_t track) {
         auto *slur = Factory::create_slur(master.dummy());
         slur->set_track(track);
@@ -1735,7 +1746,7 @@ TEST(StaveSharingOutput, LateHairpinAssignmentRelayoutsEarlierSegment) {
     auto *start = first->first(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST);
     auto *end = second->first(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST);
     auto *part = master.shared_parts().front();
-    part->set_authored_state(first->tick(), {{{8, 0}, {12, 1}}, false});
+    part->set_authored_state(first->tick(), {SharedTrackMap{{{8, 0}, {12, 1}}}, false});
     auto *hairpin = Factory::create_hairpin(master.dummy());
     hairpin->set_track(8);
     hairpin->set_track2(8);
@@ -1746,8 +1757,8 @@ TEST(StaveSharingOutput, LateHairpinAssignmentRelayoutsEarlierSegment) {
     hairpin->assign_new_eid();
 
     for (bool staff_wide : {true, false, true}) {
-        part->set_authored_state(second->tick(), staff_wide ? AuthoredStaveSharingState{{{8, 1}, {12, 0}}, false} :
-                                                              AuthoredStaveSharingState{{{8, 0}, {12, 1}}, false});
+        part->set_authored_state(second->tick(), staff_wide ? AuthoredStaveSharingState{SharedTrackMap{{{8, 1}, {12, 0}}}, false} :
+                                                              AuthoredStaveSharingState{SharedTrackMap{{{8, 0}, {12, 1}}}, false});
         master.invalidate_layout(second->tick(), second->end_tick());
         ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
         ASSERT_NE(first->system()->page(), second->system()->page());

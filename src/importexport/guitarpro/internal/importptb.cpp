@@ -290,7 +290,7 @@ void PowerTab::read_chord_text(PtSection &sec) {
     cht.formula_mod = read_short();
     cht.extra = read_u_int8();
     //sec.chordTextMap.push_back(cht);
-    sec.chord_text_map.insert({cht.position, cht});
+    sec.chord_text_map.emplace(cht.position, cht);
 }
 
 void PowerTab::read_rhytm_slash(PtSection &sec) {

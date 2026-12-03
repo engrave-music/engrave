@@ -21,12 +21,12 @@
  */
 #pragma once
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "containers.h"
 #include "engraving/dom/score.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving::write {
 struct WriteRange {
@@ -45,8 +45,8 @@ struct WriteContext {
 
     WriteContext(const Score *s, bool clipboard_mode = false) : score_(s), clipboardmode_value(clipboard_mode) {}
 
-    muse::HashSet<const Segment *> written_segments;
-    const muse::BTreeMap<muse::String, muse::String> *metadata_override = nullptr;
+    loia::HashSet<const Segment *> written_segments;
+    const loia::BTreeMap<muse::String, muse::String> *metadata_override = nullptr;
 
     EngravingConfiguration *configuration() const;
 
@@ -121,7 +121,7 @@ private:
     bool inline_style_value{false};
     bool inline_excerpts_value{false};
     bool transaction_snapshot_value{false};
-    muse::HashMap<const void *, EID> standalone_links;
+    loia::HashMap<const void *, EID> standalone_links;
 
     loia::Optional<WriteRange> range_value;
 };

@@ -24,11 +24,11 @@
 #include <span>
 
 #include <loia/fn.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "dom/sharedpart.h"
 #include "dom/stavesharinglabel.h"
-#include "global/hashmap.h"
 #include "layoutcontext.h"
 
 namespace mu::engraving::rendering::score {
@@ -54,7 +54,7 @@ private:
         std::vector<Spanner *> overlapping_spanners;
 
         SharedPart *cur_shared_part = nullptr;
-        muse::HashSet<Note *> shared_unison_notes;
+        loia::HashSet<Note *> shared_unison_notes;
         std::vector<StaveSharingLabel *> old_stave_sharing_labels;
         std::vector<StaveSharingLabel *> updated_stave_sharing_labels;
 
@@ -81,7 +81,7 @@ private:
 
     static bool is_unison(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx);
     static bool can_go_to_same_voice(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx,
-                                     const TrackGroup &cur_track_group, muse::HashSet<Note *> &local_unison_notes,
+                                     const TrackGroup &cur_track_group, loia::HashSet<Note *> &local_unison_notes,
                                      const Staff *destination = nullptr);
 
     static bool check_segment_for_same_voice(Segment *segment, track_idx_t prev_track, track_idx_t next_track);

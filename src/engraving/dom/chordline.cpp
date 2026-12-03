@@ -25,10 +25,11 @@
 #include <cmath>
 #include <stdexcept>
 
+#include <loia/hash_map.h>
+
 #include "../style/style.h"
 #include "../types/constants.h"
 #include "chord.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "note.h"
 #include "score.h"
@@ -73,11 +74,14 @@ void ChordLine::set_chord_line_type(ChordLineType st) { chord_line_type_ = st; }
 //---------------------------------------------------------
 
 static Note::SlideType slide_type(ChordLineType type) {
-    static const muse::HashMap<ChordLineType, Note::SlideType> chord_line_to_slide_types{
+    static constexpr loia::Pair<ChordLineType, Note::SlideType> slide_type_vals[] = {
         {ChordLineType::FALL, Note::SlideType::DOWN_FROM_NOTE},
         {ChordLineType::DOIT, Note::SlideType::UP_FROM_NOTE},
         {ChordLineType::SCOOP, Note::SlideType::UP_TO_NOTE},
-        {ChordLineType::PLOP, Note::SlideType::DOWN_TO_NOTE}};
+        {ChordLineType::PLOP, Note::SlideType::DOWN_TO_NOTE},
+    };
+    static const loia::HashMap<ChordLineType, Note::SlideType> chord_line_to_slide_types =
+        loia::HashMap<ChordLineType, Note::SlideType>::from_span(slide_type_vals);
 
     auto it = chord_line_to_slide_types.find(type);
     if (it != chord_line_to_slide_types.end()) {

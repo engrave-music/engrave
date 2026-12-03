@@ -25,11 +25,11 @@
 #include <memory>
 #include <vector>
 
+#include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/vec.h>
 
 #include "draw/types/fontstypes.h"
-#include "global/hashmap.h"
 #include "global/io/iodevice.h"
 #include "global/io/path.h"
 
@@ -67,9 +67,9 @@ private:
     const FontInfo &font_info(const FontDataKey &key) const;
     void release(const FontInfo &fi);
 
-    muse::SegmentedHashMap<Font::Type, FontDataKey> defaults_;
-    muse::HashMap<FontDataKey, std::vector<FontDataKey>, FontDataKeyHash> family_substitutions_;
-    muse::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
+    loia::SegmentedHashMap<Font::Type, FontDataKey> defaults_;
+    loia::HashMap<FontDataKey, std::vector<FontDataKey>, FontDataKeyHash> family_substitutions_;
+    loia::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFaceFT using this database must be destroyed first.
     loia::Vec<std::shared_ptr<const ByteArray>> font_bytes_;

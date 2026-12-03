@@ -27,6 +27,8 @@
 #include <tuple>
 #include <vector>
 
+#include <loia/hash_map.h>
+
 #include "../dom/excerpt.h"
 #include "../dom/factory.h"
 #include "../dom/layoutbreak.h"
@@ -50,7 +52,6 @@
 #include "edittremolo.h"
 #include "engraving/dom/dummyparent.h"
 #include "global/containers.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "transaction/transaction.h"
 
@@ -623,7 +624,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
             }
         }
         // add the time signatures
-        muse::HashMap<track_idx_t, TimeSig *> master_time_sigs;
+        loia::HashMap<track_idx_t, TimeSig *> master_time_sigs;
         for (Score *lscore : score->score_list()) {
             Measure *nfm = lscore->tick2measure(tick);
             seg = nfm->undo_get_segment(SegmentType::TIME_SIG, nfm->tick());

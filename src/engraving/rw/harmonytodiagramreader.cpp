@@ -21,12 +21,12 @@
  */
 #include "harmonytodiagramreader.h"
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
 
 using namespace mu::engraving::rw;
 
-muse::HashMap<muse::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDiagramReader::read(XmlReader &reader) {
-    muse::HashMap<String, HarmonyToDiagramReader::FretDiagramInfo> result;
+loia::HashMap<muse::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDiagramReader::read(XmlReader &reader) {
+    loia::HashMap<String, HarmonyToDiagramReader::FretDiagramInfo> result;
 
     while (reader.read_next_start_element()) {
         if (reader.name() != "Data") {

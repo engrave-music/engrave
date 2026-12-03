@@ -22,12 +22,12 @@
 #pragma once
 
 #include <loia/algo.h>
+#include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/variant.h>
 
 #include "containers.h"
-#include "global/btree.h"
 #include "realfn.h"
 #include "sortedrange.h"
 #include "types/number.h"
@@ -68,7 +68,7 @@ struct AutomationPoint {
 };
 
 template <typename KeyT>
-using AutomationCurve = muse::BTreeMap<KeyT, AutomationPoint>;
+using AutomationCurve = loia::BTreeMap<KeyT, AutomationPoint>;
 
 //! NOTE: this point's ease, if it can have one; nullopt for ArrivalFromPrevious
 inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept {

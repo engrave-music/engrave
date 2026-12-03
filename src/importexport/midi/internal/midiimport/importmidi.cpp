@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include <loia/btree.h>
 #include <loia/span.h>
 
 #include "../midishared/midifile.h"
@@ -58,7 +59,6 @@
 #include "engraving/editing/transpose.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/rw/xmlwriter.h"
-#include "global/btree.h"
 #include "importmidi_beat.h"
 #include "importmidi_chord.h"
 #include "importmidi_chordname.h"
@@ -89,7 +89,7 @@
 using namespace mu::engraving;
 
 namespace mu::iex::midi {
-void lengthen_too_short_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
+void lengthen_too_short_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         MTrack &mtrack = track.second;
         for (auto entry : mtrack.chords.entries()) {
@@ -134,7 +134,7 @@ bool do_notes_overlap(const MTrack &track) {
     return false;
 }
 
-bool do_notes_overlap(const muse::BTreeMultiMap<int, MTrack> &tracks) {
+bool do_notes_overlap(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     bool result = false;
     for (const auto &track : tracks) {
         result = do_notes_overlap(track.second);
@@ -142,7 +142,7 @@ bool do_notes_overlap(const muse::BTreeMultiMap<int, MTrack> &tracks) {
     return result;
 }
 
-bool no_too_short_notes(const muse::BTreeMultiMap<int, MTrack> &tracks) {
+bool no_too_short_notes(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (const auto &track : tracks) {
         const auto &chords = track.second.chords;
         for (const auto entry : chords.entries()) {
@@ -232,7 +232,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     // note: temporary local tuplets and chords are deleted here
 }
 
-void quantize_all_tracks(muse::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap, const ReducedFraction &last_tick) {
+void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap, const ReducedFraction &last_tick) {
     auto &opers = midi_import_operations;
 
     for (auto &track : tracks) {
@@ -631,7 +631,7 @@ Fraction meta_time_signature(const MidiEvent &e) {
     return Fraction(z, n);
 }
 
-std::vector<MTrack> prepare_track_list(const muse::BTreeMultiMap<int, MTrack> &tracks) {
+std::vector<MTrack> prepare_track_list(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     std::vector<MTrack> track_list;
     for (const auto &track : tracks) {
         // show track even if all initial notes were cleaned up
@@ -642,11 +642,11 @@ std::vector<MTrack> prepare_track_list(const muse::BTreeMultiMap<int, MTrack> &t
     return track_list;
 }
 
-muse::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const MidiFile *mf) {
+loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const MidiFile *mf) {
     sigmap->clear();
     sigmap->add(0, Fraction(4, 4)); // default time signature
 
-    muse::BTreeMultiMap<int, MTrack> tracks; // <track index, track>
+    loia::BTreeMultiMap<int, MTrack> tracks; // <track index, track>
     int track_index = -1;
     for (const auto &t : mf->tracks()) {
         MTrack track;
@@ -690,7 +690,7 @@ muse::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
             } else if (e.type() == ME_PROGRAM) {
                 track.program = to_gm1_program(e.data_b()).value_or(GM1Program::ACOUSTIC_GRAND_PIANO);
             } else if (e.type() == ME_CONTROLLER && e.controller() == CTRL_VOLUME) {
-                track.volumes.insert({tick, e.value()});
+                track.volumes.emplace(tick, e.value());
             }
         }
         if (has_notes) {
@@ -701,15 +701,15 @@ muse::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
                 if (data->track_opers.do_import.value(track_index)) {
                     track.index_of_operation = track_index;
                     const int reordered_index = data->track_opers.track_index_after_reorder.value(track_index);
-                    tracks.insert({reordered_index, track});
+                    tracks.emplace(reordered_index, track);
                 }
             } else { // if it is an initial track-list query from MIDI import panel
                 track.index_of_operation = track_index;
-                tracks.insert({track_index, track});
+                tracks.emplace(track_index, track);
             }
         } else {
             track.had_initial_notes = false; // it's a tempo track or something else
-            tracks.insert({-1, track});
+            tracks.emplace(-1, track);
         }
     }
 
@@ -980,7 +980,7 @@ void create_clefs(std::vector<MTrack> &tracks) {
     }
 }
 
-void set_left_right_hand_split(const muse::BTreeMultiMap<int, MTrack> &tracks) {
+void set_left_right_hand_split(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto it = tracks.begin(); it != tracks.end(); ++it) {
         int track_index = it->first;
         const MTrack &mtrack = it->second;
@@ -1020,7 +1020,7 @@ ReducedFraction find_first_chord_tick(const std::vector<MTrack> &tracks) {
     return first_tick;
 }
 
-ReducedFraction find_last_chord_tick(const muse::BTreeMultiMap<int, MTrack> &tracks) {
+ReducedFraction find_last_chord_tick(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     ReducedFraction last_tick(0, 1);
     for (const auto &track : tracks) {
         for (const auto entry : track.second.chords.entries()) {

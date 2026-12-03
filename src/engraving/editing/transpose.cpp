@@ -22,6 +22,8 @@
 
 #include "transpose.h"
 
+#include <loia/btree.h>
+
 #include "../dom/chord.h"
 #include "../dom/factory.h"
 #include "../dom/fret.h"
@@ -36,7 +38,6 @@
 #include "../dom/utils.h"
 #include "editkeysig.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "global/btree.h"
 #include "log.h"
 #include "transaction/transaction.h"
 
@@ -90,7 +91,7 @@ void Transpose::transposition_changed(Transaction &tx, Score *score, Part *part,
     }
 
     // transpose keys first
-    muse::BTreeSet<Score *> scores;
+    loia::BTreeSet<Score *> scores;
     for (Staff *ls : part->staff(0)->staff_list()) {
         // TODO: special handling for linked staves within a score
         // could be useful for capo

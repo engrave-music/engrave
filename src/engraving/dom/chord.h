@@ -30,13 +30,13 @@
 #include <iterator>
 #include <vector>
 
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "articulation.h"
 #include "chordrest.h"
 #include "draw/types/color.h"
-#include "global/flatset.h"
 
 namespace mu::engraving {
 struct AccidentalState;
@@ -376,13 +376,13 @@ public:
 
     const std::vector<Articulation *> &articulations() const { return articulations_; }
 
-    muse::FlatSet<SymId> articulation_symbol_ids() const;
+    loia::FlatSet<SymId> articulation_symbol_ids() const;
     Articulation *has_articulation(const Articulation *);
     Tapping *tapping() const;
 
     bool has_single_articulation() const { return articulations_.size() == 1; }
 
-    void update_articulations(const muse::FlatSet<SymId> &new_articulation_ids,
+    void update_articulations(const loia::FlatSet<SymId> &new_articulation_ids,
                               ArticulationsUpdateMode replace_mode = ArticulationsUpdateMode::INSERT);
 
     void local_spatium_changed(double old_value, double new_value) override;
@@ -417,9 +417,9 @@ public:
 
     Ornament *find_ornament(bool for_playback = false) const;
 
-    const muse::FlatSet<Spanner *> &starting_spanners() const { return starting_spanners_; }
+    const loia::FlatSet<Spanner *> &starting_spanners() const { return starting_spanners_; }
 
-    const muse::FlatSet<Spanner *> &ending_spanners() const { return ending_spanners_; }
+    const loia::FlatSet<Spanner *> &ending_spanners() const { return ending_spanners_; }
 
     void add_starting_spanner(Spanner *spanner);
 
@@ -430,8 +430,8 @@ public:
     void remove_ending_spanner(Spanner *spanner) { ending_spanners_.erase(spanner); }
 
     void remove_spanner_borrowers(auto is_retired) {
-        erase_if(starting_spanners_, is_retired);
-        erase_if(ending_spanners_, is_retired);
+        starting_spanners_.erase_if(is_retired);
+        ending_spanners_.erase_if(is_retired);
     }
 
     bool should_have_stem() const;
@@ -525,8 +525,8 @@ private:
     bool no_stem_ = false;
     PlayEventType play_event_type_ = PlayEventType::AUTO; // play events were modified by user
 
-    muse::FlatSet<Spanner *> starting_spanners_; // spanners starting on this item
-    muse::FlatSet<Spanner *> ending_spanners_;   // spanners ending on this item
+    loia::FlatSet<Spanner *> starting_spanners_; // spanners starting on this item
+    loia::FlatSet<Spanner *> ending_spanners_;   // spanners ending on this item
 
     AutoOnOff combine_voice_ = AutoOnOff::AUTO;
 

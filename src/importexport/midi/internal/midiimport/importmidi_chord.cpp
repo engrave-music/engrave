@@ -28,10 +28,11 @@
 #include <utility>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
+
 #include "engraving/dom/sig.h"
-#include "global/btree.h"
 #include "global/containers.h"
-#include "global/flatset.h"
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
 #include "importmidi_operations.h"
@@ -193,7 +194,7 @@ void remove_overlapping_notes(std::vector<MidiNote> &notes) {
 
 // remove overlapping notes with the same pitch
 
-void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
+void remove_overlapping_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         auto &chords = track.second.chords;
         const auto &tuplets = track.second.tuplets;
@@ -268,13 +269,13 @@ void remove_overlapping_notes(muse::BTreeMultiMap<int, MTrack> &tracks) {
 
 // check for equal on time values with the same voice that is invalid
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
-    muse::BTreeMap<ReducedFraction, int> on_time_voices;
+    loia::BTreeMap<ReducedFraction, int> on_time_voices;
     for (const auto entry : chords.entries()) {
         const auto &on_time = entry.tick;
         const int voice = entry.event.voice;
         const auto it = on_time_voices.find(on_time);
         if (it == on_time_voices.end()) {
-            on_time_voices.insert({on_time, voice});
+            on_time_voices.emplace(on_time, voice);
         } else if (voice == it->second) {
             return false;
         }
@@ -315,7 +316,7 @@ bool is_last_tick_valid(const ReducedFraction &last_tick, const MidiTimeline<Mid
     return true;
 }
 
-bool is_last_tick_valid(const ReducedFraction &last_tick, const muse::BTreeMultiMap<int, MTrack> &tracks) {
+bool is_last_tick_valid(const ReducedFraction &last_tick, const loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (const auto &track : tracks) {
         if (!(is_last_tick_valid(last_tick, track.second.chords))) {
             return false;
@@ -342,7 +343,7 @@ void set_to_negative(ReducedFraction &v1, ReducedFraction &v2, ReducedFraction &
 }
 
 bool has_notes_with_equal_pitch(const MidiChord &chord1, const MidiChord &chord2) {
-    muse::FlatSet<int> notes1;
+    loia::FlatSet<int> notes1;
     for (const auto &note : chord1.notes) {
         notes1.insert(note.pitch);
     }
@@ -354,7 +355,7 @@ bool has_notes_with_equal_pitch(const MidiChord &chord1, const MidiChord &chord2
     return false;
 }
 
-void collect_chords(muse::BTreeMultiMap<int, MTrack> &tracks, const ReducedFraction &human_tol_coeff,
+void collect_chords(loia::BTreeMultiMap<int, MTrack> &tracks, const ReducedFraction &human_tol_coeff,
                     const ReducedFraction &non_human_tol_coeff) {
     for (auto &track : tracks) {
         collect_chords(track.second, human_tol_coeff, non_human_tol_coeff);
@@ -489,7 +490,7 @@ void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
 // and separate them into different chords
 // so all notes inside every chord will have equal lengths
 
-void split_unequal_chords(muse::BTreeMultiMap<int, MTrack> &tracks) {
+void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         std::vector<std::pair<ReducedFraction, MidiChord>> new_chord_events;
         auto &chords = track.second.chords;
@@ -540,21 +541,21 @@ ReducedFraction find_min_duration(const ReducedFraction &on_time, const std::vec
     return len;
 }
 
-void merge_chords_with_equal_on_time_and_voice(muse::BTreeMultiMap<int, MTrack> &tracks) {
+void merge_chords_with_equal_on_time_and_voice(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         auto &chords = track.second.chords;
         if (chords.empty()) {
             continue;
         }
         // the key is pair<onTime, voice>
-        muse::BTreeMap<loia::Pair<ReducedFraction, int>, MidiEventId> on_times;
+        loia::BTreeMap<loia::Pair<ReducedFraction, int>, MidiEventId> on_times;
 
         for (MidiEventId it = chords.first(); it;) {
             const auto &on_time = chords.tick(it);
             const int voice = chords.event(it).voice;
             auto fit = on_times.find({on_time, voice});
             if (fit == on_times.end()) {
-                on_times.insert({{on_time, voice}, it});
+                on_times.emplace(loia::Pair{on_time, voice}, it);
             } else {
                 auto &old_notes = chords.event(fit->second).notes;
                 auto &new_notes = chords.event(it).notes;

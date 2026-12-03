@@ -167,7 +167,11 @@ void ChordBracketLayout::layout_horizontal(ChordBracket *bracket) {
         Chord *chord = to_chord(item);
         ChordLayout::fill_shape(chord, chord->mutldata());
         Shape chord_shape = chord->shape();
-        chord_shape.remove_types({ElementType::CHORD_BRACKET});
+        static const auto ignored_types = [] {
+            constexpr ElementType entries[] = {ElementType::CHORD_BRACKET};
+            return loia::FlatSet<ElementType>::from_span(entries);
+        }();
+        chord_shape.remove_types(ignored_types);
         chord_shape.translate(chord->pos());
         if (chord_shape.empty()) {
             continue;

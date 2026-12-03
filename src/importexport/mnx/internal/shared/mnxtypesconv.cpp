@@ -24,6 +24,7 @@
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/types.h>
 
 #include "engraving/dom/clef.h"
@@ -38,18 +39,21 @@
 #include "engraving/editing/transpose.h"
 #include "engraving/types/typesconv.h"
 #include "framework/global/containers.h"
-#include "global/hashmap.h"
 #include "log.h"
 
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
 namespace {
-const muse::HashMap<model::Orientation, ArticulationAnchor> articulation_anchor_table = {
-    {model::Orientation::AUTO, ArticulationAnchor::AUTO},
-    {model::Orientation::BELOW, ArticulationAnchor::BOTTOM},
-    {model::Orientation::ABOVE, ArticulationAnchor::TOP},
-};
+const auto articulation_anchor_table = [] {
+    using Map = loia::HashMap<model::Orientation, ArticulationAnchor>;
+    const Map::value_type entries[] = {
+        {model::Orientation::AUTO, ArticulationAnchor::AUTO},
+        {model::Orientation::BELOW, ArticulationAnchor::BOTTOM},
+        {model::Orientation::ABOVE, ArticulationAnchor::TOP},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 ArticulationAnchor to_muse_score_articulation_anchor(model::Orientation orient) {
@@ -70,16 +74,20 @@ model::Orientation to_mnx_orientation(PlacementV placement) {
 }
 
 namespace {
-const muse::HashMap<model::BarlineType, BarLineType> bar_line_type_table = {
-    {model::BarlineType::REGULAR, BarLineType::NORMAL},
-    {model::BarlineType::DASHED, BarLineType::DASHED},
-    {model::BarlineType::DOTTED, BarLineType::DOTTED},
-    {model::BarlineType::DOUBLE, BarLineType::DOUBLE},
-    {model::BarlineType::FINAL, BarLineType::END},
-    {model::BarlineType::HEAVY, BarLineType::HEAVY},
-    {model::BarlineType::HEAVY_HEAVY, BarLineType::DOUBLE_HEAVY},
-    {model::BarlineType::HEAVY_LIGHT, BarLineType::REVERSE_END},
-};
+const auto bar_line_type_table = [] {
+    using Map = loia::HashMap<model::BarlineType, BarLineType>;
+    const Map::value_type entries[] = {
+        {model::BarlineType::REGULAR, BarLineType::NORMAL},
+        {model::BarlineType::DASHED, BarLineType::DASHED},
+        {model::BarlineType::DOTTED, BarLineType::DOTTED},
+        {model::BarlineType::DOUBLE, BarLineType::DOUBLE},
+        {model::BarlineType::FINAL, BarLineType::END},
+        {model::BarlineType::HEAVY, BarLineType::HEAVY},
+        {model::BarlineType::HEAVY_HEAVY, BarLineType::DOUBLE_HEAVY},
+        {model::BarlineType::HEAVY_LIGHT, BarLineType::REVERSE_END},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 BarLineType to_muse_score_bar_line_type(model::BarlineType blt) {
@@ -118,11 +126,15 @@ TimeSigType to_muse_score_time_sig_type(loia::Optional<model::TimeSignatureDispl
 }
 
 loia::Optional<model::TimeSignatureUnit> to_mnx_time_signature_unit(int denominator) {
-    static const muse::HashMap<int, loia::Optional<model::TimeSignatureUnit>> units = {
-        {1, model::TimeSignatureUnit::WHOLE},  {2, model::TimeSignatureUnit::HALF},     {4, model::TimeSignatureUnit::QUARTER},
-        {8, model::TimeSignatureUnit::EIGHTH}, {16, model::TimeSignatureUnit::N16TH},   {32, model::TimeSignatureUnit::N32ND},
-        {64, model::TimeSignatureUnit::N64TH}, {128, model::TimeSignatureUnit::N128TH},
-    };
+    static const auto units = [] {
+        using Map = loia::HashMap<int, loia::Optional<model::TimeSignatureUnit>>;
+        const Map::value_type entries[] = {
+            {1, model::TimeSignatureUnit::WHOLE},  {2, model::TimeSignatureUnit::HALF},     {4, model::TimeSignatureUnit::QUARTER},
+            {8, model::TimeSignatureUnit::EIGHTH}, {16, model::TimeSignatureUnit::N16TH},   {32, model::TimeSignatureUnit::N32ND},
+            {64, model::TimeSignatureUnit::N64TH}, {128, model::TimeSignatureUnit::N128TH},
+        };
+        return Map::from_span(entries);
+    }();
     return muse::value(units, denominator, loia::nullopt);
 }
 
@@ -254,22 +266,30 @@ loia::Optional<model::Pitch> to_mnx_pitch(const Note *note) {
 }
 
 BeamMode to_muse_score_beam_mode(int lowest_beam_start) {
-    static const muse::HashMap<int, BeamMode> beam_mode_table = {
-        {0, BeamMode::MID},
-        {1, BeamMode::BEGIN},
-        {2, BeamMode::BEGIN16},
-        {3, BeamMode::BEGIN32},
-        // MNX can go arbitrarily higher but MuseScore currently cannot
-    };
+    static const auto beam_mode_table = [] {
+        using Map = loia::HashMap<int, BeamMode>;
+        const Map::value_type entries[] = {
+            {0, BeamMode::MID},
+            {1, BeamMode::BEGIN},
+            {2, BeamMode::BEGIN16},
+            {3, BeamMode::BEGIN32},
+            // MNX can go arbitrarily higher but MuseScore currently cannot
+        };
+        return Map::from_span(entries);
+    }();
     return muse::value(beam_mode_table, lowest_beam_start, BeamMode::MID);
 }
 
 namespace {
-const muse::HashMap<model::StaffSymbol, BracketType> layout_symbol_table = {
-    {model::StaffSymbol::NO_SYMBOL, BracketType::NO_BRACKET},
-    {model::StaffSymbol::BRACE, BracketType::BRACE},
-    {model::StaffSymbol::BRACKET, BracketType::NORMAL},
-};
+const auto layout_symbol_table = [] {
+    using Map = loia::HashMap<model::StaffSymbol, BracketType>;
+    const Map::value_type entries[] = {
+        {model::StaffSymbol::NO_SYMBOL, BracketType::NO_BRACKET},
+        {model::StaffSymbol::BRACE, BracketType::BRACE},
+        {model::StaffSymbol::BRACKET, BracketType::NORMAL},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 BracketType to_muse_score_bracket_type(model::StaffSymbol lys) {
@@ -282,12 +302,16 @@ model::StaffSymbol to_mnx_layout_symbol(BracketType bracket_type) {
 
 namespace {
 // MNX names breath marks with free strings; these are the ones MuseScore has glyphs for.
-const muse::HashMap<loia::String, SymId> breath_mark_table = {
-    {"comma", SymId::BREATH_MARK_COMMA},
-    {"tick", SymId::BREATH_MARK_TICK},
-    {"upbow", SymId::BREATH_MARK_UPBOW},
-    {"salzedo", SymId::BREATH_MARK_SALZEDO},
-};
+const auto breath_mark_table = [] {
+    using Map = loia::HashMap<loia::String, SymId>;
+    const Map::value_type entries[] = {
+        {"comma", SymId::BREATH_MARK_COMMA},
+        {"tick", SymId::BREATH_MARK_TICK},
+        {"upbow", SymId::BREATH_MARK_UPBOW},
+        {"salzedo", SymId::BREATH_MARK_SALZEDO},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 SymId to_muse_score_breath_mark_sym(const loia::Optional<loia::String> &br_sym) {
@@ -365,9 +389,9 @@ namespace {
 /// to both S ("s") and SF ("sf") -- and the glyph on its own renders the shortest of them,
 /// so the shortest spelling wins. This is also why TConv::dynamicType(SymId) cannot be used
 /// here: it returns whichever type the table lists first.
-const muse::HashMap<SymId, loia::String> &dynamic_glyph_letters() {
-    static const muse::HashMap<SymId, loia::String> letters = []() {
-        muse::HashMap<SymId, loia::String> result;
+const loia::HashMap<SymId, loia::String> &dynamic_glyph_letters() {
+    static const loia::HashMap<SymId, loia::String> letters = []() {
+        loia::HashMap<SymId, loia::String> result;
         for (int index = 0; index < int(DynamicType::LAST); index++) {
             const DynamicType type = DynamicType(index);
             const SymId sym_id = TConv::sym_id(type);
@@ -485,12 +509,16 @@ loia::Optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &
 loia::Vec<loia::String> to_muse_score_dynamic_glyph_names(model::DynamicValue value) {
     // Every MNX dynamic value is a run of p/m/f/n, so the SMuFL glyphs follow from the
     // characters of its JSON representation.
-    static const muse::HashMap<char, loia::String> glyph_names = {
-        {'p', "dynamicPiano"},
-        {'m', "dynamicMezzo"},
-        {'f', "dynamicForte"},
-        {'n', "dynamicNiente"},
-    };
+    static const auto glyph_names = [] {
+        using Map = loia::HashMap<char, loia::String>;
+        const Map::value_type entries[] = {
+            {'p', "dynamicPiano"},
+            {'m', "dynamicMezzo"},
+            {'f', "dynamicForte"},
+            {'n', "dynamicNiente"},
+        };
+        return Map::from_span(entries);
+    }();
 
     loia::Vec<loia::String> result;
     for (const char ch : model::enum_name(value)) {
@@ -519,15 +547,19 @@ loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicSuffix suffix) {
 }
 
 namespace {
-const muse::HashMap<model::NoteValueBase, DurationType> dura_type_table = {
-    {model::NoteValueBase::N1024TH, DurationType::V_1024TH},  {model::NoteValueBase::N512TH, DurationType::V_512TH},
-    {model::NoteValueBase::N256TH, DurationType::V_256TH},    {model::NoteValueBase::N128TH, DurationType::V_128TH},
-    {model::NoteValueBase::N64TH, DurationType::V_64TH},      {model::NoteValueBase::N32ND, DurationType::V_32ND},
-    {model::NoteValueBase::N16TH, DurationType::V_16TH},      {model::NoteValueBase::EIGHTH, DurationType::V_EIGHTH},
-    {model::NoteValueBase::QUARTER, DurationType::V_QUARTER}, {model::NoteValueBase::HALF, DurationType::V_HALF},
-    {model::NoteValueBase::WHOLE, DurationType::V_WHOLE},     {model::NoteValueBase::BREVE, DurationType::V_BREVE},
-    {model::NoteValueBase::LONGA, DurationType::V_LONG},      {model::NoteValueBase::DUPLEX_MAXIMA, DurationType::V_INVALID},
-};
+const auto dura_type_table = [] {
+    using Map = loia::HashMap<model::NoteValueBase, DurationType>;
+    const Map::value_type entries[] = {
+        {model::NoteValueBase::N1024TH, DurationType::V_1024TH},  {model::NoteValueBase::N512TH, DurationType::V_512TH},
+        {model::NoteValueBase::N256TH, DurationType::V_256TH},    {model::NoteValueBase::N128TH, DurationType::V_128TH},
+        {model::NoteValueBase::N64TH, DurationType::V_64TH},      {model::NoteValueBase::N32ND, DurationType::V_32ND},
+        {model::NoteValueBase::N16TH, DurationType::V_16TH},      {model::NoteValueBase::EIGHTH, DurationType::V_EIGHTH},
+        {model::NoteValueBase::QUARTER, DurationType::V_QUARTER}, {model::NoteValueBase::HALF, DurationType::V_HALF},
+        {model::NoteValueBase::WHOLE, DurationType::V_WHOLE},     {model::NoteValueBase::BREVE, DurationType::V_BREVE},
+        {model::NoteValueBase::LONGA, DurationType::V_LONG},      {model::NoteValueBase::DUPLEX_MAXIMA, DurationType::V_INVALID},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 DurationType to_muse_score_duration_type(model::NoteValueBase nvb) {
@@ -554,16 +586,20 @@ loia::Optional<model::NoteValue> to_mnx_note_value(const TDuration &duration) {
 }
 
 namespace {
-const muse::HashMap<model::FermataSymbol, SymId> sym_id_to_fermata_sym{
-    {model::FermataSymbol::NORMAL, SymId::FERMATA_ABOVE},
-    {model::FermataSymbol::ANGLED, SymId::FERMATA_SHORT_ABOVE},
-    {model::FermataSymbol::SQUARE, SymId::FERMATA_LONG_ABOVE},
-    {model::FermataSymbol::DOUBLE_ANGLED, SymId::FERMATA_VERY_SHORT_ABOVE},
-    {model::FermataSymbol::DOUBLE_SQUARE, SymId::FERMATA_VERY_LONG_ABOVE},
-    {model::FermataSymbol::DOUBLE_DOT, SymId::FERMATA_LONG_HENZE_ABOVE},
-    {model::FermataSymbol::HALF_CURVE, SymId::FERMATA_SHORT_HENZE_ABOVE},
-    {model::FermataSymbol::CURLEW, SymId::CURLEW_SIGN},
-};
+const auto sym_id_to_fermata_sym = [] {
+    using Map = loia::HashMap<model::FermataSymbol, SymId>;
+    const Map::value_type entries[] = {
+        {model::FermataSymbol::NORMAL, SymId::FERMATA_ABOVE},
+        {model::FermataSymbol::ANGLED, SymId::FERMATA_SHORT_ABOVE},
+        {model::FermataSymbol::SQUARE, SymId::FERMATA_LONG_ABOVE},
+        {model::FermataSymbol::DOUBLE_ANGLED, SymId::FERMATA_VERY_SHORT_ABOVE},
+        {model::FermataSymbol::DOUBLE_SQUARE, SymId::FERMATA_VERY_LONG_ABOVE},
+        {model::FermataSymbol::DOUBLE_DOT, SymId::FERMATA_LONG_HENZE_ABOVE},
+        {model::FermataSymbol::HALF_CURVE, SymId::FERMATA_SHORT_HENZE_ABOVE},
+        {model::FermataSymbol::CURLEW, SymId::CURLEW_SIGN},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 SymId to_muse_score_fermata_sym_id(const model::FermataSymbol fermata_symbol) {
@@ -571,12 +607,16 @@ SymId to_muse_score_fermata_sym_id(const model::FermataSymbol fermata_symbol) {
 }
 
 namespace {
-const muse::HashMap<FermataType, model::FermataDuration> fermata_dura_table{
-    {FermataType::NORMAL, model::FermataDuration::NORMAL},         {FermataType::LONG, model::FermataDuration::LONG},
-    {FermataType::LONG_HENZE, model::FermataDuration::LONG},       {FermataType::SHORT, model::FermataDuration::SHORT},
-    {FermataType::SHORT_HENZE, model::FermataDuration::SHORT},     {FermataType::VERY_LONG, model::FermataDuration::VERY_LONG},
-    {FermataType::VERY_SHORT, model::FermataDuration::VERY_SHORT},
-};
+const auto fermata_dura_table = [] {
+    using Map = loia::HashMap<FermataType, model::FermataDuration>;
+    const Map::value_type entries[] = {
+        {FermataType::NORMAL, model::FermataDuration::NORMAL},         {FermataType::LONG, model::FermataDuration::LONG},
+        {FermataType::LONG_HENZE, model::FermataDuration::LONG},       {FermataType::SHORT, model::FermataDuration::SHORT},
+        {FermataType::SHORT_HENZE, model::FermataDuration::SHORT},     {FermataType::VERY_LONG, model::FermataDuration::VERY_LONG},
+        {FermataType::VERY_SHORT, model::FermataDuration::VERY_SHORT},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 model::FermataDuration to_mnx_fermata_duration(FermataType fermata_type) {
@@ -584,29 +624,33 @@ model::FermataDuration to_mnx_fermata_duration(FermataType fermata_type) {
 }
 
 namespace {
-const muse::HashMap<SymId, model::FermataSymbol> fermata_sym_to_sym_id{
-    {SymId::FERMATA_ABOVE, model::FermataSymbol::NORMAL},
-    {SymId::FERMATA_BELOW, model::FermataSymbol::NORMAL},
-    {SymId::FERMATA_SHORT_ABOVE, model::FermataSymbol::ANGLED},
-    {SymId::FERMATA_SHORT_BELOW, model::FermataSymbol::ANGLED},
-    {
-        SymId::FERMATA_LONG_ABOVE,
-        model::FermataSymbol::SQUARE,
-    },
-    {
-        SymId::FERMATA_LONG_BELOW,
-        model::FermataSymbol::SQUARE,
-    },
-    {SymId::FERMATA_VERY_SHORT_ABOVE, model::FermataSymbol::DOUBLE_ANGLED},
-    {SymId::FERMATA_VERY_SHORT_BELOW, model::FermataSymbol::DOUBLE_ANGLED},
-    {SymId::FERMATA_VERY_LONG_ABOVE, model::FermataSymbol::DOUBLE_SQUARE},
-    {SymId::FERMATA_VERY_LONG_BELOW, model::FermataSymbol::DOUBLE_SQUARE},
-    {SymId::FERMATA_LONG_HENZE_ABOVE, model::FermataSymbol::DOUBLE_DOT},
-    {SymId::FERMATA_LONG_HENZE_BELOW, model::FermataSymbol::DOUBLE_DOT},
-    {SymId::FERMATA_SHORT_HENZE_ABOVE, model::FermataSymbol::HALF_CURVE},
-    {SymId::FERMATA_SHORT_HENZE_BELOW, model::FermataSymbol::HALF_CURVE},
-    {SymId::CURLEW_SIGN, model::FermataSymbol::CURLEW},
-};
+const auto fermata_sym_to_sym_id = [] {
+    using Map = loia::HashMap<SymId, model::FermataSymbol>;
+    const Map::value_type entries[] = {
+        {SymId::FERMATA_ABOVE, model::FermataSymbol::NORMAL},
+        {SymId::FERMATA_BELOW, model::FermataSymbol::NORMAL},
+        {SymId::FERMATA_SHORT_ABOVE, model::FermataSymbol::ANGLED},
+        {SymId::FERMATA_SHORT_BELOW, model::FermataSymbol::ANGLED},
+        {
+            SymId::FERMATA_LONG_ABOVE,
+            model::FermataSymbol::SQUARE,
+        },
+        {
+            SymId::FERMATA_LONG_BELOW,
+            model::FermataSymbol::SQUARE,
+        },
+        {SymId::FERMATA_VERY_SHORT_ABOVE, model::FermataSymbol::DOUBLE_ANGLED},
+        {SymId::FERMATA_VERY_SHORT_BELOW, model::FermataSymbol::DOUBLE_ANGLED},
+        {SymId::FERMATA_VERY_LONG_ABOVE, model::FermataSymbol::DOUBLE_SQUARE},
+        {SymId::FERMATA_VERY_LONG_BELOW, model::FermataSymbol::DOUBLE_SQUARE},
+        {SymId::FERMATA_LONG_HENZE_ABOVE, model::FermataSymbol::DOUBLE_DOT},
+        {SymId::FERMATA_LONG_HENZE_BELOW, model::FermataSymbol::DOUBLE_DOT},
+        {SymId::FERMATA_SHORT_HENZE_ABOVE, model::FermataSymbol::HALF_CURVE},
+        {SymId::FERMATA_SHORT_HENZE_BELOW, model::FermataSymbol::HALF_CURVE},
+        {SymId::CURLEW_SIGN, model::FermataSymbol::CURLEW},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 model::FermataSymbol to_mnx_fermata_symbol(SymId sym) {
@@ -615,10 +659,14 @@ model::FermataSymbol to_mnx_fermata_symbol(SymId sym) {
 
 namespace {
 /// @todo Grow this table as MNX grows it.
-const muse::HashMap<model::JumpType, JumpType> jump_table = {
-    {model::JumpType::DSALFINE, JumpType::DS_AL_FINE},
-    {model::JumpType::SEGNO, JumpType::DSS},
-};
+const auto jump_table = [] {
+    using Map = loia::HashMap<model::JumpType, JumpType>;
+    const Map::value_type entries[] = {
+        {model::JumpType::DSALFINE, JumpType::DS_AL_FINE},
+        {model::JumpType::SEGNO, JumpType::DSS},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 JumpType to_muse_score_jump_type(model::JumpType jt) { return muse::value(::mu::iex::mnxio::jump_table, jt, JumpType::USER); }
@@ -628,12 +676,16 @@ loia::Optional<model::JumpType> to_mnx_jump_type(JumpType jt) {
 }
 
 namespace {
-const muse::HashMap<model::EventLyricLineType, LyricsSyllabic> line_type_table = {
-    {model::EventLyricLineType::WHOLE, LyricsSyllabic::SINGLE},
-    {model::EventLyricLineType::START, LyricsSyllabic::BEGIN},
-    {model::EventLyricLineType::MIDDLE, LyricsSyllabic::MIDDLE},
-    {model::EventLyricLineType::END, LyricsSyllabic::END},
-};
+const auto line_type_table = [] {
+    using Map = loia::HashMap<model::EventLyricLineType, LyricsSyllabic>;
+    const Map::value_type entries[] = {
+        {model::EventLyricLineType::WHOLE, LyricsSyllabic::SINGLE},
+        {model::EventLyricLineType::START, LyricsSyllabic::BEGIN},
+        {model::EventLyricLineType::MIDDLE, LyricsSyllabic::MIDDLE},
+        {model::EventLyricLineType::END, LyricsSyllabic::END},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 LyricsSyllabic to_muse_score_lyrics_syllabic(model::EventLyricLineType llt) {
@@ -645,11 +697,18 @@ model::EventLyricLineType to_mnx_lyric_line_type(LyricsSyllabic ls) {
 }
 
 namespace {
-const muse::HashMap<model::OttavaAmount, OttavaType> ottava_type_table = {
-    {model::OttavaAmount::OCTAVE_DOWN, OttavaType::OTTAVA_8VB},         {model::OttavaAmount::OCTAVE_UP, OttavaType::OTTAVA_8VA},
-    {model::OttavaAmount::TWO_OCTAVES_DOWN, OttavaType::OTTAVA_15MB},   {model::OttavaAmount::TWO_OCTAVES_UP, OttavaType::OTTAVA_15MA},
-    {model::OttavaAmount::THREE_OCTAVES_DOWN, OttavaType::OTTAVA_22MB}, {model::OttavaAmount::THREE_OCTAVES_UP, OttavaType::OTTAVA_22MA},
-};
+const auto ottava_type_table = [] {
+    using Map = loia::HashMap<model::OttavaAmount, OttavaType>;
+    const Map::value_type entries[] = {
+        {model::OttavaAmount::OCTAVE_DOWN, OttavaType::OTTAVA_8VB},
+        {model::OttavaAmount::OCTAVE_UP, OttavaType::OTTAVA_8VA},
+        {model::OttavaAmount::TWO_OCTAVES_DOWN, OttavaType::OTTAVA_15MB},
+        {model::OttavaAmount::TWO_OCTAVES_UP, OttavaType::OTTAVA_15MA},
+        {model::OttavaAmount::THREE_OCTAVES_DOWN, OttavaType::OTTAVA_22MB},
+        {model::OttavaAmount::THREE_OCTAVES_UP, OttavaType::OTTAVA_22MA},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 OttavaType to_muse_score_ottava_type(model::OttavaAmount ottava_amount) {
@@ -666,12 +725,16 @@ Fraction to_muse_score_r_tick(const model::RhythmicPosition &position) {
 }
 
 namespace {
-const muse::HashMap<int, TremoloType> tremolo_type_table = {
-    {1, TremoloType::C8},
-    {2, TremoloType::C16},
-    {3, TremoloType::C32},
-    {4, TremoloType::C64},
-};
+const auto tremolo_type_table = [] {
+    using Map = loia::HashMap<int, TremoloType>;
+    const Map::value_type entries[] = {
+        {1, TremoloType::C8},
+        {2, TremoloType::C16},
+        {3, TremoloType::C32},
+        {4, TremoloType::C64},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 TremoloType to_muse_score_tremolo_type(int number_of_beams) {
@@ -683,11 +746,15 @@ loia::Optional<int> to_mnx_tremolo_marks(TremoloType tt) {
 }
 
 namespace {
-const muse::HashMap<model::LineType, SlurStyleType> slur_style_table = {
-    {model::LineType::DASHED, SlurStyleType::DASHED},
-    {model::LineType::DOTTED, SlurStyleType::DOTTED},
-    {model::LineType::SOLID, SlurStyleType::SOLID},
-};
+const auto slur_style_table = [] {
+    using Map = loia::HashMap<model::LineType, SlurStyleType>;
+    const Map::value_type entries[] = {
+        {model::LineType::DASHED, SlurStyleType::DASHED},
+        {model::LineType::DOTTED, SlurStyleType::DOTTED},
+        {model::LineType::SOLID, SlurStyleType::SOLID},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 SlurStyleType to_muse_score_slur_style_type(model::LineType line_type) {
@@ -699,11 +766,15 @@ model::LineType to_mnx_slur_line_type(SlurStyleType sst) {
 }
 
 namespace {
-const muse::HashMap<model::YesNoAuto, TupletBracketType> tuplet_bracket_type_table = {
-    {model::YesNoAuto::AUTO, TupletBracketType::AUTO_BRACKET},
-    {model::YesNoAuto::YES, TupletBracketType::SHOW_BRACKET},
-    {model::YesNoAuto::NO, TupletBracketType::SHOW_NO_BRACKET},
-};
+const auto tuplet_bracket_type_table = [] {
+    using Map = loia::HashMap<model::YesNoAuto, TupletBracketType>;
+    const Map::value_type entries[] = {
+        {model::YesNoAuto::AUTO, TupletBracketType::AUTO_BRACKET},
+        {model::YesNoAuto::YES, TupletBracketType::SHOW_BRACKET},
+        {model::YesNoAuto::NO, TupletBracketType::SHOW_NO_BRACKET},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 TupletBracketType to_muse_score_tuplet_bracket_type(model::YesNoAuto bracket_option) {
@@ -715,11 +786,15 @@ model::YesNoAuto to_mnx_tuplet_bracket_type(TupletBracketType bracket_option) {
 }
 
 namespace {
-const muse::HashMap<model::TupletDisplaySetting, TupletNumberType> tuplet_number_type_table = {
-    {model::TupletDisplaySetting::INNER, TupletNumberType::SHOW_NUMBER},
-    {model::TupletDisplaySetting::NO_NUMBER, TupletNumberType::NO_TEXT},
-    {model::TupletDisplaySetting::BOTH, TupletNumberType::SHOW_RELATION},
-};
+const auto tuplet_number_type_table = [] {
+    using Map = loia::HashMap<model::TupletDisplaySetting, TupletNumberType>;
+    const Map::value_type entries[] = {
+        {model::TupletDisplaySetting::INNER, TupletNumberType::SHOW_NUMBER},
+        {model::TupletDisplaySetting::NO_NUMBER, TupletNumberType::NO_TEXT},
+        {model::TupletDisplaySetting::BOTH, TupletNumberType::SHOW_RELATION},
+    };
+    return Map::from_span(entries);
+}();
 } // namespace
 
 TupletNumberType to_muse_score_tuplet_number_type(model::TupletDisplaySetting number_style) {

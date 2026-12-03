@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "renderbase.h"
 
 namespace mu::engraving {
@@ -33,7 +34,7 @@ struct TremoloRenderer : RenderBase<TremoloRenderer> {
                           const NoteEmitter &emitter);
 
 private:
-    using TremoloTimeCache = muse::HashMap<const Note *, muse::mpe::TimestampAndDuration>;
+    using TremoloTimeCache = loia::HashMap<const Note *, muse::mpe::TimestampAndDuration>;
 
     static int step_duration_ticks(const Chord *chord, int tremolo_lines);
     static void build_and_append_events(const Chord *chord, const muse::mpe::ArticulationType type, const int step_duration_ticks,

@@ -26,6 +26,8 @@
 
 #include "musicxmlsupport.h"
 
+#include <loia/hash_map.h>
+
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/chordlist.h"
 #include "engraving/dom/harmony.h"
@@ -34,7 +36,6 @@
 #include "engraving/types/symnames.h"
 #include "engraving/types/types.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "log.h"
 #include "translation.h"
@@ -256,56 +257,60 @@ String acc_sym_id2_smufl_music_xml_string(const SymId id) { return String::from_
 
 SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
     // map MusicXML accidental name to MuseScore enum SymId
-    static const muse::HashMap<String, SymId> map{
-        {u"sharp", SymId::ACCIDENTAL_SHARP},
-        {u"natural", SymId::ACCIDENTAL_NATURAL},
-        {u"flat", SymId::ACCIDENTAL_FLAT},
-        {u"double-sharp", SymId::ACCIDENTAL_DOUBLE_SHARP},
-        {u"sharp-sharp", SymId::ACCIDENTAL_SHARP_SHARP},
-        //{ u"double-flat", SymId::accidentalDoubleFlat }, // shouldn't harm, but doesn't exist in MusicXML
-        {u"flat-flat", SymId::ACCIDENTAL_DOUBLE_FLAT},
-        {u"natural-sharp", SymId::ACCIDENTAL_NATURAL_SHARP},
-        {u"natural-flat", SymId::ACCIDENTAL_NATURAL_FLAT},
+    static const auto map = [] {
+        using Map = loia::HashMap<String, SymId>;
+        const Map::value_type entries[] = {
+            {u"sharp", SymId::ACCIDENTAL_SHARP},
+            {u"natural", SymId::ACCIDENTAL_NATURAL},
+            {u"flat", SymId::ACCIDENTAL_FLAT},
+            {u"double-sharp", SymId::ACCIDENTAL_DOUBLE_SHARP},
+            {u"sharp-sharp", SymId::ACCIDENTAL_SHARP_SHARP},
+            //{ u"double-flat", SymId::accidentalDoubleFlat }, // shouldn't harm, but doesn't exist in MusicXML
+            {u"flat-flat", SymId::ACCIDENTAL_DOUBLE_FLAT},
+            {u"natural-sharp", SymId::ACCIDENTAL_NATURAL_SHARP},
+            {u"natural-flat", SymId::ACCIDENTAL_NATURAL_FLAT},
 
-        {u"quarter-flat", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN},
-        {u"quarter-sharp", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN},
-        {u"three-quarters-flat", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN},
-        {u"three-quarters-sharp", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN},
+            {u"quarter-flat", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN},
+            {u"quarter-sharp", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN},
+            {u"three-quarters-flat", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN},
+            {u"three-quarters-sharp", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN},
 
-        {u"sharp-down", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN},
-        {u"sharp-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP},
-        {u"natural-down", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN},
-        {u"natural-up", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP},
-        {u"flat-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN},
-        {u"flat-up", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP},
-        {u"double-sharp-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN},
-        {u"double-sharp-up", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP},
-        {u"flat-flat-down", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN},
-        {u"flat-flat-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP},
+            {u"sharp-down", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN},
+            {u"sharp-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP},
+            {u"natural-down", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_NATURAL_ARROW_DOWN},
+            {u"natural-up", SymId::ACCIDENTAL_QUARTER_TONE_SHARP_NATURAL_ARROW_UP},
+            {u"flat-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_DOWN},
+            {u"flat-up", SymId::ACCIDENTAL_QUARTER_TONE_FLAT_ARROW_UP},
+            {u"double-sharp-down", SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_DOWN},
+            {u"double-sharp-up", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_SHARP_ARROW_UP},
+            {u"flat-flat-down", SymId::ACCIDENTAL_FIVE_QUARTER_TONES_FLAT_ARROW_DOWN},
+            {u"flat-flat-up", SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ARROW_UP},
 
-        {u"arrow-down", SymId::ACCIDENTAL_ARROW_DOWN},
-        {u"arrow-up", SymId::ACCIDENTAL_ARROW_UP},
+            {u"arrow-down", SymId::ACCIDENTAL_ARROW_DOWN},
+            {u"arrow-up", SymId::ACCIDENTAL_ARROW_UP},
 
-        {u"triple-sharp", SymId::ACCIDENTAL_TRIPLE_SHARP},
-        {u"triple-flat", SymId::ACCIDENTAL_TRIPLE_FLAT},
+            {u"triple-sharp", SymId::ACCIDENTAL_TRIPLE_SHARP},
+            {u"triple-flat", SymId::ACCIDENTAL_TRIPLE_FLAT},
 
-        {u"slash-quarter-sharp", SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP},
-        {u"slash-sharp", SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP},
-        {u"slash-flat", SymId::ACCIDENTAL_BAKIYE_FLAT},
-        {u"double-slash-flat", SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT},
+            {u"slash-quarter-sharp", SymId::ACCIDENTAL_KUCUK_MUCENNEB_SHARP},
+            {u"slash-sharp", SymId::ACCIDENTAL_BUYUK_MUCENNEB_SHARP},
+            {u"slash-flat", SymId::ACCIDENTAL_BAKIYE_FLAT},
+            {u"double-slash-flat", SymId::ACCIDENTAL_BUYUK_MUCENNEB_FLAT},
 
-        {u"sharp-1", SymId::ACCIDENTAL1_COMMA_SHARP},
-        {u"sharp-2", SymId::ACCIDENTAL2_COMMA_SHARP},
-        {u"sharp-3", SymId::ACCIDENTAL3_COMMA_SHARP},
-        {u"sharp-5", SymId::ACCIDENTAL5_COMMA_SHARP},
-        {u"flat-1", SymId::ACCIDENTAL1_COMMA_FLAT},
-        {u"flat-2", SymId::ACCIDENTAL2_COMMA_FLAT},
-        {u"flat-3", SymId::ACCIDENTAL3_COMMA_FLAT},
-        {u"flat-4", SymId::ACCIDENTAL4_COMMA_FLAT},
+            {u"sharp-1", SymId::ACCIDENTAL1_COMMA_SHARP},
+            {u"sharp-2", SymId::ACCIDENTAL2_COMMA_SHARP},
+            {u"sharp-3", SymId::ACCIDENTAL3_COMMA_SHARP},
+            {u"sharp-5", SymId::ACCIDENTAL5_COMMA_SHARP},
+            {u"flat-1", SymId::ACCIDENTAL1_COMMA_FLAT},
+            {u"flat-2", SymId::ACCIDENTAL2_COMMA_FLAT},
+            {u"flat-3", SymId::ACCIDENTAL3_COMMA_FLAT},
+            {u"flat-4", SymId::ACCIDENTAL4_COMMA_FLAT},
 
-        {u"sori", SymId::ACCIDENTAL_SORI},
-        {u"koron", SymId::ACCIDENTAL_KORON},
-    };
+            {u"sori", SymId::ACCIDENTAL_SORI},
+            {u"koron", SymId::ACCIDENTAL_KORON},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {
@@ -445,56 +450,60 @@ String accidental_type2_smufl_music_xml_string(const AccidentalType type) {
 
 AccidentalType music_xml_string2accidental_type(const String mxml_name, const String smufl) {
     // map MusicXML accidental name to MuseScore enum AccidentalType
-    static const muse::HashMap<String, AccidentalType> map{
-        {u"sharp", AccidentalType::SHARP},
-        {u"natural", AccidentalType::NATURAL},
-        {u"flat", AccidentalType::FLAT},
-        {u"double-sharp", AccidentalType::SHARP2},
-        {u"sharp-sharp", AccidentalType::SHARP_SHARP},
-        //{ u"double-flat", AccidentalType::FLAT2 }, // shouldn't harm, but doesn't exist in MusicXML
-        {u"flat-flat", AccidentalType::FLAT2},
-        {u"natural-sharp", AccidentalType::NATURAL_SHARP},
-        {u"natural-flat", AccidentalType::NATURAL_FLAT},
+    static const auto map = [] {
+        using Map = loia::HashMap<String, AccidentalType>;
+        const Map::value_type entries[] = {
+            {u"sharp", AccidentalType::SHARP},
+            {u"natural", AccidentalType::NATURAL},
+            {u"flat", AccidentalType::FLAT},
+            {u"double-sharp", AccidentalType::SHARP2},
+            {u"sharp-sharp", AccidentalType::SHARP_SHARP},
+            //{ u"double-flat", AccidentalType::FLAT2 }, // shouldn't harm, but doesn't exist in MusicXML
+            {u"flat-flat", AccidentalType::FLAT2},
+            {u"natural-sharp", AccidentalType::NATURAL_SHARP},
+            {u"natural-flat", AccidentalType::NATURAL_FLAT},
 
-        {u"quarter-flat", AccidentalType::MIRRORED_FLAT},
-        {u"quarter-sharp", AccidentalType::SHARP_SLASH},
-        {u"three-quarters-flat", AccidentalType::MIRRORED_FLAT2},
-        {u"three-quarters-sharp", AccidentalType::SHARP_SLASH4},
+            {u"quarter-flat", AccidentalType::MIRRORED_FLAT},
+            {u"quarter-sharp", AccidentalType::SHARP_SLASH},
+            {u"three-quarters-flat", AccidentalType::MIRRORED_FLAT2},
+            {u"three-quarters-sharp", AccidentalType::SHARP_SLASH4},
 
-        {u"sharp-up", AccidentalType::SHARP_ARROW_UP},
-        {u"natural-down", AccidentalType::NATURAL_ARROW_DOWN},
-        {u"natural-up", AccidentalType::NATURAL_ARROW_UP},
-        {u"sharp-down", AccidentalType::SHARP_ARROW_DOWN},
-        {u"flat-down", AccidentalType::FLAT_ARROW_DOWN},
-        {u"flat-up", AccidentalType::FLAT_ARROW_UP},
-        {u"double-sharp-down", AccidentalType::SHARP2_ARROW_DOWN},
-        {u"double-sharp-up", AccidentalType::SHARP2_ARROW_UP},
-        {u"flat-flat-down", AccidentalType::FLAT2_ARROW_DOWN},
-        {u"flat-flat-up", AccidentalType::FLAT2_ARROW_UP},
+            {u"sharp-up", AccidentalType::SHARP_ARROW_UP},
+            {u"natural-down", AccidentalType::NATURAL_ARROW_DOWN},
+            {u"natural-up", AccidentalType::NATURAL_ARROW_UP},
+            {u"sharp-down", AccidentalType::SHARP_ARROW_DOWN},
+            {u"flat-down", AccidentalType::FLAT_ARROW_DOWN},
+            {u"flat-up", AccidentalType::FLAT_ARROW_UP},
+            {u"double-sharp-down", AccidentalType::SHARP2_ARROW_DOWN},
+            {u"double-sharp-up", AccidentalType::SHARP2_ARROW_UP},
+            {u"flat-flat-down", AccidentalType::FLAT2_ARROW_DOWN},
+            {u"flat-flat-up", AccidentalType::FLAT2_ARROW_UP},
 
-        {u"arrow-down", AccidentalType::ARROW_DOWN},
-        {u"arrow-up", AccidentalType::ARROW_UP},
+            {u"arrow-down", AccidentalType::ARROW_DOWN},
+            {u"arrow-up", AccidentalType::ARROW_UP},
 
-        {u"triple-sharp", AccidentalType::SHARP3},
-        {u"triple-flat", AccidentalType::FLAT3},
+            {u"triple-sharp", AccidentalType::SHARP3},
+            {u"triple-flat", AccidentalType::FLAT3},
 
-        {u"slash-quarter-sharp", AccidentalType::SHARP_SLASH3}, // MIRRORED_FLAT_SLASH }, ?
-        {u"slash-sharp", AccidentalType::SHARP_SLASH2},         // SHARP_SLASH }, ?
-        {u"slash-flat", AccidentalType::FLAT_SLASH},
-        {u"double-slash-flat", AccidentalType::FLAT_SLASH2},
+            {u"slash-quarter-sharp", AccidentalType::SHARP_SLASH3}, // MIRRORED_FLAT_SLASH }, ?
+            {u"slash-sharp", AccidentalType::SHARP_SLASH2},         // SHARP_SLASH }, ?
+            {u"slash-flat", AccidentalType::FLAT_SLASH},
+            {u"double-slash-flat", AccidentalType::FLAT_SLASH2},
 
-        {u"sharp-1", AccidentalType::ONE_COMMA_SHARP},
-        {u"sharp-2", AccidentalType::TWO_COMMA_SHARP},
-        {u"sharp-3", AccidentalType::THREE_COMMA_SHARP},
-        {u"sharp-5", AccidentalType::FIVE_COMMA_SHARP},
-        {u"flat-1", AccidentalType::ONE_COMMA_FLAT},
-        {u"flat-2", AccidentalType::TWO_COMMA_FLAT},
-        {u"flat-3", AccidentalType::THREE_COMMA_FLAT},
-        {u"flat-4", AccidentalType::FOUR_COMMA_FLAT},
+            {u"sharp-1", AccidentalType::ONE_COMMA_SHARP},
+            {u"sharp-2", AccidentalType::TWO_COMMA_SHARP},
+            {u"sharp-3", AccidentalType::THREE_COMMA_SHARP},
+            {u"sharp-5", AccidentalType::FIVE_COMMA_SHARP},
+            {u"flat-1", AccidentalType::ONE_COMMA_FLAT},
+            {u"flat-2", AccidentalType::TWO_COMMA_FLAT},
+            {u"flat-3", AccidentalType::THREE_COMMA_FLAT},
+            {u"flat-4", AccidentalType::FOUR_COMMA_FLAT},
 
-        {u"sori", AccidentalType::SORI},
-        {u"koron", AccidentalType::KORON},
-    };
+            {u"sori", AccidentalType::SORI},
+            {u"koron", AccidentalType::KORON},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {
@@ -517,11 +526,15 @@ AccidentalType music_xml_string2accidental_type(const String mxml_name, const St
 
 String music_xml_accidental_text_to_char(const String mxml_name) {
     // map MusicXML accidental name to MuseScore enum AccidentalType
-    static const muse::HashMap<String, String> map{
-        {u"sharp", u"♯"},
-        {u"natural", u"♮"},
-        {u"flat", u"♭"},
-    };
+    static const auto map = [] {
+        using Map = loia::HashMap<String, String>;
+        const Map::value_type entries[] = {
+            {u"sharp", u"♯"},
+            {u"natural", u"♮"},
+            {u"flat", u"♭"},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {

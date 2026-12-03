@@ -31,6 +31,8 @@
 #include <utility>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
 
@@ -47,9 +49,7 @@
 #include "engraving/dom/tempotimeline.h"
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackwalk.h"
-#include "global/btree.h"
 #include "global/flatmap.h"
-#include "global/flatset.h"
 #include "global/interpolation.h"
 #include "global/io/file.h"
 #include "global/io/writebudget.h"
@@ -167,7 +167,7 @@ struct MidiTimeMap {
 
     const TempoTimeline &timeline;
     std::vector<PauseEntry> pauses;
-    muse::BTreeMap<int, double> tempo_events;
+    loia::BTreeMap<int, double> tempo_events;
 
     MidiTimeMap(const MasterScore *master, const TempoTimeline &tl, bool expand_repeats) : timeline(tl) {
         const TimeSigMap *sigmap = master->sigmap();
@@ -500,7 +500,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         }
     }
 
-    muse::FlatSet<loia::Pair<std::size_t, uint8_t>> configured_track_channels;
+    loia::FlatSet<loia::Pair<std::size_t, uint8_t>> configured_track_channels;
     muse::FlatMap<loia::Pair<staff_idx_t, int>, std::size_t> overflow_port_tracks;
 
     const auto resolve_target_track = [&](staff_idx_t local_staff, int port, uint8_t channel, const InstrChannel *ch) -> std::size_t {
@@ -542,7 +542,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         } else {
             target_idx = it->second;
         }
-        if (ch && configured_track_channels.insert({target_idx, channel}).second) {
+        if (ch && configured_track_channels.emplace(target_idx, channel).second) {
             emit_channel_setup(target_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/ch->bank() != 0,
                                /*reset_and_rpn=*/true);
         }
@@ -646,7 +646,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         if (!ch) continue;
                         if (master->midi_port(ch->channel()) != tracks[staff_idx].out_port()) continue;
                         const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
-                        if (!configured_track_channels.insert({staff_idx, channel}).second) continue;
+                        if (!configured_track_channels.emplace(staff_idx, channel).second) continue;
                         emit_channel_setup(staff_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/false,
                                            /*reset_and_rpn=*/true);
                     }
@@ -779,7 +779,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             }
         };
 
-        muse::FlatSet<PedalKey> emitted_sustain;
+        loia::FlatSet<PedalKey> emitted_sustain;
 
         struct SostenutoSpan {
             muse::mpe::timestamp_t start = 0;
@@ -787,7 +787,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         };
 
         muse::FlatMap<loia::Pair<std::size_t, uint8_t>, std::vector<SostenutoSpan>> sostenuto_spans;
-        muse::FlatMap<muse::mpe::layer_idx_t, muse::FlatSet<loia::Pair<std::size_t, uint8_t>>> dynamic_layer_targets;
+        muse::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<std::size_t, uint8_t>>> dynamic_layer_targets;
 
         for (std::size_t idx = 0; idx < total_notes; ++idx) {
             check_budget();

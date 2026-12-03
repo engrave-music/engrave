@@ -25,10 +25,10 @@
 #include <memory>
 
 #include <loia/array.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "../infrastructure/eidregister.h"
-#include "global/hashmap.h"
 #include "global/io/path.h"
 #include "instrument.h"
 #include "score.h"
@@ -194,9 +194,9 @@ public:
 
     bool export_midi_mapping() { return !is_simple_midi_mapping_; }
 
-    int get_next_free_midi_mapping(muse::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p = -1,
+    int get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p = -1,
                                    int ch = -1);
-    int get_next_free_drum_midi_mapping(muse::HashSet<int> &occupied_midi_channels);
+    int get_next_free_drum_midi_mapping(loia::HashSet<int> &occupied_midi_channels);
     void rebuild_and_update_expressive(Synthesizer *synth);
     void update_expressive(Synthesizer *synth);
     void update_expressive(Synthesizer *synth, bool expressive, bool force = false);
@@ -246,7 +246,7 @@ private:
     void remove_deleted_midi_mapping();
 
     int update_midi_mapping();
-    void do_update_midi_mapping(int &maxport, muse::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
+    void do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
                                 Part *part, InstrChannel *channel, bool use_drumset);
 
     friend struct EngravingProject;

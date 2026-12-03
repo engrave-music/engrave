@@ -22,12 +22,12 @@
 
 #include "instrtemplate.h"
 
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 
 #include "bracket.h"
 #include "containers.h"
 #include "drumset.h"
-#include "global/hashmap.h"
 #include "global/types/textscan.h"
 #include "io/file.h"
 #include "log.h"
@@ -111,8 +111,14 @@ static int read_staff_idx(XmlReader &e) {
 }
 
 static TraitType trait_type_from_string(const String &str) {
-    static const muse::HashMap<String, TraitType> types{
-        {u"transposition", TraitType::TRANSPOSITION}, {u"tuning", TraitType::TUNING}, {u"course", TraitType::COURSE}};
+    static const loia::HashMap<String, TraitType> types = [] {
+        const loia::Pair<String, TraitType> vals[] = {
+            {u"transposition", TraitType::TRANSPOSITION},
+            {u"tuning", TraitType::TUNING},
+            {u"course", TraitType::COURSE},
+        };
+        return loia::HashMap<String, TraitType>::from_span(vals);
+    }();
 
     return muse::value(types, str.to_lower(), TraitType::UNKNOWN);
 }

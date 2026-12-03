@@ -23,13 +23,14 @@
 
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../midishared/midifile.h"
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/staff.h"
 #include "engraving/editing/editstaffbrackets.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
 #include "importmidi_operations.h"
@@ -49,7 +50,7 @@ bool have_non_zero_voices(const MidiTimeline<MidiChord> &chords) {
 
 #endif
 
-void split_chord(MidiEventId &chord_id, const muse::HashSet<int> &notes_to_move, MidiTimeline<MidiChord> &chords) {
+void split_chord(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move, MidiTimeline<MidiChord> &chords) {
     MidiChord &chord = chords.event(chord_id);
     auto &notes = chord.notes;
 
@@ -77,7 +78,7 @@ void split_chord(MidiEventId &chord_id, const muse::HashSet<int> &notes_to_move,
     }
 }
 
-void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks) {
+void split_drum_voices(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
         MTrack &mtrack = track.second;
         auto &chords = mtrack.chords;
@@ -98,7 +99,7 @@ void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks) {
         for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
             auto &notes = chords.event(chord_id).notes;
             // search for the drumset pitches with voice = 1
-            muse::HashSet<int> notes_to_move;
+            loia::HashSet<int> notes_to_move;
             for (int i = 0; i != static_cast<int>(notes.size()); ++i) {
                 const int pitch = notes[i].pitch;
                 if (drumset->is_valid(pitch) && drumset->voice(pitch) == 1) {
@@ -114,10 +115,10 @@ void split_drum_voices(muse::BTreeMultiMap<int, MTrack> &tracks) {
     }
 }
 
-MTrack &get_new_track(muse::BTreeMap<int, MTrack> &new_tracks, const MTrack &drum_track, int pitch) {
+MTrack &get_new_track(loia::BTreeMap<int, MTrack> &new_tracks, const MTrack &drum_track, int pitch) {
     auto new_track_it = new_tracks.find(pitch);
     if (new_track_it == new_tracks.end()) {
-        new_track_it = new_tracks.insert({pitch, drum_track}).first;
+        new_track_it = new_tracks.emplace(pitch, drum_track).first;
         MTrack &new_track = new_track_it->second;
         // Rebind to a fresh empty timeline so per-pitch tracks do not retain
         // copied slot pages from drum_track.chords.
@@ -129,8 +130,8 @@ MTrack &get_new_track(muse::BTreeMap<int, MTrack> &new_tracks, const MTrack &dru
     return new_track_it->second;
 }
 
-muse::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
-    muse::BTreeMap<int, MTrack> new_tracks; // <percussion note pitch, track>
+loia::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
+    loia::BTreeMap<int, MTrack> new_tracks; // <percussion note pitch, track>
     if (drum_track.chords.empty()) {
         return new_tracks;
     }
@@ -151,8 +152,8 @@ muse::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
     return new_tracks;
 }
 
-void split_drum_tracks(muse::BTreeMultiMap<int, MTrack> &tracks) {
-    muse::BTreeMultiMap<int, MTrack> split;
+void split_drum_tracks(loia::BTreeMultiMap<int, MTrack> &tracks) {
+    loia::BTreeMultiMap<int, MTrack> split;
     const auto &opers = midi_import_operations.data()->track_opers;
     for (auto it = tracks.begin(); it != tracks.end();) {
         const int key = it->first;

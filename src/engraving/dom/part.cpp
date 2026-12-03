@@ -24,14 +24,15 @@
 
 #include <algorithm>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "chordrest.h"
 #include "containers.h"
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "fret.h"
-#include "global/btree.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "harppedaldiagram.h"
 #include "instrchange.h"
 #include "instrtemplate.h"
@@ -168,8 +169,8 @@ size_t Part::layout_visible_staves_count() const { return std::ranges::count_if(
 
 const std::vector<Staff *> &Part::staves() const { return staves_; }
 
-muse::FlatSet<staff_idx_t> Part::stave_idx_list() const {
-    muse::FlatSet<staff_idx_t> result;
+loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
+    loia::FlatSet<staff_idx_t> result;
 
     for (const Staff *stave : staves_) {
         if (!stave) {
@@ -553,7 +554,7 @@ TrackRange Part::track_range() const {
 
 InstrumentTrackIdList Part::instrument_track_id_list() const {
     InstrumentTrackIdList result;
-    muse::HashSet<String> seen;
+    loia::HashSet<String> seen;
 
     for (const auto &pair : instruments_) {
         if (!pair.second) {
@@ -612,7 +613,7 @@ void Part::insert_time(const Fraction &tick, const Fraction &len) {
     instruments_.erase(first, instruments_.end());
     instruments_.insert(il.begin(), il.end());
 
-    muse::BTreeMap<int, HarpPedalDiagram *> hd2;
+    loia::BTreeMap<int, HarpPedalDiagram *> hd2;
     for (auto h = harp_diagrams_.lower_bound(tick.ticks()); h != harp_diagrams_.end();) {
         HarpPedalDiagram *diagram = h->second;
         int t = h->first;

@@ -21,13 +21,14 @@
  */
 #pragma once
 
+#include <loia/btree.h>
+
 #include "../shared/musicxmltypes.h"
-#include "global/btree.h"
 #include "global/flatmap.h"
 #include "musicxmlvoicedesc.h"
 
 namespace mu::iex::musicxml {
-struct MusicXmlOctaveShiftList : muse::BTreeMap<engraving::Fraction, int> {
+struct MusicXmlOctaveShiftList : loia::BTreeMap<engraving::Fraction, int> {
     MusicXmlOctaveShiftList() {}
 
     int octave_shift(const engraving::Fraction f) const;

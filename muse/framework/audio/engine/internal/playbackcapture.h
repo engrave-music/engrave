@@ -5,10 +5,10 @@
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 #include <ostream>
 
+#include <loia/hash_map.h>
 #include <loia/traits.h>
 #include <loia/unique_fn.h>
 
-#include "global/hashmap.h"
 #include "mpe/events.h"
 #include "mpe/flatevents.h"
 
@@ -17,7 +17,7 @@ struct PlaybackCapture {
     // Dump A of each export track, from the flat store (with its per-note dumps), in export order
     inline static loia::UniqueFn<void(std::uint64_t, const muse::String &, const mpe::TrackEvents &) const> track;
     inline static std::ostream *synth = nullptr;
-    inline static muse::HashMap<const void *, unsigned> ids;
+    inline static loia::HashMap<const void *, unsigned> ids;
 
     static unsigned id(const void *source) {
         auto [it, inserted] = ids.emplace(source, static_cast<unsigned>(ids.size()));

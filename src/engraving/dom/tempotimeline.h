@@ -25,14 +25,14 @@
 #include <cstddef>
 #include <vector>
 
+#include <loia/btree.h>
 #include <loia/optional.h>
 
 #include "engraving/automation/automationtypes.h"
 #include "engraving/types/bps.h"
-#include "global/btree.h"
 
 namespace mu::engraving {
-using PausesMap = muse::BTreeMap<int, double>;           // utick -> held seconds
+using PausesMap = loia::BTreeMap<int, double>;           // utick -> held seconds
 using TempoValues = std::vector<std::pair<int, double>>; // utick -> bps, sorted by utick, no duplicate uticks
 
 struct TempoTimePoint {

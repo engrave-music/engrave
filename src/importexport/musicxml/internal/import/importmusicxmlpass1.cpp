@@ -25,6 +25,9 @@
 #include <algorithm>
 #include <utility>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
 #include "engraving/dom/box.h"
@@ -48,8 +51,6 @@
 #include "engraving/style/style.h"
 #include "engraving/style/textstyle.h"
 #include "engraving/types/symnames.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/types/textscan.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "importmusicxmllogger.h"
@@ -103,7 +104,7 @@ struct VoiceOverlapDetector {
     void new_measure();
     bool staves_overlap(const int &voice) const;
 private:
-    muse::BTreeMap<int, NoteList> note_lists; // The notelists for all the voices
+    loia::BTreeMap<int, NoteList> note_lists; // The notelists for all the voices
 };
 
 NoteList::NoteList() {
@@ -185,7 +186,7 @@ VoiceOverlapDetector::VoiceOverlapDetector() {
 void VoiceOverlapDetector::add_note(const int start_tick, const int end_tick, const int &voice, const int staff) {
     // if necessary, create the note list for voice
     if (!muse::contains(note_lists, voice)) {
-        note_lists.insert({voice, NoteList()});
+        note_lists.emplace(voice, NoteList());
     }
     note_lists[voice].add_note(start_tick, end_tick, staff);
 }
@@ -1171,8 +1172,8 @@ void MusicXmlParserPass1::create_default_header(Score *score) {
  */
 
 void MusicXmlParserPass1::create_measures_and_vboxes(Score *score, const std::vector<Fraction> &ml, const std::vector<Fraction> &ms,
-                                                     const muse::HashSet<int> &system_start_measure_nrs,
-                                                     const muse::HashSet<int> &page_start_measure_nrs, const CreditWordsList &cr_words,
+                                                     const loia::HashSet<int> &system_start_measure_nrs,
+                                                     const loia::HashSet<int> &page_start_measure_nrs, const CreditWordsList &cr_words,
                                                      const Size &page_size) {
     if (cr_words.empty()) {
         create_default_header(score);
@@ -1419,7 +1420,7 @@ void MusicXmlParserPass1::score_partwise() {
     // set of (typically multi-staff) parts containing one or more explicit brackets
     // spanning only that part: these won't get an implicit brace later
     // e.g. a two-staff piano part with an explicit brace
-    muse::HashSet<const Part *> part_set;
+    loia::HashSet<const Part *> part_set;
 
     // handle the explicit brackets
     const std::vector<Part *> &il = score_->parts();
@@ -1555,7 +1556,7 @@ void MusicXmlParserPass1::identification() {
 
 static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
     EngravingFontPtr sf = fonts.fallback_font();
-    muse::HashMap<String, SymId> map;
+    loia::HashMap<String, SymId> map;
     size_t max_string_size = 0; // maximum string size found
 
     for (int i = int(SymId::NO_SYM); i < int(SymId::LAST_SYM); ++i) {
@@ -1563,7 +1564,7 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
         String string = sf->to_string(id);
         // insert all syms except space to prevent matching all regular spaces
         if (id != SymId::SPACE) {
-            map.insert({string, id});
+            map.emplace(string, id);
         }
         if (string.size() > max_string_size) {
             max_string_size = string.size();
@@ -2219,7 +2220,7 @@ void MusicXmlParserPass1::part_list(MusicXmlPartGroupList &part_group_list) {
 
 static void create_part(Score *score, const String &id, PartMap &pm) {
     Part *part = new Part(score);
-    pm.insert({id, part});
+    pm.emplace(id, part);
     score->append_part(part);
     Staff *staff = Factory::create_staff(part);
     score->append_staff(staff);
@@ -2358,8 +2359,8 @@ void MusicXmlParserPass1::score_part(const String &cur_part_group_name) {
         skip_log_curr_elem();
         return;
     } else {
-        parts_.insert({id, MusicXmlPart(id)});
-        instruments_.insert({id, MusicXmlInstruments()});
+        parts_.emplace(id, MusicXmlPart(id));
+        instruments_.emplace(id, MusicXmlInstruments());
         create_part(score_, id, part_map_);
     }
 
@@ -2476,7 +2477,7 @@ void MusicXmlParserPass1::score_instrument(const String &part_id, const String &
                     instr_name = cur_part_group_name;
                 }
             }
-            instruments_[part_id].insert({instr_id, MusicXmlInstrument(instr_name)});
+            instruments_[part_id].emplace(instr_id, MusicXmlInstrument(instr_name));
             // EngravingItem instrument-name is typically not displayed in the score,
             // but used only internally
             if (muse::contains(instruments_.at(part_id), instr_id)) {
@@ -2855,7 +2856,7 @@ void MusicXmlParserPass1::attributes(const String &part_id, const Fraction c_tim
     logger_->log_debug_trace(u"MusicXmlParserPass1::attributes", &e_);
 
     int staves = 0;
-    muse::BTreeSet<int> hidden_staves = {};
+    loia::BTreeSet<int> hidden_staves;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "clef") {
@@ -3119,7 +3120,7 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
             }
             muse::remove(octave_shifts_, desc.num);
         } else {
-            octave_shifts_.insert({desc.num, desc});
+            octave_shifts_.emplace(desc.num, desc);
         }
     }
 
@@ -3136,7 +3137,7 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
             }
             muse::remove(octave_shifts_, desc.num);
         } else {
-            octave_shifts_.insert({desc.num, desc});
+            octave_shifts_.emplace(desc.num, desc);
         }
     }
 }

@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -58,7 +59,6 @@
 #include "engraving/dom/tuplet.h"
 #include "engraving/dom/utils.h"
 #include "engraving/editing/transpose.h"
-#include "global/hashmap.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "mnxexporter.h"
@@ -119,7 +119,7 @@ static int calc_written_diatonic_delta(const Note *note) {
     return delta;
 }
 
-static void create_lyrics(model::Event &mnx_event, const ChordRest *cr, muse::HashSet<int> &lyric_verses) {
+static void create_lyrics(model::Event &mnx_event, const ChordRest *cr, loia::HashSet<int> &lyric_verses) {
     IF_ASSERT_FAILED(cr) { return; }
 
     const auto lyrics = cr->lyrics();

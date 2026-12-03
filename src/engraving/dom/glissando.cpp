@@ -34,9 +34,10 @@ NICE-TO-HAVE TODO:
 #include <algorithm>
 #include <cmath>
 
+#include <loia/flat_set.h>
+
 #include "chord.h"
 #include "engraving/style/styletypes.h"
-#include "global/flatset.h"
 #include "harppedaldiagram.h"
 #include "log.h"
 #include "measure.h"
@@ -164,7 +165,8 @@ bool Glissando::pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offs
         // Obey harp pedal diagrams if on a harp staff
         if (glissando->is_harp_gliss().value_or(false)) {
             HarpPedalDiagram *hd = spanner->origin_part()->current_harp_diagram(spanner->tick());
-            muse::FlatSet<int> playable_tpcs = hd ? hd->playable_tpcs() : muse::FlatSet<int>({14, 16, 18, 13, 15, 17, 19});
+            static constexpr int default_tpcs[] = {14, 16, 18, 13, 15, 17, 19};
+            loia::FlatSet<int> playable_tpcs = hd ? hd->playable_tpcs() : loia::FlatSet<int>::from_span(default_tpcs);
             std::vector<int> playable_pitches;
             playable_pitches.reserve(playable_tpcs.size());
             for (int t : playable_tpcs) {

@@ -22,9 +22,9 @@
 #ifndef MU_ENGRAVING_LYRICSLAYOUT_DEV_H
 #define MU_ENGRAVING_LYRICSLAYOUT_DEV_H
 
+#include <loia/btree.h>
 #include <loia/optional.h>
 
-#include "global/btree.h"
 #include "layoutcontext.h"
 
 namespace mu::engraving {
@@ -53,7 +53,7 @@ private:
         const std::vector<LyricsLineSegment *> &lines() const { return lines_; }
     };
 
-    using LyricsVersesMap = muse::BTreeMap<int, LyricsVerse>;
+    using LyricsVersesMap = loia::BTreeMap<int, LyricsVerse>;
 
 public:
     LyricsLayout() = default;

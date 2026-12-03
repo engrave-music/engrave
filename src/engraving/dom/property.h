@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/hash_map.h>
+
 #include "../types/propertyvalue.h"
-#include "global/hashmap.h"
 #include "global/types/string.h"
 
 namespace mu::engraving {
@@ -539,7 +540,7 @@ enum class PropertyGroup : unsigned char {
     NONE, // Properties that should not be taken into account when propagating
 };
 
-using PropertyIdSet = muse::HashSet<Pid>;
+using PropertyIdSet = loia::HashSet<Pid>;
 
 extern PropertyValue property_from_string(PType type, String value);
 extern String property_to_string(Pid, const PropertyValue &value, bool mscx);

@@ -24,6 +24,8 @@
 
 #include <algorithm>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "engraving/automation/automationdata.h"
@@ -44,9 +46,7 @@
 #include "engraving/dom/tempotext.h"
 #include "engraving/dom/volta.h"
 #include "engraving/types/constants.h"
-#include "global/btree.h"
 #include "global/containers.h"
-#include "global/hashmap.h"
 #include "global/log.h"
 #include "global/realfn.h"
 
@@ -231,12 +231,13 @@ static ChangeRelevance classify_changes(const ScoreChanges &changes) {
     // so the old points on staves outside the new assignment must also be cleared
     result.dynamics |= muse::contains(changes.changed_property_id_set, Pid::VOICE_ASSIGNMENT);
 
-    static const muse::HashSet<Pid> repeat_properties{
+    static constexpr Pid repeat_property_vals[] = {
         Pid::REPEAT_START,
         Pid::REPEAT_END,
         Pid::REPEAT_JUMP,
         Pid::REPEAT_COUNT,
     };
+    static const loia::HashSet<Pid> repeat_properties = loia::HashSet<Pid>::from_span(repeat_property_vals);
 
     bool repeat_property_changed = false;
     for (const Pid pid : repeat_properties) {
@@ -689,7 +690,7 @@ void ScoreAutomationController::add_dynamic_points(const DynamicInfo &info, cons
     IF_ASSERT_FAILED(key.is_valid()) { return; }
 
     AutomationCurve &curve = ctx.curves[key];
-    muse::BTreeMap<utick_t, int> &tick_prio_map = ctx.dynamic_priorities[key];
+    loia::BTreeMap<utick_t, int> &tick_prio_map = ctx.dynamic_priorities[key];
 
     if (const auto *ordinary = loia::get_if<DynamicInfo::Ordinary>(&info.kind)) {
         AutomationPoint point;
@@ -817,7 +818,7 @@ void ScoreAutomationController::add_hairpin_points(const Hairpin *hairpin, int t
 
 void ScoreAutomationController::add_hairpin_points(const HairpinInfo &info, const AutomationCurveKey &key, UpdateContext &ctx) {
     AutomationCurve &curve = ctx.curves[key];
-    muse::BTreeMap<utick_t, int> &tick_prio_map = ctx.dynamic_priorities[key];
+    loia::BTreeMap<utick_t, int> &tick_prio_map = ctx.dynamic_priorities[key];
 
     // --- Determine valueFrom
     const AutomationPoint *prev_point = active_point(ctx.curves, key, info.from);
@@ -911,7 +912,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
         return;
     }
 
-    muse::HashMap<uint64_t, std::vector<AutomationCurve *>> curves_by_staff;
+    loia::HashMap<uint64_t, std::vector<AutomationCurve *>> curves_by_staff;
     for (auto &[key, curve] : ctx.curves) {
         const loia::Optional<muse::ID> staff_id = key.staff_id();
         if (staff_id) {
@@ -1198,7 +1199,7 @@ void ScoreAutomationController::fix_anacrusis_tempo(UpdateContext &ctx) {
     }
 }
 
-bool ScoreAutomationController::try_add_dynamic_point(AutomationCurve &curve, muse::BTreeMap<utick_t, int> &tick_prio_map, utick_t tick,
+bool ScoreAutomationController::try_add_dynamic_point(AutomationCurve &curve, loia::BTreeMap<utick_t, int> &tick_prio_map, utick_t tick,
                                                       const AutomationPoint &point, int priority) {
     //! See: https://github.com/musescore/MuseScore/issues/23355
     const auto prio_it = tick_prio_map.lower_bound(tick);
@@ -1225,7 +1226,7 @@ bool ScoreAutomationController::try_add_dynamic_point(AutomationCurve &curve, mu
     return true;
 }
 
-void ScoreAutomationController::add_dynamic_point(AutomationCurve &curve, muse::BTreeMap<utick_t, int> &tick_prio_map, utick_t tick,
+void ScoreAutomationController::add_dynamic_point(AutomationCurve &curve, loia::BTreeMap<utick_t, int> &tick_prio_map, utick_t tick,
                                                   const AutomationPoint &point, int priority) {
     // If a point with the same priority already exists at this tick, merge them:
     // keep the existing arrival value and use this point's departure value

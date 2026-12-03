@@ -21,7 +21,8 @@
  */
 #pragma once
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "xmlreader.h"
 
 namespace mu::engraving::rw {
@@ -31,6 +32,6 @@ struct HarmonyToDiagramReader {
         String pattern;
     };
 
-    static muse::HashMap<String, FretDiagramInfo> read(XmlReader &reader);
+    static loia::HashMap<String, FretDiagramInfo> read(XmlReader &reader);
 };
 } // namespace mu::engraving::rw

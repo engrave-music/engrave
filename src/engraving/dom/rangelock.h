@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include "global/btree.h"
+#include <loia/btree.h>
+
 #include "measurebase.h"
 
 namespace mu::engraving {
@@ -64,6 +65,6 @@ private:
         bool operator()(const MeasureBase *a, const MeasureBase *b) const noexcept { return a->is_before(b); }
     };
 
-    muse::BTreeMap<const MeasureBase *, const RangeLock *, Ordering> range_locks_;
+    loia::BTreeMap<const MeasureBase *, const RangeLock *, Ordering> range_locks_;
 };
 } // namespace mu::engraving

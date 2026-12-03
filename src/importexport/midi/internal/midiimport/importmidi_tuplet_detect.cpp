@@ -23,8 +23,9 @@
 
 #include <algorithm>
 
-#include "global/btree.h"
-#include "global/hashmap.h"
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
 #include "importmidi_meter.h"
@@ -192,7 +193,7 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
         ReducedFraction regular_error;
     };
 
-    muse::BTreeMultiMap<Error, Candidate> chord_candidates;
+    loia::BTreeMultiMap<Error, Candidate> chord_candidates;
 
     for (int pos_index = 0; pos_index != tuplet_number; ++pos_index) {
         const auto tuplet_note_pos = start_tuplet_time + tuplet_note_len * pos_index;
@@ -208,12 +209,12 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
             const auto tuplet_error = (tick - tuplet_note_pos).abs_value();
             const auto regular_error = Quantize::find_on_time_quant_error(tick, entry.event, basic_quant);
             const auto diff = tuplet_error - regular_error;
-            chord_candidates.insert({{tuplet_error, diff}, {pos_index, entry.id, regular_error}});
+            chord_candidates.emplace(Error{tuplet_error, diff}, Candidate{pos_index, entry.id, regular_error});
         }
     }
 
-    muse::HashSet<MidiEventId> used_chords;
-    muse::HashSet<int> used_pos_indexes;
+    loia::HashSet<MidiEventId> used_chords;
+    loia::HashSet<int> used_pos_indexes;
     ReducedFraction diff_sum;
     int first_chord_index = 0;
 
@@ -233,7 +234,7 @@ TupletInfo find_tuplet_approximation(const ReducedFraction &tuplet_len, int tupl
         used_pos_indexes.insert(c.pos_index);
         diff_sum += candidate.first.tuplet_regular_diff;
         const auto &c_tick = chords.tick(c.chord);
-        tuplet_info.chords.insert({c_tick, c.chord});
+        tuplet_info.chords.emplace(c_tick, c.chord);
         tuplet_info.tuplet_sum_error += candidate.first.tuplet_error;
         tuplet_info.regular_sum_error += c.regular_error;
         // if chord was inserted to the beginning - remember its pos index
@@ -263,7 +264,7 @@ void detect_staccato(TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords) 
                     // don't mark note as staccato here, only remember it
                     // because different tuplets may contain this note,
                     // it will be resolved after tuplet filtering
-                    tuplet.staccato_chords.insert({chord.first, i});
+                    tuplet.staccato_chords.emplace(chord.first, i);
                 }
             }
         }
@@ -277,7 +278,7 @@ void detect_staccato(TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords) 
 
 bool have_chords_in_the_middle_between_tuplet_chords(const MidiTimeline<MidiChord> &chords, MidiEventId start_div_chord_id,
                                                      MidiEventId end_div_chord_id, const TupletInfo &tuplet) {
-    muse::HashSet<MidiEventId> tuplet_chords;
+    loia::HashSet<MidiEventId> tuplet_chords;
     for (const auto &chord : tuplet.chords) {
         tuplet_chords.insert(chord.second);
     }

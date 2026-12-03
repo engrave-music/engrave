@@ -24,6 +24,7 @@
 #include <stdexcept>
 
 #include <loia/charconv.h>
+#include <loia/hash_map.h>
 
 #include "../../infrastructure/rtti.h"
 #include "../../style/textstyle.h"
@@ -149,7 +150,6 @@
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
 #include "engraving/style/styletypes.h"
-#include "global/hashmap.h"
 #include "global/serialization/textstream.h"
 #include "infrastructure/eidregister.h"
 #include "log.h"
@@ -650,7 +650,7 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
     if (score->spanner_map().empty()) {
         return;
     }
-    muse::HashSet<Spanner *> pending;
+    loia::HashSet<Spanner *> pending;
     for (const auto &i : score->spanner_map().map()) {
         Spanner *s = i.second;
         if (!s->generated()) {

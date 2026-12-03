@@ -23,7 +23,9 @@
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/btree.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -105,8 +107,6 @@
 #include "engraving/rw/write/writecontext.h"
 #include "engraving/rw/write/writer.h"
 #include "engraving/rw/xmlwriter.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "global/serialization/zipreader.h"
 #include <engrave/engrave.h>
@@ -213,7 +213,7 @@ void commit(MasterScore &master, const Function &function) {
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 loia::Optional<loia::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options = {});
 std::string export_mscz(engrave::Document &document);
-muse::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes);
+loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes);
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
 std::string export_mscx(engrave::Document &document, int excerpt_id = -1);
@@ -229,7 +229,7 @@ bool written_by_engine(loia::StrView path);
 std::string composition_input();
 std::vector<Score *> native_scores(MasterScore &master);
 void expect_no_layout(MasterScore &master);
-muse::BTreeMap<std::string, std::string> native_captures(engrave::Document &document, bool legacy = false);
+loia::BTreeMap<std::string, std::string> native_captures(engrave::Document &document, bool legacy = false);
 std::string source_native(Score &score);
 
 /// What an element is beyond its id: its type, where it sits, and a payload that a
@@ -238,9 +238,9 @@ std::string payload(const EngravingObject &object);
 std::string describe(const engrave::LiveId &entry);
 /// Every id of the document and what it names, keyed by the id's text so that a
 /// failure prints ids rather than bytes.
-muse::BTreeMap<std::string, std::string> element_map(engrave::Document &document);
+loia::BTreeMap<std::string, std::string> element_map(engrave::Document &document);
 /// Compares two element maps, reporting the ids that differ rather than the whole map.
-void expect_same_ids(const muse::BTreeMap<std::string, std::string> &before, const muse::BTreeMap<std::string, std::string> &after,
+void expect_same_ids(const loia::BTreeMap<std::string, std::string> &before, const loia::BTreeMap<std::string, std::string> &after,
                      std::string_view what);
 /// The first corpus score that has an element of this type with an id.
 loia::Optional<loia::Box<engrave::Document>> open_with(ElementType type);
@@ -262,11 +262,11 @@ struct Evidence {
 int class_strength(IdClass value);
 /// Feeds one open document to the inventory: what class each type declares, and whether
 /// the ids the walk hands out survive the score's own write and read.
-void inventory_evidence(engrave::Document &document, const std::string &source, muse::BTreeMap<std::string, Evidence> &evidence);
+void inventory_evidence(engrave::Document &document, const std::string &source, loia::BTreeMap<std::string, Evidence> &evidence);
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-loia::Optional<loia::Box<engrave::Document>> created_types_document(muse::HashSet<std::string> &types);
+loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<std::string> &types);
 
 void expect_first_ids(engrave::Document &document);
 
@@ -287,7 +287,7 @@ std::string with_copied_id(std::string text, std::string_view from, std::string_
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.
 loia::String corpus_mscx(std::string_view tag);
 /// The id texts of a corpus file, with the type of the element each names.
-muse::BTreeMap<std::string, std::string> id_types(const std::string &text);
+loia::BTreeMap<std::string, std::string> id_types(const std::string &text);
 bool warned_about(engrave::Document &document, std::string_view text);
 
 /// Whether the crafted text gives the reader a duplicate to repair.

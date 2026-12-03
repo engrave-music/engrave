@@ -24,7 +24,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "global/btree.h"
+#include <loia/btree.h>
+
 #include "midievent.h"
 
 namespace muse::midi {
@@ -35,8 +36,8 @@ using tick_t = uint32_t;
 using tempo_t = uint32_t;
 using velocity_t = uint16_t;
 using note_idx_t = uint8_t;
-using TempoMap = muse::BTreeMap<tick_t, tempo_t>;
-using Events = muse::BTreeMap<tick_t, std::vector<Event>>;
+using TempoMap = loia::BTreeMap<tick_t, tempo_t>;
+using Events = loia::BTreeMap<tick_t, std::vector<Event>>;
 
 static constexpr int modwheel_controller = 1;
 static constexpr int expression_controller = 11;
@@ -49,9 +50,9 @@ struct Program {
     bank_t bank = 0;
     program_t program = 0;
 
-    bool operator==(const Program &other) const { return bank == other.bank && program == other.program; }
+    bool operator==(const Program &other) const noexcept { return bank == other.bank && program == other.program; }
 
-    bool operator<(const Program &other) const {
+    bool operator<(const Program &other) const noexcept {
         if (bank < other.bank) {
             return true;
         }

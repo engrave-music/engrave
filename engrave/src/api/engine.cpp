@@ -9,6 +9,7 @@
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -32,7 +33,6 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/text.h"
 #include "engraving/engravingproject.h"
-#include "global/hashmap.h"
 #include <engrave/fs.h>
 
 namespace engrave {
@@ -244,7 +244,7 @@ loia::Vec<TemplateInfo> Engine::templates() const {
 loia::Vec<InstrumentInfo> Engine::instruments() const {
     impl_->state->check_thread();
     loia::Vec<InstrumentInfo> result;
-    muse::HashSet<loia::String> seen;
+    loia::HashSet<loia::String> seen;
     for (const auto *group : mu::engraving::instrument_catalog().groups) {
         for (const auto *entry : group->instrument_templates) {
             loia::String id = entry->id.to_loia_string();

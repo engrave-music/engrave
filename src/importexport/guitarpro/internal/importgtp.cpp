@@ -28,6 +28,8 @@
 #include <memory>
 #include <stdexcept>
 
+#include <loia/hash_map.h>
+
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/barline.h"
@@ -76,7 +78,6 @@
 #include "engraving/editing/editchord.h"
 #include "engraving/rw/xmlwriter.h"
 #include "engraving/types/symid.h"
-#include "global/hashmap.h"
 #include "importptb.h"
 #include "internal/guitarprodrumset.h"
 #include "log.h"
@@ -135,14 +136,18 @@ void GuitarPro::skip(int64_t len) {
 //---------------------------------------------------------
 //   createTuningString
 //---------------------------------------------------------
-static const muse::HashMap<uint64_t, std::string> flat_presets = {
-    // 63 58 54 49 44 39
-    {0x3f3a36312c27, {"Eb Ab Db Gb Bb Eb"}},
-    // 60 55 51 46 41 36
-    {0x3c37332e2924, {"C F Bb Eb G C"}},
-    // 63 58 54 49 44 37
-    {0x3f3a36312c25, {"Db Ab Db Gb Bb Eb"}},
-};
+static const auto flat_presets = [] {
+    using Map = loia::HashMap<uint64_t, std::string>;
+    const Map::value_type entries[] = {
+        // 63 58 54 49 44 39
+        {0x3f3a36312c27, {"Eb Ab Db Gb Bb Eb"}},
+        // 60 55 51 46 41 36
+        {0x3c37332e2924, {"C F Bb Eb G C"}},
+        // 63 58 54 49 44 37
+        {0x3f3a36312c25, {"Db Ab Db Gb Bb Eb"}},
+    };
+    return Map::from_span(entries);
+}();
 
 bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
     bool use_flats = false;

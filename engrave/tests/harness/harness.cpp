@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include <loia/hash_map.h>
 #include <loia/math.h>
 
 #include "engrave/src/api/handles.h"
@@ -23,7 +24,6 @@
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/infrastructure/eidregister.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "global/serialization/zipreader.h"
 
@@ -106,7 +106,7 @@ bool same_layout(const std::vector<std::string> &before, const std::vector<std::
 
 std::string inv(Document &document) {
     MasterScore &master = master_of(document);
-    muse::HashSet<const EngravingObject *> objects;
+    loia::HashSet<const EngravingObject *> objects;
     for (EngravingObject *object : document_objects(master)) objects.insert(object);
     for (const auto &[eid, object] : master.eid_register()->entries()) {
         if (object->eid() != eid) return eid.to_std_string() + ": the reverse entry disagrees";

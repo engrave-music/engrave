@@ -22,6 +22,8 @@
 
 #include "noteinput.h"
 
+#include <loia/flat_set.h>
+
 #include "../dom/accidental.h"
 #include "../dom/chord.h"
 #include "../dom/factory.h"
@@ -32,14 +34,13 @@
 #include "../dom/staff.h"
 #include "../style/style.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/flatset.h"
 
 using namespace muse;
 using namespace mu;
 using namespace mu::engraving;
 
 Note *NoteInput::add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental,
-                                   const muse::FlatSet<SymId> &articulation_ids) {
+                                   const loia::FlatSet<SymId> &articulation_ids) {
     Note *note = Factory::create_note(chord);
     note->set_track(chord->track());
     note->set_nval(note_val);

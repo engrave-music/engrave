@@ -2,6 +2,7 @@
 // Hand-written types and JSON codecs used by the generated MNX model (mnx_model.h).
 #pragma once
 
+#include <loia/hash_map.h>
 #include <loia/json.h>
 #include <loia/json_reflect.h>
 #include <loia/str_view.h>
@@ -10,8 +11,6 @@
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
-
-#include "global/hashmap.h"
 
 namespace mu::iex::mnxio::model {
 
@@ -319,7 +318,7 @@ struct JsonCodec<mu::iex::mnxio::model::OrderedMap<V>> {
         if (r.has_error()) return false;
         if (!r.begin_object()) return false;
         out.clear();
-        muse::HashSet<String> seen;
+        loia::HashSet<String> seen;
         StrView key{};
         String scratch;
         usize key_start = 0;

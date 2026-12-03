@@ -22,8 +22,9 @@
 #ifndef IMPORTMIDI_VOICE_H
 #define IMPORTMIDI_VOICE_H
 
-#include "global/btree.h"
-#include "global/hashmap.h"
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "importmidi_operation.h"
 #include "importmidi_timeline.h"
 
@@ -42,11 +43,11 @@ struct TupletData;
 namespace MidiVoice {
 size_t to_int_voice_count(MidiOperations::VoiceCount value);
 int voice_limit();
-bool separate_voices(muse::BTreeMultiMap<int, MTrack> &tracks, const engraving::TimeSigMap *sigmap);
+bool separate_voices(loia::BTreeMultiMap<int, MTrack> &tracks, const engraving::TimeSigMap *sigmap);
 
-bool split_chord_to_voice(MidiEventId &chord_id, const muse::HashSet<int> &notes_to_move, int new_voice, MidiTimeline<MidiChord> &chords,
+bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move, int new_voice, MidiTimeline<MidiChord> &chords,
                           MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                          muse::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const ReducedFraction &max_chord_length,
+                          loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const ReducedFraction &max_chord_length,
                           bool allow_parallel_tuplets = false);
 
 #ifndef NDEBUG

@@ -22,10 +22,11 @@
 
 #include "tremolorenderer.h"
 
+#include <loia/hash_map.h>
+
 #include "dom/chord.h"
 #include "dom/tremolosinglechord.h"
 #include "dom/tremolotwochord.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "noteemitter.h"
 #include "noterenderer.h"
@@ -51,7 +52,8 @@ static bool contain_equal_tremolo(const Chord *c1, const Chord *c2) {
 
 static timestamp_t tremolo_timestamp_from(const Note *note, const RenderingContext &ctx) {
     const Note *original_note = note;
-    muse::HashSet<const Note *> notes{note};
+    loia::HashSet<const Note *> notes;
+    notes.insert(note);
     int position_tick_offset = ctx.position_tick_offset;
 
     if (note->incoming_partial_tie()) {
@@ -86,7 +88,8 @@ static timestamp_t tremolo_timestamp_from(const Note *note, const RenderingConte
 }
 
 static duration_t tremolo_duration(const Note *note, const timestamp_t tremolo_timestamp_from, const RenderingContext &ctx) {
-    muse::HashSet<const Note *> notes{note};
+    loia::HashSet<const Note *> notes;
+    notes.insert(note);
     int position_tick_offset = ctx.position_tick_offset;
 
     if (note->outgoing_partial_tie()) {

@@ -26,6 +26,7 @@
 #include <string_view>
 #include <vector>
 
+#include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -520,6 +521,18 @@ template <>
 struct std::hash<muse::String> {
     std::size_t operator()(const muse::String &s) const noexcept { return s.hash(); }
 };
+
+namespace loia {
+template <>
+struct Hash<muse::String> {
+    using is_avalanching = void;
+
+    [[nodiscard]] u64 operator()(const muse::String &s) const noexcept {
+        const auto v = s.view();
+        return hash_bytes(v.data(), v.size() * sizeof(char16_t));
+    }
+};
+} // namespace loia
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::String &str) {
     s << str.to_utf8().const_char();

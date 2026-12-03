@@ -22,7 +22,8 @@
 
 #include "spannermap.h"
 
-#include "global/btree.h"
+#include <loia/btree.h>
+
 #include "log.h"
 #include "part.h"
 #include "spanner.h"
@@ -83,8 +84,8 @@ const SpannerMap::IntervalList &SpannerMap::find_overlapping(int start, int stop
 }
 
 void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList &collision_free_intervals) const {
-    using IntervalsByType = muse::BTreeMap<ElementType, IntervalList>;
-    using IntervalsByPart = muse::BTreeMap<ID, IntervalsByType>;
+    using IntervalsByType = loia::BTreeMap<ElementType, IntervalList>;
+    using IntervalsByPart = loia::BTreeMap<ID, IntervalsByType>;
 
     IntervalsByPart intervals_by_part;
 

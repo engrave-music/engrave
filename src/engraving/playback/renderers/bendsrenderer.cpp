@@ -24,11 +24,11 @@
 
 #include <algorithm>
 
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 
 #include "dom/guitarbend.h"
 #include "dom/note.h"
-#include "global/hashmap.h"
 #include "gracechordcontext.h"
 #include "noterenderer.h"
 #include "playback/metaparsers/chordarticulationsparser.h"
@@ -73,7 +73,7 @@ bool BendsRenderer::is_multibend_part(const Note *note) {
     }
 
     const Note *curr_note = note->first_tied_note(::ignore_unplayable);
-    muse::HashSet<const Note *> visited;
+    loia::HashSet<const Note *> visited;
 
     while (curr_note && curr_note->play()) {
         if (!visited.insert(curr_note).second) {
@@ -125,7 +125,7 @@ void BendsRenderer::render(const Note *note, const RenderingContext &ctx, const 
 void BendsRenderer::render_multibend(const Note *start_note, const RenderingContext &start_note_ctx, const NoteEmitter &emitter) {
     const Note *curr_note = start_note;
     const GuitarBend *curr_bend = nullptr;
-    muse::HashSet<const Note *> visited;
+    loia::HashSet<const Note *> visited;
 
     BendCollector collector;
     const NoteEmitter collect{collector};

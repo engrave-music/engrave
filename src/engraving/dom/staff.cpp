@@ -22,6 +22,8 @@
 
 #include "staff.h"
 
+#include <loia/btree.h>
+
 #include "../editing/editcapo.h"
 #include "../editing/editstaffbrackets.h"
 #include "../editing/transpose.h"
@@ -33,7 +35,6 @@
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "excerpt.h"
 #include "factory.h"
-#include "global/btree.h"
 #include "instrtemplate.h"
 #include "linkedobjects.h"
 #include "masterscore.h"
@@ -720,7 +721,7 @@ bool Staff::should_merge_matching_rests() const {
 }
 
 int Staff::channel(const Fraction &tick, voice_idx_t voice) const {
-    const muse::BTreeMap<int, int> &map = channel_list_[voice];
+    const loia::BTreeMap<int, int> &map = channel_list_[voice];
     if (map.empty()) {
         return 0;
     }

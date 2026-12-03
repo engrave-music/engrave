@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <array>
 
+#include <loia/hash_map.h>
+
 #include "dom/chord.h"
 #include "dom/score.h"
 #include "dom/segment.h"
-#include "global/hashmap.h"
 #include "infrastructure/domchildren.h"
 #include "rendering/score/layoutcontext.h"
 
@@ -13,7 +14,7 @@ using namespace mu::engraving::rendering::score;
 
 struct LayoutContext::GraceGroups {
     using Groups = std::array<std::unique_ptr<GraceNotesGroup>, 2>;
-    muse::HashMap<const Chord *, Groups> chords;
+    loia::HashMap<const Chord *, Groups> chords;
 };
 
 LayoutContext::LayoutContext(Score *score) : score_(score), configuration_(this), dom_(this) {

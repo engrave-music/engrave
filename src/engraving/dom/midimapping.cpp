@@ -20,8 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/hash_map.h>
+
 #include "excerpt.h"
-#include "global/hashmap.h"
 #include "instrument.h"
 #include "log.h"
 #include "masterscore.h"
@@ -101,7 +102,7 @@ void MasterScore::check_midi_mapping() {
 //   getNextFreeMidiMapping
 //---------------------------------------------------------
 
-int MasterScore::get_next_free_midi_mapping(muse::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p,
+int MasterScore::get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p,
                                             int ch) {
     if (ch != -1 && p != -1) {
         return p * 16 + ch;
@@ -133,7 +134,7 @@ int MasterScore::get_next_free_midi_mapping(muse::HashSet<int> &occupied_midi_ch
 //   getNextFreeDrumMidiMapping
 //---------------------------------------------------------
 
-int MasterScore::get_next_free_drum_midi_mapping(muse::HashSet<int> &occupied_midi_channels) {
+int MasterScore::get_next_free_drum_midi_mapping(loia::HashSet<int> &occupied_midi_channels) {
     for (int i = 0;; i++) {
         if (!muse::contains(occupied_midi_channels, i * 16 + 9)) {
             occupied_midi_channels.insert(i * 16 + 9);
@@ -252,7 +253,7 @@ void MasterScore::remove_deleted_midi_mapping() {
 
 int MasterScore::update_midi_mapping() {
     int maxport = 0;
-    muse::HashSet<int> occupied_midi_channels; // each entry is port*16+channel, port range: 0-inf, channel: 0-15
+    loia::HashSet<int> occupied_midi_channels; // each entry is port*16+channel, port range: 0-inf, channel: 0-15
     unsigned int search_midi_mapping_from = 0; // makes getting next free MIDI mapping faster
 
     for (const MidiMapping &mm : midi_mapping_) {
@@ -278,7 +279,7 @@ int MasterScore::update_midi_mapping() {
     return maxport;
 }
 
-void MasterScore::do_update_midi_mapping(int &maxport, muse::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
+void MasterScore::do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
                                          Part *part, InstrChannel *channel, bool use_drumset) {
     bool channel_exists = false;
     for (const MidiMapping &mapping : midi_mapping_) {

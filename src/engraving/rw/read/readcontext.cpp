@@ -24,6 +24,9 @@
 
 #include <climits>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "connectorinforeader.h"
 #include "dom/linkedobjects.h"
 #include "dom/masterscore.h"
@@ -32,8 +35,6 @@
 #include "dom/score.h"
 #include "dom/trill.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -207,7 +208,7 @@ void ReadContext::reconnect_broken_connectors() {
         }
     }
     std::sort(broken_pairs.begin(), broken_pairs.end(), distance_sort);
-    muse::HashSet<ConnectorInfoReader *> processed;
+    loia::HashSet<ConnectorInfoReader *> processed;
     for (auto &dist_pair : broken_pairs) {
         if (dist_pair.first == INT_MAX) {
             continue;
@@ -220,7 +221,7 @@ void ReadContext::reconnect_broken_connectors() {
         processed.insert(pair.first);
         processed.insert(pair.second);
     }
-    muse::BTreeSet<ConnectorInfoReader *> reconnected;
+    loia::BTreeSet<ConnectorInfoReader *> reconnected;
     for (auto &conn : connectors) {
         ConnectorInfoReader *c = conn.get();
         if (c->finished()) {
@@ -241,7 +242,7 @@ void ReadContext::clear_orphaned_connectors() {
 
     LOGD("Score contains unpaired spanner connectors");
 
-    muse::HashSet<LinkedObjects *> deleted_links;
+    loia::HashSet<LinkedObjects *> deleted_links;
 
     auto delete_connectors = [&deleted_links](std::shared_ptr<ConnectorInfoReader> c) {
         EngravingItem *conn = c ? c->release_connector() : nullptr;

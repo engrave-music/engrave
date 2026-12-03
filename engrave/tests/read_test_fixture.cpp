@@ -1,7 +1,8 @@
 #include "read_test_fixture.h"
 
+#include <loia/btree.h>
+
 #include "engraving/dom/dummyparent.h"
-#include "global/btree.h"
 #include "global/flatmap.h"
 
 namespace read_test {
@@ -128,7 +129,7 @@ std::string value_text(const music::Json &value) {
 }
 
 // The rows the semantic dump reports for one score body.
-void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows) {
+void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
     const music::Json &events = music::json_at(body, "events");
     for (std::size_t staff = 0; staff < events.size(); ++staff) {
         for (std::size_t voice = 0; voice < events[staff].size(); ++voice) {
@@ -173,7 +174,7 @@ std::int64_t int_property(const engrave::ElementInfo &element, loia::StrView nam
 }
 
 // The rows a query reports, in the same form as oracle_rows.
-void query_rows(loia::Span<const engrave::ElementInfo> elements, muse::BTreeMultiSet<Row> &rows) {
+void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMultiSet<Row> &rows) {
     for (const engrave::ElementInfo &element : elements) {
         const auto tick = static_cast<int>(ticks_of(element.tick));
         const auto staff = static_cast<std::size_t>(element.staff);
@@ -199,7 +200,7 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, muse::BTreeMult
 
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
 /// set.
-void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, loia::StrView what) {
+void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTreeMultiSet<Row> &actual, loia::StrView what) {
     muse::FlatMap<Row, int> wanted;
     for (const Row &row : expected) ++wanted[row];
     muse::FlatMap<Row, int> got;

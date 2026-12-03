@@ -21,11 +21,11 @@
  */
 #pragma once
 
+#include <loia/hash.h>
 #include <loia/span.h>
 
 #include "font.h"
 #include "geometry.h"
-#include "global/hashmap.h"
 
 namespace muse::draw {
 using glyph_idx_t = uint32_t;
@@ -71,10 +71,12 @@ private:
 };
 
 struct FontDataKeyHash {
+    using is_avalanching = void;
+
     size_t operator()(const FontDataKey &key) const noexcept {
         const size_t h = key.family().id().hash();
         const size_t flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
-        return muse::Hash<size_t>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
+        return loia::Hash<size_t>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
     }
 };
 
@@ -117,8 +119,8 @@ struct FaceKey {
 struct FaceKeyHash {
     size_t operator()(const FaceKey &key) const noexcept {
         size_t h = FontDataKeyHash{}(key.data_key);
-        h ^= muse::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-        h ^= muse::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        h ^= loia::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        h ^= loia::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         return h;
     }
 };

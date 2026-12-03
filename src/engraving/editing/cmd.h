@@ -22,11 +22,12 @@
 #pragma once
 #include <vector>
 
+#include <loia/hash_map.h>
+
 #include "../dom/engravingobject.h"
 #include "../dom/mscore.h"
 #include "../types/types.h"
 #include "engraving/dom/property.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving {
 struct ScoreChanges {
@@ -37,7 +38,7 @@ struct ScoreChanges {
 
     bool is_text_editing = false;
 
-    muse::HashSet<EngravingObject *> changed_objects;
+    loia::HashSet<EngravingObject *> changed_objects;
     ElementTypeSet changed_types;
     PropertyIdSet changed_property_id_set;
 

@@ -24,13 +24,14 @@
 
 #include <climits>
 
+#include <loia/hash_map.h>
+
 #include "dom/bracket.h"
 #include "dom/factory.h"
 #include "dom/part.h"
 #include "dom/staff.h"
 #include "dom/system.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/hashmap.h"
 #include "style/defaultstyle.h"
 #include "systemlayout.h"
 #include "tlayout.h"
@@ -441,8 +442,8 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
     ldata->set_second_column_width(0.0);
     ldata->set_total_names_width(0.0);
 
-    muse::HashSet<Part *> parts_with_individual_staff_names;
-    muse::HashSet<Part *> parts_with_group_names;
+    loia::HashSet<Part *> parts_with_individual_staff_names;
+    loia::HashSet<Part *> parts_with_group_names;
 
     std::vector<InstrumentName *> group_names;
     std::vector<InstrumentName *> instrument_names;
@@ -598,7 +599,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
 }
 
 void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, LayoutContext &ctx) {
-    muse::HashSet<const Part *> parts_with_individual_staff_names;
+    loia::HashSet<const Part *> parts_with_individual_staff_names;
 
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         SysStaff *s = system->staff(staff_idx);

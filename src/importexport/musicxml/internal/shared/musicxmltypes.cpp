@@ -80,7 +80,7 @@ const String MusicXmlInstrList::instrument(const Fraction f) const {
 void MusicXmlInstrList::set_instrument(const String instr, const Fraction f) {
     // TODO determine how to handle multiple instrument changes at the same time
     // current implementation keeps the first one
-    if (!insert({f, instr}).second) {
+    if (!emplace(f, instr).second) {
         LOGD() << "element already exists, instr: " << instr << ", tick: " << f.to_string() << "(" << f.ticks() << ")";
     }
     //(*this)[f] = instr;

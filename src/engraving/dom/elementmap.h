@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_ELEMENTMAP_H
 #define MU_ENGRAVING_ELEMENTMAP_H
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
 
 namespace mu::engraving {
 struct EngravingItem;
@@ -32,7 +32,7 @@ struct EngravingItem;
 //   ElementMap
 //---------------------------------------------------------
 
-struct ElementMap : muse::HashMap<EngravingItem *, EngravingItem *> {
+struct ElementMap : loia::HashMap<EngravingItem *, EngravingItem *> {
 public:
     ElementMap() {}
 

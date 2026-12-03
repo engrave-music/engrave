@@ -33,7 +33,9 @@
 #include <utility>
 #include <vector>
 
+#include <loia/btree.h>
 #include <loia/charconv.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "../shared/musicxmlfonthandler.h"
@@ -106,8 +108,6 @@
 #include "engraving/rendering/score/tlayout.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/types/textscan.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "importmusicxmllogger.h"
@@ -788,7 +788,7 @@ static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *
 namespace xmlpass2 {
 static String text2syms(const String &t, const EngravingFontsProvider &fonts, bool is_dolet = false) {
     EngravingFontPtr sf = fonts.fallback_font();
-    muse::HashMap<String, SymId> map;
+    loia::HashMap<String, SymId> map;
     size_t max_string_size = 0; // maximum string size found
 
     for (int i = int(SymId::NO_SYM); i < int(SymId::LAST_SYM); ++i) {
@@ -796,7 +796,7 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
         String string = sf->to_string(id);
         // insert all syms except space to prevent matching all regular spaces
         if (id != SymId::SPACE) {
-            map.insert({string, id});
+            map.emplace(string, id);
         }
         if (string.size() > max_string_size) {
             max_string_size = string.size();
@@ -804,8 +804,8 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
     }
 
     if (is_dolet) {
-        map.insert({u"$", SymId::SEGNO});
-        map.insert({u"Ø", SymId::CODA});
+        map.emplace(u"$", SymId::SEGNO);
+        map.emplace(u"Ø", SymId::CODA);
     }
 
     // then look for matches
@@ -1102,7 +1102,7 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
 static String dynamic_literal_marker_prefix(const String &text) {
     const std::string input = text.to_std_string();
     const std::string prefix = "~LITERAL_";
-    muse::HashSet<size_t> used;
+    loia::HashSet<size_t> used;
     size_t offset = 0;
     while ((offset = input.find(prefix, offset)) != std::string::npos) {
         const size_t begin = offset + prefix.size();
@@ -1205,7 +1205,7 @@ static void add_lyric(MusicXmlLogger *logger, const XmlStreamReader *const xmlre
  */
 
 static void add_lyrics(MusicXmlLogger *logger, const XmlStreamReader *const xmlreader, ChordRest *cr,
-                       const muse::BTreeMap<int, Lyrics *> &numbrd_lyrics, const muse::BTreeSet<Lyrics *> &ext_lyrics,
+                       const loia::BTreeMap<int, Lyrics *> &numbrd_lyrics, const loia::BTreeSet<Lyrics *> &ext_lyrics,
                        MusicXmlLyricsExtend &extended_lyrics) {
     for (const auto &[lyric_no, lyric] : numbrd_lyrics) {
         add_lyric(logger, xmlreader, cr, lyric, lyric_no, extended_lyrics);
@@ -1215,7 +1215,7 @@ static void add_lyrics(MusicXmlLogger *logger, const XmlStreamReader *const xmlr
     }
 }
 
-static void add_grace_note_lyrics(const muse::BTreeMap<int, Lyrics *> &numbered_lyrics, muse::BTreeSet<Lyrics *> extended_lyrics,
+static void add_grace_note_lyrics(const loia::BTreeMap<int, Lyrics *> &numbered_lyrics, loia::BTreeSet<Lyrics *> extended_lyrics,
                                   std::vector<GraceNoteLyrics> &gn_lyrics) {
     for (const auto &[lyric_no, lyric] : numbered_lyrics) {
         if (lyric) {
@@ -1674,57 +1674,61 @@ static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr)
 
 static bool convert_articulation_to_sym_id(const String &mxml_name, SymId &id) {
     // map MusicXML notations name to MuseScore symbol
-    static const muse::HashMap<String, SymId> map{// ornaments
-                                                  {u"delayed-turn", SymId::ORNAMENT_TURN},
-                                                  {u"inverted-turn", SymId::ORNAMENT_TURN_INVERTED},
-                                                  {u"vertical-turn", SymId::ORNAMENT_TURN_UP},
-                                                  {u"inverted-vertical-turn", SymId::ORNAMENT_TURN_UP_S},
-                                                  {u"turn", SymId::ORNAMENT_TURN},
-                                                  {u"shake", SymId::ORNAMENT_TREMBLEMENT_COUPERIN},
-                                                  {u"schleifer", SymId::ORNAMENT_PRECOMP_SLIDE},
-                                                  {u"haydn", SymId::ORNAMENT_HAYDN},
-                                                  // articulations
-                                                  {u"accent", SymId::ARTIC_ACCENT_ABOVE},
-                                                  {u"strong-accent", SymId::ARTIC_MARCATO_ABOVE},
-                                                  {u"staccato", SymId::ARTIC_STACCATO_ABOVE},
-                                                  {u"tenuto", SymId::ARTIC_TENUTO_ABOVE},
-                                                  {u"detached-legato", SymId::ARTIC_TENUTO_STACCATO_ABOVE},
-                                                  {u"staccatissimo", SymId::ARTIC_STACCATISSIMO_ABOVE},
-                                                  {u"spiccato", SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE},
-                                                  {u"stress", SymId::ARTIC_STRESS_ABOVE},
-                                                  {u"unstress", SymId::ARTIC_UNSTRESS_ABOVE},
-                                                  {u"soft-accent", SymId::ARTIC_SOFT_ACCENT_ABOVE},
-                                                  // technical
-                                                  {u"up-bow", SymId::STRINGS_UP_BOW},
-                                                  {u"down-bow", SymId::STRINGS_DOWN_BOW},
-                                                  {u"open-string", SymId::BRASS_MUTE_OPEN},
-                                                  {u"thumb-position", SymId::STRINGS_THUMB_POSITION},
-                                                  {u"double-tongue", SymId::DOUBLE_TONGUE_ABOVE},
-                                                  {u"triple-tongue", SymId::TRIPLE_TONGUE_ABOVE},
-                                                  {u"stopped", SymId::BRASS_MUTE_CLOSED},
-                                                  {u"snap-pizzicato", SymId::PLUCKED_SNAP_PIZZICATO_ABOVE},
-                                                  {u"heel", SymId::KEYBOARD_PEDAL_HEEL1},
-                                                  {u"toe", SymId::KEYBOARD_PEDAL_TOE2},
-                                                  {u"fingernails", SymId::PLUCKED_WITH_FINGERNAILS},
-                                                  {u"brass-bend", SymId::BRASS_BEND},
-                                                  {u"flip", SymId::BRASS_FLIP},
-                                                  {u"smear", SymId::BRASS_SMEAR},
-                                                  {u"open", SymId::BRASS_MUTE_OPEN},
-                                                  {u"half-muted", SymId::BRASS_MUTE_HALF_CLOSED}, // ignoring the smufl attribute
-                                                  {u"golpe", SymId::GUITAR_GOLPE},
+    static const auto map = [] {
+        using Map = loia::HashMap<String, SymId>;
+        const Map::value_type entries[] = {// ornaments
+                                           {u"delayed-turn", SymId::ORNAMENT_TURN},
+                                           {u"inverted-turn", SymId::ORNAMENT_TURN_INVERTED},
+                                           {u"vertical-turn", SymId::ORNAMENT_TURN_UP},
+                                           {u"inverted-vertical-turn", SymId::ORNAMENT_TURN_UP_S},
+                                           {u"turn", SymId::ORNAMENT_TURN},
+                                           {u"shake", SymId::ORNAMENT_TREMBLEMENT_COUPERIN},
+                                           {u"schleifer", SymId::ORNAMENT_PRECOMP_SLIDE},
+                                           {u"haydn", SymId::ORNAMENT_HAYDN},
+                                           // articulations
+                                           {u"accent", SymId::ARTIC_ACCENT_ABOVE},
+                                           {u"strong-accent", SymId::ARTIC_MARCATO_ABOVE},
+                                           {u"staccato", SymId::ARTIC_STACCATO_ABOVE},
+                                           {u"tenuto", SymId::ARTIC_TENUTO_ABOVE},
+                                           {u"detached-legato", SymId::ARTIC_TENUTO_STACCATO_ABOVE},
+                                           {u"staccatissimo", SymId::ARTIC_STACCATISSIMO_ABOVE},
+                                           {u"spiccato", SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE},
+                                           {u"stress", SymId::ARTIC_STRESS_ABOVE},
+                                           {u"unstress", SymId::ARTIC_UNSTRESS_ABOVE},
+                                           {u"soft-accent", SymId::ARTIC_SOFT_ACCENT_ABOVE},
+                                           // technical
+                                           {u"up-bow", SymId::STRINGS_UP_BOW},
+                                           {u"down-bow", SymId::STRINGS_DOWN_BOW},
+                                           {u"open-string", SymId::BRASS_MUTE_OPEN},
+                                           {u"thumb-position", SymId::STRINGS_THUMB_POSITION},
+                                           {u"double-tongue", SymId::DOUBLE_TONGUE_ABOVE},
+                                           {u"triple-tongue", SymId::TRIPLE_TONGUE_ABOVE},
+                                           {u"stopped", SymId::BRASS_MUTE_CLOSED},
+                                           {u"snap-pizzicato", SymId::PLUCKED_SNAP_PIZZICATO_ABOVE},
+                                           {u"heel", SymId::KEYBOARD_PEDAL_HEEL1},
+                                           {u"toe", SymId::KEYBOARD_PEDAL_TOE2},
+                                           {u"fingernails", SymId::PLUCKED_WITH_FINGERNAILS},
+                                           {u"brass-bend", SymId::BRASS_BEND},
+                                           {u"flip", SymId::BRASS_FLIP},
+                                           {u"smear", SymId::BRASS_SMEAR},
+                                           {u"open", SymId::BRASS_MUTE_OPEN},
+                                           {u"half-muted", SymId::BRASS_MUTE_HALF_CLOSED}, // ignoring the smufl attribute
+                                           {u"golpe", SymId::GUITAR_GOLPE},
 
-                                                  {u"belltree", SymId::HANDBELLS_BELLTREE},
-                                                  {u"damp", SymId::HANDBELLS_DAMP3},
-                                                  {u"echo", SymId::HANDBELLS_ECHO1},
-                                                  {u"gyro", SymId::HANDBELLS_GYRO},
-                                                  {u"hand martellato", SymId::HANDBELLS_HAND_MARTELLATO},
-                                                  {u"mallet lift", SymId::HANDBELLS_MALLET_LFT},
-                                                  {u"mallet table", SymId::HANDBELLS_MALLET_BELL_ON_TABLE},
-                                                  {u"martellato", SymId::HANDBELLS_MARTELLATO},
-                                                  {u"martellato lift", SymId::HANDBELLS_MARTELLATO_LIFT},
-                                                  {u"muted martellato", SymId::HANDBELLS_MUTED_MARTELLATO},
-                                                  {u"pluck lift", SymId::HANDBELLS_PLUCK_LIFT},
-                                                  {u"swing", SymId::HANDBELLS_SWING}};
+                                           {u"belltree", SymId::HANDBELLS_BELLTREE},
+                                           {u"damp", SymId::HANDBELLS_DAMP3},
+                                           {u"echo", SymId::HANDBELLS_ECHO1},
+                                           {u"gyro", SymId::HANDBELLS_GYRO},
+                                           {u"hand martellato", SymId::HANDBELLS_HAND_MARTELLATO},
+                                           {u"mallet lift", SymId::HANDBELLS_MALLET_LFT},
+                                           {u"mallet table", SymId::HANDBELLS_MALLET_BELL_ON_TABLE},
+                                           {u"martellato", SymId::HANDBELLS_MARTELLATO},
+                                           {u"martellato lift", SymId::HANDBELLS_MARTELLATO_LIFT},
+                                           {u"muted martellato", SymId::HANDBELLS_MUTED_MARTELLATO},
+                                           {u"pluck lift", SymId::HANDBELLS_PLUCK_LIFT},
+                                           {u"swing", SymId::HANDBELLS_SWING}};
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {
@@ -1746,16 +1750,20 @@ static bool convert_articulation_to_sym_id(const String &mxml_name, SymId &id) {
 
 static SymId convert_fermata_to_sym_id(const String &mxml_name) {
     // map MusicXML fermata name to MuseScore symbol
-    static const muse::HashMap<String, SymId> map{
-        {u"normal", SymId::FERMATA_ABOVE},
-        {u"angled", SymId::FERMATA_SHORT_ABOVE},
-        {u"square", SymId::FERMATA_LONG_ABOVE},
-        {u"double-angled", SymId::FERMATA_VERY_SHORT_ABOVE},
-        {u"double-square", SymId::FERMATA_VERY_LONG_ABOVE},
-        {u"double-dot", SymId::FERMATA_LONG_HENZE_ABOVE},
-        {u"half-curve", SymId::FERMATA_SHORT_HENZE_ABOVE},
-        {u"curlew", SymId::CURLEW_SIGN},
-    };
+    static const auto map = [] {
+        using Map = loia::HashMap<String, SymId>;
+        const Map::value_type entries[] = {
+            {u"normal", SymId::FERMATA_ABOVE},
+            {u"angled", SymId::FERMATA_SHORT_ABOVE},
+            {u"square", SymId::FERMATA_LONG_ABOVE},
+            {u"double-angled", SymId::FERMATA_VERY_SHORT_ABOVE},
+            {u"double-square", SymId::FERMATA_VERY_LONG_ABOVE},
+            {u"double-dot", SymId::FERMATA_LONG_HENZE_ABOVE},
+            {u"half-curve", SymId::FERMATA_SHORT_HENZE_ABOVE},
+            {u"curlew", SymId::CURLEW_SIGN},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {
@@ -1775,24 +1783,28 @@ static SymId convert_fermata_to_sym_id(const String &mxml_name) {
 
 static NoteHeadGroup convert_notehead(String mxml_name) {
     // map MusicXML notehead name to a MuseScore headgroup
-    static const muse::HashMap<String, NoteHeadGroup> map{{u"slash", NoteHeadGroup::HEAD_SLASH},
-                                                          {u"triangle", NoteHeadGroup::HEAD_TRIANGLE_UP},
-                                                          {u"diamond", NoteHeadGroup::HEAD_DIAMOND},
-                                                          {u"cross", NoteHeadGroup::HEAD_PLUS},
-                                                          {u"x", NoteHeadGroup::HEAD_CROSS},
-                                                          {u"circle-x", NoteHeadGroup::HEAD_XCIRCLE},
-                                                          {u"inverted triangle", NoteHeadGroup::HEAD_TRIANGLE_DOWN},
-                                                          {u"slashed", NoteHeadGroup::HEAD_SLASHED1},
-                                                          {u"back slashed", NoteHeadGroup::HEAD_SLASHED2},
-                                                          {u"normal", NoteHeadGroup::HEAD_NORMAL},
-                                                          {u"do", NoteHeadGroup::HEAD_DO},
-                                                          {u"re", NoteHeadGroup::HEAD_RE},
-                                                          {u"mi", NoteHeadGroup::HEAD_MI},
-                                                          {u"fa", NoteHeadGroup::HEAD_FA},
-                                                          {u"fa up", NoteHeadGroup::HEAD_FA},
-                                                          {u"so", NoteHeadGroup::HEAD_SOL},
-                                                          {u"la", NoteHeadGroup::HEAD_LA},
-                                                          {u"ti", NoteHeadGroup::HEAD_TI}};
+    static const auto map = [] {
+        using Map = loia::HashMap<String, NoteHeadGroup>;
+        const Map::value_type entries[] = {{u"slash", NoteHeadGroup::HEAD_SLASH},
+                                           {u"triangle", NoteHeadGroup::HEAD_TRIANGLE_UP},
+                                           {u"diamond", NoteHeadGroup::HEAD_DIAMOND},
+                                           {u"cross", NoteHeadGroup::HEAD_PLUS},
+                                           {u"x", NoteHeadGroup::HEAD_CROSS},
+                                           {u"circle-x", NoteHeadGroup::HEAD_XCIRCLE},
+                                           {u"inverted triangle", NoteHeadGroup::HEAD_TRIANGLE_DOWN},
+                                           {u"slashed", NoteHeadGroup::HEAD_SLASHED1},
+                                           {u"back slashed", NoteHeadGroup::HEAD_SLASHED2},
+                                           {u"normal", NoteHeadGroup::HEAD_NORMAL},
+                                           {u"do", NoteHeadGroup::HEAD_DO},
+                                           {u"re", NoteHeadGroup::HEAD_RE},
+                                           {u"mi", NoteHeadGroup::HEAD_MI},
+                                           {u"fa", NoteHeadGroup::HEAD_FA},
+                                           {u"fa up", NoteHeadGroup::HEAD_FA},
+                                           {u"so", NoteHeadGroup::HEAD_SOL},
+                                           {u"la", NoteHeadGroup::HEAD_LA},
+                                           {u"ti", NoteHeadGroup::HEAD_TI}};
+        return Map::from_span(entries);
+    }();
 
     auto it = map.find(mxml_name);
     if (it != map.end()) {
@@ -2740,8 +2752,8 @@ static void handle_beam_and_stem_dir(ChordRest *cr, const BeamMode bm, const Dir
  */
 
 static void mark_user_accidentals(const staff_idx_t first_staff, const size_t staves, const Key key, const Measure *measure,
-                                  const muse::HashMap<Note *, int> &alter_map) {
-    muse::HashMap<int, bool> acc_tmp;
+                                  const loia::HashMap<Note *, int> &alter_map) {
+    loia::HashMap<int, bool> acc_tmp;
 
     AccidentalState curr_acc;
     curr_acc.init(key);
@@ -2773,9 +2785,9 @@ static void mark_user_accidentals(const staff_idx_t first_staff, const size_t st
                                nt->accidental()->accidental_type() < AccidentalType::END) {
                         // microtonal accidental
                         nt->accidental()->set_role(AccidentalRole::USER);
-                        acc_tmp.insert({ln, false});
+                        acc_tmp.emplace(ln, false);
                     } else {
-                        acc_tmp.insert({ln, true});
+                        acc_tmp.emplace(ln, true);
                     }
                 }
             }
@@ -2968,7 +2980,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
     String tempo_string; // helper for Dorico imports
 
     // collect candidates for courtesy accidentals to work out at measure end
-    muse::HashMap<Note *, int> alter_map;
+    loia::HashMap<Note *, int> alter_map;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "attributes") {
@@ -3026,7 +3038,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
                 prev_chord = n->chord(); // remember last non-grace chord
             }
             if (n && n->accidental() && n->accidental()->accidental_type() != AccidentalType::NONE) {
-                alter_map.insert({n, alt});
+                alter_map.emplace(n, alt);
             }
             if (missing_prev.is_valid()) {
                 m_time += missing_prev;
@@ -4395,22 +4407,24 @@ void MusicXmlParserDirection::other_direction() {
     } else {
         // TODO: Multiple sets of maps for exporters other than Dolet 6/Sibelius
         // TODO: Add more symbols from Sibelius
-        muse::HashMap<String, String> other_direction_strings;
+        loia::HashMap<String, String> other_direction_strings;
         if (pass1_.dolet()) {
-            other_direction_strings = {
-                {String(u"To Coda"), String(u"To Coda")},
-                {String(u"Segno"), String(u"<sym>segno</sym>")},
-                {String(u"CODA"), String(u"CODA")},
-            };
+            other_direction_strings.emplace(u"To Coda", u"To Coda");
+            other_direction_strings.emplace(u"Segno", u"<sym>segno</sym>");
+            other_direction_strings.emplace(u"CODA", u"CODA");
         }
-        static const muse::HashMap<String, SymId> other_direction_syms = {{String(u"Rhythm dot"), SymId::AUGMENTATION_DOT},
-                                                                          {String(u"Whole rest"), SymId::REST_WHOLE},
-                                                                          {String(u"l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
-                                                                          {String(u"8vb"), SymId::OTTAVA_BASSA_VB},
-                                                                          {String(u"Treble clef"), SymId::G_CLEF},
-                                                                          {String(u"Bass clef"), SymId::F_CLEF},
-                                                                          {String(u"Caesura"), SymId::CAESURA},
-                                                                          {String(u"Thick caesura"), SymId::CAESURA_THICK}};
+        static const auto other_direction_syms = [] {
+            using Map = loia::HashMap<String, SymId>;
+            const Map::value_type entries[] = {{String(u"Rhythm dot"), SymId::AUGMENTATION_DOT},
+                                               {String(u"Whole rest"), SymId::REST_WHOLE},
+                                               {String(u"l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
+                                               {String(u"8vb"), SymId::OTTAVA_BASSA_VB},
+                                               {String(u"Treble clef"), SymId::G_CLEF},
+                                               {String(u"Bass clef"), SymId::F_CLEF},
+                                               {String(u"Caesura"), SymId::CAESURA},
+                                               {String(u"Thick caesura"), SymId::CAESURA_THICK}};
+            return Map::from_span(entries);
+        }();
         String t = e_.read_text();
         String val = muse::value(other_direction_strings, t);
         if (!val.empty()) {
@@ -4723,9 +4737,12 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     String simplified_text = MScoreTextToMusicXml::to_plain_text(text).simplified();
     // Correct finale's incorrect dynamic export
     if (pass1_.exporter_software() == MusicXmlExporterSoftware::FINALE) {
-        static const muse::HashMap<String, String> finale_dynamic_subs = {{u"π", u"pp"},  {u"P", u"mp"},  {u"F", u"mf"},
-                                                                          {u"ƒ", u"ff"},  {u"Ï", u"fff"}, {u"S", u"sf"},
-                                                                          {u"ß", u"sfz"}, {u"Z", u"fz"},  {u"Í", u"fp"}};
+        static const auto finale_dynamic_subs = [] {
+            using Map = loia::HashMap<String, String>;
+            const Map::value_type entries[] = {{u"π", u"pp"}, {u"P", u"mp"},  {u"F", u"mf"}, {u"ƒ", u"ff"}, {u"Ï", u"fff"},
+                                               {u"S", u"sf"}, {u"ß", u"sfz"}, {u"Z", u"fz"}, {u"Í", u"fp"}};
+            return Map::from_span(entries);
+        }();
         if (const auto it = finale_dynamic_subs.find(simplified_text); it != finale_dynamic_subs.end()) {
             simplified_text = it->second;
         }
@@ -4918,7 +4935,7 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
                             return;
                         }
                     } else {
-                        segnos.insert(std::pair<int, Marker *>(tick.ticks(), to_marker(tb)));
+                        segnos.emplace(tick.ticks(), to_marker(tb));
                     }
                 } else {
                     if (repeat == u"coda" || repeat == u"toCoda") {
@@ -5107,7 +5124,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
     }
 
     if (insert) {
-        harmony_map.insert(std::pair<int, HarmonyDesc>(ticks, new_harmony_desc));
+        harmony_map.emplace(ticks, new_harmony_desc);
     }
     words_text_.clear();
 }
@@ -6877,7 +6894,7 @@ static void set_note_head(Note *note, const String &notehead_filled) {
  Calculate the beam mode based on the collected beamTypes.
  */
 
-static BeamMode compute_beam_mode(const muse::HashMap<int, String> &beam_types) {
+static BeamMode compute_beam_mode(const loia::HashMap<int, String> &beam_types) {
     // Start with uniquely-handled beam modes
     if (muse::value(beam_types, 1) == u"continue" && muse::value(beam_types, 2) == u"begin") {
         return BeamMode::BEGIN16;
@@ -7199,7 +7216,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
     bool print_lyric = (print_object && e_.ascii_attribute("print-lyric") != "no") || e_.ascii_attribute("print-lyric") == "yes";
     bool is_single_drumset = false;
     BeamMode bm;
-    muse::HashMap<int, String> beam_types;
+    loia::HashMap<int, String> beam_types;
     String beam_fan;
     String instrument_id;
     String tie_type;
@@ -7318,7 +7335,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
     // Define currBeam based on currentVoice to handle multi-voice beaming (and instantiate if not already)
     if (!muse::contains(curr_beams, current_voice)) {
-        curr_beams.insert({current_voice, (Beam *) nullptr});
+        curr_beams.emplace(current_voice, (Beam *) nullptr);
     }
     Beam *&curr_beam = curr_beams[current_voice];
 
@@ -7903,8 +7920,8 @@ FretDiagram *MusicXmlParserPass2::frame() {
     color_item(fd, Color::from_string(e_.ascii_attribute("color").ascii()));
 
     // Format: fret: string
-    muse::BTreeMap<int, int> b_starts;
-    muse::BTreeMap<int, int> b_ends;
+    loia::BTreeMap<int, int> b_starts;
+    loia::BTreeMap<int, int> b_ends;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "first-fret") {
@@ -8233,7 +8250,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
 
     if (insert) {
         // No harmony at this tick, add to the map
-        harmony_map.insert(std::pair<int, HarmonyDesc>((s_time + offset).ticks(), new_harmony_desc));
+        harmony_map.emplace((s_time + offset).ticks(), new_harmony_desc);
     }
 }
 
@@ -8246,12 +8263,12 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
  Collects beamTypes, used in computeBeamMode.
  */
 
-void MusicXmlParserPass2::beam(muse::HashMap<int, String> &beam_types) {
+void MusicXmlParserPass2::beam(loia::HashMap<int, String> &beam_types) {
     bool has_beam_no;
     int beam_no = e_.ascii_attribute("number").to_int(&has_beam_no);
     String s = e_.read_text();
 
-    beam_types.insert({has_beam_no ? beam_no : 1, s});
+    beam_types.emplace(has_beam_no ? beam_no : 1, s);
 }
 
 //---------------------------------------------------------
@@ -9155,7 +9172,7 @@ static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, 
     if (cr->is_rest() && !arpeggio_type.empty()) {
         // If the arpeggio is attached to a rest, store to add to the next available chord
         DelayedArpeggio delayed_arp(arpeggio_type, arpeggio_no);
-        delayed_arps.insert(std::pair<int, DelayedArpeggio>(cr->tick().ticks(), delayed_arp));
+        delayed_arps.emplace(cr->tick().ticks(), delayed_arp);
     } else {
         // Retrieve stored arpeggio to add to this chord
         DelayedArpeggio delayed_arp = muse::value(delayed_arps, cr->tick().ticks(), DelayedArpeggio(u"", 0));
@@ -9201,7 +9218,7 @@ static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, 
                 cr->add(arpeggio);
 
                 MusicXmlArpeggioDesc arp_desc(arpeggio, arpeggio_no);
-                arp_map.insert(std::pair<int, MusicXmlArpeggioDesc>(cr->tick().ticks(), arp_desc));
+                arp_map.emplace(cr->tick().ticks(), arp_desc);
             }
         }
     }

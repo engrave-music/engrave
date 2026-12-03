@@ -25,10 +25,11 @@
 #include <cmath>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "engraving/dom/sig.h"
-#include "global/btree.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
 #include "importmidi_operations.h"
@@ -168,7 +169,7 @@ void remove_empty_tuplets(MTrack &track) {
     }
 }
 
-int average_pitch(const muse::BTreeMap<ReducedFraction, MidiEventId> &tuplet_chords, const MidiTimeline<MidiChord> &chords) {
+int average_pitch(const loia::BTreeMap<ReducedFraction, MidiEventId> &tuplet_chords, const MidiTimeline<MidiChord> &chords) {
     if (tuplet_chords.empty()) {
         return -1;
     }
@@ -295,8 +296,8 @@ MidiEventId find_tuplet_containing_time(int voice, const ReducedFraction &time, 
     return tuplets.front();
 }
 
-muse::HashSet<MidiEventId> find_tuplet_chords(const std::vector<TupletInfo> &tuplets) {
-    muse::HashSet<MidiEventId> tuplet_chords;
+loia::HashSet<MidiEventId> find_tuplet_chords(const std::vector<TupletInfo> &tuplets) {
+    loia::HashSet<MidiEventId> tuplet_chords;
     for (const auto &tuplet_info : tuplets) {
         for (const auto &tuplet_chord : tuplet_info.chords) {
             tuplet_chords.insert(tuplet_chord.second);
@@ -455,7 +456,7 @@ void add_chords_between_tuplet_notes(std::vector<TupletInfo> &tuplets, std::vect
                     regular_error += Quantize::find_off_time_quant_error(on_time, off_time, basic_quant);
                 }
                 if (tuplet_error < regular_error) {
-                    tuplet.chords.insert({on_time, chord_id});
+                    tuplet.chords.emplace(on_time, chord_id);
                     it = non_tuplets.erase(it);
                     continue;
                 }
@@ -471,7 +472,7 @@ bool do_tuplets_have_common_chords(const std::vector<TupletInfo> &tuplets) {
     if (tuplets.empty()) {
         return false;
     }
-    muse::HashSet<MidiEventId> chords_i;
+    loia::HashSet<MidiEventId> chords_i;
     for (const auto &tuplet : tuplets) {
         for (const auto &chord : tuplet.chords) {
             if (chords_i.find(chord.second) != chords_i.end()) {
@@ -548,10 +549,10 @@ bool check_for_dangling_tuplets(const MidiTimeline<MidiChord> &chords, const Mid
 // check tuplet events for uniqueness
 
 bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
-    muse::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    loia::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : tuplet_events.entries()) {
         const auto &t = entry.event;
-        const auto result = referenced_tuplets.insert({t.on_time, t.voice});
+        const auto result = referenced_tuplets.emplace(t.on_time, t.voice);
 
         if (!result.second) {
             LOGD() << "Not unique tuplets in tupletEvents";
@@ -564,17 +565,17 @@ bool check_are_tuplets_unique(const MidiTimeline<TupletData> &tuplet_events) {
 // check is referenced tuplet count equal to tuplet event count
 
 bool check_for_equal_tuplet_count(const MidiTimeline<MidiChord> &chords, const MidiTimeline<TupletData> &tuplet_events) {
-    muse::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
+    loia::BTreeSet<loia::Pair<ReducedFraction, int>> referenced_tuplets; // <onTime, voice>
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
         if (c.is_in_tuplet) {
             const auto &tuplet = tuplet_events.event(c.tuplet);
-            referenced_tuplets.insert({tuplet.on_time, tuplet.voice});
+            referenced_tuplets.emplace(tuplet.on_time, tuplet.voice);
         }
         for (const auto &note : c.notes) {
             if (note.is_in_tuplet) {
                 const auto &tuplet = tuplet_events.event(note.tuplet);
-                referenced_tuplets.insert({tuplet.on_time, tuplet.voice});
+                referenced_tuplets.emplace(tuplet.on_time, tuplet.voice);
             }
         }
     }
@@ -633,7 +634,7 @@ bool are_tuplet_references_valid(const MidiTimeline<MidiChord> &chords, const Mi
 }
 
 bool are_tuplet_non_tuplet_chords_distinct(const std::vector<TupletInfo> &tuplets, const std::vector<MidiEventId> &non_tuplets) {
-    muse::HashSet<MidiEventId> chords;
+    loia::HashSet<MidiEventId> chords;
     for (const TupletInfo &tuplet : tuplets) {
         for (const auto &chord : tuplet.chords) {
             chords.insert(chord.second);
@@ -705,9 +706,9 @@ bool are_tuplet_ranges_ok(const MidiTimeline<MidiChord> &chords, const MidiTimel
 }
 
 bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets) {
-    muse::BTreeSet<loia::Pair<ReducedFraction, int>> tuplets_set; // <on time, voice>
+    loia::BTreeSet<loia::Pair<ReducedFraction, int>> tuplets_set; // <on time, voice>
     for (const auto entry : tuplets.entries()) {
-        const auto result = tuplets_set.insert({entry.tick, entry.event.voice});
+        const auto result = tuplets_set.emplace(entry.tick, entry.event.voice);
         const bool is_already_in_set = !result.second;
         if (is_already_in_set) {
             return false;

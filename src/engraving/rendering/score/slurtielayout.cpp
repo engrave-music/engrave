@@ -21,6 +21,8 @@
  */
 #include "slurtielayout.h"
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/small_vec.h>
 
 #include "chordlayout.h"
@@ -48,8 +50,6 @@
 #include "editing/editchord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
-#include "global/btree.h"
-#include "global/flatset.h"
 #include "global/stringutils.h"
 #include "log.h"
 #include "stemlayout.h"
@@ -168,7 +168,11 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         if (first_cr && first_cr->is_chord() && same_staff) {
             Chord *chord = to_chord(first_cr);
             Shape chord_shape = chord->shape();
-            chord_shape.remove_types({ElementType::ACCIDENTAL});
+            static const auto ignored_types = [] {
+                constexpr ElementType entries[] = {ElementType::ACCIDENTAL};
+                return loia::FlatSet<ElementType>::from_span(entries);
+            }();
+            chord_shape.remove_types(ignored_types);
             y = item->up() ? chord_shape.top() : chord_shape.bottom();
             bool is_above_stem = chord->stem() && chord->up() == item->up();
             if (!is_above_stem) {
@@ -258,7 +262,11 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         } else if (last_cr && last_cr->is_chord() && same_staff) {
             Chord *chord = to_chord(last_cr);
             Shape chord_shape = chord->shape();
-            chord_shape.remove_types({ElementType::ACCIDENTAL});
+            static const auto ignored_types = [] {
+                constexpr ElementType entries[] = {ElementType::ACCIDENTAL};
+                return loia::FlatSet<ElementType>::from_span(entries);
+            }();
+            chord_shape.remove_types(ignored_types);
             y = item->up() ? chord_shape.top() : chord_shape.bottom();
             bool is_above_stem = chord->stem() && chord->up() == item->up();
             if (!is_above_stem) {
@@ -2086,7 +2094,7 @@ void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
     // Ties drawn by MuseScore can start at differing points
     // SMuFL symbols will also start at the same point because they are of fixed length
     double chord_lv_end_point = -DBL_MAX;
-    muse::BTreeMap<LaissezVibSegment *, SlurTiePos> lv_segments_with_positions;
+    loia::BTreeMap<LaissezVibSegment *, SlurTiePos> lv_segments_with_positions;
     const bool smufl_layout = ctx.conf().style_b(Sid::LAISSEZ_VIB_USE_SMUFL_SYM);
 
     for (const Note *note : chord->notes()) {
@@ -2267,8 +2275,11 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
         return !start && is_outer_tie_of_chord && acc_is_inward_of_tie;
     };
 
-    static const muse::FlatSet<ElementType> ignored_types = {ElementType::HOOK,   ElementType::STEM_SLASH, ElementType::LEDGER_LINE,
-                                                             ElementType::LYRICS, ElementType::HARMONY,    ElementType::FRET_DIAGRAM};
+    static const auto ignored_types = [] {
+        constexpr ElementType entries[] = {ElementType::HOOK,   ElementType::STEM_SLASH, ElementType::LEDGER_LINE,
+                                           ElementType::LYRICS, ElementType::HARMONY,    ElementType::FRET_DIAGRAM};
+        return loia::FlatSet<ElementType>::from_span(entries);
+    }();
     shape.remove_if([&](ShapeElement &s) {
         bool remove = !s.item() || s.item() == note || muse::contains(ignored_types, s.item()->type()) ||
                       (s.item()->is_note_dot() && ignore_dot) ||

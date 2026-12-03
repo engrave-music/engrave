@@ -23,10 +23,10 @@
 
 #include <cfloat>
 
+#include <loia/flat_set.h>
 #include <loia/limits.h>
 
 #include "dom/engravingitem.h"
-#include "global/flatset.h"
 #include "log.h"
 
 using namespace mu;
@@ -538,7 +538,7 @@ void Shape::remove_invisibles() {
     muse::remove_if(elements_, [](ShapeElement &shape_element) { return !shape_element.item() || !shape_element.item()->visible(); });
 }
 
-void Shape::remove_types(const muse::FlatSet<ElementType> &types) {
+void Shape::remove_types(const loia::FlatSet<ElementType> &types) {
     muse::remove_if(elements_, [&types](ShapeElement &shape_element) {
         return shape_element.item() && muse::contains(types, shape_element.item()->type());
     });

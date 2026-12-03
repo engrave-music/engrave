@@ -23,6 +23,9 @@
 
 #include <algorithm>
 
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "dom/barline.h"
 #include "dom/factory.h"
 #include "dom/layoutbreak.h"
@@ -37,8 +40,6 @@
 #include "dom/staff.h"
 #include "editing/editmeasures.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "layoutdatastore.h"
 #include "log.h"
 #include "measurelayout.h"
@@ -47,43 +48,52 @@
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-static const muse::HashSet<ElementType> break_types{
-    ElementType::TEMPO_TEXT,
-    ElementType::REHEARSAL_MARK,
-    ElementType::HARMONY,
-    ElementType::STAFF_TEXT,
-    ElementType::EXPRESSION,
-    ElementType::DYNAMIC,
-    ElementType::SYSTEM_TEXT,
-    ElementType::TRIPLET_FEEL,
-    ElementType::PLAYTECH_ANNOTATION,
-    ElementType::CAPO,
-    ElementType::INSTRUMENT_CHANGE,
-    ElementType::STRING_TUNINGS,
-    ElementType::SYMBOL,
-    ElementType::FRET_DIAGRAM,
-    ElementType::HARP_DIAGRAM,
-    ElementType::PLAY_COUNT_TEXT,
-    ElementType::FERMATA,
-};
+static const auto break_types = [] {
+    constexpr ElementType entries[] = {
+        ElementType::TEMPO_TEXT,
+        ElementType::REHEARSAL_MARK,
+        ElementType::HARMONY,
+        ElementType::STAFF_TEXT,
+        ElementType::EXPRESSION,
+        ElementType::DYNAMIC,
+        ElementType::SYSTEM_TEXT,
+        ElementType::TRIPLET_FEEL,
+        ElementType::PLAYTECH_ANNOTATION,
+        ElementType::CAPO,
+        ElementType::INSTRUMENT_CHANGE,
+        ElementType::STRING_TUNINGS,
+        ElementType::SYMBOL,
+        ElementType::FRET_DIAGRAM,
+        ElementType::HARP_DIAGRAM,
+        ElementType::PLAY_COUNT_TEXT,
+        ElementType::FERMATA,
+    };
+    return loia::HashSet<ElementType>::from_span(entries);
+}();
 
-static const muse::HashSet<ElementType> always_break_types{ElementType::TEMPO_TEXT, ElementType::REHEARSAL_MARK};
+static const auto always_break_types = [] {
+    constexpr ElementType entries[] = {ElementType::TEMPO_TEXT, ElementType::REHEARSAL_MARK};
+    return loia::HashSet<ElementType>::from_span(entries);
+}();
 
-static const muse::HashSet<ElementType> conditional_break_types{
-    ElementType::HARMONY,
-    ElementType::STAFF_TEXT,
-    ElementType::EXPRESSION,
-    ElementType::DYNAMIC,
-    ElementType::SYSTEM_TEXT,
-    ElementType::TRIPLET_FEEL,
-    ElementType::PLAYTECH_ANNOTATION,
-    ElementType::CAPO,
-    ElementType::INSTRUMENT_CHANGE,
-    ElementType::STRING_TUNINGS,
-    ElementType::SYMBOL,
-    ElementType::FRET_DIAGRAM,
-    ElementType::HARP_DIAGRAM,
-};
+static const auto conditional_break_types = [] {
+    constexpr ElementType entries[] = {
+        ElementType::HARMONY,
+        ElementType::STAFF_TEXT,
+        ElementType::EXPRESSION,
+        ElementType::DYNAMIC,
+        ElementType::SYSTEM_TEXT,
+        ElementType::TRIPLET_FEEL,
+        ElementType::PLAYTECH_ANNOTATION,
+        ElementType::CAPO,
+        ElementType::INSTRUMENT_CHANGE,
+        ElementType::STRING_TUNINGS,
+        ElementType::SYMBOL,
+        ElementType::FRET_DIAGRAM,
+        ElementType::HARP_DIAGRAM,
+    };
+    return loia::HashSet<ElementType>::from_span(entries);
+}();
 
 // MMR measures are display overlays. Authored items stay on real measures;
 // visible overlays own copies with no source identity or semantic registration.
@@ -549,11 +559,14 @@ bool MMRestLayout::break_multi_measure_rest(const LayoutContext &ctx, Measure *m
         return true;
     }
 
-    static const muse::FlatSet<ElementType> break_spanner_types{
-        ElementType::VOLTA,
-        ElementType::GRADUAL_TEMPO_CHANGE,
-        ElementType::TEXTLINE,
-    };
+    static const auto break_spanner_types = [] {
+        constexpr ElementType entries[] = {
+            ElementType::VOLTA,
+            ElementType::GRADUAL_TEMPO_CHANGE,
+            ElementType::TEXTLINE,
+        };
+        return loia::FlatSet<ElementType>::from_span(entries);
+    }();
     // Break for spanners/textLines in this measure
     auto sl = ctx.dom().spanner_map().find_overlapping(m->tick().ticks(), m->end_tick().ticks());
     for (auto i : sl) {

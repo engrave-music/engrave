@@ -23,9 +23,10 @@
 #ifndef MU_ENGRAVING_ARTICULATION_H
 #define MU_ENGRAVING_ARTICULATION_H
 
+#include <loia/flat_set.h>
+
 #include "chordrest.h"
 #include "engravingitem.h"
-#include "global/flatset.h"
 
 namespace mu::engraving {
 struct Factory;
@@ -81,11 +82,11 @@ constexpr bool operator&(ArticulationShowIn a1, ArticulationShowIn a2) {
 
 enum class ArticulationsUpdateMode : unsigned char { INSERT, REMOVE };
 
-muse::FlatSet<SymId> update_articulations(const muse::FlatSet<SymId> &articulation_symbol_ids, SymId articulation_symbol_id,
+loia::FlatSet<SymId> update_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids, SymId articulation_symbol_id,
                                           ArticulationsUpdateMode update_mode = ArticulationsUpdateMode::INSERT);
-muse::FlatSet<SymId> split_articulations(const muse::FlatSet<SymId> &articulation_symbol_ids);
-muse::FlatSet<SymId> join_articulations(const muse::FlatSet<SymId> &articulation_symbol_ids);
-muse::FlatSet<SymId> flip_articulations(const muse::FlatSet<SymId> &articulation_symbol_ids, PlacementV placement);
+loia::FlatSet<SymId> split_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids);
+loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids);
+loia::FlatSet<SymId> flip_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids, PlacementV placement);
 
 //---------------------------------------------------------
 //   @@ Articulation

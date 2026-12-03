@@ -30,6 +30,8 @@
 #include <cstdint>
 #include <memory>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 
@@ -41,8 +43,6 @@
 #include "../style/style.h"
 #include "../types/constants.h"
 #include "chordlist.h"
-#include "global/btree.h"
-#include "global/flatset.h"
 #include "global/types/ret.h"
 #include "mscore.h"
 #include "normalization/normalize.h"
@@ -284,10 +284,10 @@ public:
     GuitarBend *add_guitar_bend(GuitarBendType type, Note *note, Note *end_note = nullptr);
 
     Segment *set_note_rest_at(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
-                              bool force_accidental = false, const muse::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false,
+                              bool force_accidental = false, const loia::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false,
                               EngravingItem **last_entered = nullptr);
     Segment *set_note_rest(Segment *, track_idx_t track, NoteVal nval, Fraction, DirectionV stem_direction = DirectionV::AUTO,
-                           bool force_accidental = false, const muse::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false);
+                           bool force_accidental = false, const loia::FlatSet<SymId> &articulation_ids = {}, bool rhythmic = false);
     void change_c_rlen(ChordRest *cr, const TDuration &);
     void change_c_rlen(ChordRest *cr, const Fraction &, bool fill_with_rest = true);
 
@@ -342,7 +342,7 @@ public:
     bool has_shared_parts() const;
 
     using StaffAccepted = loia::Optional<loia::FnRef<bool(const Staff &)>>;
-    muse::FlatSet<staff_idx_t> staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
+    loia::FlatSet<staff_idx_t> staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
                                                         StaffAccepted staff_accepted = loia::nullopt) const;
 
     void append_part(const InstrumentTemplate *);
@@ -571,11 +571,11 @@ public:
 
     void set_master_score(MasterScore *s) { master_score_ = s; }
 
-    const muse::BTreeMap<String, String> &meta_tags() const { return meta_tags_; }
+    const loia::BTreeMap<String, String> &meta_tags() const { return meta_tags_; }
 
-    muse::BTreeMap<String, String> &meta_tags() { return meta_tags_; }
+    loia::BTreeMap<String, String> &meta_tags() { return meta_tags_; }
 
-    void set_meta_tags(const muse::BTreeMap<String, String> &t) { meta_tags_ = t; }
+    void set_meta_tags(const loia::BTreeMap<String, String> &t) { meta_tags_ = t; }
 
     String meta_tag(const String &tag) const;
     void set_meta_tag(const String &tag, const String &val);
@@ -806,7 +806,7 @@ private:
     //
 
     // Authored entries never participate in layout; systems own generated clones.
-    muse::BTreeMap<size_t, std::array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
+    loia::BTreeMap<size_t, std::array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
 
     MStyle style_;
     ChordList chord_list_;
@@ -826,7 +826,7 @@ private:
 
     bool is_open_ = false;
 
-    muse::BTreeMap<String, String> meta_tags_;
+    loia::BTreeMap<String, String> meta_tags_;
 
     DummyParent *dummy_ = nullptr;
     LayoutOptions layout_options_;

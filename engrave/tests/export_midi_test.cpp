@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -27,8 +29,6 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/tempotimeline.h"
 #include "engraving/playback/flatplaybackscore.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "importexport/midi/internal/midiimport/importmidi_chord.h"
 #include "importexport/midi/internal/midiimport/importmidi_inner.h"
@@ -80,7 +80,7 @@ struct NoteSpan {
 
 std::vector<NoteSpan> collect_note_spans(const MidiTrack &track) {
     std::vector<NoteSpan> spans;
-    muse::BTreeMap<loia::Pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
+    loia::BTreeMap<loia::Pair<uint8_t, uint8_t>, std::pair<int, uint8_t>> active;
     for (const auto &[tick, ev] : track.events()) {
         if (ev.type() == ME_NOTEON && ev.velo() > 0) {
             const auto key = loia::Pair<uint8_t, uint8_t>{ev.channel(), ev.pitch()};
@@ -452,8 +452,8 @@ TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
     const MidiFile mf = parse_smf(*exported);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
-    muse::BTreeSet<uint8_t> note_channels;
-    muse::BTreeMap<uint8_t, std::vector<int>> cc11_values;
+    loia::BTreeSet<uint8_t> note_channels;
+    loia::BTreeMap<uint8_t, std::vector<int>> cc11_values;
     for (const auto &[tick, ev] : mf.tracks()[0].events()) {
         if (ev.type() == ME_NOTEON && ev.velo() > 0) {
             note_channels.insert(ev.channel());
@@ -684,9 +684,9 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
 
 namespace mu::iex::midi::MidiTuplet {
 void set_voices_from_prev_bars(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
-                               muse::BTreeSet<int> &pending_tuplets, const muse::HashSet<MidiEventId> &pending_non_tuplets,
-                               muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
-                               muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
+                               loia::BTreeSet<int> &pending_tuplets, const loia::HashSet<MidiEventId> &pending_non_tuplets,
+                               loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
+                               loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
                                MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 } // namespace mu::iex::midi::MidiTuplet
 
@@ -731,10 +731,11 @@ TEST(MidiTupletVoice, SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     tuplet2.chords.insert({chords.tick(t2_id), t2_id});
 
     std::vector<MidiTuplet::TupletInfo> tuplets = {tuplet1, tuplet2};
-    muse::BTreeSet<int> pending_tuplets = {1, 2};
-    muse::HashSet<mu::iex::midi::MidiEventId> pending_non_tuplets;
-    muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
-    muse::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
+    const int pending_ids[] = {1, 2};
+    auto pending_tuplets = loia::BTreeSet<int>::from_span(pending_ids);
+    loia::HashSet<mu::iex::midi::MidiEventId> pending_non_tuplets;
+    loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
+    loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
 
     // Place the unresolved connected entry (tuplet 2, tied to tuplet 1's chord) BEFORE
     // tuplet 1 (voice 1 from previous bar) so a second pass is required to propagate voice 1.

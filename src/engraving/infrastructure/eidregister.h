@@ -27,11 +27,11 @@
 #include <utility>
 #include <vector>
 
+#include <loia/hash_map.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
 #include "eid.h"
-#include "global/hashmap.h"
 #include "sourcehandle.h"
 
 namespace mu::engraving {
@@ -134,7 +134,7 @@ private:
     uint64_t document_ = 0;
     loia::Vec<Slot> slots_;
     uint32_t free_slot_ = 0;
-    muse::HashMap<EID, SourceHandle> eid_to_handle_;
+    loia::HashMap<EID, SourceHandle> eid_to_handle_;
     bool membership_ready_ = false;
     bool tracking_ = false;
     std::vector<TouchedSlot> touched_;

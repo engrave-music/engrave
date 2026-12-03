@@ -9,12 +9,13 @@
 #include <utility>
 #include <vector>
 
+#include <loia/hash_map.h>
+
 #include "dom/dummyparent.h"
 #include "dom/factory.h"
 #include "dom/masterscore.h"
 #include "dom/page.h"
 #include "dom/system.h"
-#include "global/hashmap.h"
 #include "global/slab_pool.h"
 #include "infrastructure/domchildren.h"
 #include "rendering/score/layoutdatadispatch.h"
@@ -37,7 +38,7 @@ bool contains_retired(std::span<const EngravingItem *const> targets, const Engra
     return std::binary_search(targets.begin(), targets.end(), item, std::less<>{});
 }
 
-void collect_owned_subtree(const EngravingItem &item, std::vector<const EngravingItem *> &out, muse::HashSet<const EngravingItem *> &seen) {
+void collect_owned_subtree(const EngravingItem &item, std::vector<const EngravingItem *> &out, loia::HashSet<const EngravingItem *> &seen) {
     if (!seen.insert(&item).second) return;
     out.push_back(&item);
     const auto visit = [&](const EngravingItem *child) {
@@ -214,7 +215,7 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     layout_copy_sources_[&display].push_back(&source);
     // Composite annotations (e.g. a fret diagram's harmony) keep their own IDs.
     // Reconnected ties can move relative to other types; order within a type is stable.
-    muse::HashMap<ElementType, size_t> ordinals;
+    loia::HashMap<ElementType, size_t> ordinals;
     for (const auto *child : source_children) {
         size_t ordinal = ordinals[child->type()]++;
         const auto match = std::find_if(display_children.begin(), display_children.end(), [&](const auto *copy) {
@@ -311,7 +312,7 @@ void LayoutDataStore::erase(EngravingItem &item) {
 LayoutDataStore::RetireScope LayoutDataStore::retire_payload_children(const EngravingItem &item, const ItemLayoutData &data) {
     if (clearing_ || suppress_shape_prune_) return {};
     std::vector<const EngravingItem *> targets;
-    muse::HashSet<const EngravingItem *> seen;
+    loia::HashSet<const EngravingItem *> seen;
     if (!is_retired_in_flight(item)) {
         targets.push_back(&item);
         seen.insert(&item);
@@ -390,7 +391,7 @@ LayoutDataStore::RetireScope LayoutDataStore::begin_retire_scope(std::vector<con
 LayoutDataStore::RetireScope LayoutDataStore::retire_for_disposal(const EngravingItem &item) {
     if (clearing_ || suppress_shape_prune_ || is_retired_in_flight(item)) return {};
     std::vector<const EngravingItem *> targets;
-    muse::HashSet<const EngravingItem *> seen;
+    loia::HashSet<const EngravingItem *> seen;
     collect_owned_subtree(item, targets, seen);
     std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
     return begin_retire_scope(std::move(targets));
@@ -398,11 +399,11 @@ LayoutDataStore::RetireScope LayoutDataStore::retire_for_disposal(const Engravin
 
 std::vector<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disposal(std::span<EngravingItem *const> roots) {
     std::vector<const EngravingItem *> collected;
-    muse::HashSet<const EngravingItem *> seen;
+    loia::HashSet<const EngravingItem *> seen;
     for (const auto *root : roots) {
         if (root) collect_owned_subtree(*root, collected, seen);
     }
-    muse::HashMap<LayoutDataStore *, std::vector<const EngravingItem *>> by_store;
+    loia::HashMap<LayoutDataStore *, std::vector<const EngravingItem *>> by_store;
     for (const auto *item : collected) {
         LayoutDataStore *score_store = (item->score() && Score::is_alive(item->score())) ? item->score()->layout_data_store() : nullptr;
         LayoutDataStore *bound_store = item->layout_store_;
@@ -519,7 +520,7 @@ void LayoutDataStore::retire_beam_borrowers(const BeamBase &beam) {
     if (clearing_ || suppress_shape_prune_ || !has_borrower_containers()) return;
     std::vector<const EngravingItem *> targets;
     if (!is_retired_in_flight(beam)) {
-        muse::HashSet<const EngravingItem *> seen;
+        loia::HashSet<const EngravingItem *> seen;
         collect_owned_subtree(beam, targets, seen);
         std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
         std::sort(targets.begin(), targets.end(), std::less<>{});
@@ -560,7 +561,7 @@ void LayoutDataStore::retire_shape_borrowers(const EngravingItem &retired) {
     if (clearing_ || suppress_shape_prune_ || is_retired_in_flight(retired)) return;
     if (!has_borrower_containers() && !retired.is_spanner()) return;
     std::vector<const EngravingItem *> targets;
-    muse::HashSet<const EngravingItem *> seen;
+    loia::HashSet<const EngravingItem *> seen;
     collect_owned_subtree(retired, targets, seen);
     std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
     if (targets.empty()) return;
@@ -629,7 +630,7 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
         // Auxiliary output may span systems beyond the edited measure.
         for (auto *system : output_.systems)
             for (auto *staff : system->staves()) staff->skyline().clear();
-        const muse::HashSet<Spanner *> retired(output_.shared_spanners.begin(), output_.shared_spanners.end());
+        const loia::HashSet<Spanner *> retired(output_.shared_spanners.begin(), output_.shared_spanners.end());
         records_->pool<Segment::LayoutData>().for_each_live(
             [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
         // A range pass can retain display chords after their shared spanners are retired.

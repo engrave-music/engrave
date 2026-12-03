@@ -312,10 +312,14 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
         ArticulationType timbre;
     };
 
+    auto subs = [](auto... items) {
+        const SoundSubCategory arr[] = {items...};
+        return SoundSubCategories::from_span(arr);
+    };
     const Case cases[] = {
-        {PlaybackSetupData(SoundId::GUITAR, SoundCategory::STRINGS, {SoundSubCategory::ELECTRIC, SoundSubCategory::PLUCKED}),
+        {PlaybackSetupData(SoundId::GUITAR, SoundCategory::STRINGS, subs(SoundSubCategory::ELECTRIC, SoundSubCategory::PLUCKED)),
          ArticulationType::HARMONIC, ArticulationType::DISTORTION},
-        {PlaybackSetupData(SoundId::VIOLIN, SoundCategory::STRINGS, {SoundSubCategory::ORCHESTRAL}), ArticulationType::PIZZICATO,
+        {PlaybackSetupData(SoundId::VIOLIN, SoundCategory::STRINGS, subs(SoundSubCategory::ORCHESTRAL)), ArticulationType::PIZZICATO,
          ArticulationType::MUTE},
     };
 

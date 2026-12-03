@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/time.h>
 
@@ -25,7 +26,6 @@
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackeventsrenderer.h"
 #include "engraving/playback/playbackwalk.h"
-#include "global/hashmap.h"
 #include "mpe/tests/utils/articulationutils.h"
 #include "playback_projection_flat.h"
 #include "utils/scorerw.h"
@@ -691,25 +691,32 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
     ASSERT_EQ(score->parts().size(), 12u);
 
     constexpr bool supports_snd = true;
-    const muse::HashMap<String, PlaybackSetupData> expected_setup_data{
-        {u"sopranissimo-saxophone", {SoundId::SAXOPHONE, SoundCategory::WINDS, {SoundSubCategory::SOPRANISSIMO}, supports_snd}},
-        {u"marching-tenor-drums",
-         {SoundId::DRUM, SoundCategory::PERCUSSIONS, {SoundSubCategory::MARCHING, SoundSubCategory::SNARE, SoundSubCategory::TENOR}}},
-        {u"hand-clap", {SoundId::CLAP, SoundCategory::PERCUSSIONS, {SoundSubCategory::HAND}}},
-        {u"guitar-steel",
-         {SoundId::GUITAR, SoundCategory::STRINGS, {SoundSubCategory::ACOUSTIC, SoundSubCategory::STEEL, SoundSubCategory::PLUCKED}}},
-        {u"bass-steel-drums",
-         {SoundId::STEEL_DRUMS, SoundCategory::PERCUSSIONS, {SoundSubCategory::METAL, SoundSubCategory::STEEL, SoundSubCategory::BASS}}},
-        {u"alto-viol", {SoundId::VIOL, SoundCategory::STRINGS, {SoundSubCategory::ALTO}, supports_snd}},
-        {u"f-wagner-tuba", {SoundId::TUBA, SoundCategory::WINDS, {SoundSubCategory::WAGNER}, supports_snd}},
-        {u"bass-harmonica-hohner",
-         {SoundId::HARMONICA, SoundCategory::WINDS, {SoundSubCategory::BASS, SoundSubCategory::HOHNER}, supports_snd}},
-        {u"chinese-tom-toms", {SoundId::TOM_TOMS, SoundCategory::PERCUSSIONS, {SoundSubCategory::CHINESE}}},
-        {u"electric-piano", {SoundId::PIANO, SoundCategory::KEYBOARDS, {SoundSubCategory::ELECTRIC}}},
-        {u"crystal-synth",
-         {SoundId::SYNTHESIZER, SoundCategory::KEYBOARDS, {SoundSubCategory::ELECTRIC, SoundSubCategory::FX_CRYSTAL}, supports_snd}},
-        {u"boy-soprano", {SoundId::CHOIR, SoundCategory::VOICES, {SoundSubCategory::SOPRANO, SoundSubCategory::BOY}, supports_snd}},
+    auto subs = [](auto... items) {
+        const SoundSubCategory arr[] = {items...};
+        return SoundSubCategories::from_span(arr);
     };
+    using SetupMap = loia::HashMap<String, PlaybackSetupData>;
+    const SetupMap::value_type expected_entries[] = {
+        {u"sopranissimo-saxophone", {SoundId::SAXOPHONE, SoundCategory::WINDS, subs(SoundSubCategory::SOPRANISSIMO), supports_snd}},
+        {u"marching-tenor-drums",
+         {SoundId::DRUM, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::MARCHING, SoundSubCategory::SNARE, SoundSubCategory::TENOR)}},
+        {u"hand-clap", {SoundId::CLAP, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::HAND)}},
+        {u"guitar-steel",
+         {SoundId::GUITAR, SoundCategory::STRINGS, subs(SoundSubCategory::ACOUSTIC, SoundSubCategory::STEEL, SoundSubCategory::PLUCKED)}},
+        {u"bass-steel-drums",
+         {SoundId::STEEL_DRUMS, SoundCategory::PERCUSSIONS,
+          subs(SoundSubCategory::METAL, SoundSubCategory::STEEL, SoundSubCategory::BASS)}},
+        {u"alto-viol", {SoundId::VIOL, SoundCategory::STRINGS, subs(SoundSubCategory::ALTO), supports_snd}},
+        {u"f-wagner-tuba", {SoundId::TUBA, SoundCategory::WINDS, subs(SoundSubCategory::WAGNER), supports_snd}},
+        {u"bass-harmonica-hohner",
+         {SoundId::HARMONICA, SoundCategory::WINDS, subs(SoundSubCategory::BASS, SoundSubCategory::HOHNER), supports_snd}},
+        {u"chinese-tom-toms", {SoundId::TOM_TOMS, SoundCategory::PERCUSSIONS, subs(SoundSubCategory::CHINESE)}},
+        {u"electric-piano", {SoundId::PIANO, SoundCategory::KEYBOARDS, subs(SoundSubCategory::ELECTRIC)}},
+        {u"crystal-synth",
+         {SoundId::SYNTHESIZER, SoundCategory::KEYBOARDS, subs(SoundSubCategory::ELECTRIC, SoundSubCategory::FX_CRYSTAL), supports_snd}},
+        {u"boy-soprano", {SoundId::CHOIR, SoundCategory::VOICES, subs(SoundSubCategory::SOPRANO, SoundSubCategory::BOY), supports_snd}},
+    };
+    const SetupMap expected_setup_data = SetupMap::from_span(expected_entries);
 
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     for (const Part *part : score->parts()) {

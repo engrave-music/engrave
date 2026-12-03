@@ -22,7 +22,11 @@
 
 #pragma once
 
+#include <string>
+#include <utility>
 #include <vector>
+
+#include <loia/hash_map.h>
 
 #include "continiouselementsbuilder.h"
 #include "engraving/dom/measurebase.h"
@@ -30,7 +34,6 @@
 #include "engraving/engravingerrors.h"
 #include "engraving/internal/engravingconfiguration.h"
 #include "engraving/types/types.h"
-#include "global/hashmap.h"
 #include "guitarbendimport/guitarbendimporter.h"
 #include "importexport/guitarpro/internal/gtp/gp67dombuilder.h"
 #include "io/iodevice.h"
@@ -254,7 +257,7 @@ protected:
     constexpr static int invalid_dynamic = -1;
     constexpr static int default_dynamic = 0;
     int tempo = -1;
-    muse::HashMap<int, int> slides;
+    loia::HashMap<int, int> slides;
 
     GPLyrics gp_lyrics;
     int slide = 0;
@@ -404,12 +407,12 @@ public:
 
 struct GuitarPro5 : GuitarPro {
 private:
-    muse::HashMap<loia::Pair<int, int>, bool> dead_end;
+    loia::HashMap<loia::Pair<int, int>, bool> dead_end;
     int beat_counter_value{0};
-    muse::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes
-    muse::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
+    loia::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_; // for adding tremolo for tied notes
+    loia::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
     bool current_beat_has_rasgueado_ = false;
-    muse::HashSet<ChordRest *> let_ring_for_chords_; // fixing gp5 bug with no storing let ring for tied notes
+    loia::HashSet<ChordRest *> let_ring_for_chords_; // fixing gp5 bug with no storing let ring for tied notes
     std::vector<std::pair<Note *, Note *>> glissando_note_pairs_;
 
     void read_info();
@@ -460,11 +463,11 @@ private:
 
     int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }
 
-    muse::HashMap<loia::Pair<int, int>, Note *> slide_map;
+    loia::HashMap<loia::Pair<int, int>, Note *> slide_map;
 
 protected:
     bool gpif_read_ = false;
-    const static muse::HashMap<std::string, std::string> instrument_mapping;
+    const static loia::HashMap<std::string, std::string> instrument_mapping;
     void read_gpif(muse::ByteArray *data);
 
     virtual std::unique_ptr<GP67DomBuilder> create_gp_dom_builder() const override;

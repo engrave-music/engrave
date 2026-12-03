@@ -26,9 +26,10 @@
 #include <string>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../midishared/midifile.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/types/bytearray.h"
 #include "global/types/string.h"
 #include "importmidi_inner.h"
@@ -60,7 +61,7 @@ namespace MidiOperations {
 
 template <typename T>
 struct TrackOp {
-    explicit TrackOp(T input_default_value) : operation{{-1, input_default_value}}, can_redefine_default_later_value(true) {}
+    explicit TrackOp(T input_default_value) : can_redefine_default_later_value(true) { operation.emplace(-1, input_default_value); }
 
     const T &value(int track_index) const {
         const auto it = operation.find(track_index);
@@ -101,7 +102,7 @@ struct TrackOp {
 private:
     // <track index, operation value>
     // if track index == -1 then it's default value (for all tracks)
-    muse::HashMap<int, T> operation;
+    loia::HashMap<int, T> operation;
     bool can_redefine_default_later_value;
 };
 
@@ -191,7 +192,7 @@ struct Opers {
 };
 
 struct HumanBeatData {
-    muse::BTreeSet<ReducedFraction> beat_set;
+    loia::BTreeSet<ReducedFraction> beat_set;
     // to adapt human beats to a different time sig, if necessary
     int added_first_beats = 0;
     int added_last_beats = 0;
@@ -217,8 +218,8 @@ struct FileData {
     // tracks of <tick, lyric fragment> from karaoke files: there can be
     // multiple lyric tracks, and lyric track count != MIDI track count in
     // general.
-    std::vector<muse::BTreeMultiMap<ReducedFraction, std::string>> lyric_tracks;
-    muse::BTreeMultiMap<ReducedFraction, muse::String> chord_names;
+    std::vector<loia::BTreeMultiMap<ReducedFraction, std::string>> lyric_tracks;
+    loia::BTreeMultiMap<ReducedFraction, muse::String> chord_names;
     HumanBeatData human_beat_data;
 };
 
@@ -244,7 +245,7 @@ private:
     std::string midi_operations_file;
     int current_track_value = -1;
 
-    muse::BTreeMap<std::string, FileData> data_value; // <file name, tracks data>
+    loia::BTreeMap<std::string, FileData> data_value; // <file name, tracks data>
 };
 
 // scoped setter of current track

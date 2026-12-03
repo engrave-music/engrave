@@ -23,7 +23,8 @@
 #ifndef MU_ENGRAVING_KEYLIST_H
 #define MU_ENGRAVING_KEYLIST_H
 
-#include "global/btree.h"
+#include <loia/btree.h>
+
 #include "key.h"
 
 namespace mu::engraving {
@@ -33,7 +34,7 @@ namespace mu::engraving {
 //    to keep track of key signature changes
 //---------------------------------------------------------
 
-struct KeyList : muse::BTreeMap<int, KeySigEvent> {
+struct KeyList : loia::BTreeMap<int, KeySigEvent> {
 public:
     KeyList() {}
 

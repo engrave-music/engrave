@@ -1,3 +1,7 @@
+#include <loia/btree.h>
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/fret.h"
 #include "engraving/dom/glissando.h"
@@ -8,9 +12,6 @@
 #include "engraving/dom/range.h"
 #include "engraving/dom/tie.h"
 #include "engraving/editing/edittimesig.h"
-#include "global/btree.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "importexport/midi/internal/midishared/midifile.h"
 #include "read_test_fixture.h"
@@ -1583,7 +1584,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
         EXPECT_EQ(parked_note_lines(master), 0u);
         const auto lines = live_note_lines(master);
         ASSERT_EQ(lines.size(), 2u);
-        muse::FlatSet<staff_idx_t> staves;
+        loia::FlatSet<staff_idx_t> staves;
         for (const Spanner *line : lines) {
             expect_line_on(line, 65, Fraction(4, 4), 67, Fraction(5, 4));
             staves.insert(to_note(line->start_element())->staff_idx());
@@ -1591,7 +1592,8 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
             ASSERT_NE(line->links(), nullptr);
             EXPECT_EQ(line->links()->size(), 2u);
         }
-        EXPECT_EQ(staves, (muse::FlatSet<staff_idx_t>{0, 1}));
+        const staff_idx_t expected_staves[] = {0, 1};
+        EXPECT_EQ(staves, loia::FlatSet<staff_idx_t>::from_span(expected_staves));
     }
 }
 
@@ -1784,7 +1786,7 @@ TEST(Read, TimeSigRewritePreservesNonPrimaryLinkedStaffNoteLines) {
         ASSERT_EQ(lines.size(), 3u);
 
         size_t note_line_count = 0;
-        muse::HashSet<staff_idx_t> gliss_staves;
+        loia::HashSet<staff_idx_t> gliss_staves;
         for (const Spanner *line : lines) {
             const staff_idx_t st_idx = to_note(line->start_element())->staff_idx();
             EXPECT_EQ(to_note(line->end_element())->staff_idx(), st_idx);
@@ -4329,7 +4331,7 @@ TEST(Read, StandaloneExcerptKeepsLinksBetweenItsOwnStaves) {
     const auto exported = (*document)->export_score({.format = engrave::Format::MSCX, .score = selection});
     ASSERT_TRUE(exported);
     const std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
-    muse::HashSet<std::string> seen;
+    loia::HashSet<std::string> seen;
     std::size_t cursor = 0, links = 0;
     while (cursor < xml.size()) {
         const auto eid = xml.find("<eid>", cursor);
@@ -4374,9 +4376,9 @@ TEST(Read, MatchesTheSemanticOracle) {
         ASSERT_TRUE(outline) << outline.error().message.c_str();
         const std::size_t measures = outline->measures.size();
 
-        muse::BTreeMultiSet<Row> expected;
+        loia::BTreeMultiSet<Row> expected;
         oracle_rows(dump, expected);
-        muse::BTreeMultiSet<Row> actual;
+        loia::BTreeMultiSet<Row> actual;
         query_rows(read_all(**document, {}, measures), actual);
         expect_same_rows(expected, actual, "the master score");
         rows += expected.size();
@@ -4397,9 +4399,9 @@ TEST(Read, MatchesTheSemanticOracle) {
             const engrave::ExcerptInfo &excerpt = outline->excerpts[next++];
             const auto excerpt_outline = (*document)->outline(engrave::ScoreSel{excerpt.id});
             ASSERT_TRUE(excerpt_outline) << excerpt_outline.error().message.c_str();
-            muse::BTreeMultiSet<Row> excerpt_expected;
+            loia::BTreeMultiSet<Row> excerpt_expected;
             oracle_rows(music::json_at(listed, "score"), excerpt_expected);
-            muse::BTreeMultiSet<Row> excerpt_actual;
+            loia::BTreeMultiSet<Row> excerpt_actual;
             query_rows(read_all(**document, engrave::ScoreSel{excerpt.id}, excerpt_outline->measures.size()), excerpt_actual);
             expect_same_rows(excerpt_expected, excerpt_actual, "the excerpt '" + excerpt.name + "'");
             rows += excerpt_expected.size();
@@ -4467,14 +4469,14 @@ TEST(Read, OutlineDescribesTheScore) {
         // tick and staff.  The dump's clefs are left out: a clef change is an element
         // of its own that a query reports, and the outline covers time, key and tempo.
         const auto dump = music::semantic_dump(&master);
-        muse::BTreeMultiSet<std::string> expected;
+        loia::BTreeMultiSet<std::string> expected;
         for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
             const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
             expected.insert(to_std_string(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
                                                        music::json_as<std::size_t>(music::json_at(signature, "staff")))));
         }
-        muse::BTreeMultiSet<std::string> actual;
+        loia::BTreeMultiSet<std::string> actual;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type == "Tempo") continue;
             actual.insert(to_std_string(
@@ -4483,7 +4485,7 @@ TEST(Read, OutlineDescribesTheScore) {
         EXPECT_EQ(expected, actual) << "the outline's signatures are not the dump's";
 
         // The tempo markings are the dump's annotations of that type.
-        muse::BTreeMultiSet<std::string> expected_tempi;
+        loia::BTreeMultiSet<std::string> expected_tempi;
         for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
             if (music::json_as<loia::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
             expected_tempi.insert(
@@ -4491,7 +4493,7 @@ TEST(Read, OutlineDescribesTheScore) {
                                            music::json_as<double>(music::json_at(annotation, "bpm")),
                                            music::json_as<loia::StrView>(music::json_at(annotation, "text")))));
         }
-        muse::BTreeMultiSet<std::string> actual_tempi;
+        loia::BTreeMultiSet<std::string> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type != "Tempo") continue;
             actual_tempi.insert(to_std_string(
@@ -4830,7 +4832,7 @@ TEST(Read, GetReadsProperties) {
 
     const auto all = (*document)->get(note_id);
     ASSERT_TRUE(all) << all.error().message.c_str();
-    muse::HashSet<std::string> names;
+    loia::HashSet<std::string> names;
     for (const PropertyRead &read : *all) names.insert(to_std_string(read.name));
     EXPECT_EQ(names.size(), all->size()) << "a property is reported twice";
     EXPECT_TRUE(names.contains("pitch"));
@@ -5061,10 +5063,11 @@ TEST(Read, HiddenLeadingTupletRestPreservesFollowingNotes) {
         query.props = loia::Vec<loia::String>::of("pitch");
         const auto notes = (*document)->query(query);
         ASSERT_TRUE(notes);
-        muse::BTreeMultiSet<Row> actual;
+        loia::BTreeMultiSet<Row> actual;
         query_rows(notes->elements, actual);
-        const muse::BTreeMultiSet<Row> expected = {note_row(320, 0, 0, 74), note_row(640, 0, 0, 72), note_row(960, 0, 0, 72),
-                                                   note_row(1280, 0, 0, 69), note_row(1600, 0, 0, 67)};
+        const Row expected_rows[] = {note_row(320, 0, 0, 74), note_row(640, 0, 0, 72), note_row(960, 0, 0, 72), note_row(1280, 0, 0, 69),
+                                     note_row(1600, 0, 0, 67)};
+        const auto expected = loia::BTreeMultiSet<Row>::from_span(expected_rows);
         EXPECT_EQ(actual, expected);
         query.types = loia::Vec<loia::String>::of("Chord");
         const auto chords = (*document)->query(query);
@@ -5289,7 +5292,7 @@ TEST(Read, MusicXmlDynamicsSeparateContainersKeepStyleAndTiming) {
             ASSERT_TRUE(document.page_count());
             const auto dynamics = imported_dynamics(document);
             ASSERT_EQ(dynamics.size(), 2u);
-            muse::FlatSet<DynamicType> types;
+            loia::FlatSet<DynamicType> types;
             for (const auto *dynamic : dynamics) {
                 types.insert(dynamic->dynamic_type());
                 const bool piano = dynamic->dynamic_type() == DynamicType::P;
@@ -5299,7 +5302,8 @@ TEST(Read, MusicXmlDynamicsSeparateContainersKeepStyleAndTiming) {
                 EXPECT_EQ(dynamic->frame_type(), piano ? FrameType::CIRCLE : FrameType::RECTANGLE);
                 EXPECT_EQ(dynamic->tick().ticks(), notation ? 0 : Constants::division);
             }
-            EXPECT_EQ(types, (muse::FlatSet<DynamicType>{DynamicType::P, DynamicType::F}));
+            const DynamicType expected_types[] = {DynamicType::P, DynamicType::F};
+            EXPECT_EQ(types, loia::FlatSet<DynamicType>::from_span(expected_types));
         };
         check(**opened);
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {

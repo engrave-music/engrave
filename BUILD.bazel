@@ -201,16 +201,6 @@ cc_library(
 )
 
 cc_library(
-    name = "hashmap",
-    hdrs = ["muse/framework/global/hashmap.h"],
-    strip_include_prefix = "muse/framework",
-    visibility = ["//visibility:private"],
-    deps = [
-        "@loia",
-    ],
-)
-
-cc_library(
     name = "mnx_model",
     srcs = glob(["src/importexport/mnx/model/*.cpp"]),
     hdrs = glob(
@@ -227,7 +217,6 @@ cc_library(
         "src/importexport/mnx/thirdparty",
     ],
     deps = [
-        ":hashmap",
         "@loia",
     ],
 )

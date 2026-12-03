@@ -22,12 +22,14 @@
 
 #pragma once
 
+#include <utility>
+
 #include <loia/array.h>
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "importmusicxmlpass1.h"
 #include "musicxmltupletstate.h"
 
@@ -88,8 +90,8 @@ struct MusicXmlDynamic {
 
 using GraceChordList = std::vector<engraving::Chord *>;
 using FiguredBassList = std::vector<engraving::FiguredBass *>;
-using Tuplets = muse::BTreeMap<muse::String, engraving::Tuplet *>;
-using Beams = muse::BTreeMap<muse::String, engraving::Beam *>;
+using Tuplets = loia::BTreeMap<muse::String, engraving::Tuplet *>;
+using Beams = loia::BTreeMap<muse::String, engraving::Beam *>;
 
 //---------------------------------------------------------
 //   MusicXmlSlash
@@ -147,7 +149,7 @@ private:
     State state_;
 };
 
-typedef muse::BTreeMap<engraving::SLine *, std::pair<int, int>> MusicXmlSpannerMap;
+typedef loia::BTreeMap<engraving::SLine *, std::pair<int, int>> MusicXmlSpannerMap;
 
 //---------------------------------------------------------
 //   MusicXmlSpannerDesc
@@ -201,7 +203,7 @@ struct HarmonyDesc {
     HarmonyDesc() : track_(muse::nidx), harmony_(nullptr), fret_diagram_(nullptr) {}
 };
 
-using HarmonyMap = muse::BTreeMultiMap<int, HarmonyDesc>;
+using HarmonyMap = loia::BTreeMultiMap<int, HarmonyDesc>;
 
 //---------------------------------------------------------
 //   MusicXmlLyricsExtend
@@ -216,7 +218,7 @@ struct MusicXmlLyricsExtend {
                     const engraving::Lyrics *prev_added_lyrics);
 
 private:
-    muse::BTreeSet<engraving::Lyrics *> lyrics_;
+    loia::BTreeSet<engraving::Lyrics *> lyrics_;
 };
 
 struct GraceNoteLyrics {
@@ -249,9 +251,9 @@ struct MusicXmlParserLyric {
     MusicXmlParserLyric(const LyricNumberHandler lyric_number_handler, muse::XmlStreamReader &e, engraving::Score *score,
                         const MusicXmlConfiguration &configuration, MusicXmlLogger *logger, bool is_voice_staff);
 
-    muse::BTreeSet<engraving::Lyrics *> extended_lyrics() const { return extended_lyrics_; }
+    loia::BTreeSet<engraving::Lyrics *> extended_lyrics() const { return extended_lyrics_; }
 
-    muse::BTreeMap<int, engraving::Lyrics *> numbered_lyrics() const { return numbered_lyrics_; }
+    loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics() const { return numbered_lyrics_; }
 
     std::vector<engraving::Sticking *> inferred_stickings() const { return inferred_stickings_; }
 
@@ -264,8 +266,8 @@ private:
     const engraving::Score *score_ = nullptr; // the score
     const MusicXmlConfiguration &configuration_;
     MusicXmlLogger *logger_ = nullptr;                         // Error logger
-    muse::BTreeMap<int, engraving::Lyrics *> numbered_lyrics_; // lyrics with valid number
-    muse::BTreeSet<engraving::Lyrics *> extended_lyrics_;      // lyrics with the extend flag set
+    loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics_; // lyrics with valid number
+    loia::BTreeSet<engraving::Lyrics *> extended_lyrics_;      // lyrics with the extend flag set
     std::vector<engraving::Sticking *> inferred_stickings_;    // stickings with valid number
     double default_y_ = 0.0;
     double relative_y_ = 0.0;
@@ -295,7 +297,7 @@ struct Notation {
     void add_attribute(const muse::String &name, const muse::String &value);
     muse::String attribute(const muse::String &name) const;
 
-    const muse::BTreeMap<muse::String, muse::String> &attributes() const { return attributes_; }
+    const loia::BTreeMap<muse::String, muse::String> &attributes() const { return attributes_; }
 
     muse::String name() const { return name_; }
 
@@ -327,7 +329,7 @@ private:
     engraving::SymId sym_id_ = engraving::SymId::NO_SYM;
     muse::String sub_type_;
     muse::String text_;
-    muse::BTreeMap<muse::String, muse::String> attributes_;
+    loia::BTreeMap<muse::String, muse::String> attributes_;
     bool visible_ = true;
 };
 
@@ -364,14 +366,14 @@ using HairpinsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicx
 using InferredHairpinsStack = std::vector<engraving::Hairpin *>;
 using InferredTempoLineStack = std::vector<engraving::GradualTempoChange *>;
 using SpannerStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
-using SpannerSet = muse::BTreeSet<engraving::Spanner *>;
-using DelayedArpMap = muse::BTreeMap<int, DelayedArpeggio>;
-using SegnoStack = muse::BTreeMap<int, engraving::Marker *>;
-using SystemElements = muse::BTreeMultiMap<int, engraving::EngravingItem *>;
+using SpannerSet = loia::BTreeSet<engraving::Spanner *>;
+using DelayedArpMap = loia::BTreeMap<int, DelayedArpeggio>;
+using SegnoStack = loia::BTreeMap<int, engraving::Marker *>;
+using SystemElements = loia::BTreeMultiMap<int, engraving::EngravingItem *>;
 
 // Ties are identified by the pitch and track of their first note
 using TieLocation = loia::Pair<int, engraving::track_idx_t>;
-using MusicXmlTieMap = muse::BTreeMap<TieLocation, engraving::Tie *>;
+using MusicXmlTieMap = loia::BTreeMap<TieLocation, engraving::Tie *>;
 
 //---------------------------------------------------------
 //   MusicXmlParserNotations
@@ -478,7 +480,7 @@ struct MusicXmlParserPass2 {
 
     const InferredTempoLineStack &get_inferred_tempo_line() { return inferred_tempo_lines_; }
 
-    void add_system_element(engraving::EngravingItem *el, const engraving::Fraction &tick) { sys_elements_.insert({tick.ticks(), el}); }
+    void add_system_element(engraving::EngravingItem *el, const engraving::Fraction &tick) { sys_elements_.emplace(tick.ticks(), el); }
 
     const SystemElements system_elements() const { return sys_elements_; }
 
@@ -519,7 +521,7 @@ private:
     engraving::FretDiagram *frame();
     void harmony(const muse::String &part_id, engraving::Measure *measure, const engraving::Fraction &s_time, HarmonyMap &harmony_map);
     engraving::Accidental *accidental();
-    void beam(muse::HashMap<int, muse::String> &beam_types);
+    void beam(loia::HashMap<int, muse::String> &beam_types);
     void duration(engraving::Fraction &dura);
     void forward(engraving::Fraction &dura);
     void backup(engraving::Fraction &dura);

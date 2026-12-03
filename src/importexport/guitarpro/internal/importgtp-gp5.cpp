@@ -20,6 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 
 #include "containers.h"
@@ -65,7 +66,6 @@
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editchord.h"
 #include "engraving/types/symid.h"
-#include "global/hashmap.h"
 #include "guitarprodrumset.h"
 #include "importgtp.h"
 #include "log.h"
@@ -76,7 +76,11 @@ using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
 static TremoloType tremolo_type(int division) {
-    static const muse::HashMap<int, TremoloType> types{{1, TremoloType::R8}, {2, TremoloType::R16}, {3, TremoloType::R32}};
+    static const auto types = [] {
+        using Map = loia::HashMap<int, TremoloType>;
+        const Map::value_type entries[] = {{1, TremoloType::R8}, {2, TremoloType::R16}, {3, TremoloType::R32}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(division);
     if (it != types.end()) {
@@ -87,7 +91,7 @@ static TremoloType tremolo_type(int division) {
     return TremoloType::INVALID_TREMOLO;
 }
 
-static muse::HashMap<uint64_t, mu::engraving::StringData> string_datas;
+static loia::HashMap<uint64_t, mu::engraving::StringData> string_datas;
 //---------------------------------------------------------
 //   readInfo
 //---------------------------------------------------------
@@ -1023,7 +1027,7 @@ bool GuitarPro5::read(IODevice *io) {
         }
     }
 
-    muse::HashMap<int, int> counter;
+    loia::HashMap<int, int> counter;
     for (int i = 0; i < 19; ++i) {
         if (articulations[i] != 0xFFFF) {
             Measure *measure = to_measure(score->measure(articulations[i] - 1));

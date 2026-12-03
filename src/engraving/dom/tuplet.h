@@ -22,12 +22,12 @@
 
 #pragma once
 
+#include <loia/btree.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "../types/types.h"
 #include "durationelement.h"
-#include "global/btree.h"
 #include "property.h"
 
 namespace mu::engraving {
@@ -175,7 +175,7 @@ private:
     Fraction add_missing_element(const Fraction &start_tick, const Fraction &end_tick);
 
     // All DurationElements where `tuplet()` returns this tuplet
-    muse::BTreeSet<DurationElement *> all_elements_;
+    loia::BTreeSet<DurationElement *> all_elements_;
 
     // Those DurationElements that are currently really part of this tuplet
     std::vector<DurationElement *> current_elements_;

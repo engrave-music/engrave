@@ -19,6 +19,7 @@
 
 #include <gtest/gtest.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/variant.h>
@@ -44,7 +45,6 @@
 #include "engraving/types/groupnode.h"
 #include "engraving/types/pitchvalue.h"
 #include "engraving/types/typesconv.h"
-#include "global/hashmap.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
@@ -89,7 +89,7 @@ const char *backend_name(engrave::Format format) {
 // One loaded corpus score per file, with the first live instance of each type.
 struct Corpus {
     std::vector<music::ScoreProject> projects;
-    muse::HashMap<ElementType, EngravingObject *> instances;
+    loia::HashMap<ElementType, EngravingObject *> instances;
     std::vector<loia::String> unreadable;
 
     void add(EngravingObject *object) { instances.try_emplace(object->type(), object); }
@@ -303,7 +303,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     const auto types = g_engine->describe();
     EXPECT_EQ(types.size(), 146u) << "the TConv element types that a class declares";
-    muse::HashSet<std::string> names;
+    loia::HashSet<std::string> names;
     for (const auto &type : types) {
         EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();
         EXPECT_NE(element_type(type.type), ElementType::INVALID) << type.type.c_str();
@@ -361,7 +361,7 @@ TEST(Describe, UnknownTypeIsNotFound) {
 TEST(Describe, StylesCoverEveryStyleId) {
     const auto styles = g_engine->describe_styles();
     ASSERT_EQ(styles.size(), size_t(mu::engraving::Sid::STYLES));
-    muse::HashSet<std::string> names;
+    loia::HashSet<std::string> names;
     int with_value = 0;
     for (size_t i = 0; i < styles.size(); ++i) {
         const auto &style = styles[i];

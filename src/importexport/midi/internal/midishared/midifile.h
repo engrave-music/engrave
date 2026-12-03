@@ -24,7 +24,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "global/btree.h"
+#include <loia/btree.h>
+
 #include "io/iodevice.h"
 
 //! Keep the MIDI event header's byte type available before including it.
@@ -37,7 +38,7 @@ using MidiIODevice = muse::io::IODevice;
 
 struct MidiTrack {
 private:
-    muse::BTreeMultiMap<int, MidiEvent> events_value;
+    loia::BTreeMultiMap<int, MidiEvent> events_value;
     int out_channel_value;
     int out_port_value;
     bool drum_track_value;
@@ -48,9 +49,9 @@ public:
 
     bool empty() const;
 
-    const muse::BTreeMultiMap<int, MidiEvent> &events() const { return events_value; }
+    const loia::BTreeMultiMap<int, MidiEvent> &events() const { return events_value; }
 
-    muse::BTreeMultiMap<int, MidiEvent> &events() { return events_value; }
+    loia::BTreeMultiMap<int, MidiEvent> &events() { return events_value; }
 
     int out_channel() const { return out_channel_value; }
 

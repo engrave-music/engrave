@@ -21,8 +21,9 @@
  */
 #pragma once
 
+#include <loia/btree.h>
+
 #include "engraving/dom/mscore.h"
-#include "global/btree.h"
 
 namespace mu::iex::musicxml {
 //---------------------------------------------------------
@@ -89,5 +90,5 @@ private:
     int voices_[engraving::max_staves]; // For every voice allocated on the staff, the voice number
 };
 
-typedef muse::BTreeMap<int, VoiceDesc> VoiceList;
+typedef loia::BTreeMap<int, VoiceDesc> VoiceList;
 } // namespace mu::iex::musicxml

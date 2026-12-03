@@ -36,6 +36,7 @@
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
@@ -44,8 +45,6 @@
 #include <loia/traits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
-
-#include "global/hashmap.h"
 
 #include FT_FREETYPE_H
 
@@ -582,7 +581,7 @@ struct Painter::Impl {
     // PDF/SVG surfaces may report CLIP_NOT_REPRESENTABLE even for an unclipped
     // context; in that case we conservatively assume the surface bounds.
     bool base_clip_known = true;
-    muse::HashMap<unsigned int, CachedSurface> surfaces;
+    loia::HashMap<unsigned int, CachedSurface> surfaces;
 
     Impl(cairo_t *context, CairoFontCache &font_cache, double device_dpi);
     ~Impl();

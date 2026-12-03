@@ -22,8 +22,9 @@
 #ifndef MU_ENGRAVING_SCOREORDER_H
 #define MU_ENGRAVING_SCOREORDER_H
 
+#include <loia/btree.h>
+
 #include "../types/types.h"
-#include "global/btree.h"
 #include "types/translatablestring.h"
 
 namespace mu::engraving {
@@ -64,7 +65,7 @@ struct InstrumentOverwrite {
 struct ScoreOrder {
     String id;
     TranslatableString name;
-    muse::BTreeMap<String, InstrumentOverwrite> instrument_map;
+    loia::BTreeMap<String, InstrumentOverwrite> instrument_map;
     std::vector<ScoreGroup> groups;
     bool customized = false;
 

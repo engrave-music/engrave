@@ -27,6 +27,7 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/unique_fn.h>
@@ -34,7 +35,6 @@
 #include <loia/vec.h>
 
 #include "../../miditimeline.h"
-#include "global/hashmap.h"
 #include "midi/midievent.h"
 #include "mpe/events.h"
 #include "soundmapping.h"
@@ -264,7 +264,7 @@ protected:
             return true;
         }
 
-        muse::HashSet<CcKey, CcKeyHash> seen;
+        loia::HashSet<CcKey, CcKeyHash> seen;
         std::uint32_t write = 0;
         std::uint32_t work = 0;
 

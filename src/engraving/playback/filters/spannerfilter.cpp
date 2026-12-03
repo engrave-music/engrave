@@ -67,7 +67,10 @@ int SpannerFilter::spanner_actual_duration_ticks(const Spanner *spanner, const i
 }
 
 bool SpannerFilter::is_multi_staff_spanner(const Spanner *spanner) {
-    static const ElementTypeSet multi_staff_spanners = {ElementType::PEDAL, ElementType::PEDAL_SEGMENT};
+    static const auto multi_staff_spanners = [] {
+        const ElementType entries[] = {ElementType::PEDAL, ElementType::PEDAL_SEGMENT};
+        return ElementTypeSet::from_span(entries);
+    }();
 
     return multi_staff_spanners.find(spanner->type()) != multi_staff_spanners.cend();
 }

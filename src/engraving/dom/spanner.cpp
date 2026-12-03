@@ -21,10 +21,11 @@
  */
 #include "spanner.h"
 
+#include <loia/hash_map.h>
+
 #include "anchors.h"
 #include "chord.h"
 #include "chordrest.h"
-#include "global/hashmap.h"
 #include "line.h"
 #include "location.h"
 #include "log.h"
@@ -934,11 +935,12 @@ void Spanner::set_ticks(const Fraction &f) {
 }
 
 bool Spanner::is_voice_specific() const {
-    static const muse::HashSet<ElementType> voice_specific_spanners{
+    static constexpr ElementType voice_specific_spanner_vals[] = {
         ElementType::TRILL,
         ElementType::HAIRPIN,
         ElementType::LET_RING,
     };
+    static const loia::HashSet<ElementType> voice_specific_spanners = loia::HashSet<ElementType>::from_span(voice_specific_spanner_vals);
 
     return voice_specific_spanners.find(type()) != voice_specific_spanners.end();
 }

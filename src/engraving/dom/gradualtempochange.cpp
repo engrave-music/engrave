@@ -22,8 +22,9 @@
 
 #include "gradualtempochange.h"
 
+#include <loia/hash_map.h>
+
 #include "engraving/style/styletypes.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "measure.h"
 #include "rehearsalmark.h"
@@ -90,11 +91,17 @@ static const ElementStyle tempo_style{
 
 static const ElementStyle tempo_segment_style{{Sid::TEMPO_CHANGE_MIN_DISTANCE, Pid::MIN_DISTANCE}};
 
-static const muse::HashMap<GradualTempoChangeType, double> default_factors_map{
-    {GradualTempoChangeType::ACCELERANDO, 1.33}, {GradualTempoChangeType::ALLARGANDO, 0.75}, {GradualTempoChangeType::CALANDO, 0.5},
-    {GradualTempoChangeType::LENTANDO, 0.75},    {GradualTempoChangeType::MORENDO, 0.5},     {GradualTempoChangeType::PRECIPITANDO, 1.15},
-    {GradualTempoChangeType::RALLENTANDO, 0.75}, {GradualTempoChangeType::RITARDANDO, 0.75}, {GradualTempoChangeType::SMORZANDO, 0.5},
-    {GradualTempoChangeType::SOSTENUTO, 0.95},   {GradualTempoChangeType::STRINGENDO, 1.5}};
+static const loia::HashMap<GradualTempoChangeType, double> default_factors_map = [] {
+    static constexpr loia::Pair<GradualTempoChangeType, double> vals[] = {
+        {GradualTempoChangeType::ACCELERANDO, 1.33}, {GradualTempoChangeType::ALLARGANDO, 0.75},
+        {GradualTempoChangeType::CALANDO, 0.5},      {GradualTempoChangeType::LENTANDO, 0.75},
+        {GradualTempoChangeType::MORENDO, 0.5},      {GradualTempoChangeType::PRECIPITANDO, 1.15},
+        {GradualTempoChangeType::RALLENTANDO, 0.75}, {GradualTempoChangeType::RITARDANDO, 0.75},
+        {GradualTempoChangeType::SMORZANDO, 0.5},    {GradualTempoChangeType::SOSTENUTO, 0.95},
+        {GradualTempoChangeType::STRINGENDO, 1.5},
+    };
+    return loia::HashMap<GradualTempoChangeType, double>::from_span(vals);
+}();
 
 GradualTempoChange::GradualTempoChange(DummyParentOr<EngravingItem> parent)
     : TextLineBase(ElementType::GRADUAL_TEMPO_CHANGE, parent, ElementFlag::SYSTEM) {

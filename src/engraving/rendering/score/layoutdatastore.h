@@ -7,11 +7,11 @@
 #include <vector>
 
 #include <loia/fn.h>
+#include <loia/hash_map.h>
 #include <loia/unique_fn.h>
 
 #include "engraving/types/stavesharing.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving {
 struct Beam;
@@ -121,9 +121,9 @@ private:
     size_t total_size_ = 0;
     Score *score_;
     ScoreOutput output_;
-    muse::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;
-    muse::HashMap<const EngravingItem *, std::vector<const EngravingItem *>> layout_copy_sources_;
-    muse::HashSet<EngravingItem *> shape_borrowers_;
+    loia::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;
+    loia::HashMap<const EngravingItem *, std::vector<const EngravingItem *>> layout_copy_sources_;
+    loia::HashSet<EngravingItem *> shape_borrowers_;
     std::vector<RetireEntry *> in_flight_retired_;
     bool clearing_ = false;
     bool suppress_shape_prune_ = false;

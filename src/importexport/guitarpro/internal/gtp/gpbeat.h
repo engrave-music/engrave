@@ -5,7 +5,8 @@
 #include <string>
 #include <utility>
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "gpnote.h"
 #include "gprhythm.h"
 
@@ -286,8 +287,8 @@ struct GPBeat {
 private:
     int id_value = -1;
     std::vector<std::shared_ptr<GPNote>> notes_value;
-    muse::HashMap<Key, std::string> lyrics_value;
-    muse::HashMap<Key, int> diagram_idx_value;
+    loia::HashMap<Key, std::string> lyrics_value;
+    loia::HashMap<Key, int> diagram_idx_value;
     std::shared_ptr<GPRhythm> rhythm;
     DynamicType dynamic_value = DynamicType::MF;
     LegatoType legato = LegatoType::NONE;

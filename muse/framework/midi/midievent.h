@@ -23,13 +23,14 @@
 
 #include <cassert>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 
+#include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/hash_map.h>
 
 #include "containers.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 
 namespace muse::midi {
 using channel_t = uint8_t;
@@ -88,13 +89,13 @@ struct Event {
 
     const uint32_t *midi20_words() const { return data_.data(); }
 
-    bool operator==(const Event &other) const { return data_ == other.data_; }
+    bool operator==(const Event &other) const noexcept { return data_ == other.data_; }
 
-    bool operator!=(const Event &other) const { return !operator==(other); }
+    bool operator!=(const Event &other) const noexcept { return !operator==(other); }
 
     operator bool() const { return operator!=(noop()) && is_valid(); }
 
-    bool operator<(const Event &other) const { return data_ < other.data_; }
+    bool operator<(const Event &other) const noexcept { return data_ < other.data_; }
 
     bool is_channel_voice() const {
         return message_type() == MessageType::CHANNEL_VOICE10 || message_type() == MessageType::CHANNEL_VOICE20;
@@ -102,16 +103,20 @@ struct Event {
 
     bool is_channel_voice20() const { return message_type() == MessageType::CHANNEL_VOICE20; }
 
-    bool is_message_type_in(const muse::FlatSet<MessageType> &types) const { return types.find(message_type()) != types.end(); }
+    bool is_message_type_in(std::initializer_list<MessageType> types) const {
+        return loia::find(types.begin(), types.end(), message_type()) != types.end();
+    }
 
-    bool is_opcode_in(const muse::FlatSet<Opcode> &opcodes) const { return opcodes.find(opcode()) != opcodes.end(); }
+    bool is_opcode_in(std::initializer_list<Opcode> opcodes) const {
+        return loia::find(opcodes.begin(), opcodes.end(), opcode()) != opcodes.end();
+    }
 
     //! check UMP for correct structure
     bool is_valid() const {
         switch (message_type()) {
             case MessageType::UTILITY: {
-                muse::FlatSet<UtilityStatus> statuses = {UtilityStatus::NO_OPERATION, UtilityStatus::JR_CLOCK, UtilityStatus::JR_TIMESTAMP};
-                return statuses.find(static_cast<UtilityStatus>(status())) != statuses.end();
+                const auto st = static_cast<UtilityStatus>(status());
+                return st == UtilityStatus::NO_OPERATION || st == UtilityStatus::JR_CLOCK || st == UtilityStatus::JR_TIMESTAMP;
             }
 
             case MessageType::SYSTEM_REAL_TIME:
@@ -556,23 +561,27 @@ struct Event {
     }
 
     std::string opcode_string() const {
-        static const muse::HashMap<Opcode, std::string> m = {
-            {Opcode::REGISTERED_PER_NOTE_CONTROLLER, std::string("Opcode::RegisteredPerNoteController")},
-            {Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER, std::string("Opcode::AssignablePerNoteController")},
-            {Opcode::REGISTERED_CONTROLLER, std::string("Opcode::RegisteredController")},
-            {Opcode::ASSIGNABLE_CONTROLLER, std::string("Opcode::AssignableController")},
-            {Opcode::RELATIVE_REGISTERED_CONTROLLER, std::string("Opcode::RelativeRegisteredController")},
-            {Opcode::RELATIVE_ASSIGNABLE_CONTROLLER, std::string("Opcode::RelativeAssignableController")},
-            {Opcode::PER_NOTE_PITCH_BEND, std::string("Opcode::PerNotePitchBend")},
-            {Opcode::NOTE_OFF, std::string("Opcode::NoteOff")},
-            {Opcode::NOTE_ON, std::string("Opcode::NoteOn")},
-            {Opcode::POLY_PRESSURE, std::string("Opcode::PolyPressure")},
-            {Opcode::CONTROL_CHANGE, std::string("Opcode::ControlChange")},
-            {Opcode::PROGRAM_CHANGE, std::string("Opcode::ProgramChange")},
-            {Opcode::CHANNEL_PRESSURE, std::string("Opcode::ChannelPressure")},
-            {Opcode::PITCH_BEND, std::string("Opcode::PitchBend")},
-            {Opcode::PER_NOTE_MANAGEMENT, std::string("Opcode::PerNoteManagement")},
-        };
+        static const auto m = [] {
+            using Map = loia::HashMap<Opcode, std::string>;
+            const Map::value_type entries[] = {
+                {Opcode::REGISTERED_PER_NOTE_CONTROLLER, std::string("Opcode::RegisteredPerNoteController")},
+                {Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER, std::string("Opcode::AssignablePerNoteController")},
+                {Opcode::REGISTERED_CONTROLLER, std::string("Opcode::RegisteredController")},
+                {Opcode::ASSIGNABLE_CONTROLLER, std::string("Opcode::AssignableController")},
+                {Opcode::RELATIVE_REGISTERED_CONTROLLER, std::string("Opcode::RelativeRegisteredController")},
+                {Opcode::RELATIVE_ASSIGNABLE_CONTROLLER, std::string("Opcode::RelativeAssignableController")},
+                {Opcode::PER_NOTE_PITCH_BEND, std::string("Opcode::PerNotePitchBend")},
+                {Opcode::NOTE_OFF, std::string("Opcode::NoteOff")},
+                {Opcode::NOTE_ON, std::string("Opcode::NoteOn")},
+                {Opcode::POLY_PRESSURE, std::string("Opcode::PolyPressure")},
+                {Opcode::CONTROL_CHANGE, std::string("Opcode::ControlChange")},
+                {Opcode::PROGRAM_CHANGE, std::string("Opcode::ProgramChange")},
+                {Opcode::CHANNEL_PRESSURE, std::string("Opcode::ChannelPressure")},
+                {Opcode::PITCH_BEND, std::string("Opcode::PitchBend")},
+                {Opcode::PER_NOTE_MANAGEMENT, std::string("Opcode::PerNoteManagement")},
+            };
+            return Map::from_span(entries);
+        }();
         return muse::value(m, opcode());
     }
 
@@ -670,13 +679,13 @@ struct Event {
     }
 
 private:
-    void assert_message_type([[maybe_unused]] const muse::FlatSet<MessageType> &supported_types) const {
+    void assert_message_type([[maybe_unused]] std::initializer_list<MessageType> supported_types) const {
         assert(is_message_type_in(supported_types));
     }
 
     void assert_channel_voice() const { assert(is_channel_voice()); }
 
-    void assert_opcode([[maybe_unused]] const muse::FlatSet<Opcode> &supported_opcodes) const { assert(is_opcode_in(supported_opcodes)); }
+    void assert_opcode([[maybe_unused]] std::initializer_list<Opcode> supported_opcodes) const { assert(is_opcode_in(supported_opcodes)); }
 
     static uint32_t scale_up(uint32_t src_val, size_t src_bits, size_t dst_bits) {
         // simple bit shift

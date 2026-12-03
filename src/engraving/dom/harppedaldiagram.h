@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include "global/flatset.h"
+#include <loia/flat_set.h>
+
 #include "textbase.h"
 
 using namespace mu;
@@ -77,7 +78,7 @@ public:
 
     bool is_tpc_playable(int tpc);
 
-    const muse::FlatSet<int> &playable_tpcs() const { return playable_tpcs_; }
+    const loia::FlatSet<int> &playable_tpcs() const { return playable_tpcs_; }
 
     bool position_relative_to_notehead_rest() const override { return true; }
 
@@ -85,7 +86,7 @@ private:
 
     std::array<PedalPosition, ::mu::engraving::harp_string_no> pedal_state_;
 
-    muse::FlatSet<int> playable_tpcs_;
+    loia::FlatSet<int> playable_tpcs_;
 
     bool is_diagram_ = true;
 };

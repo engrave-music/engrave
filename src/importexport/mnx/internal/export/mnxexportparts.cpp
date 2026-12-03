@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -55,7 +56,6 @@
 #include "engraving/dom/volta.h"
 #include "engraving/editing/transpose.h"
 #include "engraving/types/symnames.h"
-#include "global/hashmap.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "mnxexporter.h"
@@ -510,7 +510,7 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
     IF_ASSERT_FAILED(part && measure) { return; }
 
     const TrackRange track_range = part->track_range();
-    muse::HashSet<const Arpeggio *> exported_arpeggios;
+    loia::HashSet<const Arpeggio *> exported_arpeggios;
 
     auto is_exported_chord = [this](const Chord *chord) { return chord && cr_to_mnx_event_.find(chord) != cr_to_mnx_event_.end(); };
 

@@ -55,7 +55,7 @@ void MusicXmlOctaveShiftList::add_octave_shift(const int shift, const Fraction f
     auto i = find(f);
     if (i == end()) {
         //LOGD("addOctaveShift: not found, inserting");
-        insert({f, shift});
+        emplace(f, shift);
     } else {
         //LOGD("addOctaveShift: found %d, adding", (*this)[f]);
         (*this)[f] += shift;

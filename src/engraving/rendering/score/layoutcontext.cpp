@@ -21,6 +21,8 @@
  */
 #include "layoutcontext.h"
 
+#include <loia/btree.h>
+
 #include "dom/chord.h"
 #include "dom/score.h"
 #include "dom/segment.h"
@@ -32,7 +34,6 @@
 #include "editing/transaction/transaction.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/paddingtable.h"
-#include "global/btree.h"
 #include "log.h"
 #include "scorerenderer.h"
 #include "style/defaultstyle.h"

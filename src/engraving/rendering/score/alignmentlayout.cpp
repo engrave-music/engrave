@@ -22,6 +22,9 @@
 
 #include "alignmentlayout.h"
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "dom/chord.h"
 #include "dom/dynamic.h"
 #include "dom/expression.h"
@@ -32,8 +35,6 @@
 #include "dom/system.h"
 #include "dom/tapping.h"
 #include "dom/text.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "systemlayout.h"
 
 namespace mu::engraving::rendering::score {
@@ -91,7 +92,7 @@ void AlignmentLayout::align_hopo_letters(const HammerOnPullOff *hopo, const Syst
 }
 
 void AlignmentLayout::align_items_with_their_snapping_chain(const std::vector<EngravingItem *> &elements, const System *system) {
-    muse::HashSet<EngravingItem *> aligned_items;
+    loia::HashSet<EngravingItem *> aligned_items;
 
     double outermost_y = 0.0;
     bool first_item = true;
@@ -126,7 +127,7 @@ void AlignmentLayout::align_items_for_system(const std::vector<EngravingItem *> 
         std::vector<EngravingItem *> items_below;
     };
 
-    muse::BTreeMap<staff_idx_t, StaffItemGroups> staff_items;
+    loia::BTreeMap<staff_idx_t, StaffItemGroups> staff_items;
 
     for (EngravingItem *item : elements) {
         if (item->add_to_skyline() && !item->exclude_vertical_align()) {

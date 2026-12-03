@@ -22,15 +22,16 @@
 
 #pragma once
 
+#include <loia/btree.h>
+
 #include "../guitarbendimporttypes.h"
-#include "global/btree.h"
 #include <engraving/types/types.h>
 
 namespace mu::iex::guitarpro {
 struct BendDataContextSplitChord {
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeMap<int, BendChordData>> bend_data_by_end_tick;
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeMap<int, std::vector<mu::engraving::Fraction>>> bend_chord_durations;
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeSet<mu::engraving::Fraction>> reduntant_chord_ticks;
-    muse::BTreeMap<mu::engraving::track_idx_t, muse::BTreeSet<mu::engraving::Fraction>> chord_ticks_for_tie_back;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, BendChordData>> bend_data_by_end_tick;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, std::vector<mu::engraving::Fraction>>> bend_chord_durations;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> reduntant_chord_ticks;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> chord_ticks_for_tie_back;
 };
 } // namespace mu::iex::guitarpro

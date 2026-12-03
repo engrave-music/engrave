@@ -23,13 +23,13 @@
 #ifndef MU_ENGRAVING_SHAPE_H
 #define MU_ENGRAVING_SHAPE_H
 
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 
 #include "draw/types/geometry.h"
 #include "draw/types/transform.h"
 #include "engraving/types/types.h"
-#include "global/flatset.h"
 
 namespace muse::draw {
 struct Transform;
@@ -148,7 +148,7 @@ struct Shape {
     loia::Optional<ShapeElement> get_first() const;
 
     void remove_invisibles();
-    void remove_types(const muse::FlatSet<ElementType> &types);
+    void remove_types(const loia::FlatSet<ElementType> &types);
 
     void add_horizontal_spacing(EngravingItem *item, double left, double right);
 

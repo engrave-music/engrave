@@ -22,10 +22,11 @@
 
 #include "fermata.h"
 
+#include <loia/hash_map.h>
+
 #include "chord.h"
 #include "chordrest.h"
 #include "engraving/style/styletypes.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "measure.h"
 #include "note.h"
@@ -182,7 +183,7 @@ void Fermata::set_sym_id_and_time_stretch(SymId id) {
 }
 
 FermataType Fermata::fermata_type() const {
-    static const muse::HashMap<SymId, FermataType> fermata_types = {
+    static constexpr loia::Pair<SymId, FermataType> fermata_type_vals[] = {
         {SymId::FERMATA_ABOVE, FermataType::NORMAL},
         {SymId::FERMATA_BELOW, FermataType::NORMAL},
         {SymId::FERMATA_LONG_ABOVE, FermataType::LONG},
@@ -198,6 +199,7 @@ FermataType Fermata::fermata_type() const {
         {SymId::FERMATA_SHORT_ABOVE, FermataType::SHORT},
         {SymId::FERMATA_SHORT_BELOW, FermataType::SHORT},
     };
+    static const loia::HashMap<SymId, FermataType> fermata_types = loia::HashMap<SymId, FermataType>::from_span(fermata_type_vals);
 
     auto search = fermata_types.find(sym_id());
 

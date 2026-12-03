@@ -66,10 +66,10 @@ Never introduce `virtual` functions, abstract base classes, or vtable hierarchie
 
 ## Containers and JSON
 
-- **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use the thin internal vocabulary headers under `muse/framework/global/` backed by `@loia`:
-  - `muse::HashMap`, `muse::HashSet`, `muse::SegmentedHashMap`, `muse::SegmentedHashSet`, and `muse::Hash` (`"global/hashmap.h"`, backed by `<loia/hash_map.h>`) for lookup-only data (`loia::String` and `std::string` keys support transparent `loia::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
-  - `muse::BTreeMap`, `muse::BTreeSet`, `muse::BTreeMultiMap`, `muse::BTreeMultiSet` (`"global/btree.h"`, backed by `<loia/btree.h>`) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign` and transparent lookup).
-  - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `loia::Vec`) and `muse::FlatSet` (`"global/flatset.h"`, backed by `<loia/flat_set.h>`) for small or monotonically built ordered data.
+- **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use `@loia` containers directly (with thin internal vocabulary headers under `muse/framework/global/` only where noted):
+  - `loia::HashMap`, `loia::HashSet`, `loia::SegmentedHashMap`, `loia::SegmentedHashSet`, and `loia::Hash` (`<loia/hash_map.h>`, `<loia/hash.h>`) for lookup-only data (`loia::String` and `std::string` keys support transparent `loia::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
+  - `loia::BTreeMap`, `loia::BTreeSet`, `loia::BTreeMultiMap`, `loia::BTreeMultiSet` (`<loia/btree.h>`) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign` and transparent lookup).
+  - `muse::FlatMap` (`"global/flatmap.h"`, backed uniformly by `loia::Vec`) and `loia::FlatSet` (`<loia/flat_set.h>`) for small or monotonically built ordered data.
   - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `loia::Vec<loia::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
 - **JSON via `<loia/json.h>` and `<loia/json_reflect.h>`**: Prefer reflected structs (`loia::from_json` / `loia::to_json`, `JsonMeta`, `JsonNullPolicy::Reject` / `json_reject_null`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `loia::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `loia::JsonReader` / `loia::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `loia::String` when strings or keys are inspected transiently rather than owned). Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
 - **No Boost**: Do not introduce Boost dependencies.
@@ -88,11 +88,11 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 // 3. Third-party headers
 #include <loia/algo.h>
 #include <loia/dyn.h>
+#include <loia/hash_map.h>
 #include <loia/json.h>
 #include <loia/str_view.h>
 
 // 4. Project headers (muse/..., engraving/..., engrave/...)
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "global/serialization/xmlstreamreader.h"
 ```

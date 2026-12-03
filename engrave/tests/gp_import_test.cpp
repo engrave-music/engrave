@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -39,7 +40,6 @@
 #include "engraving/dom/slur.h"
 #include "engraving/dom/spanner.h"
 #include "global/flatmap.h"
-#include "global/flatset.h"
 #include "importexport/guitarpro/internal/importgtp.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
@@ -55,12 +55,15 @@ constexpr loia::StrView score_extensions[] = {".gp", ".gp3", ".gp4", ".gp5", ".g
 /// directory opens: the 17 .gpx files with reference scores used to be rejected by the
 /// GPX decoder's length guard (it copied a back-reference only up to its offset and then
 /// reached end of input one or two bytes short of the declared length).
-const muse::FlatSet<std::string> malformed_fixtures = {
-    "midi-channel-out-of-range.gp4",
-    "unknown-header.gp4",
-    "unknown-version-string.gp4",
-    "unsupported-version.gp4",
-};
+const auto malformed_fixtures = [] {
+    const std::string names[] = {
+        "midi-channel-out-of-range.gp4",
+        "unknown-header.gp4",
+        "unknown-version-string.gp4",
+        "unsupported-version.gp4",
+    };
+    return loia::FlatSet<std::string>::from_span(names);
+}();
 
 loia::String test_data() {
     static const loia::String dir = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/guitarpro/tests/data");

@@ -23,6 +23,8 @@
 
 #include <cfloat>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/utility.h>
 
 #include "alignmentlayout.h"
@@ -70,8 +72,6 @@
 #include "dom/whammybar.h"
 #include "dynamicslayout.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "guitarbendlayout.h"
 #include "guitardivelayout.h"
 #include "harmonylayout.h"
@@ -785,7 +785,7 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                 continue;
             }
 
-            muse::HashSet<TimeSig *> time_sig_to_keep;
+            loia::HashSet<TimeSig *> time_sig_to_keep;
             for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
                 TimeSig *time_sig = to_time_sig(seg.effective_element(staff2track(staff_idx)));
                 if (!time_sig || !time_sig->show_on_this_staff()) {
@@ -952,7 +952,7 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
 
     process_lines(system, ctx, elements_to_layout.voltas);
 
-    muse::HashSet<Volta *> aligned_voltas;
+    loia::HashSet<Volta *> aligned_voltas;
     for (size_t i = 0; i < elements_to_layout.voltas.size(); ++i) {
         Volta *volta1 = to_volta(elements_to_layout.voltas[i]);
         if (aligned_voltas.count(volta1)) {
@@ -1057,7 +1057,7 @@ void SystemLayout::layout_harmonies(const std::vector<Harmony *> harmonies, Syst
     }
 
     // Only vertically align one chord symbol per tick & staff
-    muse::BTreeSet<loia::Pair<Fraction, staff_idx_t>> harmony_positions;
+    loia::BTreeSet<loia::Pair<Fraction, staff_idx_t>> harmony_positions;
     std::vector<EngravingItem *> harmony_items_align;
     std::vector<EngravingItem *> harmony_items_no_align;
 
@@ -1103,7 +1103,7 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
     }
 
     // Only vertically align one fd per tick & staff
-    muse::BTreeSet<loia::Pair<Fraction, staff_idx_t>> fret_harmony_positions;
+    loia::BTreeSet<loia::Pair<Fraction, staff_idx_t>> fret_harmony_positions;
     std::vector<EngravingItem *> fret_items_align;
     std::vector<EngravingItem *> fret_or_harmony_items_no_align;
     std::vector<Harmony *> harmony_items_align(elements.harmonies.begin(), elements.harmonies.end());
@@ -1712,7 +1712,7 @@ void SystemLayout::do_layout_ties(System *system, const std::vector<Segment *> &
 }
 
 void SystemLayout::layout_tuplets(const std::vector<ChordRest *> &chord_rests, LayoutContext &ctx) {
-    muse::HashSet<Tuplet *> laidout_tuplets;
+    loia::HashSet<Tuplet *> laidout_tuplets;
     for (auto rev_iter = chord_rests.rbegin(); rev_iter != chord_rests.rend(); ++rev_iter) {
         ChordRest *cr = *rev_iter;
         Tuplet *tuplet = cr->top_tuplet();
@@ -2777,7 +2777,7 @@ bool SystemLayout::element_has_another_stacked_outside(const EngravingItem *elem
 }
 
 static SkylineLine skyline_facing_gap(const System *system, staff_idx_t staff_idx, bool is_upper_staff_of_gap, double y_shift,
-                                      const muse::HashSet<const EngravingItem *> &items_to_ignore) {
+                                      const loia::HashSet<const EngravingItem *> &items_to_ignore) {
     const SkylineLine &skyline =
         is_upper_staff_of_gap ? system->staff(staff_idx)->skyline().south() : system->staff(staff_idx)->skyline().north();
 
@@ -2796,7 +2796,7 @@ static SkylineLine skyline_facing_gap(const System *system, staff_idx_t staff_id
 
 void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, double min_horizontal_clearance) {
     /* Nothing which is itself centered in this gap may take part in measuring it */
-    muse::HashSet<const EngravingItem *> movable_items;
+    loia::HashSet<const EngravingItem *> movable_items;
     for (const CenterableItem &gap_item : gap.items) {
         movable_items.insert(gap_item.item);
     }

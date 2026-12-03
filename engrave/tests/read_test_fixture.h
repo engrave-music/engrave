@@ -32,6 +32,7 @@
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/btree.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/math.h>
@@ -153,7 +154,6 @@
 #include "engraving/rw/write/writer.h"
 #include "engraving/rw/xmlwriter.h"
 #include "engraving/types/constants.h"
-#include "global/btree.h"
 #include "global/io/buffer.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "serialization/xmlstreamreader.h"
@@ -252,14 +252,14 @@ Row event_row(loia::StrView type, int tick, std::size_t staff, std::size_t voice
 Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch);
 std::string value_text(const music::Json &value);
 // The rows the semantic dump reports for one score body.
-void oracle_rows(const music::Json &body, muse::BTreeMultiSet<Row> &rows);
+void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows);
 const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView name);
 std::int64_t int_property(const engrave::ElementInfo &element, loia::StrView name);
 // The rows a query reports, in the same form as oracle_rows.
-void query_rows(loia::Span<const engrave::ElementInfo> elements, muse::BTreeMultiSet<Row> &rows);
+void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMultiSet<Row> &rows);
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
 /// set.
-void expect_same_rows(const muse::BTreeMultiSet<Row> &expected, const muse::BTreeMultiSet<Row> &actual, loia::StrView what);
+void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTreeMultiSet<Row> &actual, loia::StrView what);
 
 constexpr loia::StrView compared_types[] = {"Chord", "Rest", "MeasureRepeat", "Note", "Clef", "KeySig", "TimeSig"};
 

@@ -7,10 +7,10 @@
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
-#include "global/hashmap.h"
 #include "music.h"
 
 namespace mu::iex::mnxio::model {
@@ -199,7 +199,7 @@ private:
     template <class T>
     void check_unique_keys(const loia::Optional<OrderedMap<T>> &map, const loia::String &pointer) {
         if (!map) return;
-        muse::HashSet<loia::StrView> keys;
+        loia::HashSet<loia::StrView> keys;
         for (const auto &[key, _] : *map)
             if (!keys.insert(key.view()).second)
                 error(at(pointer, key_token(key)), loia::format("Key \"{}\" appears more than once.", key));
@@ -555,7 +555,7 @@ private:
 
     void validate_global() {
         if (const auto &lyrics = root_.global.lyrics) {
-            muse::HashMap<loia::String, loia::String> lines;
+            loia::HashMap<loia::String, loia::String> lines;
             const auto &order = items(lyrics->line_order);
             for (loia::usize i = 0; i < order.size(); ++i) {
                 const loia::String pointer = at("/global/lyrics", "lineOrder", i);
@@ -660,7 +660,7 @@ private:
                 check_staff(p, clefs[c].staff_or_default(), clef_pointer);
                 if (clefs[c].position) check_position(*clefs[c].position, at(clef_pointer, "position"));
             }
-            muse::HashMap<loia::String, loia::String> voices;
+            loia::HashMap<loia::String, loia::String> voices;
             for (loia::usize s = 0; s < measure.sequences.size(); ++s) {
                 const auto &sequence = measure.sequences[s];
                 const loia::String sequence_pointer = at(measure_pointer, "sequences", s);
@@ -727,7 +727,7 @@ private:
     }
 
     void validate_events() {
-        muse::HashSet<loia::String> lyric_lines;
+        loia::HashSet<loia::String> lyric_lines;
         if (root_.global.lyrics) {
             for (const auto &line : items(root_.global.lyrics->line_order)) lyric_lines.insert(line);
             if (!root_.global.lyrics->line_order)
@@ -807,7 +807,7 @@ private:
     // `parent` is the beam a level of sub-beams belongs to; its events must contain theirs.
     void validate_beams(const std::vector<Beam> &beams, const loia::String &pointer, loia::u32 part, loia::u32 measure, int depth,
                         const Beam *parent) {
-        muse::HashSet<loia::String> seen;
+        loia::HashSet<loia::String> seen;
         for (loia::usize b = 0; b < beams.size(); ++b) {
             const auto &beam = beams[b];
             const loia::String beam_pointer = loia::format("{}/{}", pointer, b);

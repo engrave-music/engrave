@@ -40,6 +40,7 @@
 
 #include <fluidsynth/engrave_hooks.h>
 #include <gtest/gtest.h>
+#include <loia/btree.h>
 
 #include "audio/common/audioerrors.h"
 #include "audio/engine/internal/audioengineconfiguration.h"
@@ -56,7 +57,6 @@
 #include "engrave/src/score/score_excerpts.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
-#include "global/btree.h"
 #include "global/io/iodevice.h"
 #include "mpe/articulationprofilebundle.h"
 #include "output_fixture.h"
@@ -1688,7 +1688,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     muse::audio::engine::WorkerPool pool;
     const auto owner = loia::this_thread::id();
     std::vector<loia::Atomic<int>> runs(200);
-    loia::Mutex<muse::BTreeSet<loia::ThreadId>> threads;
+    loia::Mutex<loia::BTreeSet<loia::ThreadId>> threads;
     const auto count_task = [&](std::size_t index) {
         runs[index].fetch_add(1);
         threads.lock()->insert(loia::this_thread::id());
@@ -2136,7 +2136,7 @@ struct EncoderRecord {
     bool end_throws = false;
     bool throw_on_short_write = false;
     // Encoder-thread writes are read only after export_score_audio has joined that thread.
-    muse::BTreeSet<loia::ThreadId> threads;
+    loia::BTreeSet<loia::ThreadId> threads;
     int begun = 0, encoded = 0, ended = 0;
     // Read by the caller's cancellation callback while the encoder runs.
     loia::Atomic<int> blocks{0};

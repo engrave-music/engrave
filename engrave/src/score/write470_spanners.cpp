@@ -9,6 +9,7 @@
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -28,7 +29,6 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/volta.h"
-#include "global/hashmap.h"
 #include "global/io/writebudget.h"
 
 namespace engrave::write470 {
@@ -124,7 +124,7 @@ struct ScoreIndex {
     Poll poll;
     loia::Vec<const Measure *> measures;
     loia::Vec<loia::Vec<Row>> staves;
-    muse::HashMap<const EngravingItem *, Owner> owners;
+    loia::HashMap<const EngravingItem *, Owner> owners;
     loia::Vec<const Note *> notes;
     loia::Vec<pugi::xml_node> lyrics_lines;
 };
@@ -673,7 +673,7 @@ void emit_pairs(ScoreIndex &index, loia::Vec<Pair> &pairs, loia::Vec<EmittedBody
 void rebase_links(pugi::xml_node root, loia::Span<const EmittedBody> bodies, Poll poll) {
     const auto hash_node = [](pugi::xml_node node) noexcept { return node.hash_value(); };
     const auto eq_node = [](pugi::xml_node a, pugi::xml_node b) noexcept { return a.internal_object() == b.internal_object(); };
-    muse::HashMap<pugi::xml_node, const Spanner *, decltype(hash_node), decltype(eq_node)> by_node;
+    loia::HashMap<pugi::xml_node, const Spanner *, decltype(hash_node), decltype(eq_node)> by_node;
     for (const auto &[body, spanner] : bodies) {
         poll();
         if (!spanner->links() && !body.child("linkedTo")) continue;
@@ -682,10 +682,7 @@ void rebase_links(pugi::xml_node root, loia::Span<const EmittedBody> bodies, Pol
     }
     if (by_node.empty()) return;
 
-    const auto hash = [](const auto &key) noexcept {
-        return muse::Hash<const LinkedObjects *>{}(key.first) ^ static_cast<loia::usize>(key.second);
-    };
-    muse::HashMap<loia::Pair<const LinkedObjects *, ElementType>, const Spanner *, decltype(hash)> earliest;
+    loia::HashMap<loia::Pair<const LinkedObjects *, ElementType>, const Spanner *> earliest;
     const auto visit = [&](const auto &self, pugi::xml_node node) -> void {
         poll();
         if (auto found = by_node.find(node); found != by_node.end()) {

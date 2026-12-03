@@ -23,9 +23,10 @@
 #ifndef MU_IMPORTEXPORT_CONTINIOUSELEMENTSBUILDER_H
 #define MU_IMPORTEXPORT_CONTINIOUSELEMENTSBUILDER_H
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "engraving/dom/line.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 
 namespace mu::iex::guitarpro {
 struct ContiniousElementsBuilder {
@@ -116,11 +117,11 @@ private:
         bool ended_on_rest = false;
     };
 
-    muse::HashMap<ImportType, std::vector<mu::engraving::Spanner *>> elements_by_type_;
+    loia::HashMap<ImportType, std::vector<mu::engraving::Spanner *>> elements_by_type_;
 
-    muse::HashMap<mu::engraving::ElementType, muse::HashMap<track_idx_t, muse::HashMap<sub_type_t, ImportType>>> last_import_types_;
-    muse::BTreeMap<track_idx_t, muse::BTreeMap<ImportType, muse::BTreeSet<mu::engraving::Spanner *>>> spanners_without_end_element_;
-    muse::BTreeMap<track_idx_t, muse::BTreeMap<ImportType, ContiniousElement>> elements_to_add_to_score_;
+    loia::HashMap<mu::engraving::ElementType, loia::HashMap<track_idx_t, loia::HashMap<sub_type_t, ImportType>>> last_import_types_;
+    loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, loia::BTreeSet<mu::engraving::Spanner *>>> spanners_without_end_element_;
+    loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, ContiniousElement>> elements_to_add_to_score_;
     std::vector<mu::engraving::Spanner *> ordered_added_elements_;
 
     mu::engraving::Score *score_ = nullptr;

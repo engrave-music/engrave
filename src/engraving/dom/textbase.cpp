@@ -1599,7 +1599,8 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
         }
     }
 
-    static const PropertyIdSet character_specific_properties{Pid::FONT_STYLE, Pid::FONT_FACE, Pid::FONT_SIZE, Pid::TEXT_SCRIPT_ALIGN};
+    static constexpr Pid character_specific_property_vals[] = {Pid::FONT_STYLE, Pid::FONT_FACE, Pid::FONT_SIZE, Pid::TEXT_SCRIPT_ALIGN};
+    static const PropertyIdSet character_specific_properties = PropertyIdSet::from_span(character_specific_property_vals);
 
     if (!muse::contains(character_specific_properties, id)) {
         EngravingItem::undo_change_property(id, v, ps);

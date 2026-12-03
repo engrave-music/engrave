@@ -22,6 +22,7 @@
 #include <variant>
 
 #include <loia/algo.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -67,7 +68,6 @@
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editmeasurerepeat.h"
 #include "engraving/editing/transaction/transaction.h"
-#include "global/hashmap.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "mnximporter.h"
@@ -160,7 +160,7 @@ void MnxImporter::build_lyric_line_verse_map() {
     lyric_line_to_verse_.clear();
 
     const auto &line_order = index().lyric_line_order;
-    muse::HashMap<loia::String, loia::usize> line_order_index;
+    loia::HashMap<loia::String, loia::usize> line_order_index;
     line_order_index.reserve(line_order.size());
     for (loia::usize i = 0; i < line_order.size(); ++i) {
         line_order_index.emplace(line_order[i], i);

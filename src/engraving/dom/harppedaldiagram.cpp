@@ -22,9 +22,10 @@
 
 #include "harppedaldiagram.h"
 
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "engraving/style/styletypes.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "log.h"
 #include "part.h"
 #include "score.h"
@@ -62,13 +63,19 @@ static const ElementStyle harp_pedal_text_diagram_style{
 };
 
 void HarpPedalDiagram::set_playable_tpcs() {
-    muse::FlatSet<int> playable_tpcs;
-    static const muse::HashMap<HarpStringType, int> string2step = {{HarpStringType::C, 0}, {HarpStringType::D, 1}, {HarpStringType::E, 2},
-                                                                   {HarpStringType::F, 3}, {HarpStringType::G, 4}, {HarpStringType::A, 5},
-                                                                   {HarpStringType::B, 6}};
-    static const muse::HashMap<PedalPosition, AccidentalVal> position2accidental_val = {{PedalPosition::FLAT, AccidentalVal::FLAT},
-                                                                                        {PedalPosition::NATURAL, AccidentalVal::NATURAL},
-                                                                                        {PedalPosition::SHARP, AccidentalVal::SHARP}};
+    loia::FlatSet<int> playable_tpcs;
+    static constexpr loia::Pair<HarpStringType, int> string2step_vals[] = {
+        {HarpStringType::C, 0}, {HarpStringType::D, 1}, {HarpStringType::E, 2}, {HarpStringType::F, 3},
+        {HarpStringType::G, 4}, {HarpStringType::A, 5}, {HarpStringType::B, 6},
+    };
+    static const loia::HashMap<HarpStringType, int> string2step = loia::HashMap<HarpStringType, int>::from_span(string2step_vals);
+    static constexpr loia::Pair<PedalPosition, AccidentalVal> position2accidental_vals[] = {
+        {PedalPosition::FLAT, AccidentalVal::FLAT},
+        {PedalPosition::NATURAL, AccidentalVal::NATURAL},
+        {PedalPosition::SHARP, AccidentalVal::SHARP},
+    };
+    static const loia::HashMap<PedalPosition, AccidentalVal> position2accidental_val =
+        loia::HashMap<PedalPosition, AccidentalVal>::from_span(position2accidental_vals);
 
     for (size_t i = 0; i < pedal_state_.size(); i++) {
         int string_step = string2step.at(HarpStringType(i));

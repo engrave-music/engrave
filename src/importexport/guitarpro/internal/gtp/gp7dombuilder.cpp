@@ -1,6 +1,7 @@
 #include <vector>
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "global/log.h"
 #include "gp67dombuilder.h"
 
@@ -8,20 +9,24 @@ using namespace muse;
 
 namespace mu::iex::guitarpro {
 std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node) {
-    static const muse::HashSet<std::string_view> s_unused = {"Color",
-                                                             "SystemsDefautLayout",
-                                                             "SystemsLayout",
-                                                             "AutoBrush",
-                                                             "PalmMute",
-                                                             "AutoAccentuation",
-                                                             "PlayingStyle",
-                                                             "UseOneChannelPerString",
-                                                             "IconId",
-                                                             "InstrumentSet",
-                                                             "ForcedSound",
-                                                             "PlaybackState",
-                                                             "AudioEngineState",
-                                                             "Automations"};
+    static const auto s_unused = [] {
+        using Set = loia::HashSet<std::string_view>;
+        const Set::value_type entries[] = {"Color",
+                                           "SystemsDefautLayout",
+                                           "SystemsLayout",
+                                           "AutoBrush",
+                                           "PalmMute",
+                                           "AutoAccentuation",
+                                           "PlayingStyle",
+                                           "UseOneChannelPerString",
+                                           "IconId",
+                                           "InstrumentSet",
+                                           "ForcedSound",
+                                           "PlaybackState",
+                                           "AudioEngineState",
+                                           "Automations"};
+        return Set::from_span(entries);
+    }();
 
     int track_idx = xml_attr(track_node, "id").to_int();
     auto track = std::make_unique<GPTrack>(track_idx);

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <loia/atomic.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
@@ -41,7 +42,6 @@
 #include "engraving/playback/playbackwalk.h"
 #include "flat_playback_capture.h"
 #include "global/flatmap.h"
-#include "global/flatset.h"
 #include "global/io/iodevice.h"
 #include "global/io/ioretcodes.h"
 #include "global/io/path.h"
@@ -506,7 +506,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     MasterScore *master_score = master;
     // Excerpt selection mutes every master part that is absent from, or
     // invisible in, the excerpt (masternotation.cpp:748-770).
-    muse::FlatSet<ID> muted_parts;
+    loia::FlatSet<ID> muted_parts;
     bool excerpt_selected = false;
     if (request.excerpt_id >= 0) {
         const auto &excerpts = master_score->excerpts();

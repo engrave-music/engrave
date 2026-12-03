@@ -21,6 +21,7 @@
  */
 #include "engravingfont.h"
 
+#include <loia/hash_map.h>
 #include <loia/json.h>
 
 #include "../style/styledef.h"
@@ -31,7 +32,6 @@
 #include "engraving/style/styletypes.h"
 #include "engravingfontsprovider.h"
 #include "global/flatmap.h"
-#include "global/hashmap.h"
 #include "io/file.h"
 #include "log.h"
 #include "smufl.h"
@@ -80,7 +80,7 @@ const std::string &EngravingFont::name() const { return name_; }
 
 const std::string &EngravingFont::family() const { return family_; }
 
-muse::HashMap<Sid, PropertyValue> EngravingFont::engraving_defaults() const { return engraving_defaults_; }
+loia::HashMap<Sid, PropertyValue> EngravingFont::engraving_defaults() const { return engraving_defaults_; }
 
 double EngravingFont::text_enclosure_thickness() { return text_enclosure_thickness_; }
 
@@ -372,13 +372,17 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
         }
 
         Sym &sym = this->sym(sym_id);
-        static const muse::HashMap<loia::StrView, SmuflAnchorId> smufl_anchor_id_names{
-            {"stemDownNW", SmuflAnchorId::STEM_DOWN_NW},      {"stemUpSE", SmuflAnchorId::STEM_UP_SE},
-            {"stemDownSW", SmuflAnchorId::STEM_DOWN_SW},      {"stemUpNW", SmuflAnchorId::STEM_UP_NW},
-            {"cutOutNE", SmuflAnchorId::CUT_OUT_NE},          {"cutOutNW", SmuflAnchorId::CUT_OUT_NW},
-            {"cutOutSE", SmuflAnchorId::CUT_OUT_SE},          {"cutOutSW", SmuflAnchorId::CUT_OUT_SW},
-            {"opticalCenter", SmuflAnchorId::OPTICAL_CENTER},
-        };
+        static const auto smufl_anchor_id_names = [] {
+            using Map = loia::HashMap<loia::StrView, SmuflAnchorId>;
+            const Map::value_type entries[] = {
+                {"stemDownNW", SmuflAnchorId::STEM_DOWN_NW},      {"stemUpSE", SmuflAnchorId::STEM_UP_SE},
+                {"stemDownSW", SmuflAnchorId::STEM_DOWN_SW},      {"stemUpNW", SmuflAnchorId::STEM_UP_NW},
+                {"cutOutNE", SmuflAnchorId::CUT_OUT_NE},          {"cutOutNW", SmuflAnchorId::CUT_OUT_NW},
+                {"cutOutSE", SmuflAnchorId::CUT_OUT_SE},          {"cutOutSW", SmuflAnchorId::CUT_OUT_SW},
+                {"opticalCenter", SmuflAnchorId::OPTICAL_CENTER},
+            };
+            return Map::from_span(entries);
+        }();
 
         for (const auto &[anchor_id, coords] : anchors.members()) {
             const auto search = smufl_anchor_id_names.find(anchor_id.view());
@@ -415,37 +419,42 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
     };
 
     // https://w3c.github.io/smufl/latest/specification/engravingdefaults.html
-    static const muse::HashMap<loia::StrView, EngravingDefault> engraving_defaults_mapping = {
-        // "textFontFamily" not supported
-        {"staffLineThickness", {{Sid::STAFF_LINE_WIDTH}}},
-        {"stemThickness", {{Sid::STEM_WIDTH}}},
-        {"beamThickness", {{Sid::BEAM_WIDTH}}},
-        // "beamSpacing" handled separately
-        {"legerLineThickness", {{Sid::LEDGER_LINE_WIDTH}}},
-        {"legerLineExtension", {{Sid::LEDGER_LINE_LENGTH}}},
-        {"slurEndpointThickness", {{Sid::SLUR_END_WIDTH}}},
-        {"slurMidpointThickness", {{Sid::SLUR_MID_WIDTH}}},
-        {"tieEndpointThickness", {{Sid::TIE_END_WIDTH}}},
-        {"tieMidpointThickness", {{Sid::TIE_MID_WIDTH}}},
-        {"thinBarlineThickness", {{Sid::BAR_WIDTH, Sid::DOUBLE_BAR_WIDTH}}},
-        {"thickBarlineThickness", {{Sid::END_BAR_WIDTH}}},
-        {"dashedBarlineThickness", {{Sid::DASH_BAR_WIDTH}}},
-        {"dashedBarlineDashLength", {{Sid::DASH_BAR_DASH}}},
-        {"dashedBarlineGapLength", {{Sid::DASH_BAR_GAP}}},
-        {"barlineSeparation", {{Sid::DOUBLE_BAR_DISTANCE}, {"thinThickBarlineSeparation"}}},
-        {"thinThickBarlineSeparation", {{Sid::END_BAR_DISTANCE}}},
-        {"repeatBarlineDotSeparation", {{Sid::REPEAT_BARLINE_DOT_SEPARATION}}},
-        {"bracketThickness", {{Sid::BRACKET_WIDTH}}},
-        // "subBracketThickness" not supported
-        {"hairpinThickness", {{Sid::HAIRPIN_LINE_WIDTH}}},
-        {"octaveLineThickness", {{Sid::OTTAVA_LINE_WIDTH}}},
-        {"pedalLineThickness", {{Sid::PEDAL_LINE_WIDTH}}},
-        {"repeatEndingLineThickness", {{Sid::VOLTA_LINE_WIDTH}}},
-        // "arrowShaftThickness" not supported
-        {"lyricLineThickness", {{Sid::LYRICS_LINE_THICKNESS}}},
-        // "textEnclosureThickness" handled separately
-        {"tupletBracketThickness", {{Sid::TUPLET_BRACKET_WIDTH}}},
-        {"hBarThickness", {{Sid::MM_REST_H_BAR_THICKNESS}}}};
+    static const auto engraving_defaults_mapping = [] {
+        using Map = loia::HashMap<loia::StrView, EngravingDefault>;
+        const Map::value_type entries[] = {
+            // "textFontFamily" not supported
+            {"staffLineThickness", {{Sid::STAFF_LINE_WIDTH}}},
+            {"stemThickness", {{Sid::STEM_WIDTH}}},
+            {"beamThickness", {{Sid::BEAM_WIDTH}}},
+            // "beamSpacing" handled separately
+            {"legerLineThickness", {{Sid::LEDGER_LINE_WIDTH}}},
+            {"legerLineExtension", {{Sid::LEDGER_LINE_LENGTH}}},
+            {"slurEndpointThickness", {{Sid::SLUR_END_WIDTH}}},
+            {"slurMidpointThickness", {{Sid::SLUR_MID_WIDTH}}},
+            {"tieEndpointThickness", {{Sid::TIE_END_WIDTH}}},
+            {"tieMidpointThickness", {{Sid::TIE_MID_WIDTH}}},
+            {"thinBarlineThickness", {{Sid::BAR_WIDTH, Sid::DOUBLE_BAR_WIDTH}}},
+            {"thickBarlineThickness", {{Sid::END_BAR_WIDTH}}},
+            {"dashedBarlineThickness", {{Sid::DASH_BAR_WIDTH}}},
+            {"dashedBarlineDashLength", {{Sid::DASH_BAR_DASH}}},
+            {"dashedBarlineGapLength", {{Sid::DASH_BAR_GAP}}},
+            {"barlineSeparation", {{Sid::DOUBLE_BAR_DISTANCE}, {"thinThickBarlineSeparation"}}},
+            {"thinThickBarlineSeparation", {{Sid::END_BAR_DISTANCE}}},
+            {"repeatBarlineDotSeparation", {{Sid::REPEAT_BARLINE_DOT_SEPARATION}}},
+            {"bracketThickness", {{Sid::BRACKET_WIDTH}}},
+            // "subBracketThickness" not supported
+            {"hairpinThickness", {{Sid::HAIRPIN_LINE_WIDTH}}},
+            {"octaveLineThickness", {{Sid::OTTAVA_LINE_WIDTH}}},
+            {"pedalLineThickness", {{Sid::PEDAL_LINE_WIDTH}}},
+            {"repeatEndingLineThickness", {{Sid::VOLTA_LINE_WIDTH}}},
+            // "arrowShaftThickness" not supported
+            {"lyricLineThickness", {{Sid::LYRICS_LINE_THICKNESS}}},
+            // "textEnclosureThickness" handled separately
+            {"tupletBracketThickness", {{Sid::TUPLET_BRACKET_WIDTH}}},
+            {"hBarThickness", {{Sid::MM_REST_H_BAR_THICKNESS}}},
+        };
+        return Map::from_span(entries);
+    }();
 
     const auto apply_engraving_default = [&](this const auto &self, loia::StrView key, const PropertyValue &value) -> void {
         auto search = engraving_defaults_mapping.find(key);

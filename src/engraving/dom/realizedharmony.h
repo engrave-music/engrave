@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/btree.h>
+
 #include "../types/fraction.h"
-#include "global/btree.h"
 
 namespace mu::engraving {
 struct Harmony;
@@ -47,7 +48,7 @@ enum class HDuration : signed char {
 ///     allow for chord symbol playback
 //-----------------------------------------
 struct RealizedHarmony {
-    using PitchMap = muse::BTreeMultiMap<int, int>; //map from pitch to tpc
+    using PitchMap = loia::BTreeMultiMap<int, int>; //map from pitch to tpc
 
     RealizedHarmony() : harmony_(0), notes_(PitchMap()), dirty_(1) {}
 

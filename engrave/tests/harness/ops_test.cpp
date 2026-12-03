@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -67,7 +68,6 @@
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/style/style.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "global/serialization/zipreader.h"
 #include "global/serialization/zipwriter.h"
@@ -1591,7 +1591,7 @@ TEST(Edit, ReducesNoteEntryTickAndDurationBeforeSplittingRests) {
 
 TEST(Edit, InstrumentCatalogMatchesAddedParts) {
     const auto catalog = g_engine->instruments();
-    muse::HashSet<std::string> ids;
+    loia::HashSet<std::string> ids;
     for (const auto &entry : catalog) EXPECT_TRUE(ids.insert(engrave::harness::to_std(entry.id)).second) << entry.id.c_str();
 
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});

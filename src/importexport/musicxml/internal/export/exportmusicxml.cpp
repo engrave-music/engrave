@@ -39,6 +39,8 @@
 #include <cassert>
 #include <math.h>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "../shared/musicxmlfonthandler.h"
@@ -127,8 +129,6 @@
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "global/appinfo.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/realfn.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipwriter.h"
@@ -169,7 +169,7 @@ constexpr int max_part_groups = 8;
 //   typedefs
 //---------------------------------------------------------
 
-typedef muse::BTreeMap<track_idx_t, const FiguredBass *> FigBassMap;
+typedef loia::BTreeMap<track_idx_t, const FiguredBass *> FigBassMap;
 
 //---------------------------------------------------------
 //   attributes -- prints <attributes> tag when necessary
@@ -313,8 +313,8 @@ struct MeasurePrintContext final {
 //   ExportMusicXml
 //---------------------------------------------------------
 
-typedef muse::HashMap<const ChordRest *, const Trill *> TrillHash;
-typedef muse::HashMap<const Instrument *, int> MusicXmlInstrumentMap;
+typedef loia::HashMap<const ChordRest *, const Trill *> TrillHash;
+typedef loia::HashMap<const Instrument *, int> MusicXmlInstrumentMap;
 
 // The configuration of the export in progress. ExportMusicXml binds it for its
 // lifetime because the static position helpers reach it without an exporter;
@@ -407,11 +407,11 @@ private:
     void write_element(EngravingItem *el, const Measure *m, staff_idx_t sstaff, bool use_drumset);
     void write_measure_tracks(const Measure *const m, const int part_index, const staff_idx_t strack, const staff_idx_t part_rel_staff_no,
                               const bool use_drumset, const bool is_last_staff_of_part, FigBassMap &fb_map,
-                              muse::HashSet<const Spanner *> &spanners_stopped);
+                              loia::HashSet<const Spanner *> &spanners_stopped);
     void write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const size_t nstaves,
-                              const bool use_drumset, FigBassMap &fb_map, muse::HashSet<const Spanner *> &spanners_stopped);
+                              const bool use_drumset, FigBassMap &fb_map, loia::HashSet<const Spanner *> &spanners_stopped);
     void write_measure(const Measure *const m, const int idx, const int staff_count, MeasureNumberStateHandler &mnsh, FigBassMap &fb_map,
-                       const MeasurePrintContext &mpc, muse::HashSet<const Spanner *> &spanners_stopped);
+                       const MeasurePrintContext &mpc, loia::HashSet<const Spanner *> &spanners_stopped);
     void repeat_at_measure_start(Attributes &attr, const Measure *const m, track_idx_t strack, track_idx_t etrack, track_idx_t track);
     void repeat_at_measure_stop(const Measure *const m, track_idx_t strack, track_idx_t etrack, track_idx_t track);
     void write_parts();
@@ -1133,8 +1133,8 @@ static void find_trills(const Measure *const measure, track_idx_t strack, track_
             EngravingItem *elem2 = tr->end_element();
 
             if (elem1 && elem1->is_chord_rest() && elem2 && elem2->is_chord_rest()) {
-                trill_start.insert({to_chord_rest(elem1), tr});
-                trill_stop.insert({to_chord_rest(elem2), tr});
+                trill_start.emplace(to_chord_rest(elem1), tr);
+                trill_stop.emplace(to_chord_rest(elem2), tr);
             }
         }
     }
@@ -1144,7 +1144,7 @@ static void find_trills(const Measure *const measure, track_idx_t strack, track_
 // helpers for ::calcDivisions
 //---------------------------------------------------------
 
-typedef muse::BTreeSet<Fraction> FractionSet;
+typedef loia::BTreeSet<Fraction> FractionSet;
 static FractionSet fractions;
 
 static void add_fraction(const Fraction &len) { fractions.insert(len.reduced()); }
@@ -2282,9 +2282,9 @@ void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
         // are in insertion order -> sorting required
 
         // first put the KeySyms in a map
-        muse::BTreeMap<double, KeySym> map;
+        loia::BTreeMap<double, KeySym> map;
         for (const KeySym &ksym : keysyms) {
-            map.insert({ksym.x_pos.val(), ksym});
+            map.emplace(ksym.x_pos.val(), ksym);
         }
         // then write them (automatically sorted on key)
         for (const auto &[_, ksym] : map) {
@@ -3363,7 +3363,7 @@ static void arpeggiate(Arpeggio *arp, bool front, bool back, XmlWriter &xml, Not
         xml.tag_raw(tag_name);
         if (!found) {
             MusicXmlArpeggioDesc arp_desc(arp, arp_no);
-            arps.insert(std::pair<int, MusicXmlArpeggioDesc>(arp->tick().ticks(), arp_desc));
+            arps.emplace(arp->tick().ticks(), arp_desc);
         }
     }
 }
@@ -5462,7 +5462,7 @@ static void write_words_and_symbols_xml(mu::engraving::XmlWriter &xml, const mu:
 // as MusicXML dynamics is written as other-dynamics.
 
 template <typename T>
-inline muse::BTreeSet<String> &operator<<(muse::BTreeSet<String> &s, const T &v) {
+inline loia::BTreeSet<String> &operator<<(loia::BTreeSet<String> &s, const T &v) {
     s.emplace(v);
     return s;
 }
@@ -5504,9 +5504,13 @@ static void write_dynamic_other_text(XmlWriter &xml, const String &value) {
 // them. Formatted or non-standard symbols still use the existing fallback.
 static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
     const String text = source->xml_text();
-    static const muse::HashMap<String, String> letter_symbols{
-        {u"dynamicPiano", u"p"},     {u"dynamicMezzo", u"m"}, {u"dynamicForte", u"f"}, {u"dynamicRinforzando", u"r"},
-        {u"dynamicSforzando", u"s"}, {u"dynamicZ", u"z"},     {u"dynamicNiente", u"n"}};
+    static const auto letter_symbols = [] {
+        using Map = loia::HashMap<String, String>;
+        const Map::value_type entries[] = {{u"dynamicPiano", u"p"},       {u"dynamicMezzo", u"m"},     {u"dynamicForte", u"f"},
+                                           {u"dynamicRinforzando", u"r"}, {u"dynamicSforzando", u"s"}, {u"dynamicZ", u"z"},
+                                           {u"dynamicNiente", u"n"}};
+        return Map::from_span(entries);
+    }();
     std::vector<std::pair<String, bool>> parts;
     bool has_named_symbol = false;
     size_t cursor = 0;
@@ -5661,9 +5665,13 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
 }
 
 void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
-    static const muse::HashSet<String> valid_music_xml_dynamics{
-        u"p",  u"pp", u"ppp", u"pppp", u"ppppp", u"pppppp", u"f",   u"ff",  u"fff",  u"ffff", u"fffff", u"ffffff", u"mp",
-        u"mf", u"sf", u"sfp", u"sfpp", u"fp",    u"rf",     u"rfz", u"sfz", u"sffz", u"fz",   u"n",     u"pf",     u"sfzp"};
+    static const auto valid_music_xml_dynamics = [] {
+        using Set = loia::HashSet<String>;
+        const Set::value_type entries[] = {u"p",    u"pp",    u"ppp",    u"pppp", u"ppppp", u"pppppp", u"f",   u"ff",   u"fff",
+                                           u"ffff", u"fffff", u"ffffff", u"mp",   u"mf",    u"sf",     u"sfp", u"sfpp", u"fp",
+                                           u"rf",   u"rfz",   u"sfz",    u"sffz", u"fz",    u"n",      u"pf",  u"sfzp"};
+        return Set::from_span(entries);
+    }();
 
     direction_tag(configuration_, xml_, attr_, dyn);
 
@@ -5686,8 +5694,12 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
     } else if (write_grouped_dynamic_smufl(xml_, dyn)) {
         // Already written as a single MusicXML dynamics container.
     } else if (!dyn_type_name.empty()) {
-        static const muse::HashMap<unsigned short, Char> map = {{0xE520, u'p'}, {0xE521, u'm'}, {0xE522, u'f'}, {0xE523, u'r'},
-                                                                {0xE524, u's'}, {0xE525, u'z'}, {0xE526, u'n'}};
+        static const auto map = [] {
+            using Map = loia::HashMap<unsigned short, Char>;
+            const Map::value_type entries[] = {{0xE520, u'p'}, {0xE521, u'm'}, {0xE522, u'f'}, {0xE523, u'r'},
+                                               {0xE524, u's'}, {0xE525, u'z'}, {0xE526, u'n'}};
+            return Map::from_span(entries);
+        }();
 
         String dyn_text = dyn_type_name;
         if (dyn->dynamic_type() == DynamicType::OTHER || has_custom_text) {
@@ -6510,7 +6522,7 @@ static void figured_bass(XmlWriter &xml, track_idx_t strack, track_idx_t etrack,
                     if (extend) {
                         //LOGD("figuredbass() extend to %d + %d = %d",
                         //       cr->tick(), fb->ticks(), cr->tick() + fb->ticks());
-                        fb_map.insert({strack, fb});
+                        fb_map.emplace(strack, fb);
                     } else {
                         muse::remove(fb_map, strack);
                     }
@@ -6618,7 +6630,7 @@ static void spanner_start(ExportMusicXml *exp, track_idx_t strack, track_idx_t e
 // remember which spanners have already been stopped (the "stopped" set)
 
 static void spanner_stop(ExportMusicXml *exp, track_idx_t strack, track_idx_t etrack, const Fraction &tick2, staff_idx_t sstaff,
-                         muse::HashSet<const Spanner *> &stopped) {
+                         loia::HashSet<const Spanner *> &stopped) {
     for (auto it : exp->score()->spanner()) {
         const Spanner *e = it.second;
 
@@ -6668,8 +6680,8 @@ void ExportMusicXml::keysig_timesig(const Measure *m, const Part *p) {
     const TrackRange track_range = p->track_range();
 
     // search all staves for non-generated time and key signatures
-    muse::BTreeMap<staff_idx_t, KeySig *> keysigs;   // map staff to key signature
-    muse::BTreeMap<staff_idx_t, TimeSig *> timesigs; // map staff to time signature
+    loia::BTreeMap<staff_idx_t, KeySig *> keysigs;   // map staff to key signature
+    loia::BTreeMap<staff_idx_t, TimeSig *> timesigs; // map staff to time signature
     for (Segment *seg = m->is_mm_rest() ? m->rendered_first() : m->first(); seg;
          seg = m->is_mm_rest() ? seg->rendered_next() : seg->next()) {
         if (seg->tick() > m->tick()) {
@@ -6811,7 +6823,11 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
     xml.start_element("identification");
 
     // the creator types commonly found in MusicXML
-    muse::BTreeSet<String> meta_tag_names = {u"arranger", u"composer", u"lyricist", u"poet", u"translator"};
+    auto meta_tag_names = [] {
+        using Set = loia::BTreeSet<String>;
+        const Set::value_type entries[] = {u"arranger", u"composer", u"lyricist", u"poet", u"translator"};
+        return Set::from_span(entries);
+    }();
     for (const String &type : meta_tag_names) {
         String creator = score->meta_tag(type);
         if (!creator.is_empty()) {
@@ -6864,7 +6880,9 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
 
     if (!MScore::debug_mode) {
         // do not write miscellaneous in debug mode
-        meta_tag_names.insert({u"workTitle", u"workNumber", u"movementTitle", u"movementNumber", u"originalFormat"});
+        for (const auto *name : {u"workTitle", u"workNumber", u"movementTitle", u"movementNumber", u"originalFormat"}) {
+            meta_tag_names.emplace(name);
+        }
         xml.start_element("miscellaneous");
         for (const auto &meta_tag : score->meta_tags()) {
             auto search = meta_tag_names.find(meta_tag.first);
@@ -6946,7 +6964,7 @@ static void init_instr_map(MusicXmlInstrumentMap &im, const InstrumentList &il, 
     for (const auto &pair : il) {
         const Instrument *instr = pair.second;
         if (!muse::contains(im, instr)) {
-            im.insert({instr, static_cast<int>(im.size())});
+            im.emplace(instr, static_cast<int>(im.size()));
         }
     }
 }
@@ -6955,7 +6973,7 @@ static void init_instr_map(MusicXmlInstrumentMap &im, const InstrumentList &il, 
 //  initReverseInstrMap
 //---------------------------------------------------------
 
-typedef muse::BTreeMap<int, const Instrument *> MusicXmlReverseInstrumentMap;
+typedef loia::BTreeMap<int, const Instrument *> MusicXmlReverseInstrumentMap;
 
 /**
  Initialize the number t Instrument* map for a Part
@@ -6966,7 +6984,7 @@ static void init_reverse_instr_map(MusicXmlReverseInstrumentMap &rim, const Musi
     rim.clear();
 
     for (const auto &[instr, inst_nr] : im) {
-        rim.insert({inst_nr, instr});
+        rim.emplace(inst_nr, instr);
     }
 }
 
@@ -7304,7 +7322,7 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
  Find the set of pitches actually used in a part.
  */
 
-using PitchSet = muse::HashSet<int>;
+using PitchSet = loia::HashSet<int>;
 
 static void add_chord_pitches_to_set(const Chord *c, PitchSet &set) {
     for (const Note *note : c->notes()) {
@@ -7959,7 +7977,7 @@ static std::vector<TBox *> find_text_frames_to_write_as_words_below(const Measur
 
 void ExportMusicXml::write_measure_tracks(const Measure *const m, const int part_index, const staff_idx_t strack,
                                           const staff_idx_t part_rel_staff_no, const bool use_drumset, const bool is_last_staff_of_part,
-                                          FigBassMap &fb_map, muse::HashSet<const Spanner *> &spanners_stopped) {
+                                          FigBassMap &fb_map, loia::HashSet<const Spanner *> &spanners_stopped) {
     const auto tboxes_above = find_text_frames_to_write_as_words_above(m);
     const auto tboxes_below = find_text_frames_to_write_as_words_below(m);
 
@@ -8074,7 +8092,7 @@ void ExportMusicXml::write_measure_tracks(const Measure *const m, const int part
  */
 
 void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const size_t nstaves,
-                                          const bool use_drumset, FigBassMap &fb_map, muse::HashSet<const Spanner *> &spanners_stopped) {
+                                          const bool use_drumset, FigBassMap &fb_map, loia::HashSet<const Spanner *> &spanners_stopped) {
     const staff_idx_t end_staff = start_staff + nstaves;
     const Measure *const orig_m = m;
     tboxes_above_written_ = false;
@@ -8134,7 +8152,7 @@ void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index
  */
 
 void ExportMusicXml::write_measure(const Measure *const m, const int part_index, const int staff_count, MeasureNumberStateHandler &mnsh,
-                                   FigBassMap &fb_map, const MeasurePrintContext &mpc, muse::HashSet<const Spanner *> &spanners_stopped) {
+                                   FigBassMap &fb_map, const MeasurePrintContext &mpc, loia::HashSet<const Spanner *> &spanners_stopped) {
     const Part *part = score_->parts().at(part_index);
     const size_t staves = part->nstaves();
     const TrackRange track_range = part->track_range();
@@ -8341,7 +8359,7 @@ void ExportMusicXml::write_parts() {
 
         // set of spanners already stopped in this part
         // required to prevent multiple spanner stops for the same spanner
-        muse::HashSet<const Spanner *> spanners_stopped;
+        loia::HashSet<const Spanner *> spanners_stopped;
 
         const auto &pages = score_->pages();
         MeasurePrintContext mpc;

@@ -24,6 +24,8 @@
 
 #include <algorithm>
 
+#include <loia/btree.h>
+
 #include "../dom/accidental.h"
 #include "../dom/chord.h"
 #include "../dom/engravingitem.h"
@@ -32,7 +34,6 @@
 #include "../dom/timesig.h"
 #include "../dom/utils.h"
 #include "editchord.h"
-#include "global/btree.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -51,16 +52,17 @@ struct NoteComparator {
     }
 };
 
-static muse::BTreeMap<Chord *, muse::BTreeSet<Note *, NoteComparator>> get_notes_by_chord(const std::vector<Note *> &notes) {
+static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes_by_chord(const std::vector<Note *> &notes) {
     // Return map of notes by chord
     // Include all notes between highest and lowest in each chord
-    muse::BTreeMap<Chord *, muse::BTreeSet<Note *, NoteComparator>> notes_by_chord;
+    loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> notes_by_chord;
     for (Note *note_to_add : notes) {
         Chord *chord = note_to_add->chord();
         auto notes_by_chord_it = notes_by_chord.find(chord);
 
         if (notes_by_chord_it == notes_by_chord.end()) {
-            notes_by_chord.emplace(chord, muse::BTreeSet<Note *, NoteComparator>{note_to_add});
+            auto [it, _] = notes_by_chord.try_emplace(chord);
+            it->second.insert(note_to_add);
             continue;
         }
 
@@ -89,7 +91,7 @@ static muse::BTreeMap<Chord *, muse::BTreeSet<Note *, NoteComparator>> get_notes
 } // namespace
 
 void EditParentheses::add_parentheses_to_notes(Transaction &, const std::vector<Note *> &notes) {
-    muse::BTreeMap<Chord *, muse::BTreeSet<Note *, NoteComparator>> notes_by_chord = get_notes_by_chord(notes);
+    loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> notes_by_chord = get_notes_by_chord(notes);
 
     for (auto &[chord, note_set] : notes_by_chord) {
         std::vector<Note *> note_vec(note_set.begin(), note_set.end());

@@ -15,6 +15,7 @@
 #include <cairo/cairo.h>
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -53,7 +54,6 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/volta.h"
-#include "global/hashmap.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
@@ -224,7 +224,7 @@ std::vector<ExportedMidiNote> exported_midi_notes(const std::string &chords, Mid
         track_position = end;
         int tick = 0;
         int running_status = 0;
-        muse::HashMap<int, size_t> active;
+        loia::HashMap<int, size_t> active;
         while (position < end) {
             tick += static_cast<int>(midi_varint(midi, position));
             const int lead = byte_at(position);
@@ -341,7 +341,7 @@ TEST(Templates, ListsCategoriesJsonInOrder) {
     EXPECT_EQ(templates.front().id, "Treble_Clef");
     EXPECT_EQ(templates.front().title, "Treble Clef");
     EXPECT_EQ(templates.front().category, "General");
-    muse::HashSet<std::string> ids;
+    loia::HashSet<std::string> ids;
     for (const auto &info : templates) {
         EXPECT_TRUE(ids.insert(std::string(info.id.data(), info.id.size())).second) << "duplicate template id " << info.id.c_str();
         EXPECT_TRUE(engrave::fs::is_regular_file(info.path)) << info.path.c_str();

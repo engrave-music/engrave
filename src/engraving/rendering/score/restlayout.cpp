@@ -322,7 +322,11 @@ void RestLayout::resolve_rest_vs_chord(std::vector<Rest *> &rests, std::vector<C
 
             Shape chord_shape = chord->shape().translate(chord->pos());
             chord_shape.remove_invisibles();
-            chord_shape.remove_types({ElementType::ARPEGGIO});
+            static const auto ignored_types = [] {
+                constexpr ElementType entries[] = {ElementType::ARPEGGIO};
+                return loia::FlatSet<ElementType>::from_span(entries);
+            }();
+            chord_shape.remove_types(ignored_types);
             if (chord_shape.empty()) {
                 continue;
             }

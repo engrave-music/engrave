@@ -1,5 +1,6 @@
+#include <loia/hash_map.h>
+
 #include "engraving/dom/dummyparent.h"
-#include "global/hashmap.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -15,7 +16,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             auto &master = master_of(**document);
             master.style().set(Sid::CAPO_POSITION, 2);
             master.style().set(Sid::DISPLAY_CAPO_CHORDS, static_cast<int>(capo));
-            muse::HashMap<Harmony *, String> cold;
+            loia::HashMap<Harmony *, String> cold;
             for (auto *object : engrave::document_objects(master)) {
                 if (object->is_harmony()) cold.emplace(to_harmony(object), to_harmony(object)->display_name());
             }

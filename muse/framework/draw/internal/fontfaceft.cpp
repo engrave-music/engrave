@@ -25,10 +25,9 @@
 
 #include <ft2build.h>
 #include <loia/array.h>
+#include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/utility.h>
-
-#include "global/hashmap.h"
 
 #include FT_FREETYPE_H
 #include FT_GLYPH_H
@@ -99,8 +98,8 @@ struct muse::draw::FData {
     loia::Span<const uint8_t> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
-    mutable muse::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
-    mutable muse::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
+    mutable loia::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
+    mutable loia::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
     FT_Size_Metrics metrics;
     HeightMetrics height_metrics;
 };

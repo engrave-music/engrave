@@ -22,8 +22,9 @@
 #ifndef IMPORTMIDI_TIE_H
 #define IMPORTMIDI_TIE_H
 
+#include <loia/flat_set.h>
+
 #include "engraving/types/types.h"
-#include "global/flatset.h"
 
 namespace mu::engraving {
 struct Segment;
@@ -43,7 +44,7 @@ struct TieStateMachine {
     State state() const { return state_; }
 
 private:
-    muse::FlatSet<mu::engraving::voice_idx_t> tied_voices;
+    loia::FlatSet<mu::engraving::voice_idx_t> tied_voices;
     State state_ = State::UNTIED;
 };
 

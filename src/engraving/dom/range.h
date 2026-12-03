@@ -24,12 +24,12 @@
 
 #include <vector>
 
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 
 #include "../infrastructure/sourcehandle.h"
 #include "../types/fraction.h"
 #include "../types/types.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving {
 struct EngravingItem;
@@ -60,7 +60,7 @@ public:
         Chord *last = nullptr;
     };
 
-    using WrittenChordMap = muse::HashMap<const Chord *, WrittenChordSpan>;
+    using WrittenChordMap = loia::HashMap<const Chord *, WrittenChordSpan>;
 
     TrackList(ScoreRange *r) { range_ = r; }
 
@@ -238,8 +238,8 @@ private:
     std::vector<Tie *> start_ties_;
     std::vector<SpacerBackup> spacers_;
     std::vector<JumpsMarkersBackup> jumps_markers_;
-    muse::HashMap<const Chord *, const Chord *> read_chords_;
-    muse::HashSet<const Chord *> continuation_boundaries_;
+    loia::HashMap<const Chord *, const Chord *> read_chords_;
+    loia::HashSet<const Chord *> continuation_boundaries_;
     std::vector<NoteSpannerBackup> note_spanners_;
     std::vector<LocalGraceBackup> local_graces_;
     std::vector<LocalGraceTieBackup> local_grace_ties_;

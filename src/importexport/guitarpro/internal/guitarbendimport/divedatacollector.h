@@ -21,7 +21,8 @@
  */
 #pragma once
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "guitarbendimporttypes.h"
 #include <engraving/types/pitchvalue.h>
 
@@ -44,6 +45,6 @@ private:
     };
 
     DiveDataContext ctx_;
-    muse::HashMap<mu::engraving::track_idx_t, PrevWhammy> last_whammy_by_track_;
+    loia::HashMap<mu::engraving::track_idx_t, PrevWhammy> last_whammy_by_track_;
 };
 } // namespace mu::iex::guitarpro

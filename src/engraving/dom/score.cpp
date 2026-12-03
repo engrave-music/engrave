@@ -29,6 +29,9 @@
 
 #include <cmath>
 
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
+
 #include "../rendering/paddingtable.h"
 #include "anchors.h"
 #include "beam.h"
@@ -53,8 +56,6 @@
 #include "factory.h"
 #include "fret.h"
 #include "glissando.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "guitarbend.h"
 #include "harmony.h"
 #include "imageStore.h"
@@ -112,9 +113,9 @@ namespace {
 // down at process exit never touch a destroyed registry set.
 bool s_valid_scores_alive = false;
 
-muse::HashSet<Score *> &valid_scores_registry() {
+loia::HashSet<Score *> &valid_scores_registry() {
     struct Guard {
-        muse::HashSet<Score *> scores;
+        loia::HashSet<Score *> scores;
 
         Guard() { s_valid_scores_alive = true; }
 
@@ -141,7 +142,7 @@ bool midi_output_trace = false;
 
 static void mark_instruments_as_primary(std::vector<Part *> &parts) {
 
-    muse::HashMap<String /*instrumentId*/, int /*count*/> instrument_count;
+    loia::HashMap<String /*instrumentId*/, int /*count*/> instrument_count;
 
     for (Part *part : parts) {
         Instrument *instrument = part->instrument();
@@ -1017,11 +1018,11 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
         Note *nnote;
     };
 
-    muse::HashMap<Note *, OldTie> old_ties;
+    loia::HashMap<Note *, OldTie> old_ties;
 
     // Notes under the split point can be part of a tuplet, so keep track
     // of the tuplet mapping too!
-    muse::HashMap<Tuplet *, Tuplet *> tuplet_mapping;
+    loia::HashMap<Tuplet *, Tuplet *> tuplet_mapping;
     Tuplet *tuplet_src[::mu::engraving::voices] = {};
     Tuplet *tuplet_dst[::mu::engraving::voices] = {};
 
@@ -2342,9 +2343,9 @@ int Score::duration_without_repeats() const {
     return lrint(utick2utime(rs->utick + rs->len()));
 }
 
-muse::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
+loia::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
                                                            StaffAccepted staff_accepted) const {
-    muse::FlatSet<staff_idx_t> result;
+    loia::FlatSet<staff_idx_t> result;
 
     for (const Part *part : score_->parts()) {
         const TrackRange range = part->track_range();
@@ -2352,7 +2353,7 @@ muse::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t tra
             continue;
         }
 
-        muse::FlatSet<staff_idx_t> staff_idx_list = part->stave_idx_list();
+        loia::FlatSet<staff_idx_t> staff_idx_list = part->stave_idx_list();
         if (!staff_accepted) {
             result.insert(staff_idx_list.cbegin(), staff_idx_list.cend());
             continue;

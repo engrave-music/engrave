@@ -6,7 +6,10 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
+#include <loia/hash.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -41,8 +44,6 @@
 #include "engraving/rendering/score/systemheaderlayout.h"
 #include "engraving/style/defaultstyle.h"
 #include "engraving/style/style.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "write470_spanners.h"
@@ -399,8 +400,8 @@ bool project_inline_chord_list(pugi::xml_node root, const Score &score, bool emb
     pugi::xml_document xml;
     const auto baseline = serialize_chord_list(preset, xml);
 
-    muse::HashMap<loia::StrView, pugi::xml_node> symbols;
-    muse::HashMap<loia::StrView, loia::Vec<pugi::xml_node>> tokens;
+    loia::HashMap<loia::StrView, pugi::xml_node> symbols;
+    loia::HashMap<loia::StrView, loia::Vec<pugi::xml_node>> tokens;
     loia::Vec<pugi::xml_node> unmatched_fonts;
 
     struct XmlNodeLess {
@@ -409,7 +410,7 @@ bool project_inline_chord_list(pugi::xml_node root, const Score &score, bool emb
         }
     };
 
-    muse::FlatSet<pugi::xml_node, XmlNodeLess> unmatched_tokens;
+    loia::FlatSet<pugi::xml_node, XmlNodeLess> unmatched_tokens;
     for (auto font : baseline.children("font")) {
         poll();
         unmatched_fonts.push_back(font);
@@ -599,7 +600,7 @@ void convert_bracket(pugi::xml_node bracket, const Score &score, loia::Optional<
     staff.remove_child(bracket);
 }
 
-using ParenthesisAliases = muse::HashMap<loia::String, pugi::xml_node>;
+using ParenthesisAliases = loia::HashMap<loia::String, pugi::xml_node>;
 
 void merge_parentheses(pugi::xml_node kept, pugi::xml_node duplicate, ParenthesisAliases &aliases, loia::Optional<ElementId> score_id,
                        loia::Vec<ExportWarning> &warnings) {
@@ -1032,17 +1033,16 @@ struct WarningKeyHash {
     using is_avalanching = void;
 
     loia::u64 operator()(const WarningKey &key) const noexcept {
-        loia::u64 h = muse::Hash<loia::String>{}(key.code);
-        auto mix = [&](loia::u64 v) { h = muse::Hash<loia::u64>{}(h ^ (v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2))); };
-        mix(muse::Hash<loia::String>{}(key.kind));
-        mix(muse::Hash<loia::String>{}(key.id));
-        mix(muse::Hash<loia::String>{}(key.message));
+        loia::u64 h = loia::Hash<loia::String>{}(key.code);
+        h = loia::hash_combine(h, loia::Hash<loia::String>{}(key.kind));
+        h = loia::hash_combine(h, loia::Hash<loia::String>{}(key.id));
+        h = loia::hash_combine(h, loia::Hash<loia::String>{}(key.message));
         return h;
     }
 };
 
 void normalize_warnings(loia::Vec<ExportWarning> &warnings) {
-    muse::HashSet<WarningKey, WarningKeyHash> seen;
+    loia::HashSet<WarningKey, WarningKeyHash> seen;
     loia::Vec<ExportWarning> unique;
     for (auto &w : warnings) {
         poll();

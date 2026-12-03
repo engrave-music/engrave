@@ -24,14 +24,15 @@
 #include <memory>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../infrastructure/eid.h"
 #include "../types/types.h"
 #include "dom/authoredoverride.h"
 #include "dom/interval.h"
 #include "dom/location.h"
 #include "engraving/internal/engravingfontsprovider.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 
 namespace mu::engraving {
 struct Beam;
@@ -68,7 +69,7 @@ struct ReadContext {
     bool paste_mode() const { return paste_mode_value; }
 
     bool transaction_snapshot = false;
-    muse::HashMap<const EngravingItem *, AuthoredChildKey> child_keys;
+    loia::HashMap<const EngravingItem *, AuthoredChildKey> child_keys;
 
     int msc_version() const;
 
@@ -130,7 +131,7 @@ struct ReadContext {
 
     TracksMap &tracks() { return tracks_value; }
 
-    muse::BTreeMap<Measure *, std::unique_ptr<Measure>> legacy_mmrests;
+    loia::BTreeMap<Measure *, std::unique_ptr<Measure>> legacy_mmrests;
 
     Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
 
@@ -185,12 +186,12 @@ private:
 
     Fraction time_sig_for_next_measure_ = Fraction(0, 1);
 
-    muse::HashMap<Measure *, EID> mm_rest_end_measures_;
+    loia::HashMap<Measure *, EID> mm_rest_end_measures_;
 
     // On pasting we must create new EIDs for the elements, as the serialized EIDs could be used elsewhere in the score
     // This map preserves the link between the old EID used to reference items within the section of the score which was copied and the newly created EID
-    muse::HashMap<EID, EID> pasted_ei_ds_;
+    loia::HashMap<EID, EID> pasted_ei_ds_;
 
-    muse::BTreeMap<Spanner *, std::pair<EID, EID>> incomplete_note_anchored_spanners_;
+    loia::BTreeMap<Spanner *, std::pair<EID, EID>> incomplete_note_anchored_spanners_;
 };
 } // namespace mu::engraving::read

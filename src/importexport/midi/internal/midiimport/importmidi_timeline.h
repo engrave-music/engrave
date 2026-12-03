@@ -3,16 +3,16 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/btree.h>
+#include <loia/hash.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
-#include "global/btree.h"
 #include "importmidi_fraction.h"
 
 namespace mu::iex::midi {
@@ -370,7 +370,7 @@ private:
     }
 
     std::vector<std::unique_ptr<SlotPage>> pages_;
-    muse::BTreeMultiMap<ReducedFraction, uint32_t> index_;
+    loia::BTreeMultiMap<ReducedFraction, uint32_t> index_;
     Slot *head_ = nullptr;
     Slot *tail_ = nullptr;
     Slot *free_head_ = nullptr;
@@ -381,9 +381,11 @@ private:
 } // namespace mu::iex::midi
 
 template <>
-struct std::hash<mu::iex::midi::MidiEventId> {
-    std::size_t operator()(const mu::iex::midi::MidiEventId &id) const noexcept {
+struct loia::Hash<mu::iex::midi::MidiEventId> {
+    using is_avalanching = void;
+
+    [[nodiscard]] constexpr loia::u64 operator()(const mu::iex::midi::MidiEventId &id) const noexcept {
         const uint64_t packed = (static_cast<uint64_t>(id.generation) << 32) | static_cast<uint64_t>(id.index);
-        return std::hash<uint64_t>{}(packed);
+        return loia::Hash<uint64_t>{}(packed);
     }
 };

@@ -24,11 +24,13 @@
 #include <functional>
 #include <tuple>
 
+#include <loia/btree.h>
+#include <loia/hash.h>
+#include <loia/hash_map.h>
+
 #include "draw/types/color.h"
 #include "draw/types/geometry.h"
 #include "draw/types/painterpath.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "global/types/flags.h"
 #include "global/types/id.h"
 #include "global/types/string.h"
@@ -64,7 +66,7 @@ enum class Grip : signed char {
 using staff_idx_t = size_t;
 
 using track_idx_t = size_t;
-using TracksMap = muse::BTreeMultiMap<track_idx_t, track_idx_t>;
+using TracksMap = loia::BTreeMultiMap<track_idx_t, track_idx_t>;
 
 using voice_idx_t = size_t;
 
@@ -333,37 +335,40 @@ constexpr bool autoplace_applies_to_type(ElementType type) {
     }
 }
 
-inline const muse::HashSet<ElementType> textbase_types{
-    ElementType::TEXT,
-    ElementType::LYRICS,
-    ElementType::DYNAMIC,
-    ElementType::EXPRESSION,
-    ElementType::FINGERING,
-    ElementType::HARMONY,
-    ElementType::MARKER,
-    ElementType::JUMP,
-    ElementType::STAFF_TEXT,
-    ElementType::STAVE_SHARING_LABEL,
-    ElementType::SYSTEM_TEXT,
-    ElementType::TRIPLET_FEEL,
-    ElementType::PLAY_COUNT_TEXT,
-    ElementType::PLAYTECH_ANNOTATION,
-    ElementType::CAPO,
-    ElementType::STRING_TUNINGS,
-    ElementType::REHEARSAL_MARK,
-    ElementType::INSTRUMENT_CHANGE,
-    ElementType::FIGURED_BASS,
-    ElementType::TEMPO_TEXT,
-    ElementType::INSTRUMENT_NAME,
-    ElementType::MEASURE_NUMBER,
-    ElementType::MMREST_RANGE,
-    ElementType::STICKING,
-    ElementType::HARP_DIAGRAM,
-    ElementType::GUITAR_BEND_TEXT,
-    ElementType::HAMMER_ON_PULL_OFF_TEXT,
-};
+inline const loia::HashSet<ElementType> textbase_types = [] {
+    static constexpr ElementType vals[] = {
+        ElementType::TEXT,
+        ElementType::LYRICS,
+        ElementType::DYNAMIC,
+        ElementType::EXPRESSION,
+        ElementType::FINGERING,
+        ElementType::HARMONY,
+        ElementType::MARKER,
+        ElementType::JUMP,
+        ElementType::STAFF_TEXT,
+        ElementType::STAVE_SHARING_LABEL,
+        ElementType::SYSTEM_TEXT,
+        ElementType::TRIPLET_FEEL,
+        ElementType::PLAY_COUNT_TEXT,
+        ElementType::PLAYTECH_ANNOTATION,
+        ElementType::CAPO,
+        ElementType::STRING_TUNINGS,
+        ElementType::REHEARSAL_MARK,
+        ElementType::INSTRUMENT_CHANGE,
+        ElementType::FIGURED_BASS,
+        ElementType::TEMPO_TEXT,
+        ElementType::INSTRUMENT_NAME,
+        ElementType::MEASURE_NUMBER,
+        ElementType::MMREST_RANGE,
+        ElementType::STICKING,
+        ElementType::HARP_DIAGRAM,
+        ElementType::GUITAR_BEND_TEXT,
+        ElementType::HAMMER_ON_PULL_OFF_TEXT,
+    };
+    return loia::HashSet<ElementType>::from_span(vals);
+}();
 
-using ElementTypeSet = muse::HashSet<ElementType>;
+using ElementTypeSet = loia::HashSet<ElementType>;
 
 // ========================================
 // ========================================
@@ -799,8 +804,8 @@ struct OrnamentInterval {
     inline bool operator!=(const OrnamentInterval &interval) const { return !operator==(interval); }
 
     static bool is_perfect_step(IntervalStep step) {
-        static const muse::HashSet<IntervalStep> perfect_steps{IntervalStep::UNISON, IntervalStep::FOURTH, IntervalStep::FIFTH,
-                                                               IntervalStep::OCTAVE};
+        static constexpr IntervalStep vals[] = {IntervalStep::UNISON, IntervalStep::FOURTH, IntervalStep::FIFTH, IntervalStep::OCTAVE};
+        static const loia::HashSet<IntervalStep> perfect_steps = loia::HashSet<IntervalStep>::from_span(vals);
         return muse::contains(perfect_steps, step);
     }
 
@@ -1121,7 +1126,7 @@ enum class TremoloChordType : unsigned char { TREMOLO_NONE, TREMOLO_SINGLE, TREM
 enum class BracketType : signed char { NORMAL, BRACE, SQUARE, LINE, GROUP, NO_BRACKET = -1 };
 
 using InstrumentTrackIdList = std::vector<InstrumentTrackId>;
-using InstrumentTrackIdSet = muse::HashSet<InstrumentTrackId>;
+using InstrumentTrackIdSet = loia::HashSet<InstrumentTrackId>;
 
 enum EmbellishmentType : unsigned char {};
 
@@ -1310,7 +1315,7 @@ struct CapoParams {
         STANDARD_ONLY = 1,
         TAB_ONLY = 2,
     };
-    muse::BTreeSet<string_idx_t> ignored_strings;
+    loia::BTreeSet<string_idx_t> ignored_strings;
     int fret_position = 0;
     TransposeMode transpose_mode = TransposeMode::PLAYBACK_ONLY;
     bool active = false;
@@ -1359,3 +1364,14 @@ struct std::hash<mu::engraving::InstrumentTrackId> {
         return h1 ^ (h2 << 1);
     }
 };
+
+namespace loia {
+template <>
+struct Hash<mu::engraving::InstrumentTrackId> {
+    using is_avalanching = void;
+
+    [[nodiscard]] u64 operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
+        return hash_combine(hash_u64(s.part_id.to_uint64()), Hash<muse::String>{}(s.instrument_id));
+    }
+};
+} // namespace loia

@@ -1,12 +1,15 @@
 #pragma once
 
+#include <utility>
+
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../continiouselementsbuilder.h"
 #include "../guitarbendimport/guitarbendimporter.h"
 #include "engraving/dom/stringdata.h"
 #include "engraving/internal/engravingconfiguration.h"
 #include "engraving/types/fraction.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "gpbar.h"
 #include "gpbeat.h"
 #include "gpdrumsetresolver.h"
@@ -35,7 +38,7 @@ private:
     using Note = mu::engraving::Note;
 
     using ChordRestContainer = std::vector<std::pair<mu::engraving::ChordRest *, const GPBeat *>>;
-    using TieMap = muse::BTreeMap<track_idx_t, std::vector<mu::engraving::Tie *>>;
+    using TieMap = loia::BTreeMap<track_idx_t, std::vector<mu::engraving::Tie *>>;
 
     struct Context {
         int32_t master_bar_index = 0;
@@ -59,7 +62,7 @@ private:
     void convert_note(const GPNote *note, mu::engraving::ChordRest *cr);
 
     void set_up_gp_score(const GPScore *gpscore);
-    void set_up_tracks(const muse::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks);
+    void set_up_tracks(const loia::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks);
     void set_up_track(const std::unique_ptr<GPTrack> &tracks);
     void collect_tempo_map(const GPMasterTracks *m_tr);
     void collect_fermatas(const GPMasterBar *m_b, mu::engraving::Measure *measure);
@@ -159,22 +162,22 @@ private:
 
     GPMasterBar::TimeSig last_time_sig;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
-    muse::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
+    loia::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
     std::vector<std::pair<Measure *, GPMasterBar::Fermata>> fermatas;
-    muse::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
-    muse::HashMap<track_idx_t, GPBar::Clef> clefs;
-    muse::HashMap<track_idx_t, GPBeat::DynamicType> dynamics;
-    muse::HashMap<track_idx_t, bool> has_capo_;
+    loia::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
+    loia::HashMap<track_idx_t, GPBar::Clef> clefs;
+    loia::HashMap<track_idx_t, GPBeat::DynamicType> dynamics;
+    loia::HashMap<track_idx_t, bool> has_capo_;
     TieMap ties_value;
     TieMap harmonic_ties;
-    muse::HashMap<Note *, int> original_pitches_; // info of changed pitches for keeping track of ties
-    muse::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_;
-    muse::HashMap<track_idx_t, mu::engraving::Slur *> slurs; // map(track, slur)
-    muse::HashMap<uint64_t /* part ID */, int /* fret position */> capo_params_;
+    loia::HashMap<Note *, int> original_pitches_; // info of changed pitches for keeping track of ties
+    loia::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_;
+    loia::HashMap<track_idx_t, mu::engraving::Slur *> slurs; // map(track, slur)
+    loia::HashMap<uint64_t /* part ID */, int /* fret position */> capo_params_;
 
     mutable GPBeat *current_gp_beat_ = nullptr; // used for passing info from notes
 
-    muse::HashMap<uint16_t, uint16_t> drum_extension;
+    loia::HashMap<uint16_t, uint16_t> drum_extension;
     mu::engraving::Volta *last_volta = nullptr;
     int last_diagram_idx = -1;
 
@@ -207,6 +210,6 @@ private:
     std::unique_ptr<ContiniousElementsBuilder> continious_elements_builder_;
     std::unique_ptr<GuitarBendImporter> guitar_bend_importer_;
 
-    muse::HashMap<mu::engraving::track_idx_t, const GPBeat *> last_whammy_beat_;
+    loia::HashMap<mu::engraving::track_idx_t, const GPBeat *> last_whammy_beat_;
 };
 } // namespace mu::iex::guitarpro

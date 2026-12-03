@@ -26,14 +26,14 @@
 #include <cstdlib>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/ring.h>
 #include <loia/tuple.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "importmidi_beat.h"
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
@@ -326,7 +326,7 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
     int matches = 0;
     int count = 0;
 
-    muse::BTreeSet<ReducedFraction> used_on_times;
+    loia::BTreeSet<ReducedFraction> used_on_times;
 
     for (const auto entry : chords.entries()) {
         const auto &chord_tick = entry.tick;
@@ -356,8 +356,9 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
     return matched < tol_value;
 }
 
-muse::BTreeMultiMap<int, MTrack> get_track_with_all_chords(const muse::BTreeMultiMap<int, MTrack> &tracks) {
-    muse::BTreeMultiMap<int, MTrack> single_track{{0, MTrack()}};
+loia::BTreeMultiMap<int, MTrack> get_track_with_all_chords(const loia::BTreeMultiMap<int, MTrack> &tracks) {
+    loia::BTreeMultiMap<int, MTrack> single_track;
+    single_track.emplace(0, MTrack());
     auto &all_chords = single_track.begin()->second.chords;
     for (const auto &track : tracks) {
         const MTrack &t = track.second;
@@ -368,7 +369,7 @@ muse::BTreeMultiMap<int, MTrack> get_track_with_all_chords(const muse::BTreeMult
     return single_track;
 }
 
-void set_if_human_performance(const muse::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap) {
+void set_if_human_performance(const loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *sigmap) {
     auto all_chords_track = get_track_with_all_chords(tracks);
     MChord::collect_chords(all_chords_track, {2, 1}, {1, 2});
     const MTrack &track = all_chords_track.begin()->second;
@@ -533,7 +534,7 @@ bool are_all_voices_same(const loia::Ring<MidiEventId> &chord_ids, const MidiTim
 }
 
 bool are_chords_different(const loia::Ring<MidiEventId> &chord_ids) {
-    muse::HashSet<MidiEventId> chord_set;
+    loia::HashSet<MidiEventId> chord_set;
 
     for (const MidiEventId chord_id : chord_ids) {
         const auto it = chord_set.find(chord_id);
@@ -608,7 +609,7 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
 }
 
 bool are_on_time_values_different(const MidiTimeline<MidiChord> &chords) {
-    muse::BTreeSet<loia::Tuple<ReducedFraction, int, int>> on_time_voices_bars;
+    loia::BTreeSet<loia::Tuple<ReducedFraction, int, int>> on_time_voices_bars;
     for (const auto entry : chords.entries()) {
         const auto &c = entry.event;
         const auto tuple = loia::make_tuple(entry.tick, c.voice, c.bar_index);
@@ -966,7 +967,7 @@ void apply_dynamic_programming(std::vector<QuantData> &quant_data, const MidiTim
 }
 
 void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                                const MidiTimeline<MidiTuplet::TupletData> &tuplets, muse::HashMap<MidiEventId, QuantInfo> &found_on_times,
+                                const MidiTimeline<MidiTuplet::TupletData> &tuplets, loia::HashMap<MidiEventId, QuantInfo> &found_on_times,
                                 const ReducedFraction &range_start, const ReducedFraction &range_end, const ReducedFraction &basic_quant,
                                 const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
 #ifndef NDEBUG
@@ -1002,7 +1003,7 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
             info.chord = chord_id;
             info.on_time = on_time;
             info.penalty = p.penalty;
-            found_on_times.insert({chord_id, info});
+            found_on_times.emplace(chord_id, info);
         } else if (p.penalty < found->second.penalty) {
             found->second.on_time = on_time;
             found->second.penalty = p.penalty;
@@ -1096,7 +1097,7 @@ void add_chords_from_prev_range(loia::Ring<MidiEventId> &chords_to_quant, const 
 }
 
 void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                       muse::HashMap<MidiEventId, QuantInfo> &found_on_times, const ReducedFraction &basic_quant,
+                       loia::HashMap<MidiEventId, QuantInfo> &found_on_times, const ReducedFraction &basic_quant,
                        const TimeSigMap *sigmap) {
     int max_voice = 0;
     for (int voice = 0; voice <= max_voice; ++voice) {
@@ -1186,7 +1187,7 @@ void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &n
 }
 
 MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &source,
-                                              const muse::HashMap<MidiEventId, QuantInfo> &found_on_times) {
+                                              const loia::HashMap<MidiEventId, QuantInfo> &found_on_times) {
     MidiTimeline<MidiChord> quantized_chords;
     for (const auto entry : source.entries()) {
         const auto pos = found_on_times.find(entry.id);
@@ -1261,7 +1262,7 @@ void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTup
     assert(MChord::are_bar_indexes_successive(chords));
 #endif
     apply_tuplet_staccato(chords, tuplets); // apply staccato for tuplet off times
-    muse::HashMap<MidiEventId, QuantInfo> found_on_times;
+    loia::HashMap<MidiEventId, QuantInfo> found_on_times;
     quantize_on_times(chords, tuplets, found_on_times, basic_quant, sigmap);
     auto quantized_chords = find_quantized_chords(chords, found_on_times);
 #ifndef NDEBUG

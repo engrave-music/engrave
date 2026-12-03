@@ -25,11 +25,11 @@
 #include <cstdint>
 
 #include <loia/algo.h>
+#include <loia/hash.h>
 #include <loia/traits.h>
 #include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
-#include "global/hashmap.h"
 #include "midi/midievent.h"
 #include "midi/miditypes.h"
 #include "mpe/events.h"
@@ -58,7 +58,7 @@ struct CcKey {
     std::uint8_t controller = 0;
     std::uint32_t value = 0;
 
-    bool operator==(const CcKey &other) const = default;
+    bool operator==(const CcKey &other) const noexcept = default;
 };
 
 struct CcKeyHash {
@@ -67,7 +67,7 @@ struct CcKeyHash {
     std::uint64_t operator()(const CcKey &key) const noexcept {
         const std::uint64_t packed = (static_cast<std::uint64_t>(key.opcode) << 48) | (static_cast<std::uint64_t>(key.channel) << 40) |
                                      (static_cast<std::uint64_t>(key.controller) << 32) | static_cast<std::uint64_t>(key.value);
-        return muse::Hash<std::uint64_t>{}(packed);
+        return loia::Hash<std::uint64_t>{}(packed);
     }
 };
 

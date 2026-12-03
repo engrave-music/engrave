@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -30,7 +31,6 @@
 #include <loia/vec.h>
 
 #include "engraving/types/types.h"
-#include "global/hashmap.h"
 #include "model/mnx_model.h"
 #include "types/ret.h"
 
@@ -73,7 +73,7 @@ struct MnxExporter {
     // The exported document; model::write_document serializes it.
     const model::Root &document() const { return root_; }
 
-    const muse::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> &staff_to_part_staff() const { return staff_to_part_staff_; }
+    const loia::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> &staff_to_part_staff() const { return staff_to_part_staff_; }
 
     // utility functions
     engraving::EID get_or_assign_eid(engraving::EngravingObject *item);
@@ -99,8 +99,8 @@ private:
         engraving::voice_idx_t voice{};
         int mnx_part_staff{}; // 1-based staff number within part.
         loia::Vec<const engraving::Tuplet *> tuplet_stack;
-        muse::HashSet<const engraving::ChordRest *> grace_before_emitted;
-        muse::HashSet<const engraving::ChordRest *> grace_after_emitted;
+        loia::HashSet<const engraving::ChordRest *> grace_before_emitted;
+        loia::HashSet<const engraving::ChordRest *> grace_after_emitted;
     };
 
     void create_global();
@@ -143,12 +143,12 @@ private:
     model::Root root_;
 
     // entity tracking
-    muse::HashMap<const engraving::Measure *, loia::usize> meas_to_mnx_meas_;
-    muse::HashMap<const engraving::ChordRest *, loia::String> cr_to_mnx_event_; // event ids
-    muse::HashMap<loia::String, model::Event *> events_by_id_;                  // built after the content is complete
-    muse::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> staff_to_part_staff_;
+    loia::HashMap<const engraving::Measure *, loia::usize> meas_to_mnx_meas_;
+    loia::HashMap<const engraving::ChordRest *, loia::String> cr_to_mnx_event_; // event ids
+    loia::HashMap<loia::String, model::Event *> events_by_id_;                  // built after the content is complete
+    loia::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> staff_to_part_staff_;
     loia::Vec<engraving::Staff *> exported_staves_;
-    muse::HashSet<int> lyric_verses_; // 1-based verses with lyrics; sorted into line_order on emit
+    loia::HashSet<int> lyric_verses_; // 1-based verses with lyrics; sorted into line_order on emit
 
     bool export_beams_{true};
     bool export_rest_positions_{false};

@@ -4,13 +4,13 @@
 #pragma once
 
 #include <loia/expected.h>
+#include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
-#include "global/hashmap.h"
 #include "mnx_model.h"
 #include "rational.h"
 
@@ -70,7 +70,7 @@ struct BeamEntry {
 };
 
 template <class Value>
-using IdMap = muse::HashMap<loia::String, Value>;
+using IdMap = loia::HashMap<loia::String, Value>;
 
 // Lookups into a document. It points into the document's vectors, which must stay unchanged
 // (moving the Root is fine; copying or mutating it is not) while the index is in use.
@@ -78,7 +78,7 @@ struct Index {
     loia::Vec<EventEntry> events; // document order
     loia::Vec<NoteEntry<Note>> notes;
     loia::Vec<NoteEntry<KitNote>> kit_notes;
-    muse::HashMap<const Event *, loia::u32> event_of;
+    loia::HashMap<const Event *, loia::u32> event_of;
     IdMap<loia::u32> event_ids;
     IdMap<loia::u32> note_ids;
     IdMap<loia::u32> kit_note_ids;

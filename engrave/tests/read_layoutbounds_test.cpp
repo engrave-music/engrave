@@ -1,6 +1,5 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/guitarbend.h"
-#include "global/hashmap.h"
 #include "read_test_fixture.h"
 
 using namespace read_test;

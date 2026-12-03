@@ -22,8 +22,9 @@
 
 #include "page.h"
 
+#include <loia/hash_map.h>
+
 #include "factory.h"
-#include "global/hashmap.h"
 #include "measurebase.h"
 #include "mscore.h"
 #include "rootitem.h"
@@ -78,7 +79,7 @@ MeasureBase *Page::last_measure_base() const {
 
 std::vector<EngravingItem *> Page::items(const RectF &rect) {
     std::vector<EngravingItem *> result;
-    muse::HashSet<EngravingItem *> seen;
+    loia::HashSet<EngravingItem *> seen;
     scan_elements([&](EngravingItem *item) {
         if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && seen.insert(item).second) {
             result.push_back(item);

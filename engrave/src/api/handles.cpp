@@ -3,6 +3,7 @@
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -34,7 +35,6 @@
 #include "engraving/dom/tie.h"
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/infrastructure/eidregister.h"
-#include "global/hashmap.h"
 
 namespace engrave {
 namespace {
@@ -79,7 +79,7 @@ loia::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
 
 template <typename Function>
 void for_each_object(MasterScore &master, const Function &func) {
-    muse::HashSet<const EngravingObject *> seen;
+    loia::HashSet<const EngravingObject *> seen;
     const auto visit = [&func, &seen](EngravingObject *object) {
         if (object && mu::engraving::source_object(*object) && seen.insert(object).second) func(*object);
     };
@@ -300,7 +300,7 @@ static void initialize_membership(MasterScore &master) {
 }
 
 void assign_missing_ids(MasterScore &master) {
-    muse::HashSet<const EngravingObject *> document;
+    loia::HashSet<const EngravingObject *> document;
     const bool initial = !master.eid_register()->membership_ready();
     for_each_object(master, [&document, &master](EngravingObject &object) {
         document.insert(&object);

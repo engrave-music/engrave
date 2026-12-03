@@ -3,10 +3,11 @@
 
 #include <memory>
 #include <string_view>
+#include <utility>
 
+#include <loia/hash_map.h>
 #include <pugixml.hpp>
 
-#include "global/hashmap.h"
 #include "gpdommodel.h"
 #include "gptrack.h"
 #include "types/string.h"
@@ -109,11 +110,11 @@ protected:
     GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
     std::vector<int> read_ending(pugi::xml_node end_node) const;
 
-    muse::HashMap<int, std::shared_ptr<GPNote>> notes;
-    muse::HashMap<int, std::shared_ptr<GPRhythm>> rhythms_value;
-    muse::HashMap<int, std::shared_ptr<GPBeat>> beats_value;
-    muse::HashMap<int, std::unique_ptr<GPVoice>> voices;
-    muse::HashMap<int, std::unique_ptr<GPBar>> bars_value;
+    loia::HashMap<int, std::shared_ptr<GPNote>> notes;
+    loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms_value;
+    loia::HashMap<int, std::shared_ptr<GPBeat>> beats_value;
+    loia::HashMap<int, std::unique_ptr<GPVoice>> voices;
+    loia::HashMap<int, std::unique_ptr<GPBar>> bars_value;
 
     Version version_;
 

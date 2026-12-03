@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include "global/flatset.h"
+#include <loia/flat_set.h>
 
 namespace mu::engraving {
 struct Chord;
@@ -34,6 +34,6 @@ enum class SymId;
 
 struct NoteInput {
     static Note *add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental = false,
-                                   const muse::FlatSet<SymId> &articulation_ids = {});
+                                   const loia::FlatSet<SymId> &articulation_ids = {});
 };
 } // namespace mu::engraving

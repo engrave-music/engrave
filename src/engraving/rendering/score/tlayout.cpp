@@ -711,10 +711,14 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
 }
 
 static Shape prepare_chords_shape(const ChordBracket *item) {
+    static const auto ignored_types = [] {
+        constexpr ElementType entries[] = {ElementType::CHORD_BRACKET, ElementType::ARPEGGIO};
+        return loia::FlatSet<ElementType>::from_span(entries);
+    }();
     Chord *owner = item->chord();
     ChordLayout::fill_shape(owner, owner->mutldata());
     Shape result = owner->shape();
-    result.remove_types({ElementType::CHORD_BRACKET, ElementType::ARPEGGIO});
+    result.remove_types(ignored_types);
     if (!owner->segment() || !owner->staff()) {
         return result;
     }
@@ -739,7 +743,7 @@ static Shape prepare_chords_shape(const ChordBracket *item) {
 
         ChordLayout::fill_shape(chord, chord->mutldata());
         Shape chord_shape = chord->shape();
-        chord_shape.remove_types({ElementType::CHORD_BRACKET, ElementType::ARPEGGIO});
+        chord_shape.remove_types(ignored_types);
         chord_shape.translate(chord->pos() - owner->pos());
         result.add(chord_shape);
     }

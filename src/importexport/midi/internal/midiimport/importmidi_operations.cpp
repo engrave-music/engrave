@@ -233,7 +233,7 @@ void Data::add_new_midi_file(const std::string &file_name) {
     }
     FileData file_data;
     set_operations_from_file(midi_operations_file, file_data.track_opers);
-    data_value.insert({file_name, file_data});
+    data_value.emplace(file_name, file_data);
 }
 
 const MidiFile *Data::midi_file(const std::string &file_name) {

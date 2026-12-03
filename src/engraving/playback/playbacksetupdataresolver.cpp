@@ -72,8 +72,10 @@ void PlaybackSetupDataResolver::resolve_setup_data(const Instrument *instrument,
 
 void PlaybackSetupDataResolver::resolve_chord_symbols_setup_data(const Instrument *instrument, PlaybackSetupData &result) const {
     if (instrument->has_strings()) {
-        static const PlaybackSetupData guitar_setup_data = {
-            SoundId::GUITAR, SoundCategory::STRINGS, {SoundSubCategory::ACOUSTIC, SoundSubCategory::NYLON, SoundSubCategory::PLUCKED}};
+        static const PlaybackSetupData guitar_setup_data = [] {
+            const SoundSubCategory subs[] = {SoundSubCategory::ACOUSTIC, SoundSubCategory::NYLON, SoundSubCategory::PLUCKED};
+            return PlaybackSetupData{SoundId::GUITAR, SoundCategory::STRINGS, SoundSubCategories::from_span(subs)};
+        }();
 
         result = guitar_setup_data;
     } else {
@@ -82,7 +84,10 @@ void PlaybackSetupDataResolver::resolve_chord_symbols_setup_data(const Instrumen
 }
 
 void PlaybackSetupDataResolver::resolve_metronome_setup_data(PlaybackSetupData &result) const {
-    static const PlaybackSetupData metronome_setup_data = {SoundId::BLOCK, SoundCategory::PERCUSSIONS, {SoundSubCategory::WOODEN}};
+    static const PlaybackSetupData metronome_setup_data = [] {
+        const SoundSubCategory subs[] = {SoundSubCategory::WOODEN};
+        return PlaybackSetupData{SoundId::BLOCK, SoundCategory::PERCUSSIONS, SoundSubCategories::from_span(subs)};
+    }();
 
     result = metronome_setup_data;
 }

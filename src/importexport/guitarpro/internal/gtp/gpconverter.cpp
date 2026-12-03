@@ -1,6 +1,8 @@
 #include "gpconverter.h"
 
 #include <loia/algo.h>
+#include <loia/btree.h>
+#include <loia/hash_map.h>
 
 #include "../guitarprodrumset.h"
 #include "../utils.h"
@@ -56,8 +58,6 @@
 #include "engraving/editing/editchord.h"
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/types/symid.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "gpdommodel.h"
 #include "log.h"
 #include "translation.h"
@@ -66,20 +66,24 @@ using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
 static mu::engraving::JumpType jump_type(const String &type_string) {
-    static const muse::HashMap<String, JumpType> types{
-        {u"DaCapo", JumpType::DC},
-        {u"DaSegno", JumpType::DS},
-        {u"DaCapoAlFine", JumpType::DC_AL_FINE},
-        {u"DaCapoAlCoda", JumpType::DC_AL_CODA},
-        {u"DaCapoAlDoubleCoda", JumpType::DC_AL_DBLCODA},
-        {u"DaSegnoAlCoda", JumpType::DS_AL_CODA},
-        {u"DaSegnoAlDoubleCoda", JumpType::DS_AL_DBLCODA},
-        {u"DaSegnoAlFine", JumpType::DS_AL_FINE},
-        {u"DaSegnoSegno", JumpType::DSS},
-        {u"DaSegnoSegnoAlCoda", JumpType::DSS_AL_CODA},
-        {u"DaSegnoSegnoAlDoubleCoda", JumpType::DSS_AL_DBLCODA},
-        {u"DaSegnoSegnoAlFine", JumpType::DSS_AL_FINE},
-    };
+    static const auto types = [] {
+        using Map = loia::HashMap<String, JumpType>;
+        const Map::value_type entries[] = {
+            {u"DaCapo", JumpType::DC},
+            {u"DaSegno", JumpType::DS},
+            {u"DaCapoAlFine", JumpType::DC_AL_FINE},
+            {u"DaCapoAlCoda", JumpType::DC_AL_CODA},
+            {u"DaCapoAlDoubleCoda", JumpType::DC_AL_DBLCODA},
+            {u"DaSegnoAlCoda", JumpType::DS_AL_CODA},
+            {u"DaSegnoAlDoubleCoda", JumpType::DS_AL_DBLCODA},
+            {u"DaSegnoAlFine", JumpType::DS_AL_FINE},
+            {u"DaSegnoSegno", JumpType::DSS},
+            {u"DaSegnoSegnoAlCoda", JumpType::DSS_AL_CODA},
+            {u"DaSegnoSegnoAlDoubleCoda", JumpType::DSS_AL_DBLCODA},
+            {u"DaSegnoSegnoAlFine", JumpType::DSS_AL_FINE},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(type_string);
     if (it != types.end()) {
@@ -91,15 +95,19 @@ static mu::engraving::JumpType jump_type(const String &type_string) {
 }
 
 static mu::engraving::MarkerType marker_type(const String &type_string) {
-    static const muse::HashMap<String, MarkerType> types{
-        {u"Segno", MarkerType::SEGNO},
-        {u"SegnoSegno", MarkerType::VARSEGNO},
-        {u"Coda", MarkerType::CODA},
-        {u"DoubleCoda", MarkerType::VARCODA},
-        {u"Fine", MarkerType::FINE},
-        {u"DaCoda", MarkerType::DA_CODA},
-        {u"DaDoubleCoda", MarkerType::DA_DBLCODA},
-    };
+    static const auto types = [] {
+        using Map = loia::HashMap<String, MarkerType>;
+        const Map::value_type entries[] = {
+            {u"Segno", MarkerType::SEGNO},
+            {u"SegnoSegno", MarkerType::VARSEGNO},
+            {u"Coda", MarkerType::CODA},
+            {u"DoubleCoda", MarkerType::VARCODA},
+            {u"Fine", MarkerType::FINE},
+            {u"DaCoda", MarkerType::DA_CODA},
+            {u"DaDoubleCoda", MarkerType::DA_DBLCODA},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(type_string);
     if (it != types.end()) {
@@ -111,14 +119,17 @@ static mu::engraving::MarkerType marker_type(const String &type_string) {
 }
 
 static mu::engraving::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeelType tf) {
-    static const muse::HashMap<GPMasterBar::TripletFeelType, TripletFeelType> types{
-        {GPMasterBar::TripletFeelType::TRIPLET8TH, TripletFeelType::TRIPLET_8TH},
-        {GPMasterBar::TripletFeelType::TRIPLET16TH, TripletFeelType::TRIPLET_16TH},
-        {GPMasterBar::TripletFeelType::DOTTED8TH, TripletFeelType::DOTTED_8TH},
-        {GPMasterBar::TripletFeelType::DOTTED16TH, TripletFeelType::DOTTED_16TH},
-        {GPMasterBar::TripletFeelType::SCOTTISH8TH, TripletFeelType::SCOTTISH_8TH},
-        {GPMasterBar::TripletFeelType::SCOTTISH16TH, TripletFeelType::SCOTTISH_16TH},
-        {GPMasterBar::TripletFeelType::NONE, TripletFeelType::NONE}};
+    static const auto types = [] {
+        using Map = loia::HashMap<GPMasterBar::TripletFeelType, TripletFeelType>;
+        const Map::value_type entries[] = {{GPMasterBar::TripletFeelType::TRIPLET8TH, TripletFeelType::TRIPLET_8TH},
+                                           {GPMasterBar::TripletFeelType::TRIPLET16TH, TripletFeelType::TRIPLET_16TH},
+                                           {GPMasterBar::TripletFeelType::DOTTED8TH, TripletFeelType::DOTTED_8TH},
+                                           {GPMasterBar::TripletFeelType::DOTTED16TH, TripletFeelType::DOTTED_16TH},
+                                           {GPMasterBar::TripletFeelType::SCOTTISH8TH, TripletFeelType::SCOTTISH_8TH},
+                                           {GPMasterBar::TripletFeelType::SCOTTISH16TH, TripletFeelType::SCOTTISH_16TH},
+                                           {GPMasterBar::TripletFeelType::NONE, TripletFeelType::NONE}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(tf);
     if (it != types.end()) {
@@ -129,10 +140,14 @@ static mu::engraving::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeel
 }
 
 static std::pair<bool, mu::engraving::OttavaType> ottava_type(GPBeat::OttavaType t) {
-    static const muse::HashMap<GPBeat::OttavaType, mu::engraving::OttavaType> types{{GPBeat::OttavaType::VA8, OttavaType::OTTAVA_8VA},
-                                                                                    {GPBeat::OttavaType::VB8, OttavaType::OTTAVA_8VB},
-                                                                                    {GPBeat::OttavaType::MA15, OttavaType::OTTAVA_15MA},
-                                                                                    {GPBeat::OttavaType::MB15, OttavaType::OTTAVA_15MB}};
+    static const auto types = [] {
+        using Map = loia::HashMap<GPBeat::OttavaType, mu::engraving::OttavaType>;
+        const Map::value_type entries[] = {{GPBeat::OttavaType::VA8, OttavaType::OTTAVA_8VA},
+                                           {GPBeat::OttavaType::VB8, OttavaType::OTTAVA_8VB},
+                                           {GPBeat::OttavaType::MA15, OttavaType::OTTAVA_15MA},
+                                           {GPBeat::OttavaType::MB15, OttavaType::OTTAVA_15MB}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(t);
     if (it != types.end()) {
@@ -143,12 +158,15 @@ static std::pair<bool, mu::engraving::OttavaType> ottava_type(GPBeat::OttavaType
 }
 
 static GPBeat::HarmonicMarkType harmonic_type_note_to_beat(GPNote::Harmonic::Type t) {
-    static const muse::HashMap<GPNote::Harmonic::Type, GPBeat::HarmonicMarkType> types{
-        {GPNote::Harmonic::Type::ARTIFICIAL, GPBeat::HarmonicMarkType::ARTIFICIAL},
-        {GPNote::Harmonic::Type::PINCH, GPBeat::HarmonicMarkType::PINCH},
-        {GPNote::Harmonic::Type::TAP, GPBeat::HarmonicMarkType::TAP},
-        {GPNote::Harmonic::Type::SEMI, GPBeat::HarmonicMarkType::SEMI},
-        {GPNote::Harmonic::Type::FEED_BACK, GPBeat::HarmonicMarkType::FEED_BACK}};
+    static const auto types = [] {
+        using Map = loia::HashMap<GPNote::Harmonic::Type, GPBeat::HarmonicMarkType>;
+        const Map::value_type entries[] = {{GPNote::Harmonic::Type::ARTIFICIAL, GPBeat::HarmonicMarkType::ARTIFICIAL},
+                                           {GPNote::Harmonic::Type::PINCH, GPBeat::HarmonicMarkType::PINCH},
+                                           {GPNote::Harmonic::Type::TAP, GPBeat::HarmonicMarkType::TAP},
+                                           {GPNote::Harmonic::Type::SEMI, GPBeat::HarmonicMarkType::SEMI},
+                                           {GPNote::Harmonic::Type::FEED_BACK, GPBeat::HarmonicMarkType::FEED_BACK}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(t);
     if (it != types.end()) {
@@ -159,11 +177,14 @@ static GPBeat::HarmonicMarkType harmonic_type_note_to_beat(GPNote::Harmonic::Typ
 }
 
 static ContiniousElementsBuilder::ImportType ottava_to_import_type(GPBeat::OttavaType t) {
-    static const muse::HashMap<GPBeat::OttavaType, ContiniousElementsBuilder::ImportType> types{
-        {GPBeat::OttavaType::MA15, ContiniousElementsBuilder::ImportType::OTTAVA_MA15},
-        {GPBeat::OttavaType::VA8, ContiniousElementsBuilder::ImportType::OTTAVA_VA8},
-        {GPBeat::OttavaType::VB8, ContiniousElementsBuilder::ImportType::OTTAVA_VB8},
-        {GPBeat::OttavaType::MB15, ContiniousElementsBuilder::ImportType::OTTAVA_MB15}};
+    static const auto types = [] {
+        using Map = loia::HashMap<GPBeat::OttavaType, ContiniousElementsBuilder::ImportType>;
+        const Map::value_type entries[] = {{GPBeat::OttavaType::MA15, ContiniousElementsBuilder::ImportType::OTTAVA_MA15},
+                                           {GPBeat::OttavaType::VA8, ContiniousElementsBuilder::ImportType::OTTAVA_VA8},
+                                           {GPBeat::OttavaType::VB8, ContiniousElementsBuilder::ImportType::OTTAVA_VB8},
+                                           {GPBeat::OttavaType::MB15, ContiniousElementsBuilder::ImportType::OTTAVA_MB15}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(t);
     if (it != types.end()) {
@@ -174,9 +195,12 @@ static ContiniousElementsBuilder::ImportType ottava_to_import_type(GPBeat::Ottav
 }
 
 static ContiniousElementsBuilder::ImportType hairpin_to_import_type(GPBeat::Hairpin t) {
-    static const muse::HashMap<GPBeat::Hairpin, ContiniousElementsBuilder::ImportType> types{
-        {GPBeat::Hairpin::CRESCENDO, ContiniousElementsBuilder::ImportType::HAIRPIN_CRESCENDO},
-        {GPBeat::Hairpin::DECRESCENDO, ContiniousElementsBuilder::ImportType::HAIRPIN_DIMINUENDO}};
+    static const auto types = [] {
+        using Map = loia::HashMap<GPBeat::Hairpin, ContiniousElementsBuilder::ImportType>;
+        const Map::value_type entries[] = {{GPBeat::Hairpin::CRESCENDO, ContiniousElementsBuilder::ImportType::HAIRPIN_CRESCENDO},
+                                           {GPBeat::Hairpin::DECRESCENDO, ContiniousElementsBuilder::ImportType::HAIRPIN_DIMINUENDO}};
+        return Map::from_span(entries);
+    }();
 
     auto it = types.find(t);
     if (it != types.end()) {
@@ -190,12 +214,12 @@ static void set_pitch_by_ottava_type(mu::engraving::Note *note, mu::engraving::O
     note->set_pitch(clamp_pitch_octaved(note->pitch() - ::mu::engraving::ottava_default[int(type)].shift));
 }
 
-static muse::HashMap<uint64_t, mu::engraving::StringData> string_datas;
+static loia::HashMap<uint64_t, mu::engraving::StringData> string_datas;
 
 EngravingConfiguration *GPConverter::engraving_configuration() const { return score_value->configuration(); }
 
 GPConverter::GPConverter(Score *score, std::unique_ptr<GPDomModel> &&gp_dom) : score_value(score), gp_dom_value(std::move(gp_dom)) {
-    drum_extension = {
+    static constexpr decltype(drum_extension)::value_type extensions[] = {
         {91, 40},  //Snare(rim shot)
         {92, 42},  //Hi Hat (half)
         {93, 51},  //Ride (edje)
@@ -233,6 +257,7 @@ GPConverter::GPConverter(Score *score, std::unique_ptr<GPDomModel> &&gp_dom) : s
         {126, 59}, //Ride (middle)
         {127, 59}  //Ride (bell)
     };
+    drum_extension = decltype(drum_extension)::from_span(extensions);
 
     drum_resolver = std::make_unique<GPDrumSetResolver>();
     drum_resolver->init_gp_drum();
@@ -349,7 +374,7 @@ void GPConverter::convert_master_bar(const GPMasterBar *m_b, Context ctx) {
 void GPConverter::fix_empty_measures() {
     // Get all ChordRest elems and sort them by staves
     // Also store root Segment ptr will need it later to delete some rest elems
-    muse::BTreeMap<track_idx_t, std::vector<std::pair<Segment *, EngravingItem *>>> elems;
+    loia::BTreeMap<track_idx_t, std::vector<std::pair<Segment *, EngravingItem *>>> elems;
 
     size_t ntracks = score_value->ntracks();
     SegmentType type = SegmentType::CHORD_REST;
@@ -1020,7 +1045,7 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     }
 }
 
-void GPConverter::set_up_tracks(const muse::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks) {
+void GPConverter::set_up_tracks(const loia::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks) {
     string_datas.clear();
     for (const auto &track : tracks) {
         set_up_track(track.second);
@@ -1129,7 +1154,7 @@ void GPConverter::set_up_track(const std::unique_ptr<GPTrack> &t_r) {
 
 void GPConverter::collect_tempo_map(const GPMasterTracks *m_tr) {
     for (const auto &temp : m_tr->tempo_map()) {
-        tempo_map.insert(std::make_pair(temp.bar, temp));
+        tempo_map.emplace(temp.bar, temp);
     }
 }
 
@@ -1239,9 +1264,9 @@ void GPConverter::add_continuous_slide_hammer_on() {
         return next_chord->up_note();
     };
 
-    muse::HashMap<Note *, Slur *> legato_slides;
-    muse::HashMap<Note *, HammerOnPullOff *> hammer_on_pull_offs;
-    muse::HashSet<Chord *> hammer_on_in_chord;
+    loia::HashMap<Note *, Slur *> legato_slides;
+    loia::HashMap<Note *, HammerOnPullOff *> hammer_on_pull_offs;
+    loia::HashSet<Chord *> hammer_on_in_chord;
     for (const auto &slide : slide_hammer_on_map) {
         Note *start_note = slide.first;
         Note *end_note = search_end_note(start_note);
@@ -2158,7 +2183,7 @@ void GPConverter::add_legato(const GPBeat *beat, ChordRest *cr) {
         return;
     }
 
-    using slurMap = muse::HashMap<track_idx_t, Slur *>;
+    using slurMap = loia::HashMap<track_idx_t, Slur *>;
 
     auto start_slur = [](ChordRest *cr, Score *sc, slurMap &slurs, track_idx_t cur_track, Fraction cur_tick) {
         if (auto it = slurs.find(cur_track); it != std::end(slurs)) {

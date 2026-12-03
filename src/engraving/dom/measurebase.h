@@ -28,10 +28,10 @@
  Definition of MeasureBase class.
 */
 
+#include <loia/btree.h>
 #include <loia/fn.h>
 
 #include "engravingitem.h"
-#include "global/btree.h"
 
 namespace mu::engraving {
 struct Box;
@@ -242,7 +242,7 @@ private:
     // At a tick there can be any number of MeasureBases
     // There can only be one Measure
     // There can be any number of Boxes
-    muse::BTreeMultiMap<int, MeasureBase *> tick_index_;
+    loia::BTreeMultiMap<int, MeasureBase *> tick_index_;
 };
 } // namespace mu::engraving
 #endif

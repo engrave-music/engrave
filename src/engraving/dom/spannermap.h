@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/btree.h>
+
 #include "dom/flat_interval_index.h"
-#include "global/btree.h"
 
 namespace mu::engraving {
 struct Spanner;
@@ -32,8 +33,8 @@ struct Spanner;
 //   SpannerMap
 //---------------------------------------------------------
 
-struct SpannerMap : private muse::BTreeMultiMap<int, Spanner *> {
-    using Map = muse::BTreeMultiMap<int, Spanner *>;
+struct SpannerMap : private loia::BTreeMultiMap<int, Spanner *> {
+    using Map = loia::BTreeMultiMap<int, Spanner *>;
 
     using Interval = FlatInterval<Spanner *>;
     using IntervalList = FlatIntervalIndex<Spanner *>::IntervalList;

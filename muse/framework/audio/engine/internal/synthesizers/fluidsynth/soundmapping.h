@@ -27,6 +27,7 @@
 #include <stdexcept>
 
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/traits.h>
@@ -34,7 +35,6 @@
 #include <loia/utility.h>
 
 #include "global/flatmap.h"
-#include "global/flatset.h"
 #include "log.h"
 #include "midi/miditypes.h"
 #include "mpe/events.h"
@@ -50,7 +50,7 @@ struct SoundMappingKey {
     SoundMappingKey() = default;
 
     SoundMappingKey(const mpe::SoundId sound_id, std::initializer_list<mpe::SoundSubCategory> categories)
-        : id(sound_id), sub_categories(categories) {}
+        : id(sound_id), sub_categories(categories.begin(), categories.end()) {}
 
     SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}
 
@@ -956,8 +956,11 @@ inline const ArticulationMapping &articulation_sounds(const mpe::PlaybackSetupDa
     }
 
     if (setup_data.category == mpe::SoundCategory::STRINGS) {
-        static const muse::FlatSet<mpe::SoundId> viol_section{mpe::SoundId::VIOL, mpe::SoundId::PARDESSUS_VIOL,
-                                                              mpe::SoundId::VIOLA_DA_GAMBA, mpe::SoundId::VIOLONE};
+        static const auto viol_section = [] {
+            constexpr mpe::SoundId entries[] = {mpe::SoundId::VIOL, mpe::SoundId::PARDESSUS_VIOL, mpe::SoundId::VIOLA_DA_GAMBA,
+                                                mpe::SoundId::VIOLONE};
+            return loia::FlatSet<mpe::SoundId>::from_span(entries);
+        }();
 
         if (viol_section.contains(sound_id)) {
             return basic_viol_section;
@@ -967,8 +970,11 @@ inline const ArticulationMapping &articulation_sounds(const mpe::PlaybackSetupDa
     }
 
     if (setup_data.category == mpe::SoundCategory::WINDS) {
-        static const muse::FlatSet<mpe::SoundId> brass_section{mpe::SoundId::BUGLE,   mpe::SoundId::EUPHONIUM, mpe::SoundId::HORN,
-                                                               mpe::SoundId::TRUMPET, mpe::SoundId::TROMBONE,  mpe::SoundId::TUBA};
+        static const auto brass_section = [] {
+            constexpr mpe::SoundId entries[] = {mpe::SoundId::BUGLE,   mpe::SoundId::EUPHONIUM, mpe::SoundId::HORN,
+                                                mpe::SoundId::TRUMPET, mpe::SoundId::TROMBONE,  mpe::SoundId::TUBA};
+            return loia::FlatSet<mpe::SoundId>::from_span(entries);
+        }();
 
         if (brass_section.contains(sound_id)) {
             return brass;

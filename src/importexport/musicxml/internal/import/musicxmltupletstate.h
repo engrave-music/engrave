@@ -21,8 +21,9 @@
  */
 #pragma once
 
+#include <loia/hash_map.h>
+
 #include "engraving/types/fraction.h"
-#include "global/hashmap.h"
 #include "global/types/flags.h"
 
 namespace mu::engraving {
@@ -57,5 +58,5 @@ private:
     int smallest_note_count = 0; // number of smallest notes in the tuplet
 };
 
-using MusicXmlTupletStates = muse::SegmentedHashMap<muse::String, MusicXmlTupletState>;
+using MusicXmlTupletStates = loia::SegmentedHashMap<muse::String, MusicXmlTupletState>;
 } // namespace mu::iex::musicxml

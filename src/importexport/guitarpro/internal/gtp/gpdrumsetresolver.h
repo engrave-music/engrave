@@ -3,7 +3,8 @@
 
 #include <vector>
 
-#include "global/hashmap.h"
+#include <loia/hash_map.h>
+
 #include "types/string.h"
 
 namespace mu::iex::guitarpro {
@@ -32,7 +33,7 @@ private:
 
     void add_drum(const GPDrum &drum);
 
-    muse::HashMap<muse::String, std::vector<GPDrum>> drum_value;
+    loia::HashMap<muse::String, std::vector<GPDrum>> drum_value;
 };
 } // namespace mu::iex::guitarpro
 #endif // MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H

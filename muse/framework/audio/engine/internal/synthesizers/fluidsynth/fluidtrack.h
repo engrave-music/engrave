@@ -24,6 +24,7 @@
 #define MUSE_AUDIO_FLUIDTRACK_H
 
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/vec.h>
@@ -32,7 +33,6 @@
 #include "../../midieventsink.h"
 #include "audio/common/timeposition.h"
 #include "fluidsequencer.h"
-#include "global/flatset.h"
 #include "global/io/path.h"
 #include "global/types/ret.h"
 
@@ -137,7 +137,7 @@ private:
     engine::MidiEventSink midi_event_sink_ = loia::nullopt;
 
     FluidSequencer sequencer_;
-    muse::FlatSet<io::PathT> sfont_paths_;
+    loia::FlatSet<io::PathT> sfont_paths_;
     loia::Optional<midi::Program> preset_;
 
     KeyTuning tuning_;

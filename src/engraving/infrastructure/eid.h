@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <string>
 
+#include <loia/hash.h>
 #include <loia/str_view.h>
 
 #include "global/logstream.h"
@@ -76,6 +77,7 @@ private:
     uint64_t second_ = ::mu::engraving::EID::invalid_value;
 
     friend struct std::hash<EID>;
+    friend struct loia::Hash<EID>;
 };
 } // namespace mu::engraving
 
@@ -85,6 +87,17 @@ struct std::hash<mu::engraving::EID> {
         return std::hash<uint64_t>()(eid.first_) ^ (std::hash<uint64_t>()(eid.second_) << 1);
     }
 };
+
+namespace loia {
+template <>
+struct Hash<mu::engraving::EID> {
+    using is_avalanching = void;
+
+    [[nodiscard]] u64 operator()(const mu::engraving::EID &eid) const noexcept {
+        return hash_combine(hash_u64(eid.first_), hash_u64(eid.second_));
+    }
+};
+} // namespace loia
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const mu::engraving::EID &v) {
     s << v.to_std_string();

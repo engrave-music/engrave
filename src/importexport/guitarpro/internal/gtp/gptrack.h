@@ -2,9 +2,12 @@
 #define MU_IMPORTEXPORT_GPTRACK_H
 
 #include <string>
+#include <tuple>
+#include <utility>
 
-#include "global/btree.h"
-#include "global/hashmap.h"
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "types/string.h"
 
 namespace mu::iex::guitarpro {
@@ -37,7 +40,7 @@ struct GPTrack {
         int string_count{0};
         int fret_count{0};
         int base_fret{0};
-        muse::BTreeMap<int, int> frets;
+        loia::BTreeMap<int, int> frets;
         // there are some other tags
         // which cant be used in MU
     };
@@ -103,11 +106,11 @@ struct GPTrack {
         bool operator<(const SoundAutomationPos &other) const noexcept { return std::tie(bar, pos) < std::tie(other.bar, other.pos); }
     };
 
-    void add_sound_automation(SoundAutomation val) { automations.insert({{val.bar, val.position}, val}); }
+    void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }
 
-    const muse::HashMap<muse::String, Sound> &sounds() { return sounds_value; }
+    const loia::HashMap<muse::String, Sound> &sounds() { return sounds_value; }
 
-    const muse::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() { return automations; }
+    const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() { return automations; }
 
     std::vector<InstrumentString> strings() const {
         std::vector<InstrumentString> ss;
@@ -128,7 +131,7 @@ struct GPTrack {
 
     void add_diagram(std::pair<int, Diagram> &&d) { diagrams.insert(d); }
 
-    const muse::HashMap<int, Diagram> &diagram() const { return diagrams; }
+    const loia::HashMap<int, Diagram> &diagram() const { return diagrams; }
 
     void set_lyrics(const std::string &l) { lyrics_value = l; }
 
@@ -156,10 +159,10 @@ protected:
     int idx_value{-1};
     size_t staff_count_value{1};
     StaffProperties staff_properties_value;
-    muse::HashMap<muse::String, Sound> sounds_value;
-    muse::BTreeMap<SoundAutomationPos, SoundAutomation> automations;
+    loia::HashMap<muse::String, Sound> sounds_value;
+    loia::BTreeMap<SoundAutomationPos, SoundAutomation> automations;
     int transpose_value{0};
-    muse::HashMap<int, Diagram> diagrams;
+    loia::HashMap<int, Diagram> diagrams;
     std::string lyrics_value;
     int lyrics_offset_value = {0};
     int line_count_value{5}; // for percussion lines

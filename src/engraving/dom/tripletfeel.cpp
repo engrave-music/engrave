@@ -22,8 +22,9 @@
 
 #include "tripletfeel.h"
 
+#include <loia/hash_map.h>
+
 #include "engraving/style/styletypes.h"
-#include "global/hashmap.h"
 #include "score.h"
 #include "types/string.h"
 
@@ -31,73 +32,77 @@ namespace mu::engraving {
 static const ElementStyle triplet_feel_style{{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
                                              {Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE}};
 
-static const muse::HashMap<TripletFeelType, String> tuplet_symbols = {
-    {TripletFeelType::TRIPLET_8TH, String(u"%1textBlackNoteShortStem%2"
-                                          "%1textCont8thBeamShortStem%2"
-                                          "%1textBlackNoteFrac8thShortStem%2"
-                                          " = "
-                                          "%1textBlackNoteShortStem%2"
-                                          "%1textTupletBracketStartShortStem%2"
-                                          "%1textTuplet3ShortStem%2"
-                                          "%1note8thUp%2"
-                                          "%1textTupletBracketEndShortStem%2")},
+static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
+    const loia::Pair<TripletFeelType, String> vals[] = {
+        {TripletFeelType::TRIPLET_8TH, String(u"%1textBlackNoteShortStem%2"
+                                              "%1textCont8thBeamShortStem%2"
+                                              "%1textBlackNoteFrac8thShortStem%2"
+                                              " = "
+                                              "%1textBlackNoteShortStem%2"
+                                              "%1textTupletBracketStartShortStem%2"
+                                              "%1textTuplet3ShortStem%2"
+                                              "%1note8thUp%2"
+                                              "%1textTupletBracketEndShortStem%2")},
 
-    {TripletFeelType::TRIPLET_16TH, String(u"%1textBlackNoteShortStem%2"
-                                           "%1textCont16thBeamShortStem%2"
-                                           "%1textBlackNoteFrac16thShortStem%2"
-                                           " = "
-                                           "%1textBlackNoteShortStem%2"
-                                           "%1textTupletBracketStartShortStem%2"
-                                           "%1textCont8thBeamShortStem%2"
-                                           "%1textTuplet3ShortStem%2"
-                                           "%1textBlackNoteFrac16thShortStem%2"
-                                           "%1textTupletBracketEndShortStem%2")},
+        {TripletFeelType::TRIPLET_16TH, String(u"%1textBlackNoteShortStem%2"
+                                               "%1textCont16thBeamShortStem%2"
+                                               "%1textBlackNoteFrac16thShortStem%2"
+                                               " = "
+                                               "%1textBlackNoteShortStem%2"
+                                               "%1textTupletBracketStartShortStem%2"
+                                               "%1textCont8thBeamShortStem%2"
+                                               "%1textTuplet3ShortStem%2"
+                                               "%1textBlackNoteFrac16thShortStem%2"
+                                               "%1textTupletBracketEndShortStem%2")},
 
-    {TripletFeelType::DOTTED_8TH, String(u"%1textBlackNoteShortStem%2"
-                                         "%1textCont8thBeamShortStem%2"
-                                         "%1textBlackNoteFrac8thShortStem%2"
-                                         " = "
-                                         "%1textBlackNoteShortStem%2"
-                                         "%1textCont8thBeamShortStem%2"
-                                         "%1textAugmentationDot%2"
-                                         "%1textCont8thBeamShortStem%2"
-                                         "%1textBlackNoteFrac16thShortStem%2")},
+        {TripletFeelType::DOTTED_8TH, String(u"%1textBlackNoteShortStem%2"
+                                             "%1textCont8thBeamShortStem%2"
+                                             "%1textBlackNoteFrac8thShortStem%2"
+                                             " = "
+                                             "%1textBlackNoteShortStem%2"
+                                             "%1textCont8thBeamShortStem%2"
+                                             "%1textAugmentationDot%2"
+                                             "%1textCont8thBeamShortStem%2"
+                                             "%1textBlackNoteFrac16thShortStem%2")},
 
-    {TripletFeelType::DOTTED_16TH, String(u"%1textBlackNoteShortStem%2"
-                                          "%1textCont16thBeamShortStem%2"
-                                          "%1textBlackNoteFrac16thShortStem%2"
-                                          " = "
-                                          "%1textBlackNoteLongStem%2"
-                                          "%1textCont16thBeamLongStem%2"
-                                          "%1textAugmentationDot%2"
-                                          "%1textCont16thBeamLongStem%2"
-                                          "%1textBlackNoteFrac32ndLongStem%2")},
+        {TripletFeelType::DOTTED_16TH, String(u"%1textBlackNoteShortStem%2"
+                                              "%1textCont16thBeamShortStem%2"
+                                              "%1textBlackNoteFrac16thShortStem%2"
+                                              " = "
+                                              "%1textBlackNoteLongStem%2"
+                                              "%1textCont16thBeamLongStem%2"
+                                              "%1textAugmentationDot%2"
+                                              "%1textCont16thBeamLongStem%2"
+                                              "%1textBlackNoteFrac32ndLongStem%2")},
 
-    {TripletFeelType::SCOTTISH_8TH, String(u"%1textBlackNoteShortStem%2"
-                                           "%1textCont8thBeamShortStem%2"
-                                           "%1textBlackNoteFrac8thShortStem%2"
-                                           " = "
-                                           "%1textBlackNoteShortStem%2"
-                                           "%1textCont16thBeamShortStem%2"
-                                           "%1textBlackNoteFrac8thShortStem%2"
-                                           "%1textAugmentationDot%2")},
+        {TripletFeelType::SCOTTISH_8TH, String(u"%1textBlackNoteShortStem%2"
+                                               "%1textCont8thBeamShortStem%2"
+                                               "%1textBlackNoteFrac8thShortStem%2"
+                                               " = "
+                                               "%1textBlackNoteShortStem%2"
+                                               "%1textCont16thBeamShortStem%2"
+                                               "%1textBlackNoteFrac8thShortStem%2"
+                                               "%1textAugmentationDot%2")},
 
-    {TripletFeelType::SCOTTISH_16TH, String(u"%1textBlackNoteShortStem%2"
-                                            "%1textCont16thBeamShortStem%2"
-                                            "%1textBlackNoteFrac16thShortStem%2"
-                                            " = "
-                                            "%1textBlackNoteLongStem%2"
-                                            "%1textCont32ndBeamLongStem%2"
-                                            "%1textBlackNoteFrac16thLongStem%2"
-                                            "%1textAugmentationDot%2")},
+        {TripletFeelType::SCOTTISH_16TH, String(u"%1textBlackNoteShortStem%2"
+                                                "%1textCont16thBeamShortStem%2"
+                                                "%1textBlackNoteFrac16thShortStem%2"
+                                                " = "
+                                                "%1textBlackNoteLongStem%2"
+                                                "%1textCont32ndBeamLongStem%2"
+                                                "%1textBlackNoteFrac16thLongStem%2"
+                                                "%1textAugmentationDot%2")},
 
-    {TripletFeelType::NONE, String(u"%1textBlackNoteShortStem%2"
-                                   "%1textCont8thBeamShortStem%2"
-                                   "%1textBlackNoteFrac8thShortStem%2"
-                                   " = "
-                                   "%1textBlackNoteShortStem%2"
-                                   "%1textCont8thBeamShortStem%2"
-                                   "%1textBlackNoteFrac8thShortStem%2")}};
+        {TripletFeelType::NONE, String(u"%1textBlackNoteShortStem%2"
+                                       "%1textCont8thBeamShortStem%2"
+                                       "%1textBlackNoteFrac8thShortStem%2"
+                                       " = "
+                                       "%1textBlackNoteShortStem%2"
+                                       "%1textCont8thBeamShortStem%2"
+                                       "%1textBlackNoteFrac8thShortStem%2")},
+    };
+    return loia::HashMap<TripletFeelType, String>::from_span(vals);
+}();
 
 TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_fill_type)
     : SystemText(parent, TextStyleType::SYSTEM, ElementType::TRIPLET_FEEL) {

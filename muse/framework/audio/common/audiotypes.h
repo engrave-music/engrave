@@ -26,14 +26,14 @@
 #include <string>
 #include <vector>
 
+#include <loia/btree.h>
+#include <loia/flat_set.h>
+#include <loia/hash_map.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "automatablevalue.h"
-#include "global/btree.h"
 #include "global/flatmap.h"
-#include "global/flatset.h"
-#include "global/hashmap.h"
 #include "global/types/number.h"
 #include "global/types/ratio.h"
 #include "global/types/secs.h"
@@ -203,7 +203,7 @@ struct AudioResourceMeta {
 };
 
 using AudioResourceMetaList = loia::Vec<AudioResourceMeta>;
-using AudioResourceMetaSet = muse::BTreeSet<AudioResourceMeta>;
+using AudioResourceMetaSet = loia::BTreeSet<AudioResourceMeta>;
 
 inline bool bool_attribute(const AudioResourceMeta &meta, const String &key, bool fallback = false) {
     const String &v = meta.attribute_val(key);
@@ -236,12 +236,16 @@ enum class AudioResourceType {
     MUSE_SAMPLER_SOUND_PACK,
 };
 
-inline const muse::HashMap<AudioResourceType, std::string> resource_type_names = {
-    {AudioResourceType::FLUID_SOUNDFONT, std::string(::muse::audio::fluid_soundfont_type_name)},
-    {AudioResourceType::VST_PLUGIN, "VstPlugin"},
-    {AudioResourceType::NATIVE_EFFECT, std::string(::muse::audio::native_effect_type_name)},
-    {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "MuseSamplerSoundPack"},
-};
+inline const loia::HashMap<AudioResourceType, std::string> resource_type_names = [] {
+    using Map = loia::HashMap<AudioResourceType, std::string>;
+    const Map::value_type entries[] = {
+        {AudioResourceType::FLUID_SOUNDFONT, std::string(::muse::audio::fluid_soundfont_type_name)},
+        {AudioResourceType::VST_PLUGIN, "VstPlugin"},
+        {AudioResourceType::NATIVE_EFFECT, std::string(::muse::audio::native_effect_type_name)},
+        {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "MuseSamplerSoundPack"},
+    };
+    return Map::from_span(entries);
+}();
 
 inline const std::string &resource_type_name(AudioResourceType type) {
     auto it = ::muse::audio::resource_type_names.find(type);
@@ -270,13 +274,17 @@ inline bool has_native_editor_support(const AudioResourceMeta &meta) {
     return bool_attribute(meta, ::muse::audio::has_native_editor_support_attribute);
 }
 
-inline const muse::HashMap<AudioResourceType, String> resource_type_map = {
-    {AudioResourceType::UNDEFINED, u"undefined"},
-    {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, u"muse_sampler_sound_pack"},
-    {AudioResourceType::FLUID_SOUNDFONT, u"fluid_soundfont"},
-    {AudioResourceType::VST_PLUGIN, u"vst_plugin"},
-    {AudioResourceType::NATIVE_EFFECT, u"muse_plugin"},
-};
+inline const loia::HashMap<AudioResourceType, String> resource_type_map = [] {
+    using Map = loia::HashMap<AudioResourceType, String>;
+    const Map::value_type entries[] = {
+        {AudioResourceType::UNDEFINED, u"undefined"},
+        {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, u"muse_sampler_sound_pack"},
+        {AudioResourceType::FLUID_SOUNDFONT, u"fluid_soundfont"},
+        {AudioResourceType::VST_PLUGIN, u"vst_plugin"},
+        {AudioResourceType::NATIVE_EFFECT, u"muse_plugin"},
+    };
+    return Map::from_span(entries);
+}();
 
 static const AudioResourceId muse_reverb_id("Muse Reverb");
 
@@ -305,25 +313,29 @@ enum class AudioFxCategory {
     FX_OTHER,
 };
 
-inline const muse::HashMap<AudioFxCategory, String> audio_fx_category_to_string_map{
-    {AudioFxCategory::FX_EQUALIZER, u"EQ"},
-    {AudioFxCategory::FX_ANALYZER, u"Analyzer"},
-    {AudioFxCategory::FX_DELAY, u"Delay"},
-    {AudioFxCategory::FX_DISTORTION, u"Distortion"},
-    {AudioFxCategory::FX_DYNAMICS, u"Dynamics"},
-    {AudioFxCategory::FX_FILTER, u"Filter"},
-    {AudioFxCategory::FX_GENERATOR, u"Generator"},
-    {AudioFxCategory::FX_MASTERING, u"Mastering"},
-    {AudioFxCategory::FX_MODULATION, u"Modulation"},
-    {AudioFxCategory::FX_PITCH_SHIFT, u"Pitch Shift"},
-    {AudioFxCategory::FX_RESTORATION, u"Restoration"},
-    {AudioFxCategory::FX_REVERB, u"Reverb"},
-    {AudioFxCategory::FX_SURROUND, u"Surround"},
-    {AudioFxCategory::FX_TOOLS, u"Tools"},
-    {AudioFxCategory::FX_OTHER, u"Fx"},
-};
+inline const loia::HashMap<AudioFxCategory, String> audio_fx_category_to_string_map = [] {
+    using Map = loia::HashMap<AudioFxCategory, String>;
+    const Map::value_type entries[] = {
+        {AudioFxCategory::FX_EQUALIZER, u"EQ"},
+        {AudioFxCategory::FX_ANALYZER, u"Analyzer"},
+        {AudioFxCategory::FX_DELAY, u"Delay"},
+        {AudioFxCategory::FX_DISTORTION, u"Distortion"},
+        {AudioFxCategory::FX_DYNAMICS, u"Dynamics"},
+        {AudioFxCategory::FX_FILTER, u"Filter"},
+        {AudioFxCategory::FX_GENERATOR, u"Generator"},
+        {AudioFxCategory::FX_MASTERING, u"Mastering"},
+        {AudioFxCategory::FX_MODULATION, u"Modulation"},
+        {AudioFxCategory::FX_PITCH_SHIFT, u"Pitch Shift"},
+        {AudioFxCategory::FX_RESTORATION, u"Restoration"},
+        {AudioFxCategory::FX_REVERB, u"Reverb"},
+        {AudioFxCategory::FX_SURROUND, u"Surround"},
+        {AudioFxCategory::FX_TOOLS, u"Tools"},
+        {AudioFxCategory::FX_OTHER, u"Fx"},
+    };
+    return Map::from_span(entries);
+}();
 
-using AudioFxCategories = muse::FlatSet<AudioFxCategory>;
+using AudioFxCategories = loia::FlatSet<AudioFxCategory>;
 using AudioFxChainOrder = int8_t;
 
 struct AudioFxParams {

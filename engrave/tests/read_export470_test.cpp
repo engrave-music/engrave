@@ -1,5 +1,6 @@
 
 
+#include <loia/hash_map.h>
 #include <pugixml.hpp>
 
 #include "digest.h"
@@ -9,7 +10,6 @@
 #include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/partialtie.h"
 #include "engraving/dom/staff.h"
-#include "global/hashmap.h"
 #include "read_test_fixture.h"
 
 using namespace read_test;
@@ -57,7 +57,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
                 muse::io::Buffer buffer(&bytes);
                 if (!buffer.open(muse::io::IODevice::READ_ONLY)) throw std::runtime_error("Cannot open ZIP buffer");
                 muse::ZipReader zip(&buffer);
-                muse::HashMap<std::string, std::string> result;
+                loia::HashMap<std::string, std::string> result;
                 for (const auto &entry : zip.file_info_list()) {
                     const auto name = entry.file_path.to_std_string();
                     const auto data = zip.file_data(name);
@@ -1489,7 +1489,7 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
             EXPECT_DOUBLE_EQ(score.style().style_v(mu::engraving::Sid::STAFF_DISTANCE).value<mu::engraving::Spatium>().val(), distance);
             const auto &tracks = excerpts[index]->tracks_mapping();
             const mu::engraving::TracksMap expected =
-                index == 0 ? mu::engraving::TracksMap{{track, 0}} : mu::engraving::TracksMap{{4, 0}, {5, 1}, {track, 2}, {7, 3}};
+                index == 0 ? mu::engraving::TracksMap{{{track, 0}}} : mu::engraving::TracksMap{{{4, 0}, {5, 1}, {track, 2}, {7, 3}}};
             EXPECT_EQ(tracks, expected);
         }
     }

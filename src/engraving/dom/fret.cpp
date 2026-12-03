@@ -24,14 +24,15 @@
 
 #include <algorithm>
 
+#include <loia/btree.h>
+#include <loia/hash_map.h>
+
 #include "../editing/addremoveelement.h"
 #include "anchors.h"
 #include "chord.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
-#include "global/btree.h"
-#include "global/hashmap.h"
 #include "harmony.h"
 #include "io/file.h"
 #include "log.h"
@@ -85,8 +86,8 @@ struct HarmonyMapKey {
     }
 };
 
-static muse::BTreeMap<HarmonyMapKey /*key*/, std::vector<DiagramInfo>> s_harmony_to_diagram_map;
-static muse::HashMap<String /*pattern*/, std::vector<String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
+static loia::BTreeMap<HarmonyMapKey /*key*/, std::vector<DiagramInfo>> s_harmony_to_diagram_map;
+static loia::HashMap<String /*pattern*/, std::vector<String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
 
 void FretDiagram::clear_harmony_caches() {
     s_harmony_to_diagram_map.clear();

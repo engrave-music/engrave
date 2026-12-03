@@ -4,13 +4,13 @@
 #include <vector>
 
 #include <loia/box.h>
+#include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/sync.h>
 #include <loia/traits.h>
 
-#include "global/hashmap.h"
 #include "global/types/bytearray.h"
 #include "global/types/datetime.h"
 #include "global/types/retval.h"
@@ -84,7 +84,7 @@ private:
         StreamTable();
         ~StreamTable();
 
-        muse::HashMap<muse::io::StreamId, loia::Box<Stream>> map;
+        loia::HashMap<muse::io::StreamId, loia::Box<Stream>> map;
         muse::io::StreamId next_id = 0;
     };
 

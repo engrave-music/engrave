@@ -24,8 +24,9 @@
 
 #include <memory>
 
+#include <loia/btree.h>
+
 #include "../types/types.h"
-#include "global/btree.h"
 #include "global/types/string.h"
 
 namespace muse::io {
@@ -466,7 +467,7 @@ struct ChordFont {
 //---------------------------------------------------------
 
 // Parsing a later harmony can insert a chord while earlier descriptions are still referenced.
-struct ChordDescriptions : muse::BTreeMap<int, std::unique_ptr<ChordDescription>> {
+struct ChordDescriptions : loia::BTreeMap<int, std::unique_ptr<ChordDescription>> {
     ChordDescriptions() = default;
     ChordDescriptions(const ChordDescriptions &);
     ChordDescriptions(ChordDescriptions &&) = default;
@@ -535,7 +536,7 @@ private:
     void read(XmlReader &xml, int msc_version);
     void write(XmlWriter &xml) const;
 
-    muse::BTreeMap<String, ChordSymbol> symbols_;
+    loia::BTreeMap<String, ChordSymbol> symbols_;
     bool auto_adjust_ = false;
     bool stack_modifiers_ = false;
     bool exclude_mods_h_align_ = false;
