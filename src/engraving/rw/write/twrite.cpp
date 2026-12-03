@@ -3174,9 +3174,9 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
                               String(u"%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
             if (item->style().style_b(Sid::TUPLET_USE_SYMBOLS)) {
                 String symbols;
-                for (size_t i = 0; i < text.size(); ++i) {
+                for (const muse::CodePointStep step : text.codepoints()) {
                     symbols.append(u"<sym>tuplet");
-                    symbols.append(text.at(i).unicode());
+                    symbols.append(Char(step.cp));
                     symbols.append(u"</sym>");
                 }
                 text = symbols.replace(String(u":"), String(u"Colon"));

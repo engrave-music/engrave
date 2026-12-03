@@ -22,8 +22,10 @@ struct FlatProjection {
     loia::StrBuf out;
 
     void units(const muse::String &text) {
-        loia::format_to(out, " {}:", text.size());
-        for (std::size_t i = 0; i < text.size(); ++i) loia::format_to(out, "{:04x}", static_cast<unsigned>(text.at(i).unicode()));
+        // Dump UTF-16 code units to keep Dump B identical across UTF-16/UTF-8 String representations.
+        const std::u16string u16 = text.to_std_u16_string();
+        loia::format_to(out, " {}:", u16.size());
+        for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
 
     template <class Opt>

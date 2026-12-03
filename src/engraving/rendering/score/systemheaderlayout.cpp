@@ -1236,7 +1236,7 @@ String SystemHeaderLayout::format_shared_voice_label(const std::vector<const Ins
                 result += '.';
             }
 
-            result += u'–' + String::number(cur_number);
+            result += u"–" + String::number(cur_number);
         } else {
             result += String::number(start_number);
         }

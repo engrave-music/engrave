@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -24,8 +25,9 @@ struct LegacyDump {
 
     void text(const muse::String &value) {
         // Dump UTF-16 code units, including embedded NULs, without locale conversion.
-        loia::format_to(out, " {}:", value.size());
-        for (std::size_t i = 0; i < value.size(); ++i) loia::format_to(out, "{:04x}", static_cast<unsigned>(value.at(i).unicode()));
+        const std::u16string u16 = value.to_std_u16_string();
+        loia::format_to(out, " {}:", u16.size());
+        for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
 
     void quoted(std::string_view value) {

@@ -813,8 +813,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                         }
 
                         if (pos != std::string::npos && (pos + 1 < lyrics_in_index.size())) {
-                            const char16_t *c = &lyrics_in_index[pos + 1];
-                            if (*c == 0) {
+                            if (lyrics_in_index.at(pos + 1) == muse::Char::NUL) {
                                 pos = std::string::npos;
                                 text = lyrics_in_index;
                             } else {

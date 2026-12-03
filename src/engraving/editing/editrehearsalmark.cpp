@@ -61,9 +61,12 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
         return s;
     } else if (s == s2) {
         // next in sequence already present
-        if (s1.at(0).is_letter()) {
-            if (s1.size() == 2) {
-                s = String(s1.at(0)) + Char::from_ascii(s1.at(1).to_ascii() + 1); // BB, BC, CC
+        const auto step0 = s1.decode_at(0);
+        const Char ch0(step0.cp);
+        if (ch0.is_letter()) {
+            if (s1.codepoint_count() == 2) {
+                const Char ch1(s1.decode_at(step0.len).cp);
+                s = String(ch0) + Char::from_ascii(ch1.to_ascii() + 1); // BB, BC, CC
             } else {
                 s = s1 + u'1'; // B, B1, C
             }
@@ -86,21 +89,25 @@ String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous
     String previous_text = previous->xml_text();
     String fallback = current ? current->xml_text() : previous_text + u"'";
 
-    if (previous_text.size() == 1 && previous_text.at(0).is_letter()) {
+    const size_t cp_count = previous_text.codepoint_count();
+    const auto step0 = previous_text.decode_at(0);
+    const Char ch0(step0.cp);
+    const Char ch1 = cp_count == 2 ? Char(previous_text.decode_at(step0.len).cp) : Char();
+    if (cp_count == 1 && ch0.is_letter()) {
         // single letter sequence
         if (previous_text == "Z") {
             return u"AA";
         } else if (previous_text == "z") {
             return u"aa";
         } else {
-            return String(Char::from_ascii(previous_text.at(0).to_ascii() + 1));
+            return String(Char::from_ascii(ch0.to_ascii() + 1));
         }
-    } else if (previous_text.size() == 2 && previous_text.at(0).is_letter() && previous_text.at(1).is_letter()) {
+    } else if (cp_count == 2 && ch0.is_letter() && ch1.is_letter()) {
         // double letter sequence
-        if (previous_text.at(0) == previous_text.at(1)) {
+        if (ch0 == ch1) {
             // repeated letter sequence
             if (previous_text.to_upper() != "ZZ") {
-                String c = Char::from_ascii(previous_text.at(0).to_ascii() + 1);
+                String c = Char::from_ascii(ch0.to_ascii() + 1);
                 return c + c;
             } else {
                 return fallback;

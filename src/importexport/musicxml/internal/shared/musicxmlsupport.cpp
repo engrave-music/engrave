@@ -47,7 +47,7 @@ namespace mu::iex::musicxml {
 
 String strip_formatting_tags(const String &text) {
     const auto view = text.view();
-    std::u16string result;
+    String result;
     size_t copied = 0;
     size_t opening = view.find(u'<');
     while (opening != view.npos) {
@@ -56,7 +56,7 @@ String strip_formatting_tags(const String &text) {
             break;
         }
         if (view[end] == u'>') {
-            result.append(view.substr(copied, opening - copied));
+            result += text.mid(copied, opening - copied);
             copied = end + 1;
         }
         opening = view.find(u'<', end + 1);
@@ -64,8 +64,8 @@ String strip_formatting_tags(const String &text) {
     if (copied == 0) {
         return text;
     }
-    result.append(view.substr(copied));
-    return String(result);
+    result += text.mid(copied);
+    return result;
 }
 
 //---------------------------------------------------------

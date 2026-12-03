@@ -218,6 +218,19 @@ uint8_t GuitarPro::read_u_int8() {
     return c;
 }
 
+namespace {
+// Legacy Guitar Pro strings that are not valid UTF-8 are decoded byte-for-byte
+// as ISO-8859-1 (U+0000..U+00FF) so every byte maps to a valid Unicode code point.
+String decode_latin1(std::string_view bytes) {
+    String result;
+    result.reserve(bytes.size());
+    for (const char ch : bytes) {
+        result.append(Char(static_cast<char32_t>(static_cast<unsigned char>(ch))));
+    }
+    return result;
+}
+} // namespace
+
 //---------------------------------------------------------
 //   readPascalString
 //---------------------------------------------------------
@@ -237,7 +250,7 @@ String GuitarPro::read_pascal_string(int n) {
     if (UtfCodec::is_valid_utf8(sw)) {
         return String::from_utf8(&s[0]);
     }
-    return String::from_ascii(&s[0], l);
+    return decode_latin1(sw);
 }
 
 //---------------------------------------------------------
@@ -256,7 +269,7 @@ String GuitarPro::read_word_pascal_string() {
     if (UtfCodec::is_valid_utf8(sw)) {
         return String::from_utf8(&c[0]);
     }
-    return String::from_ascii(&c[0], l);
+    return decode_latin1(sw);
 }
 
 //---------------------------------------------------------
@@ -275,7 +288,7 @@ String GuitarPro::read_byte_pascal_string() {
     if (UtfCodec::is_valid_utf8(sw)) {
         return String::from_utf8(&c[0]);
     }
-    return String::from_ascii(&c[0], l);
+    return decode_latin1(sw);
 }
 
 //---------------------------------------------------------
@@ -297,7 +310,7 @@ String GuitarPro::read_delphi_string() {
     std::vector<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
-    return String::from_ascii(&c[0]);
+    return decode_latin1(std::string_view(&c[0]));
 }
 
 //---------------------------------------------------------

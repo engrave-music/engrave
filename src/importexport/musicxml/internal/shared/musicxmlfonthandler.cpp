@@ -56,16 +56,13 @@ MScoreTextToMusicXml::MScoreTextToMusicXml(const String &tag, const String &attr
 String MScoreTextToMusicXml::to_plain_text(const String &text) {
     String res;
     bool in_elem = false;
-    for (size_t i = 0; i < text.size(); ++i) {
-        Char ch = text.at(i);
-        if (ch == u'<') {
+    for (const auto step : text.codepoints()) {
+        if (step.cp == U'<') {
             in_elem = true;
-        } else if (ch == u'>') {
+        } else if (step.cp == U'>') {
             in_elem = false;
-        } else {
-            if (!in_elem) {
-                res += ch;
-            }
+        } else if (!in_elem) {
+            res += Char(step.cp);
         }
     }
     //LOGD("MScoreTextToMXML::toPlainText('%s') res '%s'", muPrintable(text), muPrintable(res));
@@ -109,8 +106,7 @@ static int plain_text_plus_symbols_list_size(const std::vector<TextFragment> &li
 
 /**
  Split \a in into \a left, \a mid and \a right. Mid starts at \a pos and is \a len characters long.
- Pos and len refer to the representation returned by toPlainTextPlusSymbols().
- TODO Make sure surrogate pairs are handled correctly
+ Pos and len count Unicode code points in the concatenated fragment text.
  Return true if OK, false on error.
  */
 
@@ -140,17 +136,15 @@ bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int 
 
     // while text left
     while (fragment_nr != in.end()) {
-        int dest_size = plain_text_plus_symbols_list_size(*current_dest);
+        int dest_size = current_dest == &right ? 0 : plain_text_plus_symbols_list_size(*current_dest);
         int frag_size = plain_text_plus_symbols_fragment_size(fragment);
-        // if no room left in current destination (check applies only to left and mid)
-        if ((current_dest != &right && dest_size >= current_max_size) || current_dest == &right) {
-            // move to next destination
-            if (current_dest == &left) {
-                current_dest = &mid;
-                current_max_size = len;
-            } else if (current_dest == &mid) {
-                current_dest = &right;
-            }
+        if (current_dest == &left && dest_size >= current_max_size) {
+            current_dest = &mid;
+            current_max_size = len;
+            dest_size = 0;
+        }
+        if (current_dest == &mid && dest_size >= current_max_size) {
+            current_dest = &right;
         }
         // if current fragment fits in current destination (check applies only to left and mid)
         if ((current_dest != &right && dest_size + frag_size <= current_max_size) || current_dest == &right) {
@@ -163,7 +157,7 @@ bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int 
             }
         } else {
             // split current fragment
-            TextFragment right_part = fragment.split(current_max_size - plain_text_plus_symbols_list_size(*current_dest));
+            TextFragment right_part = fragment.split(current_max_size - dest_size);
             // add first part to current destination
             current_dest->push_back(fragment);
             fragment = right_part;

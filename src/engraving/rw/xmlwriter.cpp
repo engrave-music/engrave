@@ -295,11 +295,24 @@ void XmlWriter::write_xml(const String &name, const String &text, bool line_brea
     String s = text;
     // XML readers can strip newlines adjacent to formatting tags.
     if (line_breaks) s.replace(u"\n", u"<br/>");
-    for (size_t i = 0; i < s.size(); ++i) {
-        char16_t c = s[i];
-        if (c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) {
-            s[i] = u'?';
+    bool has_invalid_ctrl = false;
+    for (const muse::CodePointStep step : s.codepoints()) {
+        if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
+            has_invalid_ctrl = true;
+            break;
         }
+    }
+    if (has_invalid_ctrl) {
+        String sanitized;
+        sanitized.reserve(s.size());
+        for (const muse::CodePointStep step : s.codepoints()) {
+            if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
+                sanitized += '?';
+            } else {
+                sanitized += Char(step.cp);
+            }
+        }
+        s = std::move(sanitized);
     }
 
     element_string_raw(name, s);

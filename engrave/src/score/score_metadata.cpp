@@ -574,19 +574,19 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
     // Work on Unicode code points. UTF-8 is not a fixed-width encoding, so a
     // byte-wise character class would corrupt multibyte text (and would also
     // be unable to match U+FEFF, U+2028, etc. correctly).
-    const std::u32string input = title_string(score).to_std_u32_string();
-    std::u32string output;
+    const muse::String input = title_string(score);
+    muse::String output;
     output.reserve(input.size());
 
     bool in_replacement_run = false;
-    for (const char32_t ch : input) {
-        if (is_filename_unsafe(ch)) {
+    for (const muse::CodePointStep step : input.codepoints()) {
+        if (is_filename_unsafe(step.cp)) {
             if (!in_replacement_run) {
-                output.push_back(U'_');
+                output.append(muse::Char(U'_'));
                 in_replacement_run = true;
             }
         } else {
-            output.push_back(ch);
+            output.append(muse::Char(step.cp));
             in_replacement_run = false;
         }
     }
@@ -595,7 +595,7 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
         return loia::String();
     }
 
-    return muse::String::from_ucs4(output.data(), output.size()).to_loia_string();
+    return output.to_loia_string();
 }
 
 loia::String score_title(const mu::engraving::Score *score) {

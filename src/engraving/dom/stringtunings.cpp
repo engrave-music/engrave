@@ -203,16 +203,17 @@ String StringTunings::generate_text() const {
                 continue;
             }
 
+            const auto step0 = pitch_str.decode_at(0);
             Char accidental;
-            if (pitch_str.size() > 1) {
-                Char sym(pitch_str[1]);
+            if (step0.len < pitch_str.size()) {
+                const Char sym(pitch_str.decode_at(step0.len).cp);
                 if (!sym.is_digit()) {
                     accidental = sym;
                 }
             }
 
             visible_string_list.emplace_back(
-                String(guitar_string_symbol(i + 1) + u" \u2013 " + String(pitch_str[0]).to_upper() + accidental) + u"  ");
+                String(guitar_string_symbol(i + 1) + u" \u2013 " + String(Char(step0.cp)).to_upper() + accidental) + u"  ");
         }
     }
 

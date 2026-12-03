@@ -66,32 +66,34 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
 
     if (ctx.conf().style_b(Sid::LYRICS_ALIGN_VERSE_NUMBER)) {
         size_t leading_idx = 0;
-        for (size_t i = 0; i < text.size(); ++i) {
-            Char ch = text.at(i);
-            if (ch.is_letter()) {
-                leading_idx = i;
+        for (size_t pos = 0; pos < text.size();) {
+            const muse::CodePointStep step = text.decode_at(pos);
+            if (Char(step.cp).is_letter()) {
+                leading_idx = step.pos;
                 break;
             }
+            pos += step.len;
         }
 
         if (leading_idx != 0) {
             leading = text.mid(0, leading_idx);
         }
 
-        size_t trailing_idx = text.size() - 1;
-        for (int i = static_cast<int>(text.size() - 1); i >= 0; --i) {
-            Char ch = text.at(i);
-            if (ch.is_letter()) {
-                trailing_idx = i;
+        size_t trailing_end = text.size();
+        for (size_t end = text.size(); end > 0;) {
+            const muse::CodePointStep step = text.decode_before(end);
+            if (Char(step.cp).is_letter()) {
+                trailing_end = step.pos + step.len;
                 break;
             }
+            end = step.pos;
         }
 
-        if (trailing_idx != text.size() - 1) {
-            trailing = text.mid(trailing_idx + 1);
+        if (trailing_end < text.size()) {
+            trailing = text.mid(trailing_end);
         }
 
-        if (!leading.is_empty() && leading.at(0).is_digit()) {
+        if (!leading.is_empty() && leading.first_codepoint().is_digit()) {
             has_number = true;
         }
     }
@@ -139,8 +141,8 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
             //                   LOGD("create leading, trailing <%s> -- <%s><%s>", muPrintable(text), muPrintable(leading), muPrintable(trailing));
             const TextBlock &tb = ldata->blocks.at(0);
 
-            const double leading_width = tb.xpos(leading.size(), item) - tb.bounding_rect().x();
-            const size_t trailing_pos = text.size() - trailing.size();
+            const double leading_width = tb.xpos(leading.codepoint_count(), item) - tb.bounding_rect().x();
+            const size_t trailing_pos = text.codepoint_count() - trailing.codepoint_count();
             const double trailing_width = tb.bounding_rect().right() - tb.xpos(trailing_pos, item);
 
             left_adjust = leading_width;

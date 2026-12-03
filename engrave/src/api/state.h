@@ -73,7 +73,7 @@ struct Engine::Impl {
 struct Document::Impl {
     struct SnapshotMeta {
         struct Versions {
-            std::u16string version;
+            loia::String version;
             int revision = 0;
             int msc_version = 0;
         };

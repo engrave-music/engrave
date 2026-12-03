@@ -666,9 +666,8 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec
                 sym_ids.clear();
                 return false;
             }
-            for (loia::usize i = 0; i < fragment.text.size(); ++i) {
-                const Char ch = fragment.text.at(i);
-                const SymId sym_id = engraving_fonts->fallback_font()->from_code(ch.unicode());
+            for (const auto step : fragment.text.codepoints()) {
+                const SymId sym_id = engraving_fonts->fallback_font()->from_code(step.cp);
                 if (sym_id != SymId::NO_SYM) {
                     got_glyph = true;
                     sym_ids.push_back(sym_id);

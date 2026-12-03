@@ -359,15 +359,22 @@ int string2pitch(const String &s) {
         return ::mu::engraving::invalid_pitch;
     }
 
-    String value = s;
+    const auto last = s.decode_before(s.size());
+    if (last.len == 0 || !Char(last.cp).is_digit()) {
+        return -1;
+    }
 
-    bool negative = s.contains(u'-');
-    int octave = String(s[s.size() - 1]).to_int() * (negative ? -1 : 1);
+    const bool negative = s.contains(u'-');
+    const int octave = Char(last.cp).digit_value() * (negative ? -1 : 1);
     if (octave < -1 || octave > 9) {
         return -1;
     }
 
-    value = value.mid(0, value.size() - (negative ? 2 : 1));
+    const size_t suffix_len = negative ? (last.len + 1) : last.len;
+    if (s.size() < suffix_len) {
+        return -1;
+    }
+    String value = s.mid(0, s.size() - suffix_len);
     value = value.to_lower();
 
     int pitch_index = -1;
@@ -390,13 +397,19 @@ String convert_pitch_string_flats_and_sharps_to_unicode(const String &str) {
         return String();
     }
 
-    String value = String(str[0]);
-    for (size_t i = 1; i < str.size(); ++i) {
-        Char symbol = str.at(i).to_lower();
-        if (symbol == u'b') {
-            value.append(u'♭');
-        } else if (symbol == u'#') {
-            value.append(u'♯');
+    String value;
+    bool first = true;
+    for (const auto step : str.codepoints()) {
+        if (first) {
+            value.append(Char(step.cp));
+            first = false;
+            continue;
+        }
+        const Char symbol = Char(step.cp).to_lower();
+        if (symbol == U'b') {
+            value.append(Char(U'♭'));
+        } else if (symbol == U'#') {
+            value.append(Char(U'♯'));
         } else {
             value.append(symbol);
         }
@@ -755,26 +768,26 @@ SymIdList time_sig_sym_ids_from_string(const String &string, TimeSigStyle time_s
         {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL},
         {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL},
         {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL},
-        {u'¢', SymId::TIME_SIG_CUT_COMMON},
-        {u'½', SymId::TIME_SIG_FRACTION_HALF},
-        {u'¼', SymId::TIME_SIG_FRACTION_QUARTER},
+        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON},
+        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF},
+        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER},
         {'*', SymId::TIME_SIG_MULTIPLY},
         {'X', SymId::TIME_SIG_MULTIPLY},
         {'x', SymId::TIME_SIG_MULTIPLY},
-        {u'×', SymId::TIME_SIG_MULTIPLY},
-        {U'\uE910', SymId::MENSURAL_PROLATION1},
-        {U'O', SymId::MENSURAL_PROLATION2},
-        {U'\uE911', SymId::MENSURAL_PROLATION2},
-        {U'\u00D8', SymId::MENSURAL_PROLATION3},
-        {U'\uE912', SymId::MENSURAL_PROLATION3},
-        {U'\uE913', SymId::MENSURAL_PROLATION4},
-        {U'\uE914', SymId::MENSURAL_PROLATION5},
-        {U'\uE915', SymId::MENSURAL_PROLATION6},
-        {U'\uE916', SymId::MENSURAL_PROLATION7},
-        {U'\uE917', SymId::MENSURAL_PROLATION8},
-        {U'\uE918', SymId::MENSURAL_PROLATION9},
-        {U'\uE919', SymId::MENSURAL_PROLATION10},
-        {U'\uE91A', SymId::MENSURAL_PROLATION11},
+        {Char(U'×'), SymId::TIME_SIG_MULTIPLY},
+        {Char(U'\uE910'), SymId::MENSURAL_PROLATION1},
+        {Char(U'O'), SymId::MENSURAL_PROLATION2},
+        {Char(U'\uE911'), SymId::MENSURAL_PROLATION2},
+        {Char(U'\u00D8'), SymId::MENSURAL_PROLATION3},
+        {Char(U'\uE912'), SymId::MENSURAL_PROLATION3},
+        {Char(U'\uE913'), SymId::MENSURAL_PROLATION4},
+        {Char(U'\uE914'), SymId::MENSURAL_PROLATION5},
+        {Char(U'\uE915'), SymId::MENSURAL_PROLATION6},
+        {Char(U'\uE916'), SymId::MENSURAL_PROLATION7},
+        {Char(U'\uE917'), SymId::MENSURAL_PROLATION8},
+        {Char(U'\uE918'), SymId::MENSURAL_PROLATION9},
+        {Char(U'\uE919'), SymId::MENSURAL_PROLATION10},
+        {Char(U'\uE91A'), SymId::MENSURAL_PROLATION11},
     };
 
     static const muse::FlatMap<Char, SymId> dict_large = {
@@ -794,13 +807,13 @@ SymIdList time_sig_sym_ids_from_string(const String &string, TimeSigStyle time_s
         {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
         {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
         {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
-        {u'¢', SymId::TIME_SIG_CUT_COMMON_LARGE},
-        {u'½', SymId::TIME_SIG_FRACTION_HALF_LARGE},
-        {u'¼', SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
+        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON_LARGE},
+        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF_LARGE},
+        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
         {'*', SymId::TIME_SIG_MULTIPLY_LARGE},
         {'X', SymId::TIME_SIG_MULTIPLY_LARGE},
         {'x', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {u'×', SymId::TIME_SIG_MULTIPLY_LARGE},
+        {Char(U'×'), SymId::TIME_SIG_MULTIPLY_LARGE},
     };
 
     static const muse::FlatMap<Char, SymId> dict_narrow = {
@@ -820,21 +833,21 @@ SymIdList time_sig_sym_ids_from_string(const String &string, TimeSigStyle time_s
         {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
         {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
         {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
-        {u'¢', SymId::TIME_SIG_CUT_COMMON_NARROW},
-        {u'½', SymId::TIME_SIG_FRACTION_HALF_NARROW},
-        {u'¼', SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
+        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON_NARROW},
+        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF_NARROW},
+        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
         {'*', SymId::TIME_SIG_MULTIPLY_NARROW},
         {'X', SymId::TIME_SIG_MULTIPLY_NARROW},
         {'X', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {u'×', SymId::TIME_SIG_MULTIPLY_NARROW},
+        {Char(U'×'), SymId::TIME_SIG_MULTIPLY_NARROW},
     };
 
+    const auto &active_dict = time_sig_style == TimeSigStyle::NARROW ? dict_narrow :
+                              time_sig_style == TimeSigStyle::LARGE  ? dict_large :
+                                                                       dict;
     SymIdList list;
-    for (size_t i = 0; i < string.size(); ++i) {
-        SymId sym = muse::value(time_sig_style == TimeSigStyle::NARROW ? dict_narrow :
-                                time_sig_style == TimeSigStyle::LARGE  ? dict_large :
-                                                                         dict,
-                                string.at(i), SymId::NO_SYM);
+    for (const auto step : string.codepoints()) {
+        SymId sym = muse::value(active_dict, Char(step.cp), SymId::NO_SYM);
         if (sym != SymId::NO_SYM) {
             list.push_back(sym);
         }

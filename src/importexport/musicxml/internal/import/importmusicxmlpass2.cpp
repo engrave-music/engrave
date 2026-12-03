@@ -485,27 +485,28 @@ struct TranspositionSpan {
     std::u16string_view pitch;
 };
 
-static loia::Optional<TranspositionSpan> find_transposition(std::u16string_view name, size_t from, bool accidental_required) {
-    for (size_t start = from; start < name.size(); ++start) {
-        size_t pitch = start;
-        if (textscan::is_musicxml_space(name[start])) {
-            ++pitch;
-        } else if (start != 0) {
+static loia::Optional<TranspositionSpan> find_transposition(const String &name, size_t from, bool accidental_required) {
+    for (size_t cursor = from; cursor < name.size();) {
+        const auto step = name.decode_at(cursor);
+        cursor += step.len;
+        const bool space_before = textscan::is_musicxml_space(step.cp);
+        if (!space_before && step.pos != 0) {
             continue;
         }
+        const size_t pitch = space_before ? cursor : step.pos;
         if (pitch == name.size() || name[pitch] < u'A' || name[pitch] > u'F') {
             continue;
         }
         size_t end = pitch + 1;
-        const std::u16string_view accidentals = accidental_required ? u"b#¯" : u"b#";
-        if (end < name.size() && accidentals.contains(name[end])) {
-            ++end;
+        const auto accidental = name.decode_at(end);
+        if (accidental.cp == U'b' || accidental.cp == U'#' || (accidental_required && accidental.cp == U'¯')) {
+            end += accidental.len;
         } else if (accidental_required) {
             continue;
         }
-        const auto value = name.substr(pitch, end - pitch);
-        if (end == name.size() || textscan::is_musicxml_space(name[end])) {
-            return TranspositionSpan{start, std::min(end + 1, name.size()), value};
+        const size_t space = textscan::consume_musicxml_space(name.view().substr(end));
+        if (end == name.size() || space != 0) {
+            return TranspositionSpan{step.pos, end + space, name.view().substr(pitch, end - pitch)};
         }
     }
     return loia::nullopt;
@@ -516,24 +517,24 @@ std::pair<String, String> process_instr_name(const String &name) {
     normalized.replace(u"♭", u"b").replace(u"♯", u"#");
     normalized.replace(u"Sax", u"Saxophone").replace(u"Bari", u"Baritone");
 
-    const auto text = normalized.view();
     String trait;
-    std::u16string without_pitch;
+    String without_pitch;
     size_t copied = 0;
-    while (const auto match = find_transposition(text, copied, false)) {
+    while (const auto match = find_transposition(normalized, copied, false)) {
         if (trait.empty()) {
             trait = convert_pitch_string_flats_and_sharps_to_unicode(String(match->pitch));
         }
-        without_pitch.append(text.substr(copied, match->start - copied));
+        without_pitch += normalized.mid(copied, match->start - copied);
         copied = match->end;
     }
-    without_pitch.append(text.substr(copied));
+    without_pitch += normalized.mid(copied);
 
-    std::u16string cleaned;
-    const std::u16string_view view(without_pitch);
+    String cleaned;
+    const auto view = without_pitch.view();
     for (size_t i = 0; i < view.size();) {
-        if (textscan::is_musicxml_space(view[i]) && view.substr(i + 1).starts_with(u"in")) {
-            i += 3;
+        const auto step = without_pitch.decode_at(i);
+        if (textscan::is_musicxml_space(step.cp) && view.substr(i + step.len).starts_with(u"in")) {
+            i += step.len + 2;
         } else if (view[i] == u'/') {
             i = std::min(view.find_first_of(u"\r\n", i), view.size());
         } else if (view[i] == u'.') {
@@ -541,22 +542,21 @@ std::pair<String, String> process_instr_name(const String &name) {
         } else {
             const size_t digit = i + (view[i] == u'(');
             if (digit == view.size() || !textscan::is_digit(view[digit])) {
-                cleaned.push_back(view[i++]);
+                cleaned += Char(step.cp);
+                i += step.len;
                 continue;
             }
             i = digit + 1;
             if (i < view.size() && view[i] == u',') {
                 ++i;
-                if (i < view.size() && textscan::is_musicxml_space(view[i])) {
-                    ++i;
-                }
+                i += textscan::consume_musicxml_space(view.substr(i));
             }
             if (i < view.size() && view[i] == u')') {
                 ++i;
             }
         }
     }
-    return {String(cleaned).simplified(), std::move(trait)};
+    return {cleaned.simplified(), std::move(trait)};
 }
 
 //---------------------------------------------------------
@@ -831,9 +831,9 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
             res += u"</sym>";
             in.remove(0, max_match);
         } else {
-            // not found, move one char from res to in
-            res += in.left(1);
-            in.remove(0, 1);
+            const size_t length = in.decode_at(0).len;
+            res += in.left(length);
+            in.remove(0, length);
         }
     }
 
@@ -2403,24 +2403,23 @@ static void create_time_tick(const Score *score, const Fraction &tick, const sta
 }
 
 static String replace_part_name_accidentals(const String &part_name) {
-    const auto text = part_name.view();
-    auto match = find_transposition(text, 0, true);
+    auto match = find_transposition(part_name, 0, true);
     if (!match) {
         return part_name;
     }
 
-    String replacement(text.substr(match->start, match->end - match->start));
-    replacement.replace(u'b', u'♭').replace(u'¯', u'♭').replace(u'#', u'♯');
-    std::u16string result;
+    String replacement = part_name.mid(match->start, match->end - match->start);
+    replacement.replace(u"b", u"♭").replace(u"¯", u"♭").replace(u"#", u"♯");
+    String result;
     size_t copied = 0;
     do {
-        result.append(text.substr(copied, match->start - copied));
-        result.append(replacement.view());
+        result += part_name.mid(copied, match->start - copied);
+        result += replacement;
         copied = match->end;
-        match = find_transposition(text, copied, true);
+        match = find_transposition(part_name, copied, true);
     } while (match);
-    result.append(text.substr(copied));
-    return String(result);
+    result += part_name.mid(copied);
+    return result;
 }
 
 //---------------------------------------------------------
@@ -3827,7 +3826,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             }
 
             String fingering_str = strip_formatting_tags(words_text_);
-            fingering_str.remove(u'\u00A0');
+            fingering_str.remove(Char(U'\u00A0'));
             if (is_likely_fingering(fingering_str)) {
                 logger_->log_debug_info(String(u"Inferring fingering: %1").arg(fingering_str));
                 t->set_xml_text(fingering_str);
@@ -4040,7 +4039,8 @@ bool MusicXmlParserDirection::is_likely_legally_downloaded(const Fraction &tick)
     const auto text = words_text_.view();
     for (auto pos = text.find(prefix); pos != text.npos; pos = text.find(prefix, pos + prefix.size())) {
         const auto tail = text.substr(pos + prefix.size());
-        if (!tail.empty() && textscan::is_musicxml_space(tail.front()) && tail.substr(1).starts_with(u"Do not photocopy.")) {
+        const size_t space = textscan::consume_musicxml_space(tail);
+        if (space && tail.substr(space).starts_with(u"Do not photocopy.")) {
             return true;
         }
     }
@@ -4073,14 +4073,13 @@ void MusicXmlParserDirection::handle_fraction() {
     }
 
     String raw_words_text = strip_formatting_tags(words_text_).simplified();
-    //                         UTF-16 encoding: 0x00BC, 0x00BD, 0x00BE, 0x2150, 0x2151, 0x2152,  etc...
     static const std::array<String, 18> fracs{u"1/4", u"1/2", u"3/4", u"1/7", u"1/9", u"1/10", u"1/3", u"2/3", u"1/5",
                                               u"2/5", u"3/5", u"4/5", u"1/6", u"5/6", u"1/8",  u"3/8", u"5/8", u"7/8"};
 
     for (size_t n = 0; n < fracs.size(); n++) {
         if (raw_words_text.contains(fracs.at(n))) {
             size_t p = n <= 2 ? 0x00BC + n : 0x2150 + n - 3;
-            raw_words_text.replace(fracs.at(n), String(char16_t(p)));
+            raw_words_text.replace(fracs.at(n), String::from_ucs4(static_cast<char32_t>(p)));
             words_text_ = raw_words_text;
             return;
         }
@@ -4096,11 +4095,13 @@ bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) cons
     const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
     constexpr std::u16string_view keywords[] = {u"accel", u"faster", u"mosso", u"rit", u"rubato", u"slower", u"stretto"};
     const auto text = plain_text.view();
-    for (size_t i = 0; i < text.size(); ++i) {
-        if ((i == 0 || textscan::is_musicxml_space(text[i - 1])) &&
-            std::ranges::any_of(keywords, [&](auto keyword) { return textscan::starts_with_ignore_case(text.substr(i), keyword); })) {
+    bool word_start = true;
+    for (const auto step : plain_text.codepoints()) {
+        if (word_start && std::ranges::any_of(
+                              keywords, [&](auto keyword) { return textscan::starts_with_ignore_case(text.substr(step.pos), keyword); })) {
             return true;
         }
+        word_start = textscan::is_musicxml_space(step.cp);
     }
     return false;
 }
@@ -4465,8 +4466,15 @@ static bool consume_prefix(std::u16string_view &text, std::u16string_view prefix
 
 static bool is_repeat_number(std::u16string_view text) { return text.size() <= 3 && text.find_first_not_of(u'i') == text.npos; }
 
+static std::u16string_view skip_musicxml_spaces(std::u16string_view text) {
+    while (const size_t space = textscan::consume_musicxml_space(text)) {
+        text.remove_prefix(space);
+    }
+    return text;
+}
+
 static bool is_parenthesized(std::u16string_view text) {
-    return text.starts_with(u'(') && text.ends_with(u')') && std::ranges::none_of(text, textscan::is_line_break);
+    return text.starts_with(u'(') && text.ends_with(u')') && textscan::find_line_break(text) == text.npos;
 }
 
 static RepeatDirection parse_da_capo(std::u16string_view text) {
@@ -4604,29 +4612,25 @@ static void add_symbols_to_coda(String &words_string, const String &coda_id) {
 //   isLikelyFingering
 //---------------------------------------------------------
 
-bool matches_fingering(std::u16string_view text) {
+bool matches_fingering(const String &fingering) {
+    auto text = skip_musicxml_spaces(fingering.view());
     constexpr std::u16string_view symbols = u"012345pimac";
-    constexpr std::u16string_view dashes = u"-–";
+    const auto consume_dash = [](std::u16string_view &line) { return consume_prefix(line, u"-") || consume_prefix(line, u"–"); };
     const auto line_length = [&](std::u16string_view line) -> size_t {
-        size_t i = 0;
-        if (i < line.size() && dashes.contains(line[i])) {
-            ++i;
-        }
-        if (i < line.size() && textscan::is_musicxml_space(line[i])) {
-            ++i;
-        }
-        if (i == line.size() || !symbols.contains(line[i])) {
+        const size_t size = line.size();
+        consume_dash(line);
+        line.remove_prefix(textscan::consume_musicxml_space(line));
+        if (line.empty() || !symbols.contains(line.front())) {
             return 0;
         }
-        ++i;
-        if (i + 1 < line.size() && dashes.contains(line[i]) && symbols.contains(line[i + 1])) {
-            i += 2;
+        line.remove_prefix(1);
+        auto suffix = line;
+        if (consume_dash(suffix) && !suffix.empty() && symbols.contains(suffix.front())) {
+            return size - suffix.size() + 1;
         }
-        return i;
+        return size - line.size();
     };
 
-    const auto start = std::ranges::find_if_not(text, textscan::is_musicxml_space);
-    text.remove_prefix(start - text.begin());
     size_t length = line_length(text);
     if (length == 0) {
         return false;
@@ -4635,12 +4639,12 @@ bool matches_fingering(std::u16string_view text) {
     while (text.starts_with(u'\n') && (length = line_length(text.substr(1))) != 0) {
         text.remove_prefix(length + 1);
     }
-    return std::ranges::all_of(text, textscan::is_musicxml_space);
+    return skip_musicxml_spaces(text).empty();
 }
 
 bool MusicXmlParserDirection::is_likely_fingering(const String &fingering_str) const {
     return configuration()->infer_text_type() && rehearsal_text_.empty() && metro_text_.empty() && tpo_sound_ < 0.1 &&
-           matches_fingering(fingering_str.view());
+           matches_fingering(fingering_str);
 }
 
 //---------------------------------------------------------
@@ -4906,8 +4910,11 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
             segno_id_ = String(parts.segno_number);
             coda_id_ = String(parts.coda_number);
             if (segno_id_.empty()) {
-                const auto count = std::ranges::count(parts.segno_name, u's');
-                segno_id_ = String(std::u16string(count, u'i'));
+                for (const auto c : parts.segno_name) {
+                    if (c == u's') {
+                        segno_id_ += 'i';
+                    }
+                }
             }
         }
     }
@@ -5067,9 +5074,10 @@ static bool is_likely_chord_name(std::u16string_view text) {
         return false;
     }
     text.remove_prefix(1);
-    constexpr std::u16string_view accidentals = u"#b♯♭";
-    if (!text.empty() && accidentals.contains(text.front())) {
-        text.remove_prefix(1);
+    const auto consume_accidental = [&] {
+        return consume_prefix(text, u"#") || consume_prefix(text, u"b") || consume_prefix(text, u"♯") || consume_prefix(text, u"♭");
+    };
+    if (consume_accidental()) {
         consume_prefix(text, u"\x03");
     }
     if (!consume_prefix(text, u"maj") && !consume_prefix(text, u"min")) {
@@ -5079,9 +5087,7 @@ static bool is_likely_chord_name(std::u16string_view text) {
         text.remove_prefix(1);
     }
     if (consume_prefix(text, u"add")) {
-        if (!text.empty() && accidentals.contains(text.front())) {
-            text.remove_prefix(1);
-        }
+        consume_accidental();
         if (!consume_prefix(text, u"11")) {
             consume_prefix(text, u"9");
         }
@@ -5137,24 +5143,24 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
 
 loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const String &font_family) {
     struct TempoNote {
-        char16_t glyph;
+        std::u16string_view glyph;
         std::u16string_view symbol;
         DurationType duration;
     };
 
     static constexpr TempoNote sibelius_notes[] = {
-        {u'y', u"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
-        {u'x', u"<sym>metNote16thUp</sym>", DurationType::V_16TH},
-        {u'e', u"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
-        {u'q', u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-        {u'h', u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
-        {u'w', u"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
-        {u'V', u"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
-        {u'W', u"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
+        {u"y", u"<sym>metNote32ndUp</sym>", DurationType::V_32ND},
+        {u"x", u"<sym>metNote16thUp</sym>", DurationType::V_16TH},
+        {u"e", u"<sym>metNote8thUp</sym>", DurationType::V_EIGHTH},
+        {u"q", u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
+        {u"h", u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
+        {u"w", u"<sym>metNoteWhole</sym>", DurationType::V_WHOLE},
+        {u"V", u"<sym>metNoteDoubleWholeSquare</sym>", DurationType::V_BREVE},
+        {u"W", u"<sym>metNoteDoubleWhole</sym>", DurationType::V_BREVE},
     };
     static constexpr TempoNote met_times_notes[] = {
-        {u'Œ', u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
-        {u'Ó', u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
+        {u"Œ", u"<sym>metNoteQuarterUp</sym>", DurationType::V_QUARTER},
+        {u"Ó", u"<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
     };
 
     std::span<const TempoNote> notes;
@@ -5174,26 +5180,27 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
     }
 
     loia::Optional<double> tempo;
-    std::u16string result;
+    String result;
     size_t copied = 0;
     for (size_t line = 0; line < last_digit;) {
-        const size_t line_end = std::ranges::find_if(text.substr(line), textscan::is_line_break) - text.begin();
+        const size_t line_length = textscan::find_line_break(text.substr(line));
+        const size_t line_end = line_length == text.npos ? text.size() : line + line_length;
 
         // Prefer the rightmost complete equation on the first matching line.
         for (size_t cursor = std::min(line_end, last_digit); cursor > line;) {
-            const size_t pos = --cursor;
-            const auto note = std::ranges::find(notes, text[pos], &TempoNote::glyph);
+            const auto step = plain.decode_before(cursor);
+            const size_t pos = step.pos;
+            cursor = pos;
+            const auto note = std::ranges::find(notes, text.substr(pos, step.len), &TempoNote::glyph);
             if (note == notes.end()) {
                 continue;
             }
-            const bool dotted = text[pos + 1] == u'.';
-            const size_t after_note = pos + 1 + dotted;
-            auto rhs = text.substr(after_note, line_end - after_note);
-            const auto eq = std::ranges::find_if_not(rhs, textscan::is_musicxml_space);
-            if (eq == rhs.end() || *eq != u'=') {
+            const bool dotted = text.substr(pos + note->glyph.size()).starts_with(u'.');
+            const size_t after_note = pos + note->glyph.size() + dotted;
+            auto rhs = skip_musicxml_spaces(text.substr(after_note, line_end - after_note));
+            if (!consume_prefix(rhs, u"=")) {
                 continue;
             }
-            rhs.remove_prefix(eq - rhs.begin() + 1);
             const auto digit = std::ranges::find_if(rhs, textscan::is_digit);
             if (digit == rhs.end()) {
                 continue;
@@ -5210,19 +5217,19 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
                     tempo = 4 * fraction.numerator() * bpm / fraction.denominator();
                 }
             }
-            result.append(text.substr(copied, pos - copied));
-            result.append(note->symbol);
+            result += plain.mid(copied, pos - copied);
+            result += String(note->symbol);
             if (dotted) {
                 result.append(u"<sym>space</sym><sym>metAugmentationDot</sym>");
             }
             copied = after_note;
             break;
         }
-        line = line_end + 1;
+        line = line_end + plain.decode_at(line_end).len;
     }
     if (copied != 0) {
-        result.append(text.substr(copied));
-        words = String(result);
+        result += plain.mid(copied);
+        words = std::move(result);
     }
     return tempo;
 }
@@ -5259,11 +5266,11 @@ bool MusicXmlParserDirection::is_likely_dynamic_range() const {
 
 PlayingTechniqueType infer_playing_technique(const String &words_text) {
     const String simplified = MScoreTextToMusicXml::to_plain_text(words_text.simplified()).to_lower();
-    std::u16string plain_words;
+    String plain_words;
     plain_words.reserve(simplified.size());
-    for (const char16_t ch : simplified.view()) {
-        if (ch != u'.' && ch != u',' && ch != u';' && ch != u':') {
-            plain_words.push_back(ch);
+    for (const auto step : simplified.codepoints()) {
+        if (step.cp != U'.' && step.cp != U',' && step.cp != U';' && step.cp != U':') {
+            plain_words += Char(step.cp);
         }
     }
 
@@ -5286,7 +5293,7 @@ PlayingTechniqueType infer_playing_technique(const String &words_text) {
         {u"ord", PlayingTechniqueType::NATURAL},
     });
 
-    const std::u16string_view view(plain_words);
+    const auto view = plain_words.view();
     for (const auto &[phrase, technique] : text_to_play_technique_type) {
         if (view.contains(phrase)) {
             return technique;
@@ -5310,34 +5317,36 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
         return;
     }
 
-    std::u16string without_to;
+    String without_to;
     const auto text = words_text_.view();
     for (size_t i = 0; i < text.size();) {
         if (textscan::starts_with_ignore_case(text.substr(i), u"to ")) {
             i += 3;
         } else {
-            without_to.push_back(text[i++]);
+            const auto step = words_text_.decode_at(i);
+            without_to += Char(step.cp);
+            i += step.len;
         }
     }
-    std::u16string without_parentheses;
-    const std::u16string_view view(without_to);
+    String without_parentheses;
+    const auto view = without_to.view();
     for (size_t line = 0; line < view.size();) {
         const size_t end = std::min(view.find_first_of(u"\r\n", line), view.size());
         const auto part = view.substr(line, end - line);
         const size_t open = part.find(u'(');
         const size_t close = part.rfind(u')');
         if (open != part.npos && close != part.npos && open < close) {
-            without_parentheses.append(part.substr(0, open));
-            without_parentheses.append(part.substr(close + 1));
+            without_parentheses += String(part.substr(0, open));
+            without_parentheses += String(part.substr(close + 1));
         } else {
-            without_parentheses.append(part);
+            without_parentheses += String(part);
         }
         if (end != view.size()) {
-            without_parentheses.push_back(view[end]);
+            without_parentheses += view[end];
         }
         line = end + 1;
     }
-    const String plain_words = MScoreTextToMusicXml::to_plain_text(String(without_parentheses).simplified());
+    const String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses.simplified());
 
     const InstrumentTemplate *it = search_template_for_instr_name_list({plain_words}, true, false);
 

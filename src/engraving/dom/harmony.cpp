@@ -509,7 +509,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
 
     // pre-process for lower case minor chords
     bool prefer_minor;
-    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) && s.at(0).is_lower()) {
+    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) && s.first_codepoint().is_lower()) {
         prefer_minor = true;
     } else {
         prefer_minor = false;
@@ -527,7 +527,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
         r = function2_tpc(s, key, idx);
     }
     if (!tpc_is_valid(r)) {
-        if (s.at(0) == '/') {
+        if (s.first_codepoint() == '/') {
             idx = 0;
         } else {
             LOGD("failed <%s>", muPrintable(ss));
@@ -952,24 +952,10 @@ void TextSegment::set_font(const muse::draw::Font &f) {
     // Check all symbols in string are available in this font
     FontMetrics fm(f);
     bool fail = false;
-    for (size_t i = 0; i < text_.size(); ++i) {
-        const Char &c = text_.at(i);
-        if (c.is_high_surrogate()) {
-            if (i + 1 == text_.size()) {
-                ASSERT_X("bad string");
-            }
-            const Char &c2 = text_.at(i + 1);
-            ++i;
-            char32_t v = Char::surrogate_to_ucs4(c, c2);
-            if (!fm.in_font(v)) {
-                fail = true;
-                break;
-            }
-        } else {
-            if (!fm.in_font(c.unicode())) {
-                fail = true;
-                break;
-            }
+    for (const auto step : text_.codepoints()) {
+        if (!fm.in_font(step.cp)) {
+            fail = true;
+            break;
         }
     }
     // Fallback to default musical text font

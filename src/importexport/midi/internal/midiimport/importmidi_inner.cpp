@@ -193,28 +193,23 @@ namespace {
 // ellipsis, trademark), so decoding it as Latin-1 would silently corrupt the
 // lyric text.  Undefined bytes are preserved as the corresponding C1 control
 // code point instead of being dropped.
-char16_t decode_windows1252_byte(unsigned char byte) {
+char32_t decode_windows1252_byte(unsigned char byte) {
     if (byte >= 0x80 && byte <= 0x9F) {
-        static constexpr char16_t map[32] = {0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+        static constexpr char32_t map[32] = {0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
                                              0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
                                              0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178};
         return map[byte - 0x80];
     }
-    return static_cast<char16_t>(byte);
+    return static_cast<char32_t>(byte);
 }
 
 muse::String from_single_byte(const std::string &text, bool windows1252) {
-    std::u16string utf16;
-    utf16.reserve(text.size());
+    muse::String result;
+    result.reserve(text.size());
     for (const char ch : text) {
         const auto byte = static_cast<unsigned char>(ch);
-        utf16.push_back(windows1252 ? decode_windows1252_byte(byte) : static_cast<char16_t>(byte));
-    }
-
-    muse::String result;
-    result.reserve(utf16.size());
-    for (const char16_t ch : utf16) {
-        result.append(muse::Char(ch));
+        const char32_t cp = windows1252 ? decode_windows1252_byte(byte) : static_cast<char32_t>(byte);
+        result.append(muse::Char(cp));
     }
     return result;
 }

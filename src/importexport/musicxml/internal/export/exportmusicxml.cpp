@@ -1581,9 +1581,9 @@ void ExportMusicXml::credits(XmlWriter &xml) {
 //---------------------------------------------------------
 
 static int alter_tab[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-static char16_t note_tab[12] = {u'C', u'C', u'D', u'D', u'E', u'F', u'F', u'G', u'G', u'A', u'A', u'B'};
+static constexpr char note_tab[] = "CCDDEFFGGAAB";
 
-static void midipitch2xml(int pitch, char16_t &c, int &alter, int &octave) {
+static void midipitch2xml(int pitch, char &c, int &alter, int &octave) {
     // 60 = C 4
     c = note_tab[pitch % 12];
     alter = alter_tab[pitch % 12];
@@ -1646,7 +1646,7 @@ static void pitch2xml(const Note *note, String &s, int &alter, int &octave) {
 // Same goes for Sibelius 6 in case of three or five line staff with percussion clef
 
 static void unpitch2xml(const Note *note, String &s, int &octave) {
-    static char16_t table1[] = u"FEDCBAG";
+    static constexpr char table1[] = "FEDCBAG";
 
     Fraction tick = note->chord()->tick();
     Staff *st = note->staff();
@@ -2258,7 +2258,7 @@ static double acc_sym_id2alter(SymId id) {
 //---------------------------------------------------------
 
 void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
-    static char16_t table2[] = u"CDEFGAB";
+    static constexpr char table2[] = "CDEFGAB";
     int po = ClefInfo::pitch_offset(ct); // actually 7 * oct + step for topmost staff line
     //LOGD("keysig st %d key %d custom %d ct %hhd st %d", staff, ks->key(), ks->isCustom(), ct, staff);
     //LOGD(" pitch offset clef %d stp %d oct %d ", po, po % 7, po / 7);
@@ -2692,19 +2692,14 @@ static void write_accidental(XmlWriter &xml, const String &tag_name, const Accid
 static void write_display_name(XmlWriter &xml, const String &part_name) {
     // TODO: add text style attributes
     String display_text;
-    for (size_t i = 0; i < part_name.size(); ++i) {
-        Char ch = part_name.at(i);
-        if (ch != u'♭' && ch != u'♯') {
-            display_text += ch;
+    for (const auto step : part_name.codepoints()) {
+        if (step.cp != U'♭' && step.cp != U'♯') {
+            display_text += Char(step.cp);
         } else {
             if (!display_text.empty()) {
                 xml.tag("display-text", display_text);
             }
-            if (ch == u'♭') {
-                xml.tag("accidental-text", "flat");
-            } else if (ch == u'♯') {
-                xml.tag("accidental-text", "sharp");
-            }
+            xml.tag("accidental-text", step.cp == U'♭' ? "flat" : "sharp");
             display_text.clear();
         }
     }
@@ -4155,7 +4150,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
  */
 
 void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyrics *> &ll) {
-    static char16_t table2[] = u"CDEFGAB";
+    static constexpr char table2[] = "CDEFGAB";
 #ifdef DEBUG_TICK
     LOGD() << "oldtick " << fractionToStdString(tick());
 #endif
@@ -4420,18 +4415,10 @@ static bool find_metronome(const std::vector<TextFragment> &list,
         }
     }
 
-    // calculate starting position corrected for surrogate pairs
-    // (which were ignored by toPlainTextPlusSymbols())
-    int corr_pos = metro_pos;
-    for (int i = 0; i < metro_pos; ++i) {
-        if (words.at(i).is_high_surrogate()) {
-            --corr_pos;
-        }
-    }
-    metro_pos = corr_pos;
-
+    const int column = static_cast<int>(words.codepoint_count(0, metro_pos));
+    const int columns = static_cast<int>(words.codepoint_count(metro_pos, metro_len));
     std::vector<TextFragment> mid; // not used
-    MScoreTextToMusicXml::split(list, metro_pos, metro_len, words_left, mid, words_right);
+    MScoreTextToMusicXml::split(list, column, columns, words_left, mid, words_right);
     return true;
 }
 
@@ -5497,9 +5484,8 @@ static void write_dynamic_other_text(XmlWriter &xml, const String &value) {
     // References keep whitespace-only nodes visible to the importer and
     // prevent XML end-of-line normalization from changing carriage returns.
     String raw;
-    for (size_t i = 0; i < value.size(); ++i) {
-        const char16_t c = value[i];
-        raw += whitespace || c == u'\r' ? String(u"&#%1;").arg(static_cast<int>(c)) : String::to_xml_escaped(c);
+    for (const auto step : value.codepoints()) {
+        raw += whitespace || step.cp == U'\r' ? String(u"&#%1;").arg(static_cast<int>(step.cp)) : String::to_xml_escaped(Char(step.cp));
     }
     xml.write_xml(u"other-dynamics", raw);
 }
@@ -5714,9 +5700,8 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
         // or other characters and write the runs.
         String text;
         bool in_dynamics_sym = false;
-        for (size_t i = 0; i < dyn_text.size(); ++i) {
-            Char ch = dyn_text.at(i);
-            const auto it = map.find(ch.unicode());
+        for (const auto step : dyn_text.codepoints()) {
+            const auto it = map.find(step.cp);
             if (it != map.end()) {
                 // found a SMuFL single letter dynamics glyph
                 if (!in_dynamics_sym) {
@@ -5741,7 +5726,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
                     }
                     in_dynamics_sym = false;
                 }
-                text += ch;
+                text += Char(step.cp);
             }
         }
         if (!text.empty()) {
@@ -7458,8 +7443,8 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
             long_instrument_attributes.push_back({"color", String::from_std_string(long_instrument_color.to_string())});
         }
         xml.tag("part-name", long_instrument_attributes,
-                MScoreTextToMusicXml::to_plain_text(part_name).replace(u'♭', 'b').replace(u'♯', '#'));
-        if (part_name.view().find_first_of(u"♭♯") != std::u16string_view::npos) {
+                MScoreTextToMusicXml::to_plain_text(part_name).replace(u"♭", u"b").replace(u"♯", u"#"));
+        if (part_name.contains(u"♭") || part_name.contains(u"♯")) {
             xml.start_element("part-name-display", long_instrument_attributes);
             write_display_name(xml, part_name);
             xml.end_element();
@@ -7469,8 +7454,8 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
                 short_instrument_attributes.push_back({"color", String::from_std_string(short_instrument_color.to_string())});
             }
             xml.tag("part-abbreviation", short_instrument_attributes,
-                    MScoreTextToMusicXml::to_plain_text(part->short_name()).replace(u'♭', 'b').replace(u'♯', '#'));
-            if (part->short_name().view().find_first_of(u"♭♯") != std::u16string_view::npos) {
+                    MScoreTextToMusicXml::to_plain_text(part->short_name()).replace(u"♭", u"b").replace(u"♯", u"#"));
+            if (part->short_name().contains(u"♭") || part->short_name().contains(u"♯")) {
                 xml.start_element("part-abbreviation-display", short_instrument_attributes);
                 write_display_name(xml, part->short_name());
                 xml.end_element();
@@ -7683,7 +7668,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
             if (st->is_tab_staff(Fraction(0, 1)) && instrument->string_data()) {
                 std::vector<InstrString> l = instrument->string_data()->string_list();
                 for (size_t ii = 0; ii < l.size(); ii++) {
-                    char16_t step = u' ';
+                    char step = ' ';
                     int alter = 0;
                     int octave = 0;
                     midipitch2xml(l.at(ii).pitch, step, alter, octave);
@@ -8750,7 +8735,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                         int tag_degree = tag.mid(3).to_int();
                         String kind_text_extension;
                         for (size_t i = 0; i < kind_text.size() && kind_text.at(i).is_digit(); ++i) {
-                            kind_text_extension[i] = kind_text[i];
+                            kind_text_extension.append(kind_text.at(i));
                         }
                         int kind_extension = kind_text_extension.to_int();
                         if (tag_degree <= kind_extension && (tag_degree & 1) && (kind_extension & 1)) {

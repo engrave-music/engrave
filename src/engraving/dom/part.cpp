@@ -727,11 +727,11 @@ String Part::plain_part_name(const Instrument *i) {
     const String rich_name = i->long_name();
     String name;
     bool in_tag = false;
-    for (size_t idx = 0; idx < rich_name.size(); ++idx) {
-        const Char c = rich_name.at(idx);
-        if (c == u'<') {
+    for (const auto step : rich_name.codepoints()) {
+        const Char c(step.cp);
+        if (c == '<') {
             in_tag = true;
-        } else if (c == u'>') {
+        } else if (c == '>') {
             in_tag = false;
         } else if (!in_tag) {
             name.append(c);

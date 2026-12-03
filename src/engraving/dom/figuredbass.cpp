@@ -112,12 +112,12 @@ bool FiguredBassItem::parse(String &str) {
     }
     parse_parenthesis(str, 3);
     // check for a possible cont. line symbol(s)
-    cont_line_ = ContLine::NONE;                                    // contLine
-    if (!str.empty() && (str.at(0) == u'-' || str.at(0) == u'_')) { // 1 symbol: simple continuation
+    cont_line_ = ContLine::NONE;                                                          // contLine
+    if (!str.empty() && (str.first_codepoint() == '-' || str.first_codepoint() == '_')) { // 1 symbol: simple continuation
         cont_line_ = ContLine::SIMPLE;
         str.remove(0, 1);
     }
-    while (!str.empty() && (str.at(0) == u'-' || str.at(0) == u'_')) { // more than 1 symbol: extended continuation
+    while (!str.empty() && (str.first_codepoint() == '-' || str.first_codepoint() == '_')) { // more than 1 symbol: extended continuation
         cont_line_ = ContLine::EXTENDED;
         str.remove(0, 1);
     }
@@ -175,8 +175,8 @@ int FiguredBassItem::parse_prefix_suffix(String &str, bool b_prefix) {
 
     *dest = Modifier::NONE;
 
-    while (str.size()) {
-        switch (str.at(0).unicode()) {
+    while (!str.empty()) {
+        switch (str.first_codepoint().unicode()) {
             case 'b':
                 if (*dest != Modifier::NONE) {
                     if (*dest == Modifier::FLAT) { // FLAT may double a previous FLAT
@@ -252,13 +252,14 @@ int FiguredBassItem::parse_digit(String &str) {
 
     digit_ = ::mu::engraving::fbi_digit_none;
 
-    while (str.size()) {
+    while (!str.empty()) {
+        const Char ch = str.first_codepoint();
         // any digit acceptable
-        if (str.at(0) >= u'0' && str.at(0) <= u'9') {
+        if (ch >= '0' && ch <= '9') {
             if (digit_ == ::mu::engraving::fbi_digit_none) {
                 digit_ = 0;
             }
-            digit_ = digit_ * 10 + (str.at(0).unicode() - '0');
+            digit_ = digit_ * 10 + static_cast<int>(ch.unicode() - U'0');
             str.remove(0, 1);
         }
         // anything else: no longer in digit part
@@ -282,7 +283,7 @@ int FiguredBassItem::parse_parenthesis(String &str, int parenth_idx) {
         return 0;
     }
 
-    char32_t c = str.at(0).unicode();
+    char32_t c = str.first_codepoint().unicode();
     Parenthesis code = Parenthesis::NONE;
     switch (c) {
         case '(': code = Parenthesis::ROUNDOPEN; break;
@@ -787,29 +788,29 @@ bool FiguredBassFont::read(XmlReader &e) {
         } else if (tag == "defaultLineHeight") {
             def_line_height = e.read_double();
         } else if (tag == "parenthesisRoundOpen") {
-            display_parenthesis[1] = e.read_text().at(0);
+            display_parenthesis[1] = e.read_text().first_codepoint();
         } else if (tag == "parenthesisRoundClosed") {
-            display_parenthesis[2] = e.read_text().at(0);
+            display_parenthesis[2] = e.read_text().first_codepoint();
         } else if (tag == "parenthesisSquareOpen") {
-            display_parenthesis[3] = e.read_text().at(0);
+            display_parenthesis[3] = e.read_text().first_codepoint();
         } else if (tag == "parenthesisSquareClosed") {
-            display_parenthesis[4] = e.read_text().at(0);
+            display_parenthesis[4] = e.read_text().first_codepoint();
         } else if (tag == "doubleflat") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = e.read_text().first_codepoint();
         } else if (tag == "flat") {
-            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = e.read_text().first_codepoint();
         } else if (tag == "natural") {
-            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = e.read_text().first_codepoint();
         } else if (tag == "sharp") {
-            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = e.read_text().first_codepoint();
         } else if (tag == "doublesharp") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = e.read_text().first_codepoint();
         } else if (tag == "cross") {
-            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = e.read_text().first_codepoint();
         } else if (tag == "backslash") {
-            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = e.read_text().first_codepoint();
         } else if (tag == "slash") {
-            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = e.read_text().at(0);
+            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = e.read_text().first_codepoint();
         } else if (tag == "digit") {
             int digit = e.int_attribute("value");
             if (digit < 0 || digit > 9) {
@@ -819,28 +820,28 @@ bool FiguredBassFont::read(XmlReader &e) {
                 const AsciiStringView t(e.name());
                 if (t == "simple") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "crossed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "backslashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "slashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "simpleHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "crossedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "backslashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else if (t == "slashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        e.read_text().at(0);
+                        e.read_text().first_codepoint();
                 } else {
                     e.unknown();
                     return false;

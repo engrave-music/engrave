@@ -79,14 +79,13 @@ std::string str(muse::AsciiStringView value) { return std::string(value.ascii(),
 std::string plain(const muse::String &rich) {
     muse::String text;
     bool tag = false;
-    for (size_t i = 0; i < rich.size(); ++i) {
-        const char32_t c = rich.at(i).unicode();
-        if (c == U'<')
+    for (const muse::CodePointStep step : rich.codepoints()) {
+        if (step.cp == U'<')
             tag = true;
-        else if (c == U'>')
+        else if (step.cp == U'>')
             tag = false;
         else if (!tag)
-            text.append(rich.at(i));
+            text.append(muse::Char(step.cp));
     }
     return TextBase::un_escape(text).to_std_string();
 }

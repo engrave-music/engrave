@@ -157,14 +157,19 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
     // ... also, opening less-than characters are escaped if they are followed by a space or a digit,
     // to avoid confusion with XML tags, but not if they are followed by a letter
     String escaped;
-    for (size_t i = 0, n = s.size(); i < n; ++i) {
-        const Char c = s.at(i);
+    for (size_t pos = 0, n = s.size(); pos < n;) {
+        const muse::CodePointStep step = s.decode_at(pos);
+        const Char c(step.cp);
+        pos += step.len;
         if (c == '&') {
             escaped += u"&amp;";
             continue;
-        } else if (c == '<' && (i + 1 < n) && (s.at(i + 1).is_space() || s.at(i + 1).is_digit())) {
-            escaped += u"&lt;";
-            continue;
+        } else if (c == '<' && pos < n) {
+            const Char next(s.decode_at(pos).cp);
+            if (next.is_space() || next.is_digit()) {
+                escaped += u"&lt;";
+                continue;
+            }
         }
         escaped += c;
     }
@@ -259,10 +264,14 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
             new_fragments.back().format = default_format;
         }
 
-        for (size_t i = 0, n = s.size(); i < n; ++i) {
-            Char c = s.at(i);
-            if (c == '$' && (i < (n - 1))) {
-                Char nc = s.at(i + 1);
+        for (size_t pos = 0, n = s.size(); pos < n;) {
+            const muse::CodePointStep step = s.decode_at(pos);
+            const Char c(step.cp);
+            pos += step.len;
+            if (c == '$' && pos < n) {
+                const muse::CodePointStep next_step = s.decode_at(pos);
+                const Char nc(next_step.cp);
+                pos += next_step.len;
                 switch (nc.to_ascii()) {
                     case 'p': // not on first page of the project nor page number 1
                         if (!page->page_number() || page->get_display_page_number() <= 1) {
@@ -280,7 +289,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         const int no = page->get_display_page_number();
                         if (no > 0) {
                             const String page_number_string = String::number(no);
-                            const CharFormat page_number_format = format_for_macro(ctx, String('$' + nc));
+                            const CharFormat page_number_format = format_for_macro(ctx, String(u"$") + nc);
                             append_formatted_string(new_fragments, page_number_string, default_format, page_number_format);
                         }
                     } break;
@@ -288,7 +297,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         ctx.mut_state().set_must_recompute_headers_footers(true);
                         const int no = static_cast<int>(page->score()->npages()) + page->score()->page_number_offset();
                         const String number_of_pages_string = String::number(no);
-                        const CharFormat page_number_format = format_for_macro(ctx, String('$' + nc));
+                        const CharFormat page_number_format = format_for_macro(ctx, String(u"$") + nc);
                         append_formatted_string(new_fragments, number_of_pages_string, default_format, page_number_format);
                     } break;
                     case 'i': // not on first page
@@ -328,7 +337,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         [[fallthrough]];
                     case 'c': {
                         const String copyright_string = page->score()->meta_tag(u"copyright");
-                        const CharFormat copyright_format = format_for_macro(ctx, String('$' + nc));
+                        const CharFormat copyright_format = format_for_macro(ctx, String(u"$") + nc);
                         append_formatted_string(new_fragments, copyright_string, default_format, copyright_format);
                     } break;
                     // Live macros describe source provenance, independent of edit/layout timing.
@@ -339,15 +348,9 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     } break;
                     case '$': new_fragments.back().text += '$'; break;
                     case ':': {
-                        String tag;
-                        size_t k = i + 2;
-                        for (; k < n; ++k) {
-                            if (s.at(k) == u':') {
-                                break;
-                            }
-                            tag += s.at(k);
-                        }
-                        if (k != n) { // found ':' ?
+                        const size_t colon_pos = s.index_of(':', pos);
+                        if (colon_pos != muse::nidx) { // found ':' ?
+                            const String tag = s.mid(pos, colon_pos - pos);
                             if (tag == u"copyright") {
                                 const String copyright_string = page->score()->meta_tag(tag);
                                 const CharFormat copyright_format = format_for_macro(ctx, String(u"$:" + tag + u":"));
@@ -355,7 +358,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                             } else {
                                 new_fragments.back().text += page->score()->meta_tag(tag);
                             }
-                            i = k - 1;
+                            pos = colon_pos + 1;
                         }
                     } break;
                     default:
@@ -363,7 +366,6 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         new_fragments.back().text += nc;
                         break;
                 }
-                ++i;
             } else {
                 new_fragments.back().text += c;
             }

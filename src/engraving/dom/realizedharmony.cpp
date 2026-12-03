@@ -300,25 +300,29 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
     for (const String &s : mod_list) {
         //find number, split up mods
         bool modded = false;
-        for (size_t c = 0; c < s.size(); ++c) {
-            if (s.at(c).is_digit()) {
+        for (const auto step : s.codepoints()) {
+            if (Char(step.cp).is_digit()) {
                 int alter = 0;
-                size_t cutoff = c;
-                std::u16string digits;
-                std::ranges::copy_if(s.view(), std::back_inserter(digits), muse::textscan::is_digit);
-                const String degree_string(digits);
+                size_t cutoff = step.pos;
+                String degree_string;
+                for (const auto digit_step : s.codepoints()) {
+                    if (muse::textscan::is_digit(digit_step.cp)) {
+                        degree_string.append(Char(digit_step.cp));
+                    }
+                }
                 int deg = degree_string.to_int();
                 //account for if the flat/sharp is stuck to the end of add
-                if (c) {
-                    if (s.at(c - 1) == u'#') {
-                        cutoff -= 1;
+                if (step.pos > 0) {
+                    const auto prev = s.decode_before(step.pos);
+                    if (prev.cp == U'#') {
+                        cutoff = prev.pos;
                         if (deg == 7) {
                             alter = 0;
                         } else {
                             alter = +1;
                         }
-                    } else if (s.at(c - 1) == u'b') {
-                        cutoff -= 1;
+                    } else if (prev.cp == U'b') {
+                        cutoff = prev.pos;
                         alter = -1;
                     }
                 }

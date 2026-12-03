@@ -588,9 +588,14 @@ void ParsedChord::configure(const ChordList *cl) {
 //---------------------------------------------------------
 
 static String without_digits(const String &text) {
-    std::u16string result;
-    std::ranges::remove_copy_if(text.view(), std::back_inserter(result), muse::textscan::is_digit);
-    return String(result);
+    String result;
+    result.reserve(text.size());
+    for (const auto step : text.codepoints()) {
+        if (!muse::textscan::is_digit(step.cp)) {
+            result.append(Char(step.cp));
+        }
+    }
+    return result;
 }
 
 void ParsedChord::correct_xml_text(const String &s) {
@@ -633,28 +638,35 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 
     last_leading_token = token_list_.size();
     // get quality
-    for (tok1 = u"", tok1_l = u"", initial = u""; i < len; ++i) {
+    const size_t quality_start = i;
+    size_t initial_end = i;
+    for (tok1 = u"", tok1_l = u"", initial = u""; i < len;) {
+        const auto step = s.decode_at(i);
+        const Char ch(step.cp);
         // up to first (non-zero) digit, paren, or comma
-        if (extension_digits.contains(s.at(i)) || special.contains(s.at(i))) {
+        if (extension_digits.contains(ch) || special.contains(ch)) {
             break;
         }
-        tok1.append(s.at(i));
-        tok1_l.append(s.at(i).to_lower());
+        tok1.append(ch);
+        tok1_l.append(ch.to_lower());
+        i += step.len;
         if (tok1_l == u"m" || major_.contains(tok1_l) || minor_.contains(tok1_l) || diminished_.contains(tok1_l) ||
             augmented_.contains(tok1_l)) {
             initial = tok1;
+            initial_end = i;
         }
     }
     // special case for "madd", which needs to parse as m,add rather than ma,dd
     if (tok1_l.starts_with(u"madd")) {
-        initial = tok1.at(0);
+        initial = String(tok1.first_codepoint());
+        initial_end = quality_start + s.decode_at(quality_start).len;
     }
     // quality and first modifier ran together with no separation - eg, mima7, augadd
     // keep quality portion, reset index to read modifier portion later
     // Prevent greedy capture of first character as chord quality in the following cases
     static const std::array<String, 3> modifiers_starting_with_quality_characters{u"tristan", u"omit", u"type"};
     if (!initial.empty() && initial != tok1 && !muse::contains(modifiers_starting_with_quality_characters, tok1_l)) {
-        i -= (tok1.size() - initial.size());
+        i = initial_end;
         tok1 = initial;
         tok1_l = initial.to_lower();
     }
@@ -735,34 +747,46 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
     }
     // eat trailing parens and commas
-    while (i < len && trailing.contains(s.at(i))) {
-        add_token(String(s.at(i++)), ChordTokenClass::QUALITY);
+    while (i < len) {
+        const auto step = s.decode_at(i);
+        const Char ch(step.cp);
+        if (!trailing.contains(ch)) {
+            break;
+        }
+        add_token(String(ch), ChordTokenClass::QUALITY);
+        i += step.len;
     }
 
     size_t prev_idx = i;
 
     // Get type - either "typen" or "III"
     // Eat up to first number
-    for (tok1 = u""; i < len; ++i) {
-        if (s.at(i).is_digit()) {
+    for (tok1 = u""; i < len;) {
+        const auto step = s.decode_at(i);
+        const Char ch(step.cp);
+        if (ch.is_digit()) {
             break;
         }
-        tok1.append(s.at(i));
+        tok1.append(ch);
+        i += step.len;
     }
 
     if (tok1 == "type") {
         add_token(tok1, ChordTokenClass::TYPE);
         // Read number
-        for (tok1 = u""; i < len; ++i) {
-            if (!s.at(i).is_digit()) {
+        for (tok1 = u""; i < len;) {
+            const auto step = s.decode_at(i);
+            const Char ch(step.cp);
+            if (!ch.is_digit()) {
                 break;
             }
-            add_token(s.at(i), ChordTokenClass::TYPE);
+            add_token(ch, ChordTokenClass::TYPE);
+            i += step.len;
         }
-    } else if (tok1.view().find_first_of(u"IVX") != std::u16string_view::npos) {
+    } else if (tok1.contains('I') || tok1.contains('V') || tok1.contains('X')) {
         // Get roman numerals
-        for (i = 0; i < tok1.size(); i++) {
-            add_token(tok1.at(i), ChordTokenClass::TYPE);
+        for (const auto step : tok1.codepoints()) {
+            add_token(Char(step.cp), ChordTokenClass::TYPE);
         }
     } else {
         i = prev_idx;
@@ -770,11 +794,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 
     last_leading_token = token_list_.size();
     // get extension - up to first non-digit other than comma or slash
-    for (tok1 = u""; i < len; ++i) {
-        if (!s.at(i).is_digit() && s.at(i) != ',' && s.at(i) != '/') {
+    for (tok1 = u""; i < len;) {
+        const auto step = s.decode_at(i);
+        const Char ch(step.cp);
+        if (!ch.is_digit() && ch != ',' && ch != '/') {
             break;
         }
-        tok1.append(s.at(i));
+        tok1.append(ch);
+        i += step.len;
     }
     extension_ = tok1;
     if (quality_.empty()) {
@@ -917,8 +944,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
     }
     // eat trailing parens and commas
-    while (i < len && trailing.contains(s.at(i))) {
-        add_token(String(s.at(i++)), ChordTokenClass::EXTENSION);
+    while (i < len) {
+        const auto step = s.decode_at(i);
+        const Char ch(step.cp);
+        if (!trailing.contains(ch)) {
+            break;
+        }
+        add_token(String(ch), ChordTokenClass::EXTENSION);
+        i += step.len;
     }
 
     // get modifiers
@@ -927,19 +960,30 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     modifier_list_.clear();
     while (i < len) {
         // eat leading parens
-        while (i < len && leading.contains(s.at(i))) {
-            add_token(String(s.at(i++)), ChordTokenClass::MODIFIER);
-            xml_parens_ = u"yes";
-        }
-        // get first token - up to first digit, paren, or comma
-        for (tok1 = u"", tok1_l = u"", initial = u""; i < len; ++i) {
-            if (s.at(i).is_digit() || special.contains(s.at(i))) {
+        while (i < len) {
+            const auto step = s.decode_at(i);
+            const Char ch(step.cp);
+            if (!leading.contains(ch)) {
                 break;
             }
-            tok1.append(s.at(i));
-            tok1_l.append(s.at(i).to_lower());
+            add_token(String(ch), ChordTokenClass::MODIFIER);
+            xml_parens_ = u"yes";
+            i += step.len;
+        }
+        // get first token - up to first digit, paren, or comma
+        size_t mod_initial_end = i;
+        for (tok1 = u"", tok1_l = u"", initial = u""; i < len;) {
+            const auto step = s.decode_at(i);
+            const Char ch(step.cp);
+            if (ch.is_digit() || special.contains(ch)) {
+                break;
+            }
+            tok1.append(ch);
+            tok1_l.append(ch.to_lower());
+            i += step.len;
             if (mod_.contains(tok1_l)) {
                 initial = tok1;
+                mod_initial_end = i;
             }
         }
         // if we reached the end of the string and never got a token,
@@ -950,7 +994,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         if (!initial.empty() && initial != tok1) {
             // two modifiers ran together with no separation - eg, susb9
             // keep first, reset index to read second later
-            i -= (tok1.size() - initial.size());
+            i = mod_initial_end;
             tok1 = initial;
             tok1_l = initial.to_lower();
         }
@@ -969,30 +1013,41 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             continue;
         }
         // eat spaces
-        while (i < len && s.at(i) == u' ') {
-            ++i;
+        while (i < len) {
+            const auto step = s.decode_at(i);
+            if (step.cp != U' ') {
+                break;
+            }
+            i += step.len;
         }
         // get second token - a number <= 13
-        for (tok2 = u""; i < len; ++i) {
-            if (!s.at(i).is_digit()) {
+        for (tok2 = u""; i < len;) {
+            const auto step = s.decode_at(i);
+            const Char ch(step.cp);
+            if (!ch.is_digit()) {
                 break;
             }
-            if (tok2.size() == 1 && (tok2.at(0) != u'1' || s.at(i) > u'3')) {
+            if (tok2.size() == 1 && (tok2.first_codepoint() != '1' || ch > '3')) {
                 break;
             }
-            tok2.append(s.at(i));
+            tok2.append(ch);
+            i += step.len;
         }
         // check suffix - 'st', 'nd', 'rd', 'th'
         String suffix;
-        static const int suffix_len = 2;
-        for (int j = 0; j < suffix_len && i + j < len; j++) {
-            suffix.append(s.at(i + j));
-        }
-
-        if (suffix == u"st" || suffix == u"nd" || suffix == u"rd" || suffix == u"th") {
-            i += suffix_len;
-        } else {
-            suffix.clear();
+        const String rest = s.mid(i);
+        if (rest.starts_with(u"st")) {
+            suffix = u"st";
+            i += suffix.size();
+        } else if (rest.starts_with(u"nd")) {
+            suffix = u"nd";
+            i += suffix.size();
+        } else if (rest.starts_with(u"rd")) {
+            suffix = u"rd";
+            i += suffix.size();
+        } else if (rest.starts_with(u"th")) {
+            suffix = u"th";
+            i += suffix.size();
         }
 
         tok2_l = tok2.to_lower();
@@ -1305,8 +1360,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             }
         }
         // eat trailing parens and commas
-        while (i < len && trailing.contains(s.at(i))) {
-            add_token(String(s.at(i++)), ChordTokenClass::MODIFIER);
+        while (i < len) {
+            const auto step = s.decode_at(i);
+            const Char ch(step.cp);
+            if (!trailing.contains(ch)) {
+                break;
+            }
+            add_token(String(ch), ChordTokenClass::MODIFIER);
+            i += step.len;
         }
         add_pending = false;
         sus_pending = false;
@@ -1674,17 +1735,19 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
         const bool super_script_modifier = super_script_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
         String cur_mod = modifier_list_.size() > 1 ? modifier_list_.at(mod_idx) : u"";
         if (stack_sus_or_add && stack_modifier && mod_idx == 0) {
-            std::u16string degrees;
-            const auto modifier = cur_mod.view();
-            for (size_t i = 0; i < modifier.size();) {
-                const auto tail = modifier.substr(i);
+            String degrees;
+            degrees.reserve(cur_mod.size());
+            for (size_t i = 0; i < cur_mod.size();) {
+                const String tail = cur_mod.mid(i);
                 if (tail.starts_with(u"sus") || tail.starts_with(u"add")) {
                     i += 3;
                 } else {
-                    degrees.push_back(modifier[i++]);
+                    const auto step = cur_mod.decode_at(i);
+                    degrees.append(Char(step.cp));
+                    i += step.len;
                 }
             }
-            cur_mod = String(degrees);
+            cur_mod = degrees;
         }
         const bool modifier_end = cur_mod.ends_with(n) && mod_idx < final_mod_idx;
 
@@ -2048,7 +2111,7 @@ void ChordList::read(XmlReader &e, int msc_version) {
                         if (!ok) {
                             cs.code = Char();
                             cs.value = code;
-                        } else if (Char::requires_surrogates(val)) {
+                        } else if (val >= 0x10000) {
                             cs.code = Char();
                             cs.value = String::from_ucs4(val);
                         } else {

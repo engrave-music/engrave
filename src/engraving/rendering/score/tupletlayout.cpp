@@ -186,9 +186,9 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
                                String(u"%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
     if (style.style_b(Sid::TUPLET_USE_SYMBOLS)) {
         String smufl_num;
-        for (size_t i = 0; i < number_string.size(); ++i) {
+        for (const muse::CodePointStep step : number_string.codepoints()) {
             smufl_num.append(u"<sym>tuplet");
-            smufl_num.append(number_string.at(i).unicode());
+            smufl_num.append(Char(step.cp));
             smufl_num.append(u"</sym>");
         }
         smufl_num.replace(String(u":"), String(u"Colon"));

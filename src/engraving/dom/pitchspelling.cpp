@@ -726,14 +726,17 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     if (s.empty()) {
         return Tpc::TPC_INVALID;
     }
-    note_case = s.at(0).is_lower() ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
-    int acci;
+    const auto first = s.decode_at(0);
+    note_case = Char(first.cp).is_lower() ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
+    size_t acci;
     switch (note_spelling) {
         case NoteSpellingType::SOLFEGGIO:
         case NoteSpellingType::FRENCH:
             use_solfeggio = true;
             if (s.starts_with(u"sol", muse::CASE_INSENSITIVE)) {
                 acci = 3;
+            } else if (s.starts_with(u"ré", muse::CASE_INSENSITIVE)) {
+                acci = String(u"ré").size();
             } else {
                 acci = 2;
             }
@@ -746,7 +749,7 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     idx = acci;
     int alter = 0;
     size_t n = s.size();
-    String acc = s.right(n - acci);
+    String acc = n > acci ? s.mid(acci) : String();
     if (!acc.empty()) {
         if (acc.starts_with(u"bb")) {
             alter = -2;
@@ -785,7 +788,7 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     }
     int r;
     if (use_german) {
-        switch (s.at(0).to_lower().to_ascii()) {
+        switch (Char(first.cp).to_lower().to_ascii()) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;
@@ -803,32 +806,32 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
             default: return Tpc::TPC_INVALID;
         }
     } else if (use_solfeggio) {
-        if (s.size() < 2) {
+        const auto second = s.decode_at(first.len);
+        if (second.len == 0) {
             return Tpc::TPC_INVALID;
         }
-        if (s.at(1).is_upper()) {
+        if (Char(second.cp).is_upper()) {
             note_case = NoteCaseType::UPPER;
         }
-        String ss = s.to_lower().left(2);
-        if (ss == "do") {
+        if (s.starts_with(u"do", muse::CASE_INSENSITIVE)) {
             r = 0;
-        } else if (ss == "re" || ss == "ré") {
+        } else if (s.starts_with(u"re", muse::CASE_INSENSITIVE) || s.starts_with(u"ré", muse::CASE_INSENSITIVE)) {
             r = 1;
-        } else if (ss == "mi") {
+        } else if (s.starts_with(u"mi", muse::CASE_INSENSITIVE)) {
             r = 2;
-        } else if (ss == "fa") {
+        } else if (s.starts_with(u"fa", muse::CASE_INSENSITIVE)) {
             r = 3;
-        } else if (ss == "so") { // sol, but only check first 2 characters
+        } else if (s.starts_with(u"so", muse::CASE_INSENSITIVE)) { // sol, but only check first 2 characters
             r = 4;
-        } else if (ss == "la") {
+        } else if (s.starts_with(u"la", muse::CASE_INSENSITIVE)) {
             r = 5;
-        } else if (ss == "si") {
+        } else if (s.starts_with(u"si", muse::CASE_INSENSITIVE)) {
             r = 6;
         } else {
             return Tpc::TPC_INVALID;
         }
     } else {
-        switch (s.at(0).to_lower().to_ascii()) {
+        switch (Char(first.cp).to_lower().to_ascii()) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;

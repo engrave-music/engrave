@@ -140,41 +140,21 @@ TextFragment::TextFragment(const String &s) { text = s; }
 TextFragment::TextFragment(const CharFormat &f, const String &s) : format(f), text(s) {}
 
 TextFragment TextFragment::split(int column) {
-    size_t idx = 0;
-    int col = 0;
     TextFragment f;
     f.format = format;
+    if (column <= 0) {
+        return f;
+    }
 
-    for (size_t i = 0; i < text.size(); ++i) {
-        const Char &c = text.at(i);
-        if (col == column) {
-            if (idx) {
-                if (idx < text.size()) {
-                    f.text = text.mid(idx);
-                    text = text.left(idx);
-                }
-            }
-            return f;
-        }
-        ++idx;
-        if (c.is_high_surrogate()) {
-            continue;
-        }
-        ++col;
+    const size_t idx = text.offset_for_codepoint(static_cast<size_t>(column));
+    if (idx > 0 && idx < text.size()) {
+        f.text = text.mid(idx);
+        text = text.left(idx);
     }
     return f;
 }
 
-int TextFragment::columns() const {
-    int col = 0;
-    for (size_t i = 0; i < text.size(); ++i) {
-        if (text.at(i).is_high_surrogate()) {
-            continue;
-        }
-        ++col;
-    }
-    return col;
-}
+int TextFragment::columns() const { return static_cast<int>(text.codepoint_count()); }
 
 //   operator ==
 
@@ -253,22 +233,9 @@ double TextFragment::calculated_font_size(const TextBase *t) const {
 
 void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const {
     std::vector<char32_t> missing_chars;
-    for (size_t i = 0; i < text.size(); ++i) {
-        const Char &c = text.at(i);
-        if (c.is_high_surrogate()) {
-            if (i + 1 == text.size()) {
-                ASSERT_X("bad string");
-            }
-            const Char &c2 = text.at(i + 1);
-            ++i;
-            char32_t v = Char::surrogate_to_ucs4(c, c2);
-            if (!fm.in_font(v)) {
-                missing_chars.push_back(v);
-            }
-        } else {
-            if (!fm.in_font(c.unicode())) {
-                missing_chars.push_back(c.unicode());
-            }
+    for (const muse::CodePointStep step : text.codepoints()) {
+        if (!fm.in_font(step.cp)) {
+            missing_chars.push_back(step.cp);
         }
     }
 
@@ -300,53 +267,39 @@ double TextBlock::xpos(size_t column, const TextBase *t) const {
         if (column == col) {
             return f.pos.x();
         }
-        FontMetrics fm(f.font(t));
-        size_t idx = 0;
-        for (size_t i = 0; i < f.text.size(); ++i) {
-            ++idx;
-            if (f.text.at(i).is_high_surrogate()) {
-                continue;
-            }
-            ++col;
-            if (column == col) {
-                return f.pos.x() + fm.width(f.text.left(idx));
-            }
+        const size_t frag_cols = f.text.codepoint_count();
+        if (column <= col + frag_cols) {
+            FontMetrics fm(f.font(t));
+            const size_t idx = f.text.offset_for_codepoint(column - col);
+            return f.pos.x() + fm.width(f.text.left(idx));
         }
+        col += frag_cols;
     }
     return shape_.bbox().x();
 }
 
 const TextFragment *TextBlock::fragment(int column) const {
-    if (fragments_.empty()) {
+    if (fragments_.empty() || column < 0) {
         return nullptr;
     }
     int col = 0;
-    auto f = fragments_.begin();
-    for (; f != fragments_.end(); ++f) {
-        for (size_t i = 0; i < f->text.size(); ++i) {
-            if (f->text.at(i).is_high_surrogate()) {
-                continue;
-            }
-            if (column == col) {
-                return &*f;
-            }
-            ++col;
+    for (const TextFragment &f : fragments_) {
+        const int frag_cols = static_cast<int>(f.text.codepoint_count());
+        if (column < col + frag_cols) {
+            return &f;
         }
+        col += frag_cols;
     }
     if (column == col) {
-        return &*(std::prev(f));
+        return &fragments_.back();
     }
-    return 0;
+    return nullptr;
 }
 
 size_t TextBlock::columns() const {
     size_t col = 0;
     for (const TextFragment &f : fragments_) {
-        for (size_t i = 0; i < f.text.size(); ++i) {
-            if (!f.text.at(i).is_high_surrogate()) {
-                ++col;
-            }
-        }
+        col += f.text.codepoint_count();
     }
     return col;
 }
@@ -397,7 +350,7 @@ void TextBlock::remove_empty_fragment() {
 //      column is the column relative to the start of the TextBlock.
 //    outputs:
 //      rcol will be the column relative to the start of the TextFragment that the input column is in.
-//      ridx is the UTF-16 code unit offset from the start of that TextFragment.
+//      ridx is the code unit offset from the start of that TextFragment.
 //
 
 TextFragments::iterator TextBlock::fragment(int column, int *rcol, int *ridx) {
@@ -405,17 +358,15 @@ TextFragments::iterator TextBlock::fragment(int column, int *rcol, int *ridx) {
     for (auto it = fragments_.begin(); it != fragments_.end(); ++it) {
         *rcol = 0;
         *ridx = 0;
-        for (size_t i = 0; i < it->text.size(); ++i) {
+        for (const muse::CodePointStep step : it->text.codepoints()) {
             if (col == column) {
+                *ridx = static_cast<int>(step.pos);
                 return it;
-            }
-            ++*ridx;
-            if (it->text.at(i).is_high_surrogate()) {
-                continue;
             }
             ++col;
             ++*rcol;
         }
+        *ridx = static_cast<int>(it->text.size());
     }
     return fragments_.end();
 }
@@ -511,11 +462,8 @@ static String to_symbol_xml(Char c, const TextBase *t) {
 static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *text, bool source_only) {
     String result;
     if (source_only) {
-        for (size_t i = 0; i < fragment.text.size(); ++i) {
-            const Char character = fragment.text.at(i);
-            const char32_t code = character.is_high_surrogate() && i + 1 < fragment.text.size() ?
-                                      Char::surrogate_to_ucs4(character, fragment.text.at(++i)) :
-                                      static_cast<char32_t>(character.unicode());
+        for (const muse::CodePointStep step : fragment.text.codepoints()) {
+            const char32_t code = step.cp;
             if (code >= source_symbol_base && code <= source_symbol_base + static_cast<char32_t>(SymId::LAST_SYM)) {
                 result += u"<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base)).ascii()) +
                           u"</sym>";
@@ -524,7 +472,9 @@ static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *
             }
         }
     } else {
-        for (size_t i = 0; i < fragment.text.size(); ++i) result += to_symbol_xml(fragment.text.at(i), text);
+        for (const muse::CodePointStep step : fragment.text.codepoints()) {
+            result += to_symbol_xml(Char(step.cp), text);
+        }
     }
     return result;
 }
@@ -583,15 +533,8 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
 TextBase::~TextBase() = default;
 
 static String parse_string_property(const String &s) {
-    String rs;
-    for (size_t i = 0; i < s.size(); ++i) {
-        Char c = s.at(i);
-        if (c == '"') {
-            break;
-        }
-        rs += c;
-    }
-    return rs;
+    const size_t quote = s.index_of('"');
+    return quote == muse::nidx ? s : s.left(quote);
 }
 
 static double parse_num_property(const String &s) { return parse_string_property(s).to_double(); }
@@ -616,8 +559,8 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
     String token;
     String sym;
     bool sym_state = false;
-    for (size_t i = 0; i < source.size(); i++) {
-        const Char &c = source.at(i);
+    for (const muse::CodePointStep step : source.codepoints()) {
+        const Char c(step.cp);
         if (state == 0) {
             if (c == '<') {
                 state = 1;
@@ -636,13 +579,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                 if (sym_state) {
                     sym += c;
                 } else {
-                    if (c.is_high_surrogate()) {
-                        i++;
-                        assert(i < source.size());
-                        append_character(Char::surrogate_to_ucs4(c, source.at(i)));
-                    } else {
-                        append_character(c.unicode());
-                    }
+                    append_character(step.cp);
                 }
             }
         } else if (state == 1) {

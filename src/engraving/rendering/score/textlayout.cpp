@@ -163,18 +163,13 @@ void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::Lay
         for (const TextFragment &fragment : block.fragments()) {
             FontMetrics font_metrics = FontMetrics(fragment.font(item));
             double x = fragment.pos.x();
-            size_t text_size = fragment.text.size();
-            for (size_t i = 0; i < text_size; ++i) {
-                Char character = fragment.text.at(i);
-                String text{character};
-                if (character.is_high_surrogate() && i + 1 < text_size) {
-                    text += fragment.text.at(i + 1);
-                    i++;
-                }
+            const size_t text_size = fragment.text.size();
+            for (const muse::CodePointStep step : fragment.text.codepoints()) {
+                const String text(Char(step.cp));
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(text);
                 character_bounding_rect.translate(x, y);
                 shape.add(character_bounding_rect, item);
-                if (i + 1 < text_size) {
+                if (step.pos + step.len < text_size) {
                     x += font_metrics.horizontal_advance(text);
                 }
             }
@@ -268,8 +263,8 @@ void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, doubl
     for (const TextFragment &f : text_block->fragments()) {
         String current;
         FontMetrics fm(f.font(item));
-        for (size_t i = 0; i < f.text.size(); ++i) {
-            Char c = f.text.at(i);
+        for (const muse::CodePointStep step : f.text.codepoints()) {
+            const Char c(step.cp);
             current += c;
             if (c.is_space()) {
                 double w = fm.width(current);

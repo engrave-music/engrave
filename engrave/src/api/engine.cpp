@@ -69,22 +69,22 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
     using mu::engraving::TextStyleType;
 
     struct Field {
-        const char16_t *tag;
+        const char *tag;
         TextStyleType style;
         const loia::String &value;
     };
 
     const Field fields[] = {
-        {u"workTitle", TextStyleType::TITLE, options.title},
-        {u"subtitle", TextStyleType::SUBTITLE, options.subtitle},
-        {u"composer", TextStyleType::COMPOSER, options.composer},
-        {u"lyricist", TextStyleType::LYRICIST, options.lyricist},
+        {"workTitle", TextStyleType::TITLE, options.title},
+        {"subtitle", TextStyleType::SUBTITLE, options.subtitle},
+        {"composer", TextStyleType::COMPOSER, options.composer},
+        {"lyricist", TextStyleType::LYRICIST, options.lyricist},
     };
     mu::engraving::ScoreLoad load;
     for (const Field &field : fields) {
         if (field.value.empty()) continue;
         const muse::String text = muse::String::from_utf8(field.value);
-        score->set_meta_tag(field.tag, text);
+        score->set_meta_tag(muse::String::from_utf8(field.tag), text);
         mu::engraving::TextBase *item = score->get_text(field.style);
         if (!item) item = score->add_text(field.style);
         if (item) item->set_plain_text(text);

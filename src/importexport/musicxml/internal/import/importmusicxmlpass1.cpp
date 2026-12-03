@@ -700,11 +700,16 @@ static bool override_text_style_for_composer(const String &credit_string) {
         if (name.empty() || !textscan::is_upper(name.front())) {
             return 0;
         }
-        const auto end = std::ranges::find_if_not(name.substr(1), [](char16_t c) {
-            return textscan::is_upper(c) || textscan::is_lower(c) || std::u16string_view(u"ö'’-").contains(c);
-        });
-        const size_t length = end - name.begin();
-        return length >= 2 ? length : 0;
+        const String tail(name.substr(1));
+        size_t length = 1;
+        for (const auto step : tail.codepoints()) {
+            const char32_t c = step.cp;
+            if (!textscan::is_upper(c) && !textscan::is_lower(c) && c != U'ö' && c != U'\'' && c != U'’' && c != U'-') {
+                break;
+            }
+            length += step.len;
+        }
+        return length > 1 ? length : 0;
     };
     for (size_t pos = text.find(u"by"); pos != text.npos; pos = text.find(u"by", pos + 2)) {
         auto names = text.substr(pos + 2);
@@ -913,8 +918,8 @@ bool is_likely_subtitle_text(const String &text, const bool case_insensitive) {
 
     bool in_parenthesis = false;
     bool found_from = false;
-    for (size_t i = 0; i < view.size(); ++i) {
-        const auto tail = view.substr(i);
+    for (const auto step : trimmed.codepoints()) {
+        const auto tail = view.substr(step.pos);
         if (starts_with(tail, u"Op", case_insensitive) || starts_with(tail, u"No", case_insensitive)) {
             auto number = tail.substr(2);
             if (number.starts_with(u'.')) {
@@ -927,16 +932,15 @@ bool is_likely_subtitle_text(const String &text, const bool case_insensitive) {
                 return true;
             }
         }
-        if (textscan::is_line_break(view[i])) {
+        if (textscan::is_line_break(step.cp)) {
             in_parenthesis = false;
             found_from = false;
-        } else if (view[i] == u')' && found_from) {
+        } else if (step.cp == U')' && found_from) {
             return true;
-        } else if (view[i] == u'(') {
+        } else if (step.cp == U'(') {
             in_parenthesis = true;
         } else if (in_parenthesis && tail.size() > 4 && starts_with_from(tail, case_insensitive) && textscan::is_space(tail[4])) {
             found_from = true;
-            i += 4;
         }
     }
     return false;
@@ -1594,9 +1598,9 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
             res += u"</sym>";
             in.remove(0, max_match);
         } else {
-            // not found, move one char from res to in
-            res += in.left(1);
-            in.remove(0, 1);
+            const size_t length = in.decode_at(0).len;
+            res += in.left(length);
+            in.remove(0, length);
         }
     }
 
@@ -3259,7 +3263,7 @@ static int voice_str_index(const String &v) {
     if (v.empty()) {
         return 0;
     }
-    return v.at(0).unicode();
+    return v.first_codepoint().unicode();
 }
 
 int MusicXmlParserPass1::voice_to_int(const String &voice) {

@@ -243,8 +243,8 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         if (text.starts_with('(')) text.remove(0, 1);
         if (text.ends_with(')') && text.count('(') < text.count(')')) text.remove(text.size() - 1, 1);
         bool has_content = false;
-        for (const char16_t c : text.to_std_u16_string()) {
-            if (c != u'|' && !muse::Char::is_space(c)) {
+        for (const muse::CodePointStep step : text.codepoints()) {
+            if (step.cp != U'|' && !muse::Char::is_space(step.cp)) {
                 has_content = true;
                 break;
             }
