@@ -326,7 +326,6 @@ cc_library(
     srcs = glob(
         ["engrave/src/**/*.cpp"],
         exclude = [
-            "engrave/src/global/*.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
             "engrave/src/render/cairo_painter.cpp",
             "engrave/src/audio/engine_audio.cpp",
@@ -341,7 +340,6 @@ cc_library(
             "engrave/src/api/sniff.h",
             "engrave/src/audio/engine_audio.h",
             "engrave/src/audio/flat_playback_capture.h",
-            "engrave/src/global/*.h",
             "engrave/src/render/cairo_font_cache.h",
             "engrave/src/render/cairo_painter.h",
             "engrave/src/runtime/fonts_database.h",

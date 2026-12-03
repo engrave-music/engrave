@@ -236,8 +236,6 @@ void ChordRest::remove_delete_beam(bool /*beamed*/) {
     trigger_layout();
 }
 
-void ChordRest::compute_up() { UNREACHABLE; }
-
 void ChordRest::replace_beam(Beam *new_beam) {
     if (beam_ == new_beam) {
         return;

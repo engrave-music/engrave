@@ -474,7 +474,6 @@ public:
 
     bool is_nudged() const { return !offset_.is_null(); }
 
-    bool contains(const PointF &p) const;
     bool intersects(const RectF &r) const;
 
     virtual int subtype() const { return -1; } // for select gui

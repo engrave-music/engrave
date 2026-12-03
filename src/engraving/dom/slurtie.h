@@ -152,8 +152,6 @@ public:
 
     void set_slur_direction(DirectionV d) { slur_direction_ = d; }
 
-    bool contains(const PointF &) const { return false; } // not selectable
-
     SlurStyleType style_type() const { return style_type_; }
 
     void set_style_type(SlurStyleType type) { style_type_ = type; }

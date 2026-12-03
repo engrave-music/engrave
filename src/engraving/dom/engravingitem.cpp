@@ -822,11 +822,6 @@ double EngravingItem::canvas_x() const {
     return xp;
 }
 
-//    Return true if p is inside the shape of the object.
-//    Note: p is in page coordinates
-
-bool EngravingItem::contains(const PointF &p) const { return shape().contains(p - page_pos()); }
-
 //    Return true if \a rr intersects bounding box of object.
 //    Note: \a rr is in page coordinates
 

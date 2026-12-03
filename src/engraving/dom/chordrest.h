@@ -179,8 +179,6 @@ public:
     EngravingItem *last_element_before_segment();
     EngravingItem *next_segment_element() override;
 
-    void compute_up();
-
     bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 
     virtual void remove_markings(bool keep_tremolo = false);

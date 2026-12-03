@@ -41,10 +41,6 @@ struct MscLoader;
 struct TransactionManager;
 } // namespace mu::engraving
 
-namespace mu::engraving::compat {
-struct ReadStyleHook;
-} // namespace mu::engraving::compat
-
 namespace mu::engraving {
 struct Excerpt;
 struct MasterScore;
