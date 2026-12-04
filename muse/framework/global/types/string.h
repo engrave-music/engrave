@@ -35,6 +35,7 @@
 
 #include "containers.h"
 #include "global/logstream.h"
+#include "text_ops.h"
 
 namespace muse {
 enum CaseSensitivity { CASE_INSENSITIVE = 0, CASE_SENSITIVE = 1 };
@@ -437,6 +438,8 @@ struct String {
 
     size_t hash() const noexcept { return loia::hash_bytes(data(), size()); }
 
+    loia::String &loia_mut() noexcept { return data_; }
+
 private:
     void do_args(loia::String &out, loia::Span<const loia::StrView> args) const;
     loia::String data_;
@@ -465,6 +468,73 @@ inline String operator+(const S &prefix, const String &s) {
     result += s;
     return result;
 }
+
+// Temporary forwarding overloads so Wave 4.1 call sites compile identically on muse::String and loia::String.
+namespace text_ops {
+
+inline String &replace_in_place(String &s, loia::StrView before, loia::StrView after) noexcept {
+    replace_in_place(s.loia_mut(), before, after);
+    return s;
+}
+
+inline String &replace_char(String &s, char32_t before, char32_t after) noexcept {
+    replace_char(s.loia_mut(), before, after);
+    return s;
+}
+
+inline String &remove_all(String &s, loia::StrView needle) noexcept {
+    remove_all(s.loia_mut(), needle);
+    return s;
+}
+
+inline String &remove_range(String &s, loia::usize position, loia::usize n = npos) noexcept {
+    remove_range(s.loia_mut(), position, n);
+    return s;
+}
+
+inline String &remove_first_char(String &s, char32_t ch) noexcept {
+    remove_first_char(s.loia_mut(), ch);
+    return s;
+}
+
+inline String &insert_at(String &s, loia::usize position, loia::StrView str) noexcept {
+    insert_at(s.loia_mut(), position, str);
+    return s;
+}
+
+inline String &prepend(String &s, loia::StrView prefix) noexcept {
+    prepend(s.loia_mut(), prefix);
+    return s;
+}
+
+inline String &prepend_char(String &s, char32_t ch) noexcept {
+    prepend_char(s.loia_mut(), ch);
+    return s;
+}
+
+inline String &append_char(String &s, char32_t ch) noexcept {
+    append_char(s.loia_mut(), ch);
+    return s;
+}
+
+inline void chop(String &s, loia::usize n) noexcept { chop(s.loia_mut(), n); }
+
+inline void truncate(String &s, loia::usize position) noexcept { truncate(s.loia_mut(), position); }
+
+[[nodiscard]] inline loia::String join(loia::Span<const String> parts, loia::StrView sep) noexcept {
+    return join_strings(parts, sep).to_loia_string();
+}
+
+[[nodiscard]] inline loia::String join(loia::Span<const String> parts, char sep) noexcept {
+    return join_strings(parts, sep).to_loia_string();
+}
+
+[[nodiscard]] inline loia::String join(loia::Span<const String> parts, char32_t sep) noexcept {
+    const detail::Utf8CharBuf buf(sep);
+    return join_strings(parts, buf.view()).to_loia_string();
+}
+
+} // namespace text_ops
 } // namespace muse
 
 inline constexpr bool operator==(const char32_t c1, const muse::Char c2) noexcept { return c2 == c1; }

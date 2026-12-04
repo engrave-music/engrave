@@ -21,311 +21,51 @@
  */
 #include "string.h"
 
-#include <cctype>
-#include <charconv>
-#include <cstring>
-
-#include <loia/algo.h>
 #include <loia/array.h>
-#include <loia/charconv.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
 #include "log.h"
-#include "textscan.h"
+#include "text_ops.h"
 
 using namespace muse;
 
-constexpr unsigned char u8_bom[] = {239, 187, 191};
-constexpr unsigned char u16_le_bom[] = {255, 254};
-constexpr unsigned char u16_be_bom[] = {254, 255};
+char Char::to_ascii(char32_t c, bool *ok) noexcept { return text_ops::to_ascii_char(c, ok); }
 
-static bool parse_int_magnitude(loia::StrView sv, int base, bool &negative, unsigned long long &mag) {
-    if (!sv.data()) {
-        return false;
-    }
-    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
-        sv.remove_prefix(1);
-    }
-    if (sv.empty()) {
-        return false;
-    }
+bool Char::is_letter(char32_t c) noexcept { return text_ops::is_unicode_letter(c); }
 
-    negative = false;
-    if (sv.front() == '-') {
-        negative = true;
-        sv.remove_prefix(1);
-    } else if (sv.front() == '+') {
-        sv.remove_prefix(1);
-    }
+bool Char::is_space(char32_t c) noexcept { return text_ops::is_unicode_space(c); }
 
-    if (base == 0) {
-        if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') && std::isxdigit(static_cast<unsigned char>(sv[2]))) {
-            base = 16;
-            sv.remove_prefix(2);
-        } else if (!sv.empty() && sv[0] == '0') {
-            base = 8;
-        } else {
-            base = 10;
-        }
-    } else if (base == 16) {
-        if (sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') && std::isxdigit(static_cast<unsigned char>(sv[2]))) {
-            sv.remove_prefix(2);
-        }
-    }
+bool Char::is_digit(char32_t c) noexcept { return text_ops::is_unicode_digit(c); }
 
-    if (sv.empty() || base < 2 || base > 36) {
-        return false;
-    }
+int Char::digit_value() const noexcept { return text_ops::digit_value(ch_); }
 
-    const auto parsed = loia::from_chars<unsigned long long>(sv, base);
-    if (!parsed) {
-        return false;
-    }
-    mag = *parsed;
-    return true;
-}
+bool Char::is_punct(char32_t ch) noexcept { return text_ops::is_unicode_punct(ch); }
 
-static int to_int_helper(loia::StrView sv, bool *ok, int base) {
-    bool negative = false;
-    unsigned long long mag = 0;
-    constexpr unsigned long long max_pos = static_cast<unsigned long long>(loia::max_value<int>());
-    constexpr unsigned long long max_neg = max_pos + 1ULL;
-    if (!parse_int_magnitude(sv, base, negative, mag) || mag > (negative ? max_neg : max_pos)) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0;
-    }
+char32_t Char::to_lower(char32_t ch) noexcept { return text_ops::to_lower_char(ch); }
 
-    if (ok) {
-        *ok = true;
-    }
-    if (negative) {
-        if (mag == max_neg) {
-            return loia::min_value<int>();
-        }
-        return -static_cast<int>(mag);
-    }
-    return static_cast<int>(mag);
-}
-
-static unsigned int to_uint_helper(loia::StrView sv, bool *ok, int base) {
-    bool negative = false;
-    unsigned long long mag = 0;
-    if (!parse_int_magnitude(sv, base, negative, mag) || negative || mag > loia::max_value<unsigned int>()) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0;
-    }
-
-    if (ok) {
-        *ok = true;
-    }
-    return static_cast<unsigned int>(mag);
-}
-
-static double to_double_helper(loia::StrView sv, bool *ok) {
-    if (!sv.data()) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0.0;
-    }
-    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
-        sv.remove_prefix(1);
-    }
-    if (sv.empty()) {
-        if (ok) {
-            *ok = false;
-        }
-        return 0.0;
-    }
-
-    bool negative = false;
-    if (sv.front() == '-') {
-        negative = true;
-        sv.remove_prefix(1);
-    } else if (sv.front() == '+') {
-        sv.remove_prefix(1);
-    }
-    if (sv.empty() || sv.front() == '+' || sv.front() == '-') {
-        if (ok) {
-            *ok = false;
-        }
-        return 0.0;
-    }
-
-    const bool is_hex = sv.size() >= 3 && sv[0] == '0' && (sv[1] == 'x' || sv[1] == 'X') &&
-                        (std::isxdigit(static_cast<unsigned char>(sv[2])) ||
-                         (sv[2] == '.' && sv.size() >= 4 && std::isxdigit(static_cast<unsigned char>(sv[3]))));
-    if (is_hex) {
-        sv.remove_prefix(2);
-        double v = 0.0;
-        const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v, std::chars_format::hex);
-        const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
-        if (ok) {
-            *ok = my_ok;
-        }
-        if (!my_ok) {
-            return 0.0;
-        }
-        return negative ? -v : v;
-    }
-
-    const auto parsed = loia::from_chars_prefix<double>(sv);
-    const bool my_ok = parsed.is_ok();
-    if (ok) {
-        *ok = my_ok;
-    }
-    if (!my_ok) {
-        return 0.0;
-    }
-    return negative ? -parsed->value : parsed->value;
-}
-
-static void append_codepoint_u16(std::u16string &dst, char32_t cp) {
-    if (Char::requires_surrogates(cp)) {
-        dst.push_back(Char::high_surrogate(cp));
-        dst.push_back(Char::low_surrogate(cp));
-    } else {
-        dst.push_back(static_cast<char16_t>(cp));
-    }
-}
-
-char Char::to_ascii(char32_t c, bool *ok) noexcept {
-    if (is_ascii(c)) {
-        if (ok) {
-            *ok = true;
-        }
-        return static_cast<char>(c);
-    } else {
-        if (ok) {
-            *ok = false;
-        }
-        return '?';
-    }
-}
-
-bool Char::is_letter(char32_t c) noexcept { return c <= 0x7F && std::isalpha(static_cast<unsigned char>(c)) != 0; }
-
-bool Char::is_space(char32_t c) noexcept {
-    //! Mirrors the code points QChar::isSpace() accepts above ASCII; keeping the
-    //! set here explicit avoids narrowing c to unsigned char, which would alias
-    //! non-Latin1 code points onto ASCII ones (U'\u4f20' onto a space, for instance).
-    static constexpr loia::Array<char32_t, 19> non_ascii_spaces{U'\u0085', U'\u00A0', U'\u1680', U'\u2000', U'\u2001', U'\u2002', U'\u2003',
-                                                                U'\u2004', U'\u2005', U'\u2006', U'\u2007', U'\u2008', U'\u2009', U'\u200A',
-                                                                U'\u2028', U'\u2029', U'\u202F', U'\u205F', U'\u3000'};
-
-    if (c <= 0x7F) {
-        return c == U' ' || (c >= U'\t' && c <= U'\r');
-    }
-    const auto *it = loia::lower_bound(non_ascii_spaces.begin(), non_ascii_spaces.end(), c);
-    return it != non_ascii_spaces.end() && *it == c;
-}
-
-bool Char::is_digit(char32_t c) noexcept { return c >= U'0' && c <= U'9'; }
-
-int Char::digit_value() const noexcept {
-    if (!is_digit()) {
-        return -1;
-    }
-    return static_cast<int>(ch_ - U'0');
-}
-
-bool Char::is_punct(char32_t ch) noexcept { return ch <= 0x7F && std::ispunct(static_cast<unsigned char>(ch)) != 0; }
-
-char32_t Char::to_lower(char32_t ch) noexcept {
-    if (ch <= 0x7F) {
-        return static_cast<char32_t>(std::tolower(static_cast<unsigned char>(ch)));
-    }
-    return ch;
-}
-
-char32_t Char::to_upper(char32_t ch) noexcept {
-    if (ch <= 0x7F) {
-        return static_cast<char32_t>(std::toupper(static_cast<unsigned char>(ch)));
-    }
-    return ch;
-}
+char32_t Char::to_upper(char32_t ch) noexcept { return text_ops::to_upper_char(ch); }
 
 UtfCodec::Encoding UtfCodec::xml_encoding(loia::StrView data) noexcept {
-    if (data.size() < 3) {
-        return Encoding::UNKNOWN;
+    switch (text_ops::xml_encoding(data)) {
+        case text_ops::XmlEncoding::UTF_8: return Encoding::UTF_8;
+        case text_ops::XmlEncoding::UTF_16LE: return Encoding::UTF_16LE;
+        case text_ops::XmlEncoding::UTF_16BE: return Encoding::UTF_16BE;
+        case text_ops::XmlEncoding::UNKNOWN: break;
     }
-
-    // Check Bom
-    if (std::memcmp(data.data(), ::u8_bom, 3) == 0) {
-        return Encoding::UTF_8;
-    }
-
-    if (std::memcmp(data.data(), ::u16_le_bom, 2) == 0) {
-        return Encoding::UTF_16LE;
-    }
-
-    if (std::memcmp(data.data(), ::u16_be_bom, 2) == 0) {
-        return Encoding::UTF_16BE;
-    }
-
-    // Check content
-    //! NOTE For XML we know that the content starts with an ascii character '<',
-    //! it takes up 8 bits, so the remaining bits will be zero if the encoding is greater than UTF-8
-    //! (for other content type this may not be true)
-    const uint8_t *d = reinterpret_cast<const uint8_t *>(data.data());
-    if (d[0] != 0 && d[1] != 0) {
-        return Encoding::UTF_8;
-    }
-
-    if (d[0] != 0 && d[1] == 0) {
-        return Encoding::UTF_16LE;
-    }
-
-    if (d[0] == 0 && d[1] != 0) {
-        return Encoding::UTF_16BE;
-    }
-
     return Encoding::UNKNOWN;
 }
 
-static loia::String utf16_to_utf8(loia::StrView bytes, bool little_endian) noexcept {
-    const auto unit = [&](size_t pos) -> char16_t {
-        const auto a = static_cast<unsigned char>(bytes[pos]);
-        const auto b = static_cast<unsigned char>(bytes[pos + 1]);
-        return static_cast<char16_t>(little_endian ? a | (b << 8) : (a << 8) | b);
-    };
-    loia::String out;
-    out.reserve(bytes.size());
-    size_t pos = bytes.size() >= 2 && unit(0) == Char::BYTE_ORDER_MARK ? 2 : 0;
-    while (bytes.size() - pos >= 2) {
-        const char16_t first = unit(pos);
-        pos += 2;
-        if (Char::is_high_surrogate(first) && bytes.size() - pos >= 2 && Char::is_low_surrogate(unit(pos))) {
-            loia::utf8::append(out, Char::surrogate_to_ucs4(first, unit(pos)));
-            pos += 2;
-        } else {
-            // append replaces an isolated surrogate with U+FFFD.
-            loia::utf8::append(out, first);
-        }
-    }
-    if (pos < bytes.size()) loia::utf8::append(out, Char::REPLACEMENT_CHARACTER);
-    return out;
-}
+loia::String UtfCodec::utf16le_to_utf8(loia::StrView data) noexcept { return text_ops::utf16le_to_utf8(data); }
 
-loia::String UtfCodec::utf16le_to_utf8(loia::StrView data) noexcept { return utf16_to_utf8(data, true); }
+loia::String UtfCodec::utf16be_to_utf8(loia::StrView data) noexcept { return text_ops::utf16be_to_utf8(data); }
 
-loia::String UtfCodec::utf16be_to_utf8(loia::StrView data) noexcept { return utf16_to_utf8(data, false); }
+bool UtfCodec::is_valid_utf8(loia::StrView src) { return text_ops::is_valid_utf8(src); }
 
-bool UtfCodec::is_valid_utf8(loia::StrView src) { return loia::utf8::is_valid(src); }
-
-bool String::is_equal_ignore_case(const String &s) const noexcept {
-    return size() == s.size() && textscan::starts_with_ignore_case(view(), s.view());
-}
+bool String::is_equal_ignore_case(const String &s) const noexcept { return text_ops::equals_ignore_case(view(), s.view()); }
 
 String &String::append(Char ch) {
-    loia::utf8::append(data_, ch.unicode());
+    text_ops::append_char(data_, ch.unicode());
     return *this;
 }
 
@@ -334,61 +74,29 @@ String &String::append(loia::StrView s) {
     return *this;
 }
 
-String &String::prepend(Char ch) { return prepend(String(ch).view()); }
-
-String &String::prepend(loia::StrView s) {
-    if (!s.empty()) data_ = s + data_;
+String &String::prepend(Char ch) {
+    text_ops::prepend_char(data_, ch.unicode());
     return *this;
 }
 
-String String::from_utf8(const char *str) { return str ? from_utf8(loia::StrView(str)) : String(); }
-
-String String::from_utf8(loia::StrView str) {
-    if (loia::utf8::is_valid(str)) {
-        return String(str);
-    }
-    return String(loia::utf8::replace_invalid(str));
+String &String::prepend(loia::StrView s) {
+    text_ops::prepend(data_, s);
+    return *this;
 }
 
-String String::from_utf8(loia::Span<const loia::u8> data) {
-    return from_utf8(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
-}
+String String::from_utf8(const char *str) { return String(text_ops::from_utf8(str)); }
 
-loia::Vec<loia::u8> String::to_utf8() const {
-    if (empty()) return {};
-    return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(data()), size()});
-}
+String String::from_utf8(loia::StrView str) { return String(text_ops::from_utf8(str)); }
 
-static constexpr char ascii_to_lower(char ch) noexcept { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch + ('a' - 'A')) : ch; }
+String String::from_utf8(loia::Span<const loia::u8> data) { return String(text_ops::from_utf8(data)); }
 
-static constexpr char ascii_to_upper(char ch) noexcept { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - ('a' - 'A')) : ch; }
+loia::Vec<loia::u8> String::to_utf8() const { return text_ops::to_utf8_bytes(view()); }
 
-String String::from_ascii(const char *str, size_t size) {
-    if (!str) return {};
-    return from_ascii(loia::StrView(str, size == muse::nidx ? std::strlen(str) : size));
-}
+String String::from_ascii(const char *str, size_t size) { return String(text_ops::from_ascii(str, size)); }
 
-String String::from_ascii(loia::StrView bytes) {
-    size_t prefix = 0;
-    while (prefix < bytes.size() && static_cast<unsigned char>(bytes[prefix]) < 0x80) ++prefix;
-    String out(bytes.substr(0, prefix));
-    for (unsigned char byte : bytes.substr(prefix)) loia::utf8::append(out.data_, byte);
-    return out;
-}
+String String::from_ascii(loia::StrView bytes) { return String(text_ops::from_ascii(bytes)); }
 
-loia::Vec<loia::u8> String::to_ascii(bool *ok) const {
-    loia::Vec<loia::u8> out;
-    out.reserve(size());
-    bool ascii = true;
-    for (const auto step : codepoints()) {
-        ascii = ascii && Char::is_ascii(step.cp);
-        out.push_back(static_cast<loia::u8>(Char::to_ascii(step.cp)));
-        // Legacy ASCII output substitutes once per UTF-16 unit.
-        if (Char::requires_surrogates(step.cp)) out.push_back('?');
-    }
-    if (ok) *ok = ascii;
-    return out;
-}
+loia::Vec<loia::u8> String::to_ascii(bool *ok) const { return text_ops::to_ascii_bytes(view(), ok); }
 
 String String::from_std_string(const std::string &str) { return String(loia::StrView(str)); }
 
@@ -397,26 +105,17 @@ std::string String::to_std_string() const { return std::string(data(), size()); 
 loia::String String::to_loia_string() const { return data_; }
 
 std::u16string String::to_std_u16_string() const {
-    std::u16string out;
-    for (const auto step : codepoints()) append_codepoint_u16(out, step.cp);
-    return out;
+    const auto u16 = text_ops::to_u16_vec(view());
+    return std::u16string(u16.data(), u16.size());
 }
 
-String String::from_ucs4(const char32_t *str, size_t size) {
-    if (!str) return {};
-    const size_t len = size == muse::nidx ? std::char_traits<char32_t>::length(str) : size;
-    String out;
-    out.reserve(len);
-    for (size_t i = 0; i < len; ++i) loia::utf8::append(out.data_, str[i]);
-    return out;
-}
+String String::from_ucs4(const char32_t *str, size_t size) { return String(text_ops::from_ucs4(str, size)); }
 
-String String::from_ucs4(char32_t chr) { return String(Char(chr)); }
+String String::from_ucs4(char32_t chr) { return String(text_ops::from_ucs4(chr)); }
 
 std::u32string String::to_std_u32_string() const {
-    std::u32string out;
-    for (const auto step : codepoints()) out.push_back(step.cp);
-    return out;
+    const auto u32 = text_ops::to_u32_vec(view());
+    return std::u32string(u32.data(), u32.size());
 }
 
 size_t String::size() const noexcept { return data_.size(); }
@@ -430,333 +129,163 @@ Char String::at(size_t i) const {
     return Char(static_cast<unsigned char>(data_[i]));
 }
 
-CodePointStep String::decode_at(size_t offset) const noexcept {
-    const auto step = loia::utf8::decode_next(view(), offset);
-    return {step.cp, offset, step.len};
-}
+CodePointStep String::decode_at(size_t offset) const noexcept { return text_ops::decode_at(view(), offset); }
 
-CodePointStep String::decode_before(size_t end_offset) const noexcept {
-    const auto step = loia::utf8::decode_prev(view(), end_offset);
-    return {step.cp, loia::min(end_offset, size()) - step.len, step.len};
-}
+CodePointStep String::decode_before(size_t end_offset) const noexcept { return text_ops::decode_before(view(), end_offset); }
 
-Char String::first_codepoint() const noexcept { return Char(loia::utf8::decode_next(view()).cp); }
+Char String::first_codepoint() const noexcept { return Char(text_ops::first_codepoint(view())); }
 
-size_t String::codepoint_count() const noexcept { return loia::utf8::codepoint_count(view()); }
+size_t String::codepoint_count() const noexcept { return text_ops::codepoint_count(view()); }
 
-size_t String::codepoint_count(size_t offset, size_t len) const noexcept {
-    return offset < size() ? loia::utf8::codepoint_count(view().substr(offset, len)) : 0;
-}
+size_t String::codepoint_count(size_t offset, size_t len) const noexcept { return text_ops::codepoint_count(view(), offset, len); }
 
-size_t String::offset_for_codepoint(size_t cp_index) const noexcept { return loia::utf8::byte_offset_for_codepoint(view(), cp_index); }
+size_t String::offset_for_codepoint(size_t cp_index) const noexcept { return text_ops::offset_for_codepoint(view(), cp_index); }
 
-bool String::contains(const Char &ch) const { return index_of(ch) != muse::nidx; }
+bool String::contains(const Char &ch) const { return text_ops::contains_char(view(), ch.unicode()); }
 
 bool String::contains(const String &str, CaseSensitivity cs) const {
-    if (cs == CASE_SENSITIVE) return view().contains(str.view());
-    if (str.size() > size()) return false;
-    for (size_t i = 0; i <= size() - str.size(); ++i) {
-        if (textscan::starts_with_ignore_case(view().substr(i), str.view())) return true;
-    }
-    return false;
+    return cs == CASE_SENSITIVE ? view().contains(str.view()) : text_ops::contains_ignore_case(view(), str.view());
 }
 
-int String::count(const Char &ch) const { return count(String(ch)); }
+int String::count(const Char &ch) const { return text_ops::count(view(), ch.unicode()); }
 
-int String::count(const String &str) const {
-    int count = 0;
-    if (!str.empty()) {
-        for (auto pos = view().find(str.view()); pos; pos = view().find(str.view(), *pos + str.size())) ++count;
-    }
-    return count;
-}
+int String::count(const String &str) const { return text_ops::count(view(), str.view()); }
 
-size_t String::index_of(const Char &ch, size_t from) const { return index_of(String(ch), from); }
+size_t String::index_of(const Char &ch, size_t from) const { return text_ops::find_char(view(), ch.unicode(), from).value_or(muse::nidx); }
 
 size_t String::index_of(const String &str, size_t from) const { return view().find(str.view(), from).value_or(muse::nidx); }
 
 size_t String::index_of(const char *str, size_t from) const { return view().find(str, from).value_or(muse::nidx); }
 
-size_t String::last_index_of(const Char &ch, size_t from) const { return view().rfind(String(ch).view(), from).value_or(muse::nidx); }
+size_t String::last_index_of(const Char &ch, size_t from) const {
+    return text_ops::rfind_char(view(), ch.unicode(), from).value_or(muse::nidx);
+}
 
 bool String::starts_with(const String &str, CaseSensitivity cs) const {
-    return cs == CASE_SENSITIVE ? view().starts_with(str.view()) : textscan::starts_with_ignore_case(view(), str.view());
+    return cs == CASE_SENSITIVE ? view().starts_with(str.view()) : text_ops::starts_with_ignore_case(view(), str.view());
 }
 
-bool String::starts_with(Char ch, CaseSensitivity cs) const { return starts_with(String(ch), cs); }
+bool String::starts_with(Char ch, CaseSensitivity cs) const {
+    return text_ops::starts_with_char(view(), ch.unicode(), cs == CASE_INSENSITIVE);
+}
 
 bool String::ends_with(const String &str, CaseSensitivity cs) const {
-    if (cs == CASE_SENSITIVE) return view().ends_with(str.view());
-    return size() >= str.size() && textscan::starts_with_ignore_case(view().substr(size() - str.size()), str.view());
+    return cs == CASE_SENSITIVE ? view().ends_with(str.view()) : text_ops::ends_with_ignore_case(view(), str.view());
 }
 
-bool String::ends_with(Char ch, CaseSensitivity cs) const { return ends_with(String(ch), cs); }
+bool String::ends_with(Char ch, CaseSensitivity cs) const { return text_ops::ends_with_char(view(), ch.unicode(), cs == CASE_INSENSITIVE); }
 
-loia::Vec<String> String::split(const Char &ch, SplitBehavior behavior) const { return split(String(ch), behavior); }
+loia::Vec<String> String::split(const Char &ch, SplitBehavior behavior) const {
+    const auto parts = text_ops::split(view(), ch.unicode(), behavior == SKIP_EMPTY_PARTS);
+    loia::Vec<String> out;
+    out.reserve(parts.size());
+    for (const loia::StrView part : parts) {
+        out.emplace_back(part);
+    }
+    return out;
+}
 
 loia::Vec<String> String::split(const String &str, SplitBehavior behavior) const {
+    const auto parts = text_ops::split(view(), str.view(), behavior == SKIP_EMPTY_PARTS);
     loia::Vec<String> out;
-    size_t start = 0;
-    if (!str.empty()) {
-        while (const auto pos = view().find(str.view(), start)) {
-            if (behavior == KEEP_EMPTY_PARTS || *pos != start) out.emplace_back(view().slice(start, *pos));
-            start = *pos + str.size();
-        }
+    out.reserve(parts.size());
+    for (const loia::StrView part : parts) {
+        out.emplace_back(part);
     }
-    if (behavior == KEEP_EMPTY_PARTS || start != size()) out.emplace_back(view().substr(start));
     return out;
 }
 
 String &String::replace(const String &before, const String &after) {
-    if (before.empty() || before == after) return *this;
-    auto pos = view().find(before.view());
-    if (!pos) return *this;
-
-    loia::String out;
-    out.reserve(size());
-    size_t start = 0;
-    do {
-        out.append(view().slice(start, *pos));
-        out.append(after.view());
-        start = *pos + before.size();
-        pos = view().find(before.view(), start);
-    } while (pos);
-    out.append(view().substr(start));
-    data_ = loia::move(out);
+    text_ops::replace_in_place(data_, before.view(), after.view());
     return *this;
 }
 
-String &String::replace(Char before, Char after) { return replace(String(before), String(after)); }
+String &String::replace(Char before, Char after) {
+    text_ops::replace_char(data_, before.unicode(), after.unicode());
+    return *this;
+}
 
 String &String::insert(size_t position, const String &str) {
-    if (position == size()) return append(str.view());
-    loia::String out(view().substr(0, position));
-    out.append(str.view());
-    out.append(view().substr(position));
-    data_ = loia::move(out);
+    text_ops::insert_at(data_, position, str.view());
     return *this;
 }
 
 String &String::remove(const Char &ch) {
-    const String needle(ch);
-    if (const auto pos = view().find(needle.view())) remove(*pos, needle.size());
+    text_ops::remove_first_char(data_, ch.unicode());
     return *this;
 }
 
 String &String::remove(size_t position, size_t n) {
-    if (position < size()) {
-        const size_t length = loia::min(n, size() - position);
-        const size_t end = position + length;
-        std::memmove(data_.data() + position, data_.data() + end, size() - end);
-        data_.resize(size() - length);
-    }
+    text_ops::remove_range(data_, position, n);
     return *this;
 }
 
-void String::chop(size_t n) {
-    if (n >= size()) {
-        n = size();
-    }
+void String::chop(size_t n) { text_ops::chop(data_, n); }
 
-    remove(size() - n);
-}
+void String::truncate(size_t position) { text_ops::truncate(data_, position); }
 
-void String::truncate(size_t position) { data_.resize(position); }
-
-void String::do_args(loia::String &out, loia::Span<const loia::StrView> args) const {
-    size_t start = 0;
-    for (size_t i = 0; i + 1 < size(); ++i) {
-        if (data_[i] != '%' || data_[i + 1] < '1' || data_[i + 1] > '9') continue;
-        out.append(view().slice(start, i));
-        const size_t index = data_[++i] - '1';
-        if (index < args.size()) {
-            out.append(args[index]);
-        } else {
-            // Leave unmatched placeholders numbered for the next arg() call.
-            out.push_back('%');
-            out.push_back(static_cast<char>('1' + index - args.size()));
-        }
-        start = i + 1;
-    }
-    out.append(view().substr(start));
-}
+void String::do_args(loia::String &out, loia::Span<const loia::StrView> args) const { out = text_ops::do_args(view(), args); }
 
 String String::arg(const String &val) const {
-    String s;
     const loia::Array<loia::StrView, 1> args{val.view()};
-    do_args(s.data_, args);
-    return s;
+    return String(text_ops::do_args(view(), args));
 }
 
 String String::arg(const String &val1, const String &val2) const {
-    String s;
     const loia::Array<loia::StrView, 2> args{val1.view(), val2.view()};
-    do_args(s.data_, args);
-    return s;
+    return String(text_ops::do_args(view(), args));
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3) const {
-    String s;
     const loia::Array<loia::StrView, 3> args{val1.view(), val2.view(), val3.view()};
-    do_args(s.data_, args);
-    return s;
+    return String(text_ops::do_args(view(), args));
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3, const String &val4) const {
-    String s;
     const loia::Array<loia::StrView, 4> args{val1.view(), val2.view(), val3.view(), val4.view()};
-    do_args(s.data_, args);
-    return s;
+    return String(text_ops::do_args(view(), args));
 }
 
 String String::arg(const String &val1, const String &val2, const String &val3, const String &val4, const String &val5) const {
-    String s;
     const loia::Array<loia::StrView, 5> args{val1.view(), val2.view(), val3.view(), val4.view(), val5.view()};
-    do_args(s.data_, args);
-    return s;
+    return String(text_ops::do_args(view(), args));
 }
 
-String String::mid(size_t pos, size_t count) const { return pos <= size() ? String(view().substr(pos, count)) : String(); }
+String String::mid(size_t pos, size_t count) const { return String(text_ops::mid(view(), pos, count)); }
 
-String String::left(size_t n) const { return mid(0, n); }
+String String::left(size_t n) const { return String(text_ops::left(view(), n)); }
 
-String String::right(size_t n) const { return mid(size() - n); }
+String String::right(size_t n) const { return String(text_ops::right(view(), n)); }
 
-String String::trimmed() const {
-    auto text = view();
-    while (!text.empty()) {
-        const auto step = loia::utf8::decode_next(text);
-        if (!Char::is_space(step.cp)) break;
-        text.remove_prefix(step.len);
-    }
-    while (!text.empty()) {
-        const auto step = loia::utf8::decode_prev(text, text.size());
-        if (!Char::is_space(step.cp)) break;
-        text.remove_suffix(step.len);
-    }
-    return String(text);
-}
+String String::trimmed() const { return String(text_ops::trim_unicode(view())); }
 
-String String::to_xml_escaped(Char ch) { return String(ch).to_xml_escaped(); }
+String String::to_xml_escaped(Char ch) { return String(text_ops::xml_escape(ch.unicode())); }
 
-String String::to_xml_escaped(const String &s) {
-    String result;
-    result.reserve(s.size());
-    for (char ch : s.view()) {
-        switch (ch) {
-            case '<': result.data_ += "&lt;"; break;
-            case '>': result.data_ += "&gt;"; break;
-            case '&': result.data_ += "&amp;"; break;
-            case '"': result.data_ += "&quot;"; break;
-            default:
-                if (static_cast<unsigned char>(ch) < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') break;
-                result.data_.push_back(ch);
-        }
-    }
-    return result;
-}
+String String::to_xml_escaped(const String &s) { return String(text_ops::xml_escape(s.view())); }
 
-String String::to_xml_escaped() const { return to_xml_escaped(*this); }
+String String::to_xml_escaped() const { return String(text_ops::xml_escape(view())); }
 
-String String::decode_xml_entities(const String &input_src) {
-    const auto src = input_src.view();
-    auto start = src.find("&#");
-    if (!start) {
-        return input_src;
-    }
+String String::decode_xml_entities(const String &input_src) { return String(text_ops::decode_xml_entities(input_src.view())); }
 
-    String result;
-    result.data_.reserve(src.size());
-    size_t copied = 0;
-    while (start) {
-        size_t end = *start + 2;
-        int value = 0;
-        bool overflow = false;
-        while (end < src.size() && textscan::is_digit(src[end])) {
-            const int digit = src[end++] - '0';
-            if (!overflow && value <= (0x10FFFF - digit) / 10) {
-                value = value * 10 + digit;
-            } else {
-                overflow = true;
-            }
-        }
-        if (!overflow && (value < 0xD800 || value > 0xDFFF) && end > *start + 2 && end < src.size() && src[end] == ';') {
-            result.data_.append(src.substr(copied, *start - copied));
-            loia::utf8::append(result.data_, static_cast<char32_t>(value));
-            copied = ++end;
-        }
-        start = src.find("&#", end);
-    }
-    result.data_.append(src.substr(copied));
-    return result;
-}
+String String::to_lower() const { return String(text_ops::to_lower(view())); }
 
-String String::to_lower() const {
-    String s = *this;
-    for (char &c : s.data_) c = ascii_to_lower(c);
-    return s;
-}
+String String::to_upper() const { return String(text_ops::to_upper(view())); }
 
-String String::to_upper() const {
-    String s = *this;
-    for (char &c : s.data_) c = ascii_to_upper(c);
-    return s;
-}
+int String::to_int(bool *ok, int base) const { return text_ops::to_int(view(), ok, base); }
 
-int String::to_int(bool *ok, int base) const { return muse::to_int(view(), ok, base); }
+unsigned int String::to_u_int(bool *ok, int base) const { return text_ops::to_u_int(view(), ok, base); }
 
-unsigned int String::to_u_int(bool *ok, int base) const { return muse::to_u_int(view(), ok, base); }
+String String::number(int n, int base) { return String(text_ops::number(n, base)); }
 
-String String::number(int n, int base) {
-    IF_ASSERT_FAILED(base >= 2 && base <= 36) { base = 10; }
-    loia::Array<char, 34> buf{};
-    const auto written = base == 16 ? loia::to_chars(buf.span(), static_cast<unsigned int>(n), 16) : loia::to_chars(buf.span(), n, base);
-    IF_ASSERT_FAILED(written.has_value()) { return {}; }
-    return from_ascii(written->data(), written->size());
-}
+String String::number(int64_t n) { return String(text_ops::number(n)); }
 
-String String::number(int64_t n) {
-    const loia::String s = loia::format("{}", n);
-    return from_ascii(s.c_str(), s.size());
-}
+String String::number(size_t n) { return String(text_ops::number(n)); }
 
-String String::number(size_t n) {
-    const loia::String s = loia::format("{}", n);
-    return from_ascii(s.c_str(), s.size());
-}
+String String::number(double n, int prec) { return String(text_ops::number(n, prec)); }
 
-String String::number(double n, int prec) {
-    if (prec < 0) {
-        return {};
-    }
-    loia::StrBuf out;
-    loia::append_chars(out, n, loia::FloatFormat::Fixed, prec);
-    loia::StrView s = out.view();
-    if (s.empty()) {
-        return {};
-    }
+float String::to_float(bool *ok) const { return text_ops::to_float(view(), ok); }
 
-    // remove extra '0'
-    if (s.contains('.') && s.back() == '0') {
-        while (s.size() > 1 && s.back() == '0') {
-            s.remove_suffix(1);
-        }
-    }
-    if (s.size() > 1 && s.back() == '.') {
-        s.remove_suffix(1);
-    }
-
-    // remove extra '-'
-    if (s == "-0") {
-        s.remove_prefix(1);
-    }
-
-    return from_ascii(s.data(), s.size());
-}
-
-float String::to_float(bool *ok) const { return static_cast<float>(to_double(ok)); }
-
-double String::to_double(bool *ok) const { return muse::to_double(view(), ok); }
+double String::to_double(bool *ok) const { return text_ops::to_double(view(), ok); }
 
 String muse::join_strings(loia::Span<const String> list, loia::StrView sep) {
     String res;
@@ -777,8 +306,8 @@ String muse::join_strings(loia::Span<const String> list, loia::StrView sep) {
     return res;
 }
 
-int muse::to_int(loia::StrView sv, bool *ok, int base) { return to_int_helper(sv, ok, base); }
+int muse::to_int(loia::StrView sv, bool *ok, int base) { return text_ops::to_int(sv, ok, base); }
 
-unsigned int muse::to_u_int(loia::StrView sv, bool *ok, int base) { return to_uint_helper(sv, ok, base); }
+unsigned int muse::to_u_int(loia::StrView sv, bool *ok, int base) { return text_ops::to_u_int(sv, ok, base); }
 
-double muse::to_double(loia::StrView sv, bool *ok) { return to_double_helper(sv, ok); }
+double muse::to_double(loia::StrView sv, bool *ok) { return text_ops::to_double(sv, ok); }
