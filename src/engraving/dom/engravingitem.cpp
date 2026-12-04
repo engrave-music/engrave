@@ -1474,49 +1474,57 @@ void EngravingItem::change_property(Pid pid, const PropertyValue &val, PropertyF
     EngravingObject::change_property(pid, val, ps);
 }
 
-PropertyValue EngravingItem::property_default_impl(Pid pid) const {
+namespace {
+template <typename ResolveStyle>
+PropertyValue engraving_item_property_default(const EngravingItem &self, Pid pid, ResolveStyle &&resolve_style) {
     switch (pid) {
         case Pid::GENERATED: return false;
         case Pid::VISIBLE: return true;
-        case Pid::COLOR: return PropertyValue::from_value(configuration()->default_color());
+        case Pid::COLOR: return PropertyValue::from_value(self.configuration()->default_color());
         case Pid::PLACEMENT: {
-            PropertyValue v = EngravingObject::property_default_impl(pid);
-            if (v.is_valid()) { // if it's a styled property
-                return v;
+            const Sid sid = resolve_style(pid);
+            if (sid != Sid::NOSTYLE) {
+                return self.style_value(pid, sid);
             }
             return PlacementV::BELOW;
         }
-        case Pid::OFFSET: {
-            return PropertyValue::from_value(PointF());
-        }
+        case Pid::OFFSET: return PropertyValue::from_value(PointF());
         case Pid::MIN_DISTANCE: {
-            PropertyValue v = EngravingObject::property_default_impl(pid);
-            if (v.is_valid()) {
-                return v;
+            const Sid sid = resolve_style(pid);
+            if (sid != Sid::NOSTYLE) {
+                return self.style_value(pid, sid);
             }
             return 0.0_sp;
         }
         case Pid::AUTOPLACE: return true;
-        case Pid::Z: return default_z(type());
+        case Pid::Z: return default_z(self.type());
         case Pid::POSITION_LINKED_TO_MASTER: return true;
         case Pid::APPEARANCE_LINKED_TO_MASTER: return true;
         case Pid::EXCLUDE_FROM_OTHER_PARTS: return false;
         case Pid::EXCLUDE_VERTICAL_ALIGN: return false;
         case Pid::HAS_PARENTHESES: return ParenthesesMode::NONE;
         default: {
-            PropertyValue v = EngravingObject::property_default_impl(pid);
-
-            if (v.is_valid()) {
-                return v;
+            const Sid sid = resolve_style(pid);
+            if (sid != Sid::NOSTYLE) {
+                return self.style_value(pid, sid);
             }
 
-            if (ownership_parent()) {
-                return ownership_parent()->property_default(pid);
+            if (self.ownership_parent()) {
+                return self.ownership_parent()->property_default(pid);
             }
 
             return PropertyValue();
         }
     }
+}
+} // namespace
+
+PropertyValue EngravingItem::property_default_impl(Pid pid) const {
+    return engraving_item_property_default(*this, pid, [this](Pid id) { return get_property_style(id); });
+}
+
+PropertyValue EngravingItem::property_default_with_style(Pid pid, Sid sid) const {
+    return engraving_item_property_default(*this, pid, [sid](Pid) { return sid; });
 }
 
 //    check if property is != default

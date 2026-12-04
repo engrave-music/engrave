@@ -42,6 +42,8 @@ public:
 
     bool can_be_excluded_from_other_parts() const override { return true; }
 
+    PropertyValue property_default_with_style(Pid id, Sid sid) const;
+
 protected:
     friend struct PropertyDispatch;
     SystemText(ElementType type, const SystemText &st);

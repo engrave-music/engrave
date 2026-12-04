@@ -28,22 +28,28 @@
 #include "engrave/tests/harness/harness.h"
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/tempovalues.h"
+#include "engraving/dom/articulation.h"
 #include "engraving/dom/beam.h"
+#include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
 #include "engraving/dom/chordlist.h"
 #include "engraving/dom/deadslapped.h"
 #include "engraving/dom/drumset.h"
+#include "engraving/dom/dummyparent.h"
 #include "engraving/dom/excerpt.h"
+#include "engraving/dom/expression.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/harmony.h"
 #include "engraving/dom/instrument.h"
+#include "engraving/dom/lyrics.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/notedot.h"
+#include "engraving/dom/ornament.h"
 #include "engraving/dom/parenthesis.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/rest.h"
@@ -57,12 +63,15 @@
 #include "engraving/dom/stafftext.h"
 #include "engraving/dom/stem.h"
 #include "engraving/dom/system.h"
+#include "engraving/dom/systemtext.h"
+#include "engraving/dom/tapping.h"
 #include "engraving/dom/tempotext.h"
 #include "engraving/dom/text.h"
 #include "engraving/dom/textline.h"
 #include "engraving/dom/timesig.h"
 #include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/dom/tripletfeel.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/editing/editstyle.h"
@@ -1502,6 +1511,263 @@ TEST(EditAtomic, LeafAddAndAddTextWithOpRefChainingUseDeltaLog) {
 
     master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_native);
+}
+
+TEST(EditAtomic, BaseSubobjectConstructorsInitializeExpectedDefaults) {
+    using namespace mu::engraving;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &master = engrave::harness::master_of(**made);
+    const MStyle &st = master.style();
+    DummyParent *dummy = master.dummy();
+
+    {
+        std::unique_ptr<Expression> expr(Factory::create_expression(dummy));
+        EXPECT_EQ(expr->text_style_type(), TextStyleType::EXPRESSION);
+        EXPECT_EQ(expr->family(), st.style_st(Sid::EXPRESSION_FONT_FACE));
+        EXPECT_DOUBLE_EQ(expr->size(), st.style_d(Sid::EXPRESSION_FONT_SIZE));
+        EXPECT_EQ(expr->font_style(), st.style_v(Sid::EXPRESSION_FONT_STYLE).value<FontStyle>());
+        EXPECT_EQ(expr->get_property(Pid::PLACEMENT).value<PlacementV>(), st.style_v(Sid::EXPRESSION_PLACEMENT).value<PlacementV>());
+    }
+    {
+        std::unique_ptr<StaffText> text(Factory::create_staff_text(dummy));
+        EXPECT_EQ(text->text_style_type(), TextStyleType::STAFF);
+        EXPECT_EQ(text->family(), st.style_st(Sid::STAFF_TEXT_FONT_FACE));
+        EXPECT_DOUBLE_EQ(text->size(), st.style_d(Sid::STAFF_TEXT_FONT_SIZE));
+        EXPECT_EQ(text->font_style(), st.style_v(Sid::STAFF_TEXT_FONT_STYLE).value<FontStyle>());
+        EXPECT_DOUBLE_EQ(text->symbol_size(), st.style_d(Sid::STAFF_TEXT_MUSICAL_SYMBOL_SIZE));
+    }
+    {
+        std::unique_ptr<Lyrics> lyr(Factory::create_lyrics(dummy));
+        EXPECT_EQ(lyr->text_style_type(), TextStyleType::LYRICS_ODD);
+        EXPECT_EQ(lyr->family(), st.style_st(Sid::LYRICS_ODD_FONT_FACE));
+        EXPECT_DOUBLE_EQ(lyr->size(), st.style_d(Sid::LYRICS_ODD_FONT_SIZE));
+        EXPECT_EQ(lyr->font_style(), st.style_v(Sid::LYRICS_ODD_FONT_STYLE).value<FontStyle>());
+    }
+    {
+        std::unique_ptr<SystemText> sys(Factory::create_system_text(dummy));
+        EXPECT_EQ(sys->text_style_type(), TextStyleType::SYSTEM);
+        EXPECT_TRUE(sys->system_flag());
+        EXPECT_EQ(sys->family(), st.style_st(Sid::SYSTEM_TEXT_FONT_FACE));
+        EXPECT_DOUBLE_EQ(sys->size(), st.style_d(Sid::SYSTEM_TEXT_FONT_SIZE));
+        EXPECT_DOUBLE_EQ(sys->symbol_size(), st.style_d(Sid::SYSTEM_TEXT_MUSICAL_SYMBOL_SIZE));
+    }
+    {
+        std::unique_ptr<TripletFeel> tf(Factory::create_triplet_feel(dummy, TripletFeelType::TRIPLET_8TH));
+        EXPECT_EQ(tf->text_style_type(), TextStyleType::SYSTEM);
+        EXPECT_TRUE(tf->system_flag());
+        EXPECT_DOUBLE_EQ(tf->size(), st.style_d(Sid::SYSTEM_TEXT_FONT_SIZE));
+        EXPECT_EQ(tf->font_style(), st.style_v(Sid::SYSTEM_TEXT_FONT_STYLE).value<FontStyle>());
+        EXPECT_DOUBLE_EQ(tf->property_default(Pid::FONT_SIZE).to_real(), st.style_d(Sid::SUB_TITLE_FONT_SIZE));
+        EXPECT_EQ(tf->property_default(Pid::FONT_STYLE).value<FontStyle>(), st.style_v(Sid::TEMPO_FONT_STYLE).value<FontStyle>());
+        EXPECT_EQ(tf->get_property(Pid::PLACEMENT).value<PlacementV>(), st.style_v(Sid::SYSTEM_TEXT_PLACEMENT).value<PlacementV>());
+    }
+    {
+        std::unique_ptr<VBox> vbox(Factory::create_v_box(&master));
+        EXPECT_EQ(vbox->box_height(), 10.0_sp);
+        EXPECT_TRUE(vbox->line_break());
+        EXPECT_EQ(vbox->top_gap(), st.style_s(Sid::SYSTEM_FRAME_DISTANCE));
+        EXPECT_EQ(vbox->bottom_gap(), st.style_s(Sid::FRAME_SYSTEM_DISTANCE));
+    }
+    {
+        std::unique_ptr<TBox> tbox(Factory::create_t_box(&master));
+        EXPECT_EQ(tbox->box_height(), 1.0_sp);
+        EXPECT_TRUE(tbox->line_break());
+        ASSERT_NE(tbox->text(), nullptr);
+        EXPECT_EQ(tbox->text()->text_style_type(), TextStyleType::FRAME);
+    }
+    {
+        std::unique_ptr<FBox> fbox(Factory::create_f_box(&master));
+        EXPECT_EQ(fbox->box_height(), 10.0_sp);
+        EXPECT_TRUE(fbox->line_break());
+        EXPECT_TRUE(fbox->exclude_from_other_parts());
+        EXPECT_FALSE(fbox->is_position_linked_to_master());
+        EXPECT_FALSE(fbox->is_appearance_linked_to_master());
+    }
+    {
+        std::unique_ptr<Articulation> artic(Factory::create_articulation(dummy));
+        EXPECT_EQ(artic->min_distance(), st.style_s(Sid::ARTICULATION_MIN_DISTANCE));
+        EXPECT_EQ(artic->anchor(), ArticulationAnchor(st.style_i(Sid::ARTICULATION_ANCHOR_OTHER)));
+    }
+    {
+        std::unique_ptr<Ornament> orn(Factory::create_ornament(dummy));
+        EXPECT_EQ(orn->min_distance(), st.style_s(Sid::ARTICULATION_MIN_DISTANCE));
+        EXPECT_EQ(orn->interval_above(), default_ornament_interval);
+        EXPECT_EQ(orn->interval_below(), default_ornament_interval);
+    }
+    {
+        std::unique_ptr<Tapping> tap(Factory::create_tapping(dummy));
+        EXPECT_EQ(tap->min_distance(), st.style_s(Sid::ARTICULATION_MIN_DISTANCE));
+    }
+    {
+        std::unique_ptr<PartialLyricsLine> pll(new PartialLyricsLine(dummy));
+        EXPECT_EQ(pll->line_width(), st.style_s(Sid::LYRICS_DASH_LINE_THICKNESS));
+        EXPECT_EQ(pll->get_property(Pid::PLACEMENT).value<PlacementV>(), st.style_v(Sid::LYRICS_PLACEMENT).value<PlacementV>());
+    }
+}
+
+TEST(EditAtomic, AutoplaceDeltaRollbackPreservesLocalFlagWhenGlobalAutoplaceDisabled) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+    const engrave::RelativePosition beat_one{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    ASSERT_TRUE(
+        document.edit(batch_of(engrave::EnterNotes{beat_one, {1, 4}, pitches_of(60)}, engrave::AddText{beat_one, "staff", "dolce"})));
+    const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
+    ASSERT_TRUE(chords && chords->elements.size() == 1u);
+    ASSERT_TRUE(document.edit(batch_of(
+        engrave::Add{chords->elements.front().id, "Articulation", loia::Vec<Prop>::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
+        engrave::SetStyle{loia::nullopt, "autoplaceEnabled", false})));
+
+    const auto staff_texts = document.query({.types = loia::Vec<loia::String>::of("StaffText")});
+    const auto articulations = document.query({.types = loia::Vec<loia::String>::of("Articulation")});
+    ASSERT_TRUE(staff_texts && staff_texts->elements.size() == 1u);
+    ASSERT_TRUE(articulations && articulations->elements.size() == 1u);
+    const auto staff_text_id = staff_texts->elements.front().id;
+    const auto artic_id = articulations->elements.front().id;
+
+    auto &master = engrave::harness::master_of(document);
+    ASSERT_FALSE(master.style().style_b(mu::engraving::Sid::AUTOPLACE_ENABLED));
+
+    auto *staff_text_item = mu::engraving::to_engraving_item(master.eid_register()->item_from_eid(engrave::to_engine(staff_text_id)));
+    auto *artic_item = mu::engraving::to_engraving_item(master.eid_register()->item_from_eid(engrave::to_engine(artic_id)));
+    ASSERT_NE(staff_text_item, nullptr);
+    ASSERT_NE(artic_item, nullptr);
+    ASSERT_FALSE(staff_text_item->flag(mu::engraving::ElementFlag::NO_AUTOPLACE));
+    ASSERT_FALSE(artic_item->flag(mu::engraving::ElementFlag::NO_AUTOPLACE));
+    ASSERT_FALSE(staff_text_item->autoplace());
+    ASSERT_FALSE(artic_item->autoplace());
+
+    const auto before_native = native_source(document);
+    const auto before_xml = document.export_score({.format = engrave::Format::MSCX});
+    ASSERT_TRUE(before_xml);
+
+    struct AutoplaceTarget {
+        const char *label;
+        ElementId id;
+        mu::engraving::EngravingItem *item;
+    };
+
+    // Force EditDeltaLog (snapshot would hit the 64 MiB limit).
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    for (const auto &target : std::array<AutoplaceTarget, 2>{
+             {{"StaffText autoplace", staff_text_id, staff_text_item}, {"Articulation autoplace", artic_id, artic_item}}}) {
+        const auto rejected =
+            document.edit(batch_of(SetProperty{target.id, "autoplace", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
+                          engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << target.label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << target.label;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << target.label;
+        EXPECT_FALSE(rejected->rejection->error.poisoned) << target.label;
+        EXPECT_FALSE(target.item->flag(mu::engraving::ElementFlag::NO_AUTOPLACE)) << target.label;
+    }
+
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_native);
+    const auto after_xml = document.export_score({.format = engrave::Format::MSCX});
+    ASSERT_TRUE(after_xml);
+    EXPECT_EQ(*after_xml, *before_xml);
+}
+
+TEST(EditAtomic, AddWithVoicePropFallsBackToSnapshotAndLeavesNoStrayExcerptSegment) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+
+    const engrave::RelativePosition v0_b1{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    const engrave::RelativePosition v2_b1{engrave::MeasureIndex{0}, 0, 2, {0, 1}};
+    const engrave::RelativePosition v2_b2{engrave::MeasureIndex{0}, 0, 2, {1, 4}};
+    ASSERT_TRUE(
+        document.edit(batch_of(engrave::EnterNotes{v0_b1, {1, 1}, pitches_of(60)}, engrave::EnterNotes{v2_b1, {1, 4}, pitches_of(64)},
+                               engrave::EnterNotes{v2_b2, {1, 4}, pitches_of(67)})));
+
+    auto &master = engrave::harness::master_of(document);
+    ASSERT_TRUE(document.edit(batch_of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{find_id(document, "Part")})})));
+    ASSERT_EQ(master.excerpts().size(), 1u);
+    auto *excerpt = master.excerpts().front();
+    auto *ex_score = excerpt->excerpt_score();
+    {
+        auto *session = master.mutation_session();
+        session->begin();
+        excerpt->set_voice_visible(ex_score->staff(0), 2, false);
+        session->prepare_commit();
+        engrave::assign_missing_ids(master);
+        session->commit_prepared();
+    }
+    const auto ex_id = engrave::from_engine(ex_score->eid());
+    const mu::engraving::Fraction beat2(1, 4);
+    ASSERT_NE(master.first_measure()->find_segment(mu::engraving::SegmentType::CHORD_REST, beat2), nullptr);
+    ASSERT_EQ(ex_score->first_measure()->find_segment(mu::engraving::SegmentType::CHORD_REST, beat2), nullptr);
+
+    const engrave::ExportOptions ex_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{ex_id}};
+    const auto before_native = native_source(document);
+    const auto before_ex = document.export_score(ex_xml);
+    ASSERT_TRUE(before_ex);
+
+    const auto batch =
+        batch_of(engrave::Add{v2_b2, "StaffText", loia::Vec<Prop>::of(Prop{"text", loia::String("pizz.")}, Prop{"voice", std::int64_t{0}})},
+                 SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}}, SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}});
+
+    const auto rejected = document.edit(batch, engrave::EditOptions{});
+    ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+    ASSERT_TRUE(rejected->rejection);
+    EXPECT_EQ(rejected->rejection->op_index, 2u);
+    EXPECT_FALSE(rejected->rejection->error.poisoned);
+    auto &master_after = engrave::harness::master_of(document);
+    auto *ex_score_after = master_after.excerpts().front()->excerpt_score();
+    EXPECT_EQ(ex_score_after->first_measure()->find_segment(mu::engraving::SegmentType::CHORD_REST, beat2), nullptr);
+    EXPECT_EQ(native_source(document), before_native);
+    const auto after_ex = document.export_score(ex_xml);
+    ASSERT_TRUE(after_ex);
+    EXPECT_EQ(*after_ex, *before_ex);
+
+    // Under the 14 MiB guard, Add with initial "voice" prop must fall back to RollbackSnapshot.
+    master_after.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    const auto guarded = document.edit(batch, engrave::EditOptions{});
+    ASSERT_FALSE(guarded) << "Add with voice prop unexpectedly used EditDeltaLog";
+    EXPECT_EQ(guarded.error().code, ErrorCode::RESOURCE_LIMIT);
+    EXPECT_FALSE(guarded.error().poisoned);
+}
+
+TEST(EditAtomic, AddExpressionWithParenthesesPropFallsBackToSnapshotWithoutDummyLeak) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+    const engrave::RelativePosition beat_one{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    ASSERT_TRUE(document.edit(batch_of(engrave::EnterNotes{beat_one, {1, 4}, pitches_of(60)})));
+
+    auto count_dummy_parens = [&]() -> std::size_t {
+        std::size_t count = 0;
+        for (const auto *child : engrave::harness::master_of(document).dummy()->children()) {
+            if (child && child->is_parenthesis()) ++count;
+        }
+        return count;
+    };
+    const auto before_parens = count_dummy_parens();
+    const auto before_native = native_source(document);
+
+    const auto batch = batch_of(
+        engrave::Add{beat_one, "Expression",
+                     loia::Vec<Prop>::of(Prop{"text", loia::String("dolce")}, Prop{"parentheses", engrave::Enum{"both"}})},
+        SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 128, 255}}, SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}});
+
+    const auto rejected = document.edit(batch, engrave::EditOptions{});
+    ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+    ASSERT_TRUE(rejected->rejection);
+    EXPECT_EQ(rejected->rejection->op_index, 2u);
+    EXPECT_FALSE(rejected->rejection->error.poisoned);
+    EXPECT_EQ(count_dummy_parens(), before_parens);
+    EXPECT_EQ(native_source(document), before_native);
+
+    // Under the 14 MiB guard, Add with initial "parentheses" prop must fall back to RollbackSnapshot.
+    engrave::harness::master_of(document).meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    const auto guarded = document.edit(batch, engrave::EditOptions{});
+    ASSERT_FALSE(guarded) << "Add with parentheses prop unexpectedly used EditDeltaLog";
+    EXPECT_EQ(guarded.error().code, ErrorCode::RESOURCE_LIMIT);
+    EXPECT_FALSE(guarded.error().poisoned);
 }
 
 TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {

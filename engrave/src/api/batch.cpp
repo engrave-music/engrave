@@ -441,6 +441,7 @@ bool linked_chords_exist_for_articulation(const mu::engraving::Chord &chord) {
 struct DeltaBatchClassification {
     bool delta_rollback = false;
     bool defer_leaf_semantics = false;
+    bool defer_leaf_requires_delta = false;
 };
 
 DeltaBatchClassification classify_delta_batch(MasterScore &master, mu::engraving::Score *scoped_score, const Batch &batch) {
@@ -525,8 +526,10 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, mu::engraving
             }
             for (const auto &[prop_name, _] : add->props) {
                 const auto pid = pid_of(prop_name);
-                // ANCHOR_TO_END_OF_PREVIOUS can allocate a TimeTickAnchor + TIME_TICK segment during add_element.
-                if (pid == mu::engraving::Pid::ANCHOR_TO_END_OF_PREVIOUS || pid == mu::engraving::Pid::EXCLUDE_FROM_OTHER_PARTS) return {};
+                const bool allowed = (type == mu::engraving::ElementType::ARTICULATION && pid == mu::engraving::Pid::SYMBOL) ||
+                                     ((is_delta_eligible_text_type(type) ? is_delta_eligible_text_pid(pid) : is_delta_eligible_pid(pid)) &&
+                                      !is_excluded_type_pid_pair(type, pid));
+                if (!allowed) return {};
             }
             if (type == mu::engraving::ElementType::ARTICULATION) {
                 if (const auto *id = loia::get_if<ElementId>(&add->anchor)) {
@@ -572,7 +575,8 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, mu::engraving
         }
     }
     if (requires_deferred_semantics && layout_break_ops > 0) return {};
-    return {.delta_rollback = true, .defer_leaf_semantics = (layout_break_ops == 0)};
+    return {
+        .delta_rollback = true, .defer_leaf_semantics = (layout_break_ops == 0), .defer_leaf_requires_delta = requires_deferred_semantics};
 }
 
 loia::String id_text(const EngravingObject &object) {
@@ -1020,6 +1024,7 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     const auto delta = classify_delta_batch(context_.master(), context_.scoped_score_, batch);
     delta_rollback_eligible_ = delta.delta_rollback;
     defer_leaf_semantics_ = delta.defer_leaf_semantics;
+    defer_leaf_requires_delta_ = delta.defer_leaf_requires_delta;
     return steps;
 }
 
@@ -1049,13 +1054,19 @@ void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target,
     }
     const bool is_text_or_format = pid == mu::engraving::Pid::TEXT || pid == mu::engraving::Pid::FONT_FACE ||
                                    pid == mu::engraving::Pid::FONT_SIZE || pid == mu::engraving::Pid::FONT_STYLE;
+    auto capture_property = [](const EngravingObject &obj, mu::engraving::Pid prop) {
+        if (prop == mu::engraving::Pid::AUTOPLACE && obj.is_engraving_item()) {
+            return mu::engraving::PropertyValue(!mu::engraving::to_engraving_item(&obj)->flag(mu::engraving::ElementFlag::NO_AUTOPLACE));
+        }
+        return obj.get_property(prop);
+    };
     for (EngravingObject *obj : affected) {
         if (is_delta_eligible_text_type(obj->type())) {
             auto *text = static_cast<mu::engraving::TextBase *>(obj);
             TextPropertyDelta delta;
             delta.handle = master.eid_register()->enroll(*obj);
             delta.pid = pid;
-            if (!is_text_or_format) delta.old_value = obj->get_property(pid);
+            if (!is_text_or_format) delta.old_value = capture_property(*obj, pid);
             delta.old_flags = obj->property_flags(pid);
             delta.old_xml_text = text->xml_text();
             delta.old_text_flags = obj->property_flags(mu::engraving::Pid::TEXT);
@@ -1074,7 +1085,7 @@ void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target,
         PropertyDelta delta;
         delta.handle = master.eid_register()->enroll(*obj);
         delta.pid = pid;
-        delta.old_value = obj->get_property(pid);
+        delta.old_value = capture_property(*obj, pid);
         delta.old_flags = obj->property_flags(pid);
         if (obj->is_engraving_item()) {
             const auto *item = mu::engraving::to_engraving_item(obj);
@@ -1261,12 +1272,13 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         master.cmd_state().clear_error();
         return !failure;
     };
+    const bool defer_leaf_semantics = defer_leaf_semantics_ && (!defer_leaf_requires_delta_ || context_.delta_log() != nullptr);
     std::exception_ptr outer_unknown;
     try {
         session->begin();
         for (loia::usize i = 0; i < steps.size(); ++i) {
             context_.op_ = i;
-            if (!defer_leaf_semantics_ && (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map())) {
+            if (!defer_leaf_semantics && (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map())) {
                 context_.prepare_semantics();
                 defer_note_entry_ = false;
             }
@@ -1306,7 +1318,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 break;
             }
             applied_ops.push_back(i);
-            if (!defer_leaf_semantics_) ++context_.epoch_;
+            if (!defer_leaf_semantics) ++context_.epoch_;
         }
         if (!failure) {
             context_.op_ = steps.size();

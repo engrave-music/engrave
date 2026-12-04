@@ -1,5 +1,5 @@
-// AddText and Add: text at a position through the engine's own Score::addText, and
-// the generic Add that Factory::createItem and undoAddElement make of one
+// AddText and Add: text at a position through the engine's own Score::add_text, and
+// the generic Add that Factory::create_item and Score::add_element_linked make of one
 // (table-driven; a pair the table does not list is not an operation).
 
 #include <loia/expected.h>
@@ -56,8 +56,8 @@ loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
-// The text styles AddText writes at a chord or rest: the ones Score::addText
-// (editing/edit.cpp:718-1040) handles for one. The page styles need a frame, the
+// The text styles AddText writes at a chord or rest: the ones Score::add_text
+// (editing/editelement.cpp) handles for one. The page styles need a frame, the
 // harmony styles change the part's channels, an instrument change rebuilds the MIDI
 // mapping, and a dynamic carries a DynamicType apart from its text; each is left to
 // its own operation or slice.
@@ -95,18 +95,18 @@ struct Pair {
 };
 
 constexpr Pair add_pairs[] = {
-    // EditChord::toggleArticulation (editing/editchord.cpp:97-101) sets the symbol,
+    // EditChord::toggle_articulation (editing/editchord.cpp) sets the symbol,
     // the parent and the track, then adds the articulation to the chord.
     {"Chord", "Articulation"},
     // The reader attaches a fermata to its segment (track, ownership parent, add).
     {"Segment", "Fermata"},
-    // Score::addText's DYNAMICS case (editing/edit.cpp), which attaches a Dynamic to its segment.
+    // Score::add_text's DYNAMICS case (editing/editelement.cpp), which attaches a Dynamic to its segment.
     {"Segment", "Dynamic"},
     {"Segment", "Expression"},
-    // Score::addText's STAFF case (editing/edit.cpp:763-771), and the reader's
+    // Score::add_text's STAFF case (editing/editelement.cpp), and the reader's
     // StaffText (rw/read/measureread.cpp).
     {"Segment", "StaffText"},
-    // Score::addText's TEMPO case (editing/edit.cpp:941-1005) and the reader's
+    // Score::add_text's TEMPO case (editing/editelement.cpp) and the reader's
     // TempoText (rw/read/measureread.cpp).
     {"Segment", "Tempo"},
     {"Segment", "Harmony"},
@@ -205,7 +205,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
         if (style == TextStyleType::TEMPO) {
             added = add_tempo_text(*score, *segment, text);
         } else {
-            // addText's lyrics branch (editing/edit.cpp:880-910) writes under a note or
+            // Score::add_text's lyrics branch (editing/editelement.cpp) writes under a note or
             // a rest, not under the chord.
             EngravingItem *destination = anchor;
             if (style == TextStyleType::LYRICS_ODD && anchor->is_chord()) {
@@ -216,8 +216,8 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             added = score->add_text(style, destination);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             if (auto *delta = context.delta_log()) delta->record_added_item(context.master(), *added);
-            // addText creates the item but writes no text; the engine's text edit changes
-            // it as a property, which also reaches its linked copies (editing/textedit.cpp:237).
+            // add_text creates the item without text; changing Pid::TEXT as a property
+            // also reaches its linked copies.
             added->change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
         }
         context.created(added);

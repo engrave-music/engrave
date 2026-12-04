@@ -273,9 +273,9 @@ PropertyValue HBox::property_default_impl(Pid id) const {
 }
 
 VBox::VBox(const ElementType &type, Score *parent) : Box(type, parent) {
-    init_element_style(&::mu::engraving::box_style);
+    init_element_style_as<VBox>(&::mu::engraving::box_style);
 
-    reset_property(Pid::BOX_HEIGHT);
+    reset_property_as<VBox>(Pid::BOX_HEIGHT);
 
     set_line_break(true);
 }

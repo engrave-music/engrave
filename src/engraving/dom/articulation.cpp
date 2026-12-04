@@ -63,7 +63,7 @@ Articulation::Articulation(DummyParentOr<ChordRest> parent, ElementType type) : 
     ornament_style_ = OrnamentStyle::DEFAULT;
     play_articulation_ = true;
 
-    init_element_style(&::articulation_style);
+    init_element_style_as<Articulation>(&::articulation_style);
     setup_show_on_tab_styles();
 }
 

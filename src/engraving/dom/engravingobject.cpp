@@ -364,14 +364,14 @@ PropertyValue EngravingObject::property_default(Pid id) const { return PropertyD
 
 Sid EngravingObject::get_property_style(Pid id) const { return PropertyDispatch::get_property_style(*this, id); }
 
-PropertyValue EngravingObject::property_default_impl(Pid pid) const {
-    Sid sid = get_property_style(pid);
+PropertyValue EngravingObject::property_default_from_style(Pid pid, Sid sid) const {
     if (sid != Sid::NOSTYLE) {
         return style_value(pid, sid);
     }
-    //      LOGD("<%s>(%d) not found in <%s>", propertyQmlName(pid), int(pid), typeName());
     return PropertyValue();
 }
+
+PropertyValue EngravingObject::property_default_impl(Pid pid) const { return property_default_from_style(pid, get_property_style(pid)); }
 
 //---------------------------------------------------------
 //   initElementStyle

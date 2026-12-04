@@ -564,6 +564,7 @@ public:
     void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::change_property;
     PropertyValue property_default_impl(Pid) const;
+    PropertyValue property_default_with_style(Pid pid, Sid sid) const;
 
     bool custom(Pid) const;
     virtual bool is_user_modified() const;

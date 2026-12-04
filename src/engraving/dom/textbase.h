@@ -259,6 +259,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
+    PropertyValue property_default_with_style(Pid id, Sid sid) const;
     void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     Sid get_property_style_impl(Pid) const;
     void style_changed() override;
@@ -402,9 +403,27 @@ protected:
 
     bool prepare_format(const loia::String &token, CharFormat &format) const;
 
+    template <typename Self>
+    PropertyValue property_default_as(Pid id) const {
+        const auto *self = static_cast<const Self *>(this);
+        return self->Self::property_default_with_style(id, self->Self::get_property_style_impl(id));
+    }
+
+    template <typename Self>
+    void reset_property_as(Pid pid) {
+        reset_property_to_value_as<Self>(pid, property_default_as<Self>(pid));
+    }
+
+    template <typename Self>
+    void init_element_style_as(const ElementStyle *ss) {
+        init_text_element_style_with(
+            ss, +[](TextBase &self, Pid pid, const PropertyValue &v) { return static_cast<Self &>(self).Self::set_property_impl(pid, v); });
+    }
+
     bool layout_to_parent_width_ = false;
 
 private:
+    void init_text_element_style_with(const ElementStyle *ss, bool (*setter)(TextBase &, Pid, const PropertyValue &));
     loia::String gen_text(const LayoutData *ldata, bool source_only = false) const;
 
     int get_property_flags_idx(Pid id) const override;

@@ -236,6 +236,7 @@ private:
     EditContext context_;
     bool defer_note_entry_ = false;
     bool defer_leaf_semantics_ = false;
+    bool defer_leaf_requires_delta_ = false;
     bool delta_rollback_eligible_ = false;
 };
 

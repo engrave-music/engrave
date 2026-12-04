@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <new>
 
 #include <loia/alloc.h>
 #include <loia/fn.h>
@@ -249,7 +249,7 @@ struct PropertyFlagsStorage {
     static constexpr loia::usize flags_per_word = 32;
 
     static_assert(sizeof(void *) == sizeof(loia::u64), "PropertyFlagsStorage requires 64-bit pointers");
-    static_assert(sizeof(std::uintptr_t) == sizeof(loia::u64), "PropertyFlagsStorage requires 64-bit uintptr_t");
+    static_assert(sizeof(loia::uptr) == sizeof(loia::u64), "PropertyFlagsStorage requires 64-bit loia::uptr");
     static_assert(static_cast<loia::u8>(PropertyFlags::NOSTYLE) == 0u);
     static_assert(static_cast<loia::u8>(PropertyFlags::UNSTYLED) <= 3u);
     static_assert(static_cast<loia::u8>(PropertyFlags::STYLED) <= 3u);
@@ -265,7 +265,7 @@ struct PropertyFlagsStorage {
             for (loia::usize w = 0; w < words; ++w) {
                 dst[1u + w] = src[1u + w];
             }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(dst));
+            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
         } else {
             raw_ = other.raw_;
         }
@@ -294,7 +294,7 @@ struct PropertyFlagsStorage {
             for (loia::usize w = 0; w < words; ++w) {
                 dst[1u + w] = src[1u + w];
             }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(dst));
+            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
         } else {
             if (is_heap()) {
                 free_heap(heap_ptr());
@@ -356,7 +356,7 @@ struct PropertyFlagsStorage {
             if (is_heap()) {
                 free_heap(heap_ptr());
             }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(data));
+            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(data));
         }
         for (loia::usize w = 0; w < words; ++w) {
             data[1u + w] = word_pattern;
@@ -409,6 +409,9 @@ private:
     static loia::u64 *alloc_heap(loia::usize count) {
         const loia::usize total_words = 1u + word_count_for(count);
         auto *data = static_cast<loia::u64 *>(loia::alloc_bytes(total_words * sizeof(loia::u64), alignof(loia::u64)));
+        if (!data) {
+            throw std::bad_alloc();
+        }
         data[0] = static_cast<loia::u64>(count);
         return data;
     }
@@ -418,7 +421,7 @@ private:
         loia::free_bytes(data, total_words * sizeof(loia::u64), alignof(loia::u64));
     }
 
-    loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<std::uintptr_t>(raw_)); }
+    loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<loia::uptr>(raw_)); }
 
     loia::u64 raw_ = 0;
 };
@@ -534,6 +537,70 @@ struct EngravingObject {
 
 protected:
     EngravingObject(ElementType type, const EngravingObject &se);
+
+    PropertyValue property_default_from_style(Pid pid, Sid sid) const;
+
+    // Constructor-safe helpers that invoke Self::*_impl directly without
+    // routing through PropertyDispatch (which downcasts to the most-derived type_).
+    template <typename Self>
+    PropertyFlags property_flags_as(Pid id) const {
+        if (EngravingObject *e = static_cast<const Self *>(this)->Self::property_delegate_impl(id)) {
+            return e->property_flags(id);
+        }
+        const int i = get_property_flags_idx(id);
+        if (i == -1) {
+            return PropertyFlags::NOSTYLE;
+        }
+        return property_flags_at(static_cast<loia::usize>(i));
+    }
+
+    template <typename Self>
+    void set_property_flags_as(Pid id, PropertyFlags f) {
+        if (EngravingObject *e = static_cast<const Self *>(this)->Self::property_delegate_impl(id)) {
+            e->set_property_flags(id, f);
+            return;
+        }
+        const int i = get_property_flags_idx(id);
+        if (i == -1) {
+            return;
+        }
+        set_property_flags_at(static_cast<loia::usize>(i), f);
+    }
+
+    template <typename Self>
+    PropertyValue property_default_as(Pid id) const {
+        const auto *self = static_cast<const Self *>(this);
+        if constexpr (loia::is_same_v<Self, EngravingObject>) {
+            return property_default_from_style(id, self->EngravingObject::get_property_style_impl(id));
+        } else {
+            return self->Self::property_default_impl(id);
+        }
+    }
+
+    template <typename Self>
+    void reset_property_to_value_as(Pid pid, const PropertyValue &v) {
+        if (v.is_valid()) {
+            static_cast<Self *>(this)->Self::set_property_impl(pid, v);
+            const PropertyFlags p = property_flags_as<Self>(pid);
+            if (p == PropertyFlags::UNSTYLED) {
+                set_property_flags_as<Self>(pid, PropertyFlags::STYLED);
+            }
+        }
+    }
+
+    template <typename Self>
+    void reset_property_as(Pid pid) {
+        reset_property_to_value_as<Self>(pid, property_default_as<Self>(pid));
+    }
+
+    template <typename Self>
+    void init_element_style_as(const ElementStyle *ss) {
+        reset_property_flags_storage(ss, ss ? ss->size() : 0, PropertyFlags::STYLED);
+        auto *self = static_cast<Self *>(this);
+        for (const StyledProperty &spp : *styled_properties()) {
+            self->Self::set_property_impl(spp.pid, style_value(spp.pid, self->Self::get_property_style_impl(spp.pid)));
+        }
+    }
 
     virtual int get_property_flags_idx(Pid id) const;
 

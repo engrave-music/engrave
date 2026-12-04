@@ -63,16 +63,16 @@ bool CharFormat::operator==(const CharFormat &cf) const {
 }
 
 void TextBase::init_base_format() {
-    PropertyValue family = property_default(Pid::FONT_FACE);
+    PropertyValue family = property_default_as<TextBase>(Pid::FONT_FACE);
     base_format_.set_font_family(family.value<loia::String>());
 
-    PropertyValue size = property_default(Pid::FONT_SIZE);
+    PropertyValue size = property_default_as<TextBase>(Pid::FONT_SIZE);
     base_format_.set_font_size(size.to_real());
 
-    PropertyValue style = property_default(Pid::FONT_STYLE);
+    PropertyValue style = property_default_as<TextBase>(Pid::FONT_STYLE);
     base_format_.set_style(static_cast<FontStyle>(style.to_int()));
 
-    PropertyValue vertical_align = property_default(Pid::TEXT_SCRIPT_ALIGN);
+    PropertyValue vertical_align = property_default_as<TextBase>(Pid::TEXT_SCRIPT_ALIGN);
     base_format_.set_valign(static_cast<VerticalAlignment>(vertical_align.to_int()));
 }
 
@@ -1189,21 +1189,23 @@ bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
     return rv;
 }
 
-PropertyValue TextBase::property_default_impl(Pid id) const {
+namespace {
+template <typename ResolveStyle>
+PropertyValue text_base_property_default(const TextBase &self, Pid id, ResolveStyle &&resolve_style) {
     if (id == Pid::Z) {
-        return EngravingItem::property_default_impl(id);
+        return self.EngravingItem::property_default_with_style(id, Sid::NOSTYLE);
     }
 
-    if (composition()) {
-        PropertyValue v = ownership_parent()->property_default(id);
+    if (self.composition()) {
+        PropertyValue v = self.ownership_parent()->property_default(id);
         if (v.is_valid()) {
             return v;
         }
     }
 
-    Sid sid = get_property_style(id);
+    const Sid sid = resolve_style(id);
     if (sid != Sid::NOSTYLE) {
-        return style_value(id, sid);
+        return self.style_value(id, sid);
     }
 
     switch (id) {
@@ -1217,12 +1219,21 @@ PropertyValue TextBase::property_default_impl(Pid id) const {
         default:
             for (const auto &p : *text_style(TextStyleType::DEFAULT)) {
                 if (p.pid == id) {
-                    return style_value(id, p.sid);
+                    return self.style_value(id, p.sid);
                 }
             }
     }
 
-    return EngravingItem::property_default_impl(id);
+    return self.EngravingItem::property_default_with_style(id, sid);
+}
+} // namespace
+
+PropertyValue TextBase::property_default_impl(Pid id) const {
+    return text_base_property_default(*this, id, [this](Pid pid) { return get_property_style(pid); });
+}
+
+PropertyValue TextBase::property_default_with_style(Pid id, Sid sid) const {
+    return text_base_property_default(*this, id, [sid](Pid) { return sid; });
 }
 
 int TextBase::get_property_flags_idx(Pid id) const {
@@ -1314,15 +1325,19 @@ void TextBase::style_changed() {
     }
 }
 
-void TextBase::init_element_style(const ElementStyle *ss) {
+void TextBase::init_text_element_style_with(const ElementStyle *ss, bool (*setter)(TextBase &, Pid, const PropertyValue &)) {
     const loia::usize n = (ss ? ss->size() : 0) + ::mu::engraving::text_style_size;
     reset_property_flags_storage(ss, n, PropertyFlags::STYLED);
     for (const StyledProperty &p : *styled_properties()) {
-        set_property(p.pid, style_value(p.pid, p.sid));
+        setter(*this, p.pid, style_value(p.pid, p.sid));
     }
     for (const auto &p : *text_style(text_style_type())) {
-        set_property(p.pid, style_value(p.pid, p.sid));
+        setter(*this, p.pid, style_value(p.pid, p.sid));
     }
+}
+
+void TextBase::init_element_style(const ElementStyle *ss) {
+    init_text_element_style_with(ss, +[](TextBase &self, Pid pid, const PropertyValue &v) { return self.set_property(pid, v); });
 }
 
 void TextBase::init_text_style_type(TextStyleType tid, bool preserve_different) {
