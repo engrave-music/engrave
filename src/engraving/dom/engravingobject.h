@@ -22,8 +22,12 @@
 
 #pragma once
 
+#include <cstdint>
+
+#include <loia/alloc.h>
 #include <loia/fn.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../infrastructure/eid.h"
@@ -235,6 +239,193 @@ DummyParentOr<T> parent_or_dummy(T *parent, DummyParent *dummy) {
     return parent ? DummyParentOr<T>(parent) : DummyParentOr<T>(dummy);
 }
 
+// Compact 8-byte storage for 2-bit PropertyFlags arrays.
+// Bit 0 discriminates representation (8-byte-aligned heap pointers always have LSB == 0):
+//   raw_ == 0                  : empty (0 slots, no allocation)
+//   (raw_ & 1) == 1            : inline mode, up to 31 2-bit flags packed in bits [1..62]
+//   raw_ != 0 && (raw_ & 1)==0 : heap array of (1 + ceil(count / 32)) u64 words; data[0] == count
+struct PropertyFlagsStorage {
+    static constexpr loia::usize inline_capacity = 31;
+    static constexpr loia::usize flags_per_word = 32;
+
+    static_assert(sizeof(void *) == sizeof(loia::u64), "PropertyFlagsStorage requires 64-bit pointers");
+    static_assert(sizeof(std::uintptr_t) == sizeof(loia::u64), "PropertyFlagsStorage requires 64-bit uintptr_t");
+    static_assert(static_cast<loia::u8>(PropertyFlags::NOSTYLE) == 0u);
+    static_assert(static_cast<loia::u8>(PropertyFlags::UNSTYLED) <= 3u);
+    static_assert(static_cast<loia::u8>(PropertyFlags::STYLED) <= 3u);
+
+    constexpr PropertyFlagsStorage() noexcept = default;
+
+    PropertyFlagsStorage(const PropertyFlagsStorage &other) {
+        if (other.is_heap()) {
+            const loia::u64 *src = other.heap_ptr();
+            const loia::usize count = static_cast<loia::usize>(src[0]);
+            const loia::usize words = word_count_for(count);
+            loia::u64 *dst = alloc_heap(count);
+            for (loia::usize w = 0; w < words; ++w) {
+                dst[1u + w] = src[1u + w];
+            }
+            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(dst));
+        } else {
+            raw_ = other.raw_;
+        }
+    }
+
+    PropertyFlagsStorage(PropertyFlagsStorage &&other) noexcept : raw_(other.raw_) { other.raw_ = 0; }
+
+    PropertyFlagsStorage &operator=(const PropertyFlagsStorage &other) {
+        if (this == &other) {
+            return *this;
+        }
+        if (other.is_heap()) {
+            const loia::u64 *src = other.heap_ptr();
+            const loia::usize count = static_cast<loia::usize>(src[0]);
+            const loia::usize words = word_count_for(count);
+            loia::u64 *dst = nullptr;
+            if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
+                dst = heap_ptr();
+                dst[0] = static_cast<loia::u64>(count);
+            } else {
+                dst = alloc_heap(count);
+                if (is_heap()) {
+                    free_heap(heap_ptr());
+                }
+            }
+            for (loia::usize w = 0; w < words; ++w) {
+                dst[1u + w] = src[1u + w];
+            }
+            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(dst));
+        } else {
+            if (is_heap()) {
+                free_heap(heap_ptr());
+            }
+            raw_ = other.raw_;
+        }
+        return *this;
+    }
+
+    PropertyFlagsStorage &operator=(PropertyFlagsStorage &&other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+        raw_ = other.raw_;
+        other.raw_ = 0;
+        return *this;
+    }
+
+    ~PropertyFlagsStorage() noexcept {
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+    }
+
+    bool is_heap() const noexcept { return raw_ != 0 && (raw_ & loia::u64{1}) == 0; }
+
+    bool is_inline() const noexcept { return (raw_ & loia::u64{1}) != 0; }
+
+    bool empty() const noexcept { return raw_ == 0; }
+
+    void reset(loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
+        const loia::u64 fill_bits = static_cast<loia::u64>(static_cast<loia::u8>(fill)) & loia::u64{3};
+        const loia::u64 word_pattern = loia::u64{0x5555555555555555ULL} * fill_bits;
+        if (count == 0) {
+            if (is_heap()) {
+                free_heap(heap_ptr());
+            }
+            raw_ = 0;
+            return;
+        }
+        if (count <= inline_capacity) {
+            if (is_heap()) {
+                free_heap(heap_ptr());
+            }
+            const loia::u64 mask = (loia::u64{1} << (2u * count)) - loia::u64{1};
+            raw_ = ((word_pattern & mask) << 1u) | loia::u64{1};
+            return;
+        }
+        const loia::usize words = word_count_for(count);
+        loia::u64 *data = nullptr;
+        if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
+            data = heap_ptr();
+            data[0] = static_cast<loia::u64>(count);
+        } else {
+            data = alloc_heap(count);
+            if (is_heap()) {
+                free_heap(heap_ptr());
+            }
+            raw_ = static_cast<loia::u64>(reinterpret_cast<std::uintptr_t>(data));
+        }
+        for (loia::usize w = 0; w < words; ++w) {
+            data[1u + w] = word_pattern;
+        }
+        const loia::usize tail = count % flags_per_word;
+        if (tail != 0) {
+            data[words] &= (loia::u64{1} << (2u * tail)) - loia::u64{1};
+        }
+    }
+
+    PropertyFlags get(loia::usize index) const noexcept {
+        if (is_heap()) {
+            const loia::u64 *data = heap_ptr();
+            if (index >= static_cast<loia::usize>(data[0])) {
+                return PropertyFlags::NOSTYLE;
+            }
+            const loia::usize word_idx = index / flags_per_word;
+            const loia::usize shift = 2u * (index % flags_per_word);
+            return static_cast<PropertyFlags>((data[1u + word_idx] >> shift) & loia::u64{3});
+        }
+        if (!is_inline() || index >= inline_capacity) {
+            return PropertyFlags::NOSTYLE;
+        }
+        const loia::usize shift = 1u + 2u * index;
+        return static_cast<PropertyFlags>((raw_ >> shift) & loia::u64{3});
+    }
+
+    void set(loia::usize index, PropertyFlags flags) noexcept {
+        const loia::u64 bits = static_cast<loia::u64>(static_cast<loia::u8>(flags)) & loia::u64{3};
+        if (is_heap()) {
+            loia::u64 *data = heap_ptr();
+            if (index >= static_cast<loia::usize>(data[0])) {
+                return;
+            }
+            const loia::usize word_idx = index / flags_per_word;
+            const loia::usize shift = 2u * (index % flags_per_word);
+            data[1u + word_idx] = (data[1u + word_idx] & ~(loia::u64{3} << shift)) | (bits << shift);
+            return;
+        }
+        if (!is_inline() || index >= inline_capacity) {
+            return;
+        }
+        const loia::usize shift = 1u + 2u * index;
+        raw_ = (raw_ & ~(loia::u64{3} << shift)) | (bits << shift);
+    }
+
+private:
+    static constexpr loia::usize word_count_for(loia::usize count) noexcept { return (count + flags_per_word - 1u) / flags_per_word; }
+
+    static loia::u64 *alloc_heap(loia::usize count) {
+        const loia::usize total_words = 1u + word_count_for(count);
+        auto *data = static_cast<loia::u64 *>(loia::alloc_bytes(total_words * sizeof(loia::u64), alignof(loia::u64)));
+        data[0] = static_cast<loia::u64>(count);
+        return data;
+    }
+
+    static void free_heap(loia::u64 *data) noexcept {
+        const loia::usize total_words = 1u + word_count_for(static_cast<loia::usize>(data[0]));
+        loia::free_bytes(data, total_words * sizeof(loia::u64), alignof(loia::u64));
+    }
+
+    loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<std::uintptr_t>(raw_)); }
+
+    loia::u64 raw_ = 0;
+};
+
+static_assert(sizeof(PropertyFlagsStorage) == sizeof(void *));
+static_assert(alignof(PropertyFlagsStorage) == alignof(void *));
+
 struct EngravingObject {
     EngravingObject(const ElementType &type, EngravingObject *parent);
     EngravingObject(const EngravingObject &se);
@@ -300,7 +491,9 @@ struct EngravingObject {
 
     const ElementStyle *styled_properties() const { return element_style_ ? element_style_ : &empty_style(); }
 
-    PropertyFlags *property_flags_list() const { return property_flags_list_; }
+    PropertyFlags property_flags_at(loia::usize index) const noexcept { return property_flags_.get(index); }
+
+    void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept { property_flags_.set(index, flags); }
 
     virtual PropertyFlags property_flags(Pid) const;
     bool is_styled(Pid pid) const;
@@ -339,8 +532,13 @@ protected:
     void remove_child(EngravingObject *o);
     void detach_child_only(EngravingObject *o);
 
+    void reset_property_flags_storage(const ElementStyle *style, loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
+        property_flags_.reset(count, fill);
+        element_style_ = style;
+    }
+
     const ElementStyle *element_style_{nullptr};
-    PropertyFlags *property_flags_list_ = nullptr;
+    PropertyFlagsStorage property_flags_;
     LinkedObjects *links_ = nullptr;
     Score *score_ = nullptr;
 

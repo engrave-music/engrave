@@ -46,6 +46,8 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+static_assert(sizeof(EngravingObject) == 104, "EngravingObject size must not grow");
+
 namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
@@ -119,17 +121,10 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
-    : type_(type), layout_owned_(se.layout_owned_ || is_inherently_layout_owned(type, se.parent_)) {
+    : property_flags_(se.property_flags_), type_(type), layout_owned_(se.layout_owned_ || is_inherently_layout_owned(type, se.parent_)) {
     do_set_parent(se.parent_);
     score_ = se.score_;
     element_style_ = se.styled_properties();
-    if (element_style_) {
-        size_t n = element_style_->size();
-        property_flags_list_ = new PropertyFlags[n];
-        for (size_t i = 0; i < n; ++i) {
-            property_flags_list_[i] = se.property_flags_list_[i];
-        }
-    }
     links_ = 0;
 }
 
@@ -175,7 +170,6 @@ EngravingObject::~EngravingObject() {
             links_ = 0;
         }
     }
-    delete[] property_flags_list_;
 }
 
 void EngravingObject::set_layout_owned(bool v) {
@@ -377,16 +371,8 @@ PropertyValue EngravingObject::property_default(Pid pid) const {
 //---------------------------------------------------------
 
 void EngravingObject::init_element_style(const ElementStyle *ss) {
-    size_t n = ss->size();
-    auto *flags = new PropertyFlags[n];
-    element_style_ = ss;
-    delete[] property_flags_list_;
-    property_flags_list_ = flags;
-    for (size_t i = 0; i < n; ++i) {
-        property_flags_list_[i] = PropertyFlags::STYLED;
-    }
+    reset_property_flags_storage(ss, ss ? ss->size() : 0, PropertyFlags::STYLED);
     for (const StyledProperty &spp : *styled_properties()) {
-        //            setProperty(spp.pid, styleValue(spp.pid, spp.sid));
         set_property(spp.pid, style_value(spp.pid, get_property_style(spp.pid)));
     }
 }
@@ -713,13 +699,11 @@ PropertyFlags EngravingObject::property_flags(Pid id) const {
         return e->property_flags(id);
     }
 
-    static PropertyFlags f = PropertyFlags::NOSTYLE;
-
     int i = get_property_flags_idx(id);
     if (i == -1) {
-        return f;
+        return PropertyFlags::NOSTYLE;
     }
-    return property_flags_list_[i];
+    return property_flags_at(static_cast<loia::usize>(i));
 }
 
 //---------------------------------------------------------
@@ -736,7 +720,7 @@ void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
     if (i == -1) {
         return;
     }
-    property_flags_list_[i] = f;
+    set_property_flags_at(static_cast<loia::usize>(i), f);
 }
 
 //---------------------------------------------------------

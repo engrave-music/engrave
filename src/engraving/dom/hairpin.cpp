@@ -90,7 +90,7 @@ void HairpinSegment::set_property_flags(Pid id, PropertyFlags f) {
         hairpin()->set_property_flags(id, f);
         return;
     }
-    property_flags_list_[i] = f;
+    set_property_flags_at(static_cast<loia::usize>(i), f);
 }
 
 //---------------------------------------------------------

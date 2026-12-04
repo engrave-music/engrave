@@ -524,14 +524,6 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
     direction_ = st.direction_;
     center_between_staves_ = st.center_between_staves_;
     anchor_to_end_of_previous_ = st.anchor_to_end_of_previous_;
-
-    size_t n = styled_properties()->size() + ::mu::engraving::text_style_size;
-    delete[] property_flags_list_;
-    property_flags_list_ = new PropertyFlags[n];
-    for (size_t i = 0; i < n; ++i) {
-        property_flags_list_[i] = st.property_flags_list_[i];
-    }
-    links_ = 0;
 }
 
 TextBase::~TextBase() = default;
@@ -1282,16 +1274,16 @@ void TextBase::style_changed() {
         LOGD("no styled properties");
         return;
     }
-    int i = 0;
+    loia::usize i = 0;
     for (const StyledProperty &spp : *styled_properties()) {
-        PropertyFlags f = property_flags_list_[i];
+        PropertyFlags f = property_flags_at(i);
         if (f == PropertyFlags::STYLED) {
             set_property(spp.pid, style_value(spp.pid, get_property_style(spp.pid)));
         }
         ++i;
     }
     for (const auto &spp : *text_style(text_style_type())) {
-        PropertyFlags f = property_flags_list_[i];
+        PropertyFlags f = property_flags_at(i);
         if (f == PropertyFlags::STYLED) {
             set_property(spp.pid, style_value(spp.pid, get_property_style(spp.pid)));
         }
@@ -1300,14 +1292,8 @@ void TextBase::style_changed() {
 }
 
 void TextBase::init_element_style(const ElementStyle *ss) {
-    element_style_ = ss;
-    size_t n = ss->size() + ::mu::engraving::text_style_size;
-
-    delete[] property_flags_list_;
-    property_flags_list_ = new PropertyFlags[n];
-    for (size_t i = 0; i < n; ++i) {
-        property_flags_list_[i] = PropertyFlags::STYLED;
-    }
+    const loia::usize n = (ss ? ss->size() : 0) + ::mu::engraving::text_style_size;
+    reset_property_flags_storage(ss, n, PropertyFlags::STYLED);
     for (const StyledProperty &p : *styled_properties()) {
         set_property(p.pid, style_value(p.pid, p.sid));
     }

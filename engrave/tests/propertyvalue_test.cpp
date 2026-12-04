@@ -769,3 +769,191 @@ TEST(Utf8Text, NashvilleFunction2TpcHandlesAsciiAndUnicodeAccidentals) {
         EXPECT_EQ(tail, c.expected_tail);
     }
 }
+
+namespace {
+PropertyFlags pattern_flag(loia::usize index, loia::usize phase) {
+    static constexpr PropertyFlags kFlags[3] = {PropertyFlags::NOSTYLE, PropertyFlags::UNSTYLED, PropertyFlags::STYLED};
+    return kFlags[(index + phase) % 3u];
+}
+} // namespace
+
+TEST(PropertyFlagsStorage, InlineCapacityAndBitIsolation) {
+    static_assert(sizeof(PropertyFlagsStorage) == sizeof(void *));
+    static_assert(std::is_nothrow_move_constructible_v<PropertyFlagsStorage>);
+    static_assert(std::is_nothrow_move_assignable_v<PropertyFlagsStorage>);
+    static_assert(std::is_nothrow_destructible_v<PropertyFlagsStorage>);
+
+    PropertyFlagsStorage empty_storage;
+    EXPECT_TRUE(empty_storage.empty());
+    EXPECT_FALSE(empty_storage.is_inline());
+    EXPECT_FALSE(empty_storage.is_heap());
+    EXPECT_EQ(empty_storage.get(0), PropertyFlags::NOSTYLE);
+    empty_storage.set(0, PropertyFlags::STYLED);
+    EXPECT_TRUE(empty_storage.empty());
+    EXPECT_EQ(empty_storage.get(0), PropertyFlags::NOSTYLE);
+
+    for (const loia::usize count : {loia::usize{1}, loia::usize{16}, PropertyFlagsStorage::inline_capacity}) {
+        PropertyFlagsStorage s;
+        s.reset(count, PropertyFlags::STYLED);
+        EXPECT_TRUE(s.is_inline());
+        EXPECT_FALSE(s.is_heap());
+        for (loia::usize i = 0; i < count; ++i) {
+            EXPECT_EQ(s.get(i), PropertyFlags::STYLED) << "count=" << count << " i=" << i;
+        }
+        EXPECT_EQ(s.get(count), PropertyFlags::NOSTYLE);
+        EXPECT_EQ(s.get(PropertyFlagsStorage::inline_capacity), PropertyFlags::NOSTYLE);
+    }
+
+    PropertyFlagsStorage s;
+    s.reset(PropertyFlagsStorage::inline_capacity, PropertyFlags::NOSTYLE);
+    ASSERT_TRUE(s.is_inline());
+    for (loia::usize i = 0; i < PropertyFlagsStorage::inline_capacity; ++i) {
+        s.set(i, pattern_flag(i, 0));
+    }
+    for (loia::usize i = 0; i < PropertyFlagsStorage::inline_capacity; ++i) {
+        EXPECT_EQ(s.get(i), pattern_flag(i, 0)) << "i=" << i;
+    }
+
+    // Mutating each slot must leave adjacent slots intact across the full 31-slot inline word.
+    for (loia::usize i = 0; i < PropertyFlagsStorage::inline_capacity; ++i) {
+        const PropertyFlags before_prev = i > 0 ? s.get(i - 1) : PropertyFlags::NOSTYLE;
+        const PropertyFlags before_next = i + 1 < PropertyFlagsStorage::inline_capacity ? s.get(i + 1) : PropertyFlags::NOSTYLE;
+        const PropertyFlags next_val = pattern_flag(i, 1);
+        s.set(i, next_val);
+        EXPECT_EQ(s.get(i), next_val) << "i=" << i;
+        if (i > 0) EXPECT_EQ(s.get(i - 1), before_prev) << "i=" << i;
+        if (i + 1 < PropertyFlagsStorage::inline_capacity) EXPECT_EQ(s.get(i + 1), before_next) << "i=" << i;
+    }
+
+    // Out-of-bounds writes must not corrupt the highest inline slot.
+    const PropertyFlags last_before = s.get(PropertyFlagsStorage::inline_capacity - 1);
+    s.set(PropertyFlagsStorage::inline_capacity, PropertyFlags::STYLED);
+    s.set(64, PropertyFlags::UNSTYLED);
+    EXPECT_EQ(s.get(PropertyFlagsStorage::inline_capacity - 1), last_before);
+    EXPECT_EQ(s.get(PropertyFlagsStorage::inline_capacity), PropertyFlags::NOSTYLE);
+
+    // Copy and move semantics in inline mode.
+    PropertyFlagsStorage copy(s);
+    ASSERT_TRUE(copy.is_inline());
+    copy.set(0, PropertyFlags::NOSTYLE);
+    copy.set(30, PropertyFlags::UNSTYLED);
+    EXPECT_EQ(s.get(0), pattern_flag(0, 1));
+    EXPECT_EQ(s.get(30), pattern_flag(30, 1));
+
+    PropertyFlagsStorage moved(loia::move(copy));
+    EXPECT_TRUE(copy.empty());
+    EXPECT_TRUE(moved.is_inline());
+    EXPECT_EQ(moved.get(0), PropertyFlags::NOSTYLE);
+    EXPECT_EQ(moved.get(30), PropertyFlags::UNSTYLED);
+}
+
+TEST(PropertyFlagsStorage, HeapOverflowAndModeTransitions) {
+    for (const loia::usize count : {loia::usize{32}, loia::usize{40}, loia::usize{48}, loia::usize{64}, loia::usize{80}}) {
+        PropertyFlagsStorage s;
+        s.reset(count, PropertyFlags::STYLED);
+        ASSERT_TRUE(s.is_heap()) << "count=" << count;
+        ASSERT_FALSE(s.is_inline()) << "count=" << count;
+        for (loia::usize i = 0; i < count; ++i) {
+            EXPECT_EQ(s.get(i), PropertyFlags::STYLED) << "count=" << count << " i=" << i;
+        }
+        EXPECT_EQ(s.get(count), PropertyFlags::NOSTYLE);
+        EXPECT_EQ(s.get(count + 17), PropertyFlags::NOSTYLE);
+
+        for (loia::usize i = 0; i < count; ++i) {
+            s.set(i, pattern_flag(i, 2));
+        }
+        for (loia::usize i = 0; i < count; ++i) {
+            EXPECT_EQ(s.get(i), pattern_flag(i, 2)) << "count=" << count << " i=" << i;
+        }
+        s.set(count, PropertyFlags::UNSTYLED);
+        EXPECT_EQ(s.get(count), PropertyFlags::NOSTYLE);
+        EXPECT_EQ(s.get(count - 1), pattern_flag(count - 1, 2));
+    }
+
+    // Deep copy and assignment across inline <-> heap and different heap sizes.
+    PropertyFlagsStorage heap48;
+    heap48.reset(48, PropertyFlags::NOSTYLE);
+    for (loia::usize i = 0; i < 48; ++i) {
+        heap48.set(i, pattern_flag(i, 1));
+    }
+    PropertyFlagsStorage copied(heap48);
+    ASSERT_TRUE(copied.is_heap());
+    copied.set(31, PropertyFlags::NOSTYLE);
+    copied.set(32, PropertyFlags::NOSTYLE);
+    EXPECT_EQ(heap48.get(31), pattern_flag(31, 1));
+    EXPECT_EQ(heap48.get(32), pattern_flag(32, 1));
+
+    // Self-assignment must preserve all entries.
+    PropertyFlagsStorage &self_ref = heap48;
+    heap48 = self_ref;
+    ASSERT_TRUE(heap48.is_heap());
+    for (loia::usize i = 0; i < 48; ++i) {
+        EXPECT_EQ(heap48.get(i), pattern_flag(i, 1));
+    }
+
+    // Exercise every mode transition: empty -> inline -> heap -> heap (same words) -> heap (grow) -> inline -> heap -> empty.
+    PropertyFlagsStorage t;
+    t.reset(16, PropertyFlags::UNSTYLED);
+    ASSERT_TRUE(t.is_inline());
+    EXPECT_EQ(t.get(15), PropertyFlags::UNSTYLED);
+
+    t.reset(48, PropertyFlags::STYLED);
+    ASSERT_TRUE(t.is_heap());
+    EXPECT_EQ(t.get(0), PropertyFlags::STYLED);
+    EXPECT_EQ(t.get(47), PropertyFlags::STYLED);
+    EXPECT_EQ(t.get(48), PropertyFlags::NOSTYLE);
+
+    t.reset(40, PropertyFlags::UNSTYLED);
+    ASSERT_TRUE(t.is_heap());
+    EXPECT_EQ(t.get(39), PropertyFlags::UNSTYLED);
+    EXPECT_EQ(t.get(40), PropertyFlags::NOSTYLE);
+
+    t.reset(80, PropertyFlags::STYLED);
+    ASSERT_TRUE(t.is_heap());
+    t.set(63, PropertyFlags::NOSTYLE);
+    t.set(64, PropertyFlags::UNSTYLED);
+    EXPECT_EQ(t.get(62), PropertyFlags::STYLED);
+    EXPECT_EQ(t.get(63), PropertyFlags::NOSTYLE);
+    EXPECT_EQ(t.get(64), PropertyFlags::UNSTYLED);
+    EXPECT_EQ(t.get(79), PropertyFlags::STYLED);
+    EXPECT_EQ(t.get(80), PropertyFlags::NOSTYLE);
+
+    // Copy-assign heap -> inline, then inline -> heap, then heap -> heap (shrink words).
+    PropertyFlagsStorage dst;
+    dst.reset(8, PropertyFlags::STYLED);
+    dst = t;
+    ASSERT_TRUE(dst.is_heap());
+    EXPECT_EQ(dst.get(63), PropertyFlags::NOSTYLE);
+    EXPECT_EQ(dst.get(64), PropertyFlags::UNSTYLED);
+
+    dst = copied;
+    ASSERT_TRUE(dst.is_heap());
+    EXPECT_EQ(dst.get(31), PropertyFlags::NOSTYLE);
+    EXPECT_EQ(dst.get(47), pattern_flag(47, 1));
+    EXPECT_EQ(dst.get(48), PropertyFlags::NOSTYLE);
+
+    t.reset(20, PropertyFlags::UNSTYLED);
+    ASSERT_TRUE(t.is_inline());
+    for (loia::usize i = 0; i < 20; ++i) {
+        EXPECT_EQ(t.get(i), PropertyFlags::UNSTYLED);
+    }
+    EXPECT_EQ(t.get(20), PropertyFlags::NOSTYLE);
+
+    dst = t;
+    ASSERT_TRUE(dst.is_inline());
+    EXPECT_EQ(dst.get(19), PropertyFlags::UNSTYLED);
+
+    t.reset(32, PropertyFlags::STYLED);
+    ASSERT_TRUE(t.is_heap());
+    EXPECT_EQ(t.get(31), PropertyFlags::STYLED);
+    EXPECT_EQ(t.get(32), PropertyFlags::NOSTYLE);
+
+    PropertyFlagsStorage moved_heap(loia::move(t));
+    EXPECT_TRUE(t.empty());
+    ASSERT_TRUE(moved_heap.is_heap());
+    EXPECT_EQ(moved_heap.get(31), PropertyFlags::STYLED);
+
+    moved_heap.reset(0);
+    EXPECT_TRUE(moved_heap.empty());
+    EXPECT_EQ(moved_heap.get(0), PropertyFlags::NOSTYLE);
+}

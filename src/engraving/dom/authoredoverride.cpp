@@ -190,7 +190,7 @@ void output_flags(EngravingItem &item, Pid pid, PropertyFlags flags) {
     size_t index = 0;
     for (const auto &property : *item.styled_properties()) {
         if (property.pid == pid) {
-            item.property_flags_list()[index] = flags;
+            item.set_property_flags_at(index, flags);
             return;
         }
         ++index;
@@ -198,7 +198,7 @@ void output_flags(EngravingItem &item, Pid pid, PropertyFlags flags) {
     if (item.is_text_base()) {
         for (const auto &property : *text_style(static_cast<const TextBase &>(item).text_style_type())) {
             if (property.pid == pid) {
-                item.property_flags_list()[index] = flags;
+                item.set_property_flags_at(index, flags);
                 return;
             }
             ++index;
