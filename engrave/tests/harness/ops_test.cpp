@@ -1056,6 +1056,454 @@ TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
     }
 }
 
+TEST(EditAtomic, WidenedSingleFieldPidsAndExclusionsUseExpectedRollbackPath) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+    const engrave::RelativePosition beat_one{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    const engrave::RelativePosition beat_one_and{engrave::MeasureIndex{0}, 0, 0, {1, 8}};
+    ASSERT_TRUE(document.edit(
+        batch_of(engrave::EnterNotes{beat_one, {1, 8}, pitches_of(66)}, engrave::EnterNotes{beat_one_and, {1, 8}, pitches_of(60)})));
+    const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
+    ASSERT_TRUE(chords && chords->elements.size() == 2u);
+    const auto chord0_id = chords->elements[0].id;
+    const auto chord1_id = chords->elements[1].id;
+    ASSERT_TRUE(document.edit(
+        batch_of(engrave::AddGraceChord{chord0_id, engrave::GraceEntry{engrave::GraceKind::Acciaccatura, {1, 8}, pitches_of(67)}},
+                 engrave::Add{chord0_id, "Articulation", loia::Vec<Prop>::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
+                 engrave::AddSpanner{"TextLine", chord0_id, chord1_id, {}})));
+
+    const auto all_chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
+    const auto notes = document.query({.types = loia::Vec<loia::String>::of("Note")});
+    const auto articulations = document.query({.types = loia::Vec<loia::String>::of("Articulation")});
+    const auto text_lines = document.query({.types = loia::Vec<loia::String>::of("TextLine")});
+    ASSERT_TRUE(all_chords && all_chords->elements.size() == 3u);
+    ASSERT_TRUE(notes && notes->elements.size() >= 2u);
+    ASSERT_TRUE(articulations && articulations->elements.size() == 1u);
+    ASSERT_TRUE(text_lines && text_lines->elements.size() == 1u);
+
+    auto grace_it = std::ranges::find_if(all_chords->elements, [&](const auto &c) { return c.id != chord0_id && c.id != chord1_id; });
+    ASSERT_NE(grace_it, all_chords->elements.end());
+    const auto grace_chord_id = grace_it->id;
+    const auto note_id = notes->elements.front().id;
+    const auto artic_id = articulations->elements.front().id;
+    const auto line_id = text_lines->elements.front().id;
+    const auto first_measure_id = engrave::from_engine(engrave::harness::master_of(document).first_measure()->eid());
+
+    struct Case {
+        ElementId target;
+        const char *prop;
+        engrave::Value value;
+    };
+
+    const std::array<Case, 20> cases{{
+        {line_id, "sizeIsSpatiumDependent", false},
+        {note_id, "excludeVerticalAlign", true},
+        {note_id, "ghost", true},
+        {note_id, "tuning", 12.5},
+        {note_id, "velocity", std::int64_t{96}},
+        {note_id, "veloType", engrave::Enum{"offset"}},
+        {note_id, "play", false},
+        {note_id, "fixed", true},
+        {note_id, "fixedLine", std::int64_t{3}},
+        {note_id, "headScheme", engrave::Enum{"name-pitch"}},
+        {note_id, "centOffset", 50.0},
+        {note_id, "hideGeneratedParentheses", true},
+        {chord1_id, "BeamMode", engrave::Enum{"begin"}},
+        {grace_chord_id, "showStemSlash", false},
+        {chord0_id, "combineVoice", engrave::Enum{"on"}},
+        {artic_id, "anchor", std::int64_t{2}},
+        {artic_id, "ornamentStyle", engrave::Enum{"baroque"}},
+        {line_id, "diagonal", true},
+        {line_id, "lineVisible", false},
+        {note_id, "visible", false},
+    }};
+
+    auto &master = engrave::harness::master_of(document);
+    const auto before = native_source(document);
+    for (const auto &c : cases) {
+        const auto rejected =
+            document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
+                          engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << c.prop;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
+        EXPECT_FALSE(rejected->rejection->error.poisoned) << c.prop;
+        EXPECT_FALSE(master.normalize_state.dirty) << c.prop;
+        EXPECT_EQ(native_source(document), before) << c.prop;
+    }
+
+    // Commit non-default values, then verify ResetProperty rollback restores exact pre-batch MSCX.
+    ASSERT_TRUE(
+        document.edit(batch_of(SetProperty{note_id, "ghost", true}, SetProperty{note_id, "visible", false},
+                               SetProperty{line_id, "lineVisible", false}, SetProperty{chord1_id, "BeamMode", engrave::Enum{"begin"}})));
+    const auto before_reset = native_source(document);
+    const std::array<std::pair<ElementId, const char *>, 4> reset_cases{{
+        {note_id, "ghost"},
+        {note_id, "visible"},
+        {line_id, "lineVisible"},
+        {chord1_id, "BeamMode"},
+    }};
+    for (const auto &[target, prop] : reset_cases) {
+        const auto rejected = document.edit(
+            batch_of(ResetProperty{target, prop}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}), engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << "reset " << prop << ": " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << prop;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << prop;
+        EXPECT_EQ(native_source(document), before_reset) << prop;
+    }
+
+    // Exceeding the 64 MiB snapshot budget proves every widened PID uses EditDeltaLog and excluded ops fall back to RollbackSnapshot.
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    for (const auto &c : cases) {
+        const auto rejected =
+            document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
+                          engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << c.prop << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << c.prop;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
+    }
+    for (const auto &[target, prop] : reset_cases) {
+        const auto rejected = document.edit(
+            batch_of(ResetProperty{target, prop}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}), engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << "reset " << prop << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << prop;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << prop;
+    }
+
+    const std::array<std::pair<const char *, engrave::Batch>, 7> excluded_batches{{
+        {"Chord visible", batch_of(SetProperty{chord0_id, "visible", false})},
+        {"Chord play", batch_of(SetProperty{chord0_id, "play", false})},
+        {"Chord color", batch_of(SetProperty{chord0_id, "color", Color{10, 20, 30}})},
+        {"Note head", batch_of(SetProperty{note_id, "head", engrave::Enum{"diamond"}})},
+        {"Note dead", batch_of(SetProperty{note_id, "dead", true})},
+        {"Remove", batch_of(engrave::Remove{artic_id})},
+        {"SetPitch + SetLayoutBreak", batch_of(engrave::SetPitch{note_id, 62}, engrave::SetLayoutBreak{first_measure_id, "line", true})},
+    }};
+    for (const auto &[label, batch] : excluded_batches) {
+        const auto res = document.edit(batch, engrave::EditOptions{});
+        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
+        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
+        EXPECT_FALSE(res.error().poisoned) << label;
+    }
+}
+
+TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    const engrave::RelativePosition beat_one{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    ASSERT_TRUE(
+        (*made)->edit(batch_of(engrave::EnterNotes{beat_one, {1, 4}, pitches_of(60)}, engrave::AddText{beat_one, "staff", "seed"})));
+    const auto exported = (*made)->export_score({.format = engrave::Format::MSCX});
+    ASSERT_TRUE(exported) << exported.error().message.c_str();
+    std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
+    const std::string needle = "<text>seed</text>";
+    const auto pos = xml.find(needle);
+    ASSERT_NE(pos, std::string::npos);
+    xml.replace(pos, needle.size(), "<text><b>Hello</b> <font size=\"14\"/>world</text>");
+
+    auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MSCX});
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    ASSERT_TRUE(document.edit(batch_of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{find_id(document, "Part")})},
+                                       engrave::Add{beat_one, "Dynamic", loia::Vec<Prop>::of(Prop{"text", loia::String("f")})},
+                                       engrave::Add{beat_one, "Harmony", loia::Vec<Prop>::of(Prop{"text", loia::String("C")})},
+                                       engrave::AddText{beat_one, "tempo", "Allegro"})));
+
+    auto &master = engrave::harness::master_of(document);
+    ASSERT_EQ(master.excerpts().size(), 1u);
+    const auto excerpt_id = engrave::from_engine(master.excerpts().front()->excerpt_score()->eid());
+    const auto master_texts = document.query({.types = loia::Vec<loia::String>::of("StaffText")});
+    const auto excerpt_texts = document.query({.score = engrave::ScoreSel{excerpt_id}, .types = loia::Vec<loia::String>::of("StaffText")});
+    const auto dynamics = document.query({.types = loia::Vec<loia::String>::of("Dynamic")});
+    const auto harmonies = document.query({.types = loia::Vec<loia::String>::of("Harmony")});
+    const auto tempos = document.query({.types = loia::Vec<loia::String>::of("Tempo")});
+    ASSERT_TRUE(master_texts && master_texts->elements.size() == 1u);
+    ASSERT_TRUE(excerpt_texts && excerpt_texts->elements.size() == 1u);
+    ASSERT_TRUE(dynamics && dynamics->elements.size() == 1u);
+    ASSERT_TRUE(harmonies && harmonies->elements.size() == 1u);
+    ASSERT_TRUE(tempos && tempos->elements.size() == 1u);
+
+    const auto text_id = master_texts->elements.front().id;
+    const auto excerpt_text_id = excerpt_texts->elements.front().id;
+    const engrave::ExportOptions master_xml{.format = engrave::Format::MSCX};
+    const engrave::ExportOptions excerpt_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{excerpt_id}};
+
+    const auto before_master = native_source(document);
+    const auto before_public_master = document.export_score(master_xml);
+    const auto before_public_excerpt = document.export_score(excerpt_xml);
+    ASSERT_TRUE(before_public_master && before_public_excerpt);
+
+    const std::array<std::pair<const char *, engrave::Op>, 21> text_ops{{
+        {"text master", SetProperty{text_id, "text", loia::String("Updated")}},
+        {"text excerpt", SetProperty{excerpt_text_id, "text", loia::String("Part only")}},
+        {"family", SetProperty{text_id, "family", loia::String("Leland")}},
+        {"FONT_SIZE set", SetProperty{text_id, "FONT_SIZE", 18.0}},
+        {"FONT_SIZE reset", ResetProperty{text_id, "FONT_SIZE"}},
+        {"fontStyle set", SetProperty{text_id, "fontStyle", std::int64_t{3}}},
+        {"fontStyle reset", ResetProperty{text_id, "fontStyle"}},
+        {"family reset", ResetProperty{text_id, "family"}},
+        {"textLineSpacing", SetProperty{text_id, "textLineSpacing", 1.5}},
+        {"align", SetProperty{text_id, "align", engrave::Enum{"center,baseline"}}},
+        {"position", SetProperty{text_id, "position", engrave::Enum{"center"}}},
+        {"frameType", SetProperty{text_id, "frameType", std::int64_t{1}}},
+        {"frameWidth", SetProperty{text_id, "frameWidth", 0.25}},
+        {"framePadding", SetProperty{text_id, "framePadding", 0.4}},
+        {"frameRound", SetProperty{text_id, "frameRound", 2.0}},
+        {"frameFgColor", SetProperty{text_id, "frameFgColor", Color{10, 80, 160}}},
+        {"frameBgColor", SetProperty{text_id, "frameBgColor", Color{240, 240, 200}}},
+        {"centerBetweenStaves", SetProperty{text_id, "centerBetweenStaves", engrave::Enum{"on"}}},
+        {"color coupled", SetProperty{text_id, "color", Color{220, 30, 40}}},
+        {"offset excerpt", SetProperty{excerpt_text_id, "offset", engrave::Point{1.0, -0.5}}},
+        {"visible", SetProperty{text_id, "visible", false}},
+    }};
+
+    for (const auto &[label, op] : text_ops) {
+        const auto rejected =
+            document.edit(batch_of(op, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}}), engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << label << ": " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << label;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << label;
+        EXPECT_FALSE(rejected->rejection->error.poisoned) << label;
+        EXPECT_EQ(native_source(document), before_master) << label;
+        const auto after_m = document.export_score(master_xml);
+        const auto after_e = document.export_score(excerpt_xml);
+        ASSERT_TRUE(after_m && after_e) << label;
+        EXPECT_EQ(*after_m, *before_public_master) << label;
+        EXPECT_EQ(*after_e, *before_public_excerpt) << label;
+    }
+
+    // Verify color/frameFgColor decoupling rollback under delta log (when color is set equal to frameFgColor).
+    const Color color_a{10, 20, 30};
+    const Color color_b{200, 50, 60};
+    ASSERT_TRUE(document.edit(batch_of(SetProperty{text_id, "color", color_a}, SetProperty{text_id, "frameFgColor", color_b})));
+    const auto before_decoupled = native_source(document);
+    const auto before_decoupled_excerpt = document.export_score(excerpt_xml);
+    ASSERT_TRUE(before_decoupled_excerpt);
+
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    for (const auto &[label, op] : text_ops) {
+        const auto rejected =
+            document.edit(batch_of(op, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}}), engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << label;
+        EXPECT_EQ(rejected->rejection->op_index, 1u) << label;
+    }
+    {
+        const auto rejected =
+            document.edit(batch_of(SetProperty{text_id, "color", color_b}, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}}),
+                          engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection);
+        EXPECT_EQ(property(document, text_id, "color"), engrave::Value{color_a});
+        EXPECT_EQ(property(document, text_id, "frameFgColor"), engrave::Value{color_b});
+        EXPECT_EQ(property(document, excerpt_text_id, "color"), engrave::Value{color_a});
+        EXPECT_EQ(property(document, excerpt_text_id, "frameFgColor"), engrave::Value{color_b});
+    }
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_decoupled);
+    {
+        const auto after_e = document.export_score(excerpt_xml);
+        ASSERT_TRUE(after_e);
+        EXPECT_EQ(*after_e, *before_decoupled_excerpt);
+    }
+
+    // Excluded TextBase subclasses and excluded text PIDs must still fall back to RollbackSnapshot.
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    const std::array<std::pair<const char *, engrave::Batch>, 6> excluded_text_batches{{
+        {"Dynamic text", batch_of(SetProperty{dynamics->elements.front().id, "color", Color{1, 2, 3}})},
+        {"Harmony text", batch_of(SetProperty{harmonies->elements.front().id, "color", Color{1, 2, 3}})},
+        {"Tempo text", batch_of(SetProperty{tempos->elements.front().id, "color", Color{1, 2, 3}})},
+        {"TEXT_STYLE", batch_of(SetProperty{text_id, "style", engrave::Enum{"expression"}})},
+        {"TEXT_SCRIPT_ALIGN", batch_of(SetProperty{text_id, "TEXT_SCRIPT_ALIGN", std::int64_t{1}})},
+        {"TEXT_LINKED_TO_MASTER", batch_of(SetProperty{excerpt_text_id, "textLinkedToMaster", false})},
+    }};
+    for (const auto &[label, batch] : excluded_text_batches) {
+        const auto res = document.edit(batch, engrave::EditOptions{});
+        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
+        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
+        EXPECT_FALSE(res.error().poisoned) << label;
+    }
+}
+
+TEST(EditAtomic, SetPitchDeltaRollbackRestoresMasterAndTransposedExcerpt) {
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+    ASSERT_TRUE(document.edit(batch_of(engrave::AddPart{"horn"})));
+    const engrave::RelativePosition horn_b1{engrave::MeasureIndex{0}, 1, 0, {0, 1}};
+    const engrave::RelativePosition horn_b2{engrave::MeasureIndex{0}, 1, 0, {1, 4}};
+    ASSERT_TRUE(document.edit(
+        batch_of(engrave::EnterNotes{horn_b1, {1, 4}, pitches_of(60)}, engrave::EnterNotes{horn_b2, {1, 4}, pitches_of(65)})));
+    auto &master = engrave::harness::master_of(document);
+    ASSERT_EQ(master.parts().size(), 2u);
+    const auto horn_part_id = engrave::from_engine(master.parts()[1]->eid());
+    ASSERT_TRUE(document.edit(batch_of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{horn_part_id})})));
+    ASSERT_EQ(master.excerpts().size(), 1u);
+    const auto excerpt_id = engrave::from_engine(master.excerpts().front()->excerpt_score()->eid());
+
+    const auto master_notes = document.query({.types = loia::Vec<loia::String>::of("Note")});
+    const auto excerpt_notes = document.query({.score = engrave::ScoreSel{excerpt_id}, .types = loia::Vec<loia::String>::of("Note")});
+    ASSERT_TRUE(master_notes && master_notes->elements.size() == 2u);
+    ASSERT_TRUE(excerpt_notes && excerpt_notes->elements.size() == 2u);
+
+    const auto note0_id = master_notes->elements[0].id;
+    const auto note1_id = master_notes->elements[1].id;
+    const auto excerpt_note0_id = excerpt_notes->elements[0].id;
+    const auto orig_pitch0 = property(document, note0_id, "pitch");
+    const auto orig_tpc1_0 = property(document, note0_id, "tpc");
+    const auto orig_tpc2_0 = property(document, note0_id, "tpc2");
+    const auto orig_excerpt_tpc2 = property(document, excerpt_note0_id, "tpc2");
+    EXPECT_NE(orig_tpc1_0, orig_tpc2_0);
+
+    const engrave::ExportOptions master_xml{.format = engrave::Format::MSCX};
+    const engrave::ExportOptions excerpt_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{excerpt_id}};
+    const auto before_native = native_source(document);
+    const auto before_master = document.export_score(master_xml);
+    const auto before_excerpt = document.export_score(excerpt_xml);
+    ASSERT_TRUE(before_master && before_excerpt);
+
+    // Repitch to chromatic pitches (61, 66) that would introduce accidentals if semantics ran mid-batch, then fail.
+    for (const auto &target_id : {note0_id, excerpt_note0_id}) {
+        const auto rejected = document.edit(batch_of(engrave::SetPitch{target_id, 61}, engrave::SetPitch{note1_id, 66},
+                                                     SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}}),
+                                            engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection);
+        EXPECT_EQ(rejected->rejection->op_index, 2u);
+        EXPECT_FALSE(rejected->rejection->error.poisoned);
+        EXPECT_EQ(property(document, note0_id, "pitch"), orig_pitch0);
+        EXPECT_EQ(property(document, note0_id, "tpc"), orig_tpc1_0);
+        EXPECT_EQ(property(document, note0_id, "tpc2"), orig_tpc2_0);
+        EXPECT_EQ(property(document, excerpt_note0_id, "tpc2"), orig_excerpt_tpc2);
+        const auto accs = document.query({.types = loia::Vec<loia::String>::of("Accidental")});
+        ASSERT_TRUE(accs);
+        EXPECT_TRUE(accs->elements.empty());
+        EXPECT_EQ(native_source(document), before_native);
+        const auto after_m = document.export_score(master_xml);
+        const auto after_e = document.export_score(excerpt_xml);
+        ASSERT_TRUE(after_m && after_e);
+        EXPECT_EQ(*after_m, *before_master);
+        EXPECT_EQ(*after_e, *before_excerpt);
+    }
+
+    // Confirm SetPitch runs on EditDeltaLog even when XML metadata exceeds the snapshot limit.
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    const auto delta_rejected = document.edit(
+        batch_of(engrave::SetPitch{note0_id, 61}, SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}}), engrave::EditOptions{});
+    ASSERT_TRUE(delta_rejected) << delta_rejected.error().message.c_str();
+    ASSERT_TRUE(delta_rejected->rejection);
+    EXPECT_EQ(delta_rejected->rejection->op_index, 1u);
+    EXPECT_EQ(property(document, note0_id, "pitch"), orig_pitch0);
+    EXPECT_EQ(property(document, note0_id, "tpc"), orig_tpc1_0);
+    EXPECT_EQ(property(document, note0_id, "tpc2"), orig_tpc2_0);
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_native);
+}
+
+TEST(EditAtomic, LeafAddAndAddTextWithOpRefChainingUseDeltaLog) {
+    using Prop = loia::Pair<loia::String, engrave::Value>;
+    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
+    ASSERT_TRUE(made) << made.error().message.c_str();
+    auto &document = **made;
+    ASSERT_TRUE(document.edit(batch_of(engrave::AddPart{"violin"})));
+
+    const engrave::RelativePosition s0_b1{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+    const engrave::RelativePosition s0_b2{engrave::MeasureIndex{0}, 0, 0, {1, 4}};
+    const engrave::RelativePosition s1_b1{engrave::MeasureIndex{0}, 1, 0, {0, 1}};
+    // Staff 0 has beat 1 and beat 2; staff 1 has only a whole rest (no CHORD_REST segment at beat 2 in its excerpt).
+    ASSERT_TRUE(
+        document.edit(batch_of(engrave::EnterNotes{s0_b1, {1, 4}, pitches_of(60)}, engrave::EnterNotes{s0_b2, {1, 4}, pitches_of(62)},
+                               engrave::EnterNotes{s1_b1, {1, 1}, pitches_of(67)})));
+
+    auto &master = engrave::harness::master_of(document);
+    ASSERT_EQ(master.parts().size(), 2u);
+    ASSERT_TRUE(document.edit(batch_of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(
+        engrave::Ref{engrave::from_engine(master.parts()[0]->eid())}, engrave::Ref{engrave::from_engine(master.parts()[1]->eid())})})));
+    ASSERT_EQ(master.excerpts().size(), 2u);
+    const auto ex0_id = engrave::from_engine(master.excerpts()[0]->excerpt_score()->eid());
+    const auto ex1_id = engrave::from_engine(master.excerpts()[1]->excerpt_score()->eid());
+
+    const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
+    ASSERT_TRUE(chords && chords->elements.size() >= 2u);
+    const auto chord0_id = chords->elements.front().id;
+
+    const engrave::ExportOptions master_xml{.format = engrave::Format::MSCX};
+    const engrave::ExportOptions ex0_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{ex0_id}};
+    const engrave::ExportOptions ex1_xml{.format = engrave::Format::MSCX, .score = engrave::ScoreSel{ex1_id}};
+    const auto before_native = native_source(document);
+    const auto before_master = document.export_score(master_xml);
+    const auto before_ex0 = document.export_score(ex0_xml);
+    const auto before_ex1 = document.export_score(ex1_xml);
+    ASSERT_TRUE(before_master && before_ex0 && before_ex1);
+
+    const std::array<std::pair<const char *, engrave::Batch>, 5> leaf_add_batches{{
+        {"Add Articulation + OpRef",
+         batch_of(engrave::Add{chord0_id, "Articulation", loia::Vec<Prop>::of(Prop{"symbol", engrave::Enum{"articStaccatoAbove"}})},
+                  SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}},
+                  SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}})},
+        {"Add StaffText + OpRef", batch_of(engrave::Add{s0_b1, "StaffText", loia::Vec<Prop>::of(Prop{"text", loia::String("pizz.")})},
+                                           SetProperty{engrave::OpRef{0, 0}, "text", loia::String("arco")},
+                                           SetProperty{engrave::OpRef{0, 0}, "fontStyle", std::int64_t{1}},
+                                           SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}})},
+        {"Add Expression + OpRef", batch_of(engrave::Add{s0_b1, "Expression", loia::Vec<Prop>::of(Prop{"text", loia::String("dolce")})},
+                                            SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 128, 255}},
+                                            SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}})},
+        {"AddText staff + OpRef",
+         batch_of(engrave::AddText{s0_b1, "staff", "con sordino"}, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 180, 0}},
+                  SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}})},
+        {"AddText system + OpRef",
+         batch_of(engrave::AddText{s0_b1, "system", "Section A"}, SetProperty{engrave::OpRef{0, 0}, "frameType", std::int64_t{1}},
+                  SetProperty{engrave::OpRef{1, 0}, "color", Color{0, 0, 0}})},
+    }};
+
+    for (const auto &[label, batch] : leaf_add_batches) {
+        const auto rejected = document.edit(batch, engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << label << ": " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << label;
+        EXPECT_EQ(rejected->rejection->op_index, batch.ops.size() - 1) << label;
+        EXPECT_FALSE(rejected->rejection->error.poisoned) << label;
+        EXPECT_EQ(native_source(document), before_native) << label;
+        const auto after_m = document.export_score(master_xml);
+        const auto after_0 = document.export_score(ex0_xml);
+        const auto after_1 = document.export_score(ex1_xml);
+        ASSERT_TRUE(after_m && after_0 && after_1) << label;
+        EXPECT_EQ(*after_m, *before_master) << label;
+        EXPECT_EQ(*after_0, *before_ex0) << label;
+        EXPECT_EQ(*after_1, *before_ex1) << label;
+    }
+
+    // Confirm all 5 leaf adds + OpRef chaining use EditDeltaLog under 14 MiB metadata.
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    for (const auto &[label, batch] : leaf_add_batches) {
+        const auto rejected = document.edit(batch, engrave::EditOptions{});
+        ASSERT_TRUE(rejected) << label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected->rejection) << label;
+        EXPECT_EQ(rejected->rejection->op_index, batch.ops.size() - 1) << label;
+    }
+
+    // AddText("system") at beat 2 would allocate a new CHORD_REST segment in excerpt 1, so it must fall back to RollbackSnapshot.
+    // Excluded Add/AddText types must also fall back to RollbackSnapshot.
+    const std::array<std::pair<const char *, engrave::Batch>, 5> excluded_add_batches{{
+        {"AddText system missing excerpt segment", batch_of(engrave::AddText{s0_b2, "system", "Mid-bar"})},
+        {"Add Dynamic", batch_of(engrave::Add{s0_b1, "Dynamic", loia::Vec<Prop>::of(Prop{"text", loia::String("mf")})})},
+        {"Add Fermata", batch_of(engrave::Add{s0_b1, "Fermata", {}})},
+        {"AddText tempo", batch_of(engrave::AddText{s0_b1, "tempo", "Andante"})},
+        {"AddText lyrics_odd", batch_of(engrave::AddText{s0_b1, "lyrics_odd", "la"})},
+    }};
+    for (const auto &[label, batch] : excluded_add_batches) {
+        const auto res = document.edit(batch, engrave::EditOptions{});
+        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
+        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
+        EXPECT_FALSE(res.error().poisoned) << label;
+    }
+
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_native);
+}
+
 TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
     constexpr std::size_t entry_limit = 64 * 1024 * 1024;
     constexpr loia::StrView master_xml("<museScore version=\"5.00\"><Score/></museScore>");

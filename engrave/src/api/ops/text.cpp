@@ -215,6 +215,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             }
             added = score->add_text(style, destination);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
+            if (auto *delta = context.delta_log()) delta->record_added_item(context.master(), *added);
             // addText creates the item but writes no text; the engine's text edit changes
             // it as a property, which also reaches its linked copies (editing/textedit.cpp:237).
             added->change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
@@ -304,6 +305,7 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         Score *score = created->score();
         guard.dismiss();
         score->add_element_linked(created);
+        if (auto *delta = context.delta_log()) delta->record_added_item(context.master(), *created);
         context.created(created);
         return {};
     };

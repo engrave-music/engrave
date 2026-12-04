@@ -445,6 +445,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
             if (!linked || !linked->is_note() || linked == note) continue;
             record_if_changed(mu::engraving::to_note(linked));
         }
+        if (auto *delta = context.delta_log()) delta->record_pitch(context.master(), *note);
         mu::engraving::EditNote::change_pitch(note->score(), note, pitch, tpc1, tpc2);
         for (Note *changed : changed_notes) context.repitched(*changed);
         return {};

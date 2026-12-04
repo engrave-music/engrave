@@ -19,6 +19,7 @@
 #include "engrave/src/api/pid_support.h"
 #include "engrave/src/api/state.h"
 #include "engrave/src/runtime/score_io.h"
+#include "engraving/dom/articulation.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/engravingitem.h"
@@ -33,11 +34,13 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/tempotimeline.h"
+#include "engraving/dom/textbase.h"
 #include "engraving/dom/tie.h"
 #include "engraving/editing/cmd.h"
 #include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
 #include "engraving/style/style.h"
+#include "engraving/types/typesconv.h"
 #include "global/types/text_ops.h"
 
 namespace engrave {
@@ -141,6 +144,31 @@ bool engine_warned(const MasterScore &master) {
     return state.error != MsError::MS_NO_ERROR && state.error_is_warning;
 }
 
+bool is_delta_eligible_text_type(mu::engraving::ElementType type) {
+    using mu::engraving::ElementType;
+    switch (type) {
+        case ElementType::STAFF_TEXT:
+        case ElementType::SYSTEM_TEXT:
+        case ElementType::EXPRESSION:
+        case ElementType::LYRICS:
+        case ElementType::FINGERING:
+        case ElementType::REHEARSAL_MARK:
+        case ElementType::TEXT:
+        case ElementType::PLAYTECH_ANNOTATION:
+        case ElementType::STICKING:
+        case ElementType::MEASURE_NUMBER:
+        case ElementType::MMREST_RANGE:
+        case ElementType::INSTRUMENT_NAME:
+        case ElementType::PLAY_COUNT_TEXT:
+        case ElementType::TRIPLET_FEEL:
+        case ElementType::GUITAR_BEND_TEXT:
+        case ElementType::TAPPING_TEXT:
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT:
+        case ElementType::STAVE_SHARING_LABEL: return true;
+        default: return false;
+    }
+}
+
 bool is_delta_eligible_pid(mu::engraving::Pid pid) {
     using mu::engraving::Pid;
     switch (pid) {
@@ -161,15 +189,124 @@ bool is_delta_eligible_pid(mu::engraving::Pid pid) {
         case Pid::SMALL:
         case Pid::NO_STEM:
         case Pid::DIRECTION:
-        case Pid::PLACEMENT: return true;
+        case Pid::PLACEMENT:
+        case Pid::SIZE_SPATIUM_DEPENDENT:
+        case Pid::EXCLUDE_VERTICAL_ALIGN:
+        case Pid::GHOST:
+        case Pid::TUNING:
+        case Pid::USER_VELOCITY:
+        case Pid::VELO_TYPE:
+        case Pid::PLAY:
+        case Pid::FIXED:
+        case Pid::FIXED_LINE:
+        case Pid::HEAD_SCHEME:
+        case Pid::CENT_OFFSET:
+        case Pid::HIDE_GENERATED_PARENTHESES:
+        case Pid::BEAM_MODE:
+        case Pid::SHOW_STEM_SLASH:
+        case Pid::COMBINE_VOICE:
+        case Pid::ARTICULATION_ANCHOR:
+        case Pid::ORNAMENT_STYLE:
+        case Pid::DIAGONAL:
+        case Pid::LINE_VISIBLE:
+        case Pid::VISIBLE: return true;
         default: return false;
     }
 }
 
+bool is_delta_eligible_text_pid(mu::engraving::Pid pid) {
+    using mu::engraving::Pid;
+    switch (pid) {
+        case Pid::TEXT:
+        case Pid::FONT_FACE:
+        case Pid::FONT_SIZE:
+        case Pid::FONT_STYLE:
+        case Pid::TEXT_LINE_SPACING:
+        case Pid::ALIGN:
+        case Pid::POSITION:
+        case Pid::FRAME_TYPE:
+        case Pid::FRAME_WIDTH:
+        case Pid::FRAME_PADDING:
+        case Pid::FRAME_ROUND:
+        case Pid::FRAME_FG_COLOR:
+        case Pid::FRAME_BG_COLOR:
+        case Pid::CENTER_BETWEEN_STAVES:
+        case Pid::COLOR:
+        case Pid::OFFSET:
+        case Pid::VISIBLE:
+        case Pid::AUTOPLACE:
+        case Pid::MIN_DISTANCE:
+        case Pid::Z:
+        case Pid::SIZE_SPATIUM_DEPENDENT:
+        case Pid::EXCLUDE_VERTICAL_ALIGN:
+        case Pid::DIRECTION:
+        case Pid::PLACEMENT:
+        case Pid::PLAY: return true;
+        default: return false;
+    }
+}
+
+bool is_excluded_type_pid_pair(mu::engraving::ElementType type, mu::engraving::Pid pid) {
+    using mu::engraving::ElementType;
+    using mu::engraving::Pid;
+    switch (type) {
+        case ElementType::CHORD:
+            // Chord fans out VISIBLE (stem/hook/stem-slash/siblings), PLAY (notes/arpeggio/tremolos),
+            // and COLOR (notes) onto child/sibling objects.
+            return pid == Pid::VISIBLE || pid == Pid::PLAY || pid == Pid::COLOR;
+        case ElementType::FRET_DIAGRAM:
+            // FretDiagram fans out EXCLUDE_VERTICAL_ALIGN to its harmony and sibling annotations.
+            return pid == Pid::EXCLUDE_VERTICAL_ALIGN;
+        case ElementType::OTTAVA:
+            // Ottava::set_property_impl(PLAY) calls staff()->update_ottava().
+            return pid == Pid::PLAY;
+        case ElementType::TUPLET:
+            // Tuplet::set_property_impl(SIZE_SPATIUM_DEPENDENT) rescales authored_overrides PointF entries.
+            return pid == Pid::SIZE_SPATIUM_DEPENDENT;
+        case ElementType::PEDAL:
+            // Pedal::set_property_impl(LINE_VISIBLE) mutates property_flags(END_TEXT).
+            return pid == Pid::LINE_VISIBLE;
+        case ElementType::LYRICS:
+            // Lyrics::change_property(VISIBLE) propagates to separator(); PLACEMENT flags segment removal.
+            return pid == Pid::VISIBLE || pid == Pid::PLACEMENT;
+        case ElementType::EXPRESSION:
+            // Expression has voice-assignment properties, so PLACEMENT rewrites DIRECTION.
+            return pid == Pid::PLACEMENT;
+        default: return false;
+    }
+}
+
+bool has_non_local_property_side_effect(const EngravingObject &object, mu::engraving::Pid pid) {
+    using mu::engraving::Pid;
+    if (pid == Pid::PLACEMENT && object.is_engraving_item() &&
+        mu::engraving::to_engraving_item(&object)->has_voice_assignment_properties()) {
+        return true;
+    }
+    if (pid != Pid::VISIBLE && pid != Pid::SHOW_STEM_SLASH) return false;
+    for (const EngravingObject *linked : object.link_list()) {
+        if (!linked) continue;
+        if (pid == Pid::VISIBLE && linked->is_engraving_item()) {
+            const auto *item = mu::engraving::to_engraving_item(linked);
+            if (item->left_paren() || item->right_paren()) return true;
+            if (linked->is_note()) {
+                const auto *note = mu::engraving::to_note(linked);
+                if (note->chord() && note->chord()->find_note_parenthesis_info(note) != nullptr) return true;
+            }
+            if (linked->is_articulation_family() && mu::engraving::to_articulation(linked)->text() != nullptr) return true;
+        } else if (pid == Pid::SHOW_STEM_SLASH && linked->is_chord()) {
+            const auto *chord = mu::engraving::to_chord(linked);
+            if (chord->note_type() != mu::engraving::NoteType::NORMAL &&
+                (chord->beam() || (chord->has_layout_data() && chord->ldata()->rendered_beam.value_or(nullptr) != nullptr))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool is_automation_or_structural_target(const EngravingObject &object) {
-    // TextBase, BracketItem, and SpannerSegment have multi-field or delegated setters
-    // that cannot be inverted from a single (pid, value) snapshot.
-    if (object.is_bracket_item() || object.is_text_base() || object.is_spanner_segment()) return true;
+    if (object.is_bracket_item() || object.is_spanner_segment()) return true;
+    if (object.is_text_base() && !is_delta_eligible_text_type(object.type())) return true;
     using mu::engraving::ElementType;
     switch (object.type()) {
         case ElementType::AMBITUS:
@@ -184,6 +321,7 @@ bool is_automation_or_structural_target(const EngravingObject &object) {
         case ElementType::FERMATA:
         case ElementType::GRADUAL_TEMPO_CHANGE:
         case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
+        case ElementType::PART:
         case ElementType::STAFF:
         case ElementType::STAFFTYPE_CHANGE:
         case ElementType::STEM:
@@ -214,12 +352,98 @@ bool is_delta_eligible_sid(mu::engraving::Sid sid) {
     }
 }
 
+loia::Optional<SegmentTrack> resolve_delta_segment_track(MasterScore &master, mu::engraving::Score *scoped_score, const Ref &ref) {
+    if (const auto *relative = loia::get_if<RelativePosition>(&ref)) {
+        auto &score = scoped_score ? *scoped_score : master;
+        if (relative->measure.index < 0 || relative->staff < 0 || relative->voice < 0) return loia::nullopt;
+        if (static_cast<loia::usize>(relative->staff) >= score.nstaves() ||
+            static_cast<loia::usize>(relative->voice) >= mu::engraving::voices) {
+            return loia::nullopt;
+        }
+        auto *measure = score.first_measure();
+        for (loia::i32 i = 0; measure && i < relative->measure.index; ++i) measure = measure->next_measure();
+        if (!measure) return loia::nullopt;
+        const auto length = measure->ticks();
+        if (relative->offset >= Fraction{length.numerator64(), length.denominator64()}) return loia::nullopt;
+        const auto start = measure->tick();
+        const auto onset = to_reduced_engine_fraction({start.numerator64(), start.denominator64()});
+        const auto rel_off = to_reduced_engine_fraction(relative->offset);
+        if (!onset || !rel_off) return loia::nullopt;
+        const auto sum = *onset + *rel_off;
+        const auto tick = to_reduced_engine_fraction({sum.numerator64(), sum.denominator64()});
+        if (!tick) return loia::nullopt;
+        auto *seg = measure->find_segment(mu::engraving::SegmentType::CHORD_REST, *tick);
+        if (!seg) return loia::nullopt;
+        return SegmentTrack{seg, mu::engraving::staff2track(relative->staff, relative->voice)};
+    }
+    if (const auto *address = loia::get_if<Address>(&ref)) {
+        const auto *segment = loia::get_if<SegmentAddress>(address);
+        if (!segment) return loia::nullopt;
+        const auto measure = segment_measure(master, *segment);
+        if (!measure || !*measure) return loia::nullopt;
+        if (static_cast<loia::usize>(segment->staff) >= (*measure)->score()->nstaves()) return loia::nullopt;
+        bool ambiguous = false;
+        auto *seg = find_segment(**measure, *segment, &ambiguous);
+        if (ambiguous || !seg) return loia::nullopt;
+        return SegmentTrack{seg, mu::engraving::staff2track(segment->staff, segment->voice)};
+    }
+    return loia::nullopt;
+}
+
+bool linked_staff_segments_exist(const mu::engraving::Segment &segment, mu::engraving::track_idx_t track) {
+    const auto *score = segment.score();
+    const auto staff_idx = mu::engraving::track2staff(track);
+    if (!score || staff_idx >= score->nstaves()) return false;
+    const auto *ostaff = score->staff(staff_idx);
+    if (!ostaff) return false;
+    const auto tick = segment.tick();
+    for (const mu::engraving::Staff *staff : ostaff->staff_list()) {
+        if (!staff || staff == ostaff) continue;
+        if (staff->rstaff() != ostaff->rstaff()) continue;
+        const auto linked_track = ostaff->get_linked_track_in_staff(staff, track);
+        if (linked_track == muse::nidx && mu::engraving::track2voice(track) != 0) continue;
+        const auto *m = staff->score()->tick2measure(tick);
+        if (!m || !m->find_segment(segment.segment_type(), tick)) return false;
+    }
+    return true;
+}
+
+bool system_text_segments_exist(MasterScore &master, const mu::engraving::Segment &segment) {
+    const auto tick = segment.tick();
+    for (const mu::engraving::Score *s : master.score_list()) {
+        const auto *m = s ? s->tick2measure(tick) : nullptr;
+        if (!m || !m->find_segment(mu::engraving::SegmentType::CHORD_REST, tick)) return false;
+    }
+    return true;
+}
+
+bool linked_chords_exist_for_articulation(const mu::engraving::Chord &chord) {
+    const auto *ostaff = chord.staff();
+    if (!ostaff) return false;
+    const auto staves = ostaff->staff_list();
+    if (staves.size() <= 1) return true;
+    if (chord.is_grace()) return false;
+    const auto *segment = chord.segment();
+    if (!segment) return false;
+    const auto tick = segment->tick();
+    const auto strack = chord.track();
+    for (const mu::engraving::Staff *staff : staves) {
+        if (!staff || staff == ostaff) continue;
+        const auto linked_track = ostaff->get_linked_track_in_staff(staff, strack);
+        if (linked_track == muse::nidx) continue;
+        const auto *m = staff->score()->tick2measure(tick);
+        const auto *seg = m ? m->find_segment(mu::engraving::SegmentType::CHORD_REST, tick) : nullptr;
+        if (!seg || !seg->element(linked_track) || !seg->element(linked_track)->is_chord_rest()) return false;
+    }
+    return true;
+}
+
 struct DeltaBatchClassification {
     bool delta_rollback = false;
     bool defer_leaf_semantics = false;
 };
 
-DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &batch) {
+DeltaBatchClassification classify_delta_batch(MasterScore &master, mu::engraving::Score *scoped_score, const Batch &batch) {
     if (batch.ops.empty()) return {};
     for (const auto *score : master.score_list()) {
         const auto &state = score->normalize_state;
@@ -227,12 +451,22 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
             return {};
     }
 
-    auto check_property_op = [&](const Ref &ref, loia::StrView property) -> bool {
+    loia::Vec<loia::Optional<mu::engraving::ElementType>> created_types(batch.ops.size());
+    bool requires_deferred_semantics = false;
+
+    auto check_property_op = [&](loia::usize op_index, const Ref &ref, loia::StrView property) -> bool {
         const auto pid = pid_of(property);
-        if (!is_delta_eligible_pid(pid)) return false;
-        if (loia::holds_alternative<OpRef>(ref)) {
-            // No op in a delta batch creates elements, so an OpRef will fail cleanly before mutating.
-            return true;
+        if (pid == mu::engraving::Pid::CENT_OFFSET) requires_deferred_semantics = true;
+        if (const auto *made = loia::get_if<OpRef>(&ref)) {
+            if (made->op >= op_index) return false;
+            if (created_types[made->op].has_value() && made->item == 0) {
+                const auto produced = *created_types[made->op];
+                const bool pid_ok = is_delta_eligible_text_type(produced) ? is_delta_eligible_text_pid(pid) : is_delta_eligible_pid(pid);
+                if (!pid_ok || is_excluded_type_pid_pair(produced, pid)) return false;
+                return true;
+            }
+            // No element exists at this OpRef, so the step rejects cleanly before mutating.
+            return is_delta_eligible_pid(pid) || is_delta_eligible_text_pid(pid);
         }
         const auto *id = loia::get_if<ElementId>(&ref);
         if (!id) return false;
@@ -240,18 +474,18 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
         if (!found || !found->object) return false;
         const EngravingObject &obj = *found->object;
         if (is_automation_or_structural_target(obj) || obj.property_delegate(pid) != nullptr) return false;
-        if (pid == mu::engraving::Pid::PLACEMENT && obj.is_engraving_item() &&
-            mu::engraving::to_engraving_item(&obj)->has_voice_assignment_properties())
-            return false;
+        const bool pid_ok = is_delta_eligible_text_type(obj.type()) ? is_delta_eligible_text_pid(pid) : is_delta_eligible_pid(pid);
+        if (!pid_ok || is_excluded_type_pid_pair(obj.type(), pid) || has_non_local_property_side_effect(obj, pid)) return false;
         return true;
     };
 
     loia::usize layout_break_ops = 0;
-    for (const auto &op : batch.ops) {
+    for (loia::usize i = 0; i < batch.ops.size(); ++i) {
+        const auto &op = batch.ops[i];
         if (const auto *set_prop = loia::get_if<SetProperty>(&op)) {
-            if (!check_property_op(set_prop->target, set_prop->property)) return {};
+            if (!check_property_op(i, set_prop->target, set_prop->property)) return {};
         } else if (const auto *reset_prop = loia::get_if<ResetProperty>(&op)) {
-            if (!check_property_op(reset_prop->target, reset_prop->property)) return {};
+            if (!check_property_op(i, reset_prop->target, reset_prop->property)) return {};
         } else if (const auto *set_style = loia::get_if<SetStyle>(&op)) {
             const auto sid = mu::engraving::MStyle::style_idx(muse::text_ops::from_utf8(set_style->style));
             if (!is_delta_eligible_sid(sid)) return {};
@@ -267,10 +501,77 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
             for (const auto *item : mb->el()) {
                 if (item && item->is_layout_break()) return {};
             }
+        } else if (const auto *set_pitch = loia::get_if<SetPitch>(&op)) {
+            requires_deferred_semantics = true;
+            const auto *id = loia::get_if<ElementId>(&set_pitch->note);
+            if (!id) return {};
+            const auto found = resolve(master, *id);
+            if (!found || !found->object || !found->object->is_note()) return {};
+            const Note *note = mu::engraving::to_note(found->object);
+            if (!note->chord() || !note->staff()) return {};
+            for (const EngravingObject *linked : note->link_list()) {
+                if (!linked || !linked->is_note()) continue;
+                const Note *ln = mu::engraving::to_note(linked);
+                if (!ln->chord() || !ln->staff()) return {};
+                const auto tick = ln->chord()->tick();
+                if (ln->staff()->is_tab_staff(tick) || ln->staff()->is_drum_staff(tick)) return {};
+            }
+        } else if (const auto *add = loia::get_if<Add>(&op)) {
+            requires_deferred_semantics = true;
+            const auto type = mu::engraving::TConv::from_xml(add->type, mu::engraving::ElementType::INVALID);
+            if (type != mu::engraving::ElementType::ARTICULATION && type != mu::engraving::ElementType::STAFF_TEXT &&
+                type != mu::engraving::ElementType::EXPRESSION) {
+                return {};
+            }
+            for (const auto &[prop_name, _] : add->props) {
+                const auto pid = pid_of(prop_name);
+                // ANCHOR_TO_END_OF_PREVIOUS can allocate a TimeTickAnchor + TIME_TICK segment during add_element.
+                if (pid == mu::engraving::Pid::ANCHOR_TO_END_OF_PREVIOUS || pid == mu::engraving::Pid::EXCLUDE_FROM_OTHER_PARTS) return {};
+            }
+            if (type == mu::engraving::ElementType::ARTICULATION) {
+                if (const auto *id = loia::get_if<ElementId>(&add->anchor)) {
+                    const auto found = resolve(master, *id);
+                    if (!found || !found->object || !found->object->is_chord()) return {};
+                    if (!linked_chords_exist_for_articulation(*mu::engraving::to_chord(found->object))) return {};
+                } else if (loia::holds_alternative<RelativePosition>(add->anchor) || loia::holds_alternative<Address>(add->anchor)) {
+                    if (const auto seg_track = resolve_delta_segment_track(master, scoped_score, add->anchor)) {
+                        const auto *item = seg_track->segment->element(seg_track->track);
+                        if (item && item->is_chord() && !linked_chords_exist_for_articulation(*mu::engraving::to_chord(item))) return {};
+                    }
+                } else if (!loia::holds_alternative<OpRef>(add->anchor)) {
+                    return {};
+                }
+            } else {
+                if (!loia::holds_alternative<RelativePosition>(add->anchor) && !loia::holds_alternative<Address>(add->anchor)) return {};
+                if (const auto seg_track = resolve_delta_segment_track(master, scoped_score, add->anchor)) {
+                    if (seg_track->segment->segment_type() == mu::engraving::SegmentType::CHORD_REST &&
+                        !linked_staff_segments_exist(*seg_track->segment, seg_track->track)) {
+                        return {};
+                    }
+                }
+            }
+            created_types[i] = type;
+        } else if (const auto *add_text = loia::get_if<AddText>(&op)) {
+            requires_deferred_semantics = true;
+            const auto style = mu::engraving::TConv::from_xml(add_text->style, mu::engraving::TextStyleType::TEXT_TYPES);
+            if (style != mu::engraving::TextStyleType::STAFF && style != mu::engraving::TextStyleType::SYSTEM) return {};
+            const Ref at_ref = loia::visit([](const auto &value) -> Ref { return Ref{value}; }, add_text->at);
+            if (const auto seg_track = resolve_delta_segment_track(master, scoped_score, at_ref)) {
+                const auto *item = seg_track->segment->element(seg_track->track);
+                if (item && item->is_chord_rest()) {
+                    const bool segments_ready = style == mu::engraving::TextStyleType::STAFF ?
+                                                    linked_staff_segments_exist(*seg_track->segment, seg_track->track) :
+                                                    system_text_segments_exist(master, *seg_track->segment);
+                    if (!segments_ready) return {};
+                }
+            }
+            created_types[i] = style == mu::engraving::TextStyleType::STAFF ? mu::engraving::ElementType::STAFF_TEXT :
+                                                                              mu::engraving::ElementType::SYSTEM_TEXT;
         } else {
             return {};
         }
     }
+    if (requires_deferred_semantics && layout_break_ops > 0) return {};
     return {.delta_rollback = true, .defer_leaf_semantics = (layout_break_ops == 0)};
 }
 
@@ -716,11 +1017,22 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
         steps.push_back(loia::move(*step));
     }
     defer_note_entry_ = can_defer_note_entry(context_.master(), batch);
-    const auto delta = classify_delta_batch(context_.master(), batch);
+    const auto delta = classify_delta_batch(context_.master(), context_.scoped_score_, batch);
     delta_rollback_eligible_ = delta.delta_rollback;
     defer_leaf_semantics_ = delta.defer_leaf_semantics;
     return steps;
 }
+
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::PropertyDelta> &&
+              loia::is_nothrow_move_constructible_v<EditDeltaLog::PropertyDelta>);
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::TextPropertyDelta> &&
+              loia::is_nothrow_move_constructible_v<EditDeltaLog::TextPropertyDelta>);
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::PitchDelta> && loia::is_nothrow_move_constructible_v<EditDeltaLog::PitchDelta>);
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::AddedItemDelta> &&
+              loia::is_nothrow_move_constructible_v<EditDeltaLog::AddedItemDelta>);
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::StyleDelta> && loia::is_nothrow_move_constructible_v<EditDeltaLog::StyleDelta>);
+static_assert(loia::is_nothrow_destructible_v<EditDeltaLog::AddedBreakDelta> &&
+              loia::is_nothrow_move_constructible_v<EditDeltaLog::AddedBreakDelta>);
 
 void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target, mu::engraving::Pid pid) {
     loia::Vec<EngravingObject *> affected;
@@ -735,7 +1047,30 @@ void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target,
         for (auto *origin : item->origin_items()) push_unique(origin);
         if (auto *shared = item->shared_item()) push_unique(shared);
     }
+    const bool is_text_or_format = pid == mu::engraving::Pid::TEXT || pid == mu::engraving::Pid::FONT_FACE ||
+                                   pid == mu::engraving::Pid::FONT_SIZE || pid == mu::engraving::Pid::FONT_STYLE;
     for (EngravingObject *obj : affected) {
+        if (is_delta_eligible_text_type(obj->type())) {
+            auto *text = static_cast<mu::engraving::TextBase *>(obj);
+            TextPropertyDelta delta;
+            delta.handle = master.eid_register()->enroll(*obj);
+            delta.pid = pid;
+            if (!is_text_or_format) delta.old_value = obj->get_property(pid);
+            delta.old_flags = obj->property_flags(pid);
+            delta.old_xml_text = text->xml_text();
+            delta.old_text_flags = obj->property_flags(mu::engraving::Pid::TEXT);
+            delta.old_font_family = text->family();
+            delta.old_font_size = text->size();
+            delta.old_font_style = text->font_style();
+            delta.old_frame_color = text->frame_color();
+            delta.old_frame_color_flags = obj->property_flags(mu::engraving::Pid::FRAME_FG_COLOR);
+            delta.old_generated = obj->get_property(mu::engraving::Pid::GENERATED).to_bool();
+            delta.old_pos_linked = text->is_position_linked_to_master();
+            delta.old_app_linked = text->is_appearance_linked_to_master();
+            delta.old_text_linked = text->is_text_linked_to_master();
+            entries.push_back(loia::move(delta));
+            continue;
+        }
         PropertyDelta delta;
         delta.handle = master.eid_register()->enroll(*obj);
         delta.pid = pid;
@@ -750,6 +1085,23 @@ void EditDeltaLog::record_property(MasterScore &master, EngravingObject &target,
         }
         entries.push_back(loia::move(delta));
     }
+}
+
+void EditDeltaLog::record_pitch(MasterScore &master, mu::engraving::Note &target) {
+    for (EngravingObject *linked : target.link_list()) {
+        if (!linked || !linked->is_note()) continue;
+        auto *note = mu::engraving::to_note(linked);
+        entries.push_back(PitchDelta{master.eid_register()->enroll(*note), note->pitch(), note->tpc1(), note->tpc2()});
+    }
+}
+
+void EditDeltaLog::record_added_item(MasterScore &master, mu::engraving::EngravingItem &created) {
+    AddedItemDelta delta;
+    for (EngravingObject *linked : created.link_list()) {
+        if (!linked || !linked->is_engraving_item()) continue;
+        delta.handles.push_back(master.eid_register()->enroll(*linked));
+    }
+    entries.push_back(loia::move(delta));
 }
 
 void EditDeltaLog::record_style(MasterScore &master, mu::engraving::Score &score, mu::engraving::Sid sid) {
@@ -779,6 +1131,53 @@ void EditDeltaLog::rollback(MasterScore &master) {
                         item->set_position_linked_to_master(entry.old_pos_linked);
                         item->set_appearance_linked_to_master(entry.old_app_linked);
                         item->trigger_layout();
+                    }
+                } else if constexpr (loia::SameAs<T, TextPropertyDelta>) {
+                    auto *obj = master.eid_register()->live_item(entry.handle);
+                    if (!obj || !is_delta_eligible_text_type(obj->type())) return;
+                    auto *text = static_cast<mu::engraving::TextBase *>(obj);
+                    const bool is_text_or_format = entry.pid == mu::engraving::Pid::TEXT || entry.pid == mu::engraving::Pid::FONT_FACE ||
+                                                   entry.pid == mu::engraving::Pid::FONT_SIZE ||
+                                                   entry.pid == mu::engraving::Pid::FONT_STYLE;
+                    if (!is_text_or_format) {
+                        text->set_property(entry.pid, entry.old_value);
+                    }
+                    text->set_property_flags(entry.pid, entry.old_flags);
+                    // Restore frame_color after Pid::COLOR because TextBase couples frame_color when color == frame_color.
+                    text->set_frame_color(entry.old_frame_color);
+                    text->set_property_flags(mu::engraving::Pid::FRAME_FG_COLOR, entry.old_frame_color_flags);
+                    if (is_text_or_format) {
+                        // Clear xml_text before restoring base_format_ so set_output_format updates base_format_ directly
+                        // without rewriting markup, then bypass MMRestRange::set_xml_text via TextBase::set_xml_text.
+                        text->TextBase::set_xml_text(loia::String());
+                        text->set_family(entry.old_font_family);
+                        text->set_size(entry.old_font_size);
+                        text->set_font_style(entry.old_font_style);
+                        text->TextBase::set_xml_text(entry.old_xml_text);
+                        text->set_property_flags(mu::engraving::Pid::TEXT, entry.old_text_flags);
+                    }
+                    text->set_generated(entry.old_generated);
+                    text->set_position_linked_to_master(entry.old_pos_linked);
+                    text->set_appearance_linked_to_master(entry.old_app_linked);
+                    text->set_text_linked_to_master(entry.old_text_linked);
+                    text->trigger_layout();
+                } else if constexpr (loia::SameAs<T, PitchDelta>) {
+                    auto *obj = master.eid_register()->live_item(entry.handle);
+                    if (!obj || !obj->is_note()) return;
+                    auto *note = mu::engraving::to_note(obj);
+                    note->set_pitch(entry.old_pitch, entry.old_tpc1, entry.old_tpc2);
+                    note->trigger_layout();
+                } else if constexpr (loia::SameAs<T, AddedItemDelta>) {
+                    for (const auto handle : entry.handles) {
+                        auto *obj = master.eid_register()->live_item(handle);
+                        if (!obj || !obj->is_engraving_item()) continue;
+                        auto *item = mu::engraving::to_engraving_item(obj);
+                        auto *parent = item->ownership_parent_item();
+                        mu::engraving::EngravingItem::disconnect_shared_tree(item);
+                        item->score()->remove_element(item);
+                        item->unlink();
+                        delete item;
+                        if (parent) parent->trigger_layout();
                     }
                 } else if constexpr (loia::SameAs<T, StyleDelta>) {
                     auto *obj = master.eid_register()->live_item(entry.score_handle);

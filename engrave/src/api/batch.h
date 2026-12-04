@@ -2,12 +2,14 @@
 
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
+#include "draw/types/color.h"
 #include "engraving/dom/property.h"
 #include "engraving/infrastructure/sourcehandle.h"
 #include "engraving/style/styledef.h"
@@ -24,6 +26,7 @@ struct EngravingObject;
 struct MasterScore;
 struct Measure;
 struct MeasureBase;
+struct Note;
 struct Score;
 struct Segment;
 } // namespace mu::engraving
@@ -69,6 +72,35 @@ struct EditDeltaLog {
         bool old_app_linked = false;
     };
 
+    struct TextPropertyDelta {
+        mu::engraving::SourceHandle handle;
+        mu::engraving::Pid pid = mu::engraving::Pid::END;
+        mu::engraving::PropertyValue old_value;
+        mu::engraving::PropertyFlags old_flags = mu::engraving::PropertyFlags::NOSTYLE;
+        loia::String old_xml_text;
+        mu::engraving::PropertyFlags old_text_flags = mu::engraving::PropertyFlags::NOSTYLE;
+        loia::String old_font_family;
+        double old_font_size = 0.0;
+        mu::engraving::FontStyle old_font_style = mu::engraving::FontStyle::NORMAL;
+        muse::draw::Color old_frame_color;
+        mu::engraving::PropertyFlags old_frame_color_flags = mu::engraving::PropertyFlags::NOSTYLE;
+        bool old_generated = false;
+        bool old_pos_linked = false;
+        bool old_app_linked = false;
+        bool old_text_linked = false;
+    };
+
+    struct PitchDelta {
+        mu::engraving::SourceHandle handle;
+        int old_pitch = 0;
+        int old_tpc1 = 0;
+        int old_tpc2 = 0;
+    };
+
+    struct AddedItemDelta {
+        loia::Vec<mu::engraving::SourceHandle> handles;
+    };
+
     struct StyleDelta {
         mu::engraving::SourceHandle score_handle;
         mu::engraving::Sid sid;
@@ -80,7 +112,7 @@ struct EditDeltaLog {
         mu::engraving::SourceHandle break_handle;
     };
 
-    using Entry = loia::Variant<PropertyDelta, StyleDelta, AddedBreakDelta>;
+    using Entry = loia::Variant<PropertyDelta, TextPropertyDelta, PitchDelta, AddedItemDelta, StyleDelta, AddedBreakDelta>;
 
     loia::Vec<Entry> entries;
     loia::u64 source_revision = 0;
@@ -88,6 +120,8 @@ struct EditDeltaLog {
     loia::u64 document_revision = 0;
 
     void record_property(mu::engraving::MasterScore &master, mu::engraving::EngravingObject &target, mu::engraving::Pid pid);
+    void record_pitch(mu::engraving::MasterScore &master, mu::engraving::Note &target);
+    void record_added_item(mu::engraving::MasterScore &master, mu::engraving::EngravingItem &created);
     void record_style(mu::engraving::MasterScore &master, mu::engraving::Score &score, mu::engraving::Sid sid);
     void record_added_break(mu::engraving::MasterScore &master, mu::engraving::MeasureBase &measure, mu::engraving::EngravingItem &added);
     void rollback(mu::engraving::MasterScore &master);
