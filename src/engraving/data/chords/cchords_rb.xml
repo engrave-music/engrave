@@ -88,7 +88,7 @@
 -->
 
 <!-- suggested choices: ma, M, M a, M a j, m a j, triangle -->
-  <!ENTITY display_major "m:0:-5 m a j m:0:5">
+  <!ENTITY display_major "m:0:-0.68567300540069531 m a j m:0:0.68567300540069531">
   <!ENTITY parse_major "maj">
 <!-- if using triangle for major, you'll probably want a smaller triangle for minor (major seventh)
   <!ENTITY display_amajor "m:0:0 striangle m:0:0"> -->
@@ -114,20 +114,20 @@
 <!-- use the "pre" declarations if you prefer C7susb9; "post" if you prefer C7b9sus -->
   <!ENTITY display_suspended4_pre "">
   <!ENTITY parse_suspended4_pre "">
-  <!ENTITY display_suspended4_post "m:0:-5 sus4 m:0:5">
+  <!ENTITY display_suspended4_post "m:0:-0.68567300540069531 sus4 m:0:0.68567300540069531">
   <!ENTITY parse_suspended4_post "sus4">
 
 <!-- these declarations are for suspended chords other than suspended fourth chords -->
-  <!ENTITY display_suspended "m:0:-5 sus m:0:5">
+  <!ENTITY display_suspended "m:0:-0.68567300540069531 sus m:0:0.68567300540069531">
   <!ENTITY parse_suspended "sus">
 
 <!-- the positioning elements here place the 6 vertically above the 9 for "six nine" chords -->
-  <!ENTITY display_sixnine "m:1:-2 s6 m:-4:7 s9 m:0:-5">
+  <!ENTITY display_sixnine "m:0.13713460108013908:-0.27426920216027817 s6 m:-0.54853840432055634:0.95994220756097337 s9 m:0:-0.68567300540069531">
   <!ENTITY parse_sixnine "69">
 
 <!-- use these declarations to yield mi(ma7) and similar chords with parens -->
-  <!ENTITY d_lp "m:1:-4 ( m:0:4">
-  <!ENTITY d_rp "m:0:-4 ) m:0:4">
+  <!ENTITY d_lp "m:0.13713460108013908:-0.54853840432055634 ( m:0:0.54853840432055634">
+  <!ENTITY d_rp "m:0:-0.54853840432055634 ) m:0:0.54853840432055634">
   <!ENTITY p_lp "(">
   <!ENTITY p_rp ")">
 <!-- use these declarations instead to eliminate the parens in the above and use superscript instead (commented out by default)
@@ -144,23 +144,23 @@
   <!ENTITY d_arp "">
 
 <!-- these numbers are used for primary extensions: eg, the 7 in C7b9 -->
-  <!ENTITY two "m:0:2 2 m:0:-2">
-  <!ENTITY four "m:0:2 4 m:0:-2">
-  <!ENTITY five "m:0:2 5 m:0:-2">
-  <!ENTITY six "m:0:2 6 m:0:-2">
-  <!ENTITY seven "m:0:2 7 m:0:-2">
-  <!ENTITY nine "m:0:2 9 m:0:-2">
-  <!ENTITY eleven "m:0:2 11 m:0:-2">
-  <!ENTITY thirteen "m:0:2 13 m:0:-2">
+  <!ENTITY two "m:0:0.27426920216027817 2 m:0:-0.27426920216027817">
+  <!ENTITY four "m:0:0.27426920216027817 4 m:0:-0.27426920216027817">
+  <!ENTITY five "m:0:0.27426920216027817 5 m:0:-0.27426920216027817">
+  <!ENTITY six "m:0:0.27426920216027817 6 m:0:-0.27426920216027817">
+  <!ENTITY seven "m:0:0.27426920216027817 7 m:0:-0.27426920216027817">
+  <!ENTITY nine "m:0:0.27426920216027817 9 m:0:-0.27426920216027817">
+  <!ENTITY eleven "m:0:0.27426920216027817 11 m:0:-0.27426920216027817">
+  <!ENTITY thirteen "m:0:0.27426920216027817 13 m:0:-0.27426920216027817">
 
 <!-- these numbers are used for secondary extensions: eg, the 9 in C7b9 -->
-  <!ENTITY stwo "m:0:-1 s2 m:0:1">
-  <!ENTITY sfour "m:0:-1 s4 m:0:1">
-  <!ENTITY sfive "m:0:-1 s5 m:0:1">
-  <!ENTITY sseven "m:0:-1 s7 m:0:1">
-  <!ENTITY snine "m:0:-1 s9 m:0:1">
-  <!ENTITY seleven "m:0:-1 s11 m:0:1">
-  <!ENTITY sthirteen "m:0:-1 s13 m:0:1">
+  <!ENTITY stwo "m:0:-0.13713460108013908 s2 m:0:0.13713460108013908">
+  <!ENTITY sfour "m:0:-0.13713460108013908 s4 m:0:0.13713460108013908">
+  <!ENTITY sfive "m:0:-0.13713460108013908 s5 m:0:0.13713460108013908">
+  <!ENTITY sseven "m:0:-0.13713460108013908 s7 m:0:0.13713460108013908">
+  <!ENTITY snine "m:0:-0.13713460108013908 s9 m:0:0.13713460108013908">
+  <!ENTITY seleven "m:0:-0.13713460108013908 s11 m:0:0.13713460108013908">
+  <!ENTITY sthirteen "m:0:-0.13713460108013908 s13 m:0:0.13713460108013908">
 
 <!-- these numbers are used for extensions in special cases like mi(ma9) -->
   <!ENTITY atwo "m:0:0 s2 m:0:0">
@@ -177,26 +177,26 @@
 <!-- these are used for alterations: eg, the b in C7b9 -->
   <!ENTITY alter_flat "m:0:0 sb m:0:0">
   <!ENTITY alter_sharp "m:0:0 s# m:0:0">
-  <!ENTITY alter_major "m:1:0 &display_amajor; m:0:0">
+  <!ENTITY alter_major "m:0.13713460108013908:0 &display_amajor; m:0:0">
 
 <!-- other customizable elements -->
 
-  <!ENTITY display_augmented "m:0:-5 a u g m:0:5">
+  <!ENTITY display_augmented "m:0:-0.68567300540069531 a u g m:0:0.68567300540069531">
   <!ENTITY parse_augmented "aug">
 
   <!ENTITY plus "m:0:0 + m:0:0">
-  <!ENTITY add "m:0:2 add m:0:-2">
-  <!ENTITY alt "m:0:-5 a l t m:0:5">
-  <!ENTITY omit "m:1:-5 o m i t m:0:5">
-  <!ENTITY no "m:0:-5 n o m:0:5">
-  <!ENTITY blues "m:0:-5 letterb l u e s m:0:5">
-  <!ENTITY Tristan "m:0:-5 t r i s t a n m:0:5">
-  <!ENTITY Lyd "m:0:-5 l y d m:0:5">
-  <!ENTITY Phryg "m:0:-5 p h r y g m:0:5">
+  <!ENTITY add "m:0:0.27426920216027817 add m:0:-0.27426920216027817">
+  <!ENTITY alt "m:0:-0.68567300540069531 a l t m:0:0.68567300540069531">
+  <!ENTITY omit "m:0.13713460108013908:-0.68567300540069531 o m i t m:0:0.68567300540069531">
+  <!ENTITY no "m:0:-0.68567300540069531 n o m:0:0.68567300540069531">
+  <!ENTITY blues "m:0:-0.68567300540069531 letterb l u e s m:0:0.68567300540069531">
+  <!ENTITY Tristan "m:0:-0.68567300540069531 t r i s t a n m:0:0.68567300540069531">
+  <!ENTITY Lyd "m:0:-0.68567300540069531 l y d m:0:0.68567300540069531">
+  <!ENTITY Phryg "m:0:-0.68567300540069531 p h r y g m:0:0.68567300540069531">
 
   ]>
 
-<museScore version="1.11">
+<museScore version="5.00">
 
 <!--
       Part I: font list
@@ -377,7 +377,7 @@
 -->
 
   <renderRoot>:n :a </renderRoot>
-  <renderBase>/ m:0:1 :n :a m:0:-1</renderBase>
+  <renderBass>/ m:0:0.13713460108013908 :n :a m:0:-0.13713460108013908</renderBass>
 
   <chord id="1">
     <name></name>

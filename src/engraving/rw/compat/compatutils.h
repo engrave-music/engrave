@@ -33,8 +33,6 @@ struct MasterScore;
 namespace mu::engraving::compat {
 struct CompatUtils {
     static void do_compatibility_conversions(MasterScore *master_score);
-    static ArticulationAnchor translate_to_new_articulation_anchor(int anchor);
-    static double convert_chord_ext_mod_units(double val);
     static const muse::FlatMap<Sid, Sid> align_vals_to_convert;
     static void set_position_styles_from_align(MStyle *style, loia::Vec<Sid> ignore_sids = {});
     static void set_text_line_text_position_from_align(TextLineBase *tl);

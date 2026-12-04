@@ -22,8 +22,6 @@
     "engraving/styles/legacy-style-defaults-v3.mss": "src/engraving/data/styles/legacy-style-defaults-v3.mss",
     "engraving/styles/legacy-style-defaults-v302.mss": "src/engraving/data/styles/legacy-style-defaults-v302.mss",
     "engraving/styles/legacy-style-defaults-v450.mss": "src/engraving/data/styles/legacy-style-defaults-v450.mss",
-    "engraving/styles/migration-306-style-Edwin.mss": "src/engraving/data/styles/migration-306-style-Edwin.mss",
-    "engraving/styles/migration-306-style-Leland.mss": "src/engraving/data/styles/migration-306-style-Leland.mss",
     "engraving/styles/stdchords.xml": "src/engraving/data/chords/stdchords.xml",
     "fonts/FreeSans.ttf": "fonts/FreeSans.ttf",
     "fonts/FreeSerif.ttf": "fonts/FreeSerif.ttf",

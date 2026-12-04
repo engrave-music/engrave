@@ -114,8 +114,6 @@ struct MStyle {
 
 private:
     bool read_properties(XmlReader &);
-    bool read_style_val_compat(XmlReader &);
-    bool read_text_style_val_compat(XmlReader &);
 
     void apply_compat_style_vals(int msc_version);
 

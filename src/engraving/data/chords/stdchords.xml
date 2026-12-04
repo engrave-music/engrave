@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<museScore version="1.11">
+<museScore version="5.00">
 
 <!--
 =====================================================================
@@ -74,8 +74,8 @@
                         :a          accidental
 -->
 
-  <renderRoot>:n m:0:-1 :a m:.5:1</renderRoot>
-  <renderBase>m:-0.2:1 / m:0.2:1 :n :a m:0:-2</renderBase>
+  <renderRoot>:n m:0:-0.13713460108013908 :a m:0.068567300540069542:0.13713460108013908</renderRoot>
+  <renderBass>m:-0.027426920216027814:0.13713460108013908 / m:0.027426920216027814:0.13713460108013908 :n :a m:0:-0.27426920216027817</renderBass>
 
   <chord id="1">
     <name></name>

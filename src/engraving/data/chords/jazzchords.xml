@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<museScore version="1.11">
+<museScore version="5.00">
 
 <!--
 =====================================================================
@@ -79,7 +79,7 @@
 -->
 
   <renderRoot>:n :a</renderRoot>
-  <renderBase>/ m:0:1 :n :a m:0:-1</renderBase>
+  <renderBass>/ m:0:0.13713460108013908 :n :a m:0:-0.13713460108013908</renderBass>
 
   <chord id="1">
     <name></name>

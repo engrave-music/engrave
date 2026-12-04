@@ -5,7 +5,6 @@
     <Division>480</Division>
     <Style>
       <frameSystemDistance>21</frameSystemDistance>
-      <tiePlacementChord>inside</tiePlacementChord>
       <defaultFramePadding>0</defaultFramePadding>
       <defaultFrameWidth>0</defaultFrameWidth>
       <titleFontFace>Arial</titleFontFace>
@@ -334,7 +333,6 @@
       <Style>
         <frameSystemDistance>21</frameSystemDistance>
         <createMultiMeasureRests>1</createMultiMeasureRests>
-        <tiePlacementChord>inside</tiePlacementChord>
         <defaultFramePadding>0</defaultFramePadding>
         <defaultFrameWidth>0</defaultFrameWidth>
         <titleFontFace>Arial</titleFontFace>
@@ -549,7 +547,6 @@
       <Style>
         <frameSystemDistance>21</frameSystemDistance>
         <createMultiMeasureRests>1</createMultiMeasureRests>
-        <tiePlacementChord>inside</tiePlacementChord>
         <defaultFramePadding>0</defaultFramePadding>
         <defaultFrameWidth>0</defaultFrameWidth>
         <titleFontFace>Arial</titleFontFace>

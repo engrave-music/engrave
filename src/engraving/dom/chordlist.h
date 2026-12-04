@@ -327,7 +327,7 @@ struct ChordToken {
     ChordTokenClass token_class;
     loia::Vec<loia::String> names;
     loia::Vec<RenderActionPtr> render_list;
-    void read(XmlReader &, int msc_version);
+    void read(XmlReader &);
     void write(XmlWriter &) const;
 
     bool is_valid() const { return !names.empty(); }
@@ -437,7 +437,7 @@ struct ChordDescription {
     loia::String quality() const { return quality_; }
 
     void complete(ParsedChord *pc, const ChordList *);
-    void read(XmlReader &, int msc_version);
+    void read(XmlReader &);
     void write(XmlWriter &) const;
 
 private:
@@ -555,7 +555,7 @@ private:
 
     friend struct compat::ReadChordListHook;
 
-    void read(XmlReader &xml, int msc_version);
+    void read(XmlReader &xml);
     void write(XmlWriter &xml) const;
 
     struct Plan470;

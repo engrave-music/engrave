@@ -40,7 +40,7 @@ void ReadChordListHook::read(XmlReader &e) {
     }
 
     score_->chord_list()->clear();
-    score_->chord_list()->read(e, score_->msc_version());
+    score_->chord_list()->read(e);
     score_->chord_list()->set_custom_chord_list(true);
 
     chord_list_tag_ = true;

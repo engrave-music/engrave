@@ -26,8 +26,8 @@
     <spreadCurlyBracket>1.1</spreadCurlyBracket>
     <minSystemSpread>8.5</minSystemSpread>
     <maxSystemSpread>32</maxSystemSpread>
-    <minSpreadSpread>3.5</minSpreadSpread>
-    <maxSpreadSpread>20</maxSpreadSpread>
+    <minStaffSpread>3.5</minStaffSpread>
+    <maxStaffSpread>20</maxStaffSpread>
     <maxAkkoladeDistance>6.5</maxAkkoladeDistance>
     <maxPageFillSpread>6</maxPageFillSpread>
     <lyricsPlacement>1</lyricsPlacement>
@@ -107,7 +107,6 @@
     <keysigLeftMargin>0.5</keysigLeftMargin>
     <ambitusMargin>0.5</ambitusMargin>
     <timesigLeftMargin>0.63</timesigLeftMargin>
-    <timesigScale w="1" h="1"/>
     <midClefKeyRightMargin>1</midClefKeyRightMargin>
     <clefKeyRightMargin>0.8</clefKeyRightMargin>
     <clefKeyDistance>0.75</clefKeyDistance>
@@ -147,7 +146,7 @@
     <keysigAccidentalDistance>0.3</keysigAccidentalDistance>
     <keysigNaturalDistance>0.4</keysigNaturalDistance>
     <beamWidth>0.5</beamWidth>
-    <beamDistance>0.5</beamDistance>
+    <useWideBeams>0</useWideBeams>
     <beamMinLen>1.1</beamMinLen>
     <beamNoSlope>0</beamNoSlope>
     <dotMag>1</dotMag>
@@ -166,11 +165,11 @@
     <hairpinPlacement>1</hairpinPlacement>
     <hairpinPosAbove x="0" y="-1.75"/>
     <hairpinPosBelow x="0" y="1.75"/>
-    <hairpinLinePosAbove x="0" y="-1.0"/>
-    <hairpinLinePosBelow x="0" y="2.0"/>
+    <hairpinLinePosAbove x="0" y="-1"/>
+    <hairpinLinePosBelow x="0" y="2"/>
     <hairpinHeight>1.15</hairpinHeight>
     <hairpinContHeight>0.5</hairpinContHeight>
-    <hairpinWidth>0.12</hairpinWidth>
+    <hairpinLineWidth>0.12</hairpinLineWidth>
     <hairpinFontFace>Edwin</hairpinFontFace>
     <hairpinFontSize>10</hairpinFontSize>
     <hairpinLineSpacing>1</hairpinLineSpacing>
@@ -184,19 +183,18 @@
     <hairpinFrameRound>0</hairpinFrameRound>
     <hairpinFrameFgColor r="0" g="0" b="0" a="255"/>
     <hairpinFrameBgColor r="255" g="255" b="255" a="0"/>
-    <hairpinText></hairpinText>
+    <hairpinText/>
     <hairpinCrescText>cresc.</hairpinCrescText>
     <hairpinDecrescText>dim.</hairpinDecrescText>
     <hairpinCrescContText>(cresc.)</hairpinCrescContText>
     <hairpinDecrescContText>(dim.)</hairpinDecrescContText>
-    <hairpinLineStyle>1</hairpinLineStyle>
-    <hairpinLineLineStyle>6</hairpinLineLineStyle>
+    <hairpinLineStyle>solid</hairpinLineStyle>
+    <hairpinLineLineStyle>dashed</hairpinLineLineStyle>
     <pedalPlacement>1</pedalPlacement>
     <pedalPosAbove x="0" y="-1"/>
     <pedalPosBelow x="0" y="2.5"/>
     <pedalLineWidth>0.11</pedalLineWidth>
-    <pedalListStyle>1</pedalListStyle>
-    <pedalBeginTextOffset x="0" y="0.15"/>
+    <pedalLineStyle>solid</pedalLineStyle>
     <pedalHookHeight>1.2</pedalHookHeight>
     <pedalFontFace>Edwin</pedalFontFace>
     <pedalFontSize>10</pedalFontSize>
@@ -228,8 +226,8 @@
     <harmonyVoiceLiteral>1</harmonyVoiceLiteral>
     <harmonyVoicing>0</harmonyVoicing>
     <harmonyDuration>0</harmonyDuration>
-    <chordSymbolPosAbove x="0" y="-2.5"/>
-    <chordSymbolPosBelow x="0" y="3.5"/>
+    <chordSymbolAPosAbove x="0" y="-2.5"/>
+    <chordSymbolAPosBelow x="0" y="3.5"/>
     <chordSymbolBPosAbove x="0" y="-5"/>
     <chordSymbolBPosBelow x="0" y="3.5"/>
     <romanNumeralPosAbove x="0" y="-2.5"/>
@@ -304,6 +302,7 @@
     <fretOrientation>0</fretOrientation>
     <maxFretShiftAbove>0</maxFretShiftAbove>
     <maxFretShiftBelow>0</maxFretShiftBelow>
+    <barreLineWidth>0.85</barreLineWidth>
     <showPageNumber>1</showPageNumber>
     <showPageNumberOne>0</showPageNumberOne>
     <pageNumberOddEven>1</pageNumberOddEven>
@@ -311,7 +310,7 @@
     <showMeasureNumberOne>0</showMeasureNumberOne>
     <measureNumberInterval>5</measureNumberInterval>
     <measureNumberSystem>1</measureNumberSystem>
-    <measureNumberAllStaffs>0</measureNumberAllStaffs>
+    <measureNumberPlacementMode>above-system</measureNumberPlacementMode>
     <smallNoteMag>0.7</smallNoteMag>
     <graceNoteMag>0.7</graceNoteMag>
     <smallStaffMag>0.7</smallStaffMag>
@@ -322,12 +321,8 @@
     <genCourtesyKeysig>1</genCourtesyKeysig>
     <genCourtesyClef>1</genCourtesyClef>
     <swingRatio>60</swingRatio>
-    <swingUnit></swingUnit>
-    <useStandardNoteNames>1</useStandardNoteNames>
-    <useGermanNoteNames>0</useGermanNoteNames>
-    <useFullGermanNoteNames>0</useFullGermanNoteNames>
-    <useSolfeggioNoteNames>0</useSolfeggioNoteNames>
-    <useFrenchNoteNames>0</useFrenchNoteNames>
+    <swingUnit/>
+    <chordSymbolSpelling>standard</chordSymbolSpelling>
     <automaticCapitalization>1</automaticCapitalization>
     <lowerCaseMinorChords>0</lowerCaseMinorChords>
     <lowerCaseBassNotes>0</lowerCaseBassNotes>
@@ -362,12 +357,12 @@
     <tenutoGateTime>100</tenutoGateTime>
     <staccatoGateTime>50</staccatoGateTime>
     <slurGateTime>100</slurGateTime>
-    <ArpeggioNoteDistance>0.4</ArpeggioNoteDistance>
-    <ArpeggioAccidentalDistance>0.3</ArpeggioAccidentalDistance>
-    <ArpeggioAccidentalDistanceMin>0.33</ArpeggioAccidentalDistanceMin>
-    <ArpeggioLineWidth>0.18</ArpeggioLineWidth>
-    <ArpeggioHookLen>0.8</ArpeggioHookLen>
-    <ArpeggioHiddenInStdIfTab>0</ArpeggioHiddenInStdIfTab>
+    <arpeggioNoteDistance>0.4</arpeggioNoteDistance>
+    <arpeggioAccidentalDistance>0.3</arpeggioAccidentalDistance>
+    <arpeggioAccidentalDistanceMin>0.33</arpeggioAccidentalDistanceMin>
+    <arpeggioLineWidth>0.18</arpeggioLineWidth>
+    <arpeggioHookLen>0.8</arpeggioHookLen>
+    <arpeggioHiddenInStdIfTab>0</arpeggioHiddenInStdIfTab>
     <slurEndWidth>0.05</slurEndWidth>
     <slurMidWidth>0.21</slurMidWidth>
     <slurDottedWidth>0.1</slurDottedWidth>
@@ -380,24 +375,24 @@
     <headerFirstPage>0</headerFirstPage>
     <headerOddEven>1</headerOddEven>
     <evenHeaderL>$p</evenHeaderL>
-    <evenHeaderC></evenHeaderC>
-    <evenHeaderR></evenHeaderR>
-    <oddHeaderL></oddHeaderL>
-    <oddHeaderC></oddHeaderC>
+    <evenHeaderC/>
+    <evenHeaderR/>
+    <oddHeaderL/>
+    <oddHeaderC/>
     <oddHeaderR>$p</oddHeaderR>
     <showFooter>1</showFooter>
     <footerFirstPage>1</footerFirstPage>
     <footerOddEven>1</footerOddEven>
-    <evenFooterL></evenFooterL>
+    <evenFooterL/>
     <evenFooterC>$C</evenFooterC>
-    <evenFooterR></evenFooterR>
-    <oddFooterL></oddFooterL>
+    <evenFooterR/>
+    <oddFooterL/>
     <oddFooterC>$C</oddFooterC>
-    <oddFooterR></oddFooterR>
+    <oddFooterR/>
     <voltaPosAbove x="0" y="-3"/>
     <voltaHook>2.2</voltaHook>
     <voltaLineWidth>0.11</voltaLineWidth>
-    <voltaLineStyle>1</voltaLineStyle>
+    <voltaLineStyle>solid</voltaLineStyle>
     <voltaFontFace>Edwin</voltaFontFace>
     <voltaFontSize>11</voltaFontSize>
     <voltaLineSpacing>1</voltaLineSpacing>
@@ -447,7 +442,7 @@
     <ottavaHookAbove>1</ottavaHookAbove>
     <ottavaHookBelow>1</ottavaHookBelow>
     <ottavaLineWidth>0.11</ottavaLineWidth>
-    <ottavaLineStyle>2</ottavaLineStyle>
+    <ottavaLineStyle>dashed</ottavaLineStyle>
     <ottavaNumbersOnly>1</ottavaNumbersOnly>
     <ottavaFontFace>Edwin</ottavaFontFace>
     <ottavaFontSize>10</ottavaFontSize>
@@ -455,7 +450,6 @@
     <ottavaFontSpatiumDependent>1</ottavaFontSpatiumDependent>
     <ottavaFontStyle>0</ottavaFontStyle>
     <ottavaColor r="0" g="0" b="0" a="255"/>
-    <ottavaTextAlign>left,center</ottavaTextAlign>
     <ottavaFrameType>0</ottavaFrameType>
     <ottavaFramePadding>0.2</ottavaFramePadding>
     <ottavaFrameWidth>0.1</ottavaFrameWidth>
@@ -467,18 +461,18 @@
     <tremoloBoxHeight>0.65</tremoloBoxHeight>
     <tremoloLineWidth>0.5</tremoloLineWidth>
     <tremoloDistance>0.8</tremoloDistance>
-    <tremoloStrokeStyle>0</tremoloStrokeStyle>
+    <tremoloStyle>0</tremoloStyle>
     <tremoloStrokeLengthMultiplier>0.62</tremoloStrokeLengthMultiplier>
     <linearStretch>1.5</linearStretch>
     <crossMeasureValues>0</crossMeasureValues>
     <keySigNaturals>0</keySigNaturals>
     <tupletMaxSlope>0.5</tupletMaxSlope>
-    <tupletOufOfStaff>1</tupletOufOfStaff>
+    <tupletOutOfStaff>1</tupletOutOfStaff>
     <tupletVHeadDistance>0.5</tupletVHeadDistance>
     <tupletVStemDistance>0.5</tupletVStemDistance>
     <tupletStemLeftDistance>0.5</tupletStemLeftDistance>
     <tupletStemRightDistance>0.5</tupletStemRightDistance>
-    <tupletNoteLeftDistance>0.0</tupletNoteLeftDistance>
+    <tupletNoteLeftDistance>0</tupletNoteLeftDistance>
     <tupletNoteRightDistance>0</tupletNoteRightDistance>
     <tupletBracketWidth>0.1</tupletBracketWidth>
     <tupletDirection>0</tupletDirection>
@@ -499,15 +493,14 @@
     <tupletFrameRound>0</tupletFrameRound>
     <tupletFrameFgColor r="0" g="0" b="0" a="255"/>
     <tupletFrameBgColor r="255" g="255" b="255" a="0"/>
-    <barreLineWidth>0.85</barreLineWidth>
     <scaleBarlines>0</scaleBarlines>
     <barGraceDistance>1</barGraceDistance>
     <minVerticalDistance>0.5</minVerticalDistance>
     <ornamentStyle>0</ornamentStyle>
     <autoplaceHairpinDynamicsDistance>0.5</autoplaceHairpinDynamicsDistance>
     <dynamicsPlacement>1</dynamicsPlacement>
-    <dynamicsPosAbove x="0" y="-1.0"/>
-    <dynamicsPosBelow x="0" y="2.0"/>
+    <dynamicsPosAbove x="0" y="-1"/>
+    <dynamicsPosBelow x="0" y="2"/>
     <dynamicsMinDistance>0.5</dynamicsMinDistance>
     <textLinePlacement>0</textLinePlacement>
     <textLinePosAbove x="0" y="-1"/>
@@ -533,7 +526,6 @@
     <defaultFontFace>Edwin</defaultFontFace>
     <defaultFontSize>10</defaultFontSize>
     <defaultLineSpacing>1</defaultLineSpacing>
-    <defaultFontSpatiumDependent>1</defaultFontSpatiumDependent>
     <defaultFontStyle>0</defaultFontStyle>
     <defaultColor r="0" g="0" b="0" a="255"/>
     <defaultAlign>left,top</defaultAlign>
@@ -546,7 +538,7 @@
     <defaultOffset x="0" y="0"/>
     <defaultOffsetType>1</defaultOffsetType>
     <defaultSystemFlag>0</defaultSystemFlag>
-    <defaultText></defaultText>
+    <defaultText/>
     <titleFontFace>Edwin</titleFontFace>
     <titleFontSize>22</titleFontSize>
     <titleLineSpacing>1</titleLineSpacing>
@@ -772,7 +764,8 @@
     <measureNumberFontSpatiumDependent>0</measureNumberFontSpatiumDependent>
     <measureNumberFontStyle>2</measureNumberFontStyle>
     <measureNumberColor r="0" g="0" b="0" a="255"/>
-    <measureNumberOffset x="0" y="-2"/>
+    <measureNumberPosAbove x="0" y="-2"/>
+    <measureNumberPosBelow x="0" y="2"/>
     <measureNumberOffsetType>1</measureNumberOffsetType>
     <measureNumberVPlacement>0</measureNumberVPlacement>
     <measureNumberHPlacement>left</measureNumberHPlacement>
@@ -790,8 +783,6 @@
     <mmRestRangeFontSpatiumDependent>0</mmRestRangeFontSpatiumDependent>
     <mmRestRangeFontStyle>2</mmRestRangeFontStyle>
     <mmRestRangeColor r="0" g="0" b="0" a="255"/>
-    <measureNumberPosAbove x="0" y="-2"/>
-    <measureNumberPosBelow x="0" y="2"/>
     <mmRestRangeOffsetType>1</mmRestRangeOffsetType>
     <mmRestRangeVPlacement>1</mmRestRangeVPlacement>
     <mmRestRangeHPlacement>center</mmRestRangeHPlacement>
@@ -816,42 +807,41 @@
     <translatorFrameRound>0</translatorFrameRound>
     <translatorFrameFgColor r="0" g="0" b="0" a="255"/>
     <translatorFrameBgColor r="255" g="255" b="255" a="0"/>
-    <systemFontFace>Edwin</systemFontFace>
-    <systemFontSize>10</systemFontSize>
+    <systemTextFontFace>Edwin</systemTextFontFace>
+    <systemTextFontSize>10</systemTextFontSize>
     <systemTextLineSpacing>1</systemTextLineSpacing>
-    <systemFontSpatiumDependent>1</systemFontSpatiumDependent>
-    <systemFontStyle>0</systemFontStyle>
+    <systemTextFontSpatiumDependent>1</systemTextFontSpatiumDependent>
+    <systemTextFontStyle>0</systemTextFontStyle>
     <systemTextColor r="0" g="0" b="0" a="255"/>
-    <systemAlign>left,baseline</systemAlign>
-    <systemOffsetType>1</systemOffsetType>
-    <systemPlacement>0</systemPlacement>
-    <systemPosAbove x="0" y="-2"/>
-    <systemPosBelow x="0" y="3.5"/>
-    <systemMinDistance>0.5</systemMinDistance>
-    <systemFrameType>0</systemFrameType>
-    <systemFramePadding>0.2</systemFramePadding>
-    <systemFrameWidth>0.1</systemFrameWidth>
-    <systemFrameRound>0</systemFrameRound>
-    <systemFrameFgColor r="0" g="0" b="0" a="255"/>
-    <systemFrameBgColor r="255" g="255" b="255" a="0"/>
-    <staffFontFace>Edwin</staffFontFace>
-    <staffFontSize>10</staffFontSize>
+    <systemTextAlign>left,baseline</systemTextAlign>
+    <systemTextOffsetType>1</systemTextOffsetType>
+    <systemTextPlacement>0</systemTextPlacement>
+    <systemTextPosAbove x="0" y="-2"/>
+    <systemTextPosBelow x="0" y="3.5"/>
+    <systemTextMinDistance>0.5</systemTextMinDistance>
+    <systemTextFrameType>0</systemTextFrameType>
+    <systemTextFramePadding>0.2</systemTextFramePadding>
+    <systemTextFrameWidth>0.1</systemTextFrameWidth>
+    <systemTextFrameRound>0</systemTextFrameRound>
+    <systemTextFrameFgColor r="0" g="0" b="0" a="255"/>
+    <systemTextFrameBgColor r="255" g="255" b="255" a="0"/>
+    <staffTextFontFace>Edwin</staffTextFontFace>
+    <staffTextFontSize>10</staffTextFontSize>
     <staffTextLineSpacing>1</staffTextLineSpacing>
-    <staffFontSpatiumDependent>1</staffFontSpatiumDependent>
-    <staffFontStyle>0</staffFontStyle>
+    <staffTextFontSpatiumDependent>1</staffTextFontSpatiumDependent>
+    <staffTextFontStyle>0</staffTextFontStyle>
     <staffTextColor r="0" g="0" b="0" a="255"/>
-    <staffAlign>left,baseline</staffAlign>
-    <systemOffsetType>1</systemOffsetType>
-    <staffPlacement>0</staffPlacement>
-    <staffPosAbove x="0" y="-1"/>
-    <staffPosBelow x="0" y="2.5"/>
-    <staffMinDistance>0.5</staffMinDistance>
-    <staffFrameType>0</staffFrameType>
-    <staffFramePadding>0.2</staffFramePadding>
-    <staffFrameWidth>0.1</staffFrameWidth>
-    <staffFrameRound>0</staffFrameRound>
-    <staffFrameFgColor r="0" g="0" b="0" a="255"/>
-    <staffFrameBgColor r="255" g="255" b="255" a="0"/>
+    <staffTextAlign>left,baseline</staffTextAlign>
+    <staffTextPlacement>0</staffTextPlacement>
+    <staffTextPosAbove x="0" y="-1"/>
+    <staffTextPosBelow x="0" y="2.5"/>
+    <staffTextMinDistance>0.5</staffTextMinDistance>
+    <staffTextFrameType>0</staffTextFrameType>
+    <staffTextFramePadding>0.2</staffTextFramePadding>
+    <staffTextFrameWidth>0.1</staffTextFrameWidth>
+    <staffTextFrameRound>0</staffTextFrameRound>
+    <staffTextFrameFgColor r="0" g="0" b="0" a="255"/>
+    <staffTextFrameBgColor r="255" g="255" b="255" a="0"/>
     <rehearsalMarkFontFace>Edwin</rehearsalMarkFontFace>
     <rehearsalMarkFontSize>14</rehearsalMarkFontSize>
     <rehearsalMarkLineSpacing>1</rehearsalMarkLineSpacing>
@@ -1027,7 +1017,7 @@
     <figuredBassFontSpatiumDependent>1</figuredBassFontSpatiumDependent>
     <figuredBassFontStyle>0</figuredBassFontStyle>
     <figuredBassColor r="0" g="0" b="0" a="255"/>
-    <user1Name></user1Name>
+    <user1Name/>
     <user1FontFace>Edwin</user1FontFace>
     <user1FontSize>10</user1FontSize>
     <user1LineSpacing>1</user1LineSpacing>
@@ -1043,7 +1033,7 @@
     <user1FrameRound>0</user1FrameRound>
     <user1FrameFgColor r="0" g="0" b="0" a="255"/>
     <user1FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user2Name></user2Name>
+    <user2Name/>
     <user2FontFace>Edwin</user2FontFace>
     <user2FontSize>10</user2FontSize>
     <user2LineSpacing>1</user2LineSpacing>
@@ -1059,7 +1049,7 @@
     <user2FrameRound>0</user2FrameRound>
     <user2FrameFgColor r="0" g="0" b="0" a="255"/>
     <user2FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user3Name></user3Name>
+    <user3Name/>
     <user3FontFace>Edwin</user3FontFace>
     <user3FontSize>10</user3FontSize>
     <user3LineSpacing>1</user3LineSpacing>
@@ -1075,7 +1065,7 @@
     <user3FrameRound>0</user3FrameRound>
     <user3FrameFgColor r="0" g="0" b="0" a="255"/>
     <user3FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user4Name></user4Name>
+    <user4Name/>
     <user4FontFace>Edwin</user4FontFace>
     <user4FontSize>10</user4FontSize>
     <user4LineSpacing>1</user4LineSpacing>
@@ -1091,7 +1081,7 @@
     <user4FrameRound>0</user4FrameRound>
     <user4FrameFgColor r="0" g="0" b="0" a="255"/>
     <user4FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user5Name></user5Name>
+    <user5Name/>
     <user5FontFace>Edwin</user5FontFace>
     <user5FontSize>10</user5FontSize>
     <user5LineSpacing>1</user5LineSpacing>
@@ -1107,7 +1097,7 @@
     <user5FrameRound>0</user5FrameRound>
     <user5FrameFgColor r="0" g="0" b="0" a="255"/>
     <user5FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user6Name></user6Name>
+    <user6Name/>
     <user6FontFace>Edwin</user6FontFace>
     <user6FontSize>10</user6FontSize>
     <user6LineSpacing>1</user6LineSpacing>
@@ -1123,7 +1113,7 @@
     <user6FrameRound>0</user6FrameRound>
     <user6FrameFgColor r="0" g="0" b="0" a="255"/>
     <user6FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user7Name></user7Name>
+    <user7Name/>
     <user7FontFace>Edwin</user7FontFace>
     <user7FontSize>10</user7FontSize>
     <user7LineSpacing>1</user7LineSpacing>
@@ -1139,7 +1129,7 @@
     <user7FrameRound>0</user7FrameRound>
     <user7FrameFgColor r="0" g="0" b="0" a="255"/>
     <user7FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user8Name></user8Name>
+    <user8Name/>
     <user8FontFace>Edwin</user8FontFace>
     <user8FontSize>10</user8FontSize>
     <user8LineSpacing>1</user8LineSpacing>
@@ -1155,7 +1145,7 @@
     <user8FrameRound>0</user8FrameRound>
     <user8FrameFgColor r="0" g="0" b="0" a="255"/>
     <user8FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user9Name></user9Name>
+    <user9Name/>
     <user9FontFace>Edwin</user9FontFace>
     <user9FontSize>10</user9FontSize>
     <user9LineSpacing>1</user9LineSpacing>
@@ -1171,7 +1161,7 @@
     <user9FrameRound>0</user9FrameRound>
     <user9FrameFgColor r="0" g="0" b="0" a="255"/>
     <user9FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user10Name></user10Name>
+    <user10Name/>
     <user10FontFace>Edwin</user10FontFace>
     <user10FontSize>10</user10FontSize>
     <user10LineSpacing>1</user10LineSpacing>
@@ -1187,7 +1177,7 @@
     <user10FrameRound>0</user10FrameRound>
     <user10FrameFgColor r="0" g="0" b="0" a="255"/>
     <user10FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user11Name></user11Name>
+    <user11Name/>
     <user11FontFace>Edwin</user11FontFace>
     <user11FontSize>10</user11FontSize>
     <user11LineSpacing>1</user11LineSpacing>
@@ -1203,7 +1193,7 @@
     <user11FrameRound>0</user11FrameRound>
     <user11FrameFgColor r="0" g="0" b="0" a="255"/>
     <user11FrameBgColor r="255" g="255" b="255" a="0"/>
-    <user12Name></user12Name>
+    <user12Name/>
     <user12FontFace>Edwin</user12FontFace>
     <user12FontSize>10</user12FontSize>
     <user12LineSpacing>1</user12LineSpacing>
@@ -1231,8 +1221,7 @@
     <letRingPosAbove x="0" y="0"/>
     <letRingPosBelow x="0" y="0"/>
     <letRingLineWidth>0.11</letRingLineWidth>
-    <letRingLineStyle>2</letRingLineStyle>
-    <letRingBeginTextOffset x="0" y="0.15"/>
+    <letRingLineStyle>dashed</letRingLineStyle>
     <letRingText>let ring</letRingText>
     <letRingFrameType>0</letRingFrameType>
     <letRingFramePadding>0.2</letRingFramePadding>
@@ -1253,8 +1242,7 @@
     <palmMutePosAbove x="0" y="0"/>
     <palmMutePosBelow x="0" y="0"/>
     <palmMuteLineWidth>0.11</palmMuteLineWidth>
-    <palmMuteLineStyle>2</palmMuteLineStyle>
-    <palmMuteBeginTextOffset x="0" y="0.15"/>
+    <palmMuteLineStyle>dashed</palmMuteLineStyle>
     <palmMuteText>P.M.</palmMuteText>
     <palmMuteFrameType>0</palmMuteFrameType>
     <palmMuteFramePadding>0.2</palmMuteFramePadding>
@@ -1284,6 +1272,6 @@
     <tupletMinDistance>0.5</tupletMinDistance>
     <autoplaceEnabled>1</autoplaceEnabled>
     <defaultsVersion>400</defaultsVersion>
-    <Spatium>0.85</Spatium>
-    </Style>
-  </museScore>
+    <spatium>0.85</spatium>
+  </Style>
+</museScore>

@@ -36,8 +36,6 @@
 #include "dom/staffstate.h"
 #include "dom/tempotext.h"
 #include "dom/textlinebase.h"
-#include "draw/fontmetrics.h"
-#include "draw/types/font.h"
 #include "editing/editchord.h"
 #include "global/containers.h"
 #include "style/defaultstyle.h"
@@ -121,32 +119,6 @@ void CompatUtils::do_compatibility_conversions(MasterScore *master_score) {
     if (master_score->msc_version() < 500) {
         remove_mm_rest_elements(master_score);
     }
-}
-
-ArticulationAnchor CompatUtils::translate_to_new_articulation_anchor(int anchor) {
-    switch (anchor) {
-        case 0: // ArticulationAnchor::TOP_STAFF
-        case 3: // ArticulationAnchor::TOP_CHORD
-            return ArticulationAnchor::TOP;
-        case 1: // ArticulationAnchor::BOTTOM_STAFF
-        case 4: // ArticulationAnchor::BOTTOM_CHORD
-            return ArticulationAnchor::BOTTOM;
-        case 2: // ArticulationAnchor::CHORD
-        default: return ArticulationAnchor::AUTO;
-    }
-}
-
-double CompatUtils::convert_chord_ext_mod_units(double val) {
-    // Pre 4.6 this value was in 1/5 of a spatium
-    // After 4.6 this is in % of root cap height
-    // The best we can do for conversion of old files is to assume a default spatium of 1.75mm and a default font size of 10pt
-    // The height value is calculated from Edwin at 10pt using FontMetrics::capHeight
-    const double default_spatium = StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
-    muse::draw::Font f("Edwin", muse::draw::Font::Type::TEXT);
-    f.set_point_size_f(10);
-    const double default_font_cap_height = muse::draw::FontMetrics::cap_height(f); // 121
-
-    return ((val / 5) * default_spatium) / default_font_cap_height;
 }
 
 Sid CompatUtils::position_style_from_align(Sid align) {

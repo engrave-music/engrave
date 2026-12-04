@@ -43,7 +43,6 @@
 #include "masterscore.h"
 #include "mscore.h"
 #include "pitchspelling.h"
-#include "rw/compat/compatutils.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
 #include "score.h"
@@ -395,7 +394,7 @@ void HChord::add(const loia::Vec<HDegree> &degree_list) {
 //   readRenderList
 //---------------------------------------------------------
 
-static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &render_list, int msc_version) {
+static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &render_list) {
     render_list.clear();
     loia::Vec<loia::StrView> sl = muse::text_ops::split(val, ' ', true);
     for (const loia::StrView s : sl) {
@@ -405,11 +404,6 @@ static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &rend
                 // m:x:y
                 double movex = muse::text_ops::to_double(ssl[1]);
                 double movey = muse::text_ops::to_double(ssl[2]);
-
-                if (msc_version < 460) {
-                    movex = compat::CompatUtils::convert_chord_ext_mod_units(movex);
-                    movey = compat::CompatUtils::convert_chord_ext_mod_units(movey);
-                }
 
                 render_list.emplace_back(new RenderActionMove(movex, movey));
             }
@@ -527,7 +521,7 @@ static void write_render_list(XmlWriter &xml, const loia::Vec<RenderActionPtr> &
 //  read
 //---------------------------------------------------------
 
-void ChordToken::read(XmlReader &e, int msc_version) {
+void ChordToken::read(XmlReader &e) {
     loia::String c = e.attribute("class");
     if (c == "quality") {
         token_class = ChordTokenClass::QUALITY;
@@ -547,7 +541,7 @@ void ChordToken::read(XmlReader &e, int msc_version) {
         if (tag == "name") {
             names.push_back(e.read_text());
         } else if (tag == "render") {
-            read_render_list(e.read_text(), render_list, msc_version);
+            read_render_list(e.read_text(), render_list);
         }
     }
 }
@@ -2032,7 +2026,7 @@ void ChordDescription::complete(ParsedChord *pc, const ChordList *cl) {
 //   read
 //---------------------------------------------------------
 
-void ChordDescription::read(XmlReader &e, int msc_version) {
+void ChordDescription::read(XmlReader &e) {
     int ni = 0;
     id = muse::text_ops::to_int(e.attribute("id"));
     while (e.read_next_start_element()) {
@@ -2048,7 +2042,7 @@ void ChordDescription::read(XmlReader &e, int msc_version) {
         } else if (tag == "voicing") {
             chord = HChord(e.read_text());
         } else if (tag == "render") {
-            read_render_list(e.read_text(), render_list, msc_version);
+            read_render_list(e.read_text(), render_list);
             render_list_generated = false;
         } else {
             e.unknown();
@@ -2108,7 +2102,7 @@ void ChordList::configure_auto_adjust(double emag, double eadjust, double mmag, 
 //   read
 //---------------------------------------------------------
 
-void ChordList::read(XmlReader &e, int msc_version) {
+void ChordList::read(XmlReader &e) {
     int font_idx = static_cast<int>(fonts.size());
     auto_adjust_ = false;
     while (e.read_next_start_element()) {
@@ -2135,9 +2129,6 @@ void ChordList::read(XmlReader &e, int msc_version) {
                     if (!code.empty()) {
                         bool ok = true;
                         char32_t val = muse::text_ops::to_u_int(code, &ok, 0);
-                        if (!ok && msc_version >= 400 && msc_version < 440) {
-                            val = muse::text_ops::to_u_int(code, &ok, 16);
-                        }
                         if (!ok) {
                             cs.code = 0;
                             cs.value = code;
@@ -2184,7 +2175,7 @@ void ChordList::read(XmlReader &e, int msc_version) {
             auto_adjust_ = e.read_bool();
         } else if (tag == "token") {
             ChordToken t;
-            t.read(e, msc_version);
+            t.read(e);
             chord_token_list.push_back(t);
         } else if (tag == "chord") {
             int id = e.int_attribute("id");
@@ -2202,7 +2193,7 @@ void ChordList::read(XmlReader &e, int msc_version) {
             // record updated id
             id = cd.id;
             // read rest of description
-            cd.read(e, msc_version);
+            cd.read(e);
             // restore updated id
             cd.id = id;
             // throw away previously parsed chords
@@ -2212,13 +2203,13 @@ void ChordList::read(XmlReader &e, int msc_version) {
             // add to list
             emplace(id, loia::make_box<ChordDescription>(loia::move(cd)));
         } else if (tag == "renderRoot") {
-            read_render_list(e.read_text(), render_list_root, msc_version);
+            read_render_list(e.read_text(), render_list_root);
         } else if (tag == "renderFunction") {
-            read_render_list(e.read_text(), render_list_function, msc_version);
-        } else if ((tag == "renderBase" && msc_version < 460) || tag == "renderBass") {
-            read_render_list(e.read_text(), render_list_bass, msc_version);
+            read_render_list(e.read_text(), render_list_function);
+        } else if (tag == "renderBass") {
+            read_render_list(e.read_text(), render_list_bass);
         } else if (tag == "renderBassOffset") {
-            read_render_list(e.read_text(), render_list_bass_offset, msc_version);
+            read_render_list(e.read_text(), render_list_bass_offset);
         } else {
             e.unknown();
         }
@@ -2319,10 +2310,7 @@ bool ChordList::read(IODevice *device) {
 
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            const loia::String version = e.attribute("version");
-            const loia::Vec<loia::StrView> sl = muse::text_ops::split(version, '.');
-            const int msc_version = sl.size() == 2 ? muse::text_ops::to_int(sl[0]) * 100 + muse::text_ops::to_int(sl[1]) : 0;
-            read(e, msc_version);
+            read(e);
             return true;
         }
     }
