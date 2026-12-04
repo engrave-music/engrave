@@ -27,6 +27,8 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
@@ -650,7 +652,7 @@ int MusicXmlParserPass1::octave_shift(const String &id, const staff_idx_t staff,
  */
 
 void MusicXmlParserPass1::skip_log_curr_elem() {
-    logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e_.name().ascii())), &e_);
+    logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e_.name())), &e_);
     e_.skip_current_element();
 }
 
@@ -992,9 +994,9 @@ static bool is_likely_rights_text(const String &text) {
 // Returns the inferred subtitle
 
 static void infer_from_title(String &title, String &inferred_subtitle, String &inferred_credits) {
-    StringList subtitle_lines;
-    StringList credit_lines;
-    StringList title_lines = title.split('\n');
+    loia::Vec<String> subtitle_lines;
+    loia::Vec<String> credit_lines;
+    loia::Vec<String> title_lines = title.split('\n');
     if (title.view().ends_with('\n')) {
         title_lines.pop_back();
     }
@@ -1005,16 +1007,16 @@ static void infer_from_title(String &title, String &inferred_subtitle, String &i
     for (size_t i = nr_of_title_lines; i > 0; --i) {
         String line = title_lines[i - 1];
         if (is_likely_credit_text(line, true)) {
-            credit_lines.insert(0, line);
+            credit_lines.insert(credit_lines.begin(), line);
             title_lines.erase(title_lines.begin() + i - 1);
         } else if (is_likely_subtitle_text(line, true)) {
-            subtitle_lines.insert(0, line);
+            subtitle_lines.insert(subtitle_lines.begin(), line);
             title_lines.erase(title_lines.begin() + i - 1);
         }
     }
-    title = title_lines.join("\n");
-    inferred_subtitle = subtitle_lines.join("\n");
-    inferred_credits = credit_lines.join("\n");
+    title = muse::join_strings(title_lines, loia::StrView("\n"));
+    inferred_subtitle = muse::join_strings(subtitle_lines, loia::StrView("\n"));
+    inferred_credits = muse::join_strings(credit_lines, loia::StrView("\n"));
 }
 
 static void resize_title_box(VBox *vbox) {
@@ -1323,7 +1325,7 @@ Err MusicXmlParserPass1::parse() {
             score_partwise();
         } else {
             logger_->log_error(
-                String("this is not a MusicXML score-partwise file (top-level node '%1')").arg(String::from_ascii(e_.name().ascii())), &e_);
+                String("this is not a MusicXML score-partwise file (top-level node '%1')").arg(String::from_ascii(e_.name())), &e_);
             e_.skip_current_element();
             return Err::FILE_BAD_FORMAT;
         }
@@ -1581,7 +1583,7 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
     while (!in.empty()) {
         // try to find the largest match possible
         int max_match = int(std::min(in.size(), max_string_size));
-        AsciiStringView sym;
+        loia::StrView sym;
         while (max_match > 0) {
             String to_be_matched = in.left(max_match);
             if (muse::contains(map, to_be_matched)) {
@@ -1593,7 +1595,7 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts) {
         if (max_match > 0) {
             // found a match, add sym to res and remove match from string in
             res += "<sym>";
-            res += String::from_ascii(sym.ascii());
+            res += String::from_ascii(sym);
             res += "</sym>";
             in.remove(0, max_match);
         } else {
@@ -1721,7 +1723,7 @@ void MusicXmlParserPass1::credit(CreditWordsList &credits) {
     String justify;
     String halign;
     String valign;
-    StringList crtypes;
+    loia::Vec<String> crtypes;
     String crwords;
     bool has_rights = false;
     while (e_.read_next_start_element()) {
@@ -1753,7 +1755,7 @@ void MusicXmlParserPass1::credit(CreditWordsList &credits) {
     if (!crwords.empty()) {
         // as the meaning of multiple credit-types is undocumented,
         // use credit-type only if exactly one was found
-        String crtype = (crtypes.size() == 1) ? crtypes.at(0) : String();
+        String crtype = (crtypes.size() == 1) ? crtypes[0] : String();
         CreditWords *cw = new CreditWords(page, crtype, defaultx, defaulty, font_size, justify, halign, valign, crwords);
         credits.push_back(cw);
     }
@@ -2976,9 +2978,9 @@ static bool determine_time_sig(MusicXmlLogger *logger, const XmlStreamReader *co
     }
 
     btp = beat_type.to_int();
-    StringList list = beats.split('+');
+    loia::Vec<String> list = beats.split('+');
     for (size_t i = 0; i < list.size(); i++) {
-        bts += list.at(i).to_int();
+        bts += list[i].to_int();
     }
 
     // determine if bts and btp are valid

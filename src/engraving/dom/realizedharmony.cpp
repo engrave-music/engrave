@@ -22,6 +22,8 @@
 
 #include "realizedharmony.h"
 
+#include <loia/vec.h>
+
 #include "chordlist.h"
 #include "global/types/textscan.h"
 #include "harmony.h"
@@ -289,7 +291,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
     const ParsedChord *p = harmony_->parsed_form();
     String quality = p->quality();
     int ext = p->extension().to_int();
-    const StringList &mod_list = p->modifier_list();
+    const loia::Vec<String> &mod_list = p->modifier_list();
 
     int omit = 0;      //omit flags for which notes to omit (for notes that are altered
                        //or specified to be omitted as a modification) so that they

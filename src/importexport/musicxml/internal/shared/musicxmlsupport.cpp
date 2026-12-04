@@ -81,14 +81,14 @@ String error_string_with_location(int64_t byte_offset, const String &error) {
 //---------------------------------------------------------
 
 muse::String check_at_end_element(const muse::XmlStreamReader &e, const muse::String &exp_name) {
-    if (e.is_end_element() && e.name() == exp_name.to_ascii().const_char()) {
+    if (e.is_end_element() && e.name() == exp_name.view()) {
         return String();
     }
 
     String res = muse::mtrc("iex_musicxml", "expected token type and name ‘EndElement %1’, actual ‘%2 %3’")
                      .arg(exp_name)
-                     .arg(muse::String::from_ascii(e.token_string().ascii()))
-                     .arg(muse::String::from_ascii(e.name().ascii()));
+                     .arg(muse::String::from_ascii(e.token_string()))
+                     .arg(muse::String::from_ascii(e.name()));
     return res;
 }
 
@@ -248,7 +248,7 @@ String acc_sym_id2_music_xml_string(const SymId id) {
 //   accSymId2SmuflMusicXmlString
 //---------------------------------------------------------
 
-String acc_sym_id2_smufl_music_xml_string(const SymId id) { return String::from_ascii(SymNames::name_for_sym_id(id).ascii()); }
+String acc_sym_id2_smufl_music_xml_string(const SymId id) { return String::from_ascii(SymNames::name_for_sym_id(id)); }
 
 //---------------------------------------------------------
 //   musicXmlString2accSymId
@@ -615,12 +615,12 @@ String harmony_xml_parens(const engraving::HarmonyInfo *h) {
     return cd ? cd->xml_parens : String();
 }
 
-StringList harmony_xml_degrees(const engraving::HarmonyInfo *h) {
+loia::Vec<String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return StringList();
+        return loia::Vec<String>();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_degrees : StringList();
+    return cd ? cd->xml_degrees : loia::Vec<String>();
 }
 
 const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const muse::String &kind,

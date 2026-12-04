@@ -1795,7 +1795,7 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     }
 
     ldata->sym_id = item->sym_id();
-    String name = String::from_ascii(SymNames::name_for_sym_id(item->sym_id()).ascii());
+    String name = String::from_ascii(SymNames::name_for_sym_id(item->sym_id()));
     if (item->place_above()) {
         if (name.ends_with("Below")) {
             ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + "Above");
@@ -3239,7 +3239,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
         for (const CustDef &cd : item->custom_key_defs()) {
             SymId sym = item->sym_in_key(cd.sym, cd.degree);
             int degree = item->deg_in_key(cd.degree);
-            bool flat = std::string(SymNames::name_for_sym_id(sym).ascii()).find("Flat") != std::string::npos;
+            bool flat = SymNames::name_for_sym_id(sym).contains("Flat");
             int acc_idx = (degree * 2 + 1) % 7; // C D E F ... index to F C G D index
             acc_idx = flat ? 13 - acc_idx : acc_idx;
             int line = lines[acc_idx] + cd.oct_alt * 7;

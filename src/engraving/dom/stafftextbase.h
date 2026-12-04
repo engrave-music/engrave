@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -31,7 +33,7 @@ namespace mu::engraving {
 
 struct ChannelActions {
     int channel = 0;
-    StringList midi_action_names;
+    loia::Vec<String> midi_action_names;
 };
 
 //---------------------------------------------------------

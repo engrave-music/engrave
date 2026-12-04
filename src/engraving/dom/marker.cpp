@@ -66,10 +66,10 @@ void Marker::set_marker_type(MarkerType t) {
     for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
         if (p.type == t) {
             if (empty()) {
-                set_xml_text(String::from_ascii(p.text.ascii()));
+                set_xml_text(String::from_ascii(p.text));
             }
             if (change_label) {
-                set_label(String::from_ascii(p.label.ascii()));
+                set_label(String::from_ascii(p.label));
             }
             TextStyleType ts = p.right_aligned ? TextStyleType::REPEAT_RIGHT : TextStyleType::REPEAT_LEFT;
             if (text_style_type() != ts) {
@@ -111,7 +111,7 @@ PropertyValue Marker::property_default(Pid property_id) const {
         case Pid::LABEL:
             for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
                 if (marker_type_ == p.type) {
-                    return String::from_ascii(p.label.ascii());
+                    return String::from_ascii(p.label);
                 }
             }
             return String();

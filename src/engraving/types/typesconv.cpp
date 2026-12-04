@@ -24,9 +24,14 @@
 #include <algorithm>
 #include <array>
 
+#include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/vec.h>
+
 #include "draw/types/drawtypes.h"
 #include "engraving/dom/guitarbend.h"
 #include "global/flatmap.h"
+#include "global/types/text_ops.h"
 #include "global/types/translatablestring.h"
 #include "log.h"
 #include "symnames.h"
@@ -39,7 +44,7 @@ namespace {
 template <typename T>
 struct XmlItem {
     T type;
-    AsciiStringView xml;
+    loia::StrView xml;
 };
 } // namespace
 
@@ -56,21 +61,21 @@ static const typename C::value_type &find_item_by_type(const C &cont, const T &t
 }
 
 template <typename T, typename C>
-static AsciiStringView find_xml_tag_by_type(const C &cont, const T &v) {
+static loia::StrView find_xml_tag_by_type(const C &cont, const T &v) {
     return find_item_by_type(cont, v).xml;
 }
 
 template <typename T, typename C>
 static T find_type_by_xml_tag(const C &cont, const String &tag, T def) {
-    muse::ByteArray ba = tag.to_ascii();
-    auto it = std::find_if(cont.cbegin(), cont.cend(), [ba](const auto &i) { return i.xml == ba.const_char(); });
+    const loia::StrView sv = tag.view();
+    auto it = std::find_if(cont.cbegin(), cont.cend(), [sv](const auto &i) { return i.xml == sv; });
 
     IF_ASSERT_FAILED(it != cont.cend()) { return def; }
     return it->type;
 }
 
 template <typename T, typename C>
-static T find_type_by_xml_tag(const C &cont, const AsciiStringView &tag, T def, bool silent = false) {
+static T find_type_by_xml_tag(const C &cont, loia::StrView tag, T def, bool silent = false) {
     auto it = std::find_if(cont.cbegin(), cont.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it == cont.cend()) {
@@ -86,16 +91,17 @@ static T find_type_by_xml_tag(const C &cont, const AsciiStringView &tag, T def, 
 
 // ==========================================================
 String TConv::to_xml(const std::vector<int> &v) {
-    StringList sl;
+    loia::Vec<String> sl;
+    sl.reserve(v.size());
     for (int i : v) {
-        sl << String::number(i);
+        sl.push_back(String::number(i));
     }
-    return sl.join(",");
+    return muse::join_strings(sl, ",");
 }
 
 std::vector<int> TConv::from_xml(const String &tag, const std::vector<int> &def) {
     std::vector<int> list;
-    StringList sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
+    loia::Vec<String> sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         bool ok = false;
         int i = s.to_int(&ok);
@@ -140,7 +146,7 @@ namespace {
 template <typename T>
 struct LabeledItem {
     T type;
-    AsciiStringView xml;
+    loia::StrView xml;
     const char *label_context = nullptr;
     const char *label = nullptr;
 };
@@ -306,9 +312,9 @@ static constexpr auto element_types = std::to_array<XmlItem<ElementType>>({
 
 static_assert(::element_types.size() == ::mu::engraving::tot_element_types, "please update ELEMENT_TYPES");
 
-AsciiStringView TConv::to_xml(ElementType v) { return find_xml_tag_by_type<ElementType>(::element_types, v); }
+loia::StrView TConv::to_xml(ElementType v) { return find_xml_tag_by_type<ElementType>(::element_types, v); }
 
-ElementType TConv::from_xml(const AsciiStringView &tag, ElementType def, bool silent) {
+ElementType TConv::from_xml(loia::StrView tag, ElementType def, bool silent) {
     return find_type_by_xml_tag<ElementType>(::element_types, tag, def, silent);
 }
 
@@ -326,31 +332,31 @@ static constexpr auto align_v = std::to_array<XmlItem<AlignV>>({
     {AlignV::BASELINE, "baseline"},
 });
 
-AlignH TConv::from_xml(const AsciiStringView &tag, AlignH def) { return find_type_by_xml_tag<AlignH>(::align_h, tag, def); }
+AlignH TConv::from_xml(loia::StrView tag, AlignH def) { return find_type_by_xml_tag<AlignH>(::align_h, tag, def); }
 
-AlignV TConv::from_xml(const AsciiStringView &tag, AlignV def) { return find_type_by_xml_tag<AlignV>(::align_v, tag, def); }
+AlignV TConv::from_xml(loia::StrView tag, AlignV def) { return find_type_by_xml_tag<AlignV>(::align_v, tag, def); }
 
-String TConv::to_xml(AlignH v) { return String::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v).ascii()); }
+String TConv::to_xml(AlignH v) { return String::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v)); }
 
-String TConv::to_xml(AlignV v) { return String::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v).ascii()); }
+String TConv::to_xml(AlignV v) { return String::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v)); }
 
 String TConv::to_xml(Align v) {
-    StringList sl;
-    sl << to_xml(v.horizontal);
-    sl << to_xml(v.vertical);
-    return sl.join(",");
+    loia::Vec<String> sl;
+    sl.push_back(to_xml(v.horizontal));
+    sl.push_back(to_xml(v.vertical));
+    return muse::join_strings(sl, ",");
 }
 
 Align TConv::from_xml(const String &str, Align def) {
-    StringList sl = str.split(',');
+    loia::Vec<String> sl = str.split(',');
     if (sl.size() != 2) {
         LOGD() << "bad align value: " << str;
         return def;
     }
 
     Align a;
-    a.horizontal = find_type_by_xml_tag<AlignH>(::align_h, sl.at(0), def.horizontal);
-    a.vertical = find_type_by_xml_tag<AlignV>(::align_v, sl.at(1), def.vertical);
+    a.horizontal = find_type_by_xml_tag<AlignH>(::align_h, sl[0], def.horizontal);
+    a.vertical = find_type_by_xml_tag<AlignV>(::align_v, sl[1], def.vertical);
     return a;
 }
 
@@ -375,32 +381,28 @@ static constexpr auto interval_type = std::to_array<XmlItem<IntervalType>>({
 });
 
 String TConv::to_xml(OrnamentInterval interval) {
-    StringList sl;
-    sl << String::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step).ascii());
-    sl << String::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type).ascii());
-    return sl.join(",");
+    loia::Vec<String> sl;
+    sl.push_back(String::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step)));
+    sl.push_back(String::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type)));
+    return muse::join_strings(sl, ",");
 }
 
 OrnamentInterval TConv::from_xml(const String &str, OrnamentInterval def) {
-    StringList sl = str.split(',');
+    loia::Vec<String> sl = str.split(',');
     if (sl.size() != 2) {
         LOGD() << "bad ornament interval value: " << str;
         return def;
     }
 
     OrnamentInterval interval;
-    interval.step = find_type_by_xml_tag<IntervalStep>(::interval_step, sl.at(0), def.step);
-    interval.type = find_type_by_xml_tag<IntervalType>(::interval_type, sl.at(1), def.type);
+    interval.step = find_type_by_xml_tag<IntervalStep>(::interval_step, sl[0], def.step);
+    interval.type = find_type_by_xml_tag<IntervalType>(::interval_type, sl[1], def.type);
     return interval;
 }
 
-IntervalStep TConv::from_xml(const AsciiStringView &tag, IntervalStep def) {
-    return find_type_by_xml_tag<IntervalStep>(::interval_step, tag, def);
-}
+IntervalStep TConv::from_xml(loia::StrView tag, IntervalStep def) { return find_type_by_xml_tag<IntervalStep>(::interval_step, tag, def); }
 
-IntervalType TConv::from_xml(const AsciiStringView &tag, IntervalType def) {
-    return find_type_by_xml_tag<IntervalType>(::interval_type, tag, def);
-}
+IntervalType TConv::from_xml(loia::StrView tag, IntervalType def) { return find_type_by_xml_tag<IntervalType>(::interval_type, tag, def); }
 
 static constexpr auto tie_placement_constant = std::to_array<XmlItem<TiePlacement>>({
     {TiePlacement::AUTO, "auto"},
@@ -408,11 +410,11 @@ static constexpr auto tie_placement_constant = std::to_array<XmlItem<TiePlacemen
     {TiePlacement::OUTSIDE, "outside"},
 });
 
-AsciiStringView TConv::to_xml(TiePlacement input_tie_placement) {
+loia::StrView TConv::to_xml(TiePlacement input_tie_placement) {
     return find_xml_tag_by_type<TiePlacement>(::tie_placement_constant, input_tie_placement);
 }
 
-TiePlacement TConv::from_xml(const AsciiStringView &str, TiePlacement def) {
+TiePlacement TConv::from_xml(loia::StrView str, TiePlacement def) {
     return find_type_by_xml_tag<TiePlacement>(::tie_placement_constant, str, def);
 }
 
@@ -422,11 +424,9 @@ static constexpr auto tie_dots_placement = std::to_array<XmlItem<TieDotsPlacemen
     {TieDotsPlacement::AFTER_DOTS, "after"},
 });
 
-AsciiStringView TConv::to_xml(TieDotsPlacement placement) {
-    return find_xml_tag_by_type<TieDotsPlacement>(::tie_dots_placement, placement);
-}
+loia::StrView TConv::to_xml(TieDotsPlacement placement) { return find_xml_tag_by_type<TieDotsPlacement>(::tie_dots_placement, placement); }
 
-TieDotsPlacement TConv::from_xml(const AsciiStringView &str, TieDotsPlacement def) {
+TieDotsPlacement TConv::from_xml(loia::StrView str, TieDotsPlacement def) {
     return find_type_by_xml_tag<TieDotsPlacement>(::tie_dots_placement, str, def);
 }
 
@@ -446,25 +446,23 @@ static constexpr auto timesig_margin = std::to_array<XmlItem<TimeSigVSMargin>>({
     {TimeSigVSMargin::CREATE_SPACE, "createSpace"},
 });
 
-AsciiStringView TConv::to_xml(TimeSigPlacement time_sig_pos) {
+loia::StrView TConv::to_xml(TimeSigPlacement time_sig_pos) {
     return find_xml_tag_by_type<TimeSigPlacement>(::timesig_placement, time_sig_pos);
 }
 
-TimeSigPlacement TConv::from_xml(const AsciiStringView &str, TimeSigPlacement def) {
+TimeSigPlacement TConv::from_xml(loia::StrView str, TimeSigPlacement def) {
     return find_type_by_xml_tag<TimeSigPlacement>(::timesig_placement, str, def);
 }
 
-AsciiStringView TConv::to_xml(TimeSigStyle time_sig_style) { return find_xml_tag_by_type<TimeSigStyle>(::timesig_style, time_sig_style); }
+loia::StrView TConv::to_xml(TimeSigStyle time_sig_style) { return find_xml_tag_by_type<TimeSigStyle>(::timesig_style, time_sig_style); }
 
-TimeSigStyle TConv::from_xml(const AsciiStringView &str, TimeSigStyle def) {
-    return find_type_by_xml_tag<TimeSigStyle>(::timesig_style, str, def);
-}
+TimeSigStyle TConv::from_xml(loia::StrView str, TimeSigStyle def) { return find_type_by_xml_tag<TimeSigStyle>(::timesig_style, str, def); }
 
-AsciiStringView TConv::to_xml(TimeSigVSMargin time_sig_vs_margin) {
+loia::StrView TConv::to_xml(TimeSigVSMargin time_sig_vs_margin) {
     return find_xml_tag_by_type<TimeSigVSMargin>(::timesig_margin, time_sig_vs_margin);
 }
 
-TimeSigVSMargin TConv::from_xml(const AsciiStringView &str, TimeSigVSMargin def) {
+TimeSigVSMargin TConv::from_xml(loia::StrView str, TimeSigVSMargin def) {
     return find_type_by_xml_tag<TimeSigVSMargin>(::timesig_margin, str, def);
 }
 
@@ -476,11 +474,11 @@ static constexpr auto note_spelling_type_constant = std::to_array<XmlItem<NoteSp
     {NoteSpellingType::FRENCH, "french"},
 });
 
-AsciiStringView TConv::to_xml(NoteSpellingType input_note_spelling_type) {
+loia::StrView TConv::to_xml(NoteSpellingType input_note_spelling_type) {
     return find_xml_tag_by_type<NoteSpellingType>(::note_spelling_type_constant, input_note_spelling_type);
 }
 
-NoteSpellingType TConv::from_xml(const AsciiStringView &str, NoteSpellingType def) {
+NoteSpellingType TConv::from_xml(loia::StrView str, NoteSpellingType def) {
     return find_type_by_xml_tag<NoteSpellingType>(::note_spelling_type_constant, str, def);
 }
 
@@ -491,11 +489,11 @@ static constexpr auto chord_style_preset_constant = std::to_array<XmlItem<ChordS
     {ChordStylePreset::CUSTOM, "custom"},
 });
 
-AsciiStringView TConv::to_xml(ChordStylePreset input_chord_style_preset) {
+loia::StrView TConv::to_xml(ChordStylePreset input_chord_style_preset) {
     return find_xml_tag_by_type<ChordStylePreset>(::chord_style_preset_constant, input_chord_style_preset);
 }
 
-ChordStylePreset TConv::from_xml(const AsciiStringView &str, ChordStylePreset def) {
+ChordStylePreset TConv::from_xml(loia::StrView str, ChordStylePreset def) {
     return find_type_by_xml_tag<ChordStylePreset>(::chord_style_preset_constant, str, def);
 }
 
@@ -505,22 +503,20 @@ static constexpr auto tapping_hand_value = std::to_array<XmlItem<TappingHand>>({
     {TappingHand::RIGHT, "right"},
 });
 
-AsciiStringView TConv::to_xml(TappingHand input_tapping_hand) {
+loia::StrView TConv::to_xml(TappingHand input_tapping_hand) {
     return find_xml_tag_by_type<TappingHand>(tapping_hand_value, input_tapping_hand);
 }
 
-TappingHand TConv::from_xml(const AsciiStringView &str, TappingHand def) {
-    return find_type_by_xml_tag<TappingHand>(tapping_hand_value, str, def);
-}
+TappingHand TConv::from_xml(loia::StrView str, TappingHand def) { return find_type_by_xml_tag<TappingHand>(tapping_hand_value, str, def); }
 
 static constexpr auto lh_tapping_symbol = std::to_array<XmlItem<LHTappingSymbol>>({
     {LHTappingSymbol::DOT, "dot"},
     {LHTappingSymbol::CIRCLED_T, "circledT"},
 });
 
-AsciiStringView TConv::to_xml(LHTappingSymbol lh) { return find_xml_tag_by_type<LHTappingSymbol>(lh_tapping_symbol, lh); }
+loia::StrView TConv::to_xml(LHTappingSymbol lh) { return find_xml_tag_by_type<LHTappingSymbol>(lh_tapping_symbol, lh); }
 
-LHTappingSymbol TConv::from_xml(const AsciiStringView &str, LHTappingSymbol def) {
+LHTappingSymbol TConv::from_xml(loia::StrView str, LHTappingSymbol def) {
     return find_type_by_xml_tag<LHTappingSymbol>(lh_tapping_symbol, str, def);
 }
 
@@ -529,9 +525,9 @@ static constexpr auto rh_tapping_symbol = std::to_array<XmlItem<RHTappingSymbol>
     {RHTappingSymbol::PLUS, "plus"},
 });
 
-AsciiStringView TConv::to_xml(RHTappingSymbol rh) { return find_xml_tag_by_type<RHTappingSymbol>(rh_tapping_symbol, rh); }
+loia::StrView TConv::to_xml(RHTappingSymbol rh) { return find_xml_tag_by_type<RHTappingSymbol>(rh_tapping_symbol, rh); }
 
-RHTappingSymbol TConv::from_xml(const AsciiStringView &str, RHTappingSymbol def) {
+RHTappingSymbol TConv::from_xml(loia::StrView str, RHTappingSymbol def) {
     return find_type_by_xml_tag<RHTappingSymbol>(rh_tapping_symbol, str, def);
 }
 
@@ -542,9 +538,9 @@ static constexpr auto parentheses_mode = std::to_array<XmlItem<ParenthesesMode>>
     {ParenthesesMode::RIGHT, "right"},
 });
 
-AsciiStringView TConv::to_xml(ParenthesesMode pm) { return find_xml_tag_by_type<ParenthesesMode>(parentheses_mode, pm); }
+loia::StrView TConv::to_xml(ParenthesesMode pm) { return find_xml_tag_by_type<ParenthesesMode>(parentheses_mode, pm); }
 
-ParenthesesMode TConv::from_xml(const AsciiStringView &str, ParenthesesMode def) {
+ParenthesesMode TConv::from_xml(loia::StrView str, ParenthesesMode def) {
     return find_type_by_xml_tag<ParenthesesMode>(parentheses_mode, str, def);
 }
 
@@ -557,11 +553,11 @@ static constexpr auto repeat_count_preset = std::to_array<LabeledItem<RepeatPlay
 
 String TConv::translated_user_name(RepeatPlayCountPreset v) { return find_label_by_type(::repeat_count_preset, v).translated(); }
 
-AsciiStringView TConv::to_xml(RepeatPlayCountPreset repeat_preset) {
+loia::StrView TConv::to_xml(RepeatPlayCountPreset repeat_preset) {
     return find_xml_tag_by_type<RepeatPlayCountPreset>(::repeat_count_preset, repeat_preset);
 }
 
-RepeatPlayCountPreset TConv::from_xml(const AsciiStringView &str, RepeatPlayCountPreset def) {
+RepeatPlayCountPreset TConv::from_xml(loia::StrView str, RepeatPlayCountPreset def) {
     return find_type_by_xml_tag<RepeatPlayCountPreset>(::repeat_count_preset, str, def);
 }
 
@@ -571,11 +567,11 @@ static constexpr auto auto_custom_hide_constant = std::to_array<XmlItem<AutoCust
     {AutoCustomHide::HIDE, "hide"},
 });
 
-AsciiStringView TConv::to_xml(AutoCustomHide input_auto_custom_hide) {
+loia::StrView TConv::to_xml(AutoCustomHide input_auto_custom_hide) {
     return find_xml_tag_by_type<AutoCustomHide>(::auto_custom_hide_constant, input_auto_custom_hide);
 }
 
-AutoCustomHide TConv::from_xml(const AsciiStringView &str, AutoCustomHide def) {
+AutoCustomHide TConv::from_xml(loia::StrView str, AutoCustomHide def) {
     return find_type_by_xml_tag<AutoCustomHide>(::auto_custom_hide_constant, str, def);
 }
 
@@ -585,9 +581,9 @@ static constexpr auto voice_assignment = std::to_array<XmlItem<VoiceAssignment>>
     {VoiceAssignment::CURRENT_VOICE_ONLY, "currentVoiceOnly"},
 });
 
-AsciiStringView TConv::to_xml(VoiceAssignment voice_appl) { return find_xml_tag_by_type<VoiceAssignment>(::voice_assignment, voice_appl); }
+loia::StrView TConv::to_xml(VoiceAssignment voice_appl) { return find_xml_tag_by_type<VoiceAssignment>(::voice_assignment, voice_appl); }
 
-VoiceAssignment TConv::from_xml(const AsciiStringView &str, VoiceAssignment def) {
+VoiceAssignment TConv::from_xml(loia::StrView str, VoiceAssignment def) {
     return find_type_by_xml_tag<VoiceAssignment>(::voice_assignment, str, def);
 }
 
@@ -597,13 +593,11 @@ static constexpr auto auto_on_off_constant = std::to_array<XmlItem<AutoOnOff>>({
     {AutoOnOff::OFF, "off"},
 });
 
-AsciiStringView TConv::to_xml(AutoOnOff input_auto_on_off) {
+loia::StrView TConv::to_xml(AutoOnOff input_auto_on_off) {
     return find_xml_tag_by_type<AutoOnOff>(::auto_on_off_constant, input_auto_on_off);
 }
 
-AutoOnOff TConv::from_xml(const AsciiStringView &str, AutoOnOff def) {
-    return find_type_by_xml_tag<AutoOnOff>(::auto_on_off_constant, str, def);
-}
+AutoOnOff TConv::from_xml(loia::StrView str, AutoOnOff def) { return find_type_by_xml_tag<AutoOnOff>(::auto_on_off_constant, str, def); }
 
 static constexpr auto capo_transpose_mode = std::to_array<XmlItem<CapoParams::TransposeMode>>({
     {CapoParams::TransposeMode::PLAYBACK_ONLY, "playback"},
@@ -611,11 +605,11 @@ static constexpr auto capo_transpose_mode = std::to_array<XmlItem<CapoParams::Tr
     {CapoParams::TransposeMode::TAB_ONLY, "tab"},
 });
 
-AsciiStringView TConv::to_xml(CapoParams::TransposeMode mode) {
+loia::StrView TConv::to_xml(CapoParams::TransposeMode mode) {
     return find_xml_tag_by_type<CapoParams::TransposeMode>(::capo_transpose_mode, mode);
 }
 
-CapoParams::TransposeMode TConv::from_xml(const AsciiStringView &str, CapoParams::TransposeMode def) {
+CapoParams::TransposeMode TConv::from_xml(loia::StrView str, CapoParams::TransposeMode def) {
     return find_type_by_xml_tag<CapoParams::TransposeMode>(::capo_transpose_mode, str, def);
 }
 
@@ -626,28 +620,26 @@ static constexpr auto partial_spanner_direction = std::to_array<XmlItem<PartialS
     {PartialSpannerDirection::BOTH, "both"},
 });
 
-AsciiStringView TConv::to_xml(PartialSpannerDirection v) {
+loia::StrView TConv::to_xml(PartialSpannerDirection v) {
     return find_xml_tag_by_type<PartialSpannerDirection>(::partial_spanner_direction, v);
 }
 
-PartialSpannerDirection TConv::from_xml(const AsciiStringView &str, PartialSpannerDirection def) {
+PartialSpannerDirection TConv::from_xml(loia::StrView str, PartialSpannerDirection def) {
     return find_type_by_xml_tag<PartialSpannerDirection>(::partial_spanner_direction, str, def);
 }
 
-AsciiStringView TConv::to_xml(SymId v) { return SymNames::name_for_sym_id(v); }
+loia::StrView TConv::to_xml(SymId v) { return SymNames::name_for_sym_id(v); }
 
-SymId TConv::from_xml(const AsciiStringView &tag, SymId def) { return SymNames::sym_id_by_name(tag, def); }
+SymId TConv::from_xml(loia::StrView tag, SymId def) { return SymNames::sym_id_by_name(tag, def); }
 
 static constexpr auto orientation = std::to_array<XmlItem<Orientation>>({
     {Orientation::VERTICAL, "vertical"},
     {Orientation::HORIZONTAL, "horizontal"},
 });
 
-AsciiStringView TConv::to_xml(Orientation v) { return find_xml_tag_by_type<Orientation>(::orientation, v); }
+loia::StrView TConv::to_xml(Orientation v) { return find_xml_tag_by_type<Orientation>(::orientation, v); }
 
-Orientation TConv::from_xml(const AsciiStringView &tag, Orientation def) {
-    return find_type_by_xml_tag<Orientation>(::orientation, tag, def);
-}
+Orientation TConv::from_xml(loia::StrView tag, Orientation def) { return find_type_by_xml_tag<Orientation>(::orientation, tag, def); }
 
 static constexpr auto shared_label_orientation = std::to_array<XmlItem<SharedLabelOrientation>>({
     {SharedLabelOrientation::VERTICAL, "vertical"},
@@ -655,11 +647,11 @@ static constexpr auto shared_label_orientation = std::to_array<XmlItem<SharedLab
     {SharedLabelOrientation::VOICE, "voice"},
 });
 
-AsciiStringView TConv::to_xml(SharedLabelOrientation v) {
+loia::StrView TConv::to_xml(SharedLabelOrientation v) {
     return find_xml_tag_by_type<SharedLabelOrientation>(::shared_label_orientation, v);
 }
 
-SharedLabelOrientation TConv::from_xml(const AsciiStringView &tag, SharedLabelOrientation def) {
+SharedLabelOrientation TConv::from_xml(loia::StrView tag, SharedLabelOrientation def) {
     return find_type_by_xml_tag<SharedLabelOrientation>(::shared_label_orientation, tag, def);
 }
 
@@ -671,11 +663,9 @@ static constexpr auto notehead_types = std::to_array<XmlItem<NoteHeadType>>({
     {NoteHeadType::HEAD_BREVIS, "breve"},
 });
 
-AsciiStringView TConv::to_xml(NoteHeadType v) { return find_xml_tag_by_type<NoteHeadType>(::notehead_types, v); }
+loia::StrView TConv::to_xml(NoteHeadType v) { return find_xml_tag_by_type<NoteHeadType>(::notehead_types, v); }
 
-NoteHeadType TConv::from_xml(const AsciiStringView &tag, NoteHeadType def) {
-    return find_type_by_xml_tag<NoteHeadType>(::notehead_types, tag, def);
-}
+NoteHeadType TConv::from_xml(loia::StrView tag, NoteHeadType def) { return find_type_by_xml_tag<NoteHeadType>(::notehead_types, tag, def); }
 
 /* *INDENT-OFF* */
 static constexpr auto notehead_schemes = std::to_array<XmlItem<NoteHeadScheme>>({
@@ -694,9 +684,9 @@ static constexpr auto notehead_schemes = std::to_array<XmlItem<NoteHeadScheme>>(
 });
 /* *INDENT-ON* */
 
-AsciiStringView TConv::to_xml(NoteHeadScheme v) { return find_xml_tag_by_type<NoteHeadScheme>(::notehead_schemes, v); }
+loia::StrView TConv::to_xml(NoteHeadScheme v) { return find_xml_tag_by_type<NoteHeadScheme>(::notehead_schemes, v); }
 
-NoteHeadScheme TConv::from_xml(const AsciiStringView &tag, NoteHeadScheme def) {
+NoteHeadScheme TConv::from_xml(loia::StrView tag, NoteHeadScheme def) {
     return find_type_by_xml_tag<NoteHeadScheme>(::notehead_schemes, tag, def);
 }
 
@@ -707,11 +697,11 @@ static constexpr auto instrument_label_visibilities = std::to_array<XmlItem<Inst
     {InstrumentLabelVisibility::HIDE, "hide"},
 });
 
-AsciiStringView TConv::to_xml(InstrumentLabelVisibility v) {
+loia::StrView TConv::to_xml(InstrumentLabelVisibility v) {
     return find_xml_tag_by_type<InstrumentLabelVisibility>(::instrument_label_visibilities, v);
 }
 
-InstrumentLabelVisibility TConv::from_xml(const AsciiStringView &tag, InstrumentLabelVisibility def) {
+InstrumentLabelVisibility TConv::from_xml(loia::StrView tag, InstrumentLabelVisibility def) {
     return find_type_by_xml_tag<InstrumentLabelVisibility>(::instrument_label_visibilities, tag, def);
 }
 
@@ -804,9 +794,9 @@ static constexpr auto notehead_groups =
 
                                            {NoteHeadGroup::HEAD_CUSTOM, "custom"}});
 
-AsciiStringView TConv::to_xml(NoteHeadGroup v) { return find_xml_tag_by_type<NoteHeadGroup>(::notehead_groups, v); }
+loia::StrView TConv::to_xml(NoteHeadGroup v) { return find_xml_tag_by_type<NoteHeadGroup>(::notehead_groups, v); }
 
-NoteHeadGroup TConv::from_xml(const AsciiStringView &tag, NoteHeadGroup def) {
+NoteHeadGroup TConv::from_xml(loia::StrView tag, NoteHeadGroup def) {
     auto it = std::find_if(::notehead_groups.cbegin(), ::notehead_groups.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::notehead_groups.cend()) {
@@ -814,10 +804,8 @@ NoteHeadGroup TConv::from_xml(const AsciiStringView &tag, NoteHeadGroup def) {
     }
 
     // compatibility
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<NoteHeadGroup>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<NoteHeadGroup>(*v);
     }
 
     return def;
@@ -867,9 +855,9 @@ static constexpr auto clef_types = std::to_array<XmlItem<ClefType>>({
     {ClefType::G8_VB_C, "G8vbc"},
 });
 
-AsciiStringView TConv::to_xml(ClefType v) { return find_xml_tag_by_type<ClefType>(::clef_types, v); }
+loia::StrView TConv::to_xml(ClefType v) { return find_xml_tag_by_type<ClefType>(::clef_types, v); }
 
-ClefType TConv::from_xml(const AsciiStringView &tag, ClefType def) {
+ClefType TConv::from_xml(loia::StrView tag, ClefType def) {
     auto it = std::find_if(::clef_types.cbegin(), ::clef_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::clef_types.cend()) {
@@ -877,10 +865,8 @@ ClefType TConv::from_xml(const AsciiStringView &tag, ClefType def) {
     }
 
     // compatibility
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<ClefType>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<ClefType>(*v);
     }
 
     return def;
@@ -888,7 +874,7 @@ ClefType TConv::from_xml(const AsciiStringView &tag, ClefType def) {
 
 struct DynamicItem {
     DynamicType type;
-    AsciiStringView xml;
+    loia::StrView xml;
     SymId sym_id;
 };
 
@@ -947,52 +933,57 @@ DynamicType TConv::dynamic_type(SymId v) {
     return it->type;
 }
 
-DynamicType TConv::dynamic_type(const AsciiStringView &tag) {
-    static const muse::FlatMap<AsciiStringView, DynamicType> dynamic_str_map = {
-        {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
-         "sym><sym>dynamicPiano</sym>",
-         DynamicType::PPPPPP},
-        {
-            "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>",
-            DynamicType::PPPPP,
-        },
-        {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPPP},
-        {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPP},
-        {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PP},
-        {"<sym>dynamicPiano</sym>", DynamicType::P},
+DynamicType TConv::dynamic_type(loia::StrView tag) {
+    static const auto dynamic_str_map = [] {
+        using Map = loia::HashMap<loia::StrView, DynamicType>;
+        const Map::value_type entries[] = {
+            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
+             "sym><sym>dynamicPiano</sym>",
+             DynamicType::PPPPPP},
+            {
+                "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>",
+                DynamicType::PPPPP,
+            },
+            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPPP},
+            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PPP},
+            {"<sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::PP},
+            {"<sym>dynamicPiano</sym>", DynamicType::P},
 
-        {"<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>", DynamicType::MP},
-        {"<sym>dynamicMezzo</sym><sym>dynamicForte</sym>", DynamicType::MF},
+            {"<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>", DynamicType::MP},
+            {"<sym>dynamicMezzo</sym><sym>dynamicForte</sym>", DynamicType::MF},
 
-        {"<sym>dynamicForte</sym>", DynamicType::F},
-        {"<sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FF},
-        {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFF},
-        {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFFF},
-        {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>",
-         DynamicType::FFFFF},
-        {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
-         "sym><sym>dynamicForte</sym>",
-         DynamicType::FFFFFF},
+            {"<sym>dynamicForte</sym>", DynamicType::F},
+            {"<sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FF},
+            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFF},
+            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::FFFF},
+            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>",
+             DynamicType::FFFFF},
+            {"<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
+             "sym><sym>dynamicForte</sym>",
+             DynamicType::FFFFFF},
 
-        {"<sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::FP},
-        {"<sym>dynamicPiano</sym><sym>dynamicForte</sym>", DynamicType::PF},
+            {"<sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::FP},
+            {"<sym>dynamicPiano</sym><sym>dynamicForte</sym>", DynamicType::PF},
 
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym>", DynamicType::SF},
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFZ},
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::SFF},
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFFZ},
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::SFP},
-        {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::SFPP},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym>", DynamicType::SF},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFZ},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>", DynamicType::SFF},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::SFFZ},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>", DynamicType::SFP},
+            {"<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>", DynamicType::SFPP},
 
-        {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::RFZ},
-        {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>", DynamicType::RF},
-        {"<sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::FZ},
+            {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::RFZ},
+            {"<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>", DynamicType::RF},
+            {"<sym>dynamicForte</sym><sym>dynamicZ</sym>", DynamicType::FZ},
 
-        {"<sym>dynamicMezzo</sym>", DynamicType::M},
-        {"<sym>dynamicRinforzando</sym>", DynamicType::R},
-        {"<sym>dynamicSforzando</sym>", DynamicType::S},
-        {"<sym>dynamicZ</sym>", DynamicType::Z},
-        {"<sym>dynamicNiente</sym>", DynamicType::N}};
+            {"<sym>dynamicMezzo</sym>", DynamicType::M},
+            {"<sym>dynamicRinforzando</sym>", DynamicType::R},
+            {"<sym>dynamicSforzando</sym>", DynamicType::S},
+            {"<sym>dynamicZ</sym>", DynamicType::Z},
+            {"<sym>dynamicNiente</sym>", DynamicType::N},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto search = dynamic_str_map.find(tag);
     if (search != dynamic_str_map.cend()) {
@@ -1002,7 +993,7 @@ DynamicType TConv::dynamic_type(const AsciiStringView &tag) {
     return DynamicType::OTHER;
 }
 
-bool TConv::dynamic_valid(const AsciiStringView &tag) {
+bool TConv::dynamic_valid(loia::StrView tag) {
     auto it = std::find_if(::dynamic_types.cbegin(), ::dynamic_types.cend(), [tag](const DynamicItem &i) { return i.xml == tag; });
 
     if (it != ::dynamic_types.cend()) {
@@ -1011,17 +1002,17 @@ bool TConv::dynamic_valid(const AsciiStringView &tag) {
     return false;
 }
 
-AsciiStringView TConv::to_xml(DynamicType v) {
+loia::StrView TConv::to_xml(DynamicType v) {
     auto it = std::find_if(::dynamic_types.cbegin(), ::dynamic_types.cend(), [v](const DynamicItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.cend()) {
-        static AsciiStringView dummy;
+        static loia::StrView dummy;
         return dummy;
     }
     return it->xml;
 }
 
-DynamicType TConv::from_xml(const AsciiStringView &tag, DynamicType def) {
+DynamicType TConv::from_xml(loia::StrView tag, DynamicType def) {
     auto it = std::find_if(::dynamic_types.cbegin(), ::dynamic_types.cend(), [tag](const DynamicItem &i) { return i.xml == tag; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.cend()) { return def; }
@@ -1034,18 +1025,15 @@ static constexpr auto dynamic_speeds = std::to_array<XmlItem<DynamicSpeed>>({
     {DynamicSpeed::FAST, "fast"},
 });
 
-AsciiStringView TConv::to_xml(DynamicSpeed v) { return find_xml_tag_by_type<DynamicSpeed>(::dynamic_speeds, v); }
+loia::StrView TConv::to_xml(DynamicSpeed v) { return find_xml_tag_by_type<DynamicSpeed>(::dynamic_speeds, v); }
 
-DynamicSpeed TConv::from_xml(const AsciiStringView &tag, DynamicSpeed def) {
-    return find_type_by_xml_tag<DynamicSpeed>(::dynamic_speeds, tag, def);
-}
+DynamicSpeed TConv::from_xml(loia::StrView tag, DynamicSpeed def) { return find_type_by_xml_tag<DynamicSpeed>(::dynamic_speeds, tag, def); }
 
 String TConv::to_xml(HookType v) { return String::number(static_cast<int>(v)); }
 
-HookType TConv::from_xml(const AsciiStringView &tag, HookType def) {
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    return ok ? HookType(v) : def;
+HookType TConv::from_xml(loia::StrView tag, HookType def) {
+    const auto v = muse::text_ops::parse_int<int>(tag);
+    return v ? HookType(*v) : def;
 }
 
 static constexpr auto line_types = std::to_array<XmlItem<LineType>>({
@@ -1054,13 +1042,12 @@ static constexpr auto line_types = std::to_array<XmlItem<LineType>>({
     {LineType::DOTTED, "dotted"},
 });
 
-AsciiStringView TConv::to_xml(LineType v) { return find_xml_tag_by_type(::line_types, v); }
+loia::StrView TConv::to_xml(LineType v) { return find_xml_tag_by_type(::line_types, v); }
 
-LineType TConv::from_xml(const AsciiStringView &tag, LineType def) {
+LineType TConv::from_xml(loia::StrView tag, LineType def) {
     // Pre-4.0 files
-    bool ok = false;
-    if (int v = tag.to_int(&ok); ok) {
-        PenStyle pen_style = static_cast<PenStyle>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        PenStyle pen_style = static_cast<PenStyle>(*v);
         switch (pen_style) {
             case PenStyle::NO_PEN: return def;
             case PenStyle::SOLID_LINE: return LineType::SOLID;
@@ -1089,20 +1076,18 @@ static constexpr auto key_modes = std::to_array<XmlItem<KeyMode>>({
     {KeyMode::LOCRIAN, "locrian"},
 });
 
-AsciiStringView TConv::to_xml(KeyMode v) { return find_xml_tag_by_type<KeyMode>(::key_modes, v); }
+loia::StrView TConv::to_xml(KeyMode v) { return find_xml_tag_by_type<KeyMode>(::key_modes, v); }
 
-KeyMode TConv::from_xml(const AsciiStringView &tag, KeyMode def) { return find_type_by_xml_tag<KeyMode>(::key_modes, tag, def); }
+KeyMode TConv::from_xml(loia::StrView tag, KeyMode def) { return find_type_by_xml_tag<KeyMode>(::key_modes, tag, def); }
 
 static constexpr auto jianpu_numberings = std::to_array<XmlItem<JianpuNumbering>>({
     {JianpuNumbering::FOLLOW_SCORE_KEY, "followScoreKey"},
     {JianpuNumbering::CUSTOM, "custom"},
 });
 
-AsciiStringView TConv::to_xml(JianpuNumbering v) { return find_xml_tag_by_type(::jianpu_numberings, v); }
+loia::StrView TConv::to_xml(JianpuNumbering v) { return find_xml_tag_by_type(::jianpu_numberings, v); }
 
-JianpuNumbering TConv::from_xml(const AsciiStringView &tag, JianpuNumbering def) {
-    return find_type_by_xml_tag(::jianpu_numberings, tag, def);
-}
+JianpuNumbering TConv::from_xml(loia::StrView tag, JianpuNumbering def) { return find_type_by_xml_tag(::jianpu_numberings, tag, def); }
 
 static constexpr auto keys = std::to_array<XmlItem<Key>>({
     {Key::INVALID, "invalid"},
@@ -1123,9 +1108,9 @@ static constexpr auto keys = std::to_array<XmlItem<Key>>({
     {Key::C_S, "C#"},
 });
 
-AsciiStringView TConv::to_xml(Key v) { return find_xml_tag_by_type(::keys, v); }
+loia::StrView TConv::to_xml(Key v) { return find_xml_tag_by_type(::keys, v); }
 
-Key TConv::from_xml(const AsciiStringView &tag, Key def) { return find_type_by_xml_tag(::keys, tag, def); }
+Key TConv::from_xml(loia::StrView tag, Key def) { return find_type_by_xml_tag(::keys, tag, def); }
 
 static constexpr auto textstyle_types = std::to_array<XmlItem<TextStyleType>>({
     {TextStyleType::DEFAULT, "default"},
@@ -1212,9 +1197,9 @@ static constexpr auto textstyle_types = std::to_array<XmlItem<TextStyleType>>({
     {TextStyleType::USER12, "user_12"},
 });
 
-AsciiStringView TConv::to_xml(TextStyleType v) { return find_xml_tag_by_type<TextStyleType>(::textstyle_types, v); }
+loia::StrView TConv::to_xml(TextStyleType v) { return find_xml_tag_by_type<TextStyleType>(::textstyle_types, v); }
 
-TextStyleType TConv::from_xml(const AsciiStringView &tag, TextStyleType def) {
+TextStyleType TConv::from_xml(loia::StrView tag, TextStyleType def) {
     auto it = std::find_if(::textstyle_types.cbegin(), ::textstyle_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::textstyle_types.cend()) {
@@ -1223,78 +1208,83 @@ TextStyleType TConv::from_xml(const AsciiStringView &tag, TextStyleType def) {
 
     // compatibility
 
-    static const muse::FlatMap<AsciiStringView, TextStyleType> old_tst_tags = {
-        {"Default", TextStyleType::DEFAULT},
-        {"Title", TextStyleType::TITLE},
-        {"Subtitle", TextStyleType::SUBTITLE},
-        {"Composer", TextStyleType::COMPOSER},
-        {"Lyricist", TextStyleType::LYRICIST},
-        {"Translator", TextStyleType::TRANSLATOR},
-        {"Frame", TextStyleType::FRAME},
-        {"Instrument Name (Part)", TextStyleType::INSTRUMENT_EXCERPT},
-        {"Instrument Name (Long)", TextStyleType::INSTRUMENT_LONG},
-        {"Instrument Name (Short)", TextStyleType::INSTRUMENT_SHORT},
-        {"Instrument Change", TextStyleType::INSTRUMENT_CHANGE},
-        {"Header", TextStyleType::HEADER},
-        {"Footer", TextStyleType::FOOTER},
-        {"Copyright", TextStyleType::COPYRIGHT},
-        {"Page Number", TextStyleType::PAGE_NUMBER},
+    static const auto old_tst_tags = [] {
+        using Map = loia::HashMap<loia::StrView, TextStyleType>;
+        const Map::value_type entries[] = {
+            {"Default", TextStyleType::DEFAULT},
+            {"Title", TextStyleType::TITLE},
+            {"Subtitle", TextStyleType::SUBTITLE},
+            {"Composer", TextStyleType::COMPOSER},
+            {"Lyricist", TextStyleType::LYRICIST},
+            {"Translator", TextStyleType::TRANSLATOR},
+            {"Frame", TextStyleType::FRAME},
+            {"Instrument Name (Part)", TextStyleType::INSTRUMENT_EXCERPT},
+            {"Instrument Name (Long)", TextStyleType::INSTRUMENT_LONG},
+            {"Instrument Name (Short)", TextStyleType::INSTRUMENT_SHORT},
+            {"Instrument Change", TextStyleType::INSTRUMENT_CHANGE},
+            {"Header", TextStyleType::HEADER},
+            {"Footer", TextStyleType::FOOTER},
+            {"Copyright", TextStyleType::COPYRIGHT},
+            {"Page Number", TextStyleType::PAGE_NUMBER},
 
-        {"Measure Number", TextStyleType::MEASURE_NUMBER},
-        {"Multimeasure Rest Range", TextStyleType::MMREST_RANGE},
+            {"Measure Number", TextStyleType::MEASURE_NUMBER},
+            {"Multimeasure Rest Range", TextStyleType::MMREST_RANGE},
 
-        {"Tempo", TextStyleType::TEMPO},
-        {"Metronome", TextStyleType::METRONOME},
-        {"Repeat Text Left", TextStyleType::REPEAT_LEFT},
-        {"Repeat Text Right", TextStyleType::REPEAT_RIGHT},
-        {"Rehearsal Mark", TextStyleType::REHEARSAL_MARK},
-        {"System", TextStyleType::SYSTEM},
+            {"Tempo", TextStyleType::TEMPO},
+            {"Metronome", TextStyleType::METRONOME},
+            {"Repeat Text Left", TextStyleType::REPEAT_LEFT},
+            {"Repeat Text Right", TextStyleType::REPEAT_RIGHT},
+            {"Rehearsal Mark", TextStyleType::REHEARSAL_MARK},
+            {"System", TextStyleType::SYSTEM},
 
-        {"Staff", TextStyleType::STAFF},
-        {"Expression", TextStyleType::EXPRESSION},
-        {"Dynamics", TextStyleType::DYNAMICS},
-        {"Hairpin", TextStyleType::HAIRPIN},
-        {"Lyrics Odd Lines", TextStyleType::LYRICS_ODD},
-        {"Lyrics Even Lines", TextStyleType::LYRICS_EVEN},
-        {"Chord Symbol", TextStyleType::HARMONY_A},
-        {"Chord Symbol (Alternate)", TextStyleType::HARMONY_B},
-        {"Roman Numeral Analysis", TextStyleType::HARMONY_ROMAN},
-        {"Nashville Number", TextStyleType::HARMONY_NASHVILLE},
+            {"Staff", TextStyleType::STAFF},
+            {"Expression", TextStyleType::EXPRESSION},
+            {"Dynamics", TextStyleType::DYNAMICS},
+            {"Hairpin", TextStyleType::HAIRPIN},
+            {"Lyrics Odd Lines", TextStyleType::LYRICS_ODD},
+            {"Lyrics Even Lines", TextStyleType::LYRICS_EVEN},
+            {"Chord Symbol", TextStyleType::HARMONY_A},
+            {"Chord Symbol (Alternate)", TextStyleType::HARMONY_B},
+            {"Roman Numeral Analysis", TextStyleType::HARMONY_ROMAN},
+            {"Nashville Number", TextStyleType::HARMONY_NASHVILLE},
 
-        {"Tuplet", TextStyleType::TUPLET},
-        {"Sticking", TextStyleType::STICKING},
-        {"Fingering", TextStyleType::FINGERING},
-        {"LH Guitar Fingering", TextStyleType::LH_GUITAR_FINGERING},
-        {"RH Guitar Fingering", TextStyleType::RH_GUITAR_FINGERING},
-        {"String Number", TextStyleType::STRING_NUMBER},
+            {"Tuplet", TextStyleType::TUPLET},
+            {"Sticking", TextStyleType::STICKING},
+            {"Fingering", TextStyleType::FINGERING},
+            {"LH Guitar Fingering", TextStyleType::LH_GUITAR_FINGERING},
+            {"RH Guitar Fingering", TextStyleType::RH_GUITAR_FINGERING},
+            {"String Number", TextStyleType::STRING_NUMBER},
 
-        {"Text Line", TextStyleType::TEXTLINE},
-        {"Note-anchored Line", TextStyleType::NOTELINE},
-        {"Volta", TextStyleType::VOLTA},
-        {"Ottava", TextStyleType::OTTAVA},
-        {"Glissando", TextStyleType::GLISSANDO},
-        {"Pedal", TextStyleType::PEDAL},
-        {"Bend", TextStyleType::BEND},
-        {"Let Ring", TextStyleType::LET_RING},
-        {"Palm Mute", TextStyleType::PALM_MUTE},
+            {"Text Line", TextStyleType::TEXTLINE},
+            {"Note-anchored Line", TextStyleType::NOTELINE},
+            {"Volta", TextStyleType::VOLTA},
+            {"Ottava", TextStyleType::OTTAVA},
+            {"Glissando", TextStyleType::GLISSANDO},
+            {"Pedal", TextStyleType::PEDAL},
+            {"Bend", TextStyleType::BEND},
+            {"Let Ring", TextStyleType::LET_RING},
+            {"Palm Mute", TextStyleType::PALM_MUTE},
 
-        {"User-1", TextStyleType::USER1},
-        {"User-2", TextStyleType::USER2},
-        {"User-3", TextStyleType::USER3},
-        {"User-4", TextStyleType::USER4},
-        {"User-5", TextStyleType::USER5},
-        {"User-6", TextStyleType::USER6},
-        {"User-7", TextStyleType::USER7},
-        {"User-8", TextStyleType::USER8},
-        {"User-9", TextStyleType::USER9},
-        {"User-10", TextStyleType::USER10},
-        {"User-11", TextStyleType::USER11},
-        {"User-12", TextStyleType::USER12},
+            {"User-1", TextStyleType::USER1},
+            {"User-2", TextStyleType::USER2},
+            {"User-3", TextStyleType::USER3},
+            {"User-4", TextStyleType::USER4},
+            {"User-5", TextStyleType::USER5},
+            {"User-6", TextStyleType::USER6},
+            {"User-7", TextStyleType::USER7},
+            {"User-8", TextStyleType::USER8},
+            {"User-9", TextStyleType::USER9},
+            {"User-10", TextStyleType::USER10},
+            {"User-11", TextStyleType::USER11},
+            {"User-12", TextStyleType::USER12},
 
-        {"Technique", TextStyleType::EXPRESSION},
+            {"Technique", TextStyleType::EXPRESSION},
 
-        {"12", TextStyleType::DYNAMICS},
-        {"26", TextStyleType::STAFF}};
+            {"12", TextStyleType::DYNAMICS},
+            {"26", TextStyleType::STAFF},
+        };
+        return Map::from_span(entries);
+    }();
 
     auto old = old_tst_tags.find(tag);
     if (old != old_tst_tags.cend()) {
@@ -1364,11 +1354,9 @@ muse::FlatMap<int, double> TConv::easing_value_curve(const int ticks_duration, c
     return build_eased_value_curve(ticks_duration, steps_count, amplitude, method);
 }
 
-AsciiStringView TConv::to_xml(ChangeMethod v) { return find_xml_tag_by_type<ChangeMethod>(::change_methods, v); }
+loia::StrView TConv::to_xml(ChangeMethod v) { return find_xml_tag_by_type<ChangeMethod>(::change_methods, v); }
 
-ChangeMethod TConv::from_xml(const AsciiStringView &tag, ChangeMethod def) {
-    return find_type_by_xml_tag<ChangeMethod>(::change_methods, tag, def);
-}
+ChangeMethod TConv::from_xml(loia::StrView tag, ChangeMethod def) { return find_type_by_xml_tag<ChangeMethod>(::change_methods, tag, def); }
 
 String TConv::to_xml(const PitchValue &v) {
     return String("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"").arg(v.time).arg(v.pitch).arg(v.vibrato);
@@ -1376,10 +1364,9 @@ String TConv::to_xml(const PitchValue &v) {
 
 String TConv::to_xml(AccidentalRole v) { return String::number(static_cast<int>(v)); }
 
-AccidentalRole TConv::from_xml(const AsciiStringView &tag, AccidentalRole def) {
-    bool ok = false;
-    int r = tag.to_int(&ok);
-    return ok ? static_cast<AccidentalRole>(r) : def;
+AccidentalRole TConv::from_xml(loia::StrView tag, AccidentalRole def) {
+    const auto r = muse::text_ops::parse_int<int>(tag);
+    return r ? static_cast<AccidentalRole>(*r) : def;
 }
 
 static constexpr auto guitar_bend_types = std::to_array<XmlItem<GuitarBendType>>({
@@ -1393,11 +1380,9 @@ static constexpr auto guitar_bend_types = std::to_array<XmlItem<GuitarBendType>>
     {GuitarBendType::SCOOP, "scoop"},
 });
 
-AsciiStringView TConv::to_xml(GuitarBendType v) { return find_xml_tag_by_type(::guitar_bend_types, v); }
+loia::StrView TConv::to_xml(GuitarBendType v) { return find_xml_tag_by_type(::guitar_bend_types, v); }
 
-GuitarBendType TConv::from_xml(const AsciiStringView &tag, GuitarBendType def) {
-    return find_type_by_xml_tag(::guitar_bend_types, tag, def);
-}
+GuitarBendType TConv::from_xml(loia::StrView tag, GuitarBendType def) { return find_type_by_xml_tag(::guitar_bend_types, tag, def); }
 
 static constexpr auto note_case_types = std::to_array<XmlItem<NoteCaseType>>({
     {NoteCaseType::AUTO, "auto"},
@@ -1406,16 +1391,15 @@ static constexpr auto note_case_types = std::to_array<XmlItem<NoteCaseType>>({
     {NoteCaseType::UPPER, "upper"},
 });
 
-AsciiStringView TConv::to_xml(NoteCaseType v) { return find_xml_tag_by_type(::note_case_types, v); }
+loia::StrView TConv::to_xml(NoteCaseType v) { return find_xml_tag_by_type(::note_case_types, v); }
 
-NoteCaseType TConv::from_xml(const AsciiStringView &tag, NoteCaseType def) { return find_type_by_xml_tag(::note_case_types, tag, def); }
+NoteCaseType TConv::from_xml(loia::StrView tag, NoteCaseType def) { return find_type_by_xml_tag(::note_case_types, tag, def); }
 
 String TConv::to_xml(BeatsPerSecond v, int precision) { return String::number(v.val, precision); }
 
-BeatsPerSecond TConv::from_xml(const AsciiStringView &tag, BeatsPerSecond def) {
-    bool ok = false;
-    double v = tag.to_double(&ok);
-    return ok ? BeatsPerSecond(v) : def;
+BeatsPerSecond TConv::from_xml(loia::StrView tag, BeatsPerSecond def) {
+    const auto v = muse::text_ops::parse_double(tag);
+    return v ? BeatsPerSecond(*v) : def;
 }
 
 static constexpr auto duration_types = std::to_array<XmlItem<DurationType>>({
@@ -1437,11 +1421,9 @@ static constexpr auto duration_types = std::to_array<XmlItem<DurationType>>({
     {DurationType::V_INVALID, ""},
 });
 
-AsciiStringView TConv::to_xml(DurationType v) { return find_xml_tag_by_type<DurationType>(::duration_types, v); }
+loia::StrView TConv::to_xml(DurationType v) { return find_xml_tag_by_type<DurationType>(::duration_types, v); }
 
-DurationType TConv::from_xml(const AsciiStringView &tag, DurationType def) {
-    return find_type_by_xml_tag<DurationType>(::duration_types, tag, def);
-}
+DurationType TConv::from_xml(loia::StrView tag, DurationType def) { return find_type_by_xml_tag<DurationType>(::duration_types, tag, def); }
 
 static constexpr auto play_tech_types = std::to_array<LabeledItem<PlayingTechniqueType>>({
     {PlayingTechniqueType::UNDEFINED, "undefined", nullptr, "Undefined"},
@@ -1476,9 +1458,9 @@ static constexpr auto play_tech_types = std::to_array<LabeledItem<PlayingTechniq
 
 TranslatableString TConv::user_name(PlayingTechniqueType v) { return find_label_by_type(::play_tech_types, v); }
 
-AsciiStringView TConv::to_xml(PlayingTechniqueType v) { return find_xml_tag_by_type<PlayingTechniqueType>(::play_tech_types, v); }
+loia::StrView TConv::to_xml(PlayingTechniqueType v) { return find_xml_tag_by_type<PlayingTechniqueType>(::play_tech_types, v); }
 
-PlayingTechniqueType TConv::from_xml(const AsciiStringView &tag, PlayingTechniqueType def) {
+PlayingTechniqueType TConv::from_xml(loia::StrView tag, PlayingTechniqueType def) {
     return find_type_by_xml_tag<PlayingTechniqueType>(::play_tech_types, tag, def);
 }
 
@@ -1497,9 +1479,9 @@ static constexpr auto tempo_change_types = std::to_array<XmlItem<GradualTempoCha
     {GradualTempoChangeType::STRINGENDO, "stringendo"},
 });
 
-AsciiStringView TConv::to_xml(GradualTempoChangeType v) { return find_xml_tag_by_type<GradualTempoChangeType>(::tempo_change_types, v); }
+loia::StrView TConv::to_xml(GradualTempoChangeType v) { return find_xml_tag_by_type<GradualTempoChangeType>(::tempo_change_types, v); }
 
-GradualTempoChangeType TConv::from_xml(const AsciiStringView &tag, GradualTempoChangeType def) {
+GradualTempoChangeType TConv::from_xml(loia::StrView tag, GradualTempoChangeType def) {
     return find_type_by_xml_tag<GradualTempoChangeType>(::tempo_change_types, tag, def);
 }
 
@@ -1508,9 +1490,9 @@ static constexpr auto ornamentstyle_types = std::to_array<XmlItem<OrnamentStyle>
     {OrnamentStyle::DEFAULT, "default"},
 });
 
-AsciiStringView TConv::to_xml(OrnamentStyle v) { return find_xml_tag_by_type<OrnamentStyle>(::ornamentstyle_types, v); }
+loia::StrView TConv::to_xml(OrnamentStyle v) { return find_xml_tag_by_type<OrnamentStyle>(::ornamentstyle_types, v); }
 
-OrnamentStyle TConv::from_xml(const AsciiStringView &tag, OrnamentStyle def) {
+OrnamentStyle TConv::from_xml(loia::StrView tag, OrnamentStyle def) {
     return find_type_by_xml_tag<OrnamentStyle>(::ornamentstyle_types, tag, def);
 }
 
@@ -1519,11 +1501,9 @@ static constexpr auto placementv_types = std::to_array<XmlItem<PlacementV>>({
     {PlacementV::BELOW, "below"},
 });
 
-AsciiStringView TConv::to_xml(PlacementV v) { return find_xml_tag_by_type<PlacementV>(::placementv_types, v); }
+loia::StrView TConv::to_xml(PlacementV v) { return find_xml_tag_by_type<PlacementV>(::placementv_types, v); }
 
-PlacementV TConv::from_xml(const AsciiStringView &tag, PlacementV def) {
-    return find_type_by_xml_tag<PlacementV>(::placementv_types, tag, def);
-}
+PlacementV TConv::from_xml(loia::StrView tag, PlacementV def) { return find_type_by_xml_tag<PlacementV>(::placementv_types, tag, def); }
 
 static constexpr auto placementh_types = std::to_array<XmlItem<PlacementH>>({
     {PlacementH::LEFT, "left"},
@@ -1531,11 +1511,9 @@ static constexpr auto placementh_types = std::to_array<XmlItem<PlacementH>>({
     {PlacementH::CENTER, "right"},
 });
 
-AsciiStringView TConv::to_xml(PlacementH v) { return find_xml_tag_by_type<PlacementH>(::placementh_types, v); }
+loia::StrView TConv::to_xml(PlacementH v) { return find_xml_tag_by_type<PlacementH>(::placementh_types, v); }
 
-PlacementH TConv::from_xml(const AsciiStringView &tag, PlacementH def) {
-    return find_type_by_xml_tag<PlacementH>(::placementh_types, tag, def);
-}
+PlacementH TConv::from_xml(loia::StrView tag, PlacementH def) { return find_type_by_xml_tag<PlacementH>(::placementh_types, tag, def); }
 
 static constexpr auto textplace_types = std::to_array<XmlItem<TextPlace>>({
     {TextPlace::AUTO, "auto"},
@@ -1544,9 +1522,9 @@ static constexpr auto textplace_types = std::to_array<XmlItem<TextPlace>>({
     {TextPlace::LEFT, "left"},
 });
 
-AsciiStringView TConv::to_xml(TextPlace v) { return find_xml_tag_by_type<TextPlace>(::textplace_types, v); }
+loia::StrView TConv::to_xml(TextPlace v) { return find_xml_tag_by_type<TextPlace>(::textplace_types, v); }
 
-TextPlace TConv::from_xml(const AsciiStringView &tag, TextPlace def) {
+TextPlace TConv::from_xml(loia::StrView tag, TextPlace def) {
     auto it = std::find_if(::textplace_types.cbegin(), ::textplace_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::textplace_types.cend()) {
@@ -1573,9 +1551,9 @@ static constexpr auto directionv_types = std::to_array<XmlItem<DirectionV>>({
     {DirectionV::DOWN, "down"},
 });
 
-AsciiStringView TConv::to_xml(DirectionV v) { return find_xml_tag_by_type<DirectionV>(::directionv_types, v); }
+loia::StrView TConv::to_xml(DirectionV v) { return find_xml_tag_by_type<DirectionV>(::directionv_types, v); }
 
-DirectionV TConv::from_xml(const AsciiStringView &tag, DirectionV def) {
+DirectionV TConv::from_xml(loia::StrView tag, DirectionV def) {
     auto it = std::find_if(::directionv_types.cbegin(), ::directionv_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::directionv_types.cend()) {
@@ -1598,9 +1576,9 @@ static constexpr auto directionh_types = std::to_array<XmlItem<DirectionH>>({
     {DirectionH::LEFT, "left"},
 });
 
-AsciiStringView TConv::to_xml(DirectionH v) { return find_xml_tag_by_type<DirectionH>(::directionh_types, v); }
+loia::StrView TConv::to_xml(DirectionH v) { return find_xml_tag_by_type<DirectionH>(::directionh_types, v); }
 
-DirectionH TConv::from_xml(const AsciiStringView &tag, DirectionH def) {
+DirectionH TConv::from_xml(loia::StrView tag, DirectionH def) {
     auto it = std::find_if(::directionh_types.cbegin(), ::directionh_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::directionh_types.cend()) {
@@ -1608,10 +1586,8 @@ DirectionH TConv::from_xml(const AsciiStringView &tag, DirectionH def) {
     }
 
     // compatibility
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<DirectionH>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<DirectionH>(*v);
     }
 
     return def;
@@ -1624,9 +1600,9 @@ static constexpr auto layoutbreak_types = std::to_array<XmlItem<LayoutBreakType>
     {LayoutBreakType::NOBREAK, "nobreak"},
 });
 
-AsciiStringView TConv::to_xml(LayoutBreakType v) { return find_xml_tag_by_type<LayoutBreakType>(::layoutbreak_types, v); }
+loia::StrView TConv::to_xml(LayoutBreakType v) { return find_xml_tag_by_type<LayoutBreakType>(::layoutbreak_types, v); }
 
-LayoutBreakType TConv::from_xml(const AsciiStringView &tag, LayoutBreakType def) {
+LayoutBreakType TConv::from_xml(loia::StrView tag, LayoutBreakType def) {
     return find_type_by_xml_tag<LayoutBreakType>(::layoutbreak_types, tag, def);
 }
 
@@ -1635,9 +1611,9 @@ static constexpr auto velo_types = std::to_array<XmlItem<VeloType>>({
     {VeloType::USER_VAL, "user"},
 });
 
-AsciiStringView TConv::to_xml(VeloType v) { return find_xml_tag_by_type<VeloType>(::velo_types, v); }
+loia::StrView TConv::to_xml(VeloType v) { return find_xml_tag_by_type<VeloType>(::velo_types, v); }
 
-VeloType TConv::from_xml(const AsciiStringView &tag, VeloType def) { return find_type_by_xml_tag<VeloType>(::velo_types, tag, def); }
+VeloType TConv::from_xml(loia::StrView tag, VeloType def) { return find_type_by_xml_tag<VeloType>(::velo_types, tag, def); }
 
 static constexpr auto beammode_types = std::to_array<XmlItem<BeamMode>>({
     {BeamMode::AUTO, "auto"},
@@ -1650,9 +1626,9 @@ static constexpr auto beammode_types = std::to_array<XmlItem<BeamMode>>({
     {BeamMode::INVALID, "invalid"},
 });
 
-AsciiStringView TConv::to_xml(BeamMode v) { return find_xml_tag_by_type<BeamMode>(::beammode_types, v); }
+loia::StrView TConv::to_xml(BeamMode v) { return find_xml_tag_by_type<BeamMode>(::beammode_types, v); }
 
-BeamMode TConv::from_xml(const AsciiStringView &tag, BeamMode def) {
+BeamMode TConv::from_xml(loia::StrView tag, BeamMode def) {
     auto it = std::find_if(::beammode_types.cbegin(), ::beammode_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::beammode_types.cend()) {
@@ -1660,10 +1636,8 @@ BeamMode TConv::from_xml(const AsciiStringView &tag, BeamMode def) {
     }
 
     // compatibility
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<BeamMode>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<BeamMode>(*v);
     }
 
     return def;
@@ -1677,9 +1651,9 @@ static constexpr auto glissandostyle_types = std::to_array<XmlItem<GlissandoStyl
     {GlissandoStyle::CHROMATIC, "chromatic"},
 });
 
-AsciiStringView TConv::to_xml(GlissandoStyle v) { return find_xml_tag_by_type<GlissandoStyle>(::glissandostyle_types, v); }
+loia::StrView TConv::to_xml(GlissandoStyle v) { return find_xml_tag_by_type<GlissandoStyle>(::glissandostyle_types, v); }
 
-GlissandoStyle TConv::from_xml(const AsciiStringView &tag, GlissandoStyle def) {
+GlissandoStyle TConv::from_xml(loia::StrView tag, GlissandoStyle def) {
     auto it = std::find_if(::glissandostyle_types.cbegin(), ::glissandostyle_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::glissandostyle_types.cend()) {
@@ -1708,9 +1682,9 @@ static constexpr auto barline_types = std::to_array<XmlItem<BarLineType>>({
     {BarLineType::DOUBLE_HEAVY, "double-heavy"},
 });
 
-AsciiStringView TConv::to_xml(BarLineType v) { return find_xml_tag_by_type<BarLineType>(::barline_types, v); }
+loia::StrView TConv::to_xml(BarLineType v) { return find_xml_tag_by_type<BarLineType>(::barline_types, v); }
 
-BarLineType TConv::from_xml(const AsciiStringView &tag, BarLineType def) {
+BarLineType TConv::from_xml(loia::StrView tag, BarLineType def) {
     auto it = std::find_if(::barline_types.cbegin(), ::barline_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::barline_types.cend()) {
@@ -1718,10 +1692,8 @@ BarLineType TConv::from_xml(const AsciiStringView &tag, BarLineType def) {
     }
 
     // compatibility
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<BarLineType>(v);
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<BarLineType>(*v);
     }
 
     return def;
@@ -1744,11 +1716,9 @@ static constexpr auto tremolo_types = std::to_array<XmlItem<TremoloType>>({
     {TremoloType::C256, "c256"},
 });
 
-AsciiStringView TConv::to_xml(TremoloType v) { return find_xml_tag_by_type<TremoloType>(::tremolo_types, v); }
+loia::StrView TConv::to_xml(TremoloType v) { return find_xml_tag_by_type<TremoloType>(::tremolo_types, v); }
 
-TremoloType TConv::from_xml(const AsciiStringView &tag, TremoloType def) {
-    return find_type_by_xml_tag<TremoloType>(::tremolo_types, tag, def);
-}
+TremoloType TConv::from_xml(loia::StrView tag, TremoloType def) { return find_type_by_xml_tag<TremoloType>(::tremolo_types, tag, def); }
 
 static constexpr auto tremolobar_types = std::to_array<XmlItem<TremoloBarType>>({
     {TremoloBarType::DIP, "dip"},
@@ -1760,9 +1730,9 @@ static constexpr auto tremolobar_types = std::to_array<XmlItem<TremoloBarType>>(
     {TremoloBarType::CUSTOM, "custom"},
 });
 
-AsciiStringView TConv::to_xml(TremoloBarType v) { return find_xml_tag_by_type<TremoloBarType>(::tremolobar_types, v); }
+loia::StrView TConv::to_xml(TremoloBarType v) { return find_xml_tag_by_type<TremoloBarType>(::tremolobar_types, v); }
 
-TremoloBarType TConv::from_xml(const AsciiStringView &tag, TremoloBarType def) {
+TremoloBarType TConv::from_xml(loia::StrView tag, TremoloBarType def) {
     return find_type_by_xml_tag<TremoloBarType>(::tremolobar_types, tag, def);
 }
 
@@ -1775,9 +1745,9 @@ static constexpr auto bracket_types = std::to_array<XmlItem<BracketType>>({
     {BracketType::NO_BRACKET, "NoBracket"},
 });
 
-AsciiStringView TConv::to_xml(BracketType v) { return find_xml_tag_by_type<BracketType>(::bracket_types, v); }
+loia::StrView TConv::to_xml(BracketType v) { return find_xml_tag_by_type<BracketType>(::bracket_types, v); }
 
-BracketType TConv::from_xml(const AsciiStringView &tag, BracketType def) {
+BracketType TConv::from_xml(loia::StrView tag, BracketType def) {
     auto it = std::find_if(::bracket_types.cbegin(), ::bracket_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::bracket_types.cend()) {
@@ -1802,14 +1772,12 @@ static constexpr auto arpeggio_types = std::to_array<XmlItem<ArpeggioType>>({
     {ArpeggioType::DOWN_STRAIGHT, "5"},
 });
 
-AsciiStringView TConv::to_xml(ArpeggioType v) { return find_xml_tag_by_type<ArpeggioType>(::arpeggio_types, v); }
+loia::StrView TConv::to_xml(ArpeggioType v) { return find_xml_tag_by_type<ArpeggioType>(::arpeggio_types, v); }
 
-ArpeggioType TConv::from_xml(const AsciiStringView &tag, ArpeggioType def) {
-    return find_type_by_xml_tag<ArpeggioType>(::arpeggio_types, tag, def);
-}
+ArpeggioType TConv::from_xml(loia::StrView tag, ArpeggioType def) { return find_type_by_xml_tag<ArpeggioType>(::arpeggio_types, tag, def); }
 
 // Indexed by EmbellishmentType, which is the ordinal stored in score files: never reorder or remove entries.
-static constexpr auto embellishment_types = std::to_array<AsciiStringView>({
+static constexpr auto embellishment_types = std::to_array<loia::StrView>({
     // Single Grace notes
     "LG",
     "LA",
@@ -2090,16 +2058,14 @@ static constexpr auto embellishment_types = std::to_array<AsciiStringView>({
 
 String TConv::to_xml(EmbellishmentType v) { return String::number(static_cast<size_t>(v)); }
 
-EmbellishmentType TConv::from_xml(const AsciiStringView &tag, EmbellishmentType def) {
-    bool ok = false;
-    int v = tag.to_int(&ok);
-    if (ok) {
-        return static_cast<EmbellishmentType>(v);
+EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
+    if (const auto v = muse::text_ops::parse_int<int>(tag)) {
+        return static_cast<EmbellishmentType>(*v);
     }
     return def;
 }
 
-StringList TConv::embellishment_notes(EmbellishmentType v) { return String::from_ascii(::embellishment_types.at(v).ascii()).split(' '); }
+loia::Vec<String> TConv::embellishment_notes(EmbellishmentType v) { return String::from_ascii(::embellishment_types.at(v)).split(' '); }
 
 size_t TConv::embellishments_count() { return ::embellishment_types.size(); }
 
@@ -2112,9 +2078,9 @@ static constexpr auto chordline_types = std::to_array<XmlItem<ChordLineType>>({
     {ChordLineType::SCOOP, "4"},
 });
 
-AsciiStringView TConv::to_xml(ChordLineType v) { return find_xml_tag_by_type<ChordLineType>(::chordline_types, v); }
+loia::StrView TConv::to_xml(ChordLineType v) { return find_xml_tag_by_type<ChordLineType>(::chordline_types, v); }
 
-ChordLineType TConv::from_xml(const AsciiStringView &tag, ChordLineType def) {
+ChordLineType TConv::from_xml(loia::StrView tag, ChordLineType def) {
     return find_type_by_xml_tag<ChordLineType>(::chordline_types, tag, def);
 }
 
@@ -2218,9 +2184,9 @@ static constexpr auto glissando_types = std::to_array<XmlItem<GlissandoType>>({
     {GlissandoType::WAVY, "1"},
 });
 
-AsciiStringView TConv::to_xml(GlissandoType v) { return find_xml_tag_by_type<GlissandoType>(::glissando_types, v); }
+loia::StrView TConv::to_xml(GlissandoType v) { return find_xml_tag_by_type<GlissandoType>(::glissando_types, v); }
 
-GlissandoType TConv::from_xml(const AsciiStringView &tag, GlissandoType def) {
+GlissandoType TConv::from_xml(loia::StrView tag, GlissandoType def) {
     return find_type_by_xml_tag<GlissandoType>(::glissando_types, tag, def);
 }
 
@@ -2238,9 +2204,9 @@ static constexpr auto marker_types = std::to_array<XmlItem<MarkerType>>({
     {MarkerType::USER, "user"},
 });
 
-AsciiStringView TConv::to_xml(MarkerType v) { return find_xml_tag_by_type<MarkerType>(::marker_types, v); }
+loia::StrView TConv::to_xml(MarkerType v) { return find_xml_tag_by_type<MarkerType>(::marker_types, v); }
 
-MarkerType TConv::from_xml(const AsciiStringView &tag, MarkerType def) {
+MarkerType TConv::from_xml(loia::StrView tag, MarkerType def) {
     auto it = std::find_if(::marker_types.cbegin(), ::marker_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::marker_types.cend()) {
@@ -2263,11 +2229,9 @@ static constexpr auto staffgroup_types = std::to_array<XmlItem<StaffGroup>>({
     {StaffGroup::JIANPU, "jianpu"},
 });
 
-AsciiStringView TConv::to_xml(StaffGroup v) { return find_xml_tag_by_type<StaffGroup>(::staffgroup_types, v); }
+loia::StrView TConv::to_xml(StaffGroup v) { return find_xml_tag_by_type<StaffGroup>(::staffgroup_types, v); }
 
-StaffGroup TConv::from_xml(const AsciiStringView &tag, StaffGroup def) {
-    return find_type_by_xml_tag<StaffGroup>(::staffgroup_types, tag, def);
-}
+StaffGroup TConv::from_xml(loia::StrView tag, StaffGroup def) { return find_type_by_xml_tag<StaffGroup>(::staffgroup_types, tag, def); }
 
 static constexpr auto stafftypes_items = std::to_array<XmlItem<StaffTypes>>({
     {StaffTypes::STANDARD, "stdNormal"},          {StaffTypes::PERC_1LINE, "perc1Line"},
@@ -2286,11 +2250,9 @@ static constexpr auto stafftypes_items = std::to_array<XmlItem<StaffTypes>>({
     {StaffTypes::TAB_10SIMPLE, "tab10StrSimple"}, {StaffTypes::JIANPU, "jianpu"},
 });
 
-AsciiStringView TConv::to_xml(StaffTypes v) { return find_xml_tag_by_type<StaffTypes>(::stafftypes_items, v); }
+loia::StrView TConv::to_xml(StaffTypes v) { return find_xml_tag_by_type<StaffTypes>(::stafftypes_items, v); }
 
-StaffTypes TConv::from_xml(const AsciiStringView &tag, StaffTypes def) {
-    return find_type_by_xml_tag<StaffTypes>(::stafftypes_items, tag, def);
-}
+StaffTypes TConv::from_xml(loia::StrView tag, StaffTypes def) { return find_type_by_xml_tag<StaffTypes>(::stafftypes_items, tag, def); }
 
 static constexpr auto trill_types = std::to_array<XmlItem<TrillType>>({
     {TrillType::TRILL_LINE, "trill"},
@@ -2299,9 +2261,9 @@ static constexpr auto trill_types = std::to_array<XmlItem<TrillType>>({
     {TrillType::PRALLPRALL_LINE, "prallprall"},
 });
 
-AsciiStringView TConv::to_xml(TrillType v) { return find_xml_tag_by_type<TrillType>(::trill_types, v); }
+loia::StrView TConv::to_xml(TrillType v) { return find_xml_tag_by_type<TrillType>(::trill_types, v); }
 
-TrillType TConv::from_xml(const AsciiStringView &tag, TrillType def) {
+TrillType TConv::from_xml(loia::StrView tag, TrillType def) {
     auto it = std::find_if(::trill_types.cbegin(), ::trill_types.cend(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::trill_types.cend()) {
@@ -2327,15 +2289,13 @@ static constexpr auto vibrato_types = std::to_array<XmlItem<VibratoType>>({
     {VibratoType::VIBRATO_SAWTOOTH_WIDE, "vibratoSawtoothWide"},
 });
 
-AsciiStringView TConv::to_xml(VibratoType v) { return find_xml_tag_by_type<VibratoType>(::vibrato_types, v); }
+loia::StrView TConv::to_xml(VibratoType v) { return find_xml_tag_by_type<VibratoType>(::vibrato_types, v); }
 
-VibratoType TConv::from_xml(const AsciiStringView &tag, VibratoType def) {
-    return find_type_by_xml_tag<VibratoType>(::vibrato_types, tag, def);
-}
+VibratoType TConv::from_xml(loia::StrView tag, VibratoType def) { return find_type_by_xml_tag<VibratoType>(::vibrato_types, tag, def); }
 
 struct ArticulationTextTypeItem {
     ArticulationTextType type;
-    AsciiStringView xml;
+    loia::StrView xml;
     String text;
 };
 
@@ -2363,18 +2323,18 @@ String TConv::text(ArticulationTextType v) {
     return it->text;
 }
 
-AsciiStringView TConv::to_xml(ArticulationTextType v) {
+loia::StrView TConv::to_xml(ArticulationTextType v) {
     auto it = std::find_if(::articulationtext_types.cbegin(), ::articulationtext_types.cend(),
                            [v](const ArticulationTextTypeItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::articulationtext_types.cend()) {
-        static AsciiStringView dummy;
+        static loia::StrView dummy;
         return dummy;
     }
     return it->xml;
 }
 
-ArticulationTextType TConv::from_xml(const AsciiStringView &tag, ArticulationTextType def) {
+ArticulationTextType TConv::from_xml(loia::StrView tag, ArticulationTextType def) {
     auto it = std::find_if(::articulationtext_types.cbegin(), ::articulationtext_types.cend(),
                            [tag](const ArticulationTextTypeItem &i) { return i.xml == tag; });
 
@@ -2393,9 +2353,9 @@ static constexpr auto lyricssyllabic_types = std::to_array<XmlItem<LyricsSyllabi
     {LyricsSyllabic::MIDDLE, "middle"},
 });
 
-AsciiStringView TConv::to_xml(LyricsSyllabic v) { return find_xml_tag_by_type<LyricsSyllabic>(::lyricssyllabic_types, v); }
+loia::StrView TConv::to_xml(LyricsSyllabic v) { return find_xml_tag_by_type<LyricsSyllabic>(::lyricssyllabic_types, v); }
 
-LyricsSyllabic TConv::from_xml(const AsciiStringView &tag, LyricsSyllabic def) {
+LyricsSyllabic TConv::from_xml(loia::StrView tag, LyricsSyllabic def) {
     return find_type_by_xml_tag<LyricsSyllabic>(::lyricssyllabic_types, tag, def);
 }
 
@@ -2405,11 +2365,11 @@ static constexpr auto lyrics_dash_system_start_types = std::to_array<XmlItem<Lyr
     {LyricsDashSystemStart::UNDER_FIRST_NOTE, "underFirstNote"},
 });
 
-AsciiStringView TConv::to_xml(LyricsDashSystemStart v) {
+loia::StrView TConv::to_xml(LyricsDashSystemStart v) {
     return find_xml_tag_by_type<LyricsDashSystemStart>(::lyrics_dash_system_start_types, v);
 }
 
-LyricsDashSystemStart TConv::from_xml(const AsciiStringView &tag, LyricsDashSystemStart def) {
+LyricsDashSystemStart TConv::from_xml(loia::StrView tag, LyricsDashSystemStart def) {
     return find_type_by_xml_tag<LyricsDashSystemStart>(::lyrics_dash_system_start_types, tag, def);
 }
 
@@ -2420,9 +2380,9 @@ static constexpr auto measure_number_modes = std::to_array<XmlItem<MeasureNumber
     {MeasureNumberPlacement::ON_ALL_STAVES, "on-all-staves"},
 });
 
-AsciiStringView TConv::to_xml(MeasureNumberPlacement v) { return find_xml_tag_by_type<MeasureNumberPlacement>(::measure_number_modes, v); }
+loia::StrView TConv::to_xml(MeasureNumberPlacement v) { return find_xml_tag_by_type<MeasureNumberPlacement>(::measure_number_modes, v); }
 
-MeasureNumberPlacement TConv::from_xml(const AsciiStringView &tag, MeasureNumberPlacement def) {
+MeasureNumberPlacement TConv::from_xml(loia::StrView tag, MeasureNumberPlacement def) {
     return find_type_by_xml_tag<MeasureNumberPlacement>(::measure_number_modes, tag, def);
 }
 
@@ -2433,11 +2393,11 @@ static constexpr auto instr_labels_align = std::to_array<XmlItem<InstrumentNames
     {InstrumentNamesAlign::LEFT_RIGHT, "left-right"},
 });
 
-mu::engraving::AsciiStringView mu::engraving::TConv::to_xml(InstrumentNamesAlign v) {
+loia::StrView mu::engraving::TConv::to_xml(InstrumentNamesAlign v) {
     return find_xml_tag_by_type<InstrumentNamesAlign>(::instr_labels_align, v);
 }
 
-InstrumentNamesAlign TConv::from_xml(const AsciiStringView &str, InstrumentNamesAlign def) {
+InstrumentNamesAlign TConv::from_xml(loia::StrView str, InstrumentNamesAlign def) {
     return find_type_by_xml_tag<InstrumentNamesAlign>(::instr_labels_align, str, def);
 }
 
@@ -2448,10 +2408,10 @@ static constexpr auto instr_names_format = std::to_array<XmlItem<InstrumentNames
     {InstrumentNamesFormat::CUSTOM, "custom"},
 });
 
-mu::engraving::AsciiStringView mu::engraving::TConv::to_xml(InstrumentNamesFormat v) {
+loia::StrView mu::engraving::TConv::to_xml(InstrumentNamesFormat v) {
     return find_xml_tag_by_type<InstrumentNamesFormat>(::instr_names_format, v);
 }
 
-InstrumentNamesFormat TConv::from_xml(const AsciiStringView &str, InstrumentNamesFormat def) {
+InstrumentNamesFormat TConv::from_xml(loia::StrView str, InstrumentNamesFormat def) {
     return find_type_by_xml_tag<InstrumentNamesFormat>(::instr_names_format, str, def);
 }

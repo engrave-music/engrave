@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "measurebase.h"
 #include "property.h"
@@ -202,8 +203,8 @@ public:
     bool set_property(Pid property_id, const PropertyValue &val) override;
     PropertyValue property_default(Pid property_id) const override;
 
-    void reorder_elements(const StringList &new_order);
-    StringList diagrams_order() const;
+    void reorder_elements(const loia::Vec<String> &new_order);
+    loia::Vec<String> diagrams_order() const;
 
     bool needs_rebuild() const { return needs_rebuild_; }
 
@@ -211,7 +212,7 @@ public:
 
 private:
 
-    void update_invisible_diagrams(const StringList &current_diagrams);
+    void update_invisible_diagrams(const loia::Vec<String> &current_diagrams);
     size_t compute_insertion_idx(const String &name_of_diagram_before_this);
 
     double text_scale_ = 0.0;
@@ -224,7 +225,7 @@ private:
 
     AlignH content_alignment_h_ = AlignH::HCENTER;
 
-    StringList diagrams_order_in_score_;
+    loia::Vec<String> diagrams_order_in_score_;
 };
 
 //   Text frame.

@@ -109,7 +109,7 @@ int Articulation::canonical_subtype() const {
     if (text_type_ != ArticulationTextType::NO_TEXT) {
         return int(text_type_);
     }
-    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
+    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_));
     if (s.ends_with("Below")) {
         return int(SymNames::sym_id_by_name(s.left(s.size() - 5) + "Above"));
     } else if (s.ends_with("Turned")) {
@@ -129,7 +129,7 @@ void Articulation::set_up(bool val) {
 
     SymId placed_sym = sym_id_;
     bool dup = direction_ == DirectionV::AUTO ? val : direction_ == DirectionV::UP;
-    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_).ascii());
+    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_));
     if (s.ends_with(!dup ? "Above" : "Below")) {
         String s2 = s.left(s.size() - 5) + (dup ? "Above" : "Below");
         placed_sym = SymNames::sym_id_by_name(s2);

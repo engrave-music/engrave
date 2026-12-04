@@ -26,6 +26,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
 #include "anchors.h"
@@ -482,7 +483,7 @@ String FretDiagram::pattern_from_diagram() const {
     const int diagram_strings = strings();
     const int offset = fret_offset();
 
-    StringList pattern_parts;
+    loia::Vec<String> pattern_parts;
     const DotMap &dots_map = dots();
 
     for (int i = 0; i < diagram_strings; ++i) {
@@ -509,7 +510,7 @@ String FretDiagram::pattern_from_diagram() const {
 
         if (!dot_list.empty()) {
             const auto &dot_list2 = it->second;
-            StringList dot_descriptions;
+            loia::Vec<String> dot_descriptions;
             for (const auto &dot : dot_list2) {
                 if (dot.is_part_of_slur_barre) {
                     continue;
@@ -529,16 +530,16 @@ String FretDiagram::pattern_from_diagram() const {
                 dot_descriptions.push_back(String::number(actual_fret) + '-' + type_char);
             }
 
-            pattern_parts.push_back('[' + dot_descriptions.join(",") + ']');
+            pattern_parts.push_back('[' + muse::join_strings(dot_descriptions, loia::StrView(",")) + ']');
         } else {
             pattern_parts.push_back("-");
         }
     }
 
-    String pattern = pattern_parts.join("");
+    String pattern = muse::join_strings(pattern_parts, loia::StrView(""));
 
     const BarreMap &barres_value = barres();
-    StringList barre_parts;
+    loia::Vec<String> barre_parts;
     for (const auto &[fret, b] : barres_value) {
         if (!b.exists()) {
             continue;
@@ -552,7 +553,7 @@ String FretDiagram::pattern_from_diagram() const {
     }
 
     if (!barre_parts.empty()) {
-        pattern += ';' + barre_parts.join(";");
+        pattern += ';' + muse::join_strings(barre_parts, loia::StrView(";"));
     }
 
     return pattern;

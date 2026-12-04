@@ -83,7 +83,7 @@ bool Smufl::load_glyph_names_json() {
             continue;
         }
 
-        std::string name(SymNames::name_for_sym_id(sym).ascii());
+        const loia::StrView name = SymNames::name_for_sym_id(sym);
         const loia::JsonRef glyph = (*glyph_names)[name];
         if (!glyph.is_object()) {
             continue;

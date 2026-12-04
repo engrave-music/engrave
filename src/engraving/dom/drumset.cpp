@@ -22,6 +22,8 @@
 
 #include "drumset.h"
 
+#include <loia/str_view.h>
+
 #include "articulation.h"
 #include "log.h"
 #include "rw/xmlreader.h"
@@ -136,13 +138,13 @@ bool Drumset::read_drum_properties(XmlReader &e, int pitch) {
         return false;
     }
 
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "head") {
         drums_[pitch].notehead = TConv::from_xml(e.read_ascii_text(), NoteHeadGroup::HEAD_NORMAL);
     } else if (tag == "noteheads") {
         drums_[pitch].notehead = NoteHeadGroup::HEAD_CUSTOM;
         while (e.read_next_start_element()) {
-            const AsciiStringView nh_tag(e.name());
+            const loia::StrView nh_tag(e.name());
             int note_type = int(TConv::from_xml(nh_tag, NoteHeadType::HEAD_AUTO));
             if (note_type > int(NoteHeadType::HEAD_TYPES) - 1 || note_type < 0) {
                 return false;
@@ -162,12 +164,12 @@ bool Drumset::read_drum_properties(XmlReader &e, int pitch) {
         drums_[pitch].shortcut = e.read_text();
     } else if (tag == "variants") {
         while (e.read_next_start_element()) {
-            const AsciiStringView tagv(e.name());
+            const loia::StrView tagv(e.name());
             if (tagv == "variant") {
                 DrumInstrumentVariant div;
                 div.pitch = e.attribute("pitch").to_int();
                 while (e.read_next_start_element()) {
-                    const AsciiStringView taga(e.name());
+                    const loia::StrView taga(e.name());
                     if (taga == "articulation") {
                         div.articulation_name = e.read_text();
                     } else if (taga == "tremolo") {

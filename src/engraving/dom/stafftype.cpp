@@ -192,7 +192,7 @@ bool StaffType::operator==(const StaffType &st) const {
 
 StaffTypes StaffType::type() const { return staff_type_; }
 
-String StaffType::xml_name() const { return String::from_ascii(TConv::to_xml(staff_type_).ascii()); }
+String StaffType::xml_name() const { return String::from_ascii(TConv::to_xml(staff_type_)); }
 
 //---------------------------------------------------------
 //   isSimpleTabStaff

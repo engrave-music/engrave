@@ -26,12 +26,12 @@
 #include <cstring>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/utf8.h>
+#include <loia/vec.h>
 
 #include "bytearray.h"
 #include "containers.h"
@@ -43,27 +43,6 @@ enum CaseSensitivity { CASE_INSENSITIVE = 0, CASE_SENSITIVE = 1 };
 enum SplitBehavior {
     KEEP_EMPTY_PARTS = 0,
     SKIP_EMPTY_PARTS = 1,
-};
-
-struct AsciiChar {
-public:
-    constexpr AsciiChar() noexcept = default;
-
-    constexpr explicit AsciiChar(char c) noexcept : ch_(c) {}
-
-    constexpr char ascii() const noexcept { return ch_; }
-
-    constexpr char32_t unicode() const noexcept { return static_cast<char32_t>(static_cast<unsigned char>(ch_)); }
-
-    inline char to_lower() const noexcept { return to_lower(ch_); }
-
-    inline char to_upper() const noexcept { return to_upper(ch_); }
-
-    static char to_lower(char ch) noexcept;
-    static char to_upper(char ch) noexcept;
-
-private:
-    char ch_ = 0;
 };
 
 struct Char {
@@ -95,8 +74,6 @@ struct Char {
 
     constexpr Char(char c) noexcept : ch_(static_cast<unsigned char>(c)) {}
 
-    constexpr Char(AsciiChar c) noexcept : ch_(c.unicode()) {}
-
     constexpr bool operator==(Char c) const noexcept { return ch_ == c.ch_; }
 
     constexpr bool operator!=(Char c) const noexcept { return ch_ != c.ch_; }
@@ -108,10 +85,6 @@ struct Char {
     constexpr bool operator==(char c) const noexcept { return ch_ == static_cast<char32_t>(static_cast<unsigned char>(c)); }
 
     constexpr bool operator!=(char c) const noexcept { return ch_ != static_cast<char32_t>(static_cast<unsigned char>(c)); }
-
-    constexpr bool operator==(AsciiChar c) const noexcept { return ch_ == c.unicode(); }
-
-    constexpr bool operator!=(AsciiChar c) const noexcept { return ch_ != c.unicode(); }
 
     constexpr bool operator>(Char c) const noexcept { return ch_ > c.ch_; }
 
@@ -238,9 +211,6 @@ struct UtfCodec {
     static bool is_valid_utf8(const std::string_view &src);
 };
 
-struct StringList;
-struct AsciiStringView;
-
 struct String {
     using CodePointStep = muse::CodePointStep;
 
@@ -335,6 +305,7 @@ struct String {
     ByteArray to_utf8() const;
 
     static String from_ascii(const char *str, size_t size = muse::nidx);
+    static String from_ascii(loia::StrView str);
     ByteArray to_ascii(bool *ok = nullptr) const;
 
     static String from_std_string(const std::string &str);
@@ -391,8 +362,8 @@ struct String {
     bool ends_with(const String &str, CaseSensitivity cs = CASE_SENSITIVE) const;
     bool ends_with(Char ch, CaseSensitivity cs = CASE_SENSITIVE) const;
 
-    StringList split(const Char &ch, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
-    StringList split(const String &str, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
+    loia::Vec<String> split(const Char &ch, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
+    loia::Vec<String> split(const String &str, SplitBehavior behavior = KEEP_EMPTY_PARTS) const;
     String &replace(const String &before, const String &after);
     String &replace(Char before, Char after);
     String &insert(size_t position, const String &str);
@@ -471,96 +442,15 @@ private:
     loia::String data_;
 };
 
-struct StringList : std::vector<String> {
-    StringList() = default;
+String join_strings(loia::Span<const String> list, loia::StrView sep);
 
-    StringList(std::initializer_list<String> l) : std::vector<String>(l) {}
+inline String join_strings(loia::Span<const String> list, char sep) { return join_strings(list, loia::StrView(&sep, 1)); }
 
-    StringList &operator<<(const String &s) { return append(s); }
+inline String join_strings(loia::Span<const String> list, Char sep) { return join_strings(list, String(sep).view()); }
 
-    StringList &append(const String &s) {
-        push_back(s);
-        return *this;
-    }
-
-    StringList &operator<<(const StringList &l) { return append(l); }
-
-    StringList &append(const StringList &l);
-
-    size_t index_of(const String &s) const { return muse::index_of(*this, s); }
-
-    bool contains(const String &s) const { return muse::contains(*this, s); }
-
-    StringList filter(const String &str) const;
-    String join(const String &sep) const;
-
-    void insert(size_t idx, const String &str);
-    void insert(const_iterator it, const String &str);
-    void replace(size_t idx, const String &str);
-    bool remove_all(const String &str);
-    void remove_at(size_t i);
-
-    std::vector<std::string> to_std_string_list() const;
-};
-
-// Non-owning: the viewed string must outlive the view.
-struct AsciiStringView {
-
-    constexpr AsciiStringView() noexcept = default;
-
-    constexpr AsciiStringView(const char *str) noexcept : size_(str ? std::char_traits<char>::length(str) : 0), data_(str) {}
-
-    constexpr AsciiStringView(const char *str, size_t size) noexcept : size_(size), data_(str) {}
-
-    AsciiStringView(const std::string &str) noexcept : size_(str.size()), data_(str.c_str()) {}
-
-    operator std::string_view() const noexcept {
-        if (!data_) {
-            return std::string_view{};
-        }
-        return std::string_view(data_, size_);
-    }
-
-    inline bool operator==(const AsciiStringView &s) const noexcept {
-        return size_ == s.size_ && (size_ == 0 || std::memcmp(data_, s.data_, size_) == 0);
-    }
-
-    inline bool operator!=(const AsciiStringView &s) const noexcept { return !this->operator==(s); }
-
-    inline bool operator==(std::string_view s) const noexcept {
-        return size_ == s.size() && (size_ == 0 || std::memcmp(data_, s.data(), size_) == 0);
-    }
-
-    inline bool operator==(const char *s) const noexcept {
-        size_t sz = (s ? std::char_traits<char>::length(s) : 0);
-        return size_ == sz && (size_ == 0 || std::memcmp(data_, s, size_) == 0);
-    }
-
-    inline bool operator!=(const char *s) const noexcept { return !this->operator==(s); }
-
-    inline bool operator<(const AsciiStringView &s) const noexcept {
-        if (size_ != s.size_) {
-            return size_ < s.size_;
-        }
-        return size_ > 0 && std::memcmp(data_, s.data_, size_) < 0;
-    }
-
-    constexpr const char *data() const noexcept { return data_; }
-
-    const char *ascii() const noexcept;
-    size_t size() const noexcept;
-    bool empty() const noexcept;
-    AsciiChar at(size_t i) const;
-    bool contains(char ch) const noexcept;
-    size_t index_of(char ch) const noexcept;
-
-    int to_int(bool *ok = nullptr, int base = 10) const;
-    double to_double(bool *ok = nullptr) const;
-
-private:
-    size_t size_ = 0;
-    const char *data_ = nullptr;
-};
+int to_int(loia::StrView sv, bool *ok = nullptr, int base = 10);
+unsigned int to_u_int(loia::StrView sv, bool *ok = nullptr, int base = 10);
+double to_double(loia::StrView sv, bool *ok = nullptr);
 
 inline String operator+(Char ch, const String &s) {
     String result(ch);
@@ -611,15 +501,6 @@ inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::Str
 }
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, muse::Char ch) { return s << muse::String(ch); }
-
-inline bool operator==(const char *s1, const muse::AsciiStringView &s2) noexcept { return s2 == s1; }
-
-inline bool operator!=(const char *s1, const muse::AsciiStringView &s2) noexcept { return s2 != s1; }
-
-inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::AsciiStringView &str) {
-    s << str.ascii();
-    return s;
-}
 
 #ifndef muPrintable
 #define muPrintable(string) string.c_str()

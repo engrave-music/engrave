@@ -25,6 +25,8 @@
 
 #include <vector>
 
+#include <loia/str_view.h>
+
 #include "engravingitem.h"
 #include "global/flatmap.h"
 
@@ -38,7 +40,7 @@ using BagpipeNoteList = std::vector<int>;
 
 struct BagpipeEmbellishmentInfo {
     const char *name = 0;
-    AsciiStringView notes;
+    loia::StrView notes;
 };
 
 //---------------------------------------------------------
@@ -47,7 +49,7 @@ struct BagpipeEmbellishmentInfo {
 //---------------------------------------------------------
 
 struct BagpipeNoteInfo {
-    AsciiStringView name;
+    loia::StrView name;
     int line = 0;
     int pitch = 0;
 };

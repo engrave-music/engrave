@@ -73,7 +73,7 @@ namespace {
 
 std::string str(const muse::String &value) { return value.to_std_string(); }
 
-std::string str(muse::AsciiStringView value) { return std::string(value.ascii(), value.size()); }
+std::string str(loia::StrView value) { return std::string(value.data(), value.size()); }
 
 // Instrument names are stored as rich text; formatting tags are appearance.
 std::string plain(const muse::String &rich) {

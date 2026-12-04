@@ -240,7 +240,7 @@ struct TWrite {
     static void write(const MMRest *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const MMRestRange *item, XmlWriter &xml, WriteContext &ctx);
 
-    static void write(const NamedEventList *item, XmlWriter &xml, const AsciiStringView &n);
+    static void write(const NamedEventList *item, XmlWriter &xml, loia::StrView n);
     static void write(const Note *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const NoteEvent *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const NoteDot *item, XmlWriter &xml, WriteContext &ctx);

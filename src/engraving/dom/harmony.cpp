@@ -22,6 +22,8 @@
 
 #include "harmony.h"
 
+#include <loia/vec.h>
+
 #include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "chordlist.h"
@@ -473,7 +475,7 @@ const std::vector<const ChordDescription *> Harmony::parse_harmony(const String 
         return descriptions;
     }
 
-    StringList chords = s.split('|');
+    loia::Vec<String> chords = s.split('|');
 
     for (const String &sub_chord : chords) {
         if (sub_chord.empty()) {

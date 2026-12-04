@@ -398,7 +398,7 @@ const loia::HashMap<SymId, loia::String> &dynamic_glyph_letters() {
             if (sym_id == SymId::NO_SYM) {
                 continue;
             }
-            const loia::String spelling(TConv::to_xml(type).ascii());
+            const loia::String spelling(TConv::to_xml(type));
             const auto existing = result.find(sym_id);
             if (existing == result.end() || spelling.size() < existing->second.size()) {
                 result[sym_id] = spelling;

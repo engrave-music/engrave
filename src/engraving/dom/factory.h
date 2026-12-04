@@ -24,6 +24,8 @@
 
 #include <memory>
 
+#include <loia/str_view.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -37,7 +39,7 @@ enum class TripletFeelType : unsigned char;
 struct Factory {
 
     static EngravingItem *create_item(ElementType type, DummyParentOr<EngravingItem> parent);
-    static EngravingItem *create_item_by_name(const AsciiStringView &name, DummyParentOr<EngravingItem> parent);
+    static EngravingItem *create_item_by_name(loia::StrView name, DummyParentOr<EngravingItem> parent);
 
     static Accidental *create_accidental(DummyParentOr<EngravingItem> parent);
 

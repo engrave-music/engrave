@@ -27,6 +27,7 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../shared/musicxmlsupport.h"
 #include "../shared/musicxmltypes.h"
@@ -761,7 +762,7 @@ struct MusicXmlInferredFingering {
 
     engraving::track_idx_t track() const { return track_; }
 
-    std::vector<muse::String> fingerings() const { return fingerings_; }
+    loia::Vec<muse::String> fingerings() const { return fingerings_; }
 
     bool find_and_add_to_notes(engraving::Measure *measure);
     MusicXmlDelayedDirectionElement *to_delayed_direction();
@@ -770,7 +771,7 @@ private:
     double total_y_;
     engraving::EngravingItem *element_;
     muse::String text_;
-    std::vector<muse::String> fingerings_;
+    loia::Vec<muse::String> fingerings_;
     engraving::track_idx_t track_;
     muse::String placement_;
     engraving::Measure *measure_;

@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -40,7 +42,7 @@ public:
 
     bool can_be_excluded_from_other_parts() const override { return false; }
 
-    using PresetCodes = StringList;
+    using PresetCodes = loia::Vec<String>;
     using PlayingTechniqueCode = String;
 
     const PresetCodes &sound_presets() const;

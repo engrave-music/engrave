@@ -527,7 +527,7 @@ static_assert(is_property_list_consistent(), "propertyList is not consistent wit
 //   propertyId
 //---------------------------------------------------------
 
-Pid property_id(const AsciiStringView &s) {
+Pid property_id(loia::StrView s) {
     for (const PropertyMetaData &pd : ::mu::engraving::property_list) {
         if (s == pd.name) {
             return pd.id;
@@ -602,12 +602,12 @@ String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
 
     switch (id) {
         case Pid::SYSTEM_BRACKET: // system bracket type
-            return String::from_ascii(TConv::to_xml(BracketType(value.to_int())).ascii());
-        case Pid::ACCIDENTAL_TYPE: return String::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())).ascii());
+            return String::from_ascii(TConv::to_xml(BracketType(value.to_int())));
+        case Pid::ACCIDENTAL_TYPE: return String::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())));
         case Pid::OTTAVA_TYPE: return String::from_ascii(Ottava::ottava_type_name(OttavaType(value.to_int())));
-        case Pid::TREMOLO_TYPE: return String::from_ascii(TConv::to_xml(TremoloType(value.to_int())).ascii());
-        case Pid::TRILL_TYPE: return String::from_ascii(TConv::to_xml(TrillType(value.to_int())).ascii());
-        case Pid::VIBRATO_TYPE: return String::from_ascii(TConv::to_xml(VibratoType(value.to_int())).ascii());
+        case Pid::TREMOLO_TYPE: return String::from_ascii(TConv::to_xml(TremoloType(value.to_int())));
+        case Pid::TRILL_TYPE: return String::from_ascii(TConv::to_xml(TrillType(value.to_int())));
+        case Pid::VIBRATO_TYPE: return String::from_ascii(TConv::to_xml(VibratoType(value.to_int())));
         default: break;
     }
 

@@ -27,6 +27,7 @@
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "continiouselementsbuilder.h"
 #include "engraving/dom/measurebase.h"
@@ -102,7 +103,7 @@ struct GPFermata {
 };
 
 struct GPLyrics {
-    muse::StringList lyrics;
+    loia::Vec<muse::String> lyrics;
     std::vector<mu::engraving::Segment *> segments;
     std::vector<size_t> lyric_pos;
     size_t from_beat = 0;
@@ -323,7 +324,7 @@ public:
 
     void set_tempo(int n, Measure *measure);
     muse::String title, subtitle, artist, album, composer, poet;
-    muse::StringList comments;
+    loia::Vec<muse::String> comments;
     std::array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
     size_t staves = 0;
     size_t measures = 0;

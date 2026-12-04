@@ -1363,7 +1363,7 @@ bool GuitarPro2::read(IODevice *io) {
     read_delphi_string(); // instructions
     int n = read_int();
     for (int i = 0; i < n; ++i) {
-        comments.append(read_delphi_string());
+        comments.push_back(read_delphi_string());
     }
 
     /*uint8_t num =*/read_u_int8(); // Shuffle rhythm feel
@@ -2068,7 +2068,7 @@ bool GuitarPro3::read(IODevice *io) {
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
     for (int i = 0, n = read_int(); i < n; ++i) {
-        comments.append(read_delphi_string());
+        comments.push_back(read_delphi_string());
     }
 
     /*uint8_t num =*/read_u_int8(); // Shuffle rhythm feel

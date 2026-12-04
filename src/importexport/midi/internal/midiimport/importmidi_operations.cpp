@@ -21,6 +21,8 @@
  */
 #include "importmidi_operations.h"
 
+#include <loia/str_view.h>
+
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "log.h"
 #include "serialization/xmlstreamreader.h"
@@ -31,7 +33,7 @@ MidiOperations::Data midi_import_operations;
 namespace MidiOperations {
 static int read_bool_from_xml(muse::XmlStreamReader &xml) {
     int value = -1;
-    const muse::AsciiStringView name = xml.name();
+    const loia::StrView name = xml.name();
     xml.read_next();
 
     if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {

@@ -221,7 +221,7 @@ std::pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) co
 
         const loia::StrView candidate = text.substr(start, end - start);
         for (size_t i = 0; i < dyn_list.size(); ++i) {
-            if (TConv::to_xml(DynamicType(i)).ascii() == candidate || dyn_list[i].text == candidate) {
+            if (TConv::to_xml(DynamicType(i)) == candidate || dyn_list[i].text == candidate) {
                 utf8_tag.replace(start, end - start, dyn_list[i].text);
                 return {DynamicType(i), String::from_std_string(utf8_tag)};
             }

@@ -133,7 +133,7 @@ loia::Optional<ElementId> persisted_id(const EngravingObject &object) {
     return loia::nullopt;
 }
 
-loia::String token(muse::AsciiStringView value) { return loia::String(value.ascii(), value.size()); }
+loia::String token(loia::StrView value) { return loia::String(value); }
 
 Position span_position(const Measure &measure, Tick tick, mu::engraving::track_idx_t track, const MeasureIndices &indices) {
     const auto found = indices.find(&measure);

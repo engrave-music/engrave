@@ -929,7 +929,7 @@ void TWrite::write_item_eid(const EngravingObject *item, XmlWriter &xml) {
     const char *last = eid.to_chars(buf.data(), buf.data() + buf.size());
     const auto size = static_cast<size_t>(last - buf.data());
 
-    xml.tag("eid", AsciiStringView{buf.data(), size});
+    xml.tag("eid", loia::StrView{buf.data(), size});
 }
 
 void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteContext &ctx) {
@@ -2393,7 +2393,7 @@ void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
     }
 }
 
-void TWrite::write(const NamedEventList *item, XmlWriter &xml, const AsciiStringView &n) {
+void TWrite::write(const NamedEventList *item, XmlWriter &xml, loia::StrView n) {
     xml.start_element(n, {{"name", item->name}});
     if (!item->descr.empty()) {
         xml.tag("descr", item->descr);
@@ -3335,7 +3335,7 @@ void TWrite::write(const SoundFlag *item, XmlWriter &xml, WriteContext &) {
     write_property(item, xml, Pid::PLAY);
 
     if (!item->sound_presets().empty()) {
-        xml.tag("presets", item->sound_presets().join(","));
+        xml.tag("presets", muse::join_strings(item->sound_presets(), ","));
     }
 
     if (!item->playing_technique().empty()) {

@@ -785,12 +785,12 @@ struct ScorePlanner {
                 }
                 if (bad_jianpu || bad_mask) {
                     const auto *carrier = table->carrier(entry.child);
-                    const char *owner_type = carrier ? TConv::to_xml(carrier->type).ascii() : item->type_name();
+                    const loia::StrView owner_type = carrier ? TConv::to_xml(carrier->type) : loia::StrView(item->type_name());
                     const loia::String detail =
                         bad_jianpu ? loia::format("{}/style jianpu_number", owner_type) : loia::format("{}/maskSlurTie", owner_type);
                     if (carrier && carrier->legacy_eid.is_valid()) {
                         // The authored child is the source object even after its transient DOM item is gone.
-                        auto kind = warning_kind(TConv::to_xml(carrier->type).ascii());
+                        auto kind = warning_kind(TConv::to_xml(carrier->type));
                         unsupported(blocked, ExportWarningObject{loia::move(kind), eid_to_string(carrier->legacy_eid)}, detail);
                     } else
                         reject(*item, detail);
@@ -850,13 +850,13 @@ struct ScorePlanner {
             case ElementType::TREMOLO_SINGLECHORD: {
                 auto type = static_cast<const TremoloSingleChord *>(item)->tremolo_type();
                 if (!(type >= TremoloType::R8 && type <= TremoloType::R64) && type != TremoloType::BUZZ_ROLL)
-                    reject(*item, loia::format("TremoloSingleChord subtype {}", TConv::to_xml(type).ascii()));
+                    reject(*item, loia::format("TremoloSingleChord subtype {}", TConv::to_xml(type)));
                 break;
             }
             case ElementType::TREMOLO_TWOCHORD: {
                 auto *t = static_cast<const TremoloTwoChord *>(item);
                 if (t->tremolo_type() < TremoloType::C8 || t->tremolo_type() > TremoloType::C64)
-                    reject(*item, loia::format("TremoloTwoChord subtype {}", TConv::to_xml(t->tremolo_type()).ascii()));
+                    reject(*item, loia::format("TremoloTwoChord subtype {}", TConv::to_xml(t->tremolo_type())));
                 if (t->get_property(Pid::STEM_DIRECTION) != t->property_default(Pid::STEM_DIRECTION))
                     reject(*item, "TremoloTwoChord/StemDirection");
                 fragments(t->authored_overrides, t->direction_idx(), *item);

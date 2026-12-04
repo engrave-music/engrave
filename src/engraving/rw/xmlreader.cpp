@@ -22,6 +22,7 @@
 
 #include "xmlreader.h"
 
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu;
@@ -34,11 +35,11 @@ PointF XmlReader::read_point() {
     assert(token_type() == XmlStreamReader::START_ELEMENT);
 #ifndef NDEBUG
     if (!has_attribute("x")) {
-        LOGD("XmlReader::readPoint: x attribute missing: %s", name().ascii());
+        LOGD() << "XmlReader::readPoint: x attribute missing: " << name();
         unknown();
     }
     if (!has_attribute("y")) {
-        LOGD("XmlReader::readPoint: y attribute missing: %s", name().ascii());
+        LOGD() << "XmlReader::readPoint: y attribute missing: " << name();
         unknown();
     }
 #endif
@@ -111,15 +112,13 @@ Fraction XmlReader::read_fraction() {
     assert(token_type() == XmlStreamReader::START_ELEMENT);
     int z = int_attribute("z", 0);
     int n = int_attribute("n", 1);
-    AsciiStringView s = read_ascii_text();
+    loia::StrView s = read_ascii_text();
     if (!s.empty()) {
-        size_t i = s.index_of('/');
-        if (i == muse::nidx) {
-            return Fraction::from_ticks(s.to_int());
+        if (auto i = s.find('/')) {
+            z = muse::text_ops::parse_int<int>(s.substr(0, *i)).value_or(0);
+            n = muse::text_ops::parse_int<int>(s.substr(*i + 1)).value_or(0);
         } else {
-            String str = String::from_ascii(s.ascii());
-            z = str.left(i).to_int();
-            n = str.mid(i + 1).to_int();
+            return Fraction::from_ticks(muse::text_ops::parse_int<int>(s).value_or(0));
         }
     }
     return Fraction(z, n);
@@ -158,9 +157,9 @@ double XmlReader::read_double(double min, double max) {
 
 void XmlReader::html_to_string(int level, String *s) {
     bool self_closing = no_children();
-    *s += '<' + String::from_ascii(name().ascii());
+    *s += '<' + String::from_ascii(name());
     for (const Attribute &a : attributes()) {
-        *s += ' ' + String::from_ascii(a.name.ascii()) + "=\"" + a.value + '\"';
+        *s += ' ' + String::from_ascii(a.name) + "=\"" + a.value + '\"';
     }
     *s += self_closing ? "/>" : ">";
     ++level;
@@ -170,7 +169,7 @@ void XmlReader::html_to_string(int level, String *s) {
             case XmlStreamReader::START_ELEMENT: html_to_string(level, s); break;
             case XmlStreamReader::END_ELEMENT:
                 if (!self_closing) {
-                    *s += "</" + String::from_ascii(name().ascii()) + '>';
+                    *s += "</" + String::from_ascii(name()) + '>';
                 }
                 --level;
                 return;

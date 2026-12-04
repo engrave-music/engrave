@@ -61,10 +61,10 @@ Jump::Jump(DummyParentOr<Measure> parent)
 void Jump::set_jump_type(JumpType t) {
     for (const JumpTypeTableItem &p : ::mu::engraving::jump_type_table) {
         if (p.type == t) {
-            set_xml_text(String::from_ascii(p.text.ascii()));
-            set_jump_to(String::from_ascii(p.jump_to.ascii()));
-            set_play_until(String::from_ascii(p.play_until.ascii()));
-            set_continue_at(String::from_ascii(p.continue_at.ascii()));
+            set_xml_text(String::from_ascii(p.text));
+            set_jump_to(String::from_ascii(p.jump_to));
+            set_play_until(String::from_ascii(p.play_until));
+            set_continue_at(String::from_ascii(p.continue_at));
             init_text_style_type(TextStyleType::REPEAT_RIGHT);
             break;
         }

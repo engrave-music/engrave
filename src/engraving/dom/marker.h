@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/str_view.h>
+
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -87,8 +89,8 @@ private:
 
 struct MarkerTypeTableItem {
     MarkerType type;
-    AsciiStringView text;
-    AsciiStringView label;
+    loia::StrView text;
+    loia::StrView label;
     bool right_aligned;
 };
 

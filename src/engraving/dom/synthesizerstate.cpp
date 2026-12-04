@@ -60,7 +60,7 @@ void SynthesizerState::read(XmlReader &e) {
     std::vector<SynthesizerGroup> temp_groups;
     while (e.read_next_start_element()) {
         SynthesizerGroup group;
-        group.set_name(String::from_ascii(e.name().ascii()));
+        group.set_name(String::from_ascii(e.name()));
 
         while (e.read_next_start_element()) {
             if (e.name() == "val") {

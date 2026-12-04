@@ -24,6 +24,7 @@
 #include <memory>
 
 #include <loia/path.h>
+#include <loia/vec.h>
 
 #include "../dom/excerpt.h"
 #include "../dom/imageStore.h"
@@ -214,7 +215,7 @@ EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const String version = e.attribute("version");
-            const StringList sl = version.split('.');
+            const loia::Vec<String> sl = version.split('.');
             if (sl.size() < 2) return make_error(Err::FILE_BAD_FORMAT);
             score->set_msc_version(sl[0].to_int() * 100 + sl[1].to_int());
             if (score->msc_version() < 460) {

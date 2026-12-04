@@ -632,7 +632,7 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
     }
 
     if (glyph_name.has_value()) {
-        if (SymNames::sym_id_by_name(muse::AsciiStringView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
+        if (SymNames::sym_id_by_name(loia::StrView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
             item->set_xml_text(String("<sym>%1</sym>").arg(String::from_utf8(*glyph_name)));
         }
     }

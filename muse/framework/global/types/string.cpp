@@ -361,9 +361,16 @@ String String::from_utf8(const ByteArray &data) { return from_utf8(loia::StrView
 
 ByteArray String::to_utf8() const { return ByteArray(data(), size()); }
 
+static constexpr char ascii_to_lower(char ch) noexcept { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch + ('a' - 'A')) : ch; }
+
+static constexpr char ascii_to_upper(char ch) noexcept { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - ('a' - 'A')) : ch; }
+
 String String::from_ascii(const char *str, size_t size) {
     if (!str) return {};
-    const loia::StrView bytes(str, size == muse::nidx ? std::strlen(str) : size);
+    return from_ascii(loia::StrView(str, size == muse::nidx ? std::strlen(str) : size));
+}
+
+String String::from_ascii(loia::StrView bytes) {
     size_t prefix = 0;
     while (prefix < bytes.size() && static_cast<unsigned char>(bytes[prefix]) < 0x80) ++prefix;
     String out(bytes.substr(0, prefix));
@@ -487,10 +494,10 @@ bool String::ends_with(const String &str, CaseSensitivity cs) const {
 
 bool String::ends_with(Char ch, CaseSensitivity cs) const { return ends_with(String(ch), cs); }
 
-StringList String::split(const Char &ch, SplitBehavior behavior) const { return split(String(ch), behavior); }
+loia::Vec<String> String::split(const Char &ch, SplitBehavior behavior) const { return split(String(ch), behavior); }
 
-StringList String::split(const String &str, SplitBehavior behavior) const {
-    StringList out;
+loia::Vec<String> String::split(const String &str, SplitBehavior behavior) const {
+    loia::Vec<String> out;
     size_t start = 0;
     if (!str.empty()) {
         while (const auto pos = view().find(str.view(), start)) {
@@ -688,19 +695,19 @@ String String::decode_xml_entities(const String &input_src) {
 
 String String::to_lower() const {
     String s = *this;
-    for (char &c : s.data_) c = AsciiChar::to_lower(c);
+    for (char &c : s.data_) c = ascii_to_lower(c);
     return s;
 }
 
 String String::to_upper() const {
     String s = *this;
-    for (char &c : s.data_) c = AsciiChar::to_upper(c);
+    for (char &c : s.data_) c = ascii_to_upper(c);
     return s;
 }
 
-int String::to_int(bool *ok, int base) const { return to_int_helper(std::string_view(data(), size()), ok, base); }
+int String::to_int(bool *ok, int base) const { return muse::to_int(view(), ok, base); }
 
-unsigned int String::to_u_int(bool *ok, int base) const { return to_uint_helper(std::string_view(data(), size()), ok, base); }
+unsigned int String::to_u_int(bool *ok, int base) const { return muse::to_u_int(view(), ok, base); }
 
 String String::number(int n, int base) {
     IF_ASSERT_FAILED(base >= 2 && base <= 36) { base = 10; }
@@ -751,81 +758,31 @@ String String::number(double n, int prec) {
 
 float String::to_float(bool *ok) const { return static_cast<float>(to_double(ok)); }
 
-double String::to_double(bool *ok) const { return to_double_helper(std::string_view(data(), size()), ok); }
+double String::to_double(bool *ok) const { return muse::to_double(view(), ok); }
 
-StringList &StringList::append(const StringList &l) {
-    for (const String &s : l) {
-        push_back(s);
-    }
-    return *this;
-}
-
-StringList StringList::filter(const String &str) const {
-    StringList result;
-    for (const String &s : *this) {
-        if (s.contains(str)) {
-            result << s;
-        }
-    }
-    return result;
-}
-
-String StringList::join(const String &sep) const {
+String muse::join_strings(loia::Span<const String> list, loia::StrView sep) {
     String res;
-    for (size_t i = 0; i < size(); ++i) {
-        if (i) {
+    if (list.empty()) {
+        return res;
+    }
+    size_t total = sep.size() * (list.size() - 1);
+    for (const String &s : list) {
+        total += s.size();
+    }
+    res.reserve(total);
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (i != 0) {
             res += sep;
         }
-        res += at(i);
+        res += list[i];
     }
     return res;
 }
 
-void StringList::insert(size_t idx, const String &str) { std::vector<String>::insert(begin() + idx, str); }
+int muse::to_int(loia::StrView sv, bool *ok, int base) { return to_int_helper(std::string_view(sv.data(), sv.size()), ok, base); }
 
-void StringList::insert(const_iterator it, const String &str) { std::vector<String>::insert(it, str); }
-
-void StringList::replace(size_t idx, const String &str) { this->operator[](idx) = str; }
-
-bool StringList::remove_all(const String &str) { return muse::remove<String>(*this, str); }
-
-void StringList::remove_at(size_t i) { erase(begin() + i); }
-
-std::vector<std::string> StringList::to_std_string_list() const {
-    std::vector<std::string> result;
-    result.reserve(size());
-    for (const String &s : *this) {
-        result.push_back(s.to_std_string());
-    }
-    return result;
+unsigned int muse::to_u_int(loia::StrView sv, bool *ok, int base) {
+    return to_uint_helper(std::string_view(sv.data(), sv.size()), ok, base);
 }
 
-char AsciiChar::to_lower(char ch) noexcept { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch + ('a' - 'A')) : ch; }
-
-char AsciiChar::to_upper(char ch) noexcept { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - ('a' - 'A')) : ch; }
-
-const char *AsciiStringView::ascii() const noexcept { return data_; }
-
-size_t AsciiStringView::size() const noexcept { return size_; }
-
-bool AsciiStringView::empty() const noexcept { return size_ == 0; }
-
-AsciiChar AsciiStringView::at(size_t i) const {
-    IF_ASSERT_FAILED(i < size()) { return AsciiChar(); }
-    return AsciiChar(data_[i]);
-}
-
-bool AsciiStringView::contains(char ch) const noexcept { return index_of(ch) != muse::nidx; }
-
-size_t AsciiStringView::index_of(char ch) const noexcept {
-    for (size_t i = 0; i < size_; ++i) {
-        if (data_[i] == ch) {
-            return i;
-        }
-    }
-    return muse::nidx;
-}
-
-int AsciiStringView::to_int(bool *ok, int base) const { return to_int_helper(std::string_view(data_, size_), ok, base); }
-
-double AsciiStringView::to_double(bool *ok) const { return to_double_helper(std::string_view(data_, size_), ok); }
+double muse::to_double(loia::StrView sv, bool *ok) { return to_double_helper(std::string_view(sv.data(), sv.size()), ok); }

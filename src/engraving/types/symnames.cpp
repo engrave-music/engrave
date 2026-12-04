@@ -37,7 +37,7 @@ constexpr auto symbol_count = static_cast<size_t>(SymId::LAST_SYM) + 1;
 static_assert(symbol_count - 1 <= loia::max_value<uint16_t>());
 
 constexpr std::strong_ordering compare_names(loia::StrView left, loia::StrView right) noexcept {
-    // Match AsciiStringView's length-first ordering.
+    // Length-first ordering so binary search avoids memcmp on mismatched lengths.
     const auto lengths = left.size() <=> right.size();
     if (lengths != 0 || left.empty()) {
         return lengths;
@@ -992,24 +992,19 @@ constexpr auto legacy_aliases = [] {
 }();
 } // namespace
 
-AsciiStringView SymNames::name_for_sym_id(SymId id) {
-    const auto name = symbol_names.at(static_cast<size_t>(id));
-    return {name.data(), name.size()};
-}
+loia::StrView SymNames::name_for_sym_id(SymId id) { return symbol_names.at(static_cast<size_t>(id)); }
 
-SymId SymNames::sym_id_by_name(const AsciiStringView &name, SymId def) {
-    const loia::StrView key(name);
-    const auto it = std::lower_bound(canonical_index.begin(), canonical_index.end(), key,
+SymId SymNames::sym_id_by_name(loia::StrView name, SymId def) {
+    const auto it = std::lower_bound(canonical_index.begin(), canonical_index.end(), name,
                                      [](uint16_t id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
-    return it != canonical_index.end() && symbol_names[*it] == key ? static_cast<SymId>(*it) : def;
+    return it != canonical_index.end() && symbol_names[*it] == name ? static_cast<SymId>(*it) : def;
 }
 
-SymId SymNames::sym_id_by_name(const String &name, SymId def) { return sym_id_by_name(AsciiStringView(name.data(), name.size()), def); }
+SymId SymNames::sym_id_by_name(const String &name, SymId def) { return sym_id_by_name(name.view(), def); }
 
-SymId SymNames::sym_id_by_old_name(const AsciiStringView &old_name) {
-    const loia::StrView key(old_name);
+SymId SymNames::sym_id_by_old_name(loia::StrView old_name) {
     const auto it =
-        std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), key,
+        std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), old_name,
                          [](const LegacyAlias &alias, loia::StrView key) noexcept { return compare_names(alias.name, key) < 0; });
-    return it != legacy_aliases.end() && it->name == key ? it->id : SymId::NO_SYM;
+    return it != legacy_aliases.end() && it->name == old_name ? it->id : SymId::NO_SYM;
 }

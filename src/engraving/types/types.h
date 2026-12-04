@@ -373,10 +373,8 @@ using ElementTypeSet = loia::HashSet<ElementType>;
 // ========================================
 // --- Common ---
 using String = muse::String;
-using StringList = muse::StringList;
 using TranslatableString = muse::TranslatableString;
 using Char = muse::Char;
-using AsciiStringView = muse::AsciiStringView;
 using real_t = muse::real_t;
 using ID = muse::ID;
 

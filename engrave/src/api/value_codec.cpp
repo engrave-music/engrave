@@ -25,7 +25,7 @@ using namespace mu::engraving;
 namespace engrave::api {
 namespace {
 
-loia::String token_of(const muse::AsciiStringView &text) { return loia::String(text.ascii()); }
+loia::String token_of(loia::StrView text) { return loia::String(text); }
 
 loia::String token_of(const muse::String &text) { return text.to_loia_string(); }
 
@@ -73,7 +73,7 @@ Result<PropertyValue> out_of_range(loia::StrView what) {
 // int-to-enum and enum-to-int tolerances (PropertyValue::value).
 template <typename T>
 Result<PropertyValue> enum_value(loia::StrView token, T fallback) {
-    const T parsed = TConv::from_xml(muse::AsciiStringView(token.data(), token.size()), fallback);
+    const T parsed = TConv::from_xml(token, fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
         return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token)});
     }

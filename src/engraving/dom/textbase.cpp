@@ -457,7 +457,7 @@ static String to_symbol_xml(Char c, const TextBase *t) {
     if (sym_id == SymId::NO_SYM) {
         sym_id = t->score()->engraving_fonts()->fallback_font()->from_code(c.unicode());
     }
-    return "<sym>" + String::from_ascii(SymNames::name_for_sym_id(sym_id).ascii()) + "</sym>";
+    return "<sym>" + String::from_ascii(SymNames::name_for_sym_id(sym_id)) + "</sym>";
 }
 
 static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *text, bool source_only) {
@@ -466,8 +466,7 @@ static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *
         for (const muse::CodePointStep step : fragment.text.codepoints()) {
             const char32_t code = step.cp;
             if (code >= source_symbol_base && code <= source_symbol_base + static_cast<char32_t>(SymId::LAST_SYM)) {
-                result += "<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base)).ascii()) +
-                          "</sym>";
+                result += "<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base))) + "</sym>";
             } else {
                 result += XmlWriter::xml_string(String::from_ucs4(code));
             }
@@ -797,13 +796,13 @@ public:
     }
 
     void pop_token(const char *t) {
-        StringList ps;
+        loia::Vec<String> ps;
         for (;;) {
             String s = pop_token();
             if (s == t) {
                 break;
             }
-            ps << s;
+            ps.push_back(s);
         }
         for (const String &s : ps) {
             push_token(s);

@@ -22,7 +22,9 @@
 
 #include "figuredbass.h"
 
+#include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "chord.h"
 #include "engrave/src/runtime/resource_filesystem.h"
@@ -528,7 +530,7 @@ void FiguredBass::regenerate_text() {
     }
 
     // split text into lines and create an item for each line
-    StringList list = txt.split('\n', muse::SKIP_EMPTY_PARTS);
+    loia::Vec<String> list = txt.split('\n', muse::SKIP_EMPTY_PARTS);
     clear_items();
     String normalized_text;
     int idx = 0;
@@ -777,7 +779,7 @@ FiguredBass *FiguredBass::add_figured_bass_to_segment(Segment *seg, track_idx_t 
 
 bool FiguredBassFont::read(XmlReader &e) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "family") {
             family = e.read_text();
@@ -817,7 +819,7 @@ bool FiguredBassFont::read(XmlReader &e) {
                 return false;
             }
             while (e.read_next_start_element()) {
-                const AsciiStringView t(e.name());
+                const loia::StrView t(e.name());
                 if (t == "simple") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
                         e.read_text().first_codepoint();
@@ -879,10 +881,6 @@ bool FiguredBass::read_config_file(const String &file_name) {
     XmlReader e(*data);
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            // String version = e.attribute(String("version"));
-            // StringList sl = version.split('.');
-            // int _mscVersion = sl[0].toInt() * 100 + sl[1].toInt();
-
             while (e.read_next_start_element()) {
                 if (e.name() == "font") {
                     FiguredBassFont f;

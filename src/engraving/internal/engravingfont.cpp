@@ -368,7 +368,7 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
 
 void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
     for (const auto &[sym_name, anchors] : metadata.anchors.members()) {
-        SymId sym_id = SymNames::sym_id_by_name(muse::AsciiStringView(sym_name.data(), sym_name.size()));
+        SymId sym_id = SymNames::sym_id_by_name(sym_name.view());
 
         if (sym_id == SymId::NO_SYM) {
             for (auto &alternate : ::glyphs_with_alternates) {

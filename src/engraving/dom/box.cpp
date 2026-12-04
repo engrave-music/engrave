@@ -359,7 +359,7 @@ FBox::FBox(const FBox &f)
       content_alignment_h_(f.content_alignment_h_), diagrams_order_in_score_(f.diagrams_order_in_score_) {}
 
 void FBox::init() {
-    StringList old_diagrams_names;
+    loia::Vec<String> old_diagrams_names;
     std::vector<FretDiagram *> old_diagrams;
     for (EngravingItem *element : el()) {
         FretDiagram *diagram = to_fret_diagram(element);
@@ -370,7 +370,7 @@ void FBox::init() {
         old_diagrams_names.push_back(name);
     }
 
-    StringList diagrams_names_in_score;
+    loia::Vec<String> diagrams_names_in_score;
     std::vector<EngravingItem *> harmony_or_diagrams_in_score;
     for (mu::engraving::Segment *segment = score()->first_segment(mu::engraving::SegmentType::CHORD_REST); segment;
          segment = segment->next1(mu::engraving::SegmentType::CHORD_REST)) {
@@ -477,7 +477,8 @@ PropertyValue FBox::get_property(Pid property_id) const {
         case Pid::FRET_FRAME_H_ALIGN: return static_cast<int>(content_alignment_h_);
         case Pid::LEFT_MARGIN: return content_alignment_h_ == AlignH::LEFT ? VBox::get_property(property_id) : PropertyValue();
         case Pid::RIGHT_MARGIN: return content_alignment_h_ == AlignH::RIGHT ? VBox::get_property(property_id) : PropertyValue();
-        case Pid::FRET_FRAME_DIAGRAMS_ORDER: return diagrams_order().join(::mu::engraving::fret_box_diagrams_separator);
+        case Pid::FRET_FRAME_DIAGRAMS_ORDER:
+            return muse::join_strings(diagrams_order(), ::mu::engraving::fret_box_diagrams_separator.view());
         default: return VBox::get_property(property_id);
     }
 }
@@ -512,7 +513,8 @@ PropertyValue FBox::property_default(Pid property_id) const {
         case Pid::FRET_FRAME_ROW_GAP: return 3.0_sp;
         case Pid::FRET_FRAME_CHORDS_PER_ROW: return 8;
         case Pid::FRET_FRAME_H_ALIGN: return static_cast<int>(AlignH::HCENTER);
-        case Pid::FRET_FRAME_DIAGRAMS_ORDER: return diagrams_order_in_score_.join(::mu::engraving::fret_box_diagrams_separator);
+        case Pid::FRET_FRAME_DIAGRAMS_ORDER:
+            return muse::join_strings(diagrams_order_in_score_, ::mu::engraving::fret_box_diagrams_separator.view());
         case Pid::EXCLUDE_FROM_OTHER_PARTS: return true;
         case Pid::APPEARANCE_LINKED_TO_MASTER:
         case Pid::POSITION_LINKED_TO_MASTER: return false;
@@ -520,7 +522,7 @@ PropertyValue FBox::property_default(Pid property_id) const {
     }
 }
 
-void FBox::reorder_elements(const StringList &new_order) {
+void FBox::reorder_elements(const loia::Vec<String> &new_order) {
     std::sort(el_.begin(), el_.end(), [&](EngravingItem *a, EngravingItem *b) {
         String name_a = to_fret_diagram(a)->harmony_display_text();
         String name_b = to_fret_diagram(b)->harmony_display_text();
@@ -530,8 +532,8 @@ void FBox::reorder_elements(const StringList &new_order) {
     });
 }
 
-StringList FBox::diagrams_order() const {
-    StringList result;
+loia::Vec<String> FBox::diagrams_order() const {
+    loia::Vec<String> result;
     for (EngravingItem *item : el_) {
         result.push_back(to_fret_diagram(item)->harmony_display_text());
     }

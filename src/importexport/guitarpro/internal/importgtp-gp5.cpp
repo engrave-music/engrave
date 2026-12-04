@@ -112,7 +112,7 @@ void GuitarPro5::read_info() {
     read_delphi_string(); // instructions
     int n = read_int();
     for (int i = 0; i < n; ++i) {
-        comments.append(read_delphi_string());
+        comments.push_back(read_delphi_string());
     }
 }
 

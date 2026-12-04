@@ -24,6 +24,7 @@
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/str_view.h>
 
 #include "../dom/property.h"
 #include "../types/propertyvalue.h"
@@ -42,7 +43,7 @@ struct StyleDef {
 public:
     struct StyleValue {
         Sid sid{Sid::NOSTYLE};
-        muse::AsciiStringView xml_name;
+        loia::StrView xml_name;
         PropertyValue default_value;
 
         inline size_t idx() const { return size_t(sid); }

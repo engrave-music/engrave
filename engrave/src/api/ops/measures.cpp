@@ -63,9 +63,8 @@ loia::usize pushed(EditContext &context) { return context.master().cmd_state().m
 // the fallback's own token are refused, so a typo is never a silent default.
 template <typename T>
 loia::Optional<T> token(loia::StrView text, T fallback) {
-    const muse::AsciiStringView view(text.data(), text.size());
-    const T value = TConv::from_xml(view, fallback);
-    if (muse::AsciiStringView(TConv::to_xml(value)) != view) return loia::nullopt;
+    const T value = TConv::from_xml(text, fallback);
+    if (TConv::to_xml(value) != text) return loia::nullopt;
     return value;
 }
 

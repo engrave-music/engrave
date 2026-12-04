@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 
 #include "../types/propertyvalue.h"
 #include "global/types/string.h"
@@ -549,5 +550,5 @@ extern const char *property_name(Pid);
 extern bool property_link(Pid id);
 extern bool property_link_same_score(Pid id);
 extern PropertyGroup property_group(Pid id);
-extern Pid property_id(const muse::AsciiStringView &name);
+extern Pid property_id(loia::StrView name);
 } // namespace mu::engraving

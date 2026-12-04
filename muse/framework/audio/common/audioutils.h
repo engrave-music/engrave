@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "audiotypes.h"
 #include "soundfonttypes.h"
 
@@ -92,7 +94,7 @@ inline AudioFxCategories audio_fx_categories_from_string(const String &str) {
         return {};
     }
 
-    StringList list = str.split('|');
+    loia::Vec<String> list = str.split('|');
 
     AudioFxCategories result;
     for (const String &name : list) {

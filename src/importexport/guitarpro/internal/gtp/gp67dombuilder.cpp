@@ -5,6 +5,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "engraving/types/constants.h"
 #include "global/log.h"
@@ -273,8 +274,8 @@ std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(pugi::xml
                 GPMasterTracks::Automation tempo;
                 tempo.type = GPMasterTracks::Automation::Type::TEMPO;
                 String str = xml_text(current_automation.child("Value"));
-                StringList tempo_value = str.split(' ');
-                tempo.value = tempo_value[0].to_double();
+                loia::Vec<String> tempo_value = str.split(' ');
+                tempo.value = tempo_value.empty() ? 0.0 : tempo_value[0].to_double();
                 tempo.tempo_unit = tempo_value.size() > 1 ? static_cast<int>(tempo_value[1].to_double()) : 0;
                 tempo.bar = xml_text(current_automation.child("Bar")).to_int();
                 tempo.position = xml_text(current_automation.child("Position")).to_float();
@@ -343,7 +344,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
             master_bar->set_key_sig(read_key_sig(inner_node), read_use_flats(inner_node));
         } else if (node_name == "Bars") {
             const String &bars_element = xml_text(inner_node);
-            const StringList &bars = bars_element.split(' ');
+            const loia::Vec<String> bars = bars_element.split(' ');
             for (const String &bar_idx : bars) {
                 int idx = bar_idx.to_int();
                 std::unique_ptr<GPBar> bar;
@@ -430,7 +431,7 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_n
             bar->set_simile_mark(simile_mark_type(xml_text(inner_node)));
         } else if (node_name == "Voices") {
             String voices_element = xml_text(inner_node);
-            StringList voices = voices_element.split(' ');
+            loia::Vec<String> voices = voices_element.split(' ');
             int current_position = -1;
             for (const String &voice_idx : voices) {
                 current_position++;
@@ -464,7 +465,7 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
         loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Beats") {
             String beats_element = xml_text(inner_node);
-            StringList beats = beats_element.split(' ');
+            loia::Vec<String> beats = beats_element.split(' ');
             for (const String &beat_idx : beats) {
                 int idx = beat_idx.to_int();
                 std::shared_ptr<GPBeat> beat;
@@ -606,7 +607,7 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
             beat->add_gp_rhythm(resolve_gpif_reference(rhythms_value, r_idx));
         } else if (node_name == "Notes") {
             String notes_str = xml_text(inner_node);
-            StringList str_list = notes_str.split(' ');
+            loia::Vec<String> str_list = notes_str.split(' ');
             for (const auto &str_idx : str_list) {
                 int idx = str_idx.to_int();
                 std::shared_ptr<GPNote> note;
@@ -633,10 +634,12 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
         } else if (node_name == "Tremolo") {
             GPBeat::Tremolo tr;
             String tr_str = xml_text(inner_node);
-            StringList tr_list = tr_str.split('/');
-            tr.numerator = tr_list.at(0).to_int();
-            tr.denominator = tr_list.at(1).to_int();
-            beat->set_tremolo(tr);
+            loia::Vec<String> tr_list = tr_str.split('/');
+            if (tr_list.size() >= 2) {
+                tr.numerator = tr_list[0].to_int();
+                tr.denominator = tr_list[1].to_int();
+                beat->set_tremolo(tr);
+            }
         } else if (node_name == "Wah") {
             beat->set_wah(wah_type(xml_text(inner_node)));
         } else if (node_name == "Golpe") {
@@ -826,11 +829,13 @@ GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) con
         inner_node = inner_node.child("Parameters");
         if (inner_node) {
             String str = xml_text(inner_node);
-            StringList str_list = str.split(' ');
-            GPTrack::RSE rse;
-            rse.pan = str_list.at(11).to_float();
-            rse.volume = str_list.at(12).to_float();
-            return rse;
+            loia::Vec<String> str_list = str.split(' ');
+            if (str_list.size() > 12) {
+                GPTrack::RSE rse;
+                rse.pan = str_list[11].to_float();
+                rse.volume = str_list[12].to_float();
+                return rse;
+            }
         }
     }
 
@@ -863,8 +868,11 @@ bool GP67DomBuilder::read_use_flats(pugi::xml_node key_node) const {
 
 GPMasterBar::TimeSig GP67DomBuilder::read_time_sig(pugi::xml_node time_node) const {
     const String time = xml_text(time_node);
-    const StringList time_sig = time.split('/');
-    GPMasterBar::TimeSig sig{time_sig.at(0).to_int(), time_sig.at(1).to_int()};
+    const loia::Vec<String> time_sig = time.split('/');
+    if (time_sig.size() < 2) {
+        return GPMasterBar::TimeSig{};
+    }
+    GPMasterBar::TimeSig sig{time_sig[0].to_int(), time_sig[1].to_int()};
     return sig;
 }
 
@@ -1287,7 +1295,7 @@ void GP67DomBuilder::read_lyrics(pugi::xml_node items, GPTrack *track) const {
 
 std::vector<int> GP67DomBuilder::read_ending(pugi::xml_node end_node) const {
     String str = xml_text(end_node);
-    StringList str_list = str.split(' ');
+    loia::Vec<String> str_list = str.split(' ');
     std::vector<int> ending;
     ending.reserve(str_list.size());
     for (const String &val : str_list) {
@@ -1361,9 +1369,11 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node f
                 fermata.type = fermata_type(xml_text(fermata_property));
             } else if (node_name == "Offset") {
                 String str = xml_text(fermata_property);
-                StringList numbers = str.split('/');
-                fermata.offset_num = numbers.at(0).to_int();
-                fermata.offset_denom = numbers.at(1).to_int();
+                loia::Vec<String> numbers = str.split('/');
+                if (numbers.size() >= 2) {
+                    fermata.offset_num = numbers[0].to_int();
+                    fermata.offset_denom = numbers[1].to_int();
+                }
             } else if (node_name == "Length") {
                 fermata.length = xml_text(fermata_property).to_float();
             }

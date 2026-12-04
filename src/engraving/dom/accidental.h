@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include <loia/str_view.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -239,7 +241,7 @@ public:
 
     Note *note() const;
 
-    void set_subtype(const AsciiStringView &s);
+    void set_subtype(loia::StrView s);
 
     void set_accidental_type(AccidentalType t);
 
@@ -267,10 +269,10 @@ public:
 
     static AccidentalVal subtype2value(AccidentalType); // return effective pitch offset
     static SymId subtype2symbol(AccidentalType);
-    static AsciiStringView subtype2name(AccidentalType);
+    static loia::StrView subtype2name(AccidentalType);
     static AccidentalType value2subtype(AccidentalVal);
     static AccidentalType value2_microtonal_subtype(AccidentalVal val, int quarter_off);
-    static AccidentalType name2subtype(const AsciiStringView &);
+    static AccidentalType name2subtype(loia::StrView);
 
     static bool is_microtonal(AccidentalType t) { return t > AccidentalType::FLAT3; }
 

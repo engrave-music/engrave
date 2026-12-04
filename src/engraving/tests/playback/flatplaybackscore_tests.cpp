@@ -118,7 +118,7 @@ struct FlatFixture {
 
     void build() {
         auto &track = flat.track(id);
-        track.setup = PlaybackSetupData(String("violin"), SoundCategory::STRINGS, StringList{String("orchestral")});
+        track.setup = PlaybackSetupData(String("violin"), SoundCategory::STRINGS, loia::Vec<String>::of(String("orchestral")));
         track.setup.score_id = "score-1";
         freeze_dynamics(track, make_dynamics(), progress);
 
@@ -434,7 +434,7 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
     };
     for (const std::uint32_t count : {1u, 6000u}) {
         TrackEvents emitted;
-        emitted.setup = PlaybackSetupData(String("piano"), SoundCategory::KEYBOARDS, StringList{});
+        emitted.setup = PlaybackSetupData(String("piano"), SoundCategory::KEYBOARDS, loia::Vec<String>{});
         FreezeProgress progress;
         // Emit higher group keys first. Every note sounds at the same timestamp.
         for (std::uint32_t i = 0; i < count; ++i) {

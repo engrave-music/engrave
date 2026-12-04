@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_JUMP_H
 #define MU_ENGRAVING_JUMP_H
 
+#include <loia/str_view.h>
+
 #include "../types/types.h"
 #include "textbase.h"
 
@@ -81,10 +83,10 @@ private:
 
 struct JumpTypeTableItem {
     JumpType type;
-    AsciiStringView text;
-    AsciiStringView jump_to;
-    AsciiStringView play_until;
-    AsciiStringView continue_at;
+    loia::StrView text;
+    loia::StrView jump_to;
+    loia::StrView play_until;
+    loia::StrView continue_at;
 };
 
 extern const std::vector<JumpTypeTableItem> jump_type_table;

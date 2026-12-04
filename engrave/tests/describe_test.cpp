@@ -203,9 +203,7 @@ PropertyValue opaque_sample(PType type) {
     }
 }
 
-ElementType element_type(loia::StrView name) {
-    return mu::engraving::TConv::from_xml(muse::AsciiStringView(name.data(), name.size()), ElementType::INVALID);
-}
+ElementType element_type(loia::StrView name) { return mu::engraving::TConv::from_xml(name, ElementType::INVALID); }
 
 PType value_type(loia::StrView name) { return mu::engraving::property_type(engrave::api::pid_of(name)); }
 

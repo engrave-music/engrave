@@ -66,7 +66,7 @@ void Symbol::set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf) {
 //   symName
 //---------------------------------------------------------
 
-AsciiStringView Symbol::sym_name() const { return SymNames::name_for_sym_id(sym_); }
+loia::StrView Symbol::sym_name() const { return SymNames::name_for_sym_id(sym_); }
 
 //---------------------------------------------------------
 //   Symbol::getProperty

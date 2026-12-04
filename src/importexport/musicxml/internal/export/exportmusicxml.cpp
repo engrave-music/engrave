@@ -47,6 +47,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/vec.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -227,14 +228,14 @@ void Attributes::stop(XmlWriter &xml) {
 //---------------------------------------------------------
 
 struct Notations {
-    void tag(XmlWriter &xml, const EngravingItem *e, const AsciiStringView &container = "");
+    void tag(XmlWriter &xml, const EngravingItem *e, loia::StrView container = "");
     void etag(XmlWriter &xml);
     void close_container(XmlWriter &xml);
 
 private:
     bool notations_printed_ = false;
     bool prev_element_visible_ = true;
-    AsciiStringView current_container_;
+    loia::StrView current_container_;
 };
 
 //---------------------------------------------------------
@@ -579,7 +580,7 @@ String ExportMusicXml::positioning_attributes(const EngravingItem *source, bool 
 //   tag
 //---------------------------------------------------------
 
-void Notations::tag(XmlWriter &xml, const EngravingItem *e, const AsciiStringView &container) {
+void Notations::tag(XmlWriter &xml, const EngravingItem *e, loia::StrView container) {
     const bool visible = e->display_visible();
     if (notations_printed_ && prev_element_visible_ != visible) {
         etag(xml);
@@ -695,7 +696,7 @@ static String font_style_to_xml(const FontStyle style, bool allow_underline = tr
 //---------------------------------------------------------
 
 static String placement2xml(const EngravingItem *el) {
-    return String(" placement=\"%1\"").arg(String::from_ascii(TConv::to_xml(el->placement()).ascii()));
+    return String(" placement=\"%1\"").arg(String::from_ascii(TConv::to_xml(el->placement())));
 }
 
 //---------------------------------------------------------
@@ -1703,7 +1704,7 @@ static String tick2xml(const Fraction &ticks, int *dots) {
         t.set_type(DurationType::V_MEASURE);
         *dots = 0;
     }
-    return String::from_ascii(TConv::to_xml(t.type()).ascii());
+    return String::from_ascii(TConv::to_xml(t.type()));
 }
 
 //---------------------------------------------------------
@@ -2249,7 +2250,11 @@ static double acc_sym_id2alter(SymId id) {
         case SymId::ACCIDENTAL3_COMMA_SHARP: res = 0.67; break;
         case SymId::ACCIDENTAL4_COMMA_FLAT: res = -0.89; break;
         case SymId::ACCIDENTAL5_COMMA_SHARP: res = 1.11; break;
-        default: LOGD("accSymId2alter: unsupported sym %s", SymNames::name_for_sym_id(id).ascii());
+        default: {
+            const loia::StrView sym_name = SymNames::name_for_sym_id(id);
+            LOGD("accSymId2alter: unsupported sym %.*s", static_cast<int>(sym_name.size()), sym_name.data());
+            break;
+        }
     }
     return res;
 }
@@ -2308,7 +2313,7 @@ void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
         // traditional key signature
         xml_.tag("fifths", static_cast<int>(ks->key()));
         if (ks->mode() != KeyMode::UNKNOWN) {
-            xml_.tag("mode", String::from_ascii(TConv::to_xml(ks->mode()).ascii()));
+            xml_.tag("mode", String::from_ascii(TConv::to_xml(ks->mode())));
         }
     }
     xml_.end_element();
@@ -2681,7 +2686,7 @@ static void write_accidental(XmlWriter &xml, const String &tag_name, const Accid
                 attrs.emplace_back(std::make_pair("size", tiny ? "grace-cue" : "cue"));
             }
             add_color_attr(acc, attrs);
-            xml.tag(AsciiStringView(tag.to_std_string()), attrs, s);
+            xml.tag(tag.view(), attrs, s);
         }
     }
 }
@@ -2950,8 +2955,8 @@ static String sym_id_to_ornam(const SymId sid) {
         case SymId::ORNAMENT_PRECOMP_SLIDE: return "schleifer";
         default:
             // use other-ornament
-            const AsciiStringView name = SymNames::name_for_sym_id(sid);
-            return String("other-ornament smufl=\"%1\"").arg(String::from_ascii(name.ascii()));
+            const loia::StrView name = SymNames::name_for_sym_id(sid);
+            return String("other-ornament smufl=\"%1\"").arg(String::from_ascii(name));
     }
 }
 
@@ -3003,7 +3008,7 @@ static String sym_id_to_techn(const SymId sid) {
         case SymId::HANDBELLS_HAND_MARTELLATO: return "hand martellato";
         case SymId::HANDBELLS_MALLET_LFT: return "mallet lift";
         case SymId::HANDBELLS_MALLET_BELL_SUSPENDED:
-            return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+            return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid)));
         case SymId::HANDBELLS_MALLET_BELL_ON_TABLE: return "mallet table";
         case SymId::HANDBELLS_MARTELLATO: return "martellato";
         case SymId::HANDBELLS_MARTELLATO_LIFT: return "martellato lift";
@@ -3011,14 +3016,12 @@ static String sym_id_to_techn(const SymId sid) {
         case SymId::HANDBELLS_PLUCK_LIFT: return "pluck lift";
         case SymId::HANDBELLS_SWING: return "swing";
         case SymId::GUITAR_CLOSE_PEDAL:
-        case SymId::PICT_OPEN_RIM_SHOT:
-            return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+        case SymId::PICT_OPEN_RIM_SHOT: return String("stopped smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid)));
         case SymId::GUITAR_HALF_OPEN_PEDAL:
         case SymId::PICT_HALF_OPEN1:
-        case SymId::PICT_HALF_OPEN2:
-            return String("half-muted smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+        case SymId::PICT_HALF_OPEN2: return String("half-muted smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid)));
         case SymId::GUITAR_OPEN_PEDAL:
-        case SymId::PICT_OPEN: return String("open smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid).ascii()));
+        case SymId::PICT_OPEN: return String("open smufl=\"%1\"").arg(String::from_ascii(SymNames::name_for_sym_id(sid)));
         default: return String(); // nothing
     }
 }
@@ -3215,7 +3218,7 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
             } else if (sid == SymId::HANDBELLS_MALLET_BELL_SUSPENDED) {
                 // special case for mallet bell suspended
                 xml_.tag_raw(mxml_techn);
-            } else if (String::from_ascii(SymNames::name_for_sym_id(sid).ascii()).starts_with("handbells")) {
+            } else if (String::from_ascii(SymNames::name_for_sym_id(sid)).starts_with("handbells")) {
                 String handbell = "handbell";
                 handbell += color2xml(a);
                 handbell += ExportMusicXml::positioning_attributes(a);
@@ -3259,7 +3262,7 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
             notations.tag(xml_, a, "technical");
             mxml_techn = "tap";
             if (tap->hand() != TappingHand::INVALID) {
-                mxml_techn += String(" hand=\"%1\"").arg(String::from_ascii(TConv::to_xml(tap->hand()).ascii()));
+                mxml_techn += String(" hand=\"%1\"").arg(String::from_ascii(TConv::to_xml(tap->hand())));
             }
             mxml_techn += color2xml(a);
             mxml_techn += ExportMusicXml::positioning_attributes(a);
@@ -3273,7 +3276,7 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
     // write all remaining articulations as other-articulation
     for (const Articulation *a : na) {
         const SymId sid = a->sym_id();
-        const AsciiStringView artic_text = TConv::to_xml(a->text_type());
+        const loia::StrView artic_text = TConv::to_xml(a->text_type());
         if (sym_id_to_artic(sid).empty() && sym_id_to_techn(sid).empty() && !a->is_ornament() && !a->is_tapping() &&
             !is_laissez_vibrer(sid)) {
             String other_artic = "other-articulation";
@@ -3286,9 +3289,9 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
                     other_artic += " placement=\"below\"";
                 }
             }
-            AsciiStringView artic_glyph = SymNames::name_for_sym_id(sid);
+            loia::StrView artic_glyph = SymNames::name_for_sym_id(sid);
             if (!artic_glyph.empty()) {
-                other_artic += String(" smufl=\"%1\"").arg(String::from_ascii(artic_glyph.ascii()));
+                other_artic += String(" smufl=\"%1\"").arg(String::from_ascii(artic_glyph));
             }
             if (!artic_glyph.empty() || !artic_text.empty()) {
                 notations.tag(xml_, a, "articulations");
@@ -3593,8 +3596,8 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
     } else if (note->head_group() == NoteHeadGroup::HEAD_SOL) {
         notehead_value = "so";
     } else if (note->head_group() != NoteHeadGroup::HEAD_NORMAL) {
-        AsciiStringView notehead_name = SymNames::name_for_sym_id(note->note_head());
-        notehead_tagname += String(" smufl=\"%1\"").arg(String::from_ascii(notehead_name.ascii()));
+        loia::StrView notehead_name = SymNames::name_for_sym_id(note->note_head());
+        notehead_tagname += String(" smufl=\"%1\"").arg(String::from_ascii(notehead_name));
         notehead_value = "other";
     } else if (note->head_type() != NoteHeadType::HEAD_AUTO) {
         notehead_value = "normal";
@@ -4231,7 +4234,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
 
     // do not output a "type" element for whole measure rest
     if (!d.is_measure()) {
-        AsciiStringView s = TConv::to_xml(d.type());
+        loia::StrView s = TConv::to_xml(d.type());
         if (rest->is_small()) {
             xml_.tag("type", {{"size", "cue"}}, s);
         } else {
@@ -4952,7 +4955,7 @@ static size_t find_dynamic_in_string(const String &s, size_t &length, String &ty
                 if (match_index == muse::nidx || (index == match_index && dynamic_length > length)) {
                     match_index = index;
                     length = dynamic_length;
-                    type = String::from_ascii(TConv::to_xml(t).ascii());
+                    type = String::from_ascii(TConv::to_xml(t));
                 }
             }
         }
@@ -5470,7 +5473,7 @@ static String single_dynamic_smufl(const String &text) {
     if (id == SymId::NO_SYM || id >= SymId::NOTEHEAD_DOUBLE_WHOLE_ALT) {
         return {};
     }
-    const String canonical = String::from_ascii(SymNames::name_for_sym_id(id).ascii());
+    const String canonical = String::from_ascii(SymNames::name_for_sym_id(id));
     return canonical == name ? canonical : String();
 }
 
@@ -5674,7 +5677,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
     tag_name += color2xml(dyn);
     tag_name += positioning_attributes(dyn);
     xml_.start_element_raw(tag_name);
-    const String dyn_type_name = String::from_ascii(TConv::to_xml(dyn->dynamic_type()).ascii());
+    const String dyn_type_name = String::from_ascii(TConv::to_xml(dyn->dynamic_type()));
     bool has_custom_text = dyn->has_custom_text();
 
     if (muse::contains(valid_music_xml_dynamics, dyn_type_name) && !has_custom_text) {
@@ -8727,7 +8730,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                     xml_.end_element();
                 }
 
-                StringList l = harmony_xml_degrees(info);
+                loia::Vec<String> l = harmony_xml_degrees(info);
                 for (const String &tag : l) {
                     String degree_text;
                     if (xml_kind.starts_with("suspended") && tag.starts_with("add") && tag.at(3).is_digit() && !kind_text.is_empty() &&

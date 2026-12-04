@@ -61,7 +61,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
     }
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "programVersion") {
             String ver = e.read_text();
             if (score->is_master()) {
@@ -102,7 +102,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
     std::vector<int> sys_staves;
     while (e.read_next_start_element()) {
         ctx.set_track(muse::nidx);
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "eid") {
             TRead::read_item_eid(score, e, ctx);
         } else if (tag == "Staff") {
@@ -257,7 +257,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
             LOGE() << e.error_string();
         } else {
-            LOGE() << String("XML read error at byte offset %1: %2").arg(e.byte_offset()).arg(String::from_ascii(e.name().ascii()));
+            LOGE() << String("XML read error at byte offset %1: %2").arg(e.byte_offset()).arg(String::from_ascii(e.name()));
         }
         return false;
     }

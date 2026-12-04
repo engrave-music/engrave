@@ -25,6 +25,8 @@
 
 #include <memory>
 
+#include <loia/str_view.h>
+
 #include "bsymbol.h"
 #include "draw/types/font.h"
 #include "engraving/internal/engravingfontsprovider.h"
@@ -69,7 +71,7 @@ public:
 
     double sym_angle() const { return sym_angle_; }
 
-    AsciiStringView sym_name() const;
+    loia::StrView sym_name() const;
 
     PropertyValue get_property(Pid) const override;
     bool set_property(Pid, const PropertyValue &) override;

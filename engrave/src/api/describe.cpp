@@ -136,7 +136,7 @@ loia::Vec<StyleInfo> Engine::describe_styles() const {
     styles.reserve(StyleDef::style_values.size());
     for (const StyleDef::StyleValue &value : StyleDef::style_values) {
         StyleInfo info;
-        info.name = value.xml_name.ascii();
+        info.name = value.xml_name;
         fill_value_shape(info, value.value_type());
         info.default_value = api::to_value(value.value_type(), value.default_value);
         styles.push_back(loia::move(info));

@@ -41,7 +41,7 @@ void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
 
     if (staff == 0) {
         while (e.read_next_start_element()) {
-            const AsciiStringView tag(e.name());
+            const loia::StrView tag(e.name());
 
             if (tag == "Measure") {
                 Measure *measure = Factory::create_measure(ctx.score());
@@ -98,7 +98,7 @@ void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
     } else {
         Measure *measure = score->first_measure();
         while (e.read_next_start_element()) {
-            const AsciiStringView tag(e.name());
+            const loia::StrView tag(e.name());
 
             if (tag == "Measure") {
                 if (measure == 0) {

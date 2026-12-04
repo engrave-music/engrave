@@ -10,6 +10,7 @@
 #include "engraving/dom/staff.h"
 #include "engraving/rw/write/write470plan.h"
 #include "engraving/rw/write/writecontext.h"
+#include "global/containers.h"
 #include "global/io/writebudget.h"
 #include "read_test_fixture.h"
 
@@ -1676,7 +1677,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
     auto &list = *master_of(**document).chord_list();
     // The stock accidental token for "#" has its own render program.
     const auto token = std::ranges::find_if(list.chord_token_list, [](const auto &entry) {
-        return entry.token_class == ChordTokenClass::ACCIDENTAL && entry.names.contains("#");
+        return entry.token_class == ChordTokenClass::ACCIDENTAL && muse::contains(entry.names, muse::String("#"));
     });
     ASSERT_NE(token, list.chord_token_list.end());
     token->render_list = {std::make_shared<RenderActionSet>("diamond")};

@@ -24,6 +24,7 @@
 #include <utility>
 
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "engraving/engravingerrors.h"
 #include "io/iodevice.h"
@@ -81,7 +82,7 @@ private:
         bool is_opened() const;
         bool is_container() const;
         bool has_error() const;
-        muse::StringList file_list() const;
+        loia::Vec<muse::String> file_list() const;
         bool file_exists(const muse::String &file_name) const;
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
@@ -95,7 +96,7 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        muse::StringList file_list() const;
+        loia::Vec<muse::String> file_list() const;
         bool file_exists(const muse::String &file_name) const;
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
@@ -107,7 +108,7 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        muse::StringList file_list() const;
+        loia::Vec<muse::String> file_list() const;
         bool file_exists(const muse::String &file_name) const;
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
@@ -122,7 +123,7 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        muse::StringList file_list() const;
+        loia::Vec<muse::String> file_list() const;
         bool file_exists(const muse::String &file_name) const;
         muse::ByteArray file_data(const muse::String &file_name) const;
     private:
@@ -150,8 +151,8 @@ private:
             return loia::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
         }
 
-        muse::StringList file_list() const {
-            return loia::visit([&](auto &backend) -> muse::StringList { return backend.file_list(); }, implementation);
+        loia::Vec<muse::String> file_list() const {
+            return loia::visit([&](auto &backend) -> loia::Vec<muse::String> { return backend.file_list(); }, implementation);
         }
 
         bool file_exists(const muse::String &file_name) const {

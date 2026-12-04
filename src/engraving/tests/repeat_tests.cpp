@@ -21,6 +21,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
@@ -42,14 +43,14 @@ void EngravingRepeatTests::repeat(const char *path, const String &ref) {
 
     score->set_expand_repeats(true);
 
-    StringList sl;
+    loia::Vec<String> sl;
 
     for (const RepeatSegment *rs : score->repeat_list()) {
         int start_tick = rs->tick;
         int end_tick = rs->end_tick();
 
         for (const Measure *m = score->tick2measure(Fraction::from_ticks(start_tick)); m; m = m->next_measure()) {
-            sl.append(String::number(m->measure_number() + 1));
+            sl.push_back(String::number(m->measure_number() + 1));
 
             if (m->end_tick().ticks() >= end_tick) {
                 break;
@@ -57,7 +58,7 @@ void EngravingRepeatTests::repeat(const char *path, const String &ref) {
         }
     }
 
-    String s = sl.join(";");
+    String s = muse::join_strings(sl, ";");
     String ref1 = ref;
     ref1.replace(" ", "");
 

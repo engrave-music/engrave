@@ -1181,11 +1181,11 @@ bool note_anchored_spanner_is_in_range(const Spanner *spanner, const Fraction &r
     return !end_seg || end_seg->tick() <= range_end;
 }
 
-String format_unique_excerpt_name(const String &base_name, const StringList &all_excerpt_lower_names) {
+String format_unique_excerpt_name(const String &base_name, const loia::Vec<String> &all_excerpt_lower_names) {
     String result = base_name;
     int num = 0;
 
-    while (all_excerpt_lower_names.contains(result.to_lower())) {
+    while (muse::contains(all_excerpt_lower_names, result.to_lower())) {
         result = base_name + String(" (%1)").arg(++num);
     }
 

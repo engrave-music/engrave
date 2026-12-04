@@ -28,13 +28,14 @@
 #include <loia/algo.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "soundid.h"
 
 namespace muse::mpe {
 struct PlaybackSetupData {
     String id;
-    StringList sub_categories;
+    loia::Vec<String> sub_categories;
 
     loia::Optional<std::string> score_id;
     loia::Optional<std::string> music_xml_sound_id;
@@ -56,7 +57,7 @@ struct PlaybackSetupData {
                       bool supports_snd = false)
         : PlaybackSetupData(id, category, SoundSubCategories(sound_sub_categories.begin(), sound_sub_categories.end()), supports_snd) {}
 
-    PlaybackSetupData(String id, SoundCategory category, StringList &&sub_categories = {})
+    PlaybackSetupData(String id, SoundCategory category, loia::Vec<String> &&sub_categories = {})
         : id(loia::move(id)), sub_categories(loia::move(sub_categories)), category(category) {}
 
     SoundId sound_id() const { return sound_id_from_string(id); }
@@ -136,7 +137,7 @@ struct PlaybackSetupData {
         String result;
 
         if (!sub_categories.empty()) {
-            result = String("%1.%2.%3").arg(sound_category_to_string(category)).arg(id).arg(sub_categories.join(":"));
+            result = String("%1.%2.%3").arg(sound_category_to_string(category)).arg(id).arg(muse::join_strings(sub_categories, ":"));
         } else {
             result = String("%1.%2").arg(sound_category_to_string(category)).arg(id);
         }
@@ -149,18 +150,18 @@ struct PlaybackSetupData {
             return PlaybackSetupData();
         }
 
-        StringList sub_str_list = str.split(".");
+        loia::Vec<String> sub_str_list = str.split(".");
 
         if (sub_str_list.size() < 2) {
             return PlaybackSetupData();
         }
 
-        StringList sub_categories;
+        loia::Vec<String> sub_categories;
         if (sub_str_list.size() == 3) {
-            sub_categories = sub_str_list.at(2).split(":");
+            sub_categories = sub_str_list[2].split(":");
         }
 
-        PlaybackSetupData result = {sub_str_list.at(1), sound_category_from_string(sub_str_list.at(0)), loia::move(sub_categories)};
+        PlaybackSetupData result = {sub_str_list[1], sound_category_from_string(sub_str_list[0]), loia::move(sub_categories)};
 
         return result;
     }

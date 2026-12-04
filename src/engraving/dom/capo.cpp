@@ -22,6 +22,8 @@
 
 #include "capo.h"
 
+#include <loia/vec.h>
+
 #include "engraving/style/styletypes.h"
 #include "score.h"
 #include "translation.h"
@@ -124,22 +126,23 @@ muse::String Capo::generate_text(size_t string_count) const {
         return muse::mtrc("engraving", "Capo %1").arg(params_.fret_position);
     }
 
-    StringList strings_to_apply;
+    loia::Vec<String> strings_to_apply;
 
     for (string_idx_t idx = 0; idx < string_count; ++idx) {
         if (muse::contains(params_.ignored_strings, idx)) {
             continue;
         }
 
-        strings_to_apply.emplace_back(String::number(idx + 1));
+        strings_to_apply.push_back(String::number(idx + 1));
     }
 
     if (strings_to_apply.empty()) {
         return muse::mtrc("engraving", "No capo");
     }
 
-    String text =
-        muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2").arg(params_.fret_position).arg(strings_to_apply.join(", "));
+    String text = muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2")
+                      .arg(params_.fret_position)
+                      .arg(muse::join_strings(strings_to_apply, loia::StrView(", ")));
 
     return text;
 }

@@ -314,7 +314,7 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
     return nullptr;
 }
 
-EngravingItem *Factory::create_item_by_name(const AsciiStringView &name, DummyParentOr<EngravingItem> parent) {
+EngravingItem *Factory::create_item_by_name(loia::StrView name, DummyParentOr<EngravingItem> parent) {
     ElementType type = TConv::from_xml(name, ElementType::INVALID, true);
     if (type == ElementType::INVALID) {
         LOGE() << "Invalid type: " << name;

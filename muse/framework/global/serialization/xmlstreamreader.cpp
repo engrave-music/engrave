@@ -326,7 +326,7 @@ String XmlStreamReader::node_value(const Xml *xml) const {
 
 XmlStreamReader::TokenType XmlStreamReader::token_type() const { return token_; }
 
-AsciiStringView XmlStreamReader::token_string() const {
+loia::StrView XmlStreamReader::token_string() const {
     switch (token_) {
         case TokenType::NO_TOKEN: return "NoToken";
         case TokenType::INVALID: return "Invalid";
@@ -339,7 +339,7 @@ AsciiStringView XmlStreamReader::token_string() const {
         case TokenType::DTD: return "DTD";
         case TokenType::UNKNOWN: return "Unknown";
     }
-    return AsciiStringView();
+    return {};
 }
 
 bool XmlStreamReader::is_whitespace() const { return false; }
@@ -355,11 +355,20 @@ void XmlStreamReader::skip_current_element() {
     }
 }
 
-AsciiStringView XmlStreamReader::name() const {
-    return (xml_->node && xml_->node.type() == pugi::node_element) ? AsciiStringView(xml_->node.name()) : AsciiStringView();
+static pugi::xml_attribute find_attribute(pugi::xml_node node, loia::StrView name) {
+    for (pugi::xml_attribute attr = node.first_attribute(); attr; attr = attr.next_attribute()) {
+        if (loia::StrView(attr.name()) == name) {
+            return attr;
+        }
+    }
+    return pugi::xml_attribute();
 }
 
-bool XmlStreamReader::has_attribute(const char *name) const {
+loia::StrView XmlStreamReader::name() const {
+    return (xml_->node && xml_->node.type() == pugi::node_element) ? loia::StrView(xml_->node.name()) : loia::StrView();
+}
+
+bool XmlStreamReader::has_attribute(loia::StrView name) const {
     if (token_ != TokenType::START_ELEMENT) {
         return false;
     }
@@ -368,10 +377,10 @@ bool XmlStreamReader::has_attribute(const char *name) const {
         return false;
     }
 
-    return xml_->node.attribute(name);
+    return static_cast<bool>(find_attribute(xml_->node, name));
 }
 
-String XmlStreamReader::attribute(const char *name) const {
+String XmlStreamReader::attribute(loia::StrView name) const {
     if (token_ != TokenType::START_ELEMENT) {
         return String();
     }
@@ -380,7 +389,7 @@ String XmlStreamReader::attribute(const char *name) const {
         return String();
     }
 
-    pugi::xml_attribute attr = xml_->node.attribute(name);
+    pugi::xml_attribute attr = find_attribute(xml_->node, name);
     if (!attr) {
         return String();
     }
@@ -388,32 +397,34 @@ String XmlStreamReader::attribute(const char *name) const {
     return String::from_utf8(attr.value());
 }
 
-String XmlStreamReader::attribute(const char *name, const String &def) const { return has_attribute(name) ? attribute(name) : def; }
+String XmlStreamReader::attribute(loia::StrView name, const String &def) const { return has_attribute(name) ? attribute(name) : def; }
 
-AsciiStringView XmlStreamReader::ascii_attribute(const char *name) const {
+loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name) const {
     if (token_ != TokenType::START_ELEMENT) {
-        return AsciiStringView();
+        return {};
     }
 
     if (!xml_->node || xml_->node.type() != pugi::node_element) {
-        return AsciiStringView();
+        return {};
     }
 
-    pugi::xml_attribute attr = xml_->node.attribute(name);
-    return attr ? AsciiStringView(attr.value()) : AsciiStringView();
+    pugi::xml_attribute attr = find_attribute(xml_->node, name);
+    return attr ? loia::StrView(attr.value()) : loia::StrView();
 }
 
-AsciiStringView XmlStreamReader::ascii_attribute(const char *name, const AsciiStringView &def) const {
+loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name, loia::StrView def) const {
     return has_attribute(name) ? ascii_attribute(name) : def;
 }
 
-int XmlStreamReader::int_attribute(const char *name) const { return ascii_attribute(name).to_int(); }
+int XmlStreamReader::int_attribute(loia::StrView name) const { return muse::to_int(ascii_attribute(name)); }
 
-int XmlStreamReader::int_attribute(const char *name, int def) const { return has_attribute(name) ? int_attribute(name) : def; }
+int XmlStreamReader::int_attribute(loia::StrView name, int def) const { return has_attribute(name) ? int_attribute(name) : def; }
 
-double XmlStreamReader::double_attribute(const char *name) const { return ascii_attribute(name).to_double(); }
+double XmlStreamReader::double_attribute(loia::StrView name) const { return muse::to_double(ascii_attribute(name)); }
 
-double XmlStreamReader::double_attribute(const char *name, double def) const { return has_attribute(name) ? double_attribute(name) : def; }
+double XmlStreamReader::double_attribute(loia::StrView name, double def) const {
+    return has_attribute(name) ? double_attribute(name) : def;
+}
 
 std::vector<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
     std::vector<Attribute> attrs;
@@ -468,14 +479,14 @@ String XmlStreamReader::text() const {
     return String();
 }
 
-AsciiStringView XmlStreamReader::ascii_text() const {
+loia::StrView XmlStreamReader::ascii_text() const {
     if (xml_->node) {
         pugi::xml_node_type t = xml_->node.type();
         if (t == pugi::node_pcdata || t == pugi::node_cdata || t == pugi::node_comment) {
             return xml_->node.value();
         }
     }
-    return AsciiStringView();
+    return {};
 }
 
 String XmlStreamReader::read_text() {
@@ -494,12 +505,12 @@ String XmlStreamReader::read_text() {
     return String();
 }
 
-AsciiStringView XmlStreamReader::read_ascii_text() {
+loia::StrView XmlStreamReader::read_ascii_text() {
     if (is_start_element()) {
-        AsciiStringView result;
+        loia::StrView result;
         while (1) {
             switch (read_next()) {
-                case CHARACTERS: result = AsciiStringView(xml_->node.value()); break;
+                case CHARACTERS: result = loia::StrView(xml_->node.value()); break;
                 case END_ELEMENT: return result;
                 case COMMENT: break;
                 case START_ELEMENT: break;
@@ -507,17 +518,17 @@ AsciiStringView XmlStreamReader::read_ascii_text() {
             }
         }
     }
-    return AsciiStringView();
+    return {};
 }
 
 int XmlStreamReader::read_int(bool *ok, int base) {
-    AsciiStringView s = read_ascii_text();
-    return s.to_int(ok, base);
+    loia::StrView s = read_ascii_text();
+    return muse::to_int(s, ok, base);
 }
 
 double XmlStreamReader::read_double(bool *ok) {
-    AsciiStringView s = read_ascii_text();
-    return s.to_double(ok);
+    loia::StrView s = read_ascii_text();
+    return muse::to_double(s, ok);
 }
 
 int64_t XmlStreamReader::byte_offset() const {

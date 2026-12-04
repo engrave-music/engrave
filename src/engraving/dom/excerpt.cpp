@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/transaction/transaction.h"
@@ -1695,7 +1696,7 @@ void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_
 }
 
 std::vector<Excerpt *> Excerpt::create_excerpts_from_parts(const std::vector<Part *> &parts, MasterScore *score) {
-    StringList all_excerpt_lower_names;
+    loia::Vec<String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
         all_excerpt_lower_names.push_back(e->name().to_lower());

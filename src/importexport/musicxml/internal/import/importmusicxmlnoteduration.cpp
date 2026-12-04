@@ -22,6 +22,8 @@
 
 #include "importmusicxmlnoteduration.h"
 
+#include <loia/str_view.h>
+
 #include "engraving/dom/interval.h"
 #include "engraving/types/fraction.h"
 #include "engraving/types/typesconv.h"
@@ -196,7 +198,7 @@ void MusicXmlNoteDuration::duration(muse::XmlStreamReader &e) {
     logger_->log_debug_trace("MusicXmlParserPass1::duration", &e);
 
     spec_dura_.set(0, 0); // invalid unless set correctly
-    int int_dura = e.read_ascii_text().to_int();
+    int int_dura = e.read_int();
     spec_dura_ = pass1_->calc_ticks(int_dura, divs_, &e); // Duration reading (and rounding) code consolidated to pass1
 }
 
@@ -210,7 +212,7 @@ void MusicXmlNoteDuration::duration(muse::XmlStreamReader &e) {
  */
 
 bool MusicXmlNoteDuration::read_properties(muse::XmlStreamReader &e) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     //LOGD("tag %s", muPrintable(tag.toString()));
     if (tag == "dot") {
         dots_++;
@@ -243,7 +245,7 @@ void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
     String str_normal;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "actual-notes") {
             str_actual = e.read_text();
         } else if (tag == "normal-notes") {
@@ -253,11 +255,10 @@ void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
             // but would be accepted by setType()
             String str_normal_type = e.read_text();
             if (str_normal_type != "measure") {
-                muse::ByteArray ba = str_normal_type.to_ascii();
-                normal_type_.set_type(TConv::from_xml(ba.const_char(), DurationType::V_INVALID));
+                normal_type_.set_type(TConv::from_xml(str_normal_type.view(), DurationType::V_INVALID));
             }
         } else {
-            logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e.name().ascii())), &e);
+            logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e.name())), &e);
             e.skip_current_element();
         }
     }

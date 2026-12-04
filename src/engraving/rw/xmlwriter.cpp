@@ -40,11 +40,11 @@ XmlWriter::~XmlWriter() {}
 
 void XmlWriter::start_element_raw(const String &s) { XmlStreamWriter::start_element_raw(s); }
 
-void XmlWriter::start_element(const AsciiStringView &name, const Attributes &attrs) { XmlStreamWriter::start_element(name, attrs); }
+void XmlWriter::start_element(loia::StrView name, const Attributes &attrs) { XmlStreamWriter::start_element(name, attrs); }
 
 void XmlWriter::start_element(const EngravingObject *se, const Attributes &attrs) { start_element(se->type_name(), se, attrs); }
 
-void XmlWriter::start_element(const AsciiStringView &name, const EngravingObject *se, const Attributes &attrs) {
+void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, const Attributes &attrs) {
     XmlStreamWriter::start_element(name, attrs);
 
     if (record_elements) {
@@ -52,20 +52,18 @@ void XmlWriter::start_element(const AsciiStringView &name, const EngravingObject
     }
 }
 
-void XmlWriter::tag(const AsciiStringView &name, const Attributes &attrs) { XmlStreamWriter::element(name, attrs); }
+void XmlWriter::tag(loia::StrView name, const Attributes &attrs) { XmlStreamWriter::element(name, attrs); }
 
-void XmlWriter::tag(const AsciiStringView &name, const Value &body) { XmlStreamWriter::element(name, body); }
+void XmlWriter::tag(loia::StrView name, const Value &body) { XmlStreamWriter::element(name, body); }
 
-void XmlWriter::tag(const AsciiStringView &name, const Value &val, const Value &def) {
+void XmlWriter::tag(loia::StrView name, const Value &val, const Value &def) {
     if (val == def) {
         return;
     }
     tag(name, val);
 }
 
-void XmlWriter::tag(const AsciiStringView &name, const Attributes &attrs, const Value &body) {
-    XmlStreamWriter::element(name, attrs, body);
-}
+void XmlWriter::tag(loia::StrView name, const Attributes &attrs, const Value &body) { XmlStreamWriter::element(name, attrs, body); }
 
 void XmlWriter::tag_raw(const String &element_with_attrs, const Value &body) { XmlStreamWriter::element_raw(element_with_attrs, body); }
 
@@ -108,7 +106,7 @@ void XmlWriter::tag_property(Pid id, const PropertyValue &val, const PropertyVal
     }
 }
 
-void XmlWriter::tag_property(const AsciiStringView &name, const PropertyValue &val, const PropertyValue &def) {
+void XmlWriter::tag_property(loia::StrView name, const PropertyValue &val, const PropertyValue &def) {
     if (val == def) {
         return;
     }
@@ -116,7 +114,7 @@ void XmlWriter::tag_property(const AsciiStringView &name, const PropertyValue &v
     tag_property(name, val.type(), val);
 }
 
-void XmlWriter::tag_property(const AsciiStringView &name, PType type, const PropertyValue &data) {
+void XmlWriter::tag_property(loia::StrView name, PType type, const PropertyValue &data) {
     switch (type) {
         case PType::UNDEFINED: UNREACHABLE; break;
         // base
@@ -279,9 +277,9 @@ void XmlWriter::tag_property(const AsciiStringView &name, PType type, const Prop
     }
 }
 
-void XmlWriter::tag_point(const AsciiStringView &name, const PointF &p) { tag(name, {{"x", p.x()}, {"y", p.y()}}); }
+void XmlWriter::tag_point(loia::StrView name, const PointF &p) { tag(name, {{"x", p.x()}, {"y", p.y()}}); }
 
-void XmlWriter::tag_fraction(const AsciiStringView &name, const Fraction &v, const Fraction &def) {
+void XmlWriter::tag_fraction(loia::StrView name, const Fraction &v, const Fraction &def) {
     if (v == def) {
         return;
     }

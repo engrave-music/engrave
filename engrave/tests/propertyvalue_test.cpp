@@ -179,7 +179,7 @@ TEST(StringValue, CharWideningAndAsciiNarrowingGuards) {
     EXPECT_EQ(g_clef.unicode(), U'\U0001D11E');
     EXPECT_EQ(muse::Char('\xA0').unicode(), char32_t(0x00A0));
     EXPECT_EQ(muse::Char::from_ascii('\xA0').unicode(), char32_t(0x00A0));
-    EXPECT_EQ(muse::Char(muse::AsciiChar('A')).unicode(), U'A');
+    EXPECT_EQ(muse::Char('A').unicode(), U'A');
 
     // Non-ASCII codepoints whose low byte matches ASCII letters/punctuation must not narrow.
     const muse::Char flat(U'\u266D');  // low byte 0x6D == 'm'
@@ -370,13 +370,13 @@ TEST(StringValue, NumberParsingAndFormattingBounds) {
     EXPECT_EQ(String("4294967296").to_int(&ok), 0);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(muse::AsciiStringView("2147483647").to_int(&ok), loia::max_value<int>());
+    EXPECT_EQ(muse::to_int("2147483647", &ok), loia::max_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::AsciiStringView("-2147483648").to_int(&ok), loia::min_value<int>());
+    EXPECT_EQ(muse::to_int("-2147483648", &ok), loia::min_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::AsciiStringView("2147483648").to_int(&ok), 0);
+    EXPECT_EQ(muse::to_int("2147483648", &ok), 0);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(muse::AsciiStringView("-2147483649").to_int(&ok), 0);
+    EXPECT_EQ(muse::to_int("-2147483649", &ok), 0);
     EXPECT_FALSE(ok);
 
     EXPECT_EQ(String("0").to_u_int(&ok), 0u);
@@ -392,7 +392,7 @@ TEST(StringValue, NumberParsingAndFormattingBounds) {
     EXPECT_TRUE(ok);
     EXPECT_DOUBLE_EQ(String("-0x1.8p1").to_double(&ok), -3.0);
     EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(muse::AsciiStringView("0x1p2").to_double(&ok), 4.0);
+    EXPECT_DOUBLE_EQ(muse::to_double("0x1p2", &ok), 4.0);
     EXPECT_TRUE(ok);
     EXPECT_DOUBLE_EQ(String("1e999").to_double(&ok), 0.0);
     EXPECT_FALSE(ok);

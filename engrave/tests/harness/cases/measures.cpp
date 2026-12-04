@@ -387,7 +387,7 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
                 shared->was = clefs_of(document, shared->tick);
                 const SegmentAddress address{
                     .measure = id_of(*measure), .staff = staff, .voice = 0, .tick = fraction_of(where->tick()), .kind = "ChordRest"};
-                return Batch{loia::Vec<Op>::of(Op{InsertClef{.at = address, .clef = TConv::to_xml(clef).ascii()}})};
+                return Batch{loia::Vec<Op>::of(Op{InsertClef{.at = address, .clef = loia::String(TConv::to_xml(clef))}})};
             },
         .expect = [shared, staff, clef](Document &document, const Fingerprint &,
                                         const Fingerprint &) { return expect_clef(document, shared->tick, staff, clef, shared->was); },
@@ -435,7 +435,7 @@ OpCase break_case(std::string name, std::string fixture, int at, LayoutBreakType
                 }
                 Measure *target = measure_at(&master_of(document), at);
                 return Batch{
-                    loia::Vec<Op>::of(Op{SetLayoutBreak{.measure = id_of(*target), .kind = TConv::to_xml(kind).ascii(), .on = on}})};
+                    loia::Vec<Op>::of(Op{SetLayoutBreak{.measure = id_of(*target), .kind = loia::String(TConv::to_xml(kind)), .on = on}})};
             },
         .expect = [shared, at, kind, on](Document &document, const Fingerprint &,
                                          const Fingerprint &) { return expect_break(document, at, kind, on, shared->was); },

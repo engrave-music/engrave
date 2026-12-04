@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/str_view.h>
+
 #include "../../dom/property.h"
 #include "../xmlreader.h"
 #include "global/types/string.h"
@@ -338,9 +340,9 @@ struct TRead {
     // temp compat
 
     static PropertyValue read_property_value(Pid type, XmlReader &e, ReadContext &ctx);
-    static bool read_property(EngravingItem *item, const AsciiStringView &, XmlReader &, ReadContext &, Pid);
+    static bool read_property(EngravingItem *item, loia::StrView, XmlReader &, ReadContext &, Pid);
     static void read_property(EngravingItem *item, XmlReader &, ReadContext &, Pid);
-    static bool read_styled_property(EngravingItem *item, const AsciiStringView &tag, XmlReader &xml, ReadContext &ctx);
+    static bool read_styled_property(EngravingItem *item, loia::StrView tag, XmlReader &xml, ReadContext &ctx);
 
     static bool read_item_properties(EngravingItem *item, XmlReader &xml, ReadContext &ctx);
     static bool read_box_properties(Box *b, XmlReader &xml, ReadContext &ctx);
@@ -355,7 +357,7 @@ struct TRead {
     static bool read_properties(Clef *c, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Fermata *f, XmlReader &xml, ReadContext &ctx);
 
-    static bool read_properties(GuitarBendSegment *g, const AsciiStringView &tag, XmlReader &xml, ReadContext &);
+    static bool read_properties(GuitarBendSegment *g, loia::StrView tag, XmlReader &xml, ReadContext &);
 
     static bool read_properties(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part, bool *custom_drumset);
 

@@ -160,7 +160,7 @@ void InstrumentGroup::read(XmlReader &e) {
     extended = e.int_attribute("extended", 0);
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "instrument" || tag == "Instrument") {
             String sid = e.attribute("id");
             InstrumentTemplate *t = const_cast<InstrumentTemplate *>(search_template(sid));
@@ -182,7 +182,7 @@ void InstrumentGroup::read(XmlReader &e) {
                 LOGD("instrument reference not found <%s>", e.text().to_utf8().data());
             }
         } else if (tag == "name") {
-            name = muse::mtrc("engraving/instruments/group", e.read_ascii_text().ascii());
+            name = muse::mtrc("engraving/instruments/group", String::from_ascii(e.read_ascii_text()));
         } else if (tag == "extended") {
             extended = e.read_int();
         } else {
@@ -435,7 +435,7 @@ void InstrumentTemplate::read(XmlReader &e) {
     id = e.attribute("id");
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "soundId") {
             sound_id = e.read_text();
@@ -621,14 +621,14 @@ void InstrumentTemplate::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void InstrumentTemplate::set_pitch_range(const String &s, int &a, int &b) const {
-    StringList sl = s.split('-');
+    loia::Vec<String> sl = s.split('-');
     if (sl.size() != 2) {
         a = ::mu::engraving::min_pitch;
         b = ::mu::engraving::max_pitch;
         return;
     }
-    a = sl.at(0).to_int();
-    b = sl.at(1).to_int();
+    a = sl[0].to_int();
+    b = sl[1].to_int();
 }
 
 InstrumentCatalog::~InstrumentCatalog() {
@@ -656,7 +656,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             while (e.read_next_start_element()) {
-                const AsciiStringView tag(e.name());
+                const loia::StrView tag(e.name());
                 if (tag == "instrument-group" || tag == "InstrumentGroup") {
                     String id_group(e.attribute("id"));
                     InstrumentGroup *group = search_instrument_group(id_group);
@@ -1016,7 +1016,7 @@ void InstrumentGenre::write(XmlWriter &xml) const {
 void InstrumentGenre::read(XmlReader &e) {
     id = e.attribute("id");
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
             name = muse::mtrc("engraving/instruments/genre", e.read_text());
         } else {
@@ -1034,7 +1034,7 @@ void InstrumentFamily::write(XmlWriter &xml) const {
 void InstrumentFamily::read(XmlReader &e) {
     id = e.attribute("id");
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
             name = muse::mtrc("engraving/instruments/family", e.read_text());
         } else {

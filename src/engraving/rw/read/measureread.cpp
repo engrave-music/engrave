@@ -92,7 +92,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
     }
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "voice") {
             ctx.set_track(next_track++);
@@ -172,7 +172,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             measure->set_tick(ctx.last_measure()->tick());
             ctx.set_tick(ctx.last_measure()->tick());
         } else if (!ctx.is_legacy_format() && tag == "mmRestLast") {
-            AsciiStringView s = e.read_ascii_text();
+            loia::StrView s = e.read_ascii_text();
             EID eid = EID::from_std_string(s);
             DO_ASSERT(eid.is_valid());
             ctx.add_mm_rest_end_measure_eid(measure, eid);
@@ -214,7 +214,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
     Fraction time_stretch(staff->time_stretch(measure->tick()));
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "location") {
             Location loc = Location::relative();

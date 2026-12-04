@@ -772,7 +772,7 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
     if (!sym_ids.empty()) {
         auto &mnx_glyphs = ensure(mnx_dynamic.glyphs);
         for (const SymId sym : sym_ids) {
-            mnx_glyphs.emplace_back(SymNames::name_for_sym_id(sym).ascii());
+            mnx_glyphs.emplace_back(SymNames::name_for_sym_id(sym));
         }
     }
 

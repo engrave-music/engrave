@@ -29,6 +29,7 @@
 #include <loia/flat_set.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "sortedrange.h"
 
@@ -142,6 +143,82 @@ std::vector<T> mid(const std::vector<T> &c, size_t pos, int alength = -1) {
 template <typename T>
 inline void join(std::vector<T> &l1, const std::vector<T> &l2) {
     l1.insert(l1.end(), l2.begin(), l2.end());
+}
+
+// loia::Vec
+template <typename T>
+inline bool contains(const loia::Vec<T> &vec, const T &v) {
+    return loia::find(vec.cbegin(), vec.cend(), v) != vec.cend();
+}
+
+template <typename T>
+inline T value(const loia::Vec<T> &vec, size_t idx) {
+    if (idx < vec.size()) {
+        return vec[idx];
+    }
+
+    if constexpr (loia::is_pointer_v<T>) {
+        return nullptr;
+    } else {
+        return T();
+    }
+}
+
+template <typename T, typename U = T>
+inline bool remove(loia::Vec<T> &vec, const U &v) {
+    return vec.erase_if([&v](const T &item) noexcept(noexcept(item == v)) { return item == v; }) > 0;
+}
+
+template <typename T, typename Predicate>
+inline bool remove_if(loia::Vec<T> &vec, Predicate p) {
+    return vec.erase_if(p) > 0;
+}
+
+template <typename T>
+inline T take_at(loia::Vec<T> &vec, size_t idx) {
+    T v = value(vec, idx);
+    if (idx < vec.size()) {
+        vec.erase(vec.begin() + idx);
+    }
+    return v;
+}
+
+template <typename T>
+inline T take_first(loia::Vec<T> &vec) {
+    return take_at(vec, 0);
+}
+
+template <typename T>
+inline T take_last(loia::Vec<T> &vec) {
+    return take_at(vec, vec.size() - 1);
+}
+
+template <typename T>
+inline void swap_items_at(loia::Vec<T> &vec, size_t idx1, size_t idx2) {
+    loia::swap(vec[idx1], vec[idx2]);
+}
+
+template <typename T>
+inline loia::Vec<T> mid(const loia::Vec<T> &c, size_t pos, int alength = -1) {
+    if (c.empty()) {
+        return {};
+    }
+
+    size_t end = alength < 0 ? c.size() : pos + static_cast<size_t>(alength);
+    if (end > c.size()) {
+        end = c.size();
+    }
+
+    if (end == 0 || pos >= end) {
+        return {};
+    }
+
+    return loia::Vec<T>(c.begin() + pos, c.begin() + end);
+}
+
+template <typename T>
+inline void join(loia::Vec<T> &l1, const loia::Vec<T> &l2) {
+    l1.append_range(l2.as_span());
 }
 
 template <typename T, loia::usize size>

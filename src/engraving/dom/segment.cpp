@@ -1119,7 +1119,11 @@ SegmentType Segment::segment_type(ElementType type) {
         case ElementType::TIMESIG: return SegmentType::TIME_SIG;
         case ElementType::BAR_LINE: return SegmentType::START_REPEAT_BAR_LINE;
         case ElementType::BREATH: return SegmentType::BREATH;
-        default: LOGD("Segment:segmentType():  bad type: <%s>", TConv::to_xml(type).ascii()); return SegmentType::INVALID;
+        default: {
+            const loia::StrView name = TConv::to_xml(type);
+            LOGD("Segment:segmentType():  bad type: <%.*s>", static_cast<int>(name.size()), name.data());
+            return SegmentType::INVALID;
+        }
     }
 }
 

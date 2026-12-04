@@ -268,7 +268,7 @@ AccidentalVal Accidental::subtype2value(AccidentalType st) { return ::mu::engrav
 //   subtype2name
 //---------------------------------------------------------
 
-AsciiStringView Accidental::subtype2name(AccidentalType st) { return SymNames::name_for_sym_id(::mu::engraving::acc_list[int(st)].sym); }
+loia::StrView Accidental::subtype2name(AccidentalType st) { return SymNames::name_for_sym_id(::mu::engraving::acc_list[int(st)].sym); }
 
 //---------------------------------------------------------
 //   subtype2symbol
@@ -321,7 +321,7 @@ int Accidental::line() const {
 //   name2subtype
 //---------------------------------------------------------
 
-AccidentalType Accidental::name2subtype(const AsciiStringView &tag) {
+AccidentalType Accidental::name2subtype(loia::StrView tag) {
     SymId sym_id = SymNames::sym_id_by_name(tag);
     if (sym_id == SymId::NO_SYM) {
         // LOGD("no symbol found");
@@ -341,7 +341,7 @@ AccidentalType Accidental::name2subtype(const AsciiStringView &tag) {
 //   setSubtype
 //---------------------------------------------------------
 
-void Accidental::set_subtype(const AsciiStringView &tag) { set_accidental_type(name2subtype(tag)); }
+void Accidental::set_subtype(loia::StrView tag) { set_accidental_type(name2subtype(tag)); }
 
 void Accidental::set_accidental_type(AccidentalType t) {
     accidental_type_ = t;

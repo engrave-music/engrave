@@ -147,12 +147,11 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
     if (!start) return loia::Unexpected(start.error());
     auto end = context.target(op.end, "end", Selector::POSITION);
     if (!end) return loia::Unexpected(end.error());
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
     if (type != ElementType::SLUR && !segment_line(type)) return invalid(loia::format("'{}' is not an addable spanner type", op.type));
     auto props = properties(op.props);
     if (!props) return loia::Unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid)
-        return loia::Unexpected(valid.error());
+    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type), *props); !valid) return loia::Unexpected(valid.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         Spanner *spanner = nullptr;
         if (type == ElementType::SLUR) {
@@ -196,12 +195,11 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
     auto end = context.target(op.end.measure, "end", Selector::MEASURE);
     if (!end) return loia::Unexpected(end.error());
     if (end->object && !end->object->is_measure()) return invalid("end: a measure is required");
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
     if (!segment_line(type)) return invalid(loia::format("'{}' is not an addable segment spanner type", op.type));
     auto props = properties(op.props);
     if (!props) return loia::Unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type).ascii(), *props); !valid)
-        return loia::Unexpected(valid.error());
+    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type), *props); !valid) return loia::Unexpected(valid.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         auto first = line_endpoint(context, start);
         if (!first) return loia::Unexpected(first.error());

@@ -27,6 +27,7 @@
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "global/types/string.h"
@@ -324,7 +325,7 @@ enum class ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACC
 
 struct ChordToken {
     ChordTokenClass token_class;
-    StringList names;
+    loia::Vec<String> names;
     std::vector<RenderActionPtr> render_list;
     void read(XmlReader &, int msc_version);
     void write(XmlWriter &) const;
@@ -358,7 +359,7 @@ struct ParsedChord {
 
     const String &modifiers() const { return modifiers_; }
 
-    const StringList &modifier_list() const { return modifier_list_; }
+    const loia::Vec<String> &modifier_list() const { return modifier_list_; }
 
     const String &xml_kind() const { return xml_kind_; }
 
@@ -368,7 +369,7 @@ struct ParsedChord {
 
     const String &xml_parens() const { return xml_parens_; }
 
-    const StringList &xml_degrees() const { return xml_degrees_; }
+    const loia::Vec<String> &xml_degrees() const { return xml_degrees_; }
 
     int keys() const { return chord_.get_keys(); }
 
@@ -390,15 +391,15 @@ private:
     String quality_;
     String extension_;
     String modifiers_;
-    StringList modifier_list_;
+    loia::Vec<String> modifier_list_;
     std::vector<ChordToken> token_list_;
     std::vector<RenderActionPtr> render_list_;
     String xml_kind_;
     String xml_text_;
     String xml_symbols_;
     String xml_parens_;
-    StringList xml_degrees_;
-    StringList major_, minor_, diminished_, augmented_, lower_, raise_, mod_, symbols_;
+    loia::Vec<String> xml_degrees_;
+    loia::Vec<String> major_, minor_, diminished_, augmented_, lower_, raise_, mod_, symbols_;
     HChord chord_;
     bool parseable_ = false;
     bool understandable_ = false;
@@ -410,17 +411,17 @@ private:
 //---------------------------------------------------------
 
 struct ChordDescription {
-    int id = 0;       // Chord id number (Band In A Box Chord Number)
-    StringList names; // list of alternative chord names
-                      // that will by recognized from keyboard entry (without root/base)
+    int id = 0;              // Chord id number (Band In A Box Chord Number)
+    loia::Vec<String> names; // list of alternative chord names
+                             // that will by recognized from keyboard entry (without root/base)
     std::vector<ParsedChord> parsed_chords;
     // parsed forms of primary name (optionally also include parsed forms of other names)
-    String xml_kind;        // MusicXML: kind
-    String xml_text;        // MusicXML: kind text=
-    String xml_symbols;     // MusicXML: kind use-symbols=
-    String xml_parens;      // MusicXML: kind parentheses-degrees=
-    StringList xml_degrees; // MusicXML: list of degrees (if any)
-    HChord chord;           // C based chord
+    String xml_kind;               // MusicXML: kind
+    String xml_text;               // MusicXML: kind text=
+    String xml_symbols;            // MusicXML: kind use-symbols=
+    String xml_parens;             // MusicXML: kind parentheses-degrees=
+    loia::Vec<String> xml_degrees; // MusicXML: list of degrees (if any)
+    HChord chord;                  // C based chord
     std::vector<RenderActionPtr> render_list;
     std::vector<RenderActionPtr> render_list_stacked;
     bool generated = false;
@@ -514,7 +515,7 @@ public:
     void configure_auto_adjust(double emag = 1.0, double eadjust = 0.0, double mmag = 1.0, double madjust = 0.0, double stackedmmag = 0.0,
                                bool stack_modifiers = false, bool exclude_mods_h_align = false, String symbol_font = "",
                                const ChordStylePreset &preset = ChordStylePreset::STANDARD);
-    double position(const StringList &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
+    double position(const loia::Vec<String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
                     size_t nmodifiers) const;
 
     void check_chord_list(const MStyle &style);

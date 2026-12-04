@@ -29,6 +29,7 @@
 #include <loia/charconv.h>
 #include <loia/path.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -117,7 +118,7 @@ HChord::HChord(const String &str) {
     static const char *const scale_names[2][12] = {{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
                                                    {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"}};
     keys_ = 0;
-    StringList sl = str.split(' ', muse::SKIP_EMPTY_PARTS);
+    loia::Vec<String> sl = str.split(' ', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         for (int i = 0; i < 12; ++i) {
             if (s == scale_names[0][i] || s == scale_names[1][i]) {
@@ -396,14 +397,14 @@ void HChord::add(const std::vector<HDegree> &degree_list) {
 
 static void read_render_list(String val, std::vector<RenderActionPtr> &render_list, int msc_version) {
     render_list.clear();
-    StringList sl = val.split(' ', muse::SKIP_EMPTY_PARTS);
+    loia::Vec<String> sl = val.split(' ', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         if (s.starts_with("m:")) {
-            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 3) {
                 // m:x:y
-                double movex = ssl.at(1).to_double();
-                double movey = ssl.at(2).to_double();
+                double movex = ssl[1].to_double();
+                double movey = ssl[2].to_double();
 
                 if (msc_version < 460) {
                     movex = compat::CompatUtils::convert_chord_ext_mod_units(movex);
@@ -413,7 +414,7 @@ static void read_render_list(String val, std::vector<RenderActionPtr> &render_li
                 render_list.emplace_back(new RenderActionMove(movex, movey));
             }
         } else if (s.starts_with("ms:")) {
-            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 3) {
                 // ms:x:y
                 double movex = ssl[1].to_double();
@@ -426,9 +427,9 @@ static void read_render_list(String val, std::vector<RenderActionPtr> &render_li
         } else if (s == ":mxs") {
             render_list.emplace_back(new RenderActionMoveXHeightScaled(true));
         } else if (s.starts_with("sc:")) {
-            StringList ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
             if (ssl.size() == 2) {
-                double scale = ssl.at(1).to_double();
+                double scale = ssl[1].to_double();
                 render_list.emplace_back(new RenderActionScale(scale));
             }
         } else if (s == ":push") {
@@ -518,7 +519,7 @@ static String render_program(const std::vector<RenderActionPtr> &al) {
     return s;
 }
 
-static void write_render_list(XmlWriter &xml, const std::vector<RenderActionPtr> &al, const AsciiStringView &name) {
+static void write_render_list(XmlWriter &xml, const std::vector<RenderActionPtr> &al, loia::StrView name) {
     xml.tag(name, render_program(al));
 }
 
@@ -542,9 +543,9 @@ void ChordToken::read(XmlReader &e, int msc_version) {
         token_class = ChordTokenClass::ALL;
     }
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
-            names << e.read_text();
+            names.push_back(e.read_text());
         } else if (tag == "render") {
             read_render_list(e.read_text(), render_list, msc_version);
         }
@@ -582,14 +583,14 @@ void ParsedChord::configure(const ChordList *cl) {
         return;
     }
     // TODO: allow this to be parameterized via chord list
-    major_ << "ma" << "maj" << "major" << "t" << "^";
-    minor_ << "mi" << "min" << "minor" << "-" << "=";
-    diminished_ << "dim" << "dim." << "o";
-    augmented_ << "aug" << "+";
-    lower_ << "b" << "-" << "dim";
-    raise_ << "#" << "+" << "aug";
-    mod_ << "sus" << "add" << "no" << "omit" << "^" << "type";
-    symbols_ << "t" << "^" << "-" << "+" << "o" << "0";
+    major_ = loia::Vec<String>::of("ma", "maj", "major", "t", "^");
+    minor_ = loia::Vec<String>::of("mi", "min", "minor", "-", "=");
+    diminished_ = loia::Vec<String>::of("dim", "dim.", "o");
+    augmented_ = loia::Vec<String>::of("aug", "+");
+    lower_ = loia::Vec<String>::of("b", "-", "dim");
+    raise_ = loia::Vec<String>::of("#", "+", "aug");
+    mod_ = loia::Vec<String>::of("sus", "add", "no", "omit", "^", "type");
+    symbols_ = loia::Vec<String>::of("t", "^", "-", "+", "o", "0");
 }
 
 //---------------------------------------------------------
@@ -661,8 +662,8 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         tok1.append(ch);
         tok1_l.append(ch.to_lower());
         i += step.len;
-        if (tok1_l == "m" || major_.contains(tok1_l) || minor_.contains(tok1_l) || diminished_.contains(tok1_l) ||
-            augmented_.contains(tok1_l)) {
+        if (tok1_l == "m" || muse::contains(major_, tok1_l) || muse::contains(minor_, tok1_l) || muse::contains(diminished_, tok1_l) ||
+            muse::contains(augmented_, tok1_l)) {
             initial = tok1;
             initial_end = i;
         }
@@ -682,7 +683,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         tok1_l = initial.to_lower();
     }
     // determine quality
-    if (tok1 == "M" || major_.contains(tok1_l)) {
+    if (tok1 == "M" || muse::contains(major_, tok1_l)) {
         quality_ = "major";
         take6 = true;
         take7 = true;
@@ -692,7 +693,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         if (!syntax_only) {
             chord_ = HChord("C E G");
         }
-    } else if (tok1 == "m" || minor_.contains(tok1_l)) {
+    } else if (tok1 == "m" || muse::contains(minor_, tok1_l)) {
         quality_ = "minor";
         take6 = true;
         take7 = true;
@@ -702,13 +703,13 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         if (!syntax_only) {
             chord_ = HChord("C Eb G");
         }
-    } else if (diminished_.contains(tok1_l)) {
+    } else if (muse::contains(diminished_, tok1_l)) {
         quality_ = "diminished";
         take7 = true;
         if (!syntax_only) {
             chord_ = HChord("C Eb Gb");
         }
-    } else if (augmented_.contains(tok1_l)) {
+    } else if (muse::contains(augmented_, tok1_l)) {
         quality_ = "augmented";
         take7 = true;
         if (!syntax_only) {
@@ -749,7 +750,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     if (!syntax_only) {
         xml_kind_ = quality_;
         xml_parens_ = "no";
-        if (symbols_.contains(tok1)) {
+        if (muse::contains(symbols_, tok1)) {
             xml_symbols_ = "yes";
             xml_text_ = "";
         } else {
@@ -854,15 +855,15 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             seventh_key = 10;
         }
         xml_text_ += extension_;
-        StringList extl;
+        loia::Vec<String> extl;
         if (tok1 == "2") {
             String d = "add" + tok1;
-            xml_degrees_ << d;
+            xml_degrees_.push_back(d);
             xml_text_.remove(tok1);
             chord_ += 2;
         } else if (tok1 == "4") {
             String d = "add" + tok1;
-            xml_degrees_ << d;
+            xml_degrees_.push_back(d);
             xml_text_.remove(tok1);
             chord_ += 5;
         } else if (tok1 == "5") {
@@ -872,14 +873,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             if (take6) {
                 xml_kind_ += "-sixth";
             } else {
-                extl << "6";
+                extl.push_back("6");
             }
             chord_ += 9;
         } else if (tok1 == "7") {
             if (take7) {
                 xml_kind_ += "-seventh";
             } else if (xml_kind_ != "half-diminished") {
-                extl << "7";
+                extl.push_back("7");
             }
             chord_ += seventh_key;
         } else if (tok1 == "9") {
@@ -887,13 +888,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 xml_kind_ += "-ninth";
             } else if (take7) {
                 xml_kind_ += "-seventh";
-                extl << "9";
+                extl.push_back("9");
                 correct_xml_text("7");
             } else if (xml_kind_ == "half-diminished") {
-                extl << "9";
+                extl.push_back("9");
                 correct_xml_text();
             } else {
-                extl << "7" << "9";
+                extl.push_back("7");
+                extl.push_back("9");
                 correct_xml_text();
             }
             chord_ += seventh_key;
@@ -903,13 +905,17 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 xml_kind_ += "-11th";
             } else if (take7) {
                 xml_kind_ += "-seventh";
-                extl << "9" << "11";
+                extl.push_back("9");
+                extl.push_back("11");
                 correct_xml_text("7");
             } else if (xml_kind_ == "half-diminished") {
-                extl << "9" << "11";
+                extl.push_back("9");
+                extl.push_back("11");
                 correct_xml_text();
             } else {
-                extl << "7" << "9" << "11";
+                extl.push_back("7");
+                extl.push_back("9");
+                extl.push_back("11");
                 correct_xml_text();
             }
             chord_ += seventh_key;
@@ -920,13 +926,20 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 xml_kind_ += "-13th";
             } else if (take7) {
                 xml_kind_ += "-seventh";
-                extl << "9" << "11" << "13";
+                extl.push_back("9");
+                extl.push_back("11");
+                extl.push_back("13");
                 correct_xml_text("7");
             } else if (xml_kind_ == "half-diminished") {
-                extl << "9" << "11" << "13";
+                extl.push_back("9");
+                extl.push_back("11");
+                extl.push_back("13");
                 correct_xml_text();
             } else {
-                extl << "7" << "9" << "11" << "13";
+                extl.push_back("7");
+                extl.push_back("9");
+                extl.push_back("11");
+                extl.push_back("13");
                 correct_xml_text();
             }
             chord_ += seventh_key;
@@ -936,10 +949,11 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         } else if (tok1 == "69" || tok1 == "6,9" || tok1 == "6/9") {
             if (take6) {
                 xml_kind_ += "-sixth";
-                extl << "9";
+                extl.push_back("9");
                 correct_xml_text("6");
             } else {
-                extl << "6" << "9";
+                extl.push_back("6");
+                extl.push_back("9");
                 correct_xml_text();
             }
             extension_ = "69";
@@ -948,7 +962,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
         for (const String &e : extl) {
             String d = "add" + e;
-            xml_degrees_ << d;
+            xml_degrees_.push_back(d);
         }
         if (xml_kind_ == "dominant-seventh") {
             xml_kind_ = "dominant";
@@ -992,7 +1006,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             tok1.append(ch);
             tok1_l.append(ch.to_lower());
             i += step.len;
-            if (mod_.contains(tok1_l)) {
+            if (muse::contains(mod_, tok1_l)) {
                 initial = tok1;
                 mod_initial_end = i;
             }
@@ -1064,11 +1078,11 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         tok2_l = tok2.to_lower();
         // re-attach "add"
         if (add_pending) {
-            if (raise_.contains(tok1_l)) {
+            if (muse::contains(raise_, tok1_l)) {
                 tok1_l = "#";
-            } else if (lower_.contains(tok1_l)) {
+            } else if (muse::contains(lower_, tok1_l)) {
                 tok1_l = "b";
-            } else if (tok1 == "M" || major_.contains(tok1_l)) {
+            } else if (tok1 == "M" || muse::contains(major_, tok1_l)) {
                 tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
@@ -1076,24 +1090,24 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
         // re-attach "sus"
         if (sus_pending) {
-            if (raise_.contains(tok1_l)) {
+            if (muse::contains(raise_, tok1_l)) {
                 tok1_l = "#";
-            } else if (lower_.contains(tok1_l)) {
+            } else if (muse::contains(lower_, tok1_l)) {
                 tok1_l = "b";
-            } else if (tok1 == "M" || major_.contains(tok1_l)) {
+            } else if (tok1 == "M" || muse::contains(major_, tok1_l)) {
                 tok1_l = "major";
             }
             tok2_l = tok1_l + tok2_l;
             tok1_l = "sus";
         }
         // standardize spelling
-        if (tok1 == "M" || major_.contains(tok1_l)) {
+        if (tok1 == "M" || muse::contains(major_, tok1_l)) {
             tok1_l = "major";
         } else if (tok1_l == "omit") {
             tok1_l = "no";
         } else if (tok1_l == "sus" && tok2_l.empty()) {
             tok2_l = "4";
-        } else if (augmented_.contains(tok1_l) && tok2_l.empty()) {
+        } else if (muse::contains(augmented_, tok1_l) && tok2_l.empty()) {
             if (quality_ == "dominant" && extension_ == "7") {
                 quality_ = "augmented";
                 if (!syntax_only) {
@@ -1107,7 +1121,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 tok1_l = "#";
                 tok2_l = "5";
             }
-        } else if (diminished_.contains(tok1)) {
+        } else if (muse::contains(diminished_, tok1)) {
             quality_ = "diminished";
             if (!syntax_only) {
                 xml_kind_ = "diminished";
@@ -1118,7 +1132,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 chord_ += 6;
             }
             tok1_l = "";
-        } else if ((lower_.contains(tok1_l) || raise_.contains(tok1_l)) && tok2_l.empty()) {
+        } else if ((muse::contains(lower_, tok1_l) || muse::contains(raise_, tok1_l)) && tok2_l.empty()) {
             // trailing alteration - treat as applying to extension (and convert to modifier)
             // this handles C5b, C9#, etc
             tok2_l = extension_;
@@ -1135,19 +1149,19 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 quality_ = "major";
             }
             extension_ = "";
-            if (lower_.contains(tok1_l)) {
+            if (muse::contains(lower_, tok1_l)) {
                 tok1_l = "b";
             } else {
                 tok1_l = "#";
             }
-        } else if (lower_.contains(tok1_l)) {
+        } else if (muse::contains(lower_, tok1_l)) {
             tok1_l = "b";
-        } else if (raise_.contains(tok1_l)) {
+        } else if (muse::contains(raise_, tok1_l)) {
             tok1_l = "#";
         }
         String m = tok1_l + tok2_l + suffix;
         if (!m.empty()) {
-            modifier_list_ << m;
+            modifier_list_.push_back(m);
         }
         if (!tok1.empty()) {
             add_token(tok1, ChordTokenClass::MODIFIER);
@@ -1177,14 +1191,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     // this was result of addPending
                     // alteration; tok1 = alter, tok2 = value
                     d = tok2.to_int();
-                    if (raise_.contains(tok1) || tok1 == "M" || major_.contains(tok1.to_lower())) {
+                    if (muse::contains(raise_, tok1) || tok1 == "M" || muse::contains(major_, tok1.to_lower())) {
                         if (d == 7) {
                             chord_ += 11;
                             tok2_l = "#7";
-                        } else if (raise_.contains(tok1)) {
+                        } else if (muse::contains(raise_, tok1)) {
                             hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
                         }
-                    } else if (lower_.contains(tok1)) {
+                    } else if (muse::contains(lower_, tok1)) {
                         if (d == 7) {
                             chord_ += 10;
                         } else {
@@ -1210,7 +1224,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 }
                 xml_text_ = tok1_l + tok2;
                 if (extension_ == "7" || extension_ == "9" || extension_ == "11" || extension_ == "13") {
-                    xml_degrees_ << ((quality_ == "major") ? "add#7" : "add7");
+                    xml_degrees_.push_back((quality_ == "major") ? "add#7" : "add7");
                     // hack for programs that cannot assemble names well
                     // even though the kind is suspended, set text to also include the extension
                     // in export, we will set the degree text to null
@@ -1220,14 +1234,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     degree = "add" + extension_;
                 }
                 if (extension_ == "13") {
-                    xml_degrees_ << "add9";
-                    xml_degrees_ << "add11";
-                    xml_degrees_ << "add13";
+                    xml_degrees_.push_back("add9");
+                    xml_degrees_.push_back("add11");
+                    xml_degrees_.push_back("add13");
                 } else if (extension_ == "11") {
-                    xml_degrees_ << "add9";
-                    xml_degrees_ << "add11";
+                    xml_degrees_.push_back("add9");
+                    xml_degrees_.push_back("add11");
                 } else if (extension_ == "9") {
-                    xml_degrees_ << "add9";
+                    xml_degrees_.push_back("add9");
                 }
                 sus_chord = true;
                 chord_ -= third_key;
@@ -1238,16 +1252,16 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 if (xml_kind_.starts_with("minor")) {
                     xml_kind_ = "major-minor";
                     if (extension_ == "9" || tok2_l == "9") {
-                        xml_degrees_ << "add9";
+                        xml_degrees_.push_back("add9");
                     }
                     if (extension_ == "11" || tok2_l == "11") {
-                        xml_degrees_ << "add9";
-                        xml_degrees_ << "add11";
+                        xml_degrees_.push_back("add9");
+                        xml_degrees_.push_back("add11");
                     }
                     if (extension_ == "13" || tok2_l == "13") {
-                        xml_degrees_ << "add9";
-                        xml_degrees_ << "add11";
-                        xml_degrees_ << "add13";
+                        xml_degrees_.push_back("add9");
+                        xml_degrees_.push_back("add11");
+                        xml_degrees_.push_back("add13");
                     }
                     xml_text_ += tok1 + tok2;
                     correct_xml_text("7");
@@ -1260,10 +1274,10 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
             } else if (tok1_l == "alt") {
-                xml_degrees_ << "altb5";
-                xml_degrees_ << "add#5";
-                xml_degrees_ << "addb9";
-                xml_degrees_ << "add#9";
+                xml_degrees_.push_back("altb5");
+                xml_degrees_.push_back("add#5");
+                xml_degrees_.push_back("addb9");
+                xml_degrees_.push_back("add#9");
                 chord_ -= 7;
                 chord_ += 6;
                 chord_ += 8;
@@ -1272,16 +1286,16 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             } else if (tok1_l == "blues") {
                 // this isn't really well-defined, but it might as well mean something
                 if (extension_ == "11" || extension_ == "13") {
-                    xml_degrees_ << "alt#9";
+                    xml_degrees_.push_back("alt#9");
                 } else {
-                    xml_degrees_ << "add#9";
+                    xml_degrees_.push_back("add#9");
                 }
                 chord_ += 3;
             } else if (tok1_l == "lyd") {
                 if (extension_ == "13") {
-                    xml_degrees_ << "alt#11";
+                    xml_degrees_.push_back("alt#11");
                 } else {
-                    xml_degrees_ << "add#11";
+                    xml_degrees_.push_back("add#11");
                 }
                 chord_ += 6;
             } else if (tok1_l == "phryg") {
@@ -1289,9 +1303,9 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                     xml_kind_ = "minor-seventh";
                 }
                 if (extension_ == "11" || extension_ == "13") {
-                    xml_degrees_ << "altb9";
+                    xml_degrees_.push_back("altb9");
                 } else {
-                    xml_degrees_ << "addb9";
+                    xml_degrees_.push_back("addb9");
                 }
                 xml_text_ += tok1;
                 chord_ = HChord("C Db Eb G Bb");
@@ -1301,18 +1315,18 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 chord_ = HChord("C F# A# D#");
             } else if (add_pending) {
                 degree = "add" + tok1_l + tok2_l;
-                if (raise_.contains(tok1_l)) {
+                if (muse::contains(raise_, tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
-                } else if (lower_.contains(tok1_l)) {
+                } else if (muse::contains(lower_, tok1_l)) {
                     hdl.push_back(HDegree(d, -1, HDegreeType::ADD));
                 } else {
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
                 }
             } else if (sus_pending) {
                 degree = "sus" + tok1_l + tok2_l;
-                if (raise_.contains(tok1_l)) {
+                if (muse::contains(raise_, tok1_l)) {
                     hdl.push_back(HDegree(d, 1, HDegreeType::ADD));
-                } else if (lower_.contains(tok1_l)) {
+                } else if (muse::contains(lower_, tok1_l)) {
                     hdl.push_back(HDegree(d, -1, HDegreeType::ADD));
                 } else {
                     hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
@@ -1320,10 +1334,10 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             } else if (tok1_l.empty() && !tok2_l.empty()) {
                 degree = "add" + tok2_l;
                 hdl.push_back(HDegree(d, 0, HDegreeType::ADD));
-            } else if (lower_.contains(tok1_l)) {
+            } else if (muse::contains(lower_, tok1_l)) {
                 tok1_l = "b";
                 alter = true;
-            } else if (raise_.contains(tok1_l)) {
+            } else if (muse::contains(raise_, tok1_l)) {
                 tok1_l = "#";
                 alter = true;
             } else if (tok1_l.empty()) {
@@ -1367,7 +1381,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 }
             }
             if (!degree.empty()) {
-                xml_degrees_ << degree;
+                xml_degrees_.push_back(degree);
             }
         }
         // eat trailing parens and commas
@@ -1387,24 +1401,31 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         chord_.add(hdl);
         // fix "add" / "alt" conflicts
         // so add9,altb9 -> addb9
-        StringList alt_list = xml_degrees_.filter("alt");
+        loia::Vec<String> alt_list;
+        for (const String &deg : xml_degrees_) {
+            if (deg.contains("alt")) {
+                alt_list.push_back(deg);
+            }
+        }
         for (const String &d : alt_list) {
             String unalt(d);
             unalt.replace("altb", "add").replace("alt#", "add");
-            if (xml_degrees_.remove_all(unalt)) {
+            if (muse::remove(xml_degrees_, unalt)) {
                 String alt(d);
                 alt.replace("alt", "add");
-                size_t i1 = xml_degrees_.index_of(d);
-                xml_degrees_.replace(i1, alt);
+                size_t i1 = muse::index_of(xml_degrees_, d);
+                if (i1 != muse::nidx) {
+                    xml_degrees_[i1] = alt;
+                }
             }
         }
     }
 
     // construct handle
     if (!modifier_list_.empty()) {
-        StringList sorted_modifiers = modifier_list_;
+        loia::Vec<String> sorted_modifiers = modifier_list_;
         std::sort(sorted_modifiers.begin(), sorted_modifiers.end());
-        modifiers_ = "<" + sorted_modifiers.join("><") + ">";
+        modifiers_ = "<" + muse::join_strings(sorted_modifiers, loia::StrView("><")) + ">";
     }
     handle_ = "<" + quality_ + "><" + extension_ + ">" + modifiers_;
 
@@ -1420,7 +1441,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             LOGD("parse: HChord = <%s> (%d)", muPrintable(chord_.voicing()), chord_.get_keys());
             LOGD("parse: xmlKind = <%s>, text = <%s>", muPrintable(xml_kind_), muPrintable(xml_text_));
             LOGD("parse: xmlSymbols = %s, xmlParens = %s", muPrintable(xml_symbols_), muPrintable(xml_parens_));
-            LOGD("parse: xmlDegrees = <%s>", muPrintable(xml_degrees_.join(",")));
+            LOGD("parse: xmlDegrees = <%s>", muPrintable(muse::join_strings(xml_degrees_, loia::StrView(","))));
         }
     }
     return parseable_;
@@ -1445,7 +1466,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
     // get quality info from kind
     if (kind == "major-minor") {
         quality_ = "minor";
-        modifier_list_ << "major7";
+        modifier_list_.push_back("major7");
         extend = true;
     } else if (kind.contains("major")) {
         quality_ = "major";
@@ -1478,11 +1499,11 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
     } else if (kind == "suspended-fourth") {
         quality_ = "major";
         implied = true;
-        modifier_list_ << "sus4";
+        modifier_list_.push_back("sus4");
     } else if (kind == "suspended-second") {
         quality_ = "major";
         implied = true;
-        modifier_list_ << "sus2";
+        modifier_list_.push_back("sus2");
     } else if (kind == "power") {
         quality_ = "major";
         implied = true;
@@ -1556,20 +1577,20 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
             mod = "";
         }
         if (!mod.empty()) {
-            modifier_list_ << mod;
+            modifier_list_.push_back(mod);
         }
     }
     // convert no3,add[42] into sus[42]
-    size_t no3 = modifier_list_.index_of("no3");
+    size_t no3 = muse::index_of(modifier_list_, String("no3"));
     if (no3 != muse::nidx) {
-        size_t addn = modifier_list_.index_of("add4");
+        size_t addn = muse::index_of(modifier_list_, String("add4"));
         if (addn == muse::nidx) {
-            addn = modifier_list_.index_of("add2");
+            addn = muse::index_of(modifier_list_, String("add2"));
         }
         if (addn != muse::nidx) {
             String &s = modifier_list_[addn];
             s.replace("add", "sus");
-            modifier_list_.remove_at(no3);
+            modifier_list_.erase(modifier_list_.begin() + no3);
         }
     }
     // convert kind=minor-seventh, degree=altb5 to kind=half-diminished (suppression of degree=altb comes later)
@@ -1655,7 +1676,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
         if (kind == "half-diminished" && d.type() == HDegreeType::ALTER && d.alter() == -1 && d.value() == 5) {
             continue;
         }
-        xml_degrees_ << d.text();
+        xml_degrees_.push_back(d.text());
     }
 
     return name_;
@@ -1665,8 +1686,8 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 //   position
 //---------------------------------------------------------
 
-double ChordList::position(const StringList &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
-                           size_t nmodifiers) const {
+double ChordList::position(const loia::Vec<String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc,
+                           size_t modifier_idx, size_t nmodifiers) const {
     String name = names.empty() ? "" : names.front();
     switch (ctc) {
         case ChordTokenClass::EXTENSION: return eadjust_;
@@ -1744,7 +1765,7 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
         const bool tok_is_sus_or_add = n == "sus" || n == "add";
         const bool stack_modifier = stack_modifiers_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
         const bool super_script_modifier = super_script_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
-        String cur_mod = modifier_list_.size() > 1 ? modifier_list_.at(mod_idx) : "";
+        String cur_mod = (modifier_list_.size() > 1 && mod_idx < modifier_list_.size()) ? modifier_list_[mod_idx] : "";
         if (stack_sus_or_add && stack_modifier && mod_idx == 0) {
             String degrees;
             degrees.reserve(cur_mod.size());
@@ -1936,7 +1957,7 @@ void ParsedChord::add_token(String s, ChordTokenClass tc) {
         return;
     }
     ChordToken tok;
-    tok.names << s;
+    tok.names.push_back(s);
     tok.token_class = tc;
     token_list_.push_back(tok);
 }
@@ -2017,11 +2038,11 @@ void ChordDescription::read(XmlReader &e, int msc_version) {
     int ni = 0;
     id = e.attribute("id").to_int();
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
             String n = e.read_text();
             // stack names for this file on top of the list
-            names.insert(ni++, n);
+            names.insert(names.begin() + ni++, n);
         } else if (tag == "xml") {
             xml_kind = e.read_text();
         } else if (tag == "degree") {
@@ -2093,7 +2114,7 @@ void ChordList::read(XmlReader &e, int msc_version) {
     int font_idx = static_cast<int>(fonts.size());
     auto_adjust_ = false;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "font") {
             ChordFont f;
             f.family = e.attribute("family", "default");
@@ -2296,7 +2317,7 @@ bool ChordList::read(IODevice *device) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
             const String version = e.attribute("version");
-            const StringList sl = version.split('.');
+            const loia::Vec<String> sl = version.split('.');
             const int msc_version = sl.size() == 2 ? sl[0].to_int() * 100 + sl[1].to_int() : 0;
             read(e, msc_version);
             return true;
@@ -2531,7 +2552,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
             for (std::size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
                 poll_write_budget();
                 const ChordToken &stock = preset.chord_token_list[stock_idx];
-                if (!stock.names.contains(name)) continue;
+                if (!muse::contains(stock.names, name)) continue;
                 if (!same_written_token(*token, stock)) {
                     shadowed |= token->token_class == stock.token_class || token->token_class == ChordTokenClass::ALL ||
                                 stock.token_class == ChordTokenClass::ALL;
@@ -2673,7 +2694,7 @@ ChordSymbol ChordList::symbol(const String &s) const { return muse::value(symbol
 
 ChordToken ChordList::token(const String &s, ChordTokenClass type) const {
     for (const ChordToken &tok : chord_token_list) {
-        if (tok.token_class != type || !tok.names.contains(s)) {
+        if (tok.token_class != type || !muse::contains(tok.names, s)) {
             continue;
         }
 

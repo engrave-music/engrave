@@ -104,7 +104,7 @@ void MStyle::set_default_style_version(const int defaults_version) { set(Sid::DE
 int MStyle::default_style_version() const { return style_i(Sid::DEFAULTS_VERSION); }
 
 bool MStyle::read_properties(XmlReader &e) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     for (const StyleDef::StyleValue &t : StyleDef::style_values) {
         Sid idx = t.sid;
@@ -204,7 +204,7 @@ bool MStyle::read_properties(XmlReader &e) {
 //---------------------------------------------------------
 
 bool MStyle::read_style_val_compat(XmlReader &e) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "tempoOffset") { // pre-3.0-beta
         const double x = e.double_attribute("x", 0.0);
         const double y = e.double_attribute("y", 0.0);
@@ -233,7 +233,7 @@ bool MStyle::read_text_style_val_compat(XmlReader &e) {
                                                                                   {"FontUnderline", FontStyle::UNDERLINE},
                                                                                   {"FontStrike", FontStyle::STRIKE}}};
 
-    const String tag = String::from_ascii(e.name().ascii());
+    const String tag = String::from_ascii(e.name());
     FontStyle read_font_style = FontStyle::NORMAL;
     String type_name;
     for (auto &font_style : style_names_endings) {
@@ -588,14 +588,14 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         } else if (tag == "chordExtensionAdjust" && msc_version < 460) {
             set(Sid::CHORD_EXTENSION_ADJUST, compat::CompatUtils::convert_chord_ext_mod_units(e.read_double()));
         } else if (tag == "chordDescriptionFile" && msc_version < 460) {
-            AsciiStringView val = e.read_ascii_text();
+            const loia::StrView val = e.read_ascii_text();
             if (val == "chords_std.xml") {
                 set(Sid::CHORD_DESCRIPTION_FILE, String("chords_legacy.xml"));
             } else {
-                set(Sid::CHORD_DESCRIPTION_FILE, String::from_ascii(val.ascii()));
+                set(Sid::CHORD_DESCRIPTION_FILE, String::from_ascii(val));
             }
         } else if (tag == "chordStyle" && msc_version < 460) {
-            AsciiStringView val = e.read_ascii_text();
+            const loia::StrView val = e.read_ascii_text();
             if (val == "std") {
                 set(Sid::CHORD_STYLE, ChordStylePreset::LEGACY);
             } else {
@@ -630,7 +630,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
                 all_staves ? MeasureNumberPlacement::ON_ALL_STAVES : MeasureNumberPlacement::ABOVE_SYSTEM);
         } else if (msc_version < 470 && tag.contains("FrameRound")) {
             auto i = std::find_if(StyleDef::style_values.begin(), StyleDef::style_values.end(),
-                                  [&](const StyleDef::StyleValue &s) noexcept { return loia::StrView(s.xml_name) == tag; });
+                                  [&](const StyleDef::StyleValue &s) noexcept { return s.xml_name == tag; });
             if (i != StyleDef::style_values.end()) {
                 const StyleDef::StyleValue &s = *i;
                 set(s.sid, compat::CompatUtils::convert_pre470_frame_radius(e.read_double()));
@@ -872,7 +872,7 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
                 rejected += ", ";
             }
             rejected += "style ";
-            rejected += st.xml_name.ascii();
+            rejected.append(st.xml_name);
         }
     }
     if (rejected.empty()) {
@@ -893,13 +893,14 @@ const char *MStyle::value_name(const Sid i) {
         static const char *no_style = "no style";
         return no_style;
     }
-    return StyleDef::style_values[size_t(i)].xml_name.ascii();
+    const loia::StrView name = StyleDef::style_values[size_t(i)].xml_name;
+    return name.empty() ? "" : name.data();
 }
 
 Sid MStyle::style_idx(const String &name) {
-    muse::ByteArray ba = name.to_ascii();
+    const loia::StrView sv = name.view();
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        if (st.xml_name == ba.const_char()) {
+        if (st.xml_name == sv) {
             return st.sid;
         }
     }

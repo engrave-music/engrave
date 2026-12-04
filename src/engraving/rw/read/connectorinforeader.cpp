@@ -58,13 +58,13 @@ ConnectorInfoReader::ConnectorInfoReader(XmlReader &e, ReadContext *ctx, Score *
 
 bool ConnectorInfoReader::read() {
     XmlReader &e = *reader_;
-    const AsciiStringView name(e.ascii_attribute("type"));
+    const loia::StrView name(e.ascii_attribute("type"));
     type_ = TConv::from_xml(name, ElementType::INVALID);
 
     ctx_->fill_location(current_loc_);
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "prev") {
             read_endpoint_location(prev_loc_);
@@ -74,8 +74,8 @@ bool ConnectorInfoReader::read() {
             if (tag == name) {
                 connector_ = Factory::create_item_by_name(tag, connector_receiver_->score()->dummy());
             } else {
-                LOGW("ConnectorInfoReader::read: element tag (%s) does not match connector type (%s). Is the file corrupted?", tag.ascii(),
-                     name.ascii());
+                LOGW() << "ConnectorInfoReader::read: element tag (" << tag << ") does not match connector type (" << name
+                       << "). Is the file corrupted?";
             }
 
             if (!connector_) {
@@ -92,7 +92,7 @@ bool ConnectorInfoReader::read() {
 void ConnectorInfoReader::read_endpoint_location(Location &l) {
     XmlReader &e = *reader_;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "location") {
             l = Location::relative();
             TRead::read(&l, e, *ctx_);

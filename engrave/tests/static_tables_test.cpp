@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include <gtest/gtest.h>
+#include <loia/str_view.h>
 
 #include "engraving/automation/dynamicvalues.h"
 #include "engraving/dom/pitchspelling.h"
@@ -10,7 +11,6 @@
 #include "global/types/translatablestring.h"
 
 using namespace mu::engraving;
-using muse::AsciiStringView;
 using muse::String;
 using muse::TranslatableString;
 
@@ -107,11 +107,11 @@ TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
 
 TEST(StaticTables, SymbolLookupsAndFallbacks) {
     EXPECT_TRUE(SymNames::name_for_sym_id(SymId::ACCIDENTAL_SHARP) == "accidentalSharp");
-    EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
+    EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
     EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
     EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSh\u00e4rp"), SymId::SPACE), SymId::SPACE);
-    EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("AccidentalSharp"), SymId::SPACE), SymId::SPACE);
-    EXPECT_EQ(SymNames::sym_id_by_name(AsciiStringView("accidentalSharpX", 15)), SymId::ACCIDENTAL_SHARP);
+    EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("AccidentalSharp"), SymId::SPACE), SymId::SPACE);
+    EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("accidentalSharpX", 15)), SymId::ACCIDENTAL_SHARP);
     EXPECT_EQ(SymNames::sym_id_by_old_name("outside whole rest"), SymId::REST_WHOLE_LEGER_LINE);
     EXPECT_EQ(SymNames::sym_id_by_old_name("Outside whole rest"), SymId::NO_SYM);
     EXPECT_EQ(SymNames::sym_id_by_old_name("clefs.tab2"), SymId::SIX_STRING_TAB_CLEF_SERIF);

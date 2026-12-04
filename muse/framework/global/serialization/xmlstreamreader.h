@@ -38,7 +38,7 @@ struct XmlStreamReader {
     enum Error { NO_ERROR, UNEXPECTED_ELEMENT_ERROR, CUSTOM_ERROR, NOT_WELL_FORMED_ERROR, PREMATURE_END_OF_DOCUMENT_ERROR };
 
     struct Attribute {
-        AsciiStringView name;
+        loia::StrView name;
         String value;
     };
 
@@ -59,7 +59,7 @@ struct XmlStreamReader {
     void skip_current_element();
     TokenType read_next();
     TokenType token_type() const;
-    AsciiStringView token_string() const;
+    loia::StrView token_string() const;
 
     inline bool is_start_document() const { return token_type() == START_DOCUMENT; }
 
@@ -73,17 +73,17 @@ struct XmlStreamReader {
 
     bool is_whitespace() const;
 
-    AsciiStringView name() const;
+    loia::StrView name() const;
 
-    bool has_attribute(const char *name) const;
-    String attribute(const char *name) const;
-    String attribute(const char *name, const String &def) const;
-    AsciiStringView ascii_attribute(const char *name) const;
-    AsciiStringView ascii_attribute(const char *name, const AsciiStringView &def) const;
-    int int_attribute(const char *name) const;
-    int int_attribute(const char *name, int def) const;
-    double double_attribute(const char *name) const;
-    double double_attribute(const char *name, double def) const;
+    bool has_attribute(loia::StrView name) const;
+    String attribute(loia::StrView name) const;
+    String attribute(loia::StrView name, const String &def) const;
+    loia::StrView ascii_attribute(loia::StrView name) const;
+    loia::StrView ascii_attribute(loia::StrView name, loia::StrView def) const;
+    int int_attribute(loia::StrView name) const;
+    int int_attribute(loia::StrView name, int def) const;
+    double double_attribute(loia::StrView name) const;
+    double double_attribute(loia::StrView name, double def) const;
     std::vector<Attribute> attributes() const;
 
     bool no_children() const;
@@ -91,9 +91,9 @@ struct XmlStreamReader {
     String read_body() const;
 
     String text() const;
-    AsciiStringView ascii_text() const;
+    loia::StrView ascii_text() const;
     String read_text();
-    AsciiStringView read_ascii_text();
+    loia::StrView read_ascii_text();
     int read_int(bool *ok = nullptr, int base = 10);
     double read_double(bool *ok = nullptr);
 

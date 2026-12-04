@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "draw/types/geometry.h"
@@ -105,7 +106,7 @@ extern bool note_anchored_spanner_is_in_range(const Spanner *, const Fraction &r
 
 extern Interval ornament_interval_to_general_interval(OrnamentInterval interval);
 
-extern String format_unique_excerpt_name(const String &base_name, const StringList &all_excerpt_lower_names);
+extern String format_unique_excerpt_name(const String &base_name, const loia::Vec<String> &all_excerpt_lower_names);
 extern muse::String escape_file_name(const muse::String &fn);
 
 extern bool is_first_system_key_sig(const KeySig *ks);

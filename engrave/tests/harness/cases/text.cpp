@@ -91,7 +91,7 @@ EngravingItem *find_text(Segment &segment, ElementType type, std::string_view te
 
 std::string expect_text(Document &document, const SegmentAddress &at, ElementType type, std::string_view text) {
     EngravingItem *item = find_text(segment_of(document, at), type, text, track_of(at));
-    if (!item) return to_std(loia::format("the segment holds no {} with the new text", mu::engraving::TConv::to_xml(type).ascii()));
+    if (!item) return to_std(loia::format("the segment holds no {} with the new text", mu::engraving::TConv::to_xml(type)));
     return item->eid().is_valid() ? std::string{} : "the new text has no id";
 }
 
@@ -127,7 +127,7 @@ std::string expect_articulation(Document &document, const ElementId &chord_id, s
     if (!anchor.is_chord()) return "the anchor is no longer a chord";
     const Chord &chord = *mu::engraving::to_chord(&anchor);
     for (const Articulation *articulation : chord.articulations()) {
-        if (mu::engraving::SymNames::name_for_sym_id(articulation->sym_id()).ascii() != symbol) continue;
+        if (mu::engraving::SymNames::name_for_sym_id(articulation->sym_id()) != symbol) continue;
         if (!articulation->eid().is_valid()) return "the new articulation has no id";
         return articulation->track() == chord.track() ? std::string{} : "the articulation is on another track";
     }
@@ -138,7 +138,7 @@ std::string expect_fermata(Document &document, const SegmentAddress &at, std::st
     Segment &segment = segment_of(document, at);
     for (EngravingItem *item : segment.find_annotations(ElementType::FERMATA, track_of(at), track_of(at))) {
         if (!item->is_fermata()) continue;
-        if (mu::engraving::SymNames::name_for_sym_id(mu::engraving::to_fermata(item)->sym_id()).ascii() != symbol) continue;
+        if (mu::engraving::SymNames::name_for_sym_id(mu::engraving::to_fermata(item)->sym_id()) != symbol) continue;
         return item->eid().is_valid() ? std::string{} : "the new fermata has no id";
     }
     return to_std(loia::format("the segment has no '{}' fermata", loia::StrView(symbol.data(), symbol.size())));

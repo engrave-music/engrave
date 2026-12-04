@@ -70,7 +70,7 @@ loia::String add_text_style_names() {
     loia::String names;
     for (const TextStyleType style : add_text_styles) {
         names += names.empty() ? "" : ", ";
-        names += mu::engraving::TConv::to_xml(style).ascii();
+        names += mu::engraving::TConv::to_xml(style);
     }
     return names;
 }
@@ -78,7 +78,7 @@ loia::String add_text_style_names() {
 // The style an AddText names: the engine's own style name, as a saved score writes
 // it ("staff", "tempo", "lyrics_odd").
 Result<TextStyleType> add_text_style(const loia::String &name) {
-    const TextStyleType style = mu::engraving::TConv::from_xml(muse::AsciiStringView(name.data(), name.size()), TextStyleType::TEXT_TYPES);
+    const TextStyleType style = mu::engraving::TConv::from_xml(name, TextStyleType::TEXT_TYPES);
     for (const TextStyleType allowed : add_text_styles) {
         if (allowed == style) return style;
     }
@@ -223,9 +223,9 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
 }
 
 Result<Step> prepare(EditContext &context, const Add &op) {
-    const ElementType type = mu::engraving::TConv::from_xml(muse::AsciiStringView(op.type.data(), op.type.size()), ElementType::INVALID);
+    const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
     if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", op.type));
-    const loia::String name(mu::engraving::TConv::to_xml(type).ascii());
+    const loia::String name(mu::engraving::TConv::to_xml(type));
     if (!addable(name)) return invalid(loia::format("Add creates {}; not a {}", add_pairs_text(), name));
     auto props = settings(op.props, name);
     if (!props) return loia::Unexpected(props.error());

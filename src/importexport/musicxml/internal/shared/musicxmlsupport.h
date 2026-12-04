@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "framework/global/types/string.h"
 #include "serialization/xmlstreamreader.h"
 
@@ -70,7 +72,7 @@ extern muse::String harmony_xml_kind(const engraving::HarmonyInfo *h);
 extern muse::String harmony_xml_text(const engraving::HarmonyInfo *h);
 extern muse::String harmony_xml_symbols(const engraving::HarmonyInfo *h);
 extern muse::String harmony_xml_parens(const engraving::HarmonyInfo *h);
-extern muse::StringList harmony_xml_degrees(const engraving::HarmonyInfo *h);
+extern loia::Vec<muse::String> harmony_xml_degrees(const engraving::HarmonyInfo *h);
 extern const engraving::ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const muse::String &kind,
                                                            const muse::String &kind_text, const muse::String &symbols,
                                                            const muse::String &parens, const std::vector<engraving::HDegree> &dl);

@@ -22,6 +22,8 @@
 
 #include "importmusicxmlnotepitch.h"
 
+#include <loia/str_view.h>
+
 #include "../shared/musicxmlsupport.h"
 #include "draw/types/color.h"
 #include "engraving/dom/dummyparent.h"
@@ -52,7 +54,7 @@ static Accidental *accidental(muse::XmlStreamReader &e, Score *score) {
     const bool brackets = e.ascii_attribute("bracket") == "yes";
     const bool no_brackets = e.ascii_attribute("bracket") == "no";
     const bool small_accid = e.ascii_attribute("size") == "cue" || e.ascii_attribute("size") == "grace-cue";
-    const Color acc_color = Color(e.ascii_attribute("color").ascii());
+    const Color acc_color = Color::from_string(e.attribute("color"));
     const String smufl = e.attribute("smufl");
 
     const String s = e.read_text();
@@ -182,7 +184,7 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
  */
 
 bool MusicXmlNotePitch::read_properties(muse::XmlStreamReader &e, Score *score) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "accidental") {
         acc_ = accidental(e, score);

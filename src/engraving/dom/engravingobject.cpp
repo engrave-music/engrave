@@ -764,7 +764,10 @@ void EngravingObject::style_changed() {
     }
 }
 
-const char *EngravingObject::type_name() const { return TConv::to_xml(type()).ascii(); }
+const char *EngravingObject::type_name() const {
+    const loia::StrView name = TConv::to_xml(type());
+    return name.empty() ? "" : name.data();
+}
 
 EID EngravingObject::eid() const { return master_score()->eid_register()->eid_from_item(this); }
 

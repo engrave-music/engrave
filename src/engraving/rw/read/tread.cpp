@@ -153,6 +153,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "readcontext.h"
 
@@ -352,8 +353,9 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
     return PropertyValue();
 }
 
-bool TRead::read_property(EngravingItem *item, const AsciiStringView &tag, XmlReader &xml, ReadContext &ctx, Pid pid) {
-    if (tag == property_name(pid)) {
+bool TRead::read_property(EngravingItem *item, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid) {
+    const char *name = property_name(pid);
+    if (name && tag == name) {
         read_property(item, xml, ctx, pid);
         return true;
     }
@@ -403,7 +405,7 @@ void TRead::read_property(EngravingItem *item, XmlReader &xml, ReadContext &ctx,
     }
 }
 
-bool TRead::read_styled_property(EngravingItem *item, const AsciiStringView &tag, XmlReader &xml, ReadContext &ctx) {
+bool TRead::read_styled_property(EngravingItem *item, loia::StrView tag, XmlReader &xml, ReadContext &ctx) {
     for (const StyledProperty &spp : *item->styled_properties()) {
         if (read_property(item, tag, xml, ctx, spp.pid)) {
             return true;
@@ -413,7 +415,7 @@ bool TRead::read_styled_property(EngravingItem *item, const AsciiStringView &tag
 }
 
 bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "eid") {
         read_item_eid(item, e, ctx);
@@ -484,7 +486,7 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
     return true;
 }
 
-static Spanner *try_create_spanner(const AsciiStringView &tag, ReadContext &ctx, bool require_note_anchor) {
+static Spanner *try_create_spanner(loia::StrView tag, ReadContext &ctx, bool require_note_anchor) {
     // Speculative probe: most callers offer every tag they do not understand, so a
     // miss (an ordinary property such as "eid" or "track") is expected and must
     // stay silent. Only a real element type whose spanner anchor mismatches is an
@@ -511,7 +513,7 @@ static Spanner *try_create_spanner(const AsciiStringView &tag, ReadContext &ctx,
 
 void TRead::read_score_spanners(Score *score, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (Spanner *spanner = try_create_spanner(tag, ctx, /*requireNoteAnchor*/ false)) {
             TRead::read_item(spanner, e, ctx);
             if (ctx.paste_mode()) {
@@ -526,7 +528,7 @@ void TRead::read_score_spanners(Score *score, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read_item_eid(EngravingObject *item, XmlReader &xml, ReadContext &ctx) {
-    AsciiStringView s = xml.read_ascii_text();
+    loia::StrView s = xml.read_ascii_text();
     EID eid = EID::from_std_string(s);
 
     if (!eid.is_valid()) {
@@ -552,7 +554,7 @@ void TRead::read_item_eid(EngravingObject *item, XmlReader &xml, ReadContext &ct
 }
 
 void TRead::read_item_link(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
-    AsciiStringView s = xml.read_ascii_text();
+    loia::StrView s = xml.read_ascii_text();
     EID eid = EID::from_std_string(s);
     DO_ASSERT(eid.is_valid());
     if (read_child_key(*item, ctx).role != AuthoredChildRole::NONE) return;
@@ -589,7 +591,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     loia::Optional<double> symbol_size;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (read_property(t, tag, e, ctx, Pid::PLAY)) {
         } else if (tag == "tempo") {
             t->set_tempo(TConv::from_xml(e.read_ascii_text(), Constants::default_tempo));
@@ -629,7 +631,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(StaffText *t, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (tag == "SoundFlag") {
             SoundFlag *flag = Factory::create_sound_flag(t);
             read(flag, xml, ctx);
@@ -656,7 +658,7 @@ void TRead::read(StaffTextBase *t, XmlReader &xml, ReadContext &ctx) {
     loia::Optional<double> symbol_size;
 
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (tag == "musicSymbolSize") {
             symbol_size = xml.read_double();
@@ -675,7 +677,7 @@ void TRead::read(StaffTextBase *t, XmlReader &xml, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "MidiAction") {
         int channel = e.int_attribute("channel", 0);
@@ -685,7 +687,7 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
         for (size_t i = 0; i < n; ++i) {
             ChannelActions *a = &t->channel_actions()[i];
             if (a->channel == channel) {
-                a->midi_action_names.append(name);
+                a->midi_action_names.push_back(name);
                 found = true;
                 break;
             }
@@ -693,7 +695,7 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
         if (!found) {
             ChannelActions a;
             a.channel = channel;
-            a.midi_action_names.append(name);
+            a.midi_action_names.push_back(name);
             t->channel_actions().push_back(a);
         }
         e.read_next();
@@ -743,7 +745,7 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Dynamic *d, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag = e.name();
+        const loia::StrView tag = e.name();
         if (tag == "subtype") {
             d->set_dynamic_type(e.read_text());
         } else if (tag == "velocity") {
@@ -767,7 +769,7 @@ void TRead::read(Dynamic *d, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Expression *expr, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag = xml.name();
+        const loia::StrView tag = xml.name();
         if (tag == "snapToDynamics") {
             read_property(expr, xml, ctx, Pid::SNAP_TO_DYNAMICS);
         } else if (!read_properties(to_text_base(expr), xml, ctx)) {
@@ -778,16 +780,16 @@ void TRead::read(Expression *expr, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(FretDiagram *d, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "fretDiagram") {
             while (e.read_next_start_element()) {
-                const AsciiStringView tag2(e.name());
+                const loia::StrView tag2(e.name());
 
                 if (tag2 == "string") {
                     int no = e.int_attribute("no");
                     while (e.read_next_start_element()) {
-                        const AsciiStringView t(e.name());
+                        const loia::StrView t(e.name());
                         if (t == "dot") {
                             int fret = e.int_attribute("fret", 0);
                             FretDotType dtype = FretItem::name_to_dot_type(e.read_text());
@@ -879,7 +881,7 @@ void TRead::read(SystemText *t, XmlReader &xml, ReadContext &ctx) { read(static_
 
 void TRead::read(PlayCountText *t, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (TRead::read_property(t, tag, xml, ctx, Pid::PLAY_COUNT_TEXT_SETTING)) {
         } else if (TRead::read_property(t, tag, xml, ctx, Pid::PLAY_COUNT_TEXT)) {
@@ -891,7 +893,7 @@ void TRead::read(PlayCountText *t, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(PlayTechAnnotation *a, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (TRead::read_property(a, tag, xml, ctx, Pid::PLAY_TECH_TYPE)) {
         } else if (TRead::read_property(a, tag, xml, ctx, Pid::PLAY)) {
@@ -910,7 +912,7 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
     item->clear_channels();
     item->set_id(e.attribute("id"));
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "singleNoteDynamics") {
             item->set_single_note_dynamics(e.read_bool());
             read_single_note_dynamics = true;
@@ -936,7 +938,7 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
 }
 
 bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part, bool *custom_drumset) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "soundId") {
         item->set_sound_id(e.read_text());
     } else if (tag == "longName") {
@@ -1040,7 +1042,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
     int midi_channel = -1;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "program") {
             item->set_program(e.int_attribute("value", -1));
             if (item->program() == -1) {
@@ -1105,7 +1107,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
 void TRead::read(MidiArticulation *item, XmlReader &e) {
     item->name = e.attribute("name");
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "velocity") {
             String text(e.read_text());
             if (text.ends_with("%")) {
@@ -1129,7 +1131,7 @@ void TRead::read(MidiArticulation *item, XmlReader &e) {
 void TRead::read(NamedEventList *item, XmlReader &e) {
     item->name = e.attribute("name");
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "program") {
             MidiCoreEvent ev(ME_CONTROLLER, 0, CTRL_PROGRAM, e.int_attribute("value", 0));
             item->events.push_back(ev);
@@ -1152,7 +1154,7 @@ void TRead::read(NamedEventList *item, XmlReader &e) {
 void TRead::read(InstrumentChange *c, XmlReader &e, ReadContext &ctx) {
     Instrument inst;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "Instrument") {
             read(&inst, e, ctx, c->part());
         } else if (tag == "init") {
@@ -1191,18 +1193,15 @@ void TRead::read(KeySig *s, XmlReader &e, ReadContext &ctx) {
     Part *p = s->part();
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "CustDef") {
             CustDef cd;
             while (e.read_next_start_element()) {
-                const AsciiStringView t(e.name());
+                const loia::StrView t(e.name());
                 if (t == "sym") {
-                    AsciiStringView val(e.read_ascii_text());
-                    bool valid;
-                    SymId id = SymId(val.to_int(&valid));
-                    if (!valid) {
-                        id = SymNames::sym_id_by_name(val);
-                    }
+                    loia::StrView val(e.read_ascii_text());
+                    auto parsed = muse::text_ops::parse_int<int>(val);
+                    SymId id = parsed ? SymId(*parsed) : SymNames::sym_id_by_name(val);
                     cd.sym = id;
                 } else if (t == "def") {
                     cd.degree = e.int_attribute("degree", 0);
@@ -1217,7 +1216,7 @@ void TRead::read(KeySig *s, XmlReader &e, ReadContext &ctx) {
                     for (CustDef &cd2 : sig.custom_key_defs()) {
                         prevx += Spatium::from_absolute(s->sym_width(cd2.sym), spatium_value) + accidental_gap + cd2.x_alt;
                     }
-                    bool flat = std::string(SymNames::name_for_sym_id(cd.sym).ascii()).find("Flat") != std::string::npos;
+                    bool flat = SymNames::name_for_sym_id(cd.sym).contains("Flat");
                     // if x not there, use default step
                     cd.x_alt = Spatium(e.double_attribute("x", prevx.val())) - prevx;
                     // if y not there, use middle line
@@ -1275,7 +1274,7 @@ void TRead::read(KeySig *s, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(LaissezVib *lv, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (TRead::read_property(lv, tag, xml, ctx, Pid::TIE_PLACEMENT)) {
         } else if (TRead::read_property(lv, tag, xml, ctx, Pid::MIN_LENGTH)) {
         } else if (!read_properties(to_slur_tie(lv), xml, ctx)) {
@@ -1286,7 +1285,7 @@ void TRead::read(LaissezVib *lv, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(StaffState *s, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             s->set_staff_state_type(StaffStateType(e.read_int()));
         } else if (tag == "Instrument") {
@@ -1303,7 +1302,7 @@ void TRead::read(FiguredBass *b, XmlReader &e, ReadContext &ctx) {
     String normalized_text;
     int idx = 0;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "ticks") {
             b->set_ticks(e.read_fraction());
         } else if (tag == "onNote") {
@@ -1334,7 +1333,7 @@ void TRead::read(FiguredBass *b, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(FiguredBassItem *i, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "brackets") {
             i->set_parenth1((FiguredBassItem::Parenthesis) e.int_attribute("b0"));
@@ -1361,7 +1360,7 @@ void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
     const std::vector<Part *> &pl = item->master_score()->parts();
     std::vector<Part *> parts;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag = e.name();
+        const loia::StrView tag = e.name();
         if (tag == "name" || tag == "title") {
             item->set_name(e.read_text().trimmed(), /*saveAndNotify=*/false);
         } else if (tag == "part") {
@@ -1385,10 +1384,10 @@ void TRead::read(Fermata *f, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Fermata *f, XmlReader &xml, ReadContext &ctx) {
-    const AsciiStringView tag(xml.name());
+    const loia::StrView tag(xml.name());
 
     if (tag == "subtype") {
-        AsciiStringView s = xml.read_ascii_text();
+        loia::StrView s = xml.read_ascii_text();
         SymId id = SymNames::sym_id_by_name(s);
         f->set_sym_id_and_time_stretch(id);
     } else if (tag == "play") {
@@ -1408,7 +1407,7 @@ void TRead::read(Image *img, XmlReader &e, ReadContext &ctx) {
     bool loaded = false;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "autoScale") {
             TRead::read_property(img, e, ctx, Pid::AUTOSCALE);
         } else if (tag == "size") {
@@ -1444,7 +1443,7 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
     TDuration base_len;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (TRead::read_styled_property(t, tag, e, ctx)) {
         } else if (tag == "bold") { //important that these properties are read after number is created
@@ -1529,7 +1528,7 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
 void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
     std::array<uint32_t, 2> next_ordinal{};
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "StemDirection") {
             TRead::read_property(b, e, ctx, Pid::STEM_DIRECTION);
         } else if (TRead::read_styled_property(b, tag, e, ctx)) {
@@ -1572,7 +1571,7 @@ void TRead::read(Ambitus *a, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Ambitus *a, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "head") {
         TRead::read_property(a, e, ctx, Pid::HEAD_GROUP);
     } else if (tag == "headType") {
@@ -1616,7 +1615,7 @@ bool TRead::read_properties(Ambitus *a, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Accidental *a, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "bracket") {
             int i = e.read_int();
             if (i == 0 || i == 1 || i == 2) {
@@ -1642,10 +1641,10 @@ void TRead::read(Marker *m, XmlReader &e, ReadContext &ctx) {
     loia::Optional<double> symbol_size;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "label") {
-            AsciiStringView s(e.read_ascii_text());
-            m->set_label(String::from_ascii(s.ascii()));
+            loia::StrView s(e.read_ascii_text());
+            m->set_label(String::from_ascii(s));
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_TYPE)) {
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_CENTER_ON_SYMBOL)) {
         } else if (tag == "musicSymbolSize") {
@@ -1665,7 +1664,7 @@ void TRead::read(Marker *m, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Jump *j, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "jumpTo") {
             j->set_jump_to(e.read_text());
         } else if (tag == "playUntil") {
@@ -1708,7 +1707,7 @@ void TRead::read(SystemDivider *d, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             a->set_arpeggio_type(TConv::from_xml(e.read_ascii_text(), ArpeggioType::NORMAL));
         } else if (!read_properties(a, e, ctx)) {
@@ -1718,7 +1717,7 @@ void TRead::read(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "userLen1") {
         a->set_user_len1(e.read_double() * a->spatium());
     } else if (tag == "userLen2") {
@@ -1738,7 +1737,7 @@ bool TRead::read_properties(Arpeggio *a, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(ChordBracket *b, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (read_property(b, tag, e, ctx, Pid::BRACKET_HOOK_LEN)) {
         } else if (read_property(b, tag, e, ctx, Pid::BRACKET_HOOK_POS)) {
         } else if (read_property(b, tag, e, ctx, Pid::BRACKET_RIGHT_SIDE)) {
@@ -1757,7 +1756,7 @@ void TRead::read(Ornament *o, XmlReader &xml, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Ornament *o, XmlReader &xml, ReadContext &ctx) {
-    const AsciiStringView tag(xml.name());
+    const loia::StrView tag(xml.name());
     if (read_property(o, tag, xml, ctx, Pid::INTERVAL_ABOVE)) {
     } else if (read_property(o, tag, xml, ctx, Pid::INTERVAL_BELOW)) {
     } else if (read_property(o, tag, xml, ctx, Pid::ORNAMENT_SHOW_ACCIDENTAL)) {
@@ -1794,10 +1793,10 @@ void TRead::read(Articulation *a, XmlReader &xml, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Articulation *a, XmlReader &xml, ReadContext &ctx) {
-    const AsciiStringView tag(xml.name());
+    const loia::StrView tag(xml.name());
 
     if (tag == "subtype") {
-        AsciiStringView s = xml.read_ascii_text();
+        loia::StrView s = xml.read_ascii_text();
         ArticulationTextType text_type = TConv::from_xml(s, ArticulationTextType::NO_TEXT);
         if (text_type != ArticulationTextType::NO_TEXT) {
             a->set_text_type(text_type);
@@ -1826,7 +1825,7 @@ bool TRead::read_properties(Articulation *a, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(Tapping *t, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        AsciiStringView tag = xml.name();
+        loia::StrView tag = xml.name();
         if (tag == "hand") {
             t->set_hand(TConv::from_xml(xml.read_ascii_text(), TappingHand::INVALID));
         } else if (tag == TConv::to_xml(ElementType::TAPPING_HALF_SLUR)) {
@@ -1866,7 +1865,7 @@ void TRead::read(TappingHalfSlur *t, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(BagpipeEmbellishment *b, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             b->set_embel_type(TConv::from_xml(e.read_ascii_text(), EmbellishmentType(0)));
         } else {
@@ -1882,7 +1881,7 @@ void TRead::read(BarLine *b, XmlReader &e, ReadContext &ctx) {
     b->reset_property(Pid::BARLINE_SPAN_TO);
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             b->set_bar_line_type(TConv::from_xml(e.read_ascii_text(), BarLineType::NORMAL));
         } else if (tag == "span") {
@@ -1917,7 +1916,7 @@ void TRead::read(BarLine *b, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Bend *b, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (TRead::read_styled_property(b, tag, e, ctx)) {
         } else if (tag == "point") {
@@ -1952,7 +1951,7 @@ void TRead::read(HBox *b, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(HBox *b, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (read_property(b, tag, e, ctx, Pid::CREATE_SYSTEM_HEADER)) {
     } else if (read_properties(static_cast<Box *>(b), e, ctx)) {
     } else {
@@ -1965,7 +1964,7 @@ void TRead::read(VBox *b, XmlReader &xml, ReadContext &ctx) { TRead::read(static
 
 void TRead::read(FBox *b, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (read_property(b, tag, xml, ctx, Pid::FRET_FRAME_TEXT_SCALE)) {
         } else if (read_property(b, tag, xml, ctx, Pid::FRET_FRAME_DIAGRAM_SCALE)) {
         } else if (read_property(b, tag, xml, ctx, Pid::FRET_FRAME_COLUMN_GAP)) {
@@ -1981,7 +1980,7 @@ void TRead::read(FBox *b, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(TBox *b, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "Text") {
             TRead::read(b->text(), e, ctx);
         } else if (TRead::read_properties(static_cast<Box *>(b), e, ctx)) {
@@ -1999,7 +1998,7 @@ bool TRead::read_box_properties(Box *b, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "height") {
         b->set_box_height(Spatium(e.read_double()));
     } else if (tag == "width") {
@@ -2089,7 +2088,7 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(MeasureBase *b, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "LayoutBreak") {
         LayoutBreak *lb = Factory::create_layout_break(b);
         TRead::read(lb, e, ctx);
@@ -2125,7 +2124,7 @@ void TRead::read(Bracket *b, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Breath *b, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "symbol") {
             b->set_sym_id(SymNames::sym_id_by_name(e.read_ascii_text()));
         } else if (tag == "pause") {
@@ -2137,7 +2136,7 @@ void TRead::read(Breath *b, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(BSymbol *sym, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag = e.name();
+    const loia::StrView tag = e.name();
 
     if (read_item_properties(sym, e, ctx)) {
         return true;
@@ -2169,7 +2168,7 @@ void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
     SymId sym_id = SymId::NO_SYM;
     String font_name;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
             String val(e.read_text());
             sym_id = SymNames::sym_id_by_name(val);
@@ -2206,7 +2205,7 @@ void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(SoundFlag *item, XmlReader &xml, ReadContext &) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (tag == "play") {
             item->set_play(xml.read_bool());
@@ -2225,7 +2224,7 @@ void TRead::read(SoundFlag *item, XmlReader &xml, ReadContext &) {
 void TRead::read(FSymbol *sym, XmlReader &e, ReadContext &ctx) {
     Font font = sym->font();
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "font") {
             font.set_family(e.read_text(), Font::Type::UNKNOWN);
         } else if (tag == "fontsize") {
@@ -2251,7 +2250,7 @@ void TRead::read(Chord *ch, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Chord *ch, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "Note") {
         Note *note = Factory::create_note(ch);
@@ -2359,7 +2358,7 @@ bool TRead::read_properties(Chord *ch, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(ChordRest *ch, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "durationType") {
         ch->set_duration_type(TConv::from_xml(e.read_ascii_text(), DurationType::V_QUARTER));
@@ -2439,7 +2438,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
     bool has_position = false;
     PointF position;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "Path") {
             if (has_path) {
                 invalid_offsets = true;
@@ -2450,7 +2449,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
             PointF p1;
             int state = 0;
             while (e.read_next_start_element()) {
-                const AsciiStringView next_tag(e.name());
+                const loia::StrView next_tag(e.name());
                 if (next_tag == "Element") {
                     int type;
                     double x = 0.0;
@@ -2597,7 +2596,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Clef *c, XmlReader &e, ReadContext &ctx, bool *is_header) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "concertClefType") {
             c->set_concert_clef(TConv::from_xml(e.read_ascii_text(), ClefType::G));
         } else if (tag == "transposingClefType") {
@@ -2627,7 +2626,7 @@ void TRead::read(Capo *c, XmlReader &xml, ReadContext &ctx) {
     CapoParams params = c->params();
 
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (tag == "active") {
             params.active = xml.read_bool();
@@ -2637,7 +2636,7 @@ void TRead::read(Capo *c, XmlReader &xml, ReadContext &ctx) {
             string_idx_t idx = static_cast<string_idx_t>(xml.int_attribute("no"));
 
             while (xml.read_next_start_element()) {
-                const AsciiStringView string_tag(xml.name());
+                const loia::StrView string_tag(xml.name());
 
                 if (string_tag == "apply") {
                     bool apply = xml.read_bool();
@@ -2682,7 +2681,7 @@ void TRead::read(Glissando *g, XmlReader &e, ReadContext &ctx) {
     g->reset_property(Pid::GLISS_STYLE);
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag = e.name();
+        const loia::StrView tag = e.name();
         if (tag == "text") {
             TRead::read_property(g, e, ctx, Pid::GLISS_TEXT);
         } else if (tag == "isHarpGliss" && ctx.paste_mode()) {
@@ -2703,7 +2702,7 @@ void TRead::read(Glissando *g, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(GradualTempoChange *c, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (ctx.is_legacy_format() && TRead::read_property(c, tag, xml, ctx, Pid::LINE_WIDTH)) {
             c->set_property_flags(Pid::LINE_WIDTH, PropertyFlags::UNSTYLED);
@@ -2736,7 +2735,7 @@ void TRead::read(GradualTempoChange *c, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(Groups *g, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "Node") {
             GroupNode n;
             n.pos = e.int_attribute("pos");
@@ -2752,7 +2751,7 @@ void TRead::read(Groups *g, XmlReader &e, ReadContext &) {
 void TRead::read(GuitarBend *g, XmlReader &e, ReadContext &ctx) {
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag = e.name();
+        const loia::StrView tag = e.name();
         if (tag == "guitarBendType") {
             g->set_bend_type(ctx.is_legacy_format() ? static_cast<GuitarBendType>(e.read_int()) :
                                                       TConv::from_xml(e.read_ascii_text(), GuitarBendType::BEND));
@@ -2787,7 +2786,7 @@ void TRead::read(GuitarBendHold *h, XmlReader &xml, ReadContext &ctx) {
     }
 }
 
-bool TRead::read_properties(GuitarBendSegment *g, const AsciiStringView &tag, XmlReader &xml, ReadContext &ctx) {
+bool TRead::read_properties(GuitarBendSegment *g, loia::StrView tag, XmlReader &xml, ReadContext &ctx) {
     if (tag == "bendVertexOffset") {
         const auto value = xml.read_point() * (ctx.transaction_snapshot ? 1.0 : g->style().spatium());
         g->set_vertex_point_off(value);
@@ -2808,7 +2807,7 @@ bool TRead::read_properties(GuitarBendSegment *g, const AsciiStringView &tag, Xm
 void TRead::read(Hairpin *h, XmlReader &e, ReadContext &ctx) {
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             h->set_hairpin_type(HairpinType(e.read_int()));
         } else if (ctx.is_legacy_format() && TRead::read_styled_property(h, tag, e, ctx)) {
@@ -2845,7 +2844,7 @@ void TRead::read(HammerOnPullOff *h, XmlReader &xml, ReadContext &ctx) {
 
 static void read_harmony_info(HarmonyInfo *info, XmlReader &e) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "bass") {
             info->set_bass_tpc(e.read_int());
         } else if (tag == "extension") {
@@ -2862,7 +2861,7 @@ static void read_harmony_info(HarmonyInfo *info, XmlReader &e) {
 
 void TRead::read(Harmony *h, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "bassCase") {
             h->set_bass_case(ctx.is_legacy_format() ? static_cast<NoteCaseType>(e.read_int()) :
                                                       TConv::from_xml(e.read_ascii_text(), NoteCaseType::AUTO));
@@ -2878,7 +2877,7 @@ void TRead::read(Harmony *h, XmlReader &e, ReadContext &ctx) {
             int degree_alter = 0;
             String degree_type;
             while (e.read_next_start_element()) {
-                const AsciiStringView t(e.name());
+                const loia::StrView t(e.name());
                 if (t == "degree-value") {
                     degree_value = e.read_int();
                 } else if (t == "degree-alter") {
@@ -2922,12 +2921,12 @@ void TRead::read(HarmonicMark *h, XmlReader &xml, ReadContext &ctx) { TRead::rea
 
 void TRead::read(HarpPedalDiagram *h, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag = xml.name();
+        const loia::StrView tag = xml.name();
         if (tag == "isDiagram") {
             h->set_is_diagram(xml.read_bool());
         } else if (tag == "pedalState") {
             while (xml.read_next_start_element()) {
-                const AsciiStringView string_tag = xml.name();
+                const loia::StrView string_tag = xml.name();
                 if (string_tag == "string") {
                     const int str_idx = xml.int_attribute("name", -1);
                     const int pos_val = xml.read_int();
@@ -2954,7 +2953,7 @@ void TRead::read(Hook *h, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(LayoutBreak *b, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             TRead::read_property(b, e, ctx, Pid::LAYOUT_BREAK);
         } else if (tag == "pause") {
@@ -2982,7 +2981,7 @@ void TRead::read(LedgerLine *l, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(LedgerLine *l, XmlReader &e, ReadContext &) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "lineWidth") {
         //! NOTE Probably need to be removed, because it is calculated in Layout
@@ -3013,7 +3012,7 @@ void TRead::read(LetRing *r, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Location *l, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "staves") {
             l->set_staff(e.read_int());
@@ -3060,7 +3059,7 @@ void TRead::read(LineSegment *l, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(LineSegment *l, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "subtype") {
         const int subtype = e.read_int();
         l->set_spanner_segment_type(SpannerSegmentType(subtype));
@@ -3077,7 +3076,7 @@ bool TRead::read_properties(LineSegment *l, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Lyrics *l, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "no") {
         l->set_verse(e.read_int());
@@ -3103,7 +3102,7 @@ bool TRead::read_properties(Lyrics *l, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(MeasureRepeat *r, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             r->set_num_measures(e.read_int());
         } else if (!ctx.is_legacy_format() && TRead::read_property(r, tag, e, ctx, Pid::MEASURE_REPEAT_NUMBER_OFFSET)) {
@@ -3115,7 +3114,7 @@ void TRead::read(MeasureRepeat *r, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "Symbol") {
             Symbol *s = new Symbol(r);
             s->set_track(r->track());
@@ -3147,7 +3146,7 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(MMRest *r, XmlReader &xml, ReadContext &ctx) {
-    const AsciiStringView tag(xml.name());
+    const loia::StrView tag(xml.name());
     if (tag == "mmRestNumberVisible") {
         r->set_property(Pid::MMREST_NUMBER_VISIBLE, xml.read_bool());
     } else if (TRead::read_properties(to_rest(r), xml, ctx)) {
@@ -3172,7 +3171,7 @@ void TRead::read(Note *n, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (tag == "pitch") {
         n->set_pitch(clamp_pitch(e.read_int()), false);
@@ -3262,7 +3261,7 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
     } else if (tag == "Events") {
         NoteEventList play_events;
         while (e.read_next_start_element()) {
-            const AsciiStringView t(e.name());
+            const loia::StrView t(e.name());
             if (t == "Event") {
                 NoteEvent ne;
                 TRead::read(&ne, e, ctx);
@@ -3309,7 +3308,7 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(NoteEvent *item, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "pitch") {
             item->set_pitch(e.read_int());
         } else if (tag == "ontime") {
@@ -3353,7 +3352,7 @@ void TRead::read(Ottava *o, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Ottava *o, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "subtype") {
         String s = e.read_text();
         bool ok;
@@ -3410,7 +3409,7 @@ void TRead::read(Parenthesis *p, XmlReader &xml, ReadContext &ctx) {
     const AuthoredChildKey pending{AuthoredChildRole::PAREN_LEFT, UINT32_MAX, 0, context.subordinal};
     if (table) begin_child_read(*p, pending, ctx);
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (TRead::read_property(p, tag, xml, ctx, Pid::HORIZONTAL_DIRECTION)) {
         } else if (!read_item_properties(p, xml, ctx)) {
             xml.unknown();
@@ -3453,7 +3452,7 @@ static void read_stave_sharing_state(SharedPart *part, XmlReader &e) {
     AuthoredStaveSharingState state;
     bool valid_map = true;
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "isReset") {
             state.is_reset = e.read_bool();
         } else if (tag == "trackMap") {
@@ -3475,7 +3474,7 @@ void TRead::read(SharedPart *p, XmlReader &e, ReadContext &ctx) {
     p->set_id(e.int_attribute("id", 0));
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "sharedPartEnabled") {
             p->set_property(Pid::SHARED_PART_ENABLED, e.read_bool());
         } else if (tag == "StaveSharingState") {
@@ -3488,7 +3487,7 @@ void TRead::read(SharedPart *p, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(PartialLyricsLine *p, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (tag == "isEndMelisma") {
             p->set_is_end_melisma(xml.read_bool());
         } else if (TRead::read_property(p, tag, xml, ctx, Pid::VERSE)) {
@@ -3501,7 +3500,7 @@ void TRead::read(PartialLyricsLine *p, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(PartialTie *p, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
         if (TRead::read_property(p, tag, xml, ctx, Pid::TIE_PLACEMENT)) {
         } else if (TRead::read_property(p, tag, xml, ctx, Pid::PARTIAL_SPANNER_DIRECTION)) {
         } else if (!read_properties(to_slur_tie(p), xml, ctx)) {
@@ -3511,13 +3510,13 @@ void TRead::read(PartialTie *p, XmlReader &xml, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Part *p, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "id") {
         p->set_id(e.read_int());
     } else if (!ctx.is_legacy_format() && tag == "eid") {
         read_item_eid(p, e, ctx);
     } else if (!ctx.is_legacy_format() && tag == "sharedPart") {
-        AsciiStringView s = e.read_ascii_text();
+        loia::StrView s = e.read_ascii_text();
         EID eid = EID::from_std_string(s);
         DO_ASSERT(eid.is_valid());
         EIDRegister *eid_register = ctx.score()->master_score()->eid_register();
@@ -3570,7 +3569,7 @@ void TRead::read(Pedal *p, XmlReader &e, ReadContext &ctx) {
     bool end_text_tag = false;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         begin_text_tag = begin_text_tag || tag == "beginText";
         continue_text_tag = continue_text_tag || tag == "continueText";
         end_text_tag = end_text_tag || tag == "endText";
@@ -3600,7 +3599,7 @@ void TRead::read(Rasgueado *r, XmlReader &xml, ReadContext &ctx) { TRead::read(t
 
 void TRead::read(Rest *r, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "NoteDot") {
             NoteDot *dot = Factory::create_note_dot(r);
             TRead::read(dot, e, ctx);
@@ -3616,7 +3615,7 @@ void TRead::read(Rest *r, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Segment *s, XmlReader &e, [[maybe_unused]] ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "subtype") {
             e.skip_current_element();
@@ -3638,7 +3637,7 @@ void TRead::read(SLine *l, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(SLine *l, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (ctx.is_legacy_format() && tag == "ticks") {
         l->set_ticks(Fraction::from_ticks(e.read_int()));
@@ -3684,7 +3683,7 @@ void TRead::read(Slur *s, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Slur *s, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (TRead::read_property(s, tag, e, ctx, Pid::PARTIAL_SPANNER_DIRECTION)) {
         return true;
@@ -3702,7 +3701,7 @@ void TRead::read(SlurTie *s, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (TRead::read_property(s, tag, e, ctx, Pid::SLUR_DIRECTION)) {
     } else if (TRead::read_property(s, tag, e, ctx, Pid::MASK_SLURTIE)) {
@@ -3726,7 +3725,7 @@ bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
 void TRead::read(SlurTieSegment *s, XmlReader &e, ReadContext &ctx) {
     double spatium_value = ctx.transaction_snapshot ? 1.0 : s->style().spatium();
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "o1") {
             const auto value = e.read_point() * spatium_value;
             s->set_property(Pid::SLUR_UOFF1, value);
@@ -3797,7 +3796,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
     Parenthesis *right_paren = nullptr;
     std::vector<Note *> notes;
     while (e.read_next_start_element()) {
-        const AsciiStringView t(e.name());
+        const loia::StrView t(e.name());
 
         if (t == "Parenthesis") {
             Parenthesis *paren = Factory::create_parenthesis(ch);
@@ -3812,7 +3811,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
             }
         } else if (t == "Notes") {
             while (e.read_next_start_element()) {
-                const AsciiStringView note_tag(e.name());
+                const loia::StrView note_tag(e.name());
                 if (legacy_format && note_tag == "NoteIdx") {
                     size_t idx = e.read_int();
                     if (idx >= ch->notes().size()) {
@@ -3822,7 +3821,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
                     Note *note = ch->notes().at(idx);
                     notes.push_back(note);
                 } else if (!legacy_format && note_tag == "NoteEID") {
-                    AsciiStringView s = e.read_ascii_text();
+                    loia::StrView s = e.read_ascii_text();
                     EID eid = EID::from_std_string(s);
                     IF_ASSERT_FAILED(eid.is_valid()) { continue; }
                     if (ctx.paste_mode()) {
@@ -3879,7 +3878,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Spanner *s, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     const bool legacy_format = ctx.is_legacy_format();
     if (legacy_format && ctx.paste_mode() && tag == "ticks_f") {
         s->set_ticks(e.read_fraction());
@@ -3952,7 +3951,7 @@ bool TRead::read_properties(Spanner *s, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Spacer *s, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             s->set_spacer_type(SpacerType(e.read_int()));
         } else if (tag == "space") {
@@ -3972,7 +3971,7 @@ void TRead::read(StaffType *t, XmlReader &e, ReadContext &ctx) {
     }
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "name") {
             t->set_type(TConv::from_xml(e.read_ascii_text(), StaffTypes::STANDARD));
         } else if (!ctx.is_legacy_format() && tag == "StaffLabel") {
@@ -4063,7 +4062,7 @@ void TRead::read(StaffType *t, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(StaffTypeChange *c, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "StaffType") {
             StaffType *st = new StaffType();
             TRead::read(st, e, ctx);
@@ -4084,7 +4083,7 @@ void TRead::read(Staff *s, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     if (tag == "StaffType") {
         StaffType st;
         TRead::read(&st, e, ctx);
@@ -4178,7 +4177,7 @@ bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(BracketItem *b, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView &tag = xml.name();
+        const loia::StrView tag = xml.name();
         if (tag == "type") {
             b->set_bracket_type(TConv::from_xml(xml.read_ascii_text(), BracketType::NORMAL));
         } else if (read_property(b, tag, xml, ctx, Pid::BRACKET_SPAN)) {
@@ -4323,7 +4322,7 @@ void TRead::read_staff_label(StaffLabel &item, XmlReader &xml) {
 }
 
 bool TRead::read_properties(StaffLabel &item, XmlReader &xml) {
-    AsciiStringView tag = xml.name();
+    loia::StrView tag = xml.name();
 
     if (tag == "longName") {
         item.set_long_name(line_break_from_tag(xml.read_xml()));
@@ -4345,7 +4344,7 @@ void TRead::read_instrument_label(InstrumentLabel &item, XmlReader &xml) {
 }
 
 bool TRead::read_properties(InstrumentLabel &item, XmlReader &xml) {
-    AsciiStringView tag = xml.name();
+    loia::StrView tag = xml.name();
 
     if (read_properties(static_cast<StaffLabel &>(item), xml)) {
     } else if (tag == "transposition") {
@@ -4398,7 +4397,7 @@ void TRead::read(Stem *s, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(Stem *s, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
 
     if (TRead::read_property(s, tag, e, ctx, Pid::USER_LEN)) {
     } else if (TRead::read_styled_property(s, tag, e, ctx)) {
@@ -4422,7 +4421,7 @@ void TRead::read(StemSlash *s, XmlReader &e, ReadContext &ctx) {
 void TRead::read(StringData *item, XmlReader &e) {
     item->string_list().clear();
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "frets") {
             item->set_frets(e.read_int());
         } else if (tag == "string") {
@@ -4442,7 +4441,7 @@ void TRead::read(StringData *item, XmlReader &e) {
 
 void TRead::read(StringTunings *s, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        const AsciiStringView tag(xml.name());
+        const loia::StrView tag(xml.name());
 
         if (tag == "preset") {
             s->set_preset(xml.read_text());
@@ -4460,7 +4459,7 @@ void TRead::read(StringTunings *s, XmlReader &xml, ReadContext &ctx) {
 
 void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "SystemDivider") {
             SystemDivider *sd = new SystemDivider(s);
             TRead::read(sd, e, ctx);
@@ -4473,7 +4472,7 @@ void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Text *t, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "style") {
             TextStyleType s = TConv::from_xml(e.read_ascii_text(), TextStyleType::DEFAULT);
             if (TextStyleType::TUPLET == s) { // ugly hack for compatibility
@@ -4508,7 +4507,7 @@ void TRead::read(TextLineBase *b, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Tie *t, XmlReader &xml, ReadContext &ctx) {
     while (xml.read_next_start_element()) {
-        AsciiStringView tag = xml.name();
+        loia::StrView tag = xml.name();
         if (TRead::read_property(t, tag, xml, ctx, Pid::TIE_PLACEMENT)) {
         } else if (!read_properties(to_slur_tie(t), xml, ctx)) {
             xml.unknown();
@@ -4527,7 +4526,7 @@ void TRead::read(TimeSig *s, XmlReader &e, ReadContext &ctx) {
     String denominator_string;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
 
         if (tag == "den") {
             old = true;
@@ -4606,7 +4605,7 @@ void TRead::read(compat::TremoloCompat *tc, XmlReader &e, ReadContext &ctx) {
     const track_idx_t track = chord ? chord->track() : 0;
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             TremoloType type = TConv::from_xml(e.read_ascii_text(), TremoloType::INVALID_TREMOLO);
             if (is_tremolo_two_chord(type)) {
@@ -4697,7 +4696,7 @@ bool TRead::read_text_properties(TextBase *t, XmlReader &xml, ReadContext &ctx) 
 }
 
 bool TRead::read_properties(TextBase *t, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     for (Pid i : ::text_base_property_id) {
         if (TRead::read_property(t, tag, e, ctx, i)) {
             if (ctx.msc_version() >= 470 || tag != "align" || t->is_marker() || t->is_jump() || t->is_harmony()) {
@@ -4773,7 +4772,7 @@ bool TRead::read_properties(TextBase *t, XmlReader &e, ReadContext &ctx) {
 }
 
 bool TRead::read_properties(TextLineBase *b, XmlReader &e, ReadContext &ctx) {
-    const AsciiStringView tag(e.name());
+    const loia::StrView tag(e.name());
     for (Pid i : TextLineBase::text_line_base_property_ids()) {
         if (TRead::read_property(b, tag, e, ctx, i)) {
             if (ctx.is_legacy_format()) {
@@ -4788,7 +4787,7 @@ bool TRead::read_properties(TextLineBase *b, XmlReader &e, ReadContext &ctx) {
 void TRead::read(Trill *t, XmlReader &e, ReadContext &ctx) {
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             t->set_trill_type(TConv::from_xml(e.read_ascii_text(), TrillType::TRILL_LINE));
         } else if (tag == "Ornament") {
@@ -4818,7 +4817,7 @@ void TRead::read(Trill *t, XmlReader &e, ReadContext &ctx) {
 void TRead::read(Vibrato *v, XmlReader &e, ReadContext &ctx) {
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "subtype") {
             v->set_vibrato_type(TConv::from_xml(e.read_ascii_text(), VibratoType::GUITAR_VIBRATO));
         } else if (!read_properties(static_cast<SLine *>(v), e, ctx)) {
@@ -4830,7 +4829,7 @@ void TRead::read(Vibrato *v, XmlReader &e, ReadContext &ctx) {
 void TRead::read(Volta *v, XmlReader &e, ReadContext &ctx) {
 
     while (e.read_next_start_element()) {
-        const AsciiStringView tag(e.name());
+        const loia::StrView tag(e.name());
         if (tag == "endings") {
             v->set_endings(TConv::from_xml(e.read_text(), std::vector<int>()));
         } else if (ctx.is_legacy_format() && TRead::read_styled_property(v, tag, e, ctx)) {
@@ -4882,7 +4881,7 @@ void TRead::read_page_lock(Score *score, XmlReader &e) {
     EIDRegister *eid_register = score->master_score()->eid_register();
 
     while (e.read_next_start_element()) {
-        AsciiStringView tag(e.name());
+        loia::StrView tag(e.name());
         if (tag == "startMeasure") {
             EID start_meas_id = EID::from_std_string(e.read_ascii_text());
             start_meas = to_measure_base(eid_register->item_from_eid(start_meas_id));
@@ -4905,7 +4904,7 @@ void TRead::read_system_lock(Score *score, XmlReader &e) {
     EIDRegister *eid_register = score->master_score()->eid_register();
 
     while (e.read_next_start_element()) {
-        AsciiStringView tag(e.name());
+        loia::StrView tag(e.name());
         if (tag == "startMeasure") {
             EID start_meas_id = EID::from_std_string(e.read_ascii_text());
             start_meas = to_measure_base(eid_register->item_from_eid(start_meas_id));
