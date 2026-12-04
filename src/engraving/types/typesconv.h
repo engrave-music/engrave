@@ -123,7 +123,7 @@ struct TConv {
     static loia::StrView to_xml(DurationType v);
     static DurationType from_xml(loia::StrView tag, DurationType def);
 
-    static TranslatableString user_name(PlayingTechniqueType v);
+    static loia::StrView user_name(PlayingTechniqueType v);
     static loia::StrView to_xml(PlayingTechniqueType v);
     static PlayingTechniqueType from_xml(loia::StrView tag, PlayingTechniqueType def);
 

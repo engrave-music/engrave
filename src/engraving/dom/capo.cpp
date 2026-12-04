@@ -27,7 +27,6 @@
 #include "engraving/style/styletypes.h"
 #include "global/types/text_ops.h"
 #include "score.h"
-#include "translation.h"
 
 using namespace mu::engraving;
 
@@ -116,11 +115,11 @@ bool Capo::should_automatically_generate_text() const { return should_automatica
 
 loia::String Capo::generate_text(size_t string_count) const {
     if (!params_.active || params_.fret_position == 0) {
-        return muse::mtrc("engraving", "No capo");
+        return loia::String("No capo");
     }
 
     if (params_.ignored_strings.empty()) {
-        return muse::text_ops::arg(muse::mtrc("engraving", "Capo %1"), params_.fret_position);
+        return muse::text_ops::arg("Capo %1", params_.fret_position);
     }
 
     loia::Vec<loia::String> strings_to_apply;
@@ -134,10 +133,10 @@ loia::String Capo::generate_text(size_t string_count) const {
     }
 
     if (strings_to_apply.empty()) {
-        return muse::mtrc("engraving", "No capo");
+        return loia::String("No capo");
     }
 
-    loia::String text = muse::text_ops::arg(muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2"), params_.fret_position,
+    loia::String text = muse::text_ops::arg("Partial capo:\nFret %1 on strings %2", params_.fret_position,
                                             muse::text_ops::join(strings_to_apply, loia::StrView(", ")));
 
     return text;

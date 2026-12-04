@@ -3,6 +3,7 @@
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/guitarbend.h"
+#include "engraving/editing/mutationsession.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -334,7 +335,7 @@ TEST(Handles, H8ReplacedElementsLoseTheirId) {
         auto *replacement = mu::engraving::Factory::create_clef(clef_segment);
         replacement->set_clef_type(mu::engraving::ClefType::F);
         replacement->set_track(clef->track());
-        master.apply_element_replace(clef, replacement);
+        mu::engraving::mutate_replace_element(clef, replacement);
     });
     const engrave::IdDiff diff = engrave::diff_ids(before.as_span(), engrave::live_ids(master).as_span());
     EXPECT_FALSE(diff.replaced.empty()) << "the replaced clef kept its id";
@@ -1212,7 +1213,7 @@ TEST(Handles, RemovedBeamStaysAliveUntilBatchEnd) {
     const auto handle = registry.handle_of(beam);
     ASSERT_EQ(registry.live_item(handle), beam);
     Command command(master);
-    master.apply_element_remove(beam);
+    mu::engraving::mutate_remove_element(beam);
     EXPECT_EQ(registry.item_from_handle(handle), beam);
     EXPECT_EQ(registry.live_item(handle), nullptr);
     command.commit();
@@ -1304,7 +1305,7 @@ TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
     loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
         auto *replacement = note->clone();
-        master.apply_element_remove(note);
+        mu::engraving::mutate_remove_element(note);
         delete note;
         replacement->assign_new_eid();
         chord->add(replacement);
@@ -1364,7 +1365,7 @@ TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
     ASSERT_TRUE(engrave::resolve(master, id));
     loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        master.apply_excerpt(excerpt, false);
+        mu::engraving::mutate_excerpt_membership(excerpt, false);
         return {};
     });
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
@@ -1395,7 +1396,7 @@ TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
     ASSERT_TRUE(engrave::resolve(master, old_id));
     loia::Vec<engrave::api::Step> steps;
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        master.apply_excerpt(excerpt, false);
+        mu::engraving::mutate_excerpt_membership(excerpt, false);
         return {};
     });
     steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {

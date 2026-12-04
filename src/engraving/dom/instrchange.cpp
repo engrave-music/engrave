@@ -34,7 +34,6 @@
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
-#include "translation.h"
 
 using namespace mu;
 

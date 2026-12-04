@@ -19,6 +19,7 @@
 #include "engraving/dom/range.h"
 #include "engraving/dom/tie.h"
 #include "engraving/editing/edittimesig.h"
+#include "engraving/editing/mutationsession.h"
 #include "global/io/buffer.h"
 #include "global/types/text_ops.h"
 #include "importexport/midi/internal/midishared/midifile.h"
@@ -3437,7 +3438,7 @@ TEST(Read, GraceLayoutScopeClearsMovedSegmentAfterSourceDeletion) {
         ChordLayout::append_grace_notes(chord, context);
         ASSERT_EQ(context.grace_group(chord, true)->appended_segment(), clef_segment);
         ASSERT_EQ(clef_segment->pre_appended_item(0), context.grace_group(chord, true));
-        master.apply_segment_parent_change(clef_segment, next, Fraction(0, 1));
+        mutate_reparent_segment(clef_segment, next, Fraction(0, 1));
         ASSERT_EQ(clef_segment->measure(), next);
         chord->remove(grace);
         delete grace;
@@ -3614,7 +3615,7 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
     session->end();
     ASSERT_TRUE(slur->is_incoming());
     session->begin();
-    master.apply_property_change(second_measure, Pid::REPEAT_END, false);
+    mutate_property(second_measure, Pid::REPEAT_END, false);
     session->prepare_commit();
     EXPECT_FALSE(slur->is_incoming());
     session->end();
@@ -3725,7 +3726,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     EXPECT_EQ(music::dump_json(music::semantic_dump(&master), 1), before);
 
     session->begin();
-    master.apply_property_change(master.first_measure(), Pid::REPEAT_COUNT, 3);
+    mutate_property(master.first_measure(), Pid::REPEAT_COUNT, 3);
     session->end();
     EXPECT_EQ(master.repeat_list(true).ticks(), 5760);
     EXPECT_EQ(master.repeat_list(false).ticks(), 1920);
@@ -3738,7 +3739,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     const auto midi_before = document.export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(midi_before);
     session->begin();
-    master.apply_property_change(mark, Pid::TEMPO, BeatsPerSecond(1.0));
+    mutate_property(mark, Pid::TEMPO, BeatsPerSecond(1.0));
     session->end();
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 4.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(1920), 4.0);
@@ -3814,7 +3815,7 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
         const auto before = signature();
         auto *session = master.mutation_session();
         session->begin();
-        master.apply_property_change(target, property, replacement);
+        mutate_property(target, property, replacement);
         session->end();
         const auto after = signature();
         EXPECT_NE(after, before) << type;

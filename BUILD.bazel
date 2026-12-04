@@ -41,17 +41,14 @@ cc_library(
 )
 
 cc_library(
-    name = "muse_global_base",
-    srcs = glob(
-        [
-            "muse/framework/global/*.cpp",
-            "muse/framework/global/io/*.cpp",
-            "muse/framework/global/serialization/**/*.cpp",
-            "muse/framework/global/types/*.cpp",
-            "muse/framework/global/internal/logger/*.cpp",
-        ],
-        exclude = ["muse/framework/global/appinfo.cpp"],
-    ) + ["engrave/src/runtime/resource_filesystem.cpp"],
+    name = "muse_global",
+    srcs = glob([
+        "muse/framework/global/*.cpp",
+        "muse/framework/global/io/*.cpp",
+        "muse/framework/global/serialization/**/*.cpp",
+        "muse/framework/global/types/*.cpp",
+        "muse/framework/global/internal/logger/*.cpp",
+    ]) + ["engrave/src/runtime/resource_filesystem.cpp"],
     hdrs = glob(
         [
             "muse/framework/global/**/*.h",
@@ -78,14 +75,6 @@ cc_library(
         "@loia",
         "@zlib",
     ],
-)
-
-cc_library(
-    name = "muse_global",
-    srcs = ["muse/framework/global/appinfo.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = ["@engrave_config//:muse_generated"],
-    deps = [":muse_global_base"],
 )
 
 cc_library(
@@ -188,6 +177,7 @@ cc_library(
         "//bazel:pch_enabled": pch_consumer_copts(":engraving_pch"),
         "//conditions:default": [],
     }),
+    implementation_deps = ["@engrave_config//:muse_generated"],
     deps = [":engraving_headers"],
 )
 
@@ -195,6 +185,7 @@ cc_library(
     name = "iex_musicxml",
     srcs = glob(["src/importexport/musicxml/**/*.cpp"]),
     copts = ENGINE_COPTS,
+    implementation_deps = ["@engrave_config//:muse_generated"],
     includes = ["src/importexport/musicxml"],
     deps = [":engraving"],
 )
@@ -336,6 +327,7 @@ cc_library(
         ],
     ),
     copts = ENGINE_COPTS,
+    implementation_deps = ["@engrave_config//:muse_generated"],
     textual_hdrs = glob(
         ["engrave/src/**/*.inc"],
         allow_empty = True,

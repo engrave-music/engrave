@@ -49,6 +49,7 @@
 #include "editing/editkeysig.h"
 #include "editing/editstaffbrackets.h"
 #include "editing/editstavesharing.h"
+#include "editing/mutationsession.h"
 #include "editing/transpose.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
@@ -684,7 +685,7 @@ void Score::add_element_tracked(EngravingItem *element) {
     if (element->generated()) {
         add_element(element);
     } else {
-        apply_element_add(element);
+        mutate_add_element(element);
     }
 }
 
@@ -833,7 +834,7 @@ void Score::remove_element_tracked(EngravingItem *element) {
         //! HACK: don't delete as it may still be used in PropertiesPanel
         // element->deleteLater();
     } else {
-        apply_element_remove(element);
+        mutate_remove_element(element);
     }
 }
 

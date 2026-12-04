@@ -1,7 +1,7 @@
 #include "version.h"
 
-#include "global/appinfo.h"
+#include "engrave_version.h"
 
 namespace music {
-const char *engine_version() { return muse::appinfo::version_string(); }
+const char *engine_version() { return MUSE_APP_VERSION; }
 } // namespace music

@@ -32,6 +32,7 @@
 #include "../editing/editchord.h"
 #include "../editing/editnote.h"
 #include "../editing/editvisibility.h"
+#include "../editing/mutationsession.h"
 #include "../editing/navigation.h"
 #include "accidental.h"
 #include "arpeggio.h"
@@ -260,7 +261,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
             (carrier.child.role == AuthoredChildRole::PAREN_LEFT || carrier.child.role == AuthoredChildRole::PAREN_RIGHT))
             carrier.track = c.track();
     if (link) {
-        score()->apply_link(this, const_cast<Chord *>(&c));
+        mutate_link_objects(this, const_cast<Chord *>(&c));
     }
 
     for (Note *onote : c.notes_) {
@@ -275,7 +276,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     for (Articulation *a : c.articulations_) { // make deep copy
         Articulation *na = a->clone();
         if (link) {
-            score()->apply_link(na, a);
+            mutate_link_objects(na, a);
         }
         na->set_ownership_parent(this);
         na->set_track(track());
@@ -298,21 +299,21 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
         Arpeggio *a = c.arpeggio_->is_chord_bracket() ? new ChordBracket(*to_chord_bracket(c.arpeggio_)) : new Arpeggio(*(c.arpeggio_));
         add(a);
         if (link) {
-            score()->apply_link(a, const_cast<Arpeggio *>(c.arpeggio_));
+            mutate_link_objects(a, const_cast<Arpeggio *>(c.arpeggio_));
         }
     }
 
     if (c.tremolo_single_chord_) {
         TremoloSingleChord *t = Factory::copy_tremolo_single_chord(*(c.tremolo_single_chord_));
         if (link) {
-            score()->apply_link(t, const_cast<TremoloSingleChord *>(c.tremolo_single_chord_));
+            mutate_link_objects(t, const_cast<TremoloSingleChord *>(c.tremolo_single_chord_));
         }
         add(t);
     } else if (c.tremolo_two_chord_) {
         if (c.tremolo_two_chord_->chord1() == &c) {
             TremoloTwoChord *t = Factory::copy_tremolo_two_chord(*(c.tremolo_two_chord_));
             if (link) {
-                score()->apply_link(t, const_cast<TremoloTwoChord *>(c.tremolo_two_chord_));
+                mutate_link_objects(t, const_cast<TremoloTwoChord *>(c.tremolo_two_chord_));
             }
             t->set_chords(this, nullptr);
             add(t);
@@ -328,7 +329,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
                 ncl->set_note(find_note(cl->note()->pitch()));
             }
             if (link) {
-                score()->apply_link(ncl, cl);
+                mutate_link_objects(ncl, cl);
             }
         }
     }

@@ -76,8 +76,8 @@ PropertyValue BracketItem::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SYSTEM_BRACKET: return int(BracketType::NORMAL);
         case Pid::BRACKET_COLUMN: return size_t(0);
-        case Pid::STAFF_LONG_NAME: return muse::mtrc("systemBrackets", "GROUP");
-        case Pid::STAFF_SHORT_NAME: return muse::mtrc("systemBrackets", "GR.", "Short for GROUP");
+        case Pid::STAFF_LONG_NAME: return loia::String("GROUP");
+        case Pid::STAFF_SHORT_NAME: return loia::String("GR.");
         case Pid::GROUP_BRACKET_SHOW_TEXT:
         case Pid::GROUP_BRACKET_SHOW_BRACKET: return true;
         default: return EngravingItem::property_default_impl(id);

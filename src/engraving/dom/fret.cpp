@@ -30,6 +30,7 @@
 #include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
+#include "../editing/mutationsession.h"
 #include "anchors.h"
 #include "chord.h"
 #include "engrave/src/runtime/resource_filesystem.h"
@@ -49,7 +50,6 @@
 #include "staff.h"
 #include "stringdata.h"
 #include "system.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -206,7 +206,7 @@ EngravingItem *FretDiagram::linked_clone() {
         EngravingItem *new_harmony = harmony_->linked_clone();
         e->add(new_harmony);
     }
-    score()->apply_link(e, this);
+    mutate_link_objects(e, this);
     return e;
 }
 

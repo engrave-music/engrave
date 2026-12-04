@@ -28,6 +28,7 @@
 #include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
+#include "../editing/mutationsession.h"
 #include "../editing/transpose.h"
 #include "barline.h"
 #include "beam.h"
@@ -297,7 +298,7 @@ void Excerpt::set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visi
     clone_staff2(master_staff, new_staff, start_tick, end_tick);
 
     // link master staff to cloned
-    excerpt_score()->apply_link(new_staff, master_staff);
+    mutate_link_objects(new_staff, master_staff);
 }
 
 void Excerpt::create_excerpt(Excerpt *excerpt) {
@@ -324,7 +325,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
             // the order of staff - s matters as staff should be the first entry in the
             // created link list to make primaryStaff() work
             // TODO: change implementation, maybe create an explicit "primary" flag
-            score->apply_link(s, staff);
+            mutate_link_objects(s, staff);
             score->append_staff(s);
             src_staves.push_back(staff->idx());
         }
@@ -490,10 +491,10 @@ void MasterScore::delete_excerpt(Excerpt *excerpt) {
                 }
             }
             // unlink the staff
-            apply_unlink(st);
+            mutate_unlink_object(st);
         }
     }
-    apply_excerpt(excerpt, false);
+    mutate_excerpt_membership(excerpt, false);
 }
 
 void MasterScore::init_and_add_excerpt(Excerpt *excerpt, bool fake_undo) {
@@ -502,7 +503,7 @@ void MasterScore::init_and_add_excerpt(Excerpt *excerpt, bool fake_undo) {
     if (fake_undo)
         add_excerpt(excerpt);
     else
-        apply_excerpt(excerpt, true);
+        mutate_excerpt_membership(excerpt, true);
 }
 
 void MasterScore::init_excerpt(Excerpt *excerpt) {
@@ -1047,7 +1048,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
         }
     }
 
-    score->apply_link(nmb, mb);
+    mutate_link_objects(nmb, mb);
     nmb->set_exclude_from_other_parts(false);
 
     for (EngravingItem *e : mb->el()) {
@@ -1213,7 +1214,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
     Score *score = src_staff->score();
     TieMap tie_map;
 
-    score->apply_link(dst_staff, src_staff);
+    mutate_link_objects(dst_staff, src_staff);
 
     staff_idx_t src_staff_idx = src_staff->idx();
     staff_idx_t dst_staff_idx = dst_staff->idx();

@@ -31,6 +31,7 @@
 #include "editing/addremoveelement.h"
 #include "editing/editpagelocks.h"
 #include "editing/editsystemlocks.h"
+#include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/paddingtable.h"
 #include "log.h"
@@ -288,7 +289,7 @@ void DomAccessor::add_element_tracked(EngravingItem *item) {
     if (item->generated()) {
         add_element(item);
     } else {
-        score()->apply_element_add(item);
+        mutate_add_element(item);
     }
 }
 
@@ -303,7 +304,7 @@ void DomAccessor::remove_element_tracked(EngravingItem *item) {
         remove_element(item);
         item->delete_later();
     } else {
-        score()->apply_element_remove(item);
+        mutate_remove_element(item);
     }
 }
 

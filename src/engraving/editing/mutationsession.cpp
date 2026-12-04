@@ -343,58 +343,6 @@ void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, Prop
     apply_text_format(text, id, value, flags);
 }
 
-void Score::apply_element_add(EngravingItem *item) { mutate_add_element(item); }
-
-void Score::apply_element_remove(EngravingItem *item) { mutate_remove_element(item); }
-
-void Score::apply_element_replace(EngravingItem *before, EngravingItem *after) { mutate_replace_element(before, after); }
-
-void Score::apply_parent_change(EngravingItem *item, EngravingItem *parent, staff_idx_t staff) {
-    mutate_reparent_element(item, parent, staff);
-}
-
-void Score::apply_segment_parent_change(Segment *item, Measure *parent, Fraction tick) { mutate_reparent_segment(item, parent, tick); }
-
-void Score::apply_link(EngravingObject *item, EngravingObject *peer) { mutate_link_objects(item, peer); }
-
-void Score::apply_unlink(EngravingObject *item) { mutate_unlink_object(item); }
-
-void Score::apply_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding) {
-    mutate_change_mstaff(measure, row, index, adding);
-}
-
-void Score::apply_mstaff_add(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index) {
-    mutate_add_mstaff(measure, loia::move(row), index);
-}
-
-void Score::apply_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
-    mutate_staff_tracks(measure, first, last, adding);
-}
-
-void Score::apply_part_membership(Part *part, size_t index, bool adding) { mutate_part_membership(part, index, adding); }
-
-void Score::apply_excerpt(Excerpt *excerpt, bool adding) { mutate_excerpt_membership(excerpt, adding); }
-
-void Score::apply_bracket_add(Staff *staff, size_t level, BracketType type, size_t span) {
-    mutate_staff_brackets(staff, level, type, span, true);
-}
-
-void Score::apply_bracket_remove(Staff *staff, size_t level) { mutate_staff_brackets(staff, level, BracketType::NO_BRACKET, 0, false); }
-
-void Score::apply_staff_membership(Staff *staff, staff_idx_t index, bool adding) { mutate_staff_membership(staff, index, adding); }
-
-void Score::apply_time_insertion(Score *target, Fraction tick, Fraction length, bool unmanaged) {
-    mutate_insert_time(*target, tick, length, unmanaged);
-}
-
-void Score::apply_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes) {
-    mutate_measures(first, last, adding, move_staff_type_changes);
-}
-
-void Score::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
-    mutate_measure_repeat_count(measure, count, staff);
-}
-
 bool note_change(EngravingObject *object) {
     if (!object) return false;
     auto *master = object->master_score();

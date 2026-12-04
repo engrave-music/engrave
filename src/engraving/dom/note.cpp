@@ -33,6 +33,7 @@
 #include "../editing/editchord.h"
 #include "../editing/editnote.h"
 #include "../editing/editparentheses.h"
+#include "../editing/mutationsession.h"
 #include "../editing/transpose.h"
 #include "accidental.h"
 #include "articulation.h"
@@ -625,7 +626,7 @@ loia::Vec<Note *> Note::compound_notes() const {
 Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     clone_authored_overrides(authored_overrides, n.authored_overrides, *master_score()->eid_register());
     if (link) {
-        score()->apply_link(this, const_cast<Note *>(&n));
+        mutate_link_objects(this, const_cast<Note *>(&n));
     }
     subchannel_ = n.subchannel_;
     line_ = n.line_;
@@ -671,7 +672,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
         EngravingItem *ce = e->clone();
         add(ce);
         if (link) {
-            score()->apply_link(ce, const_cast<EngravingItem *>(e));
+            mutate_link_objects(ce, const_cast<EngravingItem *>(e));
         }
     }
 
@@ -683,7 +684,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
         tie_for_->set_start_note(this);
         tie_for_->set_tick(tick());
         if (link) {
-            score()->apply_link(tie_for_, n.tie_for_);
+            mutate_link_objects(tie_for_, n.tie_for_);
         }
     } else if (n.outgoing_partial_tie()) {
         tie_for_ = Factory::copy_partial_tie(*to_partial_tie(n.tie_for_));
@@ -691,7 +692,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
         tie_for_->set_start_note(this);
         tie_for_->set_tick(tick());
         if (link) {
-            score()->apply_link(tie_for_, n.tie_for_);
+            mutate_link_objects(tie_for_, n.tie_for_);
         }
     } else if (n.tie_for_) {
         tie_for_ = Factory::copy_tie(*n.tie_for_);
@@ -706,7 +707,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
         tie_back_->set_end_note(this);
         tie_back_->set_tick(tick());
         if (link) {
-            score()->apply_link(tie_back_, n.tie_back_);
+            mutate_link_objects(tie_back_, n.tie_back_);
         }
     }
 }

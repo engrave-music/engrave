@@ -46,6 +46,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "inserttime.h"
 #include "log.h"
+#include "mutationsession.h"
 #include "transpose.h"
 
 namespace mu::engraving {
@@ -273,7 +274,7 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
         to_f_box(box)->init();
     }
 
-    apply_measures(box, box, true);
+    mutate_measures(box, box, true);
 
     if (options.clone_box_to_all_parts) {
         box->manage_exclusion_from_parts(/*exclude =*/false);
@@ -498,18 +499,17 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                                 lbl->link_to(sbl);
                             }
                         } else {
-                            lscore->apply_property_change(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
-                            lscore->apply_property_change(lbl, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type),
-                                                          PropertyFlags::NOSTYLE);
+                            mutate_property(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
+                            mutate_property(lbl, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type), PropertyFlags::NOSTYLE);
                             // set generated flag before and after so it sticks on type change and also works on undo/redo
-                            lscore->apply_property_change(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
+                            mutate_property(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
                             if (lbl != sbl && !generated && !lbl->links()) {
-                                lscore->apply_link(lbl, sbl);
+                                mutate_link_objects(lbl, sbl);
                             } else if (lbl != sbl && generated && lbl->is_linked(sbl)) {
-                                lscore->apply_unlink(lbl);
+                                mutate_unlink_object(lbl);
                                 while (EngravingItem *linked_on_covering_mm_rest = sbl->find_linked_in_score(lscore)) {
                                     // Edge case: an additional link of this barline exists on the covering mmRest of lbl's measure
-                                    lscore->apply_unlink(linked_on_covering_mm_rest);
+                                    mutate_unlink_object(linked_on_covering_mm_rest);
                                     lscore->remove_element_tracked(linked_on_covering_mm_rest);
                                 }
                             }
@@ -522,11 +522,10 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                     Segment *segment1 = lmeasure->ensure_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
                     for (EngravingItem *e : segment1->elist()) {
                         if (e) {
-                            lscore->apply_property_change(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
-                            lscore->apply_property_change(e, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type),
-                                                          PropertyFlags::NOSTYLE);
+                            mutate_property(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
+                            mutate_property(e, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type), PropertyFlags::NOSTYLE);
                             // set generated flag before and after so it sticks on type change and also works on undo/redo
-                            lscore->apply_property_change(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
+                            mutate_property(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
                         }
                     }
                 }
@@ -728,7 +727,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
         }
     }
 
-    apply_time_insertion(this, tick, len, true);
+    mutate_insert_time(*this, tick, len, true);
 }
 
 void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool move_staff_type_changes) {
@@ -838,7 +837,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
     EditSystemLocks::remove_system_locks_on_remove_measures(this, m1, m2);
     EditPageLocks::remove_page_locks_on_remove_measures(this, m1, m2);
 
-    apply_measures(m1, m2, false, move_staff_type_changes);
+    mutate_measures(m1, m2, false, move_staff_type_changes);
 }
 
 void Score::change_measure_repeat_count(Measure *m, int new_count, staff_idx_t staff_idx) {
@@ -849,7 +848,7 @@ void Score::change_measure_repeat_count(Measure *m, int new_count, staff_idx_t s
 
         int curr_count = linked_measure->measure_repeat_count(linked_staff_idx);
         if (curr_count != new_count) {
-            linked_score->apply_measure_repeat_count(linked_measure, new_count, linked_staff_idx);
+            mutate_measure_repeat_count(linked_measure, new_count, linked_staff_idx);
         }
     }
 }

@@ -27,6 +27,7 @@
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
 #include "../editing/editmeasurerepeat.h"
+#include "../editing/mutationsession.h"
 #include "articulation.h"
 #include "chord.h"
 #include "containers.h"
@@ -42,7 +43,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "stafftype.h"
-#include "translation.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -67,7 +67,7 @@ Rest::Rest(const Rest &r, bool link) : Rest(ElementType::REST, r, link) {}
 Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link) {
     clone_authored_overrides(authored_overrides, r.authored_overrides, *master_score()->eid_register());
     if (link) {
-        score()->apply_link(this, const_cast<Rest *>(&r));
+        mutate_link_objects(this, const_cast<Rest *>(&r));
         set_autoplace(true);
     }
     gap_ = r.gap_;
@@ -76,7 +76,7 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
         DeadSlapped *ndc = Factory::copy_dead_slapped(*r.dead_slapped_);
         add(ndc);
         if (link) {
-            score()->apply_link(ndc, r.dead_slapped_);
+            mutate_link_objects(ndc, r.dead_slapped_);
         }
     }
 }

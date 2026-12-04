@@ -32,7 +32,7 @@
 #include "dom/scoreorder.h"
 #include "dom/segment.h"
 #include "dom/staff.h"
-#include "global/appinfo.h"
+#include "engrave_version.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "staffwrite.h"
@@ -62,8 +62,8 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     xml.start_element("museScore", {{"version", ctx.is_470() ? "4.70" : Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", muse::text_ops::from_ascii(muse::appinfo::version_string()));
-        xml.tag("programRevision", muse::appinfo::revision());
+        xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programRevision", muse::text_ops::from_ascii(MUSE_APP_REVISION));
     }
 
     write(score, xml, ctx, ctx.inline_style());
@@ -110,8 +110,8 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
     xml.start_element("museScore", {{"version", "4.70"}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", muse::text_ops::from_ascii(muse::appinfo::version_string()));
-        xml.tag("programRevision", muse::appinfo::revision());
+        xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programRevision", muse::text_ops::from_ascii(MUSE_APP_REVISION));
     }
 
     write(score, xml, ctx, inline_master_chord_list);

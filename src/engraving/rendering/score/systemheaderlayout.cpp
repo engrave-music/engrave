@@ -1055,14 +1055,11 @@ loia::String SystemHeaderLayout::formatted_instrument_name(const Instrument &ins
         return result;
     }
 
-    //: For instrument transposition, e.g. Horn in F
-    loia::String in = TranslatableString("notation", "in").translated();
-
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
-            return instr_name + " " + in + " " + transposition + (number.empty() ? loia::String() : " " + number);
+            return instr_name + " in " + transposition + (number.empty() ? loia::String() : " " + number);
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
-            return instr_name + (number.empty() ? loia::String() : " " + number) + " " + in + " " + transposition;
+            return instr_name + (number.empty() ? loia::String() : " " + number) + " in " + transposition;
         case InstrumentNamesFormat::TRANSP_NAME_NUM:
             return transposition + " " + instr_name + (number.empty() ? loia::String() : " " + number);
         default: {
@@ -1098,12 +1095,9 @@ loia::String SystemHeaderLayout::formatted_group_name(System *system, Part *part
     InstrumentNamesFormat name_format =
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
 
-    //: For instrument transposition, e.g. Horn in F
-    loia::String in = TranslatableString("notation", "in").translated();
-
     switch (name_format) {
-        case InstrumentNamesFormat::NAME_IN_TRANSP_NUM: return instr_name + " " + in + " " + transposition;
-        case InstrumentNamesFormat::NAME_NUM_IN_TRANSP: return instr_name + " " + in + " " + transposition;
+        case InstrumentNamesFormat::NAME_IN_TRANSP_NUM: return instr_name + " in " + transposition;
+        case InstrumentNamesFormat::NAME_NUM_IN_TRANSP: return instr_name + " in " + transposition;
         case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name;
         default: {
             loia::String result =

@@ -29,7 +29,6 @@
 #include "log.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
-#include "translation.h"
 #include "types/symnames.h"
 #include "types/typesconv.h"
 
@@ -41,7 +40,7 @@ Drumset *sm_drumset = nullptr; // standard midi drumset
 
 bool Drumset::is_valid(int pitch) const { return pitch >= 0 && pitch < ::mu::engraving::drum_instruments && !drums_[pitch].name.empty(); }
 
-loia::String Drumset::translated_name(int pitch) const { return muse::mtrc("engraving/drumset", name(pitch)); }
+loia::String Drumset::translated_name(int pitch) const { return name(pitch); }
 
 int Drumset::pitch_for_shortcut(const loia::String &shortcut) const {
     if (shortcut.empty()) {

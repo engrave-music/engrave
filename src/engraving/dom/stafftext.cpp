@@ -23,6 +23,7 @@
 #include "stafftext.h"
 
 #include "../editing/addremoveelement.h"
+#include "../editing/mutationsession.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"
 #include "score.h"
@@ -50,7 +51,7 @@ EngravingItem *StaffText::linked_clone() {
     StaffText *clone = static_cast<StaffText *>(StaffTextBase::linked_clone());
 
     if (clone->sound_flag_ && sound_flag_) {
-        score()->apply_link(clone->sound_flag_, sound_flag_);
+        mutate_link_objects(clone->sound_flag_, sound_flag_);
     }
 
     return clone;

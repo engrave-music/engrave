@@ -314,13 +314,13 @@ static void normalize_segments(Measure *measure, Score &score) {
     for (Segment *seg : segs_to_move_to_next_measure) {
 
         seg->change_property(Pid::END_OF_MEASURE_CHANGE, false);
-        measure->score()->apply_segment_parent_change(seg, next_measure, Fraction(0, 1));
+        mutate_reparent_segment(seg, next_measure, Fraction(0, 1));
     }
 
     for (Segment *seg : segs_to_move_to_this_measure) {
 
         seg->change_property(Pid::END_OF_MEASURE_CHANGE, true);
-        measure->score()->apply_segment_parent_change(seg, measure, measure->ticks());
+        mutate_reparent_segment(seg, measure, measure->ticks());
     }
 
     // Check end of measure changes for top and underlying measures
@@ -491,9 +491,9 @@ static void normalize_note_spanner(Spanner &spanner) {
         // These derived rules apply per staff; generic property propagation would
         // overwrite linked TAB notes with the standard staff's display convention.
         if (!tab && (type == GuitarBendType::PRE_BEND || type == GuitarBendType::PRE_DIVE) && !parenthesized && !start->ghost())
-            start->score()->apply_property_change(start, Pid::GHOST, true);
+            mutate_property(start, Pid::GHOST, true);
         if (tab && !bend.is_dive() && type != GuitarBendType::SLIGHT_BEND && bend.is_release_bend() && !end->ghost())
-            end->score()->apply_property_change(end, Pid::GHOST, true);
+            mutate_property(end, Pid::GHOST, true);
     }
 }
 

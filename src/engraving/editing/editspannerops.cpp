@@ -296,7 +296,7 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
         }
     }
     for (Spanner *s : spanners_to_shorten) { // shorten spanners that extended past end of score
-        apply_property_change(s, Pid::SPANNER_TICKS, last_tick - s->tick());
+        mutate_property(s, Pid::SPANNER_TICKS, last_tick - s->tick());
         s->compute_end_element();
     }
 }

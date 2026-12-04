@@ -38,6 +38,7 @@
 #include "../editing/editsystemlocks.h"
 #include "../editing/edittimesig.h"
 #include "../editing/inserttime.h"
+#include "../editing/mutationsession.h"
 #include "accidental.h"
 #include "anchors.h"
 #include "barline.h"
@@ -1129,17 +1130,17 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
     }
 
-    score()->apply_staff_tracks(this, s_staff, e_staff, false);
+    mutate_staff_tracks(this, s_staff, e_staff, false);
 
     for (int i = static_cast<int>(e_staff) - 1; i >= static_cast<int>(s_staff); --i) {
         MStaff *ms = *(mstaves_.begin() + i);
-        score()->apply_mstaff(this, ms, i, false);
+        mutate_change_mstaff(this, ms, i, false);
     }
     score()->update_play_count_text(this);
 }
 
 void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool create_rest) {
-    score()->apply_staff_tracks(this, s_staff, e_staff, true);
+    mutate_staff_tracks(this, s_staff, e_staff, true);
 
     Segment *ts = find_segment(SegmentType::TIME_SIG, tick());
     Segment *bs = find_segment_r(SegmentType::END_BAR_LINE, ticks());
@@ -1150,7 +1151,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
         ms->set_lines(Factory::create_staff_lines(this));
         ms->lines()->set_track(i * ::mu::engraving::voices);
         ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
-        score()->apply_mstaff_add(this, loia::move(ms), i);
+        mutate_add_mstaff(this, loia::move(ms), i);
     }
 
     if (!create_rest && !ts) {

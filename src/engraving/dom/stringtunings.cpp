@@ -31,7 +31,6 @@
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
-#include "translation.h"
 #include "types/typesconv.h"
 #include "utils.h"
 

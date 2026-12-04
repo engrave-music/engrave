@@ -55,7 +55,6 @@
 #include "staffstate.h"
 #include "system.h"
 #include "timesig.h"
-#include "translation.h"
 #include "tuplet.h"
 #include "types/typesconv.h"
 #include "utils.h"

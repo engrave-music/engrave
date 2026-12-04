@@ -29,7 +29,6 @@
 #include "part.h"
 #include "score.h"
 #include "segment.h"
-#include "translation.h"
 #include "types/typesconv.h"
 
 using namespace mu;

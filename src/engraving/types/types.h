@@ -35,7 +35,6 @@
 #include "global/containers.h"
 #include "global/types/flags.h"
 #include "global/types/id.h"
-#include "global/types/translatablestring.h"
 
 // IWYU pragma: begin_exports
 #include "bps.h"
@@ -374,7 +373,6 @@ using ElementTypeSet = loia::HashSet<ElementType>;
 // ========================================
 // ========================================
 // --- Common ---
-using TranslatableString = muse::TranslatableString;
 using real_t = muse::real_t;
 using ID = muse::ID;
 

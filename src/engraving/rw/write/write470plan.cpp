@@ -35,7 +35,6 @@
 #include "global/io/writebudget.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/types/text_ops.h"
-#include "global/types/translatablestring.h"
 #include "write470diagnostics.h"
 
 namespace engrave::testing {
@@ -416,13 +415,11 @@ loia::String formatted_instrument_name_470(const Instrument &instrument, const M
         return result;
     }
 
-    const loia::String in = muse::text_ops::xml_escape(muse::TranslatableString("notation", "in").translated());
-
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
-            return instr_name + " " + in + " " + transposition + (number.empty() ? loia::String() : " " + number);
+            return instr_name + " in " + transposition + (number.empty() ? loia::String() : " " + number);
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
-            return instr_name + (number.empty() ? loia::String() : " " + number) + " " + in + " " + transposition;
+            return instr_name + (number.empty() ? loia::String() : " " + number) + " in " + transposition;
         case InstrumentNamesFormat::TRANSP_NAME_NUM:
             return transposition + " " + instr_name + (number.empty() ? loia::String() : " " + number);
         default: {

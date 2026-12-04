@@ -33,7 +33,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "system.h"
-#include "translation.h"
 #include "utils.h"
 
 using namespace mu;

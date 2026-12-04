@@ -33,7 +33,6 @@
 #include "stem.h"
 #include "style/style.h"
 #include "system.h"
-#include "translation.h"
 
 using namespace mu;
 

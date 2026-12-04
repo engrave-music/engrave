@@ -88,7 +88,7 @@ private:
     size_t bracket_span_ = 0;
     staff_idx_t start_staff_idx_ = muse::nidx;
 
-    StaffLabel name_ = StaffLabel(muse::mtrc("systemBrackets", "GROUP"), muse::mtrc("systemBrackets", "GR.", "Short for GROUP"));
+    StaffLabel name_ = StaffLabel(loia::String("GROUP"), loia::String("GR."));
     bool show_text_ = true;
     bool show_bracket_ = true;
 };

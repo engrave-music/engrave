@@ -33,7 +33,6 @@
 #include "engraving/types/types.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipreader.h"
-#include "global/translation.h"
 #include "importmusicxmllogger.h"
 #include "importmusicxmlpass1.h"
 #include "importmusicxmlpass2.h"

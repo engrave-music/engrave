@@ -65,7 +65,6 @@
 #include "global/types/text_ops.h"
 #include "gpdommodel.h"
 #include "log.h"
-#include "translation.h"
 
 using namespace mu::engraving;
 
@@ -492,7 +491,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
                 Segment *s = measure->get_segment(SegmentType::TIME_SIG, measure->tick());
                 StaffText *st = Factory::create_staff_text(s);
                 st->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
-                st->set_plain_text(muse::mtrc("iex_guitarpro", "Free time", "time signature"));
+                st->set_plain_text(loia::String("Free time"));
                 s->add(st);
 
                 // if timeSig is different, it was added before, here we handle "freetime"
@@ -1039,14 +1038,14 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     }
     if (!gpscore->composer().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::COMPOSER);
-        s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Music by %1"), gpscore->composer()));
+        s->set_plain_text(muse::text_ops::arg("Music by %1", gpscore->composer()));
         m->add(s);
     }
 
     if (!gpscore->poet().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
         if (!gpscore->poet().empty()) {
-            s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Words by %1"), gpscore->poet()));
+            s->set_plain_text(muse::text_ops::arg("Words by %1", gpscore->poet()));
         }
 
         m->add(s);

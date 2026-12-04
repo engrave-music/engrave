@@ -31,6 +31,7 @@
 #include "../dom/score.h"
 #include "../dom/staff.h"
 #include "engraving/dom/dummyparent.h"
+#include "mutationsession.h"
 
 using namespace mu::engraving;
 
@@ -75,10 +76,12 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t l
         }
     }
 
-    score->apply_bracket_add(staff, level, type, span);
+    mutate_staff_brackets(staff, level, type, span, true);
 }
 
-void EditStaffBrackets::remove_bracket_tracked(Score *score, Bracket *b) { score->apply_bracket_remove(b->staff(), b->column()); }
+void EditStaffBrackets::remove_bracket_tracked(Score *, Bracket *b) {
+    mutate_staff_brackets(b->staff(), b->column(), BracketType::NO_BRACKET, 0, false);
+}
 
 void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx) {
     // make sure index idx is valid
@@ -123,7 +126,7 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
             } else if (ends_outside_deleted_range) {
                 const size_t column = bi->column();
                 const BracketType bracket_type = bi->bracket_type();
-                score->apply_bracket_remove(score->staves()[staff_idx], bi->column());
+                mutate_staff_brackets(score->staves()[staff_idx], bi->column(), BracketType::NO_BRACKET, 0, false);
                 int new_span = int(span - (eidx - staff_idx));
                 if (eidx < score->staves().size() && new_span > 0) {
                     // Move the bracket past the end of the deleted range,

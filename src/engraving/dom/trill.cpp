@@ -25,6 +25,7 @@
 #include <cmath>
 
 #include "../editing/addremoveelement.h"
+#include "../editing/mutationsession.h"
 #include "accidental.h"
 #include "chord.h"
 #include "clef.h"
@@ -158,7 +159,7 @@ EngravingItem *Trill::linked_clone() {
     Ornament *linked_ornament = to_ornament(ornament_->linked_clone());
     linked_trill->set_ornament(linked_ornament);
     linked_trill->set_autoplace(true);
-    score()->apply_link(linked_trill, this);
+    mutate_link_objects(linked_trill, this);
     return linked_trill;
 }
 

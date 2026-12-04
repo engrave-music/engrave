@@ -34,7 +34,6 @@
 #include "engraving/dom/guitarbend.h"
 #include "global/flatmap.h"
 #include "global/types/text_ops.h"
-#include "global/types/translatablestring.h"
 #include "log.h"
 #include "symnames.h"
 
@@ -150,14 +149,12 @@ template <typename T>
 struct LabeledItem {
     T type;
     loia::StrView xml;
-    const char *label_context = nullptr;
-    const char *label = nullptr;
+    loia::StrView label;
 };
 
 template <typename T, typename C>
-TranslatableString find_label_by_type(const C &cont, const T &type) {
-    const auto &item = find_item_by_type(cont, type);
-    return item.label ? TranslatableString(item.label_context, item.label) : TranslatableString();
+loia::StrView find_label_by_type(const C &cont, const T &type) {
+    return find_item_by_type(cont, type).label;
 }
 } // namespace
 
@@ -548,13 +545,13 @@ ParenthesesMode TConv::from_xml(loia::StrView str, ParenthesesMode def) {
 }
 
 static constexpr auto repeat_count_preset = to_loia_array<LabeledItem<RepeatPlayCountPreset>>({
-    {RepeatPlayCountPreset::X_N, "xn", "engraving", "x%1"},
-    {RepeatPlayCountPreset::N_X, "nx", "engraving", "%1x"},
-    {RepeatPlayCountPreset::PLAY_N_TIMES, "playntimes", "engraving", "Play %1 times"},
-    {RepeatPlayCountPreset::N_REPEATS, "nrepeats", "engraving", "%1 repeats"},
+    {RepeatPlayCountPreset::X_N, "xn", "x%1"},
+    {RepeatPlayCountPreset::N_X, "nx", "%1x"},
+    {RepeatPlayCountPreset::PLAY_N_TIMES, "playntimes", "Play %1 times"},
+    {RepeatPlayCountPreset::N_REPEATS, "nrepeats", "%1 repeats"},
 });
 
-loia::String TConv::translated_user_name(RepeatPlayCountPreset v) { return find_label_by_type(::repeat_count_preset, v).translated(); }
+loia::String TConv::translated_user_name(RepeatPlayCountPreset v) { return loia::String(find_label_by_type(::repeat_count_preset, v)); }
 
 loia::StrView TConv::to_xml(RepeatPlayCountPreset repeat_preset) {
     return find_xml_tag_by_type<RepeatPlayCountPreset>(::repeat_count_preset, repeat_preset);
@@ -1429,37 +1426,35 @@ loia::StrView TConv::to_xml(DurationType v) { return find_xml_tag_by_type<Durati
 DurationType TConv::from_xml(loia::StrView tag, DurationType def) { return find_type_by_xml_tag<DurationType>(::duration_types, tag, def); }
 
 static constexpr auto play_tech_types = to_loia_array<LabeledItem<PlayingTechniqueType>>({
-    {PlayingTechniqueType::UNDEFINED, "undefined", nullptr, "Undefined"},
-    {PlayingTechniqueType::NATURAL, "natural", "engraving/playtechtype", "Normal"},
-    {PlayingTechniqueType::PIZZICATO, "pizzicato", "engraving/playtechtype", "Pizzicato"},
-    //: For brass and plucked string instruments: staff text that prescribes to play without mute, see https://en.wikipedia.org/wiki/Mute_(music)
-    {PlayingTechniqueType::OPEN, "open", "engraving/playtechtype", "Open"},
-    //: For brass and plucked string instruments: staff text that prescribes to use mute while playing, see https://en.wikipedia.org/wiki/Mute_(music)
-    {PlayingTechniqueType::MUTE, "mute", "engraving/playtechtype", "Mute"},
-    {PlayingTechniqueType::TREMOLO, "tremolo", "engraving/playtechtype", "Tremolo"},
-    {PlayingTechniqueType::DETACHE, "detache", "engraving/playtechtype", "Détaché"},
-    {PlayingTechniqueType::MARTELE, "martele", "engraving/playtechtype", "Martelé"},
-    {PlayingTechniqueType::COL_LEGNO, "col_legno", "engraving/playtechtype", "Col legno"},
-    {PlayingTechniqueType::SUL_PONTICELLO, "sul_ponticello", "engraving/playtechtype", "Sul ponticello"},
-    {PlayingTechniqueType::SUL_TASTO, "sul_tasto", "engraving/playtechtype", "Sul tasto"},
-    {PlayingTechniqueType::VIBRATO, "vibrato", "engraving/playtechtype", "Vibrato"},
-    {PlayingTechniqueType::LEGATO, "legato", "engraving/playtechtype", "Legato"},
-    {PlayingTechniqueType::DISTORTION, "distortion", "engraving/playtechtype", "Distortion"},
-    {PlayingTechniqueType::OVERDRIVE, "overdrive", "engraving/playtechtype", "Overdrive"},
-    {PlayingTechniqueType::HARMONICS, "harmonics", "engraving/playtechtype", "Harmonics"},
-    {PlayingTechniqueType::JAZZ_TONE, "jazz_tone", "engraving/playtechtype", "Jazz tone"},
+    {PlayingTechniqueType::UNDEFINED, "undefined", "Undefined"},
+    {PlayingTechniqueType::NATURAL, "natural", "Normal"},
+    {PlayingTechniqueType::PIZZICATO, "pizzicato", "Pizzicato"},
+    {PlayingTechniqueType::OPEN, "open", "Open"},
+    {PlayingTechniqueType::MUTE, "mute", "Mute"},
+    {PlayingTechniqueType::TREMOLO, "tremolo", "Tremolo"},
+    {PlayingTechniqueType::DETACHE, "detache", "Détaché"},
+    {PlayingTechniqueType::MARTELE, "martele", "Martelé"},
+    {PlayingTechniqueType::COL_LEGNO, "col_legno", "Col legno"},
+    {PlayingTechniqueType::SUL_PONTICELLO, "sul_ponticello", "Sul ponticello"},
+    {PlayingTechniqueType::SUL_TASTO, "sul_tasto", "Sul tasto"},
+    {PlayingTechniqueType::VIBRATO, "vibrato", "Vibrato"},
+    {PlayingTechniqueType::LEGATO, "legato", "Legato"},
+    {PlayingTechniqueType::DISTORTION, "distortion", "Distortion"},
+    {PlayingTechniqueType::OVERDRIVE, "overdrive", "Overdrive"},
+    {PlayingTechniqueType::HARMONICS, "harmonics", "Harmonics"},
+    {PlayingTechniqueType::JAZZ_TONE, "jazz_tone", "Jazz tone"},
     // Handbells
-    {PlayingTechniqueType::HANDBELLS_SWING, "handbells_swing", "engraving/playtechtype", "Swing"},
-    {PlayingTechniqueType::HANDBELLS_SWING_UP, "handbells_swing_up", "engraving/playtechtype", "Swing up"},
-    {PlayingTechniqueType::HANDBELLS_SWING_DOWN, "handbells_swing_down", "engraving/playtechtype", "Swing down"},
-    {PlayingTechniqueType::HANDBELLS_ECHO1, "handbells_echo_1", "engraving/playtechtype", "Echo"},
-    {PlayingTechniqueType::HANDBELLS_ECHO2, "handbells_echo_2", "engraving/playtechtype", "Echo"},
-    {PlayingTechniqueType::HANDBELLS_DAMP, "handbells_damp", "engraving/playtechtype", "Damp"},
-    {PlayingTechniqueType::HANDBELLS_LV, "handbells_lv", "engraving/playtechtype", "Let vibrate"},
-    {PlayingTechniqueType::HANDBELLS_R, "handbells_r", "engraving/playtechtype", "Ring"},
+    {PlayingTechniqueType::HANDBELLS_SWING, "handbells_swing", "Swing"},
+    {PlayingTechniqueType::HANDBELLS_SWING_UP, "handbells_swing_up", "Swing up"},
+    {PlayingTechniqueType::HANDBELLS_SWING_DOWN, "handbells_swing_down", "Swing down"},
+    {PlayingTechniqueType::HANDBELLS_ECHO1, "handbells_echo_1", "Echo"},
+    {PlayingTechniqueType::HANDBELLS_ECHO2, "handbells_echo_2", "Echo"},
+    {PlayingTechniqueType::HANDBELLS_DAMP, "handbells_damp", "Damp"},
+    {PlayingTechniqueType::HANDBELLS_LV, "handbells_lv", "Let vibrate"},
+    {PlayingTechniqueType::HANDBELLS_R, "handbells_r", "Ring"},
 });
 
-TranslatableString TConv::user_name(PlayingTechniqueType v) { return find_label_by_type(::play_tech_types, v); }
+loia::StrView TConv::user_name(PlayingTechniqueType v) { return find_label_by_type(::play_tech_types, v); }
 
 loia::StrView TConv::to_xml(PlayingTechniqueType v) { return find_xml_tag_by_type<PlayingTechniqueType>(::play_tech_types, v); }
 
@@ -2098,83 +2093,45 @@ struct DrumPitchItem {
     loia::String user_name;
 };
 
-// TODO: Can't use TranslatableString, because Drumset uses these strings and doesn't support TranslatableString
 static const auto drumpitchs = to_loia_array<DrumPitchItem>({
-    {DrumNum(27), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Q")},
-    {DrumNum(28), MUSE_TRANSLATE_NOOP("engraving/drumset", "Slap")},
-    {DrumNum(29), MUSE_TRANSLATE_NOOP("engraving/drumset", "Scratch Push")},
+    {DrumNum(27), "High Q"},           {DrumNum(28), "Slap"},           {DrumNum(29), "Scratch Push"},
 
-    {DrumNum(30), MUSE_TRANSLATE_NOOP("engraving/drumset", "Scratch Pull")},
-    {DrumNum(31), MUSE_TRANSLATE_NOOP("engraving/drumset", "Sticks")},
-    {DrumNum(32), MUSE_TRANSLATE_NOOP("engraving/drumset", "Square Click")},
-    {DrumNum(33), MUSE_TRANSLATE_NOOP("engraving/drumset", "Metronome Click")},
-    {DrumNum(34), MUSE_TRANSLATE_NOOP("engraving/drumset", "Metronome Bell")},
-    {DrumNum(35), MUSE_TRANSLATE_NOOP("engraving/drumset", "Acoustic Bass Drum")},
-    {DrumNum(36), MUSE_TRANSLATE_NOOP("engraving/drumset", "Bass Drum 1")},
-    {DrumNum(37), MUSE_TRANSLATE_NOOP("engraving/drumset", "Side Stick")},
-    {DrumNum(38), MUSE_TRANSLATE_NOOP("engraving/drumset", "Acoustic Snare")},
-    {DrumNum(39), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hand Clap")},
+    {DrumNum(30), "Scratch Pull"},     {DrumNum(31), "Sticks"},         {DrumNum(32), "Square Click"},
+    {DrumNum(33), "Metronome Click"},  {DrumNum(34), "Metronome Bell"}, {DrumNum(35), "Acoustic Bass Drum"},
+    {DrumNum(36), "Bass Drum 1"},      {DrumNum(37), "Side Stick"},     {DrumNum(38), "Acoustic Snare"},
+    {DrumNum(39), "Hand Clap"},
 
-    {DrumNum(40), MUSE_TRANSLATE_NOOP("engraving/drumset", "Electric Snare")},
-    {DrumNum(41), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Floor Tom")},
-    {DrumNum(42), MUSE_TRANSLATE_NOOP("engraving/drumset", "Closed Hi-Hat")},
-    {DrumNum(43), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Floor Tom")},
-    {DrumNum(44), MUSE_TRANSLATE_NOOP("engraving/drumset", "Pedal Hi-Hat")},
-    {DrumNum(45), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Tom")},
-    {DrumNum(46), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Hi-Hat")},
-    {DrumNum(47), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low-Mid Tom")},
-    {DrumNum(48), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi-Mid Tom")},
-    {DrumNum(49), MUSE_TRANSLATE_NOOP("engraving/drumset", "Crash Cymbal 1")},
+    {DrumNum(40), "Electric Snare"},   {DrumNum(41), "Low Floor Tom"},  {DrumNum(42), "Closed Hi-Hat"},
+    {DrumNum(43), "High Floor Tom"},   {DrumNum(44), "Pedal Hi-Hat"},   {DrumNum(45), "Low Tom"},
+    {DrumNum(46), "Open Hi-Hat"},      {DrumNum(47), "Low-Mid Tom"},    {DrumNum(48), "Hi-Mid Tom"},
+    {DrumNum(49), "Crash Cymbal 1"},
 
-    {DrumNum(50), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Tom")},
-    {DrumNum(51), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Cymbal 1")},
-    {DrumNum(52), MUSE_TRANSLATE_NOOP("engraving/drumset", "Chinese Cymbal")},
-    {DrumNum(53), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Bell")},
-    {DrumNum(54), MUSE_TRANSLATE_NOOP("engraving/drumset", "Tambourine")},
-    {DrumNum(55), MUSE_TRANSLATE_NOOP("engraving/drumset", "Splash Cymbal")},
-    {DrumNum(56), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell")},
-    {DrumNum(57), MUSE_TRANSLATE_NOOP("engraving/drumset", "Crash Cymbal 2")},
-    {DrumNum(58), MUSE_TRANSLATE_NOOP("engraving/drumset", "Vibraslap")},
-    {DrumNum(59), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride Cymbal 2")},
+    {DrumNum(50), "High Tom"},         {DrumNum(51), "Ride Cymbal 1"},  {DrumNum(52), "Chinese Cymbal"},
+    {DrumNum(53), "Ride Bell"},        {DrumNum(54), "Tambourine"},     {DrumNum(55), "Splash Cymbal"},
+    {DrumNum(56), "Cowbell"},          {DrumNum(57), "Crash Cymbal 2"}, {DrumNum(58), "Vibraslap"},
+    {DrumNum(59), "Ride Cymbal 2"},
 
-    {DrumNum(60), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi Bongo")},
-    {DrumNum(61), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Bongo")},
-    {DrumNum(62), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Hi Conga")},
-    {DrumNum(63), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Hi Conga")},
-    {DrumNum(64), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Conga")},
-    {DrumNum(65), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Timbale")},
-    {DrumNum(66), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Timbale")},
-    {DrumNum(67), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Agogo")},
-    {DrumNum(68), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Agogo")},
-    {DrumNum(69), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cabasa")},
+    {DrumNum(60), "Hi Bongo"},         {DrumNum(61), "Low Bongo"},      {DrumNum(62), "Mute Hi Conga"},
+    {DrumNum(63), "Open Hi Conga"},    {DrumNum(64), "Low Conga"},      {DrumNum(65), "High Timbale"},
+    {DrumNum(66), "Low Timbale"},      {DrumNum(67), "High Agogo"},     {DrumNum(68), "Low Agogo"},
+    {DrumNum(69), "Cabasa"},
 
-    {DrumNum(70), MUSE_TRANSLATE_NOOP("engraving/drumset", "Maracas")},
-    {DrumNum(71), MUSE_TRANSLATE_NOOP("engraving/drumset", "Short Whistle")},
-    {DrumNum(72), MUSE_TRANSLATE_NOOP("engraving/drumset", "Long Whistle")},
-    {DrumNum(73), MUSE_TRANSLATE_NOOP("engraving/drumset", "Short Güiro")},
-    {DrumNum(74), MUSE_TRANSLATE_NOOP("engraving/drumset", "Long Güiro")},
-    {DrumNum(75), MUSE_TRANSLATE_NOOP("engraving/drumset", "Claves")},
-    {DrumNum(76), MUSE_TRANSLATE_NOOP("engraving/drumset", "Hi Wood Block")},
-    {DrumNum(77), MUSE_TRANSLATE_NOOP("engraving/drumset", "Low Wood Block")},
-    {DrumNum(78), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Cuica")},
-    {DrumNum(79), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Cuica")},
+    {DrumNum(70), "Maracas"},          {DrumNum(71), "Short Whistle"},  {DrumNum(72), "Long Whistle"},
+    {DrumNum(73), "Short Güiro"},      {DrumNum(74), "Long Güiro"},     {DrumNum(75), "Claves"},
+    {DrumNum(76), "Hi Wood Block"},    {DrumNum(77), "Low Wood Block"}, {DrumNum(78), "Mute Cuica"},
+    {DrumNum(79), "Open Cuica"},
 
-    {DrumNum(80), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Triangle")},
-    {DrumNum(81), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Triangle")},
-    {DrumNum(82), MUSE_TRANSLATE_NOOP("engraving/drumset", "Shaker")},
-    {DrumNum(83), MUSE_TRANSLATE_NOOP("engraving/drumset", "Sleigh Bell")},
-    {DrumNum(84), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mark Tree")},
-    {DrumNum(85), MUSE_TRANSLATE_NOOP("engraving/drumset", "Castanets")},
-    {DrumNum(86), MUSE_TRANSLATE_NOOP("engraving/drumset", "Mute Surdo")},
-    {DrumNum(87), MUSE_TRANSLATE_NOOP("engraving/drumset", "Open Surdo")},
+    {DrumNum(80), "Mute Triangle"},    {DrumNum(81), "Open Triangle"},  {DrumNum(82), "Shaker"},
+    {DrumNum(83), "Sleigh Bell"},      {DrumNum(84), "Mark Tree"},      {DrumNum(85), "Castanets"},
+    {DrumNum(86), "Mute Surdo"},       {DrumNum(87), "Open Surdo"},
 
-    {DrumNum(91), MUSE_TRANSLATE_NOOP("engraving/drumset", "Snare (Rim shot)")},
+    {DrumNum(91), "Snare (Rim shot)"},
 
-    {DrumNum(93), MUSE_TRANSLATE_NOOP("engraving/drumset", "Ride (Edge)")},
+    {DrumNum(93), "Ride (Edge)"},
 
-    {DrumNum(99), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell Low")},
+    {DrumNum(99), "Cowbell Low"},
 
-    {DrumNum(102), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell High")},
+    {DrumNum(102), "Cowbell High"},
 });
 
 const loia::String &TConv::user_name(DrumNum v) {

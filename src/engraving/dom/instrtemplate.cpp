@@ -41,7 +41,6 @@
 #include "scoreorder.h"
 #include "stafftype.h"
 #include "stringdata.h"
-#include "translation.h"
 #include "types/typesconv.h"
 #include "utils.h"
 
@@ -156,7 +155,7 @@ static TraitType trait_type_from_string(const loia::String &str) {
 
 void InstrumentGroup::read(XmlReader &e) {
     id = e.attribute("id");
-    name = muse::mtrc("engraving/instruments/group", e.attribute("name"));
+    name = e.attribute("name");
     extended = e.int_attribute("extended", 0);
 
     while (e.read_next_start_element()) {
@@ -181,7 +180,7 @@ void InstrumentGroup::read(XmlReader &e) {
                 LOGD("instrument reference not found <%s>", e.text().c_str());
             }
         } else if (tag == "name") {
-            name = muse::mtrc("engraving/instruments/group", muse::text_ops::from_ascii(e.read_ascii_text()));
+            name = muse::text_ops::from_ascii(e.read_ascii_text());
         } else if (tag == "extended") {
             extended = e.read_int();
         } else {
@@ -426,11 +425,6 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
 //   read
 //---------------------------------------------------------
 
-loia::String translate_instrument_name(const loia::String &instrument_id, const loia::String &name_type, const loia::String &text) {
-    loia::String disambiguation = instrument_id + ' ' + name_type;
-    return muse::mtrc("engraving/instruments", text, disambiguation);
-}
-
 void InstrumentTemplate::read(XmlReader &e) {
     id = e.attribute("id");
 
@@ -441,14 +435,14 @@ void InstrumentTemplate::read(XmlReader &e) {
             sound_id = e.read_text();
         } else if (tag == "longName" || tag == "name") { // "name" is obsolete
             [[maybe_unused]] int pos = e.int_attribute("pos", 0);
-            instrument_name.set_long_name(translate_instrument_name(id, "longName", e.read_text()));
+            instrument_name.set_long_name(e.read_text());
         } else if (tag == "shortName" || tag == "short-name") { // "short-name" is obsolete
             [[maybe_unused]] int pos = e.int_attribute("pos", 0);
-            instrument_name.set_short_name(translate_instrument_name(id, "shortName", e.read_text()));
+            instrument_name.set_short_name(e.read_text());
         } else if (tag == "trackName") {
-            track_name = translate_instrument_name(id, "trackName", e.read_text());
+            track_name = e.read_text();
         } else if (tag == "description") {
-            description = translate_instrument_name(id, "description", e.read_text());
+            description = e.read_text();
         } else if (tag == "extended") {
             extended = e.read_int();
         } else if (tag == "staves") {
@@ -499,7 +493,7 @@ void InstrumentTemplate::read(XmlReader &e) {
             transpose.diatonic = e.read_int();
         } else if (tag == "traitName") {
             trait.type = trait_type_from_string(e.attribute("type"));
-            loia::String trait_name = translate_instrument_name(id, "traitName", e.read_text());
+            loia::String trait_name = e.read_text();
             trait.is_default = trait_name.contains('*');
             trait.is_hidden_on_score = trait_name.contains('(') && trait_name.contains(')');
             muse::text_ops::remove_first_char(trait_name, U'*');
@@ -1025,7 +1019,7 @@ void InstrumentGenre::read(XmlReader &e) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "name") {
-            name = muse::mtrc("engraving/instruments/genre", e.read_text());
+            name = e.read_text();
         } else {
             e.unknown();
         }
@@ -1043,7 +1037,7 @@ void InstrumentFamily::read(XmlReader &e) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "name") {
-            name = muse::mtrc("engraving/instruments/family", e.read_text());
+            name = e.read_text();
         } else {
             e.unknown();
         }

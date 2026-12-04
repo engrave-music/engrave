@@ -480,7 +480,7 @@ static void change_property(EngravingObject *e, Pid t, const PropertyValue &st, 
             BracketItem *bi = to_bracket_item(e);
             mutate_bracket_property(*bi, t, st, ps);
         } else {
-            e->score()->apply_property_change(e, t, st, ps, reset_path);
+            mutate_property(e, t, st, ps, reset_path);
         }
     }
 }
@@ -663,7 +663,7 @@ bool EngravingObject::is_linked(EngravingObject *se) const {
 
 void EngravingObject::unlink_tracked() {
     if (links_) {
-        score()->apply_unlink(this);
+        mutate_unlink_object(this);
     }
 }
 

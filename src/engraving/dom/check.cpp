@@ -141,11 +141,10 @@ EngravingResult<void> Score::sanity_check_local() {
 
     auto excerpt_info = [this]() {
         if (is_master()) {
-            return muse::mtrc("engraving", "Full score");
+            return loia::String("Full score");
         }
 
-        //: %1 is the name of a part score.
-        return muse::text_ops::arg(muse::mtrc("engraving", "Part score: %1"), name());
+        return muse::text_ops::arg("Part score: %1", name());
     };
 
     set_has_corrupted_measures(false);
@@ -186,17 +185,15 @@ EngravingResult<void> Score::sanity_check_local() {
             }
 
             if (!repeats_is_valid) {
-                errors.push_back(muse::text_ops::arg(muse::mtrc("engraving", "<b>Corrupted measure</b>: %1, measure %2, staff %3."),
-                                                     excerpt_info(), m_number, staff_idx + 1));
+                errors.push_back(
+                    muse::text_ops::arg("<b>Corrupted measure</b>: %1, measure %2, staff %3.", excerpt_info(), m_number, staff_idx + 1));
                 m->set_corrupted(staff_idx, true);
                 set_has_corrupted_measures(true);
             }
 
             if (voices[0] != m_len) {
-                //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
-                errors.push_back(muse::text_ops::arg(
-                    muse::mtrc("engraving", "<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5."),
-                    excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
+                errors.push_back(muse::text_ops::arg("<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.",
+                                                     excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
                 m->set_corrupted(staff_idx, true);
                 set_has_corrupted_measures(true);
                 // try to fix a bad full measure rest
@@ -208,10 +205,9 @@ EngravingResult<void> Score::sanity_check_local() {
 
             for (voice_idx_t v = 1; v < ::mu::engraving::voices; ++v) {
                 if (voices[v] > m_len) {
-                    //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
-                    errors.push_back(muse::text_ops::arg(
-                        muse::mtrc("engraving", "<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6."),
-                        excerpt_info(), m_number, staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
+                    errors.push_back(
+                        muse::text_ops::arg("<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.",
+                                            excerpt_info(), m_number, staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
                     set_has_corrupted_measures(true);
                 }
@@ -220,10 +216,8 @@ EngravingResult<void> Score::sanity_check_local() {
             for (Segment *s = m->first(); s; s = s->next()) {
                 const Fraction rtick = s->rtick();
                 if ((rtick.negative() || rtick > m_len) && s->has_annotation_or_element(staff_idx)) {
-                    //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
                     errors.push_back(muse::text_ops::arg(
-                        muse::mtrc("engraving",
-                                   "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5."),
+                        "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5.",
                         excerpt_info(), m_number, staff_idx + 1, rtick.to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
                     set_has_corrupted_measures(true);

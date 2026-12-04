@@ -27,6 +27,7 @@
 #include "dom/part.h"
 #include "dom/score.h"
 #include "dom/staff.h"
+#include "editing/mutationsession.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "rw/xmlreader.h"
@@ -197,9 +198,7 @@ bool ScoreOrder::is_custom() const { return id == loia::String("custom"); }
 //   getName
 //---------------------------------------------------------
 
-TranslatableString ScoreOrder::get_name() const {
-    return customized ? TranslatableString("engraving/scoreorder", "%1 (Customized)").arg(name) : name;
-}
+loia::String ScoreOrder::get_name() const { return customized ? muse::text_ops::arg("%1 (Customized)", name) : name; }
 
 //---------------------------------------------------------
 //   getFamilyName
@@ -386,7 +385,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                 if (bi->bracket_type() == BracketType::GROUP) {
                     continue;
                 }
-                score->apply_bracket_remove(staff, bi->column());
+                mutate_staff_brackets(staff, bi->column(), BracketType::NO_BRACKET, 0, false);
             }
             staff->change_property(Pid::STAFF_BARLINE_SPAN, false);
 
@@ -469,7 +468,7 @@ void ScoreOrder::read(XmlReader &reader) {
     const loia::String section_id;
     while (reader.read_next_start_element()) {
         if (reader.name() == "name") {
-            name = TranslatableString("engraving/scoreorder", reader.read_text());
+            name = reader.read_text();
         } else if (reader.name() == "section") {
             read_section(reader);
         } else if (reader.name() == "instrument") {
@@ -513,7 +512,7 @@ void ScoreOrder::write(XmlWriter &xml) const {
     }
 
     xml.start_element("Order", {{"id", id}});
-    xml.tag("name", name.str);
+    xml.tag("name", name);
 
     for (const auto &p : instrument_map) {
         xml.start_element("instrument", {{"id", p.first}});

@@ -68,10 +68,6 @@
 
 namespace mu::engraving {
 
-void Score::apply_property_change(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
-    mutate_property(object, id, value, flags, reset_path);
-}
-
 void Score::change_style_val(Sid idx, const PropertyValue &v) {
     const StyleValue value{idx, v};
     mutate_style_values(*this, {&value, 1});
@@ -106,7 +102,7 @@ void Score::change_parent(EngravingItem *element, EngravingItem *parent, staff_i
         }
         if (item == element) {
             // Master score
-            apply_parent_change(element, parent, staff_idx);
+            mutate_reparent_element(element, parent, staff_idx);
         } else if (linked_origin && linked_dest) {
             // Part - origin and destination staves are in this part
             EngravingItem *linked_parent;
@@ -125,7 +121,7 @@ void Score::change_parent(EngravingItem *element, EngravingItem *parent, staff_i
                 linked_parent = parent->find_linked_in_staff(linked_dest);
             }
             IF_ASSERT_FAILED(linked_parent) { continue; }
-            linked_score->apply_parent_change(item, linked_parent, linked_score->staff_idx(linked_dest));
+            mutate_reparent_element(item, linked_parent, linked_score->staff_idx(linked_dest));
         } else if (linked_origin && !linked_dest) {
             // Part - move is to a different staff
             // Remove original item
@@ -171,11 +167,11 @@ void Score::change_element(EngravingItem *old_element, EngravingItem *new_elemen
         for (EngravingObject *obj : links) {
             EngravingItem *item = to_engraving_item(obj);
             if (item == old_element) {
-                apply_element_replace(old_element, new_element);
+                mutate_replace_element(old_element, new_element);
             } else {
                 if (item->score()) {
                     EngravingItem *new_clone = new_element->clone();
-                    item->score()->apply_element_replace(item, new_clone);
+                    mutate_replace_element(item, new_clone);
                 }
             }
         }
@@ -276,9 +272,9 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     return nc;
 }
 
-void Score::remove_part_tracked(Part *part, size_t part_idx) { apply_part_membership(part, part_idx, false); }
+void Score::remove_part_tracked(Part *part, size_t part_idx) { mutate_part_membership(part, part_idx, false); }
 
-void Score::insert_part_tracked(Part *part, size_t target_part_index) { apply_part_membership(part, target_part_index, true); }
+void Score::insert_part_tracked(Part *part, size_t target_part_index) { mutate_part_membership(part, target_part_index, true); }
 
 //    idx - index of staff in part
 
@@ -319,13 +315,13 @@ void Score::remove_staff_tracked(Staff *staff) {
 
     staff->unlink_tracked();
 
-    apply_staff_membership(staff, muse::nidx, false);
+    mutate_staff_membership(staff, muse::nidx, false);
 }
 
 //    idx - index of staff in part
 
 void Score::insert_staff_tracked(Staff *staff, staff_idx_t ridx, bool create_rests) {
-    apply_staff_membership(staff, ridx, true);
+    mutate_staff_membership(staff, ridx, true);
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
         m->cmd_add_staves(idx, idx + 1, create_rests);

@@ -32,6 +32,7 @@
 #include <iterator>
 
 #include "../editing/addremoveelement.h"
+#include "../editing/mutationsession.h"
 #include "chord.h"
 #include "clonedispatch.h"
 #include "containers.h"
@@ -275,7 +276,7 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
         left_parenthesis_->set_track(track());
         left_parenthesis_->set_eid(master_score()->eid_register()->new_eid(false));
         if (link) {
-            score()->apply_link(left_parenthesis_, e.left_parenthesis_);
+            mutate_link_objects(left_parenthesis_, e.left_parenthesis_);
         }
     }
     if (e.right_parenthesis_) {
@@ -284,7 +285,7 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
         right_parenthesis_->set_track(track());
         right_parenthesis_->set_eid(master_score()->eid_register()->new_eid(false));
         if (link) {
-            score()->apply_link(right_parenthesis_, e.right_parenthesis_);
+            mutate_link_objects(right_parenthesis_, e.right_parenthesis_);
         }
     }
 }
@@ -503,7 +504,7 @@ EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(*
 
 EngravingItem *EngravingItem::linked_clone() {
     EngravingItem *e = clone();
-    score()->apply_link(e, this);
+    mutate_link_objects(e, this);
     return e;
 }
 
@@ -1880,9 +1881,9 @@ bool EngravingItem::is_unlinked_from_master() const {
 
 void EngravingItem::unlink_property_from_master(Pid id) {
     if (property_group(id) == PropertyGroup::POSITION) {
-        score()->apply_property_change(this, Pid::POSITION_LINKED_TO_MASTER, false);
+        mutate_property(this, Pid::POSITION_LINKED_TO_MASTER, false);
     } else if (property_group(id) == PropertyGroup::APPEARANCE) {
-        score()->apply_property_change(this, Pid::APPEARANCE_LINKED_TO_MASTER, false);
+        mutate_property(this, Pid::APPEARANCE_LINKED_TO_MASTER, false);
     }
 }
 

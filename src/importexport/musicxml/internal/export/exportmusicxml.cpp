@@ -57,6 +57,7 @@
 #include "../shared/musicxmltypes.h"
 #include "containers.h"
 #include "engrave/src/runtime/resource_filesystem.h"
+#include "engrave_version.h"
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
@@ -138,7 +139,6 @@
 #include "engraving/style/style.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
-#include "global/appinfo.h"
 #include "global/realfn.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipwriter.h"
@@ -4615,7 +4615,7 @@ void ExportMusicXml::play_text(PlayTechAnnotation const *const annot, staff_idx_
         } else if (type == PlayingTechniqueType::OPEN) {
             xml_.tag("mute", "off");
         } else {
-            xml_.tag("other-play", {{"type", TConv::to_xml(type)}}, TConv::user_name(type).translated());
+            xml_.tag("other-play", {{"type", TConv::to_xml(type)}}, TConv::user_name(type));
         }
         xml_.end_element();
         xml_.end_element();
@@ -6858,7 +6858,7 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
         xml.tag("encoding-date", loia::String("2007-09-10"));
     } else {
         // Keep the MuseScore producer identifier in the interchange format.
-        xml.tag("software", loia::String("MuseScore Studio ") + muse::text_ops::from_ascii(muse::appinfo::version_string()));
+        xml.tag("software", loia::String("MuseScore Studio ") + muse::text_ops::from_ascii(MUSE_APP_VERSION));
         xml.tag("encoding-date", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE));
     }
 

@@ -10,43 +10,9 @@
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "global/types/text_ops.h"
-#include "global/types/translatablestring.h"
 
 using namespace mu::engraving;
 using loia::String;
-using muse::TranslatableString;
-
-TEST(TranslatableString, FormatsIntegersStringsAndNestedArguments) {
-    const TranslatableString verse("test", "Verse %1");
-    const auto third_verse = verse.arg(3);
-    EXPECT_EQ(third_verse.translated(), String("Verse 3"));
-    EXPECT_EQ(verse.translated(), String("Verse %1"));
-    EXPECT_EQ(TranslatableString::untranslatable("%1 section").arg(String("Brass")).translated(), String("Brass section"));
-
-    const TranslatableString locator("test", "%2: %1", "rehearsal mark", 2);
-    const auto location = locator.arg(third_verse, String("Rehearsal"));
-    EXPECT_EQ(location.translated(), String("Rehearsal: Verse 3"));
-    EXPECT_EQ(location.translated(4), String("Rehearsal: Verse 3"));
-    EXPECT_TRUE(location.is_translatable());
-    EXPECT_STREQ(location.disambiguation, "rehearsal mark");
-    EXPECT_EQ(location.default_n, 2);
-    EXPECT_EQ(locator.arg(String("Verse 3")).arg(String("Rehearsal")), location);
-    EXPECT_NE(locator.arg(verse.arg(4), String("Rehearsal")), location);
-}
-
-TEST(TranslatableString, PreservesEmptyKeysAndLiteralArgumentText) {
-    EXPECT_TRUE(TranslatableString().arg(3).is_empty());
-
-    const TranslatableString label("test", "%1");
-    const auto blank = label.arg(String());
-    EXPECT_FALSE(blank.is_empty());
-    EXPECT_TRUE(blank.translated().empty());
-
-    const String literal(loia::StrView("A\0B", 3));
-    const auto formatted = label.arg(literal);
-    EXPECT_EQ(formatted.translated(), literal);
-    EXPECT_NE(formatted, TranslatableString("test", literal));
-}
 
 TEST(StaticTables, ElementTags) {
     EXPECT_TRUE(TConv::to_xml(ElementType::BAR_LINE) == "BarLine");
@@ -152,14 +118,9 @@ TEST(StaticTables, ChordLinesAndArticulationText) {
 TEST(StaticTables, LabelsThatReachScoreOutput) {
     EXPECT_TRUE(TConv::to_xml(PlayingTechniqueType::SUL_PONTICELLO) == "sul_ponticello");
     EXPECT_EQ(TConv::from_xml("sul_ponticello", PlayingTechniqueType::UNDEFINED), PlayingTechniqueType::SUL_PONTICELLO);
-    const auto technique = TConv::user_name(PlayingTechniqueType::SUL_PONTICELLO);
-    EXPECT_EQ(technique.str, String("Sul ponticello"));
-    EXPECT_STREQ(technique.context, "engraving/playtechtype");
-    EXPECT_EQ(technique.translated(), String("Sul ponticello"));
-    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE).translated(), String("D\u00e9tach\u00e9"));
-    const auto undefined = TConv::user_name(PlayingTechniqueType::UNDEFINED);
-    EXPECT_EQ(undefined.context, nullptr);
-    EXPECT_EQ(undefined.translated(), String("Undefined"));
+    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::SUL_PONTICELLO), loia::StrView("Sul ponticello"));
+    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE), loia::StrView("D\u00e9tach\u00e9"));
+    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::UNDEFINED), loia::StrView("Undefined"));
 
     EXPECT_TRUE(TConv::to_xml(RepeatPlayCountPreset::PLAY_N_TIMES) == "playntimes");
     EXPECT_EQ(TConv::from_xml("nx", RepeatPlayCountPreset::X_N), RepeatPlayCountPreset::N_X);
@@ -173,7 +134,7 @@ TEST(StaticTables, LabelsThatReachScoreOutput) {
     EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(102)), String("Cowbell High"));
 #ifdef NDEBUG
     EXPECT_TRUE(TConv::user_name(static_cast<DrumNum>(88)).empty());
-    EXPECT_TRUE(TConv::user_name(static_cast<PlayingTechniqueType>(100)).is_empty());
+    EXPECT_TRUE(TConv::user_name(static_cast<PlayingTechniqueType>(100)).empty());
     EXPECT_TRUE(TConv::translated_user_name(static_cast<RepeatPlayCountPreset>(100)).empty());
 #endif
 }

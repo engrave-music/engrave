@@ -27,7 +27,6 @@
 #include <loia/vec.h>
 
 #include "../types/types.h"
-#include "types/translatablestring.h"
 
 namespace mu::engraving {
 struct XmlWriter;
@@ -66,7 +65,7 @@ struct InstrumentOverwrite {
 
 struct ScoreOrder {
     loia::String id;
-    TranslatableString name;
+    loia::String name;
     loia::BTreeMap<loia::String, InstrumentOverwrite> instrument_map;
     loia::Vec<ScoreGroup> groups;
     bool customized = false;
@@ -85,7 +84,7 @@ struct ScoreOrder {
 
     bool is_valid() const;
     bool is_custom() const;
-    TranslatableString get_name() const;
+    loia::String get_name() const;
     loia::String get_family_name(const InstrumentTemplate *instr_template, bool soloist) const;
     ScoreGroup new_unsorted_group(const loia::String group, const loia::String section) const;
     ScoreGroup get_group(const loia::String family, const loia::String instrument_group) const;

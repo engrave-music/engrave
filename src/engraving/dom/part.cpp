@@ -753,8 +753,8 @@ loia::String Part::part_name() const {
 
     const loia::String &transp = i->transposition();
     if (!transp.empty()) {
-        //: For instrument transposition, e.g. Horn in F
-        full_name += " " + muse::mtrc("notation", "in") + " " + transp;
+        full_name.append(" in ");
+        full_name.append(transp);
     }
 
     int n = number();

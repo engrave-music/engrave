@@ -26,6 +26,7 @@
 
 #include "barline.h"
 #include "chord.h"
+#include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/infrastructure/eidregister.h"
@@ -1083,7 +1084,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
             Spanner *nsp = clone_note_spanner(*copy.spanner);
             nsp->set_note_span(new_start, new_end);
             if (first_restored) {
-                target_score->apply_link(nsp, first_restored);
+                mutate_link_objects(nsp, first_restored);
             } else {
                 first_restored = nsp;
             }

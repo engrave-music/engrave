@@ -531,7 +531,7 @@ TEST(Edit, RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary) {
         if (at_end) {
             master.mutation_session()->begin();
             auto *previous = measure->prev_measure();
-            master.apply_segment_parent_change(mu::engraving::to_time_sig(signature)->segment(), previous, previous->ticks());
+            mu::engraving::mutate_reparent_segment(mu::engraving::to_time_sig(signature)->segment(), previous, previous->ticks());
             master.mutation_session()->end();
         }
         const auto signature_id = engrave::from_engine(signature->eid());

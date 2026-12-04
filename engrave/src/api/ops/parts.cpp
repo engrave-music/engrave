@@ -19,6 +19,7 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftype.h"
 #include "engraving/editing/editpart.h"
+#include "engraving/editing/mutationsession.h"
 #include "global/types/text_ops.h"
 
 namespace engrave::api {
@@ -124,13 +125,13 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
         const ID id = part->id();
         const Excerpts excerpts(master, id);
         mu::engraving::EditPart::remove_parts(&master, loia::Vec<Part *>::of(part));
-        for (Excerpt *excerpt : excerpts.initial) master.apply_excerpt(excerpt, false);
+        for (Excerpt *excerpt : excerpts.initial) mu::engraving::mutate_excerpt_membership(excerpt, false);
         for (Excerpt *excerpt : excerpts.guests) {
             Score *excerpt_score = excerpt->excerpt_score();
             Part *copy = copy_of(*excerpt_score, id);
             if (!copy) continue;
             mu::engraving::EditPart::remove_parts(excerpt_score, loia::Vec<Part *>::of(copy));
-            if (excerpt->parts().empty()) master.apply_excerpt(excerpt, false);
+            if (excerpt->parts().empty()) mu::engraving::mutate_excerpt_membership(excerpt, false);
         }
         return {};
     };

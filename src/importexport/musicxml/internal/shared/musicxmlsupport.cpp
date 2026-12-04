@@ -39,7 +39,6 @@
 #include "global/serialization/xmlstreamreader.h"
 #include "global/types/text_ops.h"
 #include "log.h"
-#include "translation.h"
 
 using namespace muse;
 using namespace mu::engraving;
@@ -74,7 +73,7 @@ loia::String strip_formatting_tags(const loia::String &text) {
 //---------------------------------------------------------
 
 loia::String error_string_with_location(int64_t byte_offset, const loia::String &error) {
-    return muse::text_ops::arg(muse::mtrc("iex_musicxml", "byte offset %1:"), byte_offset) + " " + error;
+    return muse::text_ops::arg("byte offset %1:", byte_offset) + " " + error;
 }
 
 //---------------------------------------------------------
@@ -86,8 +85,8 @@ loia::String check_at_end_element(const muse::XmlStreamReader &e, const loia::St
         return loia::String();
     }
 
-    loia::String res = muse::text_ops::arg(muse::mtrc("iex_musicxml", "expected token type and name ‘EndElement %1’, actual ‘%2 %3’"),
-                                           exp_name, muse::text_ops::from_ascii(e.token_string()), muse::text_ops::from_ascii(e.name()));
+    loia::String res = muse::text_ops::arg("expected token type and name ‘EndElement %1’, actual ‘%2 %3’", exp_name,
+                                           muse::text_ops::from_ascii(e.token_string()), muse::text_ops::from_ascii(e.name()));
     return res;
 }
 

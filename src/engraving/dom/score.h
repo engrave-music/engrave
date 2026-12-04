@@ -249,29 +249,6 @@ public:
     void remove_measures(Measure *, Measure *, bool preserve_ties = false, bool move_staff_type_changes = true);
     void change_measure_repeat_count(Measure *m, int count, staff_idx_t staff_idx);
     void insert_time_linked(const Fraction &tick, const Fraction &len);
-    void apply_property_change(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags = PropertyFlags::NOSTYLE,
-                               bool reset_path = false);
-    void apply_element_add(EngravingItem *item);
-    void apply_element_remove(EngravingItem *item);
-    void apply_element_replace(EngravingItem *before, EngravingItem *after);
-    void apply_parent_change(EngravingItem *item, EngravingItem *parent, staff_idx_t staff);
-    void apply_segment_parent_change(Segment *item, Measure *parent, Fraction tick);
-    void apply_link(EngravingObject *item, EngravingObject *peer);
-    void apply_unlink(EngravingObject *item);
-    void apply_staff_membership(Staff *staff, staff_idx_t index, bool adding);
-
-    void apply_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding);
-    void apply_mstaff_add(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index);
-    void apply_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
-    void apply_bracket_add(Staff *staff, size_t level, BracketType type, size_t span);
-    void apply_bracket_remove(Staff *staff, size_t level);
-    void apply_part_membership(Part *part, size_t index, bool adding);
-
-    void apply_excerpt(Excerpt *excerpt, bool adding);
-    void apply_time_insertion(Score *target, Fraction tick, Fraction length, bool unmanaged = false);
-    void apply_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes = true);
-
-    void apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
     void change_style_val(Sid idx, const PropertyValue &v);
 
     void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t input_staff, bool change_links_parents = true);

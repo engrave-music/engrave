@@ -28,6 +28,7 @@
 #include "clef.h"
 
 #include "../editing/editclef.h"
+#include "../editing/mutationsession.h"
 #include "ambitus.h"
 #include "factory.h"
 #include "instrument.h"
@@ -248,10 +249,10 @@ void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
 void Clef::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::SHOW_COURTESY) {
         if (v.to_bool() != show_courtesy_) {
-            score()->apply_property_change(this, id, v, ps);
+            mutate_property(this, id, v, ps);
             Clef *paired_clef = other_clef();
             if (paired_clef) {
-                score()->apply_property_change(paired_clef, id, v, ps);
+                mutate_property(paired_clef, id, v, ps);
             }
             if (!segment()->is_header_clef_type()) {
                 set_generated(false);

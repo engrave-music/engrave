@@ -30,7 +30,6 @@
 #include <loia/utility.h>
 
 #include "global/types/text_ops.h"
-#include "translation.h"
 
 namespace mu::engraving {
 enum class Err {
@@ -73,27 +72,21 @@ inline loia::Unexpected<EngravingError> make_error(Err err, loia::StrView file_p
 
     switch (err) {
         case Err::NO_ERROR: break;
-        case Err::FILE_UNKNOWN_ERROR: text = muse::mtrc("engraving", "Unknown error"); break;
-        case Err::FILE_NOT_FOUND:
-            text = muse::text_ops::arg(muse::mtrc("engraving", "File “%1” not found"), muse::text_ops::from_utf8(file_path));
-            break;
-        case Err::FILE_OPEN_ERROR: text = muse::mtrc("engraving", "File open error"); break;
-        case Err::FILE_BAD_FORMAT: text = muse::mtrc("engraving", "Bad format"); break;
-        case Err::FILE_UNKNOWN_TYPE: text = muse::mtrc("engraving", "Unknown filetype"); break;
-        case Err::FILE_TOO_OLD: text = muse::mtrc("engraving", "Scores from before MuseScore 4.6 are not supported"); break;
+        case Err::FILE_UNKNOWN_ERROR: text = loia::String("Unknown error"); break;
+        case Err::FILE_NOT_FOUND: text = muse::text_ops::arg("File “%1” not found", muse::text_ops::from_utf8(file_path)); break;
+        case Err::FILE_OPEN_ERROR: text = loia::String("File open error"); break;
+        case Err::FILE_BAD_FORMAT: text = loia::String("Bad format"); break;
+        case Err::FILE_UNKNOWN_TYPE: text = loia::String("Unknown filetype"); break;
+        case Err::FILE_TOO_OLD: text = loia::String("Scores from before MuseScore 4.6 are not supported"); break;
         case Err::FILE_TOO_NEW:
-            text =
-                muse::text_ops::arg(muse::mtrc("engraving", "This file was saved using a newer version of MuseScore Studio. "
-                                                            "Please visit <a href=\"%1\">MuseScore.org</a> to obtain the latest version."),
-                                    "https://musescore.org");
+            text = muse::text_ops::arg("This file was saved using a newer version of MuseScore Studio. "
+                                       "Please visit <a href=\"%1\">MuseScore.org</a> to obtain the latest version.",
+                                       "https://musescore.org");
             break;
-        case Err::FILE_OLD300_FORMAT: text = muse::mtrc("engraving", "This file was last saved in a development version of 3.0."); break;
-        case Err::FILE_CORRUPTED:
-            text = muse::text_ops::arg(muse::mtrc("engraving", "File “%1” is corrupted."), muse::text_ops::from_utf8(file_path));
-            break;
+        case Err::FILE_OLD300_FORMAT: text = loia::String("This file was last saved in a development version of 3.0."); break;
+        case Err::FILE_CORRUPTED: text = muse::text_ops::arg("File “%1” is corrupted.", muse::text_ops::from_utf8(file_path)); break;
         case Err::FILE_CRITICALLY_CORRUPTED:
-            text = muse::text_ops::arg(muse::mtrc("engraving", "File “%1” is critically corrupted and cannot be processed."),
-                                       muse::text_ops::from_utf8(file_path));
+            text = muse::text_ops::arg("File “%1” is critically corrupted and cannot be processed.", muse::text_ops::from_utf8(file_path));
             break;
         case Err::UNDEFINED:
         case Err::UNKNOWN_ERROR:

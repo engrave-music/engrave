@@ -81,6 +81,7 @@
 #include "engraving/editing/editchord.h"
 #include "engraving/rw/xmlwriter.h"
 #include "engraving/types/symid.h"
+#include "global/types/text_ops.h"
 #include "importptb.h"
 #include "internal/guitarprodrumset.h"
 #include "log.h"
@@ -2798,7 +2799,7 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
     if (!gp->poet.empty() || experimental) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
         if (!gp->poet.empty()) {
-            s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Words by %1"), gp->poet));
+            s->set_plain_text(muse::text_ops::arg("Words by %1", gp->poet));
         }
 
         m->add(s);

@@ -85,7 +85,6 @@
 #include "internal/midishared/generalmidi.h"
 #include "io/byteview.h"
 #include "log.h"
-#include "translation.h"
 
 using namespace mu::engraving;
 

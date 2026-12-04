@@ -57,7 +57,6 @@
 #include "engraving/dom/dummyparent.h"
 #include "global/types/text_ops.h"
 #include "log.h"
-#include "translation.h"
 #include "tread.h"
 
 using namespace mu::engraving;
@@ -84,8 +83,8 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
         bool ok = true;
         measure->set_ticks(Fraction::from_string(e.attribute("len"), &ok));
         if (!ok || measure->ticks() < Fraction(1, 128)) {
-            e.raise_error(muse::text_ops::arg(muse::mtrc("engraving", "MSCX error at byte offset %1: invalid measure length: %2"),
-                                              e.byte_offset(), e.attribute("len")));
+            e.raise_error(
+                muse::text_ops::arg("MSCX error at byte offset %1: invalid measure length: %2", e.byte_offset(), e.attribute("len")));
             return;
         }
         irregular = true;
